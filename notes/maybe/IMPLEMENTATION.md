@@ -483,9 +483,28 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
      old `values !== undefined` test was always true. Decision points
      375 → 372. gen-zod: the `enums &&` before `Array.isArray` went, 69 → 65.
      The Cloudflare output is unchanged.
-   - Open: whether `null` belongs in `enums` at all. gen-cli removes it at
-     both reads, and gen-zod writes `z.enum(["a", "null"])`. The option on
-     the table: `enums: Maybe<T[]>`, and a `null` member only sets
-     `nullable`.
+   - Decided (2026-11-20): `nullable` means the schema can be null, so
+     `enums`, `default` and `example` can hold `null` only when it is true.
+     A nullable schema is nullable whether its `enum` lists `null` or not. A
+     `null` member on a schema that is not nullable does not make it
+     nullable: `parseEnum` removes that member, keeps the others, and logs an
+     `INVALID_ENUM` warning (before, the whole `enum` went, so any value
+     passed). `toSiblingEnums` removes it the same way, with no warning,
+     because the merge has no parse context.
+     - The spec reads more strictly. 3.0.3: "Other Schema Object constraints
+       retain their defined behavior, and therefore may disallow the use of
+       `null`". The Clarify-Nullable proposal answers `nullable: true` plus
+       `enum: [1, 2, 3]` with "No". 2020-12 checks `type` and `enum`
+       separately. We read the author's intent: Cloudflare (3.0.3) writes
+       129 nullable enums without a `null` member and 227 with one, for the
+       same kind of field, and none with a `null` member and no `nullable`.
+     - A stricter reading would be a `client.json` system flag, as
+       `danglingRefs` is. Not needed now.
+     - gen-cli's null filter is a CLI concern (an argument cannot be null;
+       cf sends `--x null` as the string), not a signal for core.
+     - Still to fix in gen-zod: a `null` member renders as the string
+       `"null"` (`z.enum(["a", "null"]).nullable()`, 9 schemas in the
+       Cloudflare output). With `nullable` the authority, the enum list
+       should leave `null` out.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
