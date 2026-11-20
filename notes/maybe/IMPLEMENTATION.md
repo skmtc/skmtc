@@ -395,6 +395,29 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
      defaults) removes them.
    - 4 read `enum` (step 4), and 3 follow an accessor that can give
      `undefined`: `toSuccessResponse()`, `requestBody`, `servers[0]` (step 6).
+
+   Pilot of `Nothing`, the core `List` and `from` on `CliOption.ts` (the five
+   chain calls, the help text) and `CliCommand`'s option list:
+
+   |  | Functions | Total | Decision points |
+   | --- | --- | --- | --- |
+   | `CliOption.ts` before | 14 | 26 | 12 |
+   | `CliOption.ts` after | 17 | 29 | 12 |
+   | gen-cli | 487 → 490 | 868 → 871 | 381 → 381 |
+
+   - `from` moves a rule (`field.mandatory`, "a boolean whose default is
+     `true`") into one place. It does not remove it, and it adds a function.
+   - The help text's `.filter((part) => part !== undefined && part !== '')`
+     went, but `field.description === '' ? nothing : …` came back: the
+     description is `''`, not `Nothing`, when the document has none.
+   - The Cloudflare output is the same except for 11,206 blank lines that the
+     absent `--no-` options no longer leave. The core `List` drops `nothing`
+     with its separator. 75 engine tests and 52 of 58 end-to-end tests pass,
+     as before.
+
+   Decisions go away only where absence is data from the parser to the
+   output: the core `List` holds the one branch, and step 4 gives `Nothing`
+   for an empty description. A rule stays a decision.
 4. Scalars to `Nothing` in the parser: 2 to 4 days, a breaking change.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.

@@ -1,5 +1,5 @@
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, type Maybe, type OasOperationProjectionConstructorArgs } from '@skmtc/core'
+import { List as TsList } from '@skmtc/lang-typescript'
 import { CliAction, CliCheckSchemas } from './CliAction.ts'
 import type { CliArgument } from './CliArgument.ts'
 import { CliBodyInput } from './CliBodyInput.ts'
@@ -28,9 +28,9 @@ export class CliCommand extends CliCommandBase {
   summary: CliSummary
   description: CliDescription
   exitOverride: CliExitOverride
-  positionals: List<CliArgument[], '\n  ', 'none'>
+  positionals: TsList<CliArgument[], '\n  ', 'none'>
   /** The options of the parameters and body fields: each option, then its `--no-<name>` when it has one (spec R11). */
-  fieldOptions: List<(CliOption | CliNegation)[], '\n  ', 'none'>
+  fieldOptions: List<CliOption | CliNegation>
   body: CliBodyInput
   builtIns: CliBuiltInOptions
   help: CliHelpText
@@ -94,8 +94,11 @@ export class CliCommand extends CliCommandBase {
     this.summary = new CliSummary({ context, text: about.summary })
     this.description = new CliDescription({ context, text: about.description })
     this.exitOverride = new CliExitOverride({ context, destinationPath })
-    this.positionals = new List(inputs.positionals, { separator: '\n  ' })
-    this.fieldOptions = new List(inputs.options.flatMap((option) => [option, option.negation]), { separator: '\n  ' })
+    this.positionals = new TsList(inputs.positionals, { separator: '\n  ' })
+    this.fieldOptions = new List<CliOption | CliNegation>(
+      inputs.options.flatMap((option): Maybe<CliOption | CliNegation>[] => [option, option.negation]),
+      '\n  ',
+    )
     // Spec R16 and R20: the whole body, and its media type when there is a choice.
     this.body = new CliBodyInput({ context, destinationPath, requestBody, names: inputs.names })
     this.builtIns = new CliBuiltInOptions({
