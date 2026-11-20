@@ -16,7 +16,7 @@ export class ZodInteger extends TsSnippet {
   type = "integer" as const;
   modifiers: Modifiers;
   format: Maybe<"int32" | "int64">;
-  enums?: number[] | (number | null)[];
+  enums: Maybe<number[] | (number | null)[]>;
   constraints: List<ZodConstraint>;
   constructor(
     { context, schema, modifiers, destinationPath, generatorKey }:
@@ -43,7 +43,7 @@ export class ZodInteger extends TsSnippet {
 
     let content: string;
 
-    if (enums && Array.isArray(enums)) {
+    if (Array.isArray(enums)) {
       content = enums.length === 1
         ? `z.literal(${enums[0]})`
         : `z.union([${enums.map((e) => `z.literal(${e})`).join(", ")}])`;

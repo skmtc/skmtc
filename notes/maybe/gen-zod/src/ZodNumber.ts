@@ -1,5 +1,5 @@
 import { List } from '@skmtc/core'
-import type { GenerateContextType, GeneratorKey, Modifiers, OasNumber } from '@skmtc/core'
+import type { GenerateContextType, GeneratorKey, Maybe, Modifiers, OasNumber } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
 import { ZodConstraint } from "./ZodConstraints.ts";
@@ -15,7 +15,7 @@ type ZodNumberArgs = {
 export class ZodNumber extends TsSnippet {
   type = "number" as const;
   modifiers: Modifiers;
-  enums?: number[] | (number | null)[];
+  enums: Maybe<number[] | (number | null)[]>;
   constraints: List<ZodConstraint>;
   constructor(
     { context, modifiers, schema, destinationPath, generatorKey }:
@@ -40,7 +40,7 @@ export class ZodNumber extends TsSnippet {
 
     let content: string;
 
-    if (enums && Array.isArray(enums)) {
+    if (Array.isArray(enums)) {
       content = enums.length === 1
         ? `z.literal(${enums[0]})`
         : `z.union([${enums.map((e) => `z.literal(${e})`).join(", ")}])`;

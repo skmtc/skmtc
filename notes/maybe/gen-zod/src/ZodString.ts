@@ -15,7 +15,7 @@ type ZodStringArgs = {
 export class ZodString extends TsSnippet {
   type = "string" as const;
   format: Maybe<string>;
-  enums: string[] | (string | null)[] | undefined;
+  enums: Maybe<string[] | (string | null)[]>;
   constraints: List<ZodConstraint>;
   modifiers: Modifiers;
   constructor(
@@ -42,7 +42,7 @@ export class ZodString extends TsSnippet {
     // An enum lists every value it accepts, so the length and pattern
     // checks add nothing, and `z.enum` / `z.literal` have no `.max()` to
     // call. ZodNumber and ZodInteger drop theirs the same way.
-    if (enums && Array.isArray(enums)) {
+    if (Array.isArray(enums)) {
       const content = enums.length === 1
         ? `z.literal("${enums[0]}")`
         : `z.enum([${enums.map((str) => `"${str}"`).join(", ")}])`;

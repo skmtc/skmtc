@@ -14,7 +14,7 @@ export class TsInteger extends TsSnippet {
   type = 'integer' as const
   modifiers: Modifiers
   format: Maybe<'int32' | 'int64'>
-  enums?: number[] | (number | null)[]
+  enums: Maybe<number[] | (number | null)[]>
 
   constructor({ context, integerSchema, generatorKey, modifiers }: TsIntegerArgs) {
     super({ context, generatorKey, stackTrail: integerSchema.stackTrail.clone() })

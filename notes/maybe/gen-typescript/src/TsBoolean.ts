@@ -1,4 +1,4 @@
-import type { GeneratorKey, Modifiers, GenerateContextType, OasBoolean } from '@skmtc/core'
+import { type GeneratorKey, type Maybe, type Modifiers, type GenerateContextType, Nothing, type OasBoolean } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from './applyModifiers.ts'
 
@@ -19,7 +19,7 @@ type TsBooleanArgs = {
 export class TsBoolean extends TsSnippet {
   type = 'boolean' as const
   modifiers: Modifiers
-  enums?: boolean[] | (boolean | null)[]
+  enums: Maybe<boolean[] | (boolean | null)[]>
 
   constructor({ context, modifiers, booleanSchema, generatorKey }: TsBooleanArgs) {
     super({ context, generatorKey, stackTrail: booleanSchema.stackTrail.clone() })
@@ -36,7 +36,7 @@ export class TsBoolean extends TsSnippet {
     // boolean enums fall through to plain `boolean` rather than
     // emitting `true | false` (functionally identical, but the wider
     // form reads cleaner).
-    if (enums && enums.length === 1) {
+    if (!Nothing.is(enums) && enums.length === 1) {
       return applyModifiers(`${enums[0]}`, this.modifiers)
     }
 

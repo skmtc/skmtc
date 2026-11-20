@@ -187,7 +187,7 @@ class CliMergedChoices {
         match(schema.resolve())
           .returnType<Scalar[] | undefined>()
           .with({ type: 'string', enums: P.array() }, (string) =>
-            (string.enums ?? []).flatMap((value) => value === null ? [] : [value]))
+            string.enums.flatMap((value) => value === null ? [] : [value]))
           .otherwise(() =>
             undefined
           )

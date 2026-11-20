@@ -461,6 +461,31 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
      the type check could not see the change; with the old test, the
      Cloudflare output gets `(default: {})` on 18,970 lines. Output unchanged
      with the fix.
-   - Next: `enum`, operation `security` and `servers` as `T[] | Nothing`.
+   - 4d, done: `enums` on each typed schema class is
+     `Maybe<Nullable extends true ? (T | null)[] : T[]>` (`nothing`: any value
+     is valid; `[]`: no value is). `OasServerVariable.enums`, operation and
+     webhook `security` and `servers`, and path item `servers` are
+     `Maybe<T[]>`. `toEffectiveSecurity()` and `toEffectiveServers()` test
+     them with `Nothing.is`. The parser's security filter reads them through
+     `omitNothing`.
+   - `TypeSystemString<Nullable>`: `enums` is
+     `Maybe<Nullable extends true ? (string | null)[] : string[]>`, and
+     `modifiers.nullable` is the same `Nullable`. The default
+     (`boolean | undefined`) keeps every existing use compiling. A type test
+     (`types/TypeSystem.test.ts`) checks that `TypeSystemString<false>`
+     refuses a `null` member.
+   - Found: TypeScript allows `x === undefined` for any type, so a comparison
+     on a `Maybe` field type-checks and is always false. `Union.ts`'s
+     `toLiteralValues` had one (fixed). Each step now searches for
+     `=== undefined`, truthiness and `??` on the changed fields.
+   - gen-cli: the union's enum list holds `nothing` for a member that is not a
+     string, and `every` with a `!Nothing.is` type predicate narrows it; the
+     old `values !== undefined` test was always true. Decision points
+     375 → 372. gen-zod: the `enums &&` before `Array.isArray` went, 69 → 65.
+     The Cloudflare output is unchanged.
+   - Open: whether `null` belongs in `enums` at all. gen-cli removes it at
+     both reads, and gen-zod writes `z.enum(["a", "null"])`. The option on
+     the table: `enums: Maybe<T[]>`, and a `null` member only sets
+     `nullable`.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.

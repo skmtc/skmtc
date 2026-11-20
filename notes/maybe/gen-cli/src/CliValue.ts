@@ -1,4 +1,4 @@
-import type { GenerateContextType, OasSchema, OasUnion } from '@skmtc/core'
+import { type GenerateContextType, type OasSchema, type OasUnion, Nothing, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
 import type { CliField } from './CliField.ts'
@@ -184,7 +184,7 @@ export class CliValueChoice {
         ({ schema }) =>
           new CliEnumValue({
             context,
-            values: (schema.enums ?? []).flatMap((value) => value === null ? [] : [value]),
+            values: schema.enums.flatMap((value) => value === null ? [] : [value]),
           }),
       )
       // Spec R19: a `format: binary` body property takes `@path`. The body base
@@ -242,17 +242,17 @@ class CliUnionValue {
     const enums = members.map((member) =>
       match(member)
         .with({ type: 'string' }, ({ enums: values }) => values)
-        .otherwise(() => undefined)
+        .otherwise(() => nothing)
     )
 
     this.value = match(members)
       .returnType<CliValue>()
       .when(() => every(['string']), () =>
-        enums.every((values) => values !== undefined)
+        enums.every((values): values is string[] | (string | null)[] => !Nothing.is(values))
           ? new CliEnumValue({
             context,
             values: [
-              ...new Set(enums.flatMap((values) => (values ?? []).flatMap((value) => value === null ? [] : [value]))),
+              ...new Set(enums.flatMap((values) => values.flatMap((value) => value === null ? [] : [value]))),
             ],
           })
           : new CliStringValue({ context }))

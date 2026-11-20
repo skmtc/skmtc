@@ -14,7 +14,7 @@ type TsStringArgs = {
 export class TsString extends TsSnippet {
   type = 'string' as const
   format: Maybe<string>
-  enums: string[] | (string | null)[] | undefined
+  enums: Maybe<string[] | (string | null)[]>
   modifiers: Modifiers
   constructor({ context, stringSchema, generatorKey, modifiers }: TsStringArgs) {
     super({ context, generatorKey, stackTrail: stringSchema.stackTrail.clone() })
