@@ -19,7 +19,8 @@ Sources:
 
 - `Nothing` is our own class. We do not import Effect's `Option` (see
   [Not taken from Effect](#not-taken-from-effect)).
-- `Nothing` is a singleton. Its `toString()` returns `''`.
+- `Nothing` is a singleton, exported as `nothing`. Its `toString()` returns
+  `''`.
 - `Maybe<T> = T | Nothing`. There is no `Some` wrapper. A present value stays
   the value itself, so a template literal renders it with no extra step.
 - `Nothing.is(value)` tests a symbol on the value, as Effect's `isOption`
@@ -264,7 +265,7 @@ class BodyOption {
 }
 ```
 
-(`nothing` is the `Nothing` singleton. Its exported name is not decided.)
+(`nothing` is the `Nothing` singleton, exported from `@skmtc/core`.)
 
 - The constructor takes present values only. `new BodyOption({ description })`
   with a `Maybe<string>` is a type error, so the compiler sends the caller to
@@ -308,10 +309,6 @@ reason:
 
 `pipe` fits the parse phase, where data goes through a line of steps. Valibot's
 `v.pipe` already does this (section 7).
-
-## Open
-
-- The exported name of the `Nothing` singleton.
 
 ## Expected effect on gen-cli
 
