@@ -1,4 +1,4 @@
-import { type GenerateContextType, List, type Maybe, type Nothing, nothing } from '@skmtc/core'
+import { type GenerateContextType, List, type Maybe, Nothing, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import type { CliField } from './CliField.ts'
 import { CliFlags } from './CliFlags.ts'
@@ -158,7 +158,7 @@ class CliOptionHelp {
   parts: List<string>
 
   constructor({ field }: CliOptionHelpArgs) {
-    const showsDefault = field.shownDefault !== undefined && field.sentDefault === undefined
+    const showsDefault = !Nothing.is(field.shownDefault) && field.sentDefault === undefined
 
     this.parts = new List([
       field.description === '' ? nothing : field.description,

@@ -1,5 +1,5 @@
 import { firstText, toText } from './text.ts'
-import type { OasParameter, OasSchema } from '@skmtc/core'
+import { nothing, type OasParameter, type OasSchema } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
@@ -160,7 +160,7 @@ class SchemaDocument {
   deprecated: boolean
   /** `x-forge-sensitive`. */
   sensitive: boolean
-  /** Shown in help only (spec R12). */
+  /** Shown in help only (spec R12). `nothing` when the schema gives no default; `null` is a default. */
   shownDefault: unknown
   problems: string[]
 
@@ -170,7 +170,7 @@ class SchemaDocument {
     this.description = toText(schema.description)
     this.deprecated = 'deprecated' in schema && schema.deprecated === true
     this.sensitive = forgeSchema.sensitive ?? false
-    this.shownDefault = 'default' in schema ? schema.default : undefined
+    this.shownDefault = 'default' in schema ? schema.default : nothing
     this.problems = forgeSchema.problems
   }
 }

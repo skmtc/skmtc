@@ -445,7 +445,22 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
    - The skmtc-model skeleton pins published core (`^0.40.0`) and is outside
      the workspace, so CI tests it as authors use it. Its `format` field moves
      to `Maybe<string>` after core 0.45 is published.
-   - Next: `default`, `example` and `const` as `JsonValue | Nothing`, then
-     `enum`, operation `security` and `servers` as `T[] | Nothing`.
+   - 4c, `default` and `example`, done: on each typed schema class they are
+     `Maybe<Nullable extends true ? T | null : T>`; on `OasUnion` and
+     `OasUnknown`, `Maybe<JsonValue>` (`types/JsonValue.ts`). `null` is a
+     value. The parsers' argument types put `undefined` outside the
+     conditional (`(Nullable extends true ? T | null : T) | undefined`), so
+     the constructor narrows it with no `as`. `toSiblingValue` keeps `null` at
+     a nullable site, and `firstDefined` falls back only on `undefined`: a
+     `default: null` next to a reference replaces the target's (the bug at
+     `siblings.ts:140`). Core has no `const` field yet.
+   - `collateExamples` reads `example` through `omitNothing`; its truthiness
+     test would have taken `nothing` for an example.
+   - gen-cli: `shownDefault` is `nothing` when the schema gives no default,
+     and the help text tests it with `Nothing.is`. The field is `unknown`, so
+     the type check could not see the change; with the old test, the
+     Cloudflare output gets `(default: {})` on 18,970 lines. Output unchanged
+     with the fix.
+   - Next: `enum`, operation `security` and `servers` as `T[] | Nothing`.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
