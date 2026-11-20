@@ -69,7 +69,7 @@ openapi.json
 deno/cli/tests/.fixtures/
 
 notes/*
-!notes/maybe/*
+!notes/maybe/
 
 todo.txt
 # Doc-test extraction dir (docs/doc-test.ts regenerates it per run)

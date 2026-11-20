@@ -59,6 +59,27 @@ each "MUST be a non-empty array", so a valid document never holds `[]`.
 `additionalProperties` is not a collection. When it is left out, its value is
 `true` (any other key is valid), not `false`.
 
+At the root of the document:
+
+- `servers` defaults to `[]`, not to the specification's `[{ url: '/' }]`. That
+  server tells a generator nothing: paths are relative to `/` already, and the
+  base URL usually comes from the caller.
+- `security` defaults to `[]`. At the root, left out and empty both mean no
+  security.
+- `components` defaults to an empty `OasComponents`, whose collections are
+  empty. gen-cli's `document.components?.securitySchemes ?? {}` then goes.
+
+How core does it:
+
+- Each constructor sets the default, for example
+  `this.properties = fields.properties ?? {}`. The input types stay optional.
+  The instance fields lose `| undefined`.
+- `toJsonSchema()` leaves out an empty collection. OpenAPI 3.0's JSON Schema
+  requires at least one item in `required`.
+- `enum`, operation `security`, and path item and operation `servers` keep
+  `| undefined` until step 4 of the order of work, when they become
+  `| Nothing`.
+
 The gen-cli report counts 73 of 125 `??` that give an empty default. Most of
 them go when the source gives the default. Some read gen-cli's own `x-forge-*`
 extensions, and those stay until the generator parses its extensions with
