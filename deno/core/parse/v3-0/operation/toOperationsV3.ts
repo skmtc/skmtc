@@ -99,6 +99,7 @@ export const toOperationV3 = ({
       new OasOperation(
         {
           pathItem,
+          document: context.oasDocument,
           path,
           method,
           operationId,

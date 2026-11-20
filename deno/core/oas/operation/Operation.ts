@@ -16,6 +16,7 @@ import type { OpenAPIV3 } from 'openapi-types'
 import type { OasSecurityRequirement } from '../securityRequirement/SecurityRequirement.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasServer } from '../server/Server.ts'
+import type { OasDocument } from '@/oas/document/Document.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { namesNothing, toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
@@ -35,6 +36,12 @@ export type OperationFields = {
   method: Method
   /** The parent path item containing this operation */
   pathItem: OasPathItem | undefined
+  /**
+   * The document that holds this operation. It gives the root `security` and
+   * `servers` that {@link OasOperation.toEffectiveSecurity} and
+   * {@link OasOperation.toEffectiveServers} fall back to.
+   */
+  document?: OasDocument | undefined
   /** Unique identifier for the operation */
   operationId?: string | undefined
   /** Brief summary of the operation */
@@ -109,7 +116,11 @@ export class OasOperation extends OasBase {
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
-  /** Security requirements for this operation */
+  /**
+   * The operation's own security requirements, as written. `undefined` means
+   * that the document's root `security` applies; `[]` means no security. Read
+   * {@link OasOperation.toEffectiveSecurity} for the requirements that apply.
+   */
   security: OasSecurityRequirement[] | undefined
   /** Whether this operation is deprecated */
   deprecated: boolean | undefined
@@ -117,8 +128,13 @@ export class OasOperation extends OasBase {
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
   extensionFields: Record<string, unknown>
-  /** Servers for this operation */
+  /**
+   * The operation's own servers, as written. `undefined` means that the path
+   * item's servers apply, or else the document's. Read
+   * {@link OasOperation.toEffectiveServers} for the servers that apply.
+   */
   servers: OasServer[] | undefined
+  #document: OasDocument | undefined
   /**
    * Creates a new OasOperation instance from operation field data.
    *
@@ -129,6 +145,7 @@ export class OasOperation extends OasBase {
     this.path = fields.path
     this.method = fields.method
     this.pathItem = fields.pathItem
+    this.#document = fields.document
     this.operationId = fields.operationId
     this.summary = fields.summary
     this.tags = fields.tags ?? []
@@ -256,6 +273,31 @@ export class OasOperation extends OasBase {
    */
   toEffectiveParameters(): (OasParameter | OasRef<'parameter'>)[] {
     return toEffectiveParameters({ own: this.parameters, shared: this.pathItem?.parameters })
+  }
+
+  /**
+   * The security requirements that apply to this operation, as OpenAPI
+   * defines them: the operation's own `security` when it sets one, else the
+   * document's root `security`. An empty array means that no security
+   * applies, which is also what an operation built without its document
+   * gives when it sets no `security`.
+   *
+   * @returns the requirements that apply; any one of them is enough
+   */
+  toEffectiveSecurity(): OasSecurityRequirement[] {
+    return this.security ?? this.#document?.security ?? []
+  }
+
+  /**
+   * The servers that apply to this operation, as OpenAPI defines them: the
+   * operation's own `servers` when it sets them, else the path item's, else
+   * the document's root `servers`. An empty array means that no server is
+   * given, so the paths are relative to the host that serves the document.
+   *
+   * @returns the servers that apply
+   */
+  toEffectiveServers(): OasServer[] {
+    return this.servers ?? this.pathItem?.servers ?? this.#document?.servers ?? []
   }
 
   /**

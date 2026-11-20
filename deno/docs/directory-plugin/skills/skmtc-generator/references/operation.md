@@ -75,7 +75,14 @@ a response shape) breaks the moment the schema evolves.
   facts; the target-syntax path template (`/users/${id}` vs
   `"/users/{id}"`) is RENDER-time work done by your lang layer's
   path-template helper inside a `toString()` body.
-- **Grouping**: `operation.tags`.
+- **Security and servers**: `operation.toEffectiveSecurity()` and
+  `operation.toEffectiveServers()`. Each gives an array with the inheritance
+  done: the operation's own value, else the path item's (servers only), else
+  the document's root value. Do not read `operation.security` or
+  `operation.servers` for this. They hold what the operation writes, and
+  `undefined` there means "inherited". An empty array from
+  `toEffectiveSecurity()` means no security applies.
+- **Grouping**: `operation.tags`, `[]` when the operation has none.
 
 ## 3. The operation law: schemas in your output are peer references
 

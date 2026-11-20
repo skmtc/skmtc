@@ -79,6 +79,16 @@ How core does it:
 - `enum`, operation `security`, and path item and operation `servers` keep
   `| undefined` until step 4 of the order of work, when they become
   `| Nothing`.
+- For `security` and `servers`, `undefined` means "inherited". Core resolves
+  the inheritance: `operation.toEffectiveSecurity()` (own, else root) and
+  `operation.toEffectiveServers()` (own, else path item, else root). Each
+  gives an array, as `toEffectiveParameters()` does. gen-cli
+  (`CliRequestData.ts:171`) and gen-md-docs (`OperationDoc.ts:49`) each
+  resolved it themselves. The parser gives each operation its document, as
+  it gives `OasSecurityRequirement`. Webhooks do not get them: the root
+  `servers` describe the API, not where a webhook goes.
+- `SiblingKeywords` keeps optional fields. There `undefined` means "does not
+  override the target", and its doc comment says so.
 
 The gen-cli report counts 73 of 125 `??` that give an empty default. Most of
 them go when the source gives the default. Some read gen-cli's own `x-forge-*`

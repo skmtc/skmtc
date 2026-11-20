@@ -19,6 +19,14 @@ import { integerFormat } from '@/oas/integer/integer-types.ts'
  * (`example`, `default`, `enums`, `format`) is kept as written, and `clone`
  * takes it only when it fits. {@link toSkippedSiblings} names the keywords
  * `clone` leaves out, for a generator to log.
+ *
+ * Each field overrides the target's field of the same name, so a field that
+ * is `undefined` does not override: the target's value stays. This is why
+ * `properties`, `required` and `extensionFields` stay optional here, while a
+ * schema class gives them an empty default. A field that is set overrides
+ * even when it is empty: `description: ''` removes the target's description.
+ * `properties`, `required` and `extensionFields` merge with the target's
+ * instead.
  */
 export type SiblingKeywords = {
   /**

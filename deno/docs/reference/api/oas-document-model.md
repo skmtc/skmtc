@@ -121,7 +121,8 @@ class OasOperation {
   parameters: (OasParameter | OasRef<'parameter'>)[]    // [] when left out
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   responses: Record<string, OasResponse | OasRef<'response'>>
-  security: OasSecurityRequirement[] | undefined        // undefined: the root's security applies
+  security: OasSecurityRequirement[] | undefined        // as written; undefined: the root's applies
+  servers: OasServer[] | undefined                      // as written; undefined: the path item's or root's apply
   deprecated: boolean | undefined
   extensionFields: Record<string, unknown>              // {} when left out
 
@@ -131,6 +132,10 @@ class OasOperation {
   toRequestBody<V>(map: (args: ToRequestBodyArgs) => V, mediaType?: string): V | undefined
   toSuccessResponse(): OasResponse | OasRef<'response'> | undefined
   toSuccessResponseCode(): string | undefined
+
+  // Security and server helpers
+  toEffectiveSecurity(): OasSecurityRequirement[]
+  toEffectiveServers(): OasServer[]
 
   // Parameter helpers
   toEffectiveParameters(): (OasParameter | OasRef<'parameter'>)[]
@@ -170,6 +175,26 @@ The operation's own parameters — path, query, `querystring`, header, cookie.
 May be inline or refs. The path item's parameters are not in this field. Use
 `toEffectiveParameters()` to get both lists merged, or `toParams()` or
 `toParametersObject()` to get them merged with each ref resolved.
+
+#### `toEffectiveSecurity()` and `toEffectiveServers()`
+
+An operation can leave out `security` and `servers`. Then it inherits them, so
+the `security` and `servers` fields hold `undefined`. Do not read these fields
+to find out what applies. Call the two methods. Each one gives an array:
+
+| Method | Gives |
+| --- | --- |
+| `toEffectiveSecurity()` | The operation's own `security`, else the document's root `security`. |
+| `toEffectiveServers()` | The operation's own `servers`, else the path item's, else the document's root `servers`. |
+
+An empty array has a meaning of its own. From `toEffectiveSecurity()`, it
+means that no security applies, as `security: []` on an operation does. From
+`toEffectiveServers()`, it means that the document gives no server.
+
+```ts fragment
+const requirements = operation.toEffectiveSecurity()  // any one of them is enough
+const baseUrl = operation.toEffectiveServers()[0]?.url ?? ''
+```
 
 #### `requestBody: OasRequestBody | OasRef<'requestBody'> | undefined`
 
