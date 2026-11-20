@@ -37,7 +37,7 @@ class ProgramDocument {
     this.name = document.info.title
     this.version = document.info.version
     this.description = document.info.description
-    this.schemes = Object.keys(document.components?.securitySchemes ?? {})
+    this.schemes = Object.keys(document.components.securitySchemes)
     this.extensionFields = document.extensionFields
   }
 }

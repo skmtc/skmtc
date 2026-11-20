@@ -127,8 +127,8 @@ class CliObjectMember {
     const shape = match(schema)
       .returnType<ObjectMemberShape>()
       .with({ type: 'object' }, (object) => ({
-        properties: Object.entries(object.properties ?? {}),
-        required: object.required ?? [],
+        properties: Object.entries(object.properties),
+        required: object.required,
       }))
       .otherwise(() => ({ properties: [], required: [] }))
 
@@ -545,7 +545,7 @@ class RawForm {
     const rawSchema = requestBody.toSchema(media.mediaType)
     const properties = match(multipart === undefined ? undefined : requestBody.toSchema(multipart.mediaType)?.resolve())
       .returnType<BodyProperty[]>()
-      .with({ type: 'object' }, ({ properties }) => Object.entries(properties ?? {}))
+      .with({ type: 'object' }, ({ properties }) => Object.entries(properties))
       .otherwise(() => [])
     const payload = properties.find(([, schema]) =>
       rawSchema?.isRef() === true && schema.isRef() && schema.toRefName() === rawSchema.toRefName()
@@ -905,7 +905,7 @@ class ObjectPropertyFields implements FieldsPart {
           .otherwise(() => [])
       )
     )
-    const names = [...new Set(objects.flatMap(({ object: member }) => Object.keys(member.properties ?? {})))]
+    const names = [...new Set(objects.flatMap(({ object: member }) => Object.keys(member.properties)))]
     const part = !flatten || names.length === 0 || path.length > MAX_NESTING
       ? new SinglePropertyField({ ...args, schema: object })
       : new FlattenedObjectFields({ ...args, object, objects, names })
@@ -948,15 +948,15 @@ class FlattenedObjectFields implements FieldsPart {
         path: [...path, childName],
         prefix: words,
         versions: objects.flatMap(({ version, object: member }) => {
-          const child = member.properties?.[childName]
+          const child = member.properties[childName]
 
           return child === undefined ? [] : [{
             member: version.member,
             schema: child,
-            steps: [...version.steps, (member.required ?? []).includes(childName)],
+            steps: [...version.steps, member.required.includes(childName)],
           }]
         }),
-        required: required && objects.every(({ object: member }) => (member.required ?? []).includes(childName)),
+        required: required && objects.every(({ object: member }) => member.required.includes(childName)),
         overrides,
         conflicts,
         implies,
@@ -994,7 +994,7 @@ class UnionPropertyFields implements FieldsPart {
     const objects = members.filter((member) =>
       match(member)
         .returnType<boolean>()
-        .with({ type: 'object' }, ({ properties }) => !isEmpty(properties ?? {}))
+        .with({ type: 'object' }, ({ properties }) => !isEmpty(properties))
         .otherwise(() => false)
     )
     const part = !flatten || objects.length === 0 || path.length > MAX_NESTING

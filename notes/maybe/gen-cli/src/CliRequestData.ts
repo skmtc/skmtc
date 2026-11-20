@@ -1,8 +1,7 @@
-import type { GenerateContextType, OasOperation } from '@skmtc/core'
+import type { OasOperation } from '@skmtc/core'
 import type { CliOption } from './CliOption.ts'
 import type { CliBodyMedia, CliRawParts, CliRequestBody } from './CliRequestBody.ts'
 import { CliWords } from './CliWords.ts'
-import { OpenApiDocument } from './OpenApiDocument.ts'
 import type { CommandInputs } from './CommandInputs.ts'
 
 /** One positional, as the run base file reads it. */
@@ -102,7 +101,6 @@ export type CliRequestShape = {
 
 /** Arguments for {@link CliRequestData}. */
 type CliRequestDataArgs = {
-  context: GenerateContextType
   operation: OasOperation
   /** The command path below the program: `d1 list`. */
   command: string
@@ -158,7 +156,6 @@ export class CliRequestData {
 
   constructor(
     {
-      context,
       operation,
       command,
       inputs,
@@ -168,7 +165,7 @@ export class CliRequestData {
       binaryOutput,
     }: CliRequestDataArgs,
   ) {
-    const requirements = operation.security ?? new OpenApiDocument({ context }).value.security ?? []
+    const requirements = operation.toEffectiveSecurity()
     const { positionals, sent: fields } = inputs
     const options = inputs.options.filter(({ field }) => field.location !== 'body')
     const bodyOptions = inputs.options.filter(({ field }) => field.location === 'body')

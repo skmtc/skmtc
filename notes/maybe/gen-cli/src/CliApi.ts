@@ -123,13 +123,13 @@ export class CliApi extends TsSnippet {
     super({ context })
 
     const document = new OpenApiDocument({ context }).value
-    const schemes = Object.entries(document.components?.securitySchemes ?? {}).map((
+    const schemes = Object.entries(document.components.securitySchemes).map((
       [name, scheme],
     ) => [name, scheme.resolve()] as const)
     const manyApiKeys = schemes.filter(([, scheme]) => scheme.type === 'apiKey').length > 1
 
     this.data = {
-      baseUrl: new ServerUrl({ server: document.servers?.[0] }).url,
+      baseUrl: new ServerUrl({ server: document.servers[0] }).url,
       envPrefix: settings.envPrefix,
       auth: Object.fromEntries(schemes.flatMap(([name, scheme]) => {
         const auth = new CliAuthEntry({

@@ -377,6 +377,24 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
    files), and fix `gen-md-docs/src/snippets/Parameters.ts:80`, which tests
    `parameter.content !== undefined`.
 3. Measure gen-cli again with `complexity.ts` and `classify-branches.ts`.
+   Measured 2026-11-20 on core 0.45.0, with gen-zod 0.4.4 and gen-typescript
+   0.2.19 from skmtc-generators in place of the cli-sandbox clones:
+
+   |  | Total | Decision points | `??` | `?.` |
+   | --- | --- | --- | --- | --- |
+   | Before step 2 (port only) | 883 | 396 | 125 | 47 |
+   | After step 2 | 868 | 381 | 114 | 43 |
+
+   Step 2 removed 15 decisions, not the "about 60 of 73" estimated below.
+   Most of gen-cli's 34 remaining empty-collection fallbacks do not read core
+   fields:
+
+   - 14 read gen-cli's own records (`shape.versions[name] ?? []`). A total
+     record or a `Map` with a default in gen-cli removes them.
+   - 11 read enrichments and `x-forge-*` extensions. Step 7 (valibot
+     defaults) removes them.
+   - 4 read `enum` (step 4), and 3 follow an accessor that can give
+     `undefined`: `toSuccessResponse()`, `requestBody`, `servers[0]` (step 6).
 4. Scalars to `Nothing` in the parser: 2 to 4 days, a breaking change.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
