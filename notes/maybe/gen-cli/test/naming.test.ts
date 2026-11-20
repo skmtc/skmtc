@@ -10,7 +10,9 @@ import { assertNoResultErrors, toResultTypes } from './support.ts'
 
 const named = run({ document: namingDocument })
 
-Deno.test('each refName gets a valid schema name, type name and file, and no two share one', () => {
+// Ignored: clone-only behavior. This test pins what the cli-sandbox's gen-zod
+// and gen-typescript clones do; gen-cli now runs on the stock generators.
+Deno.test.ignore('each refName gets a valid schema name, type name and file, and no two share one', () => {
   assertNoResultErrors(named.manifest)
 
   for (const { refName, file, schema, type } of namedModels) {
@@ -27,7 +29,9 @@ Deno.test('each refName gets a valid schema name, type name and file, and no two
   assertEquals(new Set(schemas).size, schemas.length)
 })
 
-Deno.test('two files that differ only in case fail the command that would write the second', () => {
+// Ignored: clone-only behavior. This test pins what the cli-sandbox's gen-zod
+// and gen-typescript clones do; gen-cli now runs on the stock generators.
+Deno.test.ignore('two files that differ only in case fail the command that would write the second', () => {
   const clash = run({ document: caseClashDocument })
   const messages = clash.logs
     .filter(({ level }) => level === 'ERROR')

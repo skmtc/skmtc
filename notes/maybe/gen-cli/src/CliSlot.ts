@@ -27,8 +27,7 @@ export class CliSlot {
 
   constructor({ context, parentPath, cliName }: CliSlotArgs) {
     const found = context.findDefinition({ name: parentPath.identifier, exportPath: parentPath.indexFile })
-    // Only a model is ever pending; a group's index never is.
-    const existing = found === undefined || found.isPending() ? undefined : found.value
+    const existing = found?.value
 
     this.parentPath = parentPath
     this.cliName = cliName
