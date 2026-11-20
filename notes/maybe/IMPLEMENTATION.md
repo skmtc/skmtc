@@ -1,0 +1,262 @@
+# Maybe types: implementation decisions
+
+The owner made these decisions on 2026-11-20. They set how `@skmtc/core`
+expresses absence, empty values and expected failures, so that generators
+need fewer decisions. The aim is a low cyclomatic complexity in generator
+code.
+
+Sources:
+
+- [`gen-cli.md`](gen-cli.md): the gen-cli report. It groups the 397 decision
+  points that are left in gen-cli by what they test.
+- [`README.md`](README.md): the design of the classes.
+- [`prototype/mod.ts`](prototype/mod.ts): the prototype of `Nothing`,
+  `Maybe`, `Loop`, `Wrap` and `Group`.
+- [`gen-cli/`](gen-cli/): a copy of the generator, from
+  `cli-sandbox/cloudflare/.skmtc/cli/gen-cli`.
+
+## 1. `Nothing` and `Maybe`
+
+- `Nothing` is our own class. We do not import Effect's `Option` (see
+  [Not taken from Effect](#not-taken-from-effect)).
+- `Nothing` is a singleton. Its `toString()` returns `''`.
+- `Maybe<T> = T | Nothing`. There is no `Some` wrapper. A present value stays
+  the value itself, so a template literal renders it with no extra step.
+- `Nothing.is(value)` tests a symbol on the value, as Effect's `isOption`
+  tests its `TypeId`. It does not use `instanceof`: when a bundle holds two
+  copies of core, `instanceof` gives `false` (the same trap as
+  `DanglingRefError.is`).
+- A separator belongs to a `List`, never to a template literal. In
+  `${a}, ${b}`, a `b` that is `Nothing` leaves `, ` in the output. A lint
+  rule in `@skmtc/lint-plugin` can find this.
+
+## 2. Collections default to empty
+
+A collection that the document leaves out is an empty collection (`{}` or
+`[]`), set in the parser. It is never `Maybe`. JSON Schema states this for
+`properties` ("Omitting this keyword has the same assertion behavior as an
+empty object") and for `required` ("the same behavior as an empty array").
+
+Default to empty:
+
+- `properties`, `patternProperties`, `required`
+- `parameters`, `tags`
+- `headers`, `examples`, `links`, `callbacks`, `components.*`
+- `discriminator.mapping`, response `content`
+
+These keywords are different. Keep them as `T[] | Nothing`:
+
+| Keyword | Left out | Empty |
+| --- | --- | --- |
+| `enum` | any value is valid | no value is valid |
+| `security` (operation) | the root's security applies | no security: "To remove a top-level security declaration, an empty array can be used" |
+| `servers` (path item, operation) | the parent's servers apply | the specification does not say |
+
+`allOf`, `anyOf` and `oneOf` can default to `[]`. The specification says that
+each "MUST be a non-empty array", so a valid document never holds `[]`.
+
+`additionalProperties` is not a collection. When it is left out, its value is
+`true` (any other key is valid), not `false`.
+
+The gen-cli report counts 73 of 125 `??` that give an empty default. Most of
+them go when the source gives the default. Some read gen-cli's own `x-forge-*`
+extensions, and those stay until the generator parses its extensions with
+defaults (section 7).
+
+## 3. Scalars
+
+A JSON key has three states: left out, `null`, or a value. `?.` and `??` treat
+`null` and `undefined` as the same, so code that uses them loses `null`.
+
+An example in core today, `oas/schema/siblings.ts:140`:
+
+```ts
+default: over?.default ?? base.default,
+```
+
+For `{ allOf: [{ $ref: X }], default: null }`, where `X` has `default: 'a'`,
+the merged default is `'a'`. The reference site said `null`. Line 139 does the
+same with `example`. With `Nothing`, a key that is left out is `Nothing`, and
+`null` stays `null`. `??` cannot merge them, because `Nothing` is an object.
+
+| Group | Fields | Type |
+| --- | --- | --- |
+| The specification gives a default | `deprecated`, `readOnly`, `writeOnly`, `nullable`, `uniqueItems` (`false`); parameter `required` (`false`, and `true` for a path parameter); `style` (from `in`); `explode` (`true` when `style` is `form`); `allowReserved` (`false`) | The parser sets the default. Never `Nothing` |
+| Left out means no constraint or no text | `title`, `description`, `summary`, `format`, `pattern`, `minimum`, `maximum`, `minLength`, `maxLength`, `multipleOf`, `minItems`, `maxItems` | `T \| Nothing` |
+| Left out is not `null` | `default`, `example`, `const` | `JsonValue \| Nothing` |
+
+- `minimum: 0` is a value. A test such as `if (schema.minimum)` drops it.
+  `Nothing.is` does not.
+- Use `JsonValue`, not `unknown`. `unknown | Nothing` is `unknown`, so the type
+  says nothing.
+- `''`, `false` and `0` are values, as in the prototype. **This changes the
+  prototype on one point:** `prototype/mod.ts` treats `null` as absent
+  (`O.fromNullable`). Here `null` is a value.
+
+### Prose that is empty
+
+`title`, `description` and `summary` become `Nothing` when they are `''` or
+hold only whitespace. Core does this after the sibling merge, not in the
+parser:
+
+- A reference site can remove the target's text with
+  `{ allOf: [{ $ref }], description: '' }`. The merge sees `''`, so `''` wins.
+  After the merge, the field is `Nothing`.
+- A generator then never renders an empty doc comment (`/** */`) or
+  `.describe('')`, and it needs no test for `''`.
+- `pattern: ''`, `const: ''`, `default: ''` and `''` in `enum` stay values.
+
+The cost: `toJsonSchema()` leaves out `description: ''`. The owner accepted
+this. No code outside `core/oas` calls `toJsonSchema()` in skmtc or
+skmtc-generators. skmtc-hub was not checked.
+
+## 4. A new `List` in `@skmtc/core`
+
+The `List` in `@skmtc/lang-typescript` does too much. A new, smaller `List`
+goes into core. Core is the right place, because a separator that the caller
+gives holds no TypeScript syntax.
+
+- `new List(items: Stringable[], separator = ', ')`.
+- `toString()` drops each absent item and joins the others with the
+  separator. It decides presence from structure. It never renders an item to
+  find out whether it is empty.
+- A `List` with no present items is absent too. A parent `List` then drops it
+  with its separator. `Nothing` and `List` share one absent check, a symbol
+  method, not `instanceof`.
+- No bookends. A part such as `.conflicts(${list})`, which renders only when
+  the list has items, needs a class that puts a prefix and a suffix around
+  content and is absent when the content is absent (`Wrap` in the prototype).
+  Add it when a generator needs it.
+- No `skipEmpty` and no `undefined` items. `Nothing` is the one way to say
+  that an item is absent.
+- The `List` in `@skmtc/lang-typescript` is removed in the same breaking
+  release, so there is one `List`.
+
+This settles finding 5 of the gen-cli report. The part says it is absent: it
+is `Nothing`, or its constructor gives `Nothing`. The parent `List` drops it.
+That replaces both "the parent decides whether a child exists" (`design.md`)
+and "the condition in the part" (gen-cli).
+
+## 5. Expected failures as values
+
+Effect keeps failures that you expect (its error channel) apart from bugs
+(defects, which it throws). Core does the same:
+
+- A failure that you expect is a value.
+- A bug in a generator is still thrown.
+
+**Dangling refs.** `client.json` `settings.system.danglingRefs` stays the
+switch between the two modes:
+
+| Mode | Today | Change |
+| --- | --- | --- |
+| Strict (kind not in `danglingRefs`, CLI) | The parser removes what holds the ref and logs `DANGLING_REF` (`ParseContext.ts:701`). No generator sees the ref | None |
+| Tolerant (kind in `danglingRefs`, skmtc-hub) | `resolve()`, `insertModel` and `toParams()` throw `DanglingRefError`. The generator must catch it | They return `T \| DanglingRef`. The generator decides with one router arm |
+
+- `DanglingRef` is a class with `isDangling()`, as core tells `OasRef` apart
+  with `isRef()` and `PendingDefinition` with `isPending()`. Its check uses a
+  symbol, as `Nothing.is` does. There is no wrapper: a ref that resolves is
+  the value itself.
+- `ModelRef` gets a tag, `state: 'built' | 'suspended' | 'dangling'`. With
+  ts-pattern's `.exhaustive()`, the compiler names each ref snippet that has
+  no arm for `'dangling'`.
+- The generator decides in all modes. Core does not choose a fallback,
+  because in skmtc-hub the generator must decide.
+
+Why: the same stock generators run in both modes. Today the type does not show
+the dangling case, so in skmtc-hub each stock generator except gen-md-docs
+fails the run when it meets a dangling ref. gen-md-docs uses `safeResolve`,
+which has a bare `catch {}`, so it also hides real bugs in `resolve()` as a
+plain name. The value form removes the reason to write that catch.
+
+Core already does this for one kind: when `danglingRefs` lists `allOfMember`,
+a dangling `allOf` member is `{}` (`ParseContext.ts:784`).
+
+## 6. Accessors always return a value
+
+An accessor that can find nothing returns an empty object, not `undefined`.
+Example: `operation.toSuccessResponse()?.resolve()` puts a `?.` at each call
+site. The accessor can return an empty response. Core already has
+`OasVoid.empty()` for a schema that is not there. The skill idiom
+`?? OasVoid.empty()` then goes too.
+
+## 7. Parse, don't validate
+
+Check a fact one time, at the boundary. Then give the generator data that is
+complete and normalized.
+
+- In core's parser, use valibot `v.pipe(schema, v.transform(...))`. Core
+  already uses it 10 times in `parse/` and `types/`.
+- Enrichment schemas give their defaults with `v.optional(schema, default)`.
+- `toGeneratorEnrichment` returns the schema's defaults, not `undefined`.
+  gen-cli has `toGeneratorEnrichment(...) ?? {}` (`ProgramSettings.ts:71`).
+- A generator can check a precondition one time in a class, as gen-cli's
+  `OpenApiDocument` does.
+
+## Not taken from Effect
+
+**`Option`.** Checked on `effect@4.1.4`:
+
+- `Option.none().toString()` gives `"none()"`, and `Option.some('x')` gives
+  `'some("x")'`. `None` cannot render `''` unless we change its prototype, and
+  each `Some` must be unwrapped before it renders. In v3, both render as JSON.
+- An import of `npm:effect@4.1.4/Option` downloads all of the package
+  (58 MB). Core also ships to npm, so each user of core would install it.
+- We take the names where they fit. v4 renamed `fromNullable` to
+  `fromNullishOr`.
+
+**The Effect runtime** (`Effect.gen`, services, layers). Generation is
+synchronous and deterministic.
+
+**`pipe` in generators.** Effect's `pipe` is synchronous, so that is not the
+reason:
+
+1. Generator output is a tree. A snippet has many children and is built with
+   nested constructors. `pipe` passes one value through a line of steps.
+2. Skmtc builds with classes, not render functions. Each `pipe` step is a
+   function, so callbacks would replace child classes.
+3. Data-last calls need curried helpers or Effect's `dual`, which takes both
+   argument orders and so gives two call styles. Without them, each step is a
+   lambda, and `complexity.ts` counts each lambda as a function.
+
+`pipe` fits the parse phase, where data goes through a line of steps. Valibot's
+`v.pipe` already does this (section 7).
+
+## Open
+
+- **Lookup tables in place of router arms.** gen-cli's `METHOD_NAMES` is the
+  pattern. Keep ts-pattern for real routing. To decide later, with more
+  examples.
+- **`map` and `complexity.ts`.** A part that wraps a present value (for
+  example `.option('--body <value>', ${description})`) still needs a `map`. The
+  decision moves into core, but `complexity.ts` counts the arrow function as a
+  function, so the total does not change. Use forms with no callback where
+  building the value has no side effects. Keep the lazy callback form only
+  where the build registers imports.
+- **The absent check.** Name the symbol method that `Nothing`, `List` and
+  later `Wrap` share.
+
+## Expected effect on gen-cli
+
+These are estimates from the classification in [`gen-cli.md`](gen-cli.md),
+not measurements.
+
+| Change | Decision points removed |
+| --- | --- |
+| `Nothing` and the new `List` | about 75 (absence tests, `toString()` that returns `''`, about 8 ternaries) |
+| Empty defaults at the source | about 60 of 73 |
+| `override.x ?? document.x` | 0 of 49: these are rules |
+| Router arms, `&&`, `\|\|`, loops | 0 of 118 |
+
+The decision points go from 397 to about 260 (−35%). The highest score stays
+12 (`CliValueChoice`, the router of value kinds).
+
+## Order of work
+
+1. `Nothing` and the new `List` in core: about half a day with tests.
+2. Empty defaults for collections in core: 1 to 2 days, plus updates to the
+   stock generators.
+3. Measure gen-cli again with `complexity.ts` and `classify-branches.ts`.
+4. Scalars to `Nothing` in the parser: 2 to 4 days, a breaking change.
+5. Dangling refs as values, accessors that always return a value, and
+   enrichment defaults: not estimated.
