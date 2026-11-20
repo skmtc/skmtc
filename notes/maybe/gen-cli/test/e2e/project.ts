@@ -4,8 +4,10 @@
  */
 import { dirname, fromFileUrl, join } from '@std/path'
 
-// The sandbox that holds this generator, five levels up from this folder.
-const sandbox = fromFileUrl(new URL('../../../../../', import.meta.url))
+// The cli-sandbox's Cloudflare project, for its base files and import map. This
+// copy of the generator lives in skmtc's notes/maybe, next to skmtc-root's
+// cli-sandbox checkout: seven levels up to skmtc-root.
+const sandbox = fromFileUrl(new URL('../../../../../../../cli-sandbox/cloudflare/', import.meta.url))
 
 /** The output of one `deno` call in the project. */
 export type Output = {

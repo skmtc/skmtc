@@ -30,8 +30,9 @@ const cliAudience = 'cf-cli'
 
 const here = dirname(fromFileUrl(import.meta.url))
 const cache = join(here, '.cache')
-// scripts → gen-cli → cli → .skmtc → the sandbox.
-const sandbox = join(here, '../../../..')
+// scripts → gen-cli → maybe → notes → the worktree → skmtc-worktrees →
+// skmtc-root, then the cli-sandbox's Cloudflare project.
+const sandbox = join(here, '../../../../../..', 'cli-sandbox/cloudflare')
 // Named after the release: a new release is fetched, not read from an older cached file.
 const documentPath = join(cache, `openapi.forge.${releaseSha.slice(0, 8)}.json`)
 const project = join(cache, 'project')
@@ -78,13 +79,28 @@ const isCfOperation = (operation: Record<string, unknown>): boolean => {
   return skip !== true && audienceOk
 }
 
+// The stock gen-zod names `stream_watermarkAtUpload` and
+// `stream_watermark_at_upload` both `streamWatermarkAtUpload`, so the two
+// operations that use them fail the run with `Registered definition
+// mismatch`. The cli-sandbox's gen-zod clone gave them two names. Left out
+// until skmtc-generators fixes the name.
+const NAME_COLLISIONS: Record<string, string> = {
+  '/accounts/{account_id}/stream/copy': 'post',
+  '/accounts/{account_id}/stream/direct_upload': 'post',
+}
+
+const isNameCollision = (path: string, method: string): boolean => NAME_COLLISIONS[path] === method
+
 const include: IncludePaths = Object.fromEntries(
   Object.entries(document.paths).flatMap(([path, pathItem]) => {
     // `unknown`: the x-fern-* keys are not keys the OpenAPI types know.
     const methods = Object.entries(pathItem ?? {}).flatMap(([method, operation]: [string, unknown]): [
       Method,
       string[],
-    ][] => isMethod(method) && isRecord(operation) && isCfOperation(operation) ? [[method, []]] : [])
+    ][] =>
+      isMethod(method) && isRecord(operation) && isCfOperation(operation) && !isNameCollision(path, method)
+        ? [[method, []]]
+        : [])
 
     return methods.length > 0 ? [[path, Object.fromEntries(methods)]] : []
   }),

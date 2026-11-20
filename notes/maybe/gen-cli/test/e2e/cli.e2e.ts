@@ -9,9 +9,10 @@ import { assertNoResultErrors } from '../support.ts'
 import { bodyDocument } from '../bodyFixtures.ts'
 import { run } from '../run.ts'
 
-// The sandbox that holds this generator, five levels up from this folder: its
-// base files (spec §6.2) and its import map are the project's.
-const sandbox = fromFileUrl(new URL('../../../../../', import.meta.url))
+// The cli-sandbox's Cloudflare project: its base files (spec §6.2) and its
+// import map are the project's. Seven levels up to skmtc-root, as in
+// `project.ts`.
+const sandbox = fromFileUrl(new URL('../../../../../../../cli-sandbox/cloudflare/', import.meta.url))
 
 /** The output of one `deno` call in the project. */
 type Output = {

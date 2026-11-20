@@ -1,0 +1,3 @@
+scripts/.cache/
+coverage/
+coverage.lcov
