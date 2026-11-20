@@ -3,6 +3,8 @@ import { applyModifiers } from "./applyModifiers.ts";
 import { List, type Maybe } from '@skmtc/core'
 import type { GenerateContextType, GeneratorKey, Modifiers, OasInteger } from '@skmtc/core'
 import { ZodConstraint } from "./ZodConstraints.ts";
+import { withoutNull } from "./withoutNull.ts";
+import { match } from "ts-pattern";
 
 type ZodIntegerArgs = {
   context: GenerateContextType;
@@ -44,9 +46,11 @@ export class ZodInteger extends TsSnippet {
     let content: string;
 
     if (Array.isArray(enums)) {
-      content = enums.length === 1
-        ? `z.literal(${enums[0]})`
-        : `z.union([${enums.map((e) => `z.literal(${e})`).join(", ")}])`;
+      const members = withoutNull(enums);
+      content = match(members.length)
+        .with(0, () => "z.never()")
+        .with(1, () => `z.literal(${members[0]})`)
+        .otherwise(() => `z.union([${members.map((e) => `z.literal(${e})`).join(", ")}])`);
       return applyModifiers(content, this.modifiers);
     } else {
       content = `z.number().int()`;

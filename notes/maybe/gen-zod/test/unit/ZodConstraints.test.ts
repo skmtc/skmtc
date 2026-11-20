@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { nothing } from "@skmtc/core";
 import { ZodConstraint } from "../../src/ZodConstraints.ts";
 import { toGenerateContext } from "../helpers/toGenerateContext.ts";
 
@@ -12,14 +13,25 @@ Deno.test("ZodConstraint - with valid value", () => {
   assertEquals(constraint.toString(), ".min(5)");
 });
 
-Deno.test("ZodConstraint - with undefined value", () => {
-  const constraint = new ZodConstraint({
+Deno.test("ZodConstraint.from - a schema with no limit gives nothing, which renders as an empty string", () => {
+  const constraint = ZodConstraint.from({
     context: toGenerateContext(),
     name: "min",
-    value: undefined,
+    value: nothing,
   });
 
-  assertEquals(constraint.toString(), "");
+  assertEquals(constraint, nothing);
+  assertEquals(`${constraint}`, "");
+});
+
+Deno.test("ZodConstraint.from - 0 is a limit", () => {
+  const constraint = ZodConstraint.from({
+    context: toGenerateContext(),
+    name: "gte",
+    value: 0,
+  });
+
+  assertEquals(`${constraint}`, ".gte(0)");
 });
 
 Deno.test("ZodConstraint - with zero value", () => {

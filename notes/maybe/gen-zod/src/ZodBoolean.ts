@@ -1,6 +1,8 @@
 import { applyModifiers } from "./applyModifiers.ts";
 import type { GenerateContextType, GeneratorKey, Maybe, Modifiers, OasBoolean } from '@skmtc/core'
 import { TsSnippet } from "@skmtc/lang-typescript";
+import { withoutNull } from "./withoutNull.ts";
+import { match } from "ts-pattern";
 
 type ZodBooleanArgs = {
   context: GenerateContextType;
@@ -44,9 +46,11 @@ export class ZodBoolean extends TsSnippet {
       // enums on a boolean (`enum: [true, false]`) carry no extra
       // information vs an unconstrained boolean — fall through to
       // `z.boolean()`.
-      const content = enums.length === 1
-        ? `z.literal(${enums[0]})`
-        : `z.boolean()`;
+      const members = withoutNull(enums);
+      const content = match(members.length)
+        .with(0, () => "z.never()")
+        .with(1, () => `z.literal(${members[0]})`)
+        .otherwise(() => "z.boolean()");
       return applyModifiers(content, this.modifiers);
     }
 

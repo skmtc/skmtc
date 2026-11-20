@@ -71,6 +71,42 @@ Deno.test("toZodValue - string with multiple enum values", () => {
   assertEquals(schemaToZod(schema), 'z.enum(["value1", "value2", "value3"])');
 });
 
+// `nullable` decides whether the value can be null. Written as a member,
+// `null` rendered as the string "null", so the enum accepted the text "null".
+Deno.test("toZodValue - a null enum member is left out; .nullable() lets null through", () => {
+  const schema: OpenAPIV3.SchemaObject = {
+    type: "string",
+    nullable: true,
+    enum: ["a", "b", null],
+  };
+  assertEquals(schemaToZod(schema), 'z.enum(["a", "b"]).nullable()');
+});
+
+Deno.test("toZodValue - the string \"null\" is an enum member like any other string", () => {
+  const schema: OpenAPIV3.SchemaObject = { type: "string", enum: ["null"] };
+  assertEquals(schemaToZod(schema), 'z.literal("null")');
+});
+
+Deno.test("toZodValue - an enum of only null passes null and nothing else", () => {
+  const schema: OpenAPIV3.SchemaObject = {
+    type: "string",
+    nullable: true,
+    enum: [null],
+  };
+  assertEquals(schemaToZod(schema), "z.never().nullable()");
+});
+
+Deno.test("toZodValue - number, integer and boolean enums leave null out too", () => {
+  const number: OpenAPIV3.SchemaObject = { type: "number", nullable: true, enum: [1.5, 2.5, null] };
+  const integer: OpenAPIV3.SchemaObject = { type: "integer", nullable: true, enum: [1, null] };
+  const boolean: OpenAPIV3.SchemaObject = { type: "boolean", nullable: true, enum: [true, null] };
+
+  assertEquals(
+    [schemaToZod(number), schemaToZod(integer), schemaToZod(boolean)],
+    ["z.union([z.literal(1.5), z.literal(2.5)]).nullable()", "z.literal(1).nullable()", "z.literal(true).nullable()"],
+  );
+});
+
 // ============================================================================
 // ARRAY TYPE TESTS
 // ============================================================================

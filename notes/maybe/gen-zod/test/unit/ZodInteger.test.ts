@@ -195,18 +195,20 @@ Deno.test("ZodInteger - multiple enum values", () => {
   );
 });
 
+// `nullable` decides whether the value can be null: `.nullable()` lets it
+// through, so the enum list leaves the null member out.
 Deno.test("ZodInteger - enum with null", () => {
   const zodInteger = new ZodInteger({
     context: toGenerateContext(),
-    schema: new OasInteger({ format: undefined, enums: [1, 2, null] }),
-    modifiers: { required: true },
+    schema: new OasInteger({ format: undefined, nullable: true, enums: [1, 2, null] }),
+    modifiers: { required: true, nullable: true },
     generatorKey: toGeneratorOnlyKey({ generatorId: "@skmtc/gen-zod" }),
     destinationPath: "/test",
   });
 
   assertEquals(
     zodInteger.toString(),
-    "z.union([z.literal(1), z.literal(2), z.literal(null)])",
+    "z.union([z.literal(1), z.literal(2)]).nullable()",
   );
 });
 

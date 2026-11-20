@@ -3,6 +3,8 @@ import type { GenerateContextType, GeneratorKey, Maybe, Modifiers, OasNumber } f
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
 import { ZodConstraint } from "./ZodConstraints.ts";
+import { withoutNull } from "./withoutNull.ts";
+import { match } from "ts-pattern";
 
 type ZodNumberArgs = {
   context: GenerateContextType;
@@ -41,9 +43,11 @@ export class ZodNumber extends TsSnippet {
     let content: string;
 
     if (Array.isArray(enums)) {
-      content = enums.length === 1
-        ? `z.literal(${enums[0]})`
-        : `z.union([${enums.map((e) => `z.literal(${e})`).join(", ")}])`;
+      const members = withoutNull(enums);
+      content = match(members.length)
+        .with(0, () => "z.never()")
+        .with(1, () => `z.literal(${members[0]})`)
+        .otherwise(() => `z.union([${members.map((e) => `z.literal(${e})`).join(", ")}])`);
       return applyModifiers(content, this.modifiers);
     } else {
       content = `z.number()`;

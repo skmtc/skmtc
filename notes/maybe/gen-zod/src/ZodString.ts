@@ -3,6 +3,8 @@ import { applyModifiers } from "./applyModifiers.ts";
 import { List, type Maybe } from '@skmtc/core'
 import type { GenerateContextType, GeneratorKey, Modifiers, OasString } from '@skmtc/core'
 import { ZodConstraint } from "./ZodConstraints.ts";
+import { withoutNull } from "./withoutNull.ts";
+import { match } from "ts-pattern";
 
 type ZodStringArgs = {
   context: GenerateContextType;
@@ -43,9 +45,12 @@ export class ZodString extends TsSnippet {
     // checks add nothing, and `z.enum` / `z.literal` have no `.max()` to
     // call. ZodNumber and ZodInteger drop theirs the same way.
     if (Array.isArray(enums)) {
-      const content = enums.length === 1
-        ? `z.literal("${enums[0]}")`
-        : `z.enum([${enums.map((str) => `"${str}"`).join(", ")}])`;
+      const members = withoutNull(enums);
+      // No member left: no value but `null` passes, and only when nullable.
+      const content = match(members.length)
+        .with(0, () => "z.never()")
+        .with(1, () => `z.literal("${members[0]}")`)
+        .otherwise(() => `z.enum([${members.map((str) => `"${str}"`).join(", ")}])`);
 
       return applyModifiers(content, this.modifiers);
     }

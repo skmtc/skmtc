@@ -502,9 +502,19 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
        `danglingRefs` is. Not needed now.
      - gen-cli's null filter is a CLI concern (an argument cannot be null;
        cf sends `--x null` as the string), not a signal for core.
-     - Still to fix in gen-zod: a `null` member renders as the string
+     - gen-zod (fixed in our copy): a `null` member rendered as the string
        `"null"` (`z.enum(["a", "null"]).nullable()`, 9 schemas in the
-       Cloudflare output). With `nullable` the authority, the enum list
-       should leave `null` out.
+       Cloudflare output). The four scalar snippets now render the members
+       through `withoutNull`, and `.nullable()` lets null through. A list
+       with no member left renders `z.never()`, so `enum: [null]` on a
+       nullable schema passes only null. The real string `"null"` stays
+       (`parent.id` writes `enum: ["null"]`). In the Cloudflare output the
+       9 `"null"` members go, and nothing else changes (594 `.nullable()`
+       before and after). Decision points 65 → 69: the empty-list case is a
+       new rule in each snippet. Port to skmtc-generators after the release.
+     - Found: `ZodConstraints.test.ts` still built a constraint with
+       `value: undefined` after 4b's `ZodConstraint.from` (fixed). Three
+       gen-zod tests import `@skmtc/test-support`, which lives in
+       skmtc-generators and is not in the notes, so they do not run here.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
