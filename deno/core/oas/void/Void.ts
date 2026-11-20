@@ -1,3 +1,5 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -7,9 +9,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type VoidFields = {
   /** A short summary of the void schema */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of what the void represents */
-  description?: string
+  description?: Maybe<string> | undefined
 }
 
 /**
@@ -152,16 +154,16 @@ export class OasVoid extends OasBase {
   /**
    * A short summary of the value.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the value.
    */
-  description: string | undefined
+  description: Maybe<string>
 
   constructor(fields: VoidFields = {}, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
   }
 
   static empty(): OasVoid {

@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -18,9 +21,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** A short summary of the object */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the object */
-  description?: string
+  description?: Maybe<string> | undefined
   /** External documentation for the object */
   externalDocs?: OasExternalDocs | undefined
   /** Record mapping property names to their schemas */
@@ -167,11 +170,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A short summary of the object.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the object.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * External documentation for the object.
    */
@@ -250,8 +253,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
 
   constructor(fields: OasObjectFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.externalDocs = fields.externalDocs
     this.properties = fields.properties ?? {}
     this.required = fields.required ?? []
@@ -510,8 +513,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
     return {
       type: 'object',
-      title: this.title,
-      description: this.description,
+      title: omitNothing(this.title),
+      description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
       properties: omitEmpty(

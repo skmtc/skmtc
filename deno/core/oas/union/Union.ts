@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations } from '@/oas/schema/siblings.ts'
@@ -18,9 +21,9 @@ import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
  */
 export type UnionFields = {
   /** A short summary of the union type */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the union type */
-  description?: string
+  description?: Maybe<string> | undefined
   /** External documentation for the union type */
   externalDocs?: OasExternalDocs | undefined
   /** Whether the union value can be null */
@@ -162,11 +165,11 @@ export class OasUnion extends OasBase {
   /**
    * A short summary of the union.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the union.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * External documentation for the union.
    */
@@ -204,8 +207,8 @@ export class OasUnion extends OasBase {
 
   constructor(fields: UnionFields, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.externalDocs = fields.externalDocs
     this.nullable = fields.nullable
     this.discriminator = fields.discriminator
@@ -315,8 +318,8 @@ export class OasUnion extends OasBase {
 
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
     return {
-      title: this.title,
-      description: this.description,
+      title: omitNothing(this.title),
+      description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
       default: this.default,

@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -17,7 +20,7 @@ export type LinkFields = {
   /** A value or runtime expression to use as the request body when calling the linked operation */
   requestBody?: unknown
   /** A description of the link */
-  description?: string
+  description?: Maybe<string> | undefined
   /** A server to use for the linked operation */
   server?: OasServer
   /** Custom extension fields (x-* properties) */
@@ -55,7 +58,7 @@ export class OasLink {
   /** The request body value or runtime expression for the target operation */
   requestBody: unknown
   /** A description of the link */
-  description: string | undefined
+  description: Maybe<string>
   /** A server to use for the target operation */
   server: OasServer | undefined
   /** Specification Extension fields */
@@ -66,7 +69,7 @@ export class OasLink {
     this.operationId = fields.operationId
     this.parameters = fields.parameters ?? {}
     this.requestBody = fields.requestBody
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.server = fields.server
     this.extensionFields = fields.extensionFields ?? {}
   }
@@ -101,7 +104,7 @@ export class OasLink {
       operationId: this.operationId,
       parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
-      description: this.description,
+      description: omitNothing(this.description),
       server: this.server?.toJsonSchema(options)
     }
   }

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { OasOperation } from './Operation.ts'
 import { OasParameter } from '../parameter/Parameter.ts'
@@ -97,9 +98,9 @@ Deno.test('OasOperation', async t => {
         assertEquals(operation.method, 'get')
         assertEquals(operation.responses, {})
         assertEquals(operation.operationId, undefined)
-        assertEquals(operation.summary, undefined)
+        assertEquals(operation.summary, nothing)
         assertEquals(operation.tags, [])
-        assertEquals(operation.description, undefined)
+        assertEquals(operation.description, nothing)
         assertEquals(operation.parameters, [])
         assertEquals(operation.requestBody, undefined)
         assertEquals(operation.security, undefined)
@@ -124,7 +125,7 @@ Deno.test('OasOperation', async t => {
 
       assertEquals(operation.operationId, 'createProduct')
       assertEquals(operation.summary, 'Create a product')
-      assertEquals(operation.description, undefined)
+      assertEquals(operation.description, nothing)
       assertEquals(operation.tags, [])
     })
 

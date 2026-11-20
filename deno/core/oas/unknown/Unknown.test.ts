@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasUnknown } from './Unknown.ts'
 
@@ -6,8 +7,8 @@ Deno.test('OasUnknown - constructor with no arguments creates empty unknown inst
 
   assertEquals(unknown.type, 'unknown')
   assertEquals(unknown.oasType, 'schema')
-  assertEquals(unknown.title, undefined)
-  assertEquals(unknown.description, undefined)
+  assertEquals(unknown.title, nothing)
+  assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)
@@ -19,7 +20,7 @@ Deno.test('OasUnknown - constructor with title field sets title correctly', () =
   })
 
   assertEquals(unknown.title, 'Unknown Type')
-  assertEquals(unknown.description, undefined)
+  assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)
@@ -30,7 +31,7 @@ Deno.test('OasUnknown - constructor with description field sets description corr
     description: 'A type that is not specified'
   })
 
-  assertEquals(unknown.title, undefined)
+  assertEquals(unknown.title, nothing)
   assertEquals(unknown.description, 'A type that is not specified')
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
@@ -65,8 +66,8 @@ Deno.test('OasUnknown - constructor with extensionFields only', () => {
     'x-internal': true,
     'x-version': '1.0'
   })
-  assertEquals(unknown.title, undefined)
-  assertEquals(unknown.description, undefined)
+  assertEquals(unknown.title, nothing)
+  assertEquals(unknown.description, nothing)
 })
 
 Deno.test('OasUnknown - constructor with example field', () => {
@@ -346,8 +347,8 @@ Deno.test('OasUnknown - all optional fields can be undefined', () => {
     nullable: undefined
   })
 
-  assertEquals(unknown.title, undefined)
-  assertEquals(unknown.description, undefined)
+  assertEquals(unknown.title, nothing)
+  assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)

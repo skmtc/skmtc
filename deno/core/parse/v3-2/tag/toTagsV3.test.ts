@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toTagsV3, type TagObjectV32 } from './toTagsV3.ts'
@@ -40,7 +41,7 @@ Deno.test('toTagsV3 - reads the 3.2 summary, parent and kind', () => {
     oasTags?.map(({ name, summary, parent, kind }) => ({ name, summary, parent, kind })),
     [
       { name: 'pets', summary: 'Pets', parent: undefined, kind: 'nav' },
-      { name: 'cats', summary: undefined, parent: 'pets', kind: 'badge' }
+      { name: 'cats', summary: nothing, parent: 'pets', kind: 'badge' }
     ]
   )
   assertEquals(context.issues, [])

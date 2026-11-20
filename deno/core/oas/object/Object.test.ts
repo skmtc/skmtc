@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
 import { OasObject, type OasObjectFields, type AddPropertyArgs } from './Object.ts'
 import { OasString } from '../string/String.ts'
@@ -57,8 +58,8 @@ Deno.test('OasObject', async t => {
 
       assertEquals(obj.oasType, 'schema')
       assertEquals(obj.type, 'object')
-      assertEquals(obj.title, undefined)
-      assertEquals(obj.description, undefined)
+      assertEquals(obj.title, nothing)
+      assertEquals(obj.description, nothing)
       assertEquals(obj.properties, {})
       assertEquals(obj.required, [])
       assertEquals(obj.additionalProperties, undefined)

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from './Array.ts'
@@ -49,8 +50,8 @@ Deno.test('OasArray', async t => {
       assertEquals(array.oasType, 'schema')
       assertEquals(array.type, 'array')
       assertEquals(array.items, items)
-      assertEquals(array.title, undefined)
-      assertEquals(array.description, undefined)
+      assertEquals(array.title, nothing)
+      assertEquals(array.description, nothing)
       assertEquals(array.nullable, undefined)
       assertEquals(array.uniqueItems, undefined)
       assertEquals(array.extensionFields, {})
@@ -75,7 +76,7 @@ Deno.test('OasArray', async t => {
       assertEquals(array.items, items)
       assertEquals(array.title, 'String Array')
       assertEquals(array.maxItems, 10)
-      assertEquals(array.description, undefined)
+      assertEquals(array.description, nothing)
       assertEquals(array.nullable, undefined)
     })
 

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import { OasUnion } from './Union.ts'
 import { OasString } from '../string/String.ts'
@@ -45,8 +46,8 @@ Deno.test('OasUnion', async t => {
       assertEquals(union.oasType, 'schema')
       assertEquals(union.type, 'union')
       assertEquals(union.members.length, 2)
-      assertEquals(union.title, undefined)
-      assertEquals(union.description, undefined)
+      assertEquals(union.title, nothing)
+      assertEquals(union.description, nothing)
       assertEquals(union.nullable, undefined)
       assertEquals(union.discriminator, undefined)
       assertEquals(union.extensionFields, {})
@@ -63,7 +64,7 @@ Deno.test('OasUnion', async t => {
 
       assertEquals(union.title, 'SimpleUnion')
       assertEquals(union.nullable, false)
-      assertEquals(union.description, undefined)
+      assertEquals(union.description, nothing)
       assertEquals(union.discriminator, undefined)
     })
 

@@ -1,5 +1,4 @@
-import type { Stringable } from '@skmtc/core'
-import type { Modifiers } from '@skmtc/core'
+import { type Modifiers, Nothing, type Stringable } from '@skmtc/core'
 
 /**
  * Prepends a value with a multi-line JSDoc comment when a description is
@@ -17,7 +16,7 @@ import type { Modifiers } from '@skmtc/core'
  * ```
  */
 export const withDescription = (value: Stringable, { description }: Modifiers): string => {
-  if (!description) {
+  if (description === undefined || Nothing.is(description) || description === '') {
     return `${value}`
   }
 

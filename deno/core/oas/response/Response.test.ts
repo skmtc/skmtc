@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { OasResponse } from './Response.ts'
 import { OasHeader } from '../header/Header.ts'
@@ -61,7 +62,7 @@ Deno.test('OasResponse - Constructor', async t => {
     const response = new OasResponse({})
 
     assertEquals(response.oasType, 'response')
-    assertEquals(response.description, undefined)
+    assertEquals(response.description, nothing)
   })
 
   await t.step('should create response with empty objects', () => {
@@ -232,7 +233,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
     assertEquals(jsonSchema.description, 'Minimal response')
     assertEquals(jsonSchema.headers, undefined)
     assertEquals(jsonSchema.content, undefined)
-    assertEquals('summary' in jsonSchema, false)
+    assertEquals(jsonSchema.summary, undefined)
   })
 
   await t.step('should emit the 3.2 summary when set', () => {

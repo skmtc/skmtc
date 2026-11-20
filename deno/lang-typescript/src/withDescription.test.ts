@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { nothing } from '@skmtc/core'
 import { withDescription } from './withDescription.ts'
 
 Deno.test('withDescription - adds JSDoc comment', () => {
@@ -8,6 +9,13 @@ Deno.test('withDescription - adds JSDoc comment', () => {
 
 Deno.test('withDescription - returns value without comment when no description', () => {
   const result = withDescription('const x = 1', { description: undefined })
+  assertEquals(result, 'const x = 1')
+})
+
+Deno.test('withDescription - returns value without comment when the description is nothing', () => {
+  // An OAS class gives `nothing` for a description the document leaves out. It
+  // is an object, so a truthiness test would read it as text and crash.
+  const result = withDescription('const x = 1', { description: nothing })
   assertEquals(result, 'const x = 1')
 })
 

@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
@@ -14,9 +17,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type IntegerFields<Nullable extends boolean | undefined> = {
   /** A short summary of the integer schema */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the integer schema */
-  description?: string
+  description?: Maybe<string> | undefined
   /** Whether the integer value can be null */
   nullable?: Nullable
   /** Integer format specification (int32 or int64) */
@@ -71,11 +74,11 @@ export class OasInteger<
   /**
    * A short summary of the integer.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the integer.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
@@ -139,8 +142,8 @@ export class OasInteger<
 
   constructor(fields: IntegerFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.format = fields.format
     this.enums = fields.enums
@@ -218,8 +221,8 @@ export class OasInteger<
   toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
     return {
       type: 'integer',
-      title: this.title,
-      description: this.description,
+      title: omitNothing(this.title),
+      description: omitNothing(this.description),
       nullable: this.nullable,
       format: this.format,
       enum: this.enums,

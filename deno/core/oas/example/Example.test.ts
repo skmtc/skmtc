@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import { OasExample } from './Example.ts'
 
@@ -25,8 +26,8 @@ Deno.test('OasExample', async t => {
 
       assertEquals(example.oasType, 'example')
       assertEquals(example.value, 'simple string value')
-      assertEquals(example.summary, undefined)
-      assertEquals(example.description, undefined)
+      assertEquals(example.summary, nothing)
+      assertEquals(example.description, nothing)
       assertEquals(example.externalValue, undefined)
       assertEquals(example.extensionFields, {})
     })
@@ -39,7 +40,7 @@ Deno.test('OasExample', async t => {
 
       assertEquals(example.value, 42)
       assertEquals(example.summary, 'Number example')
-      assertEquals(example.description, undefined)
+      assertEquals(example.description, nothing)
       assertEquals(example.externalValue, undefined)
     })
 
@@ -399,8 +400,8 @@ Deno.test('OasExample', async t => {
       const example = new OasExample({ value: 'minimal' })
 
       assertEquals(example.value, 'minimal')
-      assertEquals(example.summary, undefined)
-      assertEquals(example.description, undefined)
+      assertEquals(example.summary, nothing)
+      assertEquals(example.description, nothing)
       assertEquals(example.externalValue, undefined)
       assertEquals(example.extensionFields, {})
     })
@@ -428,8 +429,8 @@ Deno.test('OasExample', async t => {
 
       assertEquals(example.extensionFields?.['x-custom-1'], 'value1')
       assertEquals(example.extensionFields?.['x-custom-2'], { complex: 'object' })
-      assertEquals(example.summary, undefined)
-      assertEquals(example.description, undefined)
+      assertEquals(example.summary, nothing)
+      assertEquals(example.description, nothing)
     })
 
     await t.step('should work with realistic API response examples', () => {

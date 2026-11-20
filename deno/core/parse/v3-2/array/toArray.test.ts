@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toArray } from './toArray.ts'
@@ -577,8 +578,8 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.title, undefined)
-      assertEquals(oasArray.description, undefined)
+      assertEquals(oasArray.title, nothing)
+      assertEquals(oasArray.description, nothing)
       assertEquals(oasArray.nullable, undefined)
       assertEquals(oasArray.uniqueItems, undefined)
       assertEquals(oasArray.minItems, undefined)

@@ -1,3 +1,6 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
@@ -17,9 +20,9 @@ import type { JsonContent } from '@/oas/mediaType/jsonMediaType.ts'
  */
 export type ResponseFields = {
   /** A short summary of the response (OpenAPI 3.2) */
-  summary?: string | undefined
+  summary?: Maybe<string> | undefined
   /** A description of the response */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Response headers that can be sent */
   headers?: Record<string, OasHeader | OasRef<'header'>> | undefined
   /** Design-time links from this response to other operations */
@@ -215,16 +218,16 @@ export type ResponseFields = {
  */
 export class OasResponse extends OasBase {
   oasType: 'response' = 'response'
-  summary: string | undefined
-  description: string | undefined
+  summary: Maybe<string>
+  description: Maybe<string>
   headers: Record<string, OasHeader | OasRef<'header'>>
   links: Record<string, OasLink | OasRef<'link'>>
   content: Record<string, OasMediaType>
   extensionFields: Record<string, unknown>
   constructor(fields: ResponseFields, context?: ParseContextType) {
     super(context)
-    this.summary = fields.summary
-    this.description = fields.description
+    this.summary = toProse(fields.summary)
+    this.description = toProse(fields.description)
     this.headers = fields.headers ?? {}
     this.links = fields.links ?? {}
     this.content = fields.content ?? {}
@@ -272,8 +275,9 @@ export class OasResponse extends OasBase {
 
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ResponseObject & { summary?: string } {
     return {
-      ...(this.summary !== undefined ? { summary: this.summary } : {}),
-      description: this.description ?? '',
+      summary: omitNothing(this.summary),
+      // OpenAPI 3.0 and 3.1 require a description.
+      description: omitNothing(this.description) ?? '',
       headers: omitEmpty(
         Object.fromEntries(
           Object.entries(this.headers).map(([header, headerObject]) => [header, headerObject.toJsonSchema(options)])

@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -7,9 +10,9 @@ import type { OpenAPIV3 } from 'openapi-types'
  */
 export type ExampleFields = {
   /** Short summary of the example */
-  summary?: string
+  summary?: Maybe<string> | undefined
   /** Longer description of the example */
-  description?: string
+  description?: Maybe<string> | undefined
   /** The example value — absent when the example is given as an `externalValue` */
   value?: unknown
   /** The example as data that is valid against its schema (OpenAPI 3.2) */
@@ -34,8 +37,8 @@ export class OasExample {
   /** Static identifier property for OasExample */
   oasType: 'example' = 'example'
   /** @internal */
-  summary?: string
-  description?: string
+  summary: Maybe<string>
+  description: Maybe<string>
   value?: unknown
   dataValue?: unknown
   serializedValue?: string
@@ -43,8 +46,8 @@ export class OasExample {
   extensionFields: Record<string, unknown>
 
   constructor(fields: ExampleFields) {
-    this.summary = fields.summary
-    this.description = fields.description
+    this.summary = toProse(fields.summary)
+    this.description = toProse(fields.description)
     this.value = fields.value
     this.dataValue = fields.dataValue
     this.serializedValue = fields.serializedValue
@@ -80,8 +83,8 @@ export class OasExample {
     _options: ToJsonSchemaOptions
   ): OpenAPIV3.ExampleObject & { dataValue?: unknown; serializedValue?: string } {
     return {
-      summary: this.summary,
-      description: this.description,
+      summary: omitNothing(this.summary),
+      description: omitNothing(this.description),
       value: this.value,
       ...(this.dataValue !== undefined ? { dataValue: this.dataValue } : {}),
       ...(this.serializedValue !== undefined ? { serializedValue: this.serializedValue } : {}),

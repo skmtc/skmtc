@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasBoolean } from './Boolean.ts'
 
@@ -6,8 +7,8 @@ Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
 
   assertEquals(bool.oasType, 'schema')
   assertEquals(bool.type, 'boolean')
-  assertEquals(bool.title, undefined)
-  assertEquals(bool.description, undefined)
+  assertEquals(bool.title, nothing)
+  assertEquals(bool.description, nothing)
   assertEquals(bool.nullable, undefined)
   assertEquals(bool.extensionFields, {})
   assertEquals(bool.example, undefined)

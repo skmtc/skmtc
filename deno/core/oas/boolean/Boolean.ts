@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isBooleanValue } from '@/oas/schema/siblings.ts'
@@ -15,9 +18,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type BooleanFields<Nullable extends boolean | undefined> = {
   /** A short summary of the boolean schema */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the boolean schema */
-  description?: string
+  description?: Maybe<string> | undefined
   /** Whether the boolean value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
@@ -57,11 +60,11 @@ export class OasBoolean<
   /**
    * A short summary of the boolean.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the boolean.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
@@ -106,8 +109,8 @@ export class OasBoolean<
 
   constructor(fields: BooleanFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
@@ -194,8 +197,8 @@ export class OasBoolean<
   toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
     return {
       type: 'boolean',
-      title: this.title,
-      description: this.description,
+      title: omitNothing(this.title),
+      description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
       enum: this.enums,

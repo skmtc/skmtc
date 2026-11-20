@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import {
@@ -21,7 +22,7 @@ Deno.test('toServerVariableV3 - basic server variable with only default', () => 
   })
 
   assertEquals(oasServerVariable.default, 'v1')
-  assertEquals(oasServerVariable.description, undefined)
+  assertEquals(oasServerVariable.description, nothing)
   assertEquals(oasServerVariable.enums, undefined)
   assertEquals(oasServerVariable.oasType, 'serverVariable')
 })

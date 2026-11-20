@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -14,7 +17,7 @@ import type { JsonContent } from '@/oas/mediaType/jsonMediaType.ts'
  */
 export type RequestBodyFields = {
   /** A description of the request body */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Request content for different media types */
   content: Record<string, OasMediaType>
   /** Whether the request body is required */
@@ -282,13 +285,13 @@ export type RequestBodyFields = {
  */
 export class OasRequestBody extends OasBase {
   oasType: 'requestBody' = 'requestBody'
-  description: string | undefined
+  description: Maybe<string>
   content: Record<string, OasMediaType>
   required: boolean | undefined
   extensionFields: Record<string, unknown>
   constructor(fields: RequestBodyFields, context?: ParseContextType) {
     super(context)
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.content = fields.content
     this.required = fields.required
     this.extensionFields = fields.extensionFields ?? {}
@@ -335,7 +338,7 @@ export class OasRequestBody extends OasBase {
 
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.RequestBodyObject {
     return {
-      description: this.description,
+      description: omitNothing(this.description),
       content: Object.fromEntries(
         Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
           mediaType,

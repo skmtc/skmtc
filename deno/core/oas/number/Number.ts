@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isNumberValue, isNumberFormat } from '@/oas/schema/siblings.ts'
@@ -15,9 +18,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type NumberFields<Nullable extends boolean | undefined> = {
   /** A short summary of the number schema */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the number schema */
-  description?: string
+  description?: Maybe<string> | undefined
   /** Whether the number value can be null */
   nullable?: Nullable
   /** Default value for the number (null allowed if Nullable is true) */
@@ -70,7 +73,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A short summary of the number.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * The default value of the number.
    */
@@ -78,7 +81,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A description of the number.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
@@ -138,8 +141,8 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
 
   constructor(fields: NumberFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.default = fields.default
     this.extensionFields = fields.extensionFields ?? {}
@@ -217,8 +220,8 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
     return {
       type: 'number',
-      title: this.title,
-      description: this.description,
+      title: omitNothing(this.title),
+      description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
       enum: this.enums,

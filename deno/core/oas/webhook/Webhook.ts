@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { Method } from '../../types/Method.ts'
 import type { OasPathItem } from '../pathItem/PathItem.ts'
@@ -37,11 +40,11 @@ export type WebhookFields = {
   /** Unique identifier for the webhook operation */
   operationId?: string | undefined
   /** Brief summary of the webhook */
-  summary?: string | undefined
+  summary?: Maybe<string> | undefined
   /** Tags for organizing webhooks in documentation */
   tags?: string[] | undefined
   /** Detailed description of the webhook */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Parameters accepted by this webhook (e.g. inbound headers) */
   parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Payload delivered to the handler for this webhook */
@@ -89,11 +92,11 @@ export class OasWebhook extends OasBase {
   /** Unique identifier for the webhook operation */
   operationId: string | undefined
   /** Brief summary of the webhook */
-  summary: string | undefined
+  summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
   tags: string[]
   /** Detailed description of the webhook */
-  description: string | undefined
+  description: Maybe<string>
   /** Parameters accepted by this webhook */
   parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Payload delivered to the handler for this webhook */
@@ -117,9 +120,9 @@ export class OasWebhook extends OasBase {
     this.method = fields.method
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
-    this.summary = fields.summary
+    this.summary = toProse(fields.summary)
     this.tags = fields.tags ?? []
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.parameters = fields.parameters ?? []
     this.requestBody = fields.requestBody
     this.responses = fields.responses
@@ -202,8 +205,8 @@ export class OasWebhook extends OasBase {
       name: this.name,
       method: this.method,
       operationId: this.operationId,
-      summary: this.summary,
-      description: this.description,
+      summary: omitNothing(this.summary),
+      description: omitNothing(this.description),
       tags: omitEmpty(this.tags),
       parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,

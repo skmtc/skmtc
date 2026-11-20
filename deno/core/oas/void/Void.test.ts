@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasVoid } from './Void.ts'
 
@@ -6,8 +7,8 @@ Deno.test('OasVoid - constructor with no arguments creates empty void instance',
 
   assertEquals(voidSchema.type, 'void')
   assertEquals(voidSchema.oasType, 'schema')
-  assertEquals(voidSchema.title, undefined)
-  assertEquals(voidSchema.description, undefined)
+  assertEquals(voidSchema.title, nothing)
+  assertEquals(voidSchema.description, nothing)
 })
 
 Deno.test('OasVoid - constructor with title field sets title correctly', () => {
@@ -16,7 +17,7 @@ Deno.test('OasVoid - constructor with title field sets title correctly', () => {
   })
 
   assertEquals(voidSchema.title, 'No Content')
-  assertEquals(voidSchema.description, undefined)
+  assertEquals(voidSchema.description, nothing)
 })
 
 Deno.test('OasVoid - constructor with description field sets description correctly', () => {
@@ -24,7 +25,7 @@ Deno.test('OasVoid - constructor with description field sets description correct
     description: 'Operation completed successfully with no response body'
   })
 
-  assertEquals(voidSchema.title, undefined)
+  assertEquals(voidSchema.title, nothing)
   assertEquals(voidSchema.description, 'Operation completed successfully with no response body')
 })
 
@@ -49,8 +50,8 @@ Deno.test('OasVoid - empty() static method creates OasVoid instance', () => {
 Deno.test('OasVoid - empty() returns instance with undefined title and description', () => {
   const voidSchema = OasVoid.empty()
 
-  assertEquals(voidSchema.title, undefined)
-  assertEquals(voidSchema.description, undefined)
+  assertEquals(voidSchema.title, nothing)
+  assertEquals(voidSchema.description, nothing)
 })
 
 Deno.test('OasVoid - oasType property is always "schema"', () => {
@@ -111,14 +112,14 @@ Deno.test('OasVoid - constructor with empty object behaves same as no arguments'
   assertEquals(voidSchema1.description, voidSchema2.description)
 })
 
-Deno.test('OasVoid - title and description can be set to empty strings', () => {
+Deno.test('OasVoid - an empty title or description is nothing', () => {
   const voidSchema = new OasVoid({
     title: '',
     description: ''
   })
 
-  assertEquals(voidSchema.title, '')
-  assertEquals(voidSchema.description, '')
+  assertEquals(voidSchema.title, nothing)
+  assertEquals(voidSchema.description, nothing)
 })
 
 Deno.test('OasVoid - multiple instances are independent', () => {
@@ -165,8 +166,8 @@ Deno.test('OasVoid - typical usage as schema fallback', () => {
 
   assertEquals(fallbackSchema instanceof OasVoid, true)
   assertEquals(fallbackSchema.type, 'void')
-  assertEquals(fallbackSchema.title, undefined)
-  assertEquals(fallbackSchema.description, undefined)
+  assertEquals(fallbackSchema.title, nothing)
+  assertEquals(fallbackSchema.description, nothing)
 })
 
 Deno.test('OasVoid - factory method is equivalent to constructor with empty object', () => {

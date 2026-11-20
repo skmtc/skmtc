@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { OasHeader } from './Header.ts'
 import { OasString } from '../string/String.ts'
@@ -37,7 +38,7 @@ Deno.test('OasHeader', async t => {
       const header = new OasHeader({})
 
       assertEquals(header.oasType, 'header')
-      assertEquals(header.description, undefined)
+      assertEquals(header.description, nothing)
       assertEquals(header.required, undefined)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
@@ -420,9 +421,11 @@ Deno.test('OasHeader', async t => {
 
       const result = header.toJsonSchema({ resolve: false })
 
-      assertEquals(result.examples, examples)
-      assertEquals(result.examples?.low, examples.low)
-      assertEquals(result.examples?.high, examples.high)
+      // Each example is written out as JSON, not as the class instance.
+      assertEquals(result.examples, {
+        low: examples.low.toJsonSchema({ resolve: false }),
+        high: examples.high.toJsonSchema({ resolve: false })
+      })
     })
 
     await t.step('should default required and deprecated to false when undefined', () => {
@@ -485,7 +488,7 @@ Deno.test('OasHeader', async t => {
         header2.description,
         'A very long description that explains the header in detail'
       )
-      assertEquals(header3.description, undefined)
+      assertEquals(header3.description, nothing)
     })
 
     await t.step('should handle complex schema objects', () => {
@@ -537,7 +540,7 @@ Deno.test('OasHeader', async t => {
       const header = new OasHeader({})
 
       assertEquals(header.oasType, 'header')
-      assertEquals(header.description, undefined)
+      assertEquals(header.description, nothing)
       assertEquals(header.required, undefined)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
@@ -557,7 +560,7 @@ Deno.test('OasHeader', async t => {
       assertEquals(header.extensionFields?.['x-custom-1'], 'value1')
       assertEquals(header.extensionFields?.['x-custom-2'], { nested: true })
       assertEquals(header.schema, undefined)
-      assertEquals(header.description, undefined)
+      assertEquals(header.description, nothing)
     })
 
     await t.step('should work with common header scenarios', () => {

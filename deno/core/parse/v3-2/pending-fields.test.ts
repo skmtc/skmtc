@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assert, assertEquals } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
@@ -192,7 +193,7 @@ const readFields: Array<{
     field: 'tag summary',
     location: 'TEST:tags:0:summary',
     toValue: () => toDocument().tags?.map(tag => tag.summary),
-    expected: ['Pets', undefined]
+    expected: ['Pets', nothing]
   },
   {
     field: 'server name',

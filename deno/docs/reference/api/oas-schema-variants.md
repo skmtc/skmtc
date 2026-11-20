@@ -119,7 +119,8 @@ class OasObject {
   properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>  // {} when left out
   required: string[]                                                    // [] when left out
   nullable?: boolean
-  description?: string
+  title: Maybe<string>                                                  // nothing when left out or blank
+  description: Maybe<string>                                            // nothing when left out or blank
   // ... other JSON Schema object fields
   extensionFields: Record<string, unknown>                              // {} when left out
 

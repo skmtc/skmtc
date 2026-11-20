@@ -151,7 +151,7 @@ export class OasMediaType extends OasBase {
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.MediaTypeObject {
     return {
       schema: this.schema?.toJsonSchema(options),
-      examples: omitEmpty(this.examples)
+      examples: omitEmpty(Object.fromEntries(Object.entries(this.examples).map(([name, example]) => [name, example.toJsonSchema(options)])))
     }
   }
 }

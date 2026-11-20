@@ -1,14 +1,16 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 export type ExternalDocsFields = {
   url: string
-  description?: string
+  description?: Maybe<string> | undefined
 }
 
 export class OasExternalDocs {
   url: string
-  description: string | undefined
+  description: Maybe<string>
 
   constructor(fields: ExternalDocsFields) {
     this.url = fields.url
-    this.description = fields.description
+    this.description = toProse(fields.description)
   }
 }

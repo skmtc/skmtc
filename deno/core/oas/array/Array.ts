@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
@@ -17,9 +20,9 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Schema definition for array items */
   items: OasSchema | OasRef<'schema'>
   /** A short summary of the array schema */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the array schema */
-  description?: string
+  description?: Maybe<string> | undefined
   /** Whether the array value can be null */
   nullable?: Nullable
   /** Whether array items must be unique */
@@ -72,11 +75,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * A short summary of the array.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the array.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
@@ -139,8 +142,8 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   constructor(fields: ArrayFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.items = fields.items
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.uniqueItems = fields.uniqueItems
     this.extensionFields = fields.extensionFields ?? {}
@@ -234,9 +237,9 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     return {
       type: 'array',
       items: this.items.toJsonSchema(options),
-      title: this.title,
+      title: omitNothing(this.title),
       enum: this.enums,
-      description: this.description,
+      description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
       maxItems: this.maxItems,

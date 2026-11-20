@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -12,7 +15,7 @@ import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
  */
 export type HeaderFields = {
   /** A brief description of the header */
-  description?: string
+  description?: Maybe<string> | undefined
   /** Whether the header is required */
   required?: boolean
   /** Whether the header is deprecated */
@@ -61,7 +64,7 @@ export type HeaderFields = {
 export class OasHeader {
   oasType: 'header' = 'header'
   /** Brief description of header */
-  description: string | undefined
+  description: Maybe<string>
   /** Indicates if header is mandatory. Default value is `false` */
   required: boolean | undefined
   /** Indicates if header is deprecated and should no longer be used. Default value is false */
@@ -76,7 +79,7 @@ export class OasHeader {
   extensionFields: Record<string, unknown>
 
   constructor(fields: HeaderFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.schema = fields.schema
@@ -144,11 +147,11 @@ export class OasHeader {
 
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.HeaderObject {
     return {
-      description: this.description,
+      description: omitNothing(this.description),
       required: this.required ?? false,
       deprecated: this.deprecated ?? false,
       schema: this.schema?.toJsonSchema(options),
-      examples: omitEmpty(this.examples)
+      examples: omitEmpty(Object.fromEntries(Object.entries(this.examples).map(([name, example]) => [name, example.toJsonSchema(options)])))
     }
   }
 }

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { OasParameter } from './Parameter.ts'
 import { OasString } from '../string/String.ts'
@@ -13,7 +14,7 @@ Deno.test('OasParameter - constructor with only required fields (name, location)
   assertEquals(param.oasType, 'parameter')
   assertEquals(param.name, 'id')
   assertEquals(param.location, 'path')
-  assertEquals(param.description, undefined)
+  assertEquals(param.description, nothing)
   assertEquals(param.required, undefined)
   assertEquals(param.deprecated, undefined)
   assertEquals(param.allowEmptyValue, undefined)

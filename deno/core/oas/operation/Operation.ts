@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
@@ -45,11 +48,11 @@ export type OperationFields = {
   /** Unique identifier for the operation */
   operationId?: string | undefined
   /** Brief summary of the operation */
-  summary?: string | undefined
+  summary?: Maybe<string> | undefined
   /** Tags for organizing operations in documentation */
   tags?: string[] | undefined
   /** Detailed description of the operation */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Parameters accepted by this operation */
   parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Request body specification for this operation */
@@ -105,11 +108,11 @@ export class OasOperation extends OasBase {
   /** Unique identifier for the operation */
   operationId: string | undefined
   /** Brief summary of the operation */
-  summary: string | undefined
+  summary: Maybe<string>
   /** Tags for organizing operations in documentation */
   tags: string[]
   /** Detailed description of the operation */
-  description: string | undefined
+  description: Maybe<string>
   /** Parameters accepted by this operation */
   parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Request body specification for this operation */
@@ -147,9 +150,9 @@ export class OasOperation extends OasBase {
     this.pathItem = fields.pathItem
     this.#document = fields.document
     this.operationId = fields.operationId
-    this.summary = fields.summary
+    this.summary = toProse(fields.summary)
     this.tags = fields.tags ?? []
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.parameters = fields.parameters ?? []
     this.requestBody = fields.requestBody
     this.responses = fields.responses
@@ -352,8 +355,8 @@ export class OasOperation extends OasBase {
 
     return {
       tags: omitEmpty(this.tags),
-      summary: this.summary,
-      description: this.description,
+      summary: omitNothing(this.summary),
+      description: omitNothing(this.description),
       operationId: this.operationId,
       // The path item's parameters too: the operation is written on its own.
       parameters: omitEmpty(parameters.map(param => param.toJsonSchema(options))),
@@ -375,8 +378,8 @@ export class OasOperation extends OasBase {
   toJSON(): object {
     return {
       tags: omitEmpty(this.tags),
-      summary: this.summary,
-      description: this.description,
+      summary: omitNothing(this.summary),
+      description: omitNothing(this.description),
       operationId: this.operationId,
       parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,

@@ -1,3 +1,5 @@
+import { toProse } from '@/helpers/toProse.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasContact } from '../contact/Contact.ts'
 import type { OasLicense } from '../license/License.ts'
 
@@ -10,7 +12,7 @@ export type InfoFields = {
   /** The version of the OpenAPI document */
   version: string
   /** A description of the API */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** A URL to the Terms of Service for the API */
   termsOfService?: string | undefined
   /** The contact information for the exposed API */
@@ -87,7 +89,7 @@ export class OasInfo {
   /** Type identifier for this OAS info object */
   oasType: 'info' = 'info'
   /** Private storage for all info fields */
-  #fields: InfoFields
+  #fields: InfoFields & { description: Maybe<string> }
 
   /**
    * Creates a new OasInfo instance.
@@ -95,7 +97,7 @@ export class OasInfo {
    * @param fields - API information fields including title, version, description, and contact details
    */
   constructor(fields: InfoFields) {
-    this.#fields = fields
+    this.#fields = { ...fields, description: toProse(fields.description) }
   }
 
   /**
@@ -112,7 +114,7 @@ export class OasInfo {
    *
    * @returns Optional detailed description of the API's purpose and functionality
    */
-  get description(): string | undefined {
+  get description(): Maybe<string> {
     return this.#fields.description
   }
 

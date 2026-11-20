@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServerVariable } from './ServerVariable.ts'
 
@@ -8,7 +9,7 @@ Deno.test('OasServerVariable - constructor with only required field (default)', 
 
   assertEquals(serverVar.oasType, 'serverVariable')
   assertEquals(serverVar.default, 'v1')
-  assertEquals(serverVar.description, undefined)
+  assertEquals(serverVar.description, nothing)
   assertEquals(serverVar.enums, undefined)
   assertEquals(serverVar.extensionFields, {})
 })
@@ -33,7 +34,7 @@ Deno.test('OasServerVariable - constructor with enums field', () => {
 
   assertEquals(serverVar.default, 'v1')
   assertEquals(serverVar.enums, ['v1', 'v2', 'v3'])
-  assertEquals(serverVar.description, undefined)
+  assertEquals(serverVar.description, nothing)
   assertEquals(serverVar.extensionFields, {})
 })
 
@@ -51,7 +52,7 @@ Deno.test('OasServerVariable - constructor with extensionFields', () => {
     'x-internal': true,
     'x-region': 'us-east-1'
   })
-  assertEquals(serverVar.description, undefined)
+  assertEquals(serverVar.description, nothing)
   assertEquals(serverVar.enums, undefined)
 })
 

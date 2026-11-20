@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toServerV3, toServersV3, toOptionalServersV3 } from './toServerV3.ts'
@@ -15,7 +16,7 @@ Deno.test('toServerV3 - basic server with only url', () => {
   const oasServer = toServerV3({ server, stackTrail, context: mockParseContext })
 
   assertEquals(oasServer.url, 'https://api.example.com')
-  assertEquals(oasServer.description, undefined)
+  assertEquals(oasServer.description, nothing)
   assertEquals(oasServer.variables, {})
   assertEquals(oasServer.oasType, 'server')
 })

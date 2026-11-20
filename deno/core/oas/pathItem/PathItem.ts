@@ -1,3 +1,5 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasServer } from '../server/Server.ts'
@@ -7,9 +9,9 @@ import type { OasServer } from '../server/Server.ts'
  */
 export type PathItemFields = {
   /** Optional summary for the path item */
-  summary?: string | undefined
+  summary?: Maybe<string> | undefined
   /** Optional description for the path item */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Parameters that are applicable for all operations on this path */
   parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Servers that replace the document's servers for all operations on this path */
@@ -105,16 +107,16 @@ export type PathItemFields = {
  */
 export class OasPathItem {
   oasType: 'pathItem' = 'pathItem'
-  summary: string | undefined
-  description: string | undefined
+  summary: Maybe<string>
+  description: Maybe<string>
   parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Servers that replace the document's servers for all operations on this path */
   servers: OasServer[] | undefined
   extensionFields: Record<string, unknown>
 
   constructor(fields: PathItemFields = {}) {
-    this.summary = fields.summary
-    this.description = fields.description
+    this.summary = toProse(fields.summary)
+    this.description = toProse(fields.description)
     this.parameters = fields.parameters ?? []
     this.servers = fields.servers
     this.extensionFields = fields.extensionFields ?? {}

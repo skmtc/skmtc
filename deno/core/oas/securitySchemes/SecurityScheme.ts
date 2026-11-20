@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 
@@ -8,21 +11,21 @@ export type SecuritySchemeFields =
   | OpenIdSecuritySchemeFields
 
 export type HttpSecuritySchemeFields = {
-  description?: string
+  description?: Maybe<string> | undefined
   deprecated?: boolean
   scheme: string
   bearerFormat?: string
 }
 
 export type ApiKeySecuritySchemeFields = {
-  description?: string
+  description?: Maybe<string> | undefined
   deprecated?: boolean
   name: string
   in: 'header' | 'query' | 'cookie'
 }
 
 export type OAuth2SecuritySchemeFields = {
-  description?: string
+  description?: Maybe<string> | undefined
   deprecated?: boolean
   oauth2MetadataUrl?: string
   flows: {
@@ -57,7 +60,7 @@ export type OAuth2SecuritySchemeFields = {
 }
 
 export type OpenIdSecuritySchemeFields = {
-  description?: string
+  description?: Maybe<string> | undefined
   deprecated?: boolean
   openIdConnectUrl: string
 }
@@ -74,13 +77,13 @@ export type OpenIdSecuritySchemeJson = OpenAPIV3.OpenIdSecurityScheme & { deprec
 export class OasHttpSecurityScheme {
   oasType: 'securityScheme' = 'securityScheme'
   type: 'http' = 'http'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   scheme: string
   bearerFormat: string | undefined
 
   constructor(fields: HttpSecuritySchemeFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.deprecated = fields.deprecated
     this.scheme = fields.scheme
     this.bearerFormat = fields.bearerFormat
@@ -111,7 +114,7 @@ export class OasHttpSecurityScheme {
   toJsonSchema(): HttpSecuritySchemeJson {
     return {
       type: 'http',
-      description: this.description,
+      description: omitNothing(this.description),
       ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
       scheme: this.scheme,
       bearerFormat: this.bearerFormat
@@ -122,13 +125,13 @@ export class OasHttpSecurityScheme {
 export class OasApiKeySecurityScheme {
   oasType: 'securityScheme' = 'securityScheme'
   type: 'apiKey' = 'apiKey'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   name: string
   location: 'query' | 'header' | 'cookie'
 
   constructor(fields: ApiKeySecuritySchemeFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.deprecated = fields.deprecated
     this.name = fields.name
     this.location = fields.in
@@ -179,7 +182,7 @@ export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
 export class OasOAuth2SecurityScheme {
   oasType: 'securityScheme' = 'securityScheme'
   type: 'oauth2' = 'oauth2'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   oauth2MetadataUrl: string | undefined
   flows: {
@@ -213,7 +216,7 @@ export class OasOAuth2SecurityScheme {
   }
 
   constructor(fields: OAuth2SecuritySchemeFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.deprecated = fields.deprecated
     this.oauth2MetadataUrl = fields.oauth2MetadataUrl
     this.flows = fields.flows
@@ -244,7 +247,7 @@ export class OasOAuth2SecurityScheme {
   toJsonSchema(): OAuth2SecuritySchemeJson {
     return {
       type: 'oauth2',
-      description: this.description,
+      description: omitNothing(this.description),
       ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
       ...(this.oauth2MetadataUrl === undefined
         ? {}
@@ -265,12 +268,12 @@ export class OasOAuth2SecurityScheme {
 export class OasOpenIdSecurityScheme {
   oasType: 'securityScheme' = 'securityScheme'
   type: 'openIdConnect' = 'openIdConnect'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   openIdConnectUrl: string
 
   constructor(fields: OpenIdSecuritySchemeFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.deprecated = fields.deprecated
     this.openIdConnectUrl = fields.openIdConnectUrl
   }
@@ -300,7 +303,7 @@ export class OasOpenIdSecurityScheme {
   toJsonSchema(): OpenIdSecuritySchemeJson {
     return {
       type: 'openIdConnect',
-      description: this.description,
+      description: omitNothing(this.description),
       ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
       openIdConnectUrl: this.openIdConnectUrl
     }

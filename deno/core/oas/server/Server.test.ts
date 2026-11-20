@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServer } from './Server.ts'
 import { OasServerVariable } from '../serverVariable/ServerVariable.ts'
@@ -17,7 +18,7 @@ Deno.test('OasServer - constructor with only required field (url)', () => {
 
   assertEquals(server.oasType, 'server')
   assertEquals(server.url, 'https://api.example.com')
-  assertEquals(server.description, undefined)
+  assertEquals(server.description, nothing)
   assertEquals(server.variables, {})
   assertEquals(server.extensionFields, {})
 })
@@ -45,7 +46,7 @@ Deno.test('OasServer - constructor with single variable', () => {
   assertEquals(server.url, 'https://{environment}.example.com')
   assertEquals(server.variables !== undefined, true)
   assertEquals(server.variables?.environment.default, 'api')
-  assertEquals(server.description, undefined)
+  assertEquals(server.description, nothing)
   assertEquals(server.extensionFields, {})
 })
 
@@ -78,7 +79,7 @@ Deno.test('OasServer - constructor with extensionFields', () => {
     'x-internal': true,
     'x-region': 'us-east-1'
   })
-  assertEquals(server.description, undefined)
+  assertEquals(server.description, nothing)
   assertEquals(server.variables, {})
 })
 
@@ -205,7 +206,8 @@ Deno.test('OasServer - toJsonSchema() with variables', () => {
   const jsonSchema = server.toJsonSchema({} as any)
 
   assertEquals(jsonSchema.url, 'https://{environment}.example.com')
-  assertEquals(jsonSchema.variables?.environment, envVar)
+  // The variable is written out as JSON, not as the class instance.
+  assertEquals(jsonSchema.variables?.environment, envVar.toJsonSchema({} as any))
 })
 
 Deno.test('OasServer - toJsonSchema() with all fields', () => {
@@ -254,7 +256,8 @@ Deno.test('OasServer - toJsonSchema() preserves variables as-is', () => {
 
   const jsonSchema = server.toJsonSchema({} as any)
 
-  assertStrictEquals(jsonSchema.variables?.environment, envVar)
+  // The variable is written out as JSON, not as the class instance.
+  assertEquals(jsonSchema.variables?.environment, envVar.toJsonSchema({} as any))
 })
 
 Deno.test('OasServer - empty variables object', () => {
@@ -412,6 +415,6 @@ Deno.test('OasServer - server with URL templating for environment and version', 
   const jsonSchema = server.toJsonSchema({} as any)
   assertEquals(jsonSchema.description, 'Configurable API server')
   assertEquals(jsonSchema.url, 'https://{environment}.example.com/{version}')
-  assertEquals((jsonSchema.variables as any)?.environment.enums, ['api', 'api-staging', 'api-dev'])
-  assertEquals((jsonSchema.variables as any)?.version.enums, ['v1', 'v2', 'v3'])
+  assertEquals(jsonSchema.variables?.environment.enum, ['api', 'api-staging', 'api-dev'])
+  assertEquals(jsonSchema.variables?.version.enum, ['v1', 'v2', 'v3'])
 })

@@ -60,6 +60,15 @@ A collection that the document leaves out is empty, never `undefined`. Thus
 `components` holds an empty record for each component type. At the root of a
 document, an empty `security` and no `security` have the same meaning.
 
+A `title`, `description` or `summary` on any OAS class is `Maybe<string>`. It
+is `nothing` (from `@skmtc/core`) when the document leaves it out, gives `''`,
+or gives only whitespace. Thus a generator never writes an empty doc comment.
+
+`nothing` renders `''` in a template literal. Test for it with `Nothing.is`,
+not with a truthiness test: `nothing` is an object. `toJsonSchema()` leaves
+the field out. An `OasRef` keeps these keywords as written, because
+`description: ''` next to a reference removes the target's description.
+
 #### `operations: OasOperation[]`
 
 The operations are flattened — the OAS paths-and-methods nesting is
@@ -115,8 +124,8 @@ class OasOperation {
   path: string                                          // e.g., '/users/{id}'
   method: Method                                        // 'get' | 'post' | 'put' | ...
   operationId: string | undefined
-  summary: string | undefined
-  description: string | undefined
+  summary: Maybe<string>                                // nothing when left out or blank
+  description: Maybe<string>                            // nothing when left out or blank
   tags: string[]                                        // [] when left out
   parameters: (OasParameter | OasRef<'parameter'>)[]    // [] when left out
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
@@ -344,7 +353,7 @@ override toString(): string {
 ```ts
 class OasRequestBody {
   oasType: 'requestBody'
-  description: string | undefined
+  description: Maybe<string>                 // nothing when left out or blank
   content: Record<string, OasMediaType>      // 'application/json' → OasMediaType
   required: boolean | undefined
   extensionFields: Record<string, unknown>    // {} when left out
@@ -369,7 +378,8 @@ const xmlSchema = requestBody.toSchema('application/xml')
 ```ts
 class OasResponse {
   oasType: 'response'
-  description: string                          // required by OAS spec
+  summary: Maybe<string>                       // OpenAPI 3.2
+  description: Maybe<string>                   // nothing when left out or blank
   headers: Record<string, OasHeader | OasRef<'header'>>    // {} when left out
   links: Record<string, OasLink | OasRef<'link'>>          // {} when left out
   content: Record<string, OasMediaType>                    // {} when there is no body
@@ -393,7 +403,7 @@ class OasParameter {
   oasType: 'parameter'
   name: string
   location: OasParameterLocation               // 'path' | 'query' | 'querystring' | 'header' | 'cookie'
-  description: string | undefined
+  description: Maybe<string>                   // nothing when left out or blank
   required: boolean | undefined
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
@@ -428,7 +438,7 @@ header name lives in the parent map's key):
 ```ts
 class OasHeader {
   oasType: 'header'
-  description: string | undefined
+  description: Maybe<string>                   // nothing when left out or blank
   required: boolean | undefined
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
@@ -468,8 +478,8 @@ rare.
 ```ts
 class OasExample {
   oasType: 'example'
-  summary: string | undefined
-  description: string | undefined
+  summary: Maybe<string>                      // nothing when left out or blank
+  description: Maybe<string>                  // nothing when left out or blank
   value: unknown
   externalValue: string | undefined
   extensionFields: Record<string, unknown>    // {} when left out

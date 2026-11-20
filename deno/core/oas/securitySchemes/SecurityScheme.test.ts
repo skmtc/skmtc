@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import {
   OasHttpSecurityScheme,
@@ -26,7 +27,7 @@ Deno.test('OasHttpSecurityScheme - constructor with minimal fields', () => {
   })
 
   assertEquals(scheme.scheme, 'basic')
-  assertEquals(scheme.description, undefined)
+  assertEquals(scheme.description, nothing)
   assertEquals(scheme.bearerFormat, undefined)
   assertEquals(scheme.type, 'http')
 })
@@ -105,7 +106,7 @@ Deno.test('OasApiKeySecurityScheme - constructor with query location', () => {
 
   assertEquals(scheme.name, 'api_key')
   assertEquals(scheme.location, 'query')
-  assertEquals(scheme.description, undefined)
+  assertEquals(scheme.description, nothing)
 })
 
 Deno.test('OasApiKeySecurityScheme - constructor with cookie location', () => {
@@ -399,7 +400,7 @@ Deno.test('OasOpenIdSecurityScheme - constructor with minimal fields', () => {
   })
 
   assertEquals(scheme.openIdConnectUrl, 'https://example.com/.well-known/openid-configuration')
-  assertEquals(scheme.description, undefined)
+  assertEquals(scheme.description, nothing)
 })
 
 Deno.test('OasOpenIdSecurityScheme - isRef() returns false', () => {

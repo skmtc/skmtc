@@ -284,7 +284,7 @@ Every typed `TypeSystemValue` carries a `modifiers` field
 export type Modifiers = {
   required?: boolean
   nullable?: boolean
-  description?: string
+  description?: Maybe<string>   // a schema's description, passed as it is
 }
 ```
 

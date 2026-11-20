@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toSecuritySchemesV3 } from './toSecuritySchemes.ts'
 import { assertEquals, assertExists } from '@std/assert'
@@ -172,7 +173,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals((result.http as OasHttpSecurityScheme).scheme, 'bearer')
-      assertEquals((result.http as OasHttpSecurityScheme).description, undefined)
+      assertEquals((result.http as OasHttpSecurityScheme).description, nothing)
       assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, undefined)
     })
 
@@ -318,7 +319,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals((result.minimal as OasApiKeySecurityScheme).name, 'key')
       assertEquals((result.minimal as OasApiKeySecurityScheme).location, 'query')
-      assertEquals((result.minimal as OasApiKeySecurityScheme).description, undefined)
+      assertEquals((result.minimal as OasApiKeySecurityScheme).description, nothing)
     })
   })
 

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { OasRequestBody } from './RequestBody.ts'
 import { OasMediaType } from '../mediaType/MediaType.ts'
@@ -29,7 +30,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
 
     assertEquals(requestBody.oasType, 'requestBody')
     assertExists(requestBody.content)
-    assertEquals(requestBody.description, undefined)
+    assertEquals(requestBody.description, nothing)
     assertEquals(requestBody.required, undefined)
     assertEquals(requestBody.extensionFields, {})
   })

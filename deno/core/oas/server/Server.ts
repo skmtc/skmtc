@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -10,7 +13,7 @@ import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
  * including URL, description, variables, and extension fields.
  */
 export type ServerFields = {
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Name that identifies the server (OpenAPI 3.2) */
   name?: string | undefined
   url: string
@@ -57,7 +60,7 @@ export class OasServer {
   /** Type identifier for this OAS server */
   oasType: 'server' = 'server'
   /** Human-readable description of the server */
-  description: string | undefined
+  description: Maybe<string>
   /** Name that identifies the server (OpenAPI 3.2) */
   name: string | undefined
   /** Server URL with optional variable templating */
@@ -72,7 +75,7 @@ export class OasServer {
    * @param fields - Server configuration including URL, description, and variables
    */
   constructor(fields: ServerFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.name = fields.name
     this.url = fields.url
     this.variables = fields.variables ?? {}
@@ -112,12 +115,14 @@ export class OasServer {
    * @param _options - Conversion options (currently unused for server objects)
    * @returns OpenAPI v3 server object with URL, description, variables and, when set, name
    */
-  toJsonSchema(_options: ToJsonSchemaOptions): OpenAPIV3.ServerObject & { name?: string } {
+  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ServerObject & { name?: string } {
     return {
-      description: this.description,
+      description: omitNothing(this.description),
       ...(this.name !== undefined ? { name: this.name } : {}),
       url: this.url,
-      variables: omitEmpty(this.variables)
+      variables: omitEmpty(
+        Object.fromEntries(Object.entries(this.variables).map(([name, variable]) => [name, variable.toJsonSchema(options)]))
+      )
     }
   }
 }

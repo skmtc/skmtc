@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
@@ -22,7 +25,7 @@ export type ParameterFields = {
   /** The location of the parameter (path, query, header, cookie) */
   location: OasParameterLocation
   /** A brief description of the parameter */
-  description?: string
+  description?: Maybe<string> | undefined
   /** Determines whether this parameter is mandatory */
   required?: boolean
   /** Specifies that the parameter is deprecated */
@@ -197,7 +200,7 @@ export class OasParameter extends OasBase {
   /** Where the parameter is located (path, query, header, cookie) */
   location: OasParameterLocation
   /** A brief description of the parameter's purpose and usage */
-  description?: string | undefined
+  description: Maybe<string>
   /** Determines whether this parameter is mandatory for the operation */
   required?: boolean | undefined
   /** Indicates that the parameter is deprecated and should be avoided */
@@ -229,7 +232,7 @@ export class OasParameter extends OasBase {
     this.location = fields.location
     this.style = fields.style
     this.explode = fields.explode
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.allowEmptyValue = fields.allowEmptyValue
@@ -324,13 +327,13 @@ export class OasParameter extends OasBase {
     return {
       name: this.name,
       in: this.location,
-      description: this.description,
+      description: omitNothing(this.description),
       required: this.required,
       deprecated: this.deprecated,
       allowEmptyValue: this.allowEmptyValue,
       allowReserved: this.allowReserved,
       schema: this.schema?.toJsonSchema(options),
-      examples: omitEmpty(this.examples),
+      examples: omitEmpty(Object.fromEntries(Object.entries(this.examples).map(([name, example]) => [name, example.toJsonSchema(options)]))),
       content: omitEmpty(
         Object.fromEntries(
           Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [

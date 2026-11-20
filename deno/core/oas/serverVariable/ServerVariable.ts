@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 
@@ -9,7 +12,7 @@ import type { OpenAPIV3 } from 'openapi-types'
  */
 export type ServerVariableFields = {
   /** Human-readable description of the server variable */
-  description?: string | undefined
+  description?: Maybe<string> | undefined
   /** Default value for the server variable */
   default: string
   /** Array of allowed values for the server variable */
@@ -41,7 +44,7 @@ export class OasServerVariable {
   /** Type identifier for OAS server variable objects */
   oasType: 'serverVariable' = 'serverVariable'
   /** Human-readable description of the server variable */
-  description: string | undefined
+  description: Maybe<string>
   /** Default value for the server variable */
   default: string
   /** Array of allowed values for the server variable */
@@ -49,7 +52,7 @@ export class OasServerVariable {
   /** OpenAPI specification extensions */
   extensionFields: Record<string, unknown>
   constructor(fields: ServerVariableFields) {
-    this.description = fields.description
+    this.description = toProse(fields.description)
     this.default = fields.default
     this.enums = fields.enums
     this.extensionFields = fields.extensionFields ?? {}
@@ -69,7 +72,7 @@ export class OasServerVariable {
 
   toJsonSchema(_options: ToJsonSchemaOptions): OpenAPIV3.ServerVariableObject {
     return {
-      description: this.description,
+      description: omitNothing(this.description),
       default: this.default,
       enum: this.enums
     }
