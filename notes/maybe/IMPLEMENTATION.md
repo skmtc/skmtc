@@ -121,8 +121,10 @@ gives holds no TypeScript syntax.
   separator. It decides presence from structure. It never renders an item to
   find out whether it is empty.
 - A `List` with no present items is absent too. A parent `List` then drops it
-  with its separator. `Nothing` and `List` share one absent check, a symbol
-  method, not `instanceof`.
+  with its separator. `Nothing`, `List` and later `Wrap` implement one
+  absent check, `isNothing()`. On a `List`, it returns `true` when no item is
+  present. A part that is built with `from` (section 9) does not implement
+  it.
 - No bookends. A part such as `.conflicts(${list})`, which renders only when
   the list has items, needs a class that puts a prefix and a suffix around
   content and is absent when the content is absent (`Wrap` in the prototype).
@@ -133,7 +135,8 @@ gives holds no TypeScript syntax.
   release, so there is one `List`.
 
 This settles finding 5 of the gen-cli report. The part says it is absent: it
-is `Nothing`, or its constructor gives `Nothing`. The parent `List` drops it.
+is `Nothing`, or its `from` gives `Nothing` (section 9). The parent `List`
+drops it.
 That replaces both "the parent decides whether a child exists" (`design.md`)
 and "the condition in the part" (gen-cli).
 
@@ -193,6 +196,90 @@ complete and normalized.
 - A generator can check a precondition one time in a class, as gen-cli's
   `OpenApiDocument` does.
 
+## 8. Lookup tables with mapped types
+
+A table takes the place of router arms that only map a key to a value. A
+mapped type over the keys makes the table complete: the compiler finds a
+missing key.
+
+gen-cli today (`CommandPath.ts:78`):
+
+```ts
+const METHOD_NAMES: Readonly<Record<string, string>> = { post: 'create', put: 'update', patch: 'edit' }
+
+METHOD_NAMES[method] ?? method
+```
+
+The key type is `string`, so the table can leave out a method, and each read
+needs `?? method`. With core's `Method` type:
+
+```ts
+const METHOD_NAMES = {
+  get: 'get',
+  put: 'update',
+  post: 'create',
+  delete: 'delete',
+  options: 'options',
+  head: 'head',
+  patch: 'edit',
+  trace: 'trace',
+  query: 'query'
+} as const satisfies { readonly [M in Method]: string }
+
+METHOD_NAMES[method]
+```
+
+- `satisfies` checks that each `Method` has an entry and keeps the literal
+  types. When core adds a method (as OpenAPI 3.2 added `query`), the table
+  does not compile until it has the new entry.
+- The `?? method` decision goes.
+- A table of classes can tie each key to its own arguments:
+  `{ [K in Kind]: new (args: ArgsFor<K>) => Part }`.
+- Keep ts-pattern for routing that tests more than one key.
+
+## 9. A part with a required input is built with `from`
+
+A part that exists only when an input is present has a static `from`. `from`
+gives `Nothing` when the input is absent. Otherwise it constructs the part.
+FP calls this a smart constructor.
+
+```ts
+type BodyOptionArgs = { description: string }
+
+class BodyOption {
+  description: string
+
+  // Present values only.
+  constructor({ description }: BodyOptionArgs) {
+    this.description = description
+  }
+
+  static from({ description }: { description: Maybe<string> }): BodyOption | Nothing {
+    return Nothing.is(description) ? nothing : new BodyOption({ description })
+  }
+
+  toString(): string {
+    return `.option('--body <value>', ${JSON.stringify(this.description)})`
+  }
+}
+```
+
+(`nothing` is the `Nothing` singleton. Its exported name is not decided.)
+
+- The constructor takes present values only. `new BodyOption({ description })`
+  with a `Maybe<string>` is a type error, so the compiler sends the caller to
+  `from`.
+- `Nothing.is` is a type guard (`value is Nothing`), so `description` is a
+  `string` in the other branch, with no `as`.
+- The constructor runs only when the input is present. Imports that it
+  registers are registered only then.
+- `from` holds the one decision, in the part, with no callback. A
+  `Maybe.map(description, d => new BodyOption(d))` call would add an arrow
+  function, and `complexity.ts` counts that as one more function.
+- The return type is `Maybe<BodyOption>`. The parent's field has that type,
+  and a `List` drops the part when it is `Nothing`.
+- When the part needs more than one input, `from` tests each one.
+
 ## Not taken from Effect
 
 **`Option`.** Checked on `effect@4.1.4`:
@@ -224,17 +311,7 @@ reason:
 
 ## Open
 
-- **Lookup tables in place of router arms.** gen-cli's `METHOD_NAMES` is the
-  pattern. Keep ts-pattern for real routing. To decide later, with more
-  examples.
-- **`map` and `complexity.ts`.** A part that wraps a present value (for
-  example `.option('--body <value>', ${description})`) still needs a `map`. The
-  decision moves into core, but `complexity.ts` counts the arrow function as a
-  function, so the total does not change. Use forms with no callback where
-  building the value has no side effects. Keep the lazy callback form only
-  where the build registers imports.
-- **The absent check.** Name the symbol method that `Nothing`, `List` and
-  later `Wrap` share.
+- The exported name of the `Nothing` singleton.
 
 ## Expected effect on gen-cli
 
