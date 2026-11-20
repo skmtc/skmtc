@@ -1,10 +1,11 @@
 import type { Maybe } from '@/dsl/Nothing.ts'
+import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
-import { toChangedObjectKeywords, toSiblingAnnotations } from '@/oas/schema/siblings.ts'
+import { toChangedObjectKeywords, toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OasSchema, ToJsonSchemaOptions } from '@/oas/schema/Schema.ts'
@@ -86,10 +87,10 @@ export class OasIntersection extends OasBase {
   members: (OasSchema | OasRef<'schema'>)[]
   /** Specification Extension fields */
   extensionFields: Record<string, unknown> | undefined
-  /** An example of the value. */
-  example?: unknown
-  /** The default value. */
-  default?: unknown
+  /** An example of the value. `nothing` when the schema has none. */
+  example: Maybe<JsonValue>
+  /** The default value. `nothing` when the schema has none. */
+  default: Maybe<JsonValue>
 
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
@@ -108,8 +109,8 @@ export class OasIntersection extends OasBase {
     this.deprecated = fields.deprecated
     this.members = fields.members
     this.extensionFields = fields.extensionFields
-    this.example = fields.example
-    this.default = fields.default
+    this.example = toJsonValue(fields.example)
+    this.default = toJsonValue(fields.default)
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -185,14 +186,14 @@ export class OasIntersection extends OasBase {
   clone(ref?: OasRef<'schema'>): OasIntersection {
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
-      example: ref?.example ?? this.example,
+      example: firstDefined(ref?.example, this.example),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
       members: ref !== undefined && toChangedObjectKeywords(this, ref).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
-      default: ref?.default ?? this.default
+      default: firstDefined(ref?.default, this.default)
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -220,8 +221,8 @@ export class OasIntersection extends OasBase {
       readOnly: this.readOnly,
       writeOnly: this.writeOnly,
       deprecated: this.deprecated,
-      example: this.example,
-      default: this.default,
+      example: omitNothing(this.example),
+      default: omitNothing(this.default),
       allOf: this.members.map(member => member.toJsonSchema(options))
     }
   }

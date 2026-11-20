@@ -1,9 +1,9 @@
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isBooleanValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isBooleanValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { OasRef } from '../ref/Ref.ts'
@@ -26,11 +26,11 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the boolean (null allowed if Nullable is true) */
-  example?: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  example?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
   enums?: Nullable extends true ? (boolean | null)[] | undefined : boolean[] | undefined
   /** Default value for the boolean (null allowed if Nullable is true) */
-  default?: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  default?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
   /** Whether the boolean is read-only */
   readOnly?: boolean
   /** Whether the boolean is write-only */
@@ -75,7 +75,7 @@ export class OasBoolean<
   /**
    * An example of the boolean.
    */
-  example: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  example: Maybe<Nullable extends true ? boolean | null : boolean>
 
   /**
    * Possible values the boolean can have
@@ -84,7 +84,7 @@ export class OasBoolean<
   /**
    * The default value of the boolean.
    */
-  default: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  default: Maybe<Nullable extends true ? boolean | null : boolean>
 
   /** Whether the boolean is read-only */
   readOnly: boolean | undefined
@@ -113,9 +113,9 @@ export class OasBoolean<
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
+    this.example = fromUndefined(fields.example)
     this.enums = fields.enums
-    this.default = fields.default
+    this.default = fromUndefined(fields.default)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -151,10 +151,10 @@ export class OasBoolean<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasBoolean<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isBooleanValue) ?? this.example,
+      example: firstDefined(toSiblingValue(ref?.example, isBooleanValue, nullable), this.example),
       nullable,
       enums: toSiblingEnums(ref?.enums, isBooleanValue, nullable) ?? this.enums,
-      default: toSiblingValue(ref?.default, isBooleanValue) ?? this.default,
+      default: firstDefined(toSiblingValue(ref?.default, isBooleanValue, nullable), this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -200,9 +200,9 @@ export class OasBoolean<
       title: omitNothing(this.title),
       description: omitNothing(this.description),
       nullable: this.nullable,
-      example: this.example,
+      example: omitNothing(this.example),
       enum: this.enums,
-      default: this.default,
+      default: omitNothing(this.default),
       readOnly: this.readOnly,
       writeOnly: this.writeOnly,
       deprecated: this.deprecated

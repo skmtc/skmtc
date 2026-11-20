@@ -151,8 +151,8 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   title: over?.title ?? base.title,
   description: over?.description ?? base.description,
   deprecated: over?.deprecated ?? base.deprecated,
-  example: over?.example ?? base.example,
-  default: over?.default ?? base.default,
+  example: firstDefined(over?.example, base.example),
+  default: firstDefined(over?.default, base.default),
   enums: over?.enums ?? base.enums,
   extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined
     ? undefined
@@ -453,9 +453,21 @@ export const VALUE_CHECKS: Record<OasSchema['type'], (value: unknown) => boolean
 export const isNumberFormat = (value: unknown): value is 'float' | 'double' => v.is(numberFormat, value)
 export const isIntegerFormat = (value: unknown): value is 'int32' | 'int64' => v.is(integerFormat, value)
 
-/** `value` when it passes `check`, else `undefined`: for `example`, `default` and `format`. */
-export const toSiblingValue = <T>(value: unknown, check: (value: unknown) => value is T): T | undefined =>
-  check(value) ? value : undefined
+/**
+ * `value` when it passes `check`, or when it is `null` at a nullable site;
+ * else `undefined`. For `example`, `default` and `format`. `null` is a value.
+ */
+export const toSiblingValue = <T>(
+  value: unknown,
+  check: (value: unknown) => value is T,
+  nullable?: boolean | undefined
+): T | null | undefined => (value === null && nullable === true ? null : check(value) ? value : undefined)
+
+/**
+ * `over` unless it is `undefined`, else `base`. A sibling's value replaces
+ * the target's even when it is `null`, which `??` would drop.
+ */
+export const firstDefined = <A, B>(over: A | undefined, base: B): A | B => (over === undefined ? base : over)
 
 /**
  * `enums` when every member passes `check`, or is `null` at a nullable site,

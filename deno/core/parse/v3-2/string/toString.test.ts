@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toString, toParsedString } from './toString.ts'
@@ -125,7 +126,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.example, undefined)
+      assertEquals(oasString.example, nothing)
       // Verify logIssue was called with example error
       assertEquals(contextSpy.calls.length >= 1, true)
 
@@ -144,7 +145,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.example, undefined)
+      assertEquals(oasString.example, nothing)
     })
   })
 
@@ -254,7 +255,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.default, undefined)
+      assertEquals(oasString.default, nothing)
       // Verify logIssue was called
       assertEquals(contextSpy.calls.length >= 1, true)
 
@@ -276,7 +277,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.default, undefined)
+      assertEquals(oasString.default, nothing)
       assertEquals(contextSpy.calls.length >= 1, true)
 
       contextSpy.restore()
@@ -513,9 +514,9 @@ Deno.test('toParsedString', async t => {
 
       assertEquals(oasString.type, 'string')
       assertEquals(oasString.nullable, undefined)
-      assertEquals(oasString.example, undefined)
+      assertEquals(oasString.example, nothing)
       assertEquals(oasString.enums, undefined)
-      assertEquals(oasString.default, undefined)
+      assertEquals(oasString.default, nothing)
     })
   })
 

@@ -138,9 +138,9 @@ type ToParsedArrayArgs<Nullable extends boolean | undefined> = {
   stackTrail: StackTrail
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  example: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
   enums: Nullable extends true ? (unknown[] | null)[] | undefined : unknown[] | undefined
-  defaultValue: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  defaultValue: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
 }
 
 export const toParsedArray = <Nullable extends boolean | undefined>({

@@ -1,8 +1,9 @@
+import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { OasRef } from '../ref/Ref.ts'
@@ -47,7 +48,7 @@ export class OasUnknown extends OasBase {
   /** Specification Extension fields */
   extensionFields: Record<string, unknown>
   /** An example of the unknown type. */
-  example: unknown | undefined
+  example: Maybe<JsonValue>
   /** Whether the unknown type is nullable */
   nullable: boolean | undefined
   /**
@@ -62,7 +63,7 @@ export class OasUnknown extends OasBase {
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
+    this.example = toJsonValue(fields.example)
     this.nullable = fields.nullable
   }
 
@@ -91,7 +92,7 @@ export class OasUnknown extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
-      example: ref?.example ?? this.example,
+      example: firstDefined(ref?.example, this.example),
       nullable,
     })
     copy.stackTrail = this.stackTrail
@@ -118,7 +119,7 @@ export class OasUnknown extends OasBase {
     return {
       title: omitNothing(this.title),
       description: omitNothing(this.description),
-      example: this.example
+      example: omitNothing(this.example)
     }
   }
 }

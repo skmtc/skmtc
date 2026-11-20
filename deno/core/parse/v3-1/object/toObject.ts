@@ -77,15 +77,11 @@ type ToParsedObjectArgs<Nullable extends boolean | undefined> = {
   stackTrail: StackTrail
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  example: (Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>) | undefined
   enums: Nullable extends true
     ? (Record<string, unknown> | null)[] | undefined
     : Record<string, unknown>[] | undefined
-  defaultValue: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  defaultValue: (Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>) | undefined
 }
 
 const toParsedObject = <Nullable extends boolean | undefined>({

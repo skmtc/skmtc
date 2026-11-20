@@ -4,7 +4,7 @@ import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isNumberValue, isNumberFormat } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isNumberValue, isNumberFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -25,11 +25,11 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   /** Whether the number value can be null */
   nullable?: Nullable
   /** Default value for the number (null allowed if Nullable is true) */
-  default?: Nullable extends true ? number | null | undefined : number | undefined
+  default?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the number (null allowed if Nullable is true) */
-  example?: Nullable extends true ? number | null | undefined : number | undefined
+  example?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
   enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
   /** The format of the number (float or double precision) */
@@ -78,7 +78,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * The default value of the number.
    */
-  default: Nullable extends true ? number | null | undefined : number | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /**
    * A description of the number.
    */
@@ -92,7 +92,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * An example of the number.
    */
-  example: Nullable extends true ? number | null | undefined : number | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /**
    * An array of allowed values for the number.
    */
@@ -145,9 +145,9 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
-    this.default = fields.default
+    this.default = fromUndefined(fields.default)
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
+    this.example = fromUndefined(fields.example)
     this.enums = fields.enums
     this.format = fromUndefined(fields.format)
     this.multipleOf = fromUndefined(fields.multipleOf)
@@ -185,9 +185,9 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasNumber<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isNumberValue) ?? this.example,
+      example: firstDefined(toSiblingValue(ref?.example, isNumberValue, nullable), this.example),
       nullable,
-      default: toSiblingValue(ref?.default, isNumberValue) ?? this.default,
+      default: firstDefined(toSiblingValue(ref?.default, isNumberValue, nullable), this.default),
       enums: toSiblingEnums(ref?.enums, isNumberValue, nullable) ?? this.enums,
       format: toSiblingValue(ref?.format, isNumberFormat) ?? this.format,
       multipleOf: ref?.multipleOf ?? this.multipleOf,
@@ -224,7 +224,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
       title: omitNothing(this.title),
       description: omitNothing(this.description),
       nullable: this.nullable,
-      example: this.example,
+      example: omitNothing(this.example),
       enum: this.enums,
       format: omitNothing(this.format),
       multipleOf: omitNothing(this.multipleOf),

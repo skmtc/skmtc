@@ -10,7 +10,7 @@ Deno.test('OasUnknown - constructor with no arguments creates empty unknown inst
   assertEquals(unknown.title, nothing)
   assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
-  assertEquals(unknown.example, undefined)
+  assertEquals(unknown.example, nothing)
   assertEquals(unknown.nullable, undefined)
 })
 
@@ -22,7 +22,7 @@ Deno.test('OasUnknown - constructor with title field sets title correctly', () =
   assertEquals(unknown.title, 'Unknown Type')
   assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
-  assertEquals(unknown.example, undefined)
+  assertEquals(unknown.example, nothing)
   assertEquals(unknown.nullable, undefined)
 })
 
@@ -34,7 +34,7 @@ Deno.test('OasUnknown - constructor with description field sets description corr
   assertEquals(unknown.title, nothing)
   assertEquals(unknown.description, 'A type that is not specified')
   assertEquals(unknown.extensionFields, {})
-  assertEquals(unknown.example, undefined)
+  assertEquals(unknown.example, nothing)
   assertEquals(unknown.nullable, undefined)
 })
 
@@ -266,7 +266,7 @@ Deno.test('OasUnknown - example can be undefined', () => {
     example: undefined
   })
 
-  assertEquals(unknown.example, undefined)
+  assertEquals(unknown.example, nothing)
   assertEquals(unknown.toJsonSchema().example, undefined)
 })
 
@@ -350,7 +350,7 @@ Deno.test('OasUnknown - all optional fields can be undefined', () => {
   assertEquals(unknown.title, nothing)
   assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
-  assertEquals(unknown.example, undefined)
+  assertEquals(unknown.example, nothing)
   assertEquals(unknown.nullable, undefined)
 })
 

@@ -2,6 +2,7 @@ import type { OasRef } from '../oas/ref/Ref.ts'
 import type { OasSchema } from '../oas/schema/Schema.ts'
 import { isEmpty } from './isEmpty.ts'
 import { isObjectValue } from '@/oas/schema/siblings.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 
 /**
@@ -192,8 +193,10 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'object': {
-      if (objectSchema.example) {
-        return objectSchema.example
+      const example = omitNothing(objectSchema.example)
+
+      if (example) {
+        return example
       }
 
       const output: Record<string, unknown> = {}
@@ -218,8 +221,10 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'array': {
-      if (objectSchema.example) {
-        return objectSchema.example
+      const example = omitNothing(objectSchema.example)
+
+      if (example) {
+        return example
       }
 
       const itemsExample = collateExamples({
@@ -232,19 +237,19 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'string':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'number':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'integer':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'boolean':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'unknown':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'union': {
       for (const member of objectSchema.members) {
@@ -262,8 +267,10 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'intersection': {
-      if (objectSchema.example) {
-        return objectSchema.example
+      const example = omitNothing(objectSchema.example)
+
+      if (example) {
+        return example
       }
 
       // A value matches every member, so the examples of objects are one object.

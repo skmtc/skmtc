@@ -143,9 +143,9 @@ type ToParsedStringArgs<Nullable extends boolean | undefined> = {
   value: Omit<OpenAPIV3.SchemaObject, 'nullable' | 'example' | 'enums' | 'default'>
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? string | null | undefined : string | undefined
+  example: (Nullable extends true ? string | null : string) | undefined
   enums: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
-  defaultValue: Nullable extends true ? string | null | undefined : string | undefined
+  defaultValue: (Nullable extends true ? string | null : string) | undefined
   stackTrail: StackTrail
 }
 

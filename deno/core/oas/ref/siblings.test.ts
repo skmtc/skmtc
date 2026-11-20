@@ -258,7 +258,7 @@ Deno.test('toSkippedSiblings() names what clone leaves out, and the copy goes wi
   const wrongExample = atSite(site.wrongExample)
 
   assertEquals('minLength' in longTags, false)
-  assertEquals([wrongExample.example, wrongExample.description], [undefined, 'Still described.'])
+  assertEquals([wrongExample.example, wrongExample.description], [nothing, 'Still described.'])
 })
 
 Deno.test(

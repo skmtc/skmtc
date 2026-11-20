@@ -11,9 +11,9 @@ Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
   assertEquals(bool.description, nothing)
   assertEquals(bool.nullable, undefined)
   assertEquals(bool.extensionFields, {})
-  assertEquals(bool.example, undefined)
+  assertEquals(bool.example, nothing)
   assertEquals(bool.enums, undefined)
-  assertEquals(bool.default, undefined)
+  assertEquals(bool.default, nothing)
   assertEquals(bool.readOnly, undefined)
   assertEquals(bool.writeOnly, undefined)
   assertEquals(bool.deprecated, undefined)
@@ -289,7 +289,7 @@ Deno.test('OasBoolean - example can be undefined', () => {
     example: undefined
   })
 
-  assertEquals(bool.example, undefined)
+  assertEquals(bool.example, nothing)
   assertEquals(bool.toJsonSchema().example, undefined)
 })
 
@@ -343,7 +343,7 @@ Deno.test('OasBoolean - default value can be false', () => {
 Deno.test('OasBoolean - default value can be undefined', () => {
   const bool = new OasBoolean()
 
-  assertEquals(bool.default, undefined)
+  assertEquals(bool.default, nothing)
   assertEquals(bool.toJsonSchema().default, undefined)
 })
 

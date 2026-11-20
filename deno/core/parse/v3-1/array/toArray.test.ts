@@ -197,7 +197,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // Invalid example should be logged as warning and returned as undefined
-      assertEquals(oasArray.example, undefined)
+      assertEquals(oasArray.example, nothing)
     })
 
     await t.step('should handle undefined example', () => {
@@ -208,7 +208,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.example, undefined)
+      assertEquals(oasArray.example, nothing)
     })
   })
 
@@ -331,7 +331,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // Invalid default should be logged as warning and returned as undefined
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
     })
 
     await t.step('should reject null default when not nullable', () => {
@@ -344,7 +344,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // null is only a valid default when nullable: true
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
     })
 
     await t.step('should handle undefined default value', () => {
@@ -355,7 +355,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
     })
   })
 
@@ -584,9 +584,9 @@ Deno.test('toArray', async t => {
       assertEquals(oasArray.uniqueItems, false)
       assertEquals(oasArray.minItems, nothing)
       assertEquals(oasArray.maxItems, nothing)
-      assertEquals(oasArray.example, undefined)
+      assertEquals(oasArray.example, nothing)
       assertEquals(oasArray.enums, undefined)
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
       assertEquals(oasArray.readOnly, undefined)
       assertEquals(oasArray.writeOnly, undefined)
       assertEquals(oasArray.deprecated, undefined)

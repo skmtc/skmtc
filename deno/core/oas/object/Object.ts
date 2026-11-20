@@ -5,7 +5,7 @@ import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isObjectValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -32,9 +32,7 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** Array of required property names */
   required?: string[] | undefined
   /** Default value for the object (null allowed if Nullable is true) */
-  default?: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  default?: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>> | undefined
   /** Whether additional properties are allowed (true/false/schema) */
   additionalProperties?: boolean | OasSchema | OasRef<'schema'> | undefined
   /** Whether the object value can be null */
@@ -50,9 +48,7 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the object (null allowed if Nullable is true) */
-  example?: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  example?: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>> | undefined
   /** Whether the object is read-only */
   readOnly?: boolean
   /** Whether the object is write-only */
@@ -204,15 +200,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * An example of the object.
    */
-  example: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  example: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /**
    * The default value of the object.
    */
-  default: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Maximum number of properties allowed in the object */
   maxProperties: Maybe<number>
   /** Minimum number of properties required in the object */
@@ -262,8 +254,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     this.additionalProperties = fields.additionalProperties
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
-    this.default = fields.default
+    this.example = fromUndefined(fields.example)
+    this.default = fromUndefined(fields.default)
     this.maxProperties = fromUndefined(fields.maxProperties)
     this.minProperties = fromUndefined(fields.minProperties)
     this.readOnly = fields.readOnly
@@ -442,13 +434,13 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasObject<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isObjectValue) ?? this.example,
+      example: firstDefined(toSiblingValue(ref?.example, isObjectValue, nullable), this.example),
       externalDocs: this.externalDocs,
       properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
       required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
       additionalProperties: ref?.additionalProperties ?? this.additionalProperties,
       nullable,
-      default: toSiblingValue(ref?.default, isObjectValue) ?? this.default,
+      default: firstDefined(toSiblingValue(ref?.default, isObjectValue, nullable), this.default),
       maxProperties: ref?.maxProperties ?? this.maxProperties,
       minProperties: ref?.minProperties ?? this.minProperties,
       readOnly: this.readOnly || ref?.readOnly || undefined,
@@ -517,7 +509,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       title: omitNothing(this.title),
       description: omitNothing(this.description),
       nullable: this.nullable,
-      example: this.example,
+      example: omitNothing(this.example),
       properties: omitEmpty(
         Object.fromEntries(
           Object.entries(this.properties)

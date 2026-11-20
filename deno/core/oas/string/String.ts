@@ -4,7 +4,7 @@ import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isStringValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
@@ -25,7 +25,7 @@ export type StringFields<Nullable extends boolean | undefined> = {
   /** String format (e.g., 'email', 'date-time', 'uri') */
   format?: Maybe<string> | undefined
   /** Default value for the string */
-  default?: Nullable extends true ? string | null | undefined : string | undefined
+  default?: Maybe<Nullable extends true ? string | null : string> | undefined
   /** Regular expression pattern for validation */
   pattern?: Maybe<string> | undefined
   /** Array of allowed enum values */
@@ -39,7 +39,7 @@ export type StringFields<Nullable extends boolean | undefined> = {
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the string */
-  example?: Nullable extends true ? string | null | undefined : string | undefined
+  example?: Maybe<Nullable extends true ? string | null : string> | undefined
   /** Whether the string is read-only */
   readOnly?: boolean
   /** Whether the string is write-only */
@@ -96,7 +96,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /** Specification Extension fields */
   extensionFields: Record<string, unknown>
   /** An example of the string. */
-  example: Nullable extends true ? string | null | undefined : string | undefined
+  example: Maybe<Nullable extends true ? string | null : string>
   /**
    * The pattern of the string.
    */
@@ -104,7 +104,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * The default value of the string.
    */
-  default: Nullable extends true ? string | null | undefined : string | undefined
+  default: Maybe<Nullable extends true ? string | null : string>
   /**
    * Whether the string is read-only.
    */
@@ -132,11 +132,11 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.enums = fields.enums
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
+    this.example = fromUndefined(fields.example)
     this.maxLength = fromUndefined(fields.maxLength)
     this.minLength = fromUndefined(fields.minLength)
     this.pattern = fromUndefined(fields.pattern)
-    this.default = fields.default
+    this.default = fromUndefined(fields.default)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -167,14 +167,14 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasString<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isStringValue) ?? this.example,
+      example: firstDefined(toSiblingValue(ref?.example, isStringValue, nullable), this.example),
       format: ref?.format ?? this.format,
       enums: toSiblingEnums(ref?.enums, isStringValue, nullable) ?? this.enums,
       nullable,
       maxLength: ref?.maxLength ?? this.maxLength,
       minLength: ref?.minLength ?? this.minLength,
       pattern: ref?.pattern ?? this.pattern,
-      default: toSiblingValue(ref?.default, isStringValue) ?? this.default,
+      default: firstDefined(toSiblingValue(ref?.default, isStringValue, nullable), this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -204,13 +204,13 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
       title: omitNothing(this.title),
       description: omitNothing(this.description),
       nullable: this.nullable,
-      example: this.example,
+      example: omitNothing(this.example),
       format: omitNothing(this.format),
       enum: this.enums,
       maxLength: omitNothing(this.maxLength),
       minLength: omitNothing(this.minLength),
       pattern: omitNothing(this.pattern),
-      default: this.default,
+      default: omitNothing(this.default),
       readOnly: this.readOnly,
       writeOnly: this.writeOnly
     }

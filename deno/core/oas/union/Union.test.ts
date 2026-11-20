@@ -51,8 +51,8 @@ Deno.test('OasUnion', async t => {
       assertEquals(union.nullable, undefined)
       assertEquals(union.discriminator, undefined)
       assertEquals(union.extensionFields, {})
-      assertEquals(union.example, undefined)
-      assertEquals(union.default, undefined)
+      assertEquals(union.example, nothing)
+      assertEquals(union.default, nothing)
     })
 
     await t.step('should handle optional properties correctly', () => {

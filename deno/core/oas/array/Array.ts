@@ -4,7 +4,7 @@ import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isArrayValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasSchema, ToJsonSchemaOptions } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -31,7 +31,7 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example array value */
-  example?: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  example?: Maybe<Nullable extends true ? unknown[] | null : unknown[]> | undefined
   /** Maximum number of items allowed */
   maxItems?: Maybe<number> | undefined
   /** Minimum number of items required */
@@ -39,7 +39,7 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Array of allowed enum values for the entire array */
   enums?: Nullable extends true ? (unknown | null)[] | undefined : unknown[] | undefined
   /** Default value for the array */
-  defaultValue?: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  defaultValue?: Maybe<Nullable extends true ? unknown[] | null : unknown[]> | undefined
   /** Whether the array is read-only */
   readOnly?: boolean
   /** Whether the array is write-only */
@@ -96,7 +96,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * An example of the array.
    */
-  example: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  example: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
   /**
    * The maximum number of items in the array.
    */
@@ -114,7 +114,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * The default value for the array.
    */
-  defaultValue: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  defaultValue: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
 
   /**
    * Creates a new OasArray instance.
@@ -148,11 +148,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.nullable = fields.nullable
     this.uniqueItems = fields.uniqueItems ?? false
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
+    this.example = fromUndefined(fields.example)
     this.maxItems = fromUndefined(fields.maxItems)
     this.minItems = fromUndefined(fields.minItems)
     this.enums = fields.enums
-    this.defaultValue = fields.defaultValue
+    this.defaultValue = fromUndefined(fields.defaultValue)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -188,14 +188,14 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isArrayValue) ?? this.example,
+      example: firstDefined(toSiblingValue(ref?.example, isArrayValue, nullable), this.example),
       items: this.items,
       nullable,
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
       maxItems: ref?.maxItems ?? this.maxItems,
       minItems: ref?.minItems ?? this.minItems,
       enums: toSiblingEnums(ref?.enums, isArrayValue, nullable) ?? this.enums,
-      defaultValue: toSiblingValue(ref?.default, isArrayValue) ?? this.defaultValue,
+      defaultValue: firstDefined(toSiblingValue(ref?.default, isArrayValue, nullable), this.defaultValue),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -242,11 +242,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
       enum: this.enums,
       description: omitNothing(this.description),
       nullable: this.nullable,
-      example: this.example,
+      example: omitNothing(this.example),
       maxItems: omitNothing(this.maxItems),
       minItems: omitNothing(this.minItems),
       uniqueItems: this.uniqueItems || undefined,
-      default: this.defaultValue,
+      default: omitNothing(this.defaultValue),
       readOnly: this.readOnly,
       writeOnly: this.writeOnly
     }

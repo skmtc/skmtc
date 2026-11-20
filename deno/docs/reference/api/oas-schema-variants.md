@@ -275,9 +275,16 @@ treat them differently (e.g., Zod has `z.number().int()` vs
 class OasBoolean {
   oasType: 'schema'
   type: 'boolean'
-  default?: boolean
+  default: Maybe<Nullable extends true ? boolean | null : boolean>   // nothing when left out
+  example: Maybe<Nullable extends true ? boolean | null : boolean>   // nothing when left out
 }
 ```
+
+Every schema class holds `default` and `example` the same way (`OasArray`
+names its field `defaultValue`). The value is `nothing` when the schema leaves
+it out. `null` is a value, and only a nullable schema can hold it. A
+`default: null` next to a reference replaces the target's default.
+`OasUnion` and `OasUnknown` take any JSON value: `Maybe<JsonValue>`.
 
 ### `OasUnknown` — `type: 'unknown'`
 

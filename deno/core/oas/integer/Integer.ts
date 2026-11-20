@@ -4,7 +4,7 @@ import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -26,13 +26,13 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   /** Integer format specification (int32 or int64) */
   format?: Maybe<'int32' | 'int64'> | undefined
   /** Default value for the integer */
-  default?: Nullable extends true ? number | null | undefined : number | undefined
+  default?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Array of allowed enum values */
   enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the integer */
-  example?: Nullable extends true ? number | null | undefined : number | undefined
+  example?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Number must be a multiple of this value */
   multipleOf?: Maybe<number> | undefined
   /** Maximum value (inclusive by default) */
@@ -97,7 +97,7 @@ export class OasInteger<
   /**
    * An example of the integer.
    */
-  example: Nullable extends true ? number | null | undefined : number | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /**
    * The multiple of the integer.
    */
@@ -121,7 +121,7 @@ export class OasInteger<
   /**
    * The default value of the integer.
    */
-  default: Nullable extends true ? number | null | undefined : number | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /**
    * Whether the integer is read-only.
    */
@@ -149,13 +149,13 @@ export class OasInteger<
     this.format = fromUndefined(fields.format)
     this.enums = fields.enums
     this.extensionFields = fields.extensionFields ?? {}
-    this.example = fields.example
+    this.example = fromUndefined(fields.example)
     this.multipleOf = fromUndefined(fields.multipleOf)
     this.maximum = fromUndefined(fields.maximum)
     this.exclusiveMaximum = fields.exclusiveMaximum ?? false
     this.minimum = fromUndefined(fields.minimum)
     this.exclusiveMinimum = fields.exclusiveMinimum ?? false
-    this.default = fields.default
+    this.default = fromUndefined(fields.default)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -186,7 +186,7 @@ export class OasInteger<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isIntegerValue) ?? this.example,
+      example: firstDefined(toSiblingValue(ref?.example, isIntegerValue, nullable), this.example),
       nullable,
       format: toSiblingValue(ref?.format, isIntegerFormat) ?? this.format,
       enums: toSiblingEnums(ref?.enums, isIntegerValue, nullable) ?? this.enums,
@@ -195,7 +195,7 @@ export class OasInteger<
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
       minimum: ref?.minimum ?? this.minimum,
       exclusiveMinimum: ref?.exclusiveMinimum ?? this.exclusiveMinimum,
-      default: toSiblingValue(ref?.default, isIntegerValue) ?? this.default,
+      default: firstDefined(toSiblingValue(ref?.default, isIntegerValue, nullable), this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -227,13 +227,13 @@ export class OasInteger<
       nullable: this.nullable,
       format: omitNothing(this.format),
       enum: this.enums,
-      example: this.example,
+      example: omitNothing(this.example),
       multipleOf: omitNothing(this.multipleOf),
       maximum: omitNothing(this.maximum),
       exclusiveMaximum: this.exclusiveMaximum || undefined,
       minimum: omitNothing(this.minimum),
       exclusiveMinimum: this.exclusiveMinimum || undefined,
-      default: this.default,
+      default: omitNothing(this.default),
       readOnly: this.readOnly,
       writeOnly: this.writeOnly
     }
