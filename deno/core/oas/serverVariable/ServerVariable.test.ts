@@ -10,7 +10,7 @@ Deno.test('OasServerVariable - constructor with only required field (default)', 
   assertEquals(serverVar.default, 'v1')
   assertEquals(serverVar.description, undefined)
   assertEquals(serverVar.enums, undefined)
-  assertEquals(serverVar.extensionFields, undefined)
+  assertEquals(serverVar.extensionFields, {})
 })
 
 Deno.test('OasServerVariable - constructor with description field', () => {
@@ -22,7 +22,7 @@ Deno.test('OasServerVariable - constructor with description field', () => {
   assertEquals(serverVar.default, 'api')
   assertEquals(serverVar.description, 'API subdomain for the service')
   assertEquals(serverVar.enums, undefined)
-  assertEquals(serverVar.extensionFields, undefined)
+  assertEquals(serverVar.extensionFields, {})
 })
 
 Deno.test('OasServerVariable - constructor with enums field', () => {
@@ -34,7 +34,7 @@ Deno.test('OasServerVariable - constructor with enums field', () => {
   assertEquals(serverVar.default, 'v1')
   assertEquals(serverVar.enums, ['v1', 'v2', 'v3'])
   assertEquals(serverVar.description, undefined)
-  assertEquals(serverVar.extensionFields, undefined)
+  assertEquals(serverVar.extensionFields, {})
 })
 
 Deno.test('OasServerVariable - constructor with extensionFields', () => {

@@ -511,7 +511,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.extensionFields, undefined)
+      assertEquals(oasArray.extensionFields, {})
     })
   })
 

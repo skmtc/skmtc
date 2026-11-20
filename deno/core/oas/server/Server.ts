@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
@@ -62,9 +63,9 @@ export class OasServer {
   /** Server URL with optional variable templating */
   url: string
   /** Variable definitions for URL templating */
-  variables: Record<string, OasServerVariable> | undefined
+  variables: Record<string, OasServerVariable>
   /** Custom extension fields (x-* properties) */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * Creates a new OasServer instance.
    *
@@ -74,8 +75,8 @@ export class OasServer {
     this.description = fields.description
     this.name = fields.name
     this.url = fields.url
-    this.variables = fields.variables
-    this.extensionFields = fields.extensionFields
+    this.variables = fields.variables ?? {}
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   /**
@@ -116,7 +117,7 @@ export class OasServer {
       description: this.description,
       ...(this.name !== undefined ? { name: this.name } : {}),
       url: this.url,
-      variables: this.variables
+      variables: omitEmpty(this.variables)
     }
   }
 }

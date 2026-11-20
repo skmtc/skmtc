@@ -30,7 +30,7 @@ Deno.test('OasHeader', async t => {
       assertEquals(header.schema, schema)
       assertEquals(header.examples, examples)
       assertEquals(header.extensionFields, extensionFields)
-      assertEquals(header.content, undefined)
+      assertEquals(header.content, {})
     })
 
     await t.step('should initialize with minimal required properties', () => {
@@ -41,9 +41,9 @@ Deno.test('OasHeader', async t => {
       assertEquals(header.required, undefined)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
-      assertEquals(header.examples, undefined)
-      assertEquals(header.content, undefined)
-      assertEquals(header.extensionFields, undefined)
+      assertEquals(header.examples, {})
+      assertEquals(header.content, {})
+      assertEquals(header.extensionFields, {})
     })
 
     await t.step('should handle optional properties correctly', () => {
@@ -541,9 +541,9 @@ Deno.test('OasHeader', async t => {
       assertEquals(header.required, undefined)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
-      assertEquals(header.examples, undefined)
-      assertEquals(header.content, undefined)
-      assertEquals(header.extensionFields, undefined)
+      assertEquals(header.examples, {})
+      assertEquals(header.content, {})
+      assertEquals(header.extensionFields, {})
     })
 
     await t.step('should handle header with only extension fields', () => {

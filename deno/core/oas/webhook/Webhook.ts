@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { Method } from '../../types/Method.ts'
 import type { OasPathItem } from '../pathItem/PathItem.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
@@ -90,11 +91,11 @@ export class OasWebhook extends OasBase {
   /** Brief summary of the webhook */
   summary: string | undefined
   /** Tags for organizing webhooks in documentation */
-  tags: string[] | undefined
+  tags: string[]
   /** Detailed description of the webhook */
   description: string | undefined
   /** Parameters accepted by this webhook */
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Payload delivered to the handler for this webhook */
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Acknowledgement responses mapped by status code */
@@ -106,7 +107,7 @@ export class OasWebhook extends OasBase {
   /** External documentation for this webhook */
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /** Servers for this webhook */
   servers: OasServer[] | undefined
 
@@ -117,15 +118,15 @@ export class OasWebhook extends OasBase {
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
     this.summary = fields.summary
-    this.tags = fields.tags
+    this.tags = fields.tags ?? []
     this.description = fields.description
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? []
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fields.security
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.servers = fields.servers
   }
 
@@ -203,8 +204,8 @@ export class OasWebhook extends OasBase {
       operationId: this.operationId,
       summary: this.summary,
       description: this.description,
-      tags: this.tags,
-      parameters: this.parameters,
+      tags: omitEmpty(this.tags),
+      parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       responses: this.responses,
       security: this.security,

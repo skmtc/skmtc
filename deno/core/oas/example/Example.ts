@@ -40,7 +40,7 @@ export class OasExample {
   dataValue?: unknown
   serializedValue?: string
   externalValue?: string
-  extensionFields?: Record<string, unknown>
+  extensionFields: Record<string, unknown>
 
   constructor(fields: ExampleFields) {
     this.summary = fields.summary
@@ -49,7 +49,7 @@ export class OasExample {
     this.dataValue = fields.dataValue
     this.serializedValue = fields.serializedValue
     this.externalValue = fields.externalValue
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   /** Returns true if object is a reference */

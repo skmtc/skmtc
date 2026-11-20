@@ -59,11 +59,11 @@ Deno.test('OasObject', async t => {
       assertEquals(obj.type, 'object')
       assertEquals(obj.title, undefined)
       assertEquals(obj.description, undefined)
-      assertEquals(obj.properties, undefined)
-      assertEquals(obj.required, undefined)
+      assertEquals(obj.properties, {})
+      assertEquals(obj.required, [])
       assertEquals(obj.additionalProperties, undefined)
       assertEquals(obj.nullable, undefined)
-      assertEquals(obj.extensionFields, undefined)
+      assertEquals(obj.extensionFields, {})
     })
 
     await t.step('should initialize with nullable=true', () => {
@@ -653,7 +653,7 @@ Deno.test('OasObject', async t => {
 
       const json = obj.toJsonSchema(mockOptions)
 
-      assertEquals(json.properties, {})
+      assertEquals(json.properties, undefined)
     })
   })
 
@@ -810,7 +810,7 @@ Deno.test('OasObject', async t => {
       })
 
       assertEquals(obj.nullable, true)
-      assertEquals(obj.properties, undefined)
+      assertEquals(obj.properties, {})
     })
   })
 
@@ -820,7 +820,7 @@ Deno.test('OasObject', async t => {
 
       assertEquals(obj.oasType, 'schema')
       assertEquals(obj.type, 'object')
-      assertEquals(obj.properties, undefined)
+      assertEquals(obj.properties, {})
     })
 
     await t.step('should handle object with only extension fields', () => {

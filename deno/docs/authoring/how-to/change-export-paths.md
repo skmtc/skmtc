@@ -44,7 +44,7 @@ toExportPath: ({ ref }) => {
 
 // Per-tag subdirectory
 toExportPath: ({ operation }) => {
-  const tag = operation.tags?.[0] ?? 'misc'
+  const tag = operation.tags[0] ?? 'misc'
   return `@/api/${tag}/${toEndpointName(operation)}.ts`
 }
 

@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -208,15 +209,15 @@ export class OasParameter extends OasBase {
   /** The schema defining the parameter's data type and validation rules */
   schema?: OasSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating parameter usage */
-  examples?: Record<string, OasExample | OasRef<'example'>> | undefined
+  examples: Record<string, OasExample | OasRef<'example'>>
   /** Media type definitions for complex parameter content */
-  content?: Record<string, OasMediaType> | undefined
+  content: Record<string, OasMediaType>
   /** The serialization style for the parameter (form, simple, etc.) */
   style: OasParameterStyle | undefined
   /** Whether to explode parameter values into separate key-value pairs */
   explode: boolean | undefined
   /** Custom extension fields (x-* properties) defined for this parameter */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * Creates a new OasParameter instance.
    *
@@ -234,9 +235,9 @@ export class OasParameter extends OasBase {
     this.allowEmptyValue = fields.allowEmptyValue
     this.allowReserved = fields.allowReserved
     this.schema = fields.schema
-    this.examples = fields.examples
-    this.content = fields.content
-    this.extensionFields = fields.extensionFields
+    this.examples = fields.examples ?? {}
+    this.content = fields.content ?? {}
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   /**
@@ -292,11 +293,12 @@ export class OasParameter extends OasBase {
       return this.schema
     }
 
-    if (this.content === undefined) {
+    const contentEntries = Object.values(this.content)
+
+    if (contentEntries.length === 0) {
       throw new Error(`Parameter '${this.name}' in ${this.location} has neither schema nor content`)
     }
 
-    const contentEntries = Object.values(this.content)
     const onlyEntry = contentEntries.length === 1 ? contentEntries[0] : undefined
 
     const schema = toContentSchema(this.content, mediaType) ?? onlyEntry?.schema
@@ -328,15 +330,15 @@ export class OasParameter extends OasBase {
       allowEmptyValue: this.allowEmptyValue,
       allowReserved: this.allowReserved,
       schema: this.schema?.toJsonSchema(options),
-      examples: this.examples,
-      content: this.content
-        ? Object.fromEntries(
-            Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
-              mediaType,
-              mediaTypeObject.toJsonSchema(options)
-            ])
-          )
-        : undefined,
+      examples: omitEmpty(this.examples),
+      content: omitEmpty(
+        Object.fromEntries(
+          Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
+            mediaType,
+            mediaTypeObject.toJsonSchema(options)
+          ])
+        )
+      ),
       style: this.style,
       explode: this.explode
     }

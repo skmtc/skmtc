@@ -522,21 +522,21 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     const refType: OasRefData['refType'] = this.refType
     switch (refType) {
       case 'schema':
-        return c?.schemas?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.schemas[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'requestBody':
-        return c?.requestBodies?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.requestBodies[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'parameter':
-        return c?.parameters?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.parameters[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'response':
-        return c?.responses?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.responses[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'example':
-        return c?.examples?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.examples[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'header':
-        return c?.headers?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.headers[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'securityScheme':
-        return c?.securitySchemes?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.securitySchemes[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'link':
-        return c?.links?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.links[refName] as ResolvedRef<T> | OasRef<T> | undefined
       default: {
         const _exhaustive: never = refType
         throw new Error(`Unhandled ref type: ${_exhaustive}`)

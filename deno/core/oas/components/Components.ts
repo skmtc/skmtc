@@ -68,10 +68,10 @@ export type ComponentsEntry =
 
 /** Copy of `record` without `name`, and the value it held. */
 const withoutEntry = <K extends string, T>(
-  record: Record<K, T> | undefined,
+  record: Record<K, T>,
   name: K
-): { removed: T | undefined; rest: Record<K, T> | undefined } => {
-  if (!record || !Object.hasOwn(record, name)) {
+): { removed: T | undefined; rest: Record<K, T> } => {
+  if (!Object.hasOwn(record, name)) {
     return { removed: undefined, rest: record }
   }
 
@@ -243,7 +243,7 @@ export class OasComponents {
   /** Static identifier property for OasComponents */
   oasType = 'components' as const
   /** @internal */
-  #fields: ComponentsFields
+  #fields: Required<ComponentsFields>
 
   /**
    * Creates a new OasComponents instance.
@@ -264,7 +264,18 @@ export class OasComponents {
    * ```
    */
   constructor(fields: ComponentsFields = {}) {
-    this.#fields = fields
+    // A component type the document leaves out is an empty record.
+    this.#fields = {
+      schemas: fields.schemas ?? {},
+      responses: fields.responses ?? {},
+      parameters: fields.parameters ?? {},
+      examples: fields.examples ?? {},
+      requestBodies: fields.requestBodies ?? {},
+      headers: fields.headers ?? {},
+      securitySchemes: fields.securitySchemes ?? {},
+      links: fields.links ?? {},
+      extensionFields: fields.extensionFields ?? {}
+    }
   }
 
   /**
@@ -297,11 +308,11 @@ export class OasComponents {
    * ```
    */
   toSchemasRefNames(): RefName[] {
-    return Object.keys(this.#fields.schemas ?? {}) as RefName[]
+    return Object.keys(this.#fields.schemas) as RefName[]
   }
 
   /** Record holding re-usable {@link OasSchema} objects or Refs  */
-  get schemas(): Record<RefName, OasSchema | OasRef<'schema'>> | undefined {
+  get schemas(): Record<RefName, OasSchema | OasRef<'schema'>> {
     return this.#fields.schemas
   }
 
@@ -342,7 +353,7 @@ export class OasComponents {
    * ```
    */
   removeSchema(refName: RefName): OasSchema | OasRef<'schema'> {
-    const { [refName]: removed, ...rest } = this.#fields.schemas!
+    const { [refName]: removed, ...rest } = this.#fields.schemas
 
     this.#fields.schemas = rest
 
@@ -406,42 +417,42 @@ export class OasComponents {
   }
 
   /** Record holding re-usable {@link OasResponse} objects or Refs  */
-  get responses(): Record<RefName, OasResponse | OasRef<'response'>> | undefined {
+  get responses(): Record<RefName, OasResponse | OasRef<'response'>> {
     return this.#fields.responses
   }
 
   /** Record holding re-usable {@link OasParameter} objects or Refs  */
-  get parameters(): Record<RefName, OasParameter | OasRef<'parameter'>> | undefined {
+  get parameters(): Record<RefName, OasParameter | OasRef<'parameter'>> {
     return this.#fields.parameters
   }
 
   /** Record holding re-usable {@link OasExample} objects or Refs  */
-  get examples(): Record<RefName, OasExample | OasRef<'example'>> | undefined {
+  get examples(): Record<RefName, OasExample | OasRef<'example'>> {
     return this.#fields.examples
   }
 
   /** Record holding re-usable {@link OasRequestBody} objects or Refs  */
-  get requestBodies(): Record<RefName, OasRequestBody | OasRef<'requestBody'>> | undefined {
+  get requestBodies(): Record<RefName, OasRequestBody | OasRef<'requestBody'>> {
     return this.#fields.requestBodies
   }
 
   /** Record holding re-usable {@link OasHeader} objects or Refs  */
-  get headers(): Record<RefName, OasHeader | OasRef<'header'>> | undefined {
+  get headers(): Record<RefName, OasHeader | OasRef<'header'>> {
     return this.#fields.headers
   }
 
   /** Record holding re-usable {@link OasSecurityScheme} objects or Refs  */
-  get securitySchemes(): Record<string, OasSecurityScheme | OasRef<'securityScheme'>> | undefined {
+  get securitySchemes(): Record<string, OasSecurityScheme | OasRef<'securityScheme'>> {
     return this.#fields.securitySchemes
   }
 
   /** Record holding re-usable {@link OasLink} objects or Refs  */
-  get links(): Record<RefName, OasLink | OasRef<'link'>> | undefined {
+  get links(): Record<RefName, OasLink | OasRef<'link'>> {
     return this.#fields.links
   }
 
   /** Specification Extension fields */
-  get extensionFields(): Record<string, unknown> | undefined {
+  get extensionFields(): Record<string, unknown> {
     return this.#fields.extensionFields
   }
 }

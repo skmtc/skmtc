@@ -49,7 +49,7 @@ Deno.test('OasUnion', async t => {
       assertEquals(union.description, undefined)
       assertEquals(union.nullable, undefined)
       assertEquals(union.discriminator, undefined)
-      assertEquals(union.extensionFields, undefined)
+      assertEquals(union.extensionFields, {})
       assertEquals(union.example, undefined)
       assertEquals(union.default, undefined)
     })
@@ -492,7 +492,7 @@ Deno.test('OasUnion', async t => {
       })
 
       assertEquals(union.discriminator?.propertyName, 'type')
-      assertEquals(union.discriminator?.mapping, undefined)
+      assertEquals(union.discriminator?.mapping, {})
     })
 
     await t.step('should handle discriminator with mapping', () => {

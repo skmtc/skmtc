@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
@@ -50,7 +51,7 @@ export class OasLink {
   /** The `operationId` of a target operation */
   operationId: string | undefined
   /** Parameter values or runtime expressions for the target operation */
-  parameters: Record<string, unknown> | undefined
+  parameters: Record<string, unknown>
   /** The request body value or runtime expression for the target operation */
   requestBody: unknown
   /** A description of the link */
@@ -58,16 +59,16 @@ export class OasLink {
   /** A server to use for the target operation */
   server: OasServer | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   constructor(fields: LinkFields) {
     this.operationRef = fields.operationRef
     this.operationId = fields.operationId
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? {}
     this.requestBody = fields.requestBody
     this.description = fields.description
     this.server = fields.server
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   /** Returns true if object is a reference */
@@ -98,7 +99,7 @@ export class OasLink {
     return {
       operationRef: this.operationRef,
       operationId: this.operationId,
-      parameters: this.parameters,
+      parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       description: this.description,
       server: this.server?.toJsonSchema(options)

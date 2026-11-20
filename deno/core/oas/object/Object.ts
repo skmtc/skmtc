@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
@@ -182,13 +183,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A record which maps property names of the object to their schemas.
    */
-  properties: Nullable extends true
-    ? Record<string, OasSchema | OasRef<'schema'> | CustomValue> | null | undefined
-    : Record<string, OasSchema | OasRef<'schema'> | CustomValue> | undefined
+  properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>
   /**
    * An array of required property names.
    */
-  required: string[] | undefined
+  required: string[]
   /**
    * Indicates whether additional properties are allowed.
    *
@@ -197,7 +196,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   additionalProperties: boolean | OasSchema | OasRef<'schema'> | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * An example of the object.
    */
@@ -254,11 +253,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     this.title = fields.title
     this.description = fields.description
     this.externalDocs = fields.externalDocs
-    this.properties = fields.properties
-    this.required = fields.required
+    this.properties = fields.properties ?? {}
+    this.required = fields.required ?? []
     this.additionalProperties = fields.additionalProperties
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.default = fields.default
     this.maxProperties = fields.maxProperties
@@ -360,7 +359,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
         ...this.properties,
         [name]: schema
       },
-      required: required ? [...(this.required ?? []), name] : this.required,
+      required: required ? [...this.required, name] : this.required,
       additionalProperties: this.additionalProperties,
       nullable: this.nullable,
       extensionFields: this.extensionFields
@@ -397,7 +396,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * ```
    */
   removeProperty(name: string): OasObject {
-    if (!this.properties?.[name]) {
+    if (!this.properties[name]) {
       return this
     }
 
@@ -407,7 +406,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       title: this.title,
       description: this.description,
       properties,
-      required: this.required?.filter(n => n !== name),
+      required: this.required.filter(n => n !== name),
       additionalProperties: this.additionalProperties,
       nullable: this.nullable,
       extensionFields: this.extensionFields
@@ -441,8 +440,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       ...toSiblingAnnotations(this, ref),
       example: toSiblingValue(ref?.example, isObjectValue) ?? this.example,
       externalDocs: this.externalDocs,
-      properties: ref?.properties === undefined ? (this.properties ?? undefined) : { ...this.properties, ...ref.properties },
-      required: ref?.required === undefined ? this.required : [...new Set([...(this.required ?? []), ...ref.required])],
+      properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
+      required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
       additionalProperties: ref?.additionalProperties ?? this.additionalProperties,
       nullable,
       default: toSiblingValue(ref?.default, isObjectValue) ?? this.default,
@@ -515,17 +514,17 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       description: this.description,
       nullable: this.nullable,
       example: this.example,
-      properties: this.properties
-        ? Object.fromEntries(
-            Object.entries(this.properties)
-              .filter(([_key, value]) => value.type !== 'custom')
-              .map(([key, value]) => [
-                key,
-                (value as OasRef<'schema'> | OasSchema).toJsonSchema(options)
-              ])
-          )
-        : undefined,
-      required: this.required,
+      properties: omitEmpty(
+        Object.fromEntries(
+          Object.entries(this.properties)
+            .filter(([_key, value]) => value.type !== 'custom')
+            .map(([key, value]) => [
+              key,
+              (value as OasRef<'schema'> | OasSchema).toJsonSchema(options)
+            ])
+        )
+      ),
+      required: omitEmpty(this.required),
       maxProperties: this.maxProperties,
       minProperties: this.minProperties,
       enum: this.enums,

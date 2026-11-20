@@ -19,11 +19,11 @@ Deno.test('OasParameter - constructor with only required fields (name, location)
   assertEquals(param.allowEmptyValue, undefined)
   assertEquals(param.allowReserved, undefined)
   assertEquals(param.schema, undefined)
-  assertEquals(param.examples, undefined)
-  assertEquals(param.content, undefined)
+  assertEquals(param.examples, {})
+  assertEquals(param.content, {})
   assertEquals(param.style, undefined)
   assertEquals(param.explode, undefined)
-  assertEquals(param.extensionFields, undefined)
+  assertEquals(param.extensionFields, {})
 })
 
 Deno.test('OasParameter - constructor with path parameter', () => {
@@ -397,7 +397,7 @@ Deno.test('OasParameter - toJsonSchema() converts examples correctly', () => {
 
   const jsonSchema = param.toJsonSchema({} as any)
 
-  assertEquals(jsonSchema.examples, {})
+  assertEquals(jsonSchema.examples, undefined)
 })
 
 Deno.test('OasParameter - toJsonSchema() includes all parameter properties', () => {
@@ -431,7 +431,7 @@ Deno.test('OasParameter - empty examples object', () => {
   })
 
   assertEquals(param.examples, {})
-  assertEquals(param.toJsonSchema({} as any).examples, {})
+  assertEquals(param.toJsonSchema({} as any).examples, undefined)
 })
 
 Deno.test('OasParameter - empty content object', () => {

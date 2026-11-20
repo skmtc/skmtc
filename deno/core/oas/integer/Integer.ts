@@ -89,7 +89,7 @@ export class OasInteger<
    */
   enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * An example of the integer.
    */
@@ -144,7 +144,7 @@ export class OasInteger<
     this.nullable = fields.nullable
     this.format = fields.format
     this.enums = fields.enums
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.multipleOf = fields.multipleOf
     this.maximum = fields.maximum

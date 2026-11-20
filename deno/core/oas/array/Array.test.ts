@@ -53,7 +53,7 @@ Deno.test('OasArray', async t => {
       assertEquals(array.description, undefined)
       assertEquals(array.nullable, undefined)
       assertEquals(array.uniqueItems, undefined)
-      assertEquals(array.extensionFields, undefined)
+      assertEquals(array.extensionFields, {})
       assertEquals(array.example, undefined)
       assertEquals(array.maxItems, undefined)
       assertEquals(array.minItems, undefined)

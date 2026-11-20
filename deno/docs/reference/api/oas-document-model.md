@@ -39,11 +39,12 @@ class OasDocument {
   openapi: string                          // version string, e.g., '3.0.3'
   info: OasInfo
   operations: OasOperation[]                // flattened paths → operations
-  components: OasComponents | undefined
-  tags: OasTag[] | undefined
-  security: OasSecurityRequirement[] | undefined
+  servers: OasServer[]
+  components: OasComponents
+  tags: OasTag[]
+  security: OasSecurityRequirement[]
   externalDocs: OasExternalDocs | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   constructor(args: { ... })
 
@@ -53,6 +54,11 @@ class OasDocument {
 ```
 
 ### Properties
+
+A collection that the document leaves out is empty, never `undefined`. Thus
+`servers`, `tags` and `security` are `[]`, and `extensionFields` is `{}`.
+`components` holds an empty record for each component type. At the root of a
+document, an empty `security` and no `security` have the same meaning.
 
 #### `operations: OasOperation[]`
 
@@ -71,7 +77,7 @@ for (const operation of document.operations) {
 }
 ```
 
-#### `components: OasComponents | undefined`
+#### `components: OasComponents`
 
 The reusable components (schemas, parameters, responses, etc.). This is
 where `OasRef` lookups land when `resolve()` is called.
@@ -81,7 +87,7 @@ This is the entry point for **model generators**. They iterate
 register one Projection per component.
 
 ```ts
-for (const [refName, schema] of Object.entries(document.components?.schemas ?? {})) {
+for (const [refName, schema] of Object.entries(document.components.schemas)) {
   // register a model Projection for this schema
 }
 ```
@@ -111,13 +117,13 @@ class OasOperation {
   operationId: string | undefined
   summary: string | undefined
   description: string | undefined
-  tags: string[] | undefined
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  tags: string[]                                        // [] when left out
+  parameters: (OasParameter | OasRef<'parameter'>)[]    // [] when left out
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   responses: Record<string, OasResponse | OasRef<'response'>>
-  security: OasSecurityRequirement[] | undefined
+  security: OasSecurityRequirement[] | undefined        // undefined: the root's security applies
   deprecated: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>              // {} when left out
 
   constructor(args: { ... })
 
@@ -158,7 +164,7 @@ the basis for generated identifier names via `toEndpointName(operation)`.
 When absent, generators fall back to deriving a name from `path` +
 `method`. The `toEndpointName` helper handles this fallback.
 
-#### `parameters: (OasParameter | OasRef<'parameter'>)[] | undefined`
+#### `parameters: (OasParameter | OasRef<'parameter'>)[]`
 
 The operation's own parameters — path, query, `querystring`, header, cookie.
 May be inline or refs. The path item's parameters are not in this field. Use
@@ -316,7 +322,7 @@ class OasRequestBody {
   description: string | undefined
   content: Record<string, OasMediaType>      // 'application/json' → OasMediaType
   required: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>    // {} when left out
 
   isRef(): false
   resolve(): this
@@ -339,9 +345,10 @@ const xmlSchema = requestBody.toSchema('application/xml')
 class OasResponse {
   oasType: 'response'
   description: string                          // required by OAS spec
-  headers: Record<string, OasHeader | OasRef<'header'>> | undefined
-  content: Record<string, OasMediaType> | undefined
-  extensionFields: Record<string, unknown> | undefined
+  headers: Record<string, OasHeader | OasRef<'header'>>    // {} when left out
+  links: Record<string, OasLink | OasRef<'link'>>          // {} when left out
+  content: Record<string, OasMediaType>                    // {} when there is no body
+  extensionFields: Record<string, unknown>                 // {} when left out
 
   isRef(): false
   resolve(): this
@@ -366,7 +373,9 @@ class OasParameter {
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
   example: unknown
-  extensionFields: Record<string, unknown> | undefined
+  examples: Record<string, OasExample | OasRef<'example'>>  // {} when left out
+  content: Record<string, OasMediaType>                     // {} when left out
+  extensionFields: Record<string, unknown>                  // {} when left out
 
   isRef(): false
   resolve(): this
@@ -398,7 +407,9 @@ class OasHeader {
   required: boolean | undefined
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  examples: Record<string, OasExample | OasRef<'example'>>  // {} when left out
+  content: Record<string, OasMediaType>                     // {} when left out
+  extensionFields: Record<string, unknown>                  // {} when left out
 
   isRef(): false
   resolve(): this
@@ -415,9 +426,11 @@ class OasMediaType {
   oasType: 'mediaType'
   mediaType: string                           // e.g., 'application/json'
   schema: OasSchema | OasRef<'schema'> | undefined
-  examples: Record<string, OasExample | OasRef<'example'>> | undefined
-  encoding: Record<string, OasEncoding> | undefined
-  extensionFields: Record<string, unknown> | undefined
+  examples: Record<string, OasExample | OasRef<'example'>>  // {} when left out
+  encoding: Record<string, unknown>                         // {} when left out
+  prefixEncoding: Record<string, unknown>[]                 // [] when left out (OpenAPI 3.2)
+  itemEncoding: Record<string, unknown> | undefined         // OpenAPI 3.2
+  extensionFields: Record<string, unknown>                  // {} when left out
 }
 ```
 
@@ -434,7 +447,7 @@ class OasExample {
   description: string | undefined
   value: unknown
   externalValue: string | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>    // {} when left out
 }
 ```
 
@@ -450,16 +463,21 @@ parameters, responses, etc. that `OasRef` lookups resolve against:
 ```ts
 class OasComponents {
   oasType: 'components'
-  schemas: Record<string, OasSchema> | undefined
-  responses: Record<string, OasResponse> | undefined
-  parameters: Record<string, OasParameter> | undefined
-  examples: Record<string, OasExample> | undefined
-  requestBodies: Record<string, OasRequestBody> | undefined
-  headers: Record<string, OasHeader> | undefined
-  securitySchemes: Record<string, OasSecurityScheme> | undefined
-  pathItems: Record<string, OasPathItem> | undefined
+  schemas: Record<RefName, OasSchema | OasRef<'schema'>>
+  responses: Record<RefName, OasResponse | OasRef<'response'>>
+  parameters: Record<RefName, OasParameter | OasRef<'parameter'>>
+  examples: Record<RefName, OasExample | OasRef<'example'>>
+  requestBodies: Record<RefName, OasRequestBody | OasRef<'requestBody'>>
+  headers: Record<RefName, OasHeader | OasRef<'header'>>
+  securitySchemes: Record<string, OasSecurityScheme | OasRef<'securityScheme'>>
+  links: Record<RefName, OasLink | OasRef<'link'>>
+  extensionFields: Record<string, unknown>
 }
 ```
+
+Each record is `{}` when the document has no component of that type, and
+`OasDocument.components` is an empty `OasComponents` when the document has
+no `components`.
 
 `OasRef<T>.resolve()` looks up the ref against the appropriate
 dictionary (e.g., `'#/components/schemas/User'` →

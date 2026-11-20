@@ -8,7 +8,7 @@ Deno.test('OasUnknown - constructor with no arguments creates empty unknown inst
   assertEquals(unknown.oasType, 'schema')
   assertEquals(unknown.title, undefined)
   assertEquals(unknown.description, undefined)
-  assertEquals(unknown.extensionFields, undefined)
+  assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)
 })
@@ -20,7 +20,7 @@ Deno.test('OasUnknown - constructor with title field sets title correctly', () =
 
   assertEquals(unknown.title, 'Unknown Type')
   assertEquals(unknown.description, undefined)
-  assertEquals(unknown.extensionFields, undefined)
+  assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)
 })
@@ -32,7 +32,7 @@ Deno.test('OasUnknown - constructor with description field sets description corr
 
   assertEquals(unknown.title, undefined)
   assertEquals(unknown.description, 'A type that is not specified')
-  assertEquals(unknown.extensionFields, undefined)
+  assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)
 })
@@ -348,7 +348,7 @@ Deno.test('OasUnknown - all optional fields can be undefined', () => {
 
   assertEquals(unknown.title, undefined)
   assertEquals(unknown.description, undefined)
-  assertEquals(unknown.extensionFields, undefined)
+  assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, undefined)
   assertEquals(unknown.nullable, undefined)
 })

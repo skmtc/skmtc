@@ -84,7 +84,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
    */
   nullable: Nullable | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * An example of the number.
    */
@@ -142,7 +142,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.description = fields.description
     this.nullable = fields.nullable
     this.default = fields.default
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.enums = fields.enums
     this.format = fields.format

@@ -98,14 +98,14 @@ Deno.test('OasOperation', async t => {
         assertEquals(operation.responses, {})
         assertEquals(operation.operationId, undefined)
         assertEquals(operation.summary, undefined)
-        assertEquals(operation.tags, undefined)
+        assertEquals(operation.tags, [])
         assertEquals(operation.description, undefined)
-        assertEquals(operation.parameters, undefined)
+        assertEquals(operation.parameters, [])
         assertEquals(operation.requestBody, undefined)
         assertEquals(operation.security, undefined)
         assertEquals(operation.deprecated, undefined)
         assertEquals(operation.externalDocs, undefined)
-        assertEquals(operation.extensionFields, undefined)
+        assertEquals(operation.extensionFields, {})
         assertEquals(operation.servers, undefined)
       }
     )
@@ -125,7 +125,7 @@ Deno.test('OasOperation', async t => {
       assertEquals(operation.operationId, 'createProduct')
       assertEquals(operation.summary, 'Create a product')
       assertEquals(operation.description, undefined)
-      assertEquals(operation.tags, undefined)
+      assertEquals(operation.tags, [])
     })
 
     await t.step('should handle parameters array', () => {
@@ -1165,7 +1165,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      assertEquals(operation.parameters, undefined)
+      assertEquals(operation.parameters, [])
       assertEquals(operation.requestBody, undefined)
       assertEquals(operation.toParams().length, 0)
     })

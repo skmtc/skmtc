@@ -31,7 +31,7 @@ export class OasSecurityRequirement {
    */
   toSecurityScheme(): OasSecurityScheme[] {
     return Object.keys(this.requirement)
-      .map(key => this.#oasDocument.components?.securitySchemes?.[key]?.resolve())
+      .map(key => this.#oasDocument.components.securitySchemes[key]?.resolve())
       .filter(securityScheme => securityScheme !== undefined)
   }
 

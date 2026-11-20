@@ -198,7 +198,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
 
       const output: Record<string, unknown> = {}
 
-      Object.entries(objectSchema.properties ?? {}).forEach(([key, value]) => {
+      Object.entries(objectSchema.properties).forEach(([key, value]) => {
         if (value.type === 'custom') {
           return
         }

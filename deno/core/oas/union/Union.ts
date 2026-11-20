@@ -185,7 +185,7 @@ export class OasUnion extends OasBase {
   members: (OasSchema | OasRef<'schema'>)[]
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * An example of the union type.
    */
@@ -210,7 +210,7 @@ export class OasUnion extends OasBase {
     this.nullable = fields.nullable
     this.discriminator = fields.discriminator
     this.members = fields.members
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.default = fields.default
   }
@@ -341,9 +341,9 @@ const toDiscriminatorValues = (member: OasSchema | OasRef<'schema'>, key: string
     return undefined
   }
 
-  const property = member.properties?.[key]
+  const property = member.properties[key]
 
-  return property === undefined || !member.required?.includes(key) ? undefined : toLiteralValues(property)
+  return property === undefined || !member.required.includes(key) ? undefined : toLiteralValues(property)
 }
 
 /** The string literals a schema allows, or `undefined` when it allows anything else too. */

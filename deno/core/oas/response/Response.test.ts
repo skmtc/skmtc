@@ -52,9 +52,9 @@ Deno.test('OasResponse - Constructor', async t => {
 
     assertEquals(response.oasType, 'response')
     assertEquals(response.description, 'Minimal response')
-    assertEquals(response.headers, undefined)
-    assertEquals(response.content, undefined)
-    assertEquals(response.extensionFields, undefined)
+    assertEquals(response.headers, {})
+    assertEquals(response.content, {})
+    assertEquals(response.extensionFields, {})
   })
 
   await t.step('should create response with undefined description', () => {
@@ -326,8 +326,9 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
     const jsonSchema = response.toJsonSchema(options)
 
     assertEquals(jsonSchema.description, 'Empty objects')
-    assertEquals(jsonSchema.headers, {})
-    assertEquals(jsonSchema.content, {})
+    // toJsonSchema leaves an empty collection out.
+    assertEquals(jsonSchema.headers, undefined)
+    assertEquals(jsonSchema.content, undefined)
   })
 })
 
@@ -432,8 +433,8 @@ Deno.test('OasResponse - Integration Tests', async t => {
     })
 
     assertEquals(response.description, 'No content returned')
-    assertEquals(response.headers, undefined)
-    assertEquals(response.content, undefined)
+    assertEquals(response.headers, {})
+    assertEquals(response.content, {})
     assertEquals(response.toSchema(), undefined)
 
     const jsonSchema = response.toJsonSchema(options)

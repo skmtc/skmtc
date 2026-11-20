@@ -28,7 +28,7 @@ Deno.test('OasExample', async t => {
       assertEquals(example.summary, undefined)
       assertEquals(example.description, undefined)
       assertEquals(example.externalValue, undefined)
-      assertEquals(example.extensionFields, undefined)
+      assertEquals(example.extensionFields, {})
     })
 
     await t.step('should handle optional properties correctly', () => {
@@ -402,7 +402,7 @@ Deno.test('OasExample', async t => {
       assertEquals(example.summary, undefined)
       assertEquals(example.description, undefined)
       assertEquals(example.externalValue, undefined)
-      assertEquals(example.extensionFields, undefined)
+      assertEquals(example.extensionFields, {})
     })
 
     await t.step('should handle example with only externalValue (and required value)', () => {

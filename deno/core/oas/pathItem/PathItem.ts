@@ -107,16 +107,16 @@ export class OasPathItem {
   oasType: 'pathItem' = 'pathItem'
   summary: string | undefined
   description: string | undefined
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Servers that replace the document's servers for all operations on this path */
   servers: OasServer[] | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   constructor(fields: PathItemFields = {}) {
     this.summary = fields.summary
     this.description = fields.description
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? []
     this.servers = fields.servers
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 }

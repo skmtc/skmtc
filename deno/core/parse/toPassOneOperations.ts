@@ -19,7 +19,7 @@ export const toPassOneOperations = (operations: OasOperation[], context: ParseCo
   if (isPlannedParse(context)) {
     operations.forEach(operation => {
       operation.pathItem = undefined
-      operation.parameters = undefined
+      operation.parameters = []
       operation.requestBody = undefined
       operation.responses = {}
     })

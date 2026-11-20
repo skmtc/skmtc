@@ -358,7 +358,14 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
    `@skmtc/core/List`, and a section in
    `docs/concepts/stringable-composition.md`.
 2. Empty defaults for collections in core: 1 to 2 days, plus updates to the
-   stock generators.
+   stock generators. Core part done on the same branch, in the same unreleased
+   core 0.45.0. Each constructor sets the default; `OasComponents` and
+   `OasDocument` set theirs where they store their fields, not in the getters.
+   `toJsonSchema()` and `toJSON()` leave empty collections out
+   (`helpers/omitEmpty.ts`). Still to do in skmtc-generators after core
+   publishes: remove the dead `?? {}`, `?? []` and `?.` (44 places in 31
+   files), and fix `gen-md-docs/src/snippets/Parameters.ts:80`, which tests
+   `parameter.content !== undefined`.
 3. Measure gen-cli again with `complexity.ts` and `classify-branches.ts`.
 4. Scalars to `Nothing` in the parser: 2 to 4 days, a breaking change.
 5. Dangling refs as values, accessors that always return a value, and

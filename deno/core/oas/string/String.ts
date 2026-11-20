@@ -90,7 +90,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    */
   nullable: Nullable | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /** An example of the string. */
   example: Nullable extends true ? string | null | undefined : string | undefined
   /**
@@ -127,7 +127,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.format = fields.format
     this.enums = fields.enums
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.maxLength = fields.maxLength
     this.minLength = fields.minLength

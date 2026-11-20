@@ -9,7 +9,7 @@ Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
   assertEquals(bool.title, undefined)
   assertEquals(bool.description, undefined)
   assertEquals(bool.nullable, undefined)
-  assertEquals(bool.extensionFields, undefined)
+  assertEquals(bool.extensionFields, {})
   assertEquals(bool.example, undefined)
   assertEquals(bool.enums, undefined)
   assertEquals(bool.default, undefined)

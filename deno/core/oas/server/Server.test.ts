@@ -18,8 +18,8 @@ Deno.test('OasServer - constructor with only required field (url)', () => {
   assertEquals(server.oasType, 'server')
   assertEquals(server.url, 'https://api.example.com')
   assertEquals(server.description, undefined)
-  assertEquals(server.variables, undefined)
-  assertEquals(server.extensionFields, undefined)
+  assertEquals(server.variables, {})
+  assertEquals(server.extensionFields, {})
 })
 
 Deno.test('OasServer - constructor with description field', () => {
@@ -30,8 +30,8 @@ Deno.test('OasServer - constructor with description field', () => {
 
   assertEquals(server.url, 'https://api.example.com/v1')
   assertEquals(server.description, 'Production API server')
-  assertEquals(server.variables, undefined)
-  assertEquals(server.extensionFields, undefined)
+  assertEquals(server.variables, {})
+  assertEquals(server.extensionFields, {})
 })
 
 Deno.test('OasServer - constructor with single variable', () => {
@@ -46,7 +46,7 @@ Deno.test('OasServer - constructor with single variable', () => {
   assertEquals(server.variables !== undefined, true)
   assertEquals(server.variables?.environment.default, 'api')
   assertEquals(server.description, undefined)
-  assertEquals(server.extensionFields, undefined)
+  assertEquals(server.extensionFields, {})
 })
 
 Deno.test('OasServer - constructor with multiple variables', () => {
@@ -79,7 +79,7 @@ Deno.test('OasServer - constructor with extensionFields', () => {
     'x-region': 'us-east-1'
   })
   assertEquals(server.description, undefined)
-  assertEquals(server.variables, undefined)
+  assertEquals(server.variables, {})
 })
 
 Deno.test('OasServer - constructor with all fields', () => {
@@ -264,7 +264,7 @@ Deno.test('OasServer - empty variables object', () => {
   })
 
   assertEquals(server.variables, {})
-  assertEquals(server.toJsonSchema({} as any).variables, {})
+  assertEquals(server.toJsonSchema({} as any).variables, undefined)
 })
 
 Deno.test('OasServer - empty extensionFields object', () => {

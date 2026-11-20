@@ -8,10 +8,10 @@ export class OasLicense {
   oasType = 'license' as const
   name: string | undefined
   url: string | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   constructor(fields: LicenseFields = {}) {
     this.name = fields.name
     this.url = fields.url
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 }

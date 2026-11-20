@@ -188,7 +188,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
           location: 'TEST:tags'
         }
       ])
-      assertEquals(document.tags, undefined)
+      assertEquals(document.tags, [])
       assertEquals(document.operations.length, 1)
     })
   }
@@ -251,7 +251,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         operationTag('TEST:paths:/pets:get:tags', '"tags" must be an array; left out')
       ])
       assertEquals(document.operations.length, 1)
-      assertEquals(document.operations[0].tags, undefined)
+      assertEquals(document.operations[0].tags, [])
     })
   }
 
@@ -281,7 +281,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       const { document, logged } = parse(operationTagsDocument(tags))
 
       assertEquals(logged, [])
-      assertEquals(document.operations[0].tags, tags)
+      assertEquals(document.operations[0].tags, tags ?? [])
     })
   }
 

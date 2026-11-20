@@ -285,13 +285,13 @@ export class OasRequestBody extends OasBase {
   description: string | undefined
   content: Record<string, OasMediaType>
   required: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   constructor(fields: RequestBodyFields, context?: ParseContextType) {
     super(context)
     this.description = fields.description
     this.content = fields.content
     this.required = fields.required
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   isRef(): this is OasRef<'requestBody'> {

@@ -42,7 +42,7 @@ export class OasUnknown extends OasBase {
   description: string | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /** An example of the unknown type. */
   example: unknown | undefined
   /** Whether the unknown type is nullable */
@@ -58,7 +58,7 @@ export class OasUnknown extends OasBase {
     super(context)
     this.title = fields.title
     this.description = fields.description
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.nullable = fields.nullable
   }

@@ -68,7 +68,7 @@ export class OasBoolean<
   nullable: Nullable | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /**
    * An example of the boolean.
    */
@@ -109,7 +109,7 @@ export class OasBoolean<
     this.title = fields.title
     this.description = fields.description
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.enums = fields.enums
     this.default = fields.default

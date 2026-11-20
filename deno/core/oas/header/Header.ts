@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -68,20 +69,20 @@ export class OasHeader {
   /** Schema for the header */
   schema: OasSchema | OasRef<'schema'> | undefined
   /** Examples of the header */
-  examples: Record<string, OasExample | OasRef<'example'>> | undefined
+  examples: Record<string, OasExample | OasRef<'example'>>
   /** Content of the header */
-  content: Record<string, OasMediaType> | undefined
+  content: Record<string, OasMediaType>
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   constructor(fields: HeaderFields) {
     this.description = fields.description
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.schema = fields.schema
-    this.examples = fields.examples
-    this.content = fields.content
-    this.extensionFields = fields.extensionFields
+    this.examples = fields.examples ?? {}
+    this.content = fields.content ?? {}
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   /** Returns true if object is a reference */
@@ -120,11 +121,12 @@ export class OasHeader {
       return this.schema
     }
 
-    if (this.content === undefined) {
+    const contentEntries = Object.values(this.content)
+
+    if (contentEntries.length === 0) {
       throw new Error('Header has neither schema nor content')
     }
 
-    const contentEntries = Object.values(this.content)
     const onlyEntry = contentEntries.length === 1 ? contentEntries[0] : undefined
 
     const schema = toContentSchema(this.content, mediaType) ?? onlyEntry?.schema
@@ -146,7 +148,7 @@ export class OasHeader {
       required: this.required ?? false,
       deprecated: this.deprecated ?? false,
       schema: this.schema?.toJsonSchema(options),
-      examples: this.examples
+      examples: omitEmpty(this.examples)
     }
   }
 }

@@ -15,12 +15,12 @@ export type DiscriminatorFields = {
 export class OasDiscriminator {
   oasType: 'discriminator' = 'discriminator'
   propertyName: string
-  mapping?: Record<string, string>
+  mapping: Record<string, string>
   defaultMapping?: string
 
   constructor(fields: DiscriminatorFields) {
     this.propertyName = fields.propertyName
-    this.mapping = fields.mapping
+    this.mapping = fields.mapping ?? {}
     this.defaultMapping = fields.defaultMapping
   }
 }

@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { Method } from '../../types/Method.ts'
@@ -99,11 +100,11 @@ export class OasOperation extends OasBase {
   /** Brief summary of the operation */
   summary: string | undefined
   /** Tags for organizing operations in documentation */
-  tags: string[] | undefined
+  tags: string[]
   /** Detailed description of the operation */
   description: string | undefined
   /** Parameters accepted by this operation */
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Request body specification for this operation */
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Response specifications mapped by status code */
@@ -115,7 +116,7 @@ export class OasOperation extends OasBase {
   /** External documentation for this operation */
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /** Servers for this operation */
   servers: OasServer[] | undefined
   /**
@@ -130,15 +131,15 @@ export class OasOperation extends OasBase {
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
     this.summary = fields.summary
-    this.tags = fields.tags
+    this.tags = fields.tags ?? []
     this.description = fields.description
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? []
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fields.security
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.servers = fields.servers
   }
 
@@ -308,15 +309,12 @@ export class OasOperation extends OasBase {
     }
 
     return {
-      tags: this.tags,
+      tags: omitEmpty(this.tags),
       summary: this.summary,
       description: this.description,
       operationId: this.operationId,
       // The path item's parameters too: the operation is written on its own.
-      parameters:
-        parameters.length > 0 || this.parameters !== undefined
-          ? parameters.map(param => param.toJsonSchema(options))
-          : undefined,
+      parameters: omitEmpty(parameters.map(param => param.toJsonSchema(options))),
       requestBody: this.requestBody?.toJsonSchema(options),
       responses: Object.fromEntries(
         Object.entries(this.responses).map(([key, value]) => [key, value.toJsonSchema(options)])
@@ -334,11 +332,11 @@ export class OasOperation extends OasBase {
    */
   toJSON(): object {
     return {
-      tags: this.tags,
+      tags: omitEmpty(this.tags),
       summary: this.summary,
       description: this.description,
       operationId: this.operationId,
-      parameters: this.parameters,
+      parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       responses: this.responses,
       security: this.security,

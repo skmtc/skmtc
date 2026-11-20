@@ -87,7 +87,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   uniqueItems: boolean | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   /**
    * An example of the array.
@@ -143,7 +143,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.description = fields.description
     this.nullable = fields.nullable
     this.uniqueItems = fields.uniqueItems
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.maxItems = fields.maxItems
     this.minItems = fields.minItems

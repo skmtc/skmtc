@@ -7,13 +7,12 @@ import {
   OasOpenIdSecurityScheme
 } from '../securitySchemes/SecurityScheme.ts'
 import type { OasDocument } from '../document/Document.ts'
+import { OasComponents } from '../components/Components.ts'
 
 // Helper function to create a mock OasDocument with security schemes
 const createMockDocument = (securitySchemes?: Record<string, any>): OasDocument => {
   return {
-    components: {
-      securitySchemes: securitySchemes
-    }
+    components: new OasComponents({ securitySchemes })
   } as OasDocument
 }
 
@@ -140,8 +139,9 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when 
   assertEquals(schemes, [])
 })
 
-Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when document has no components', () => {
-  const mockDoc = {} as OasDocument
+Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when the document has no components', () => {
+  // A document with no components has empty components, never undefined.
+  const mockDoc = { components: new OasComponents() } as OasDocument
   const securityReq = new OasSecurityRequirement(
     {
       requirement: { api_key: [] }
@@ -236,23 +236,6 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() filters out undefined sch
   // Should only return the api_key scheme, filtering out missing_scheme
   assertEquals(schemes.length, 1)
   assertStrictEquals(schemes[0], apiKeyScheme)
-})
-
-Deno.test('OasSecurityRequirement - toSecurityScheme() handles missing securitySchemes property', () => {
-  const mockDoc = {
-    components: {}
-  } as OasDocument
-
-  const securityReq = new OasSecurityRequirement(
-    {
-      requirement: { api_key: [] }
-    },
-    mockDoc
-  )
-
-  const schemes = securityReq.toSecurityScheme()
-
-  assertEquals(schemes, [])
 })
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() calls resolve() on schemes', () => {

@@ -116,12 +116,12 @@ function handle(value: OasSchema | OasRef<'schema'>) {
 class OasObject {
   oasType: 'schema'
   type: 'object'
-  properties?: Record<string, OasSchema | OasRef<'schema'>>
-  required?: string[]
+  properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>  // {} when left out
+  required: string[]                                                    // [] when left out
   nullable?: boolean
   description?: string
   // ... other JSON Schema object fields
-  extensionFields?: Record<string, unknown>
+  extensionFields: Record<string, unknown>                              // {} when left out
 
   isRef(): false
   resolve(): this
@@ -326,7 +326,7 @@ variants if new ones are added.
 function describe(schema: OasSchema): string {
   switch (schema.type) {
     case 'object':
-      return `object with ${Object.keys(schema.properties ?? {}).length} properties`
+      return `object with ${Object.keys(schema.properties).length} properties`
     case 'array':
       return `array of ${describe(schema.items.resolve())}`
     case 'string':

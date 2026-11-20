@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
@@ -216,18 +217,18 @@ export class OasResponse extends OasBase {
   oasType: 'response' = 'response'
   summary: string | undefined
   description: string | undefined
-  headers: Record<string, OasHeader | OasRef<'header'>> | undefined
-  links: Record<string, OasLink | OasRef<'link'>> | undefined
-  content: Record<string, OasMediaType> | undefined
-  extensionFields: Record<string, unknown> | undefined
+  headers: Record<string, OasHeader | OasRef<'header'>>
+  links: Record<string, OasLink | OasRef<'link'>>
+  content: Record<string, OasMediaType>
+  extensionFields: Record<string, unknown>
   constructor(fields: ResponseFields, context?: ParseContextType) {
     super(context)
     this.summary = fields.summary
     this.description = fields.description
-    this.headers = fields.headers
-    this.links = fields.links
-    this.content = fields.content
-    this.extensionFields = fields.extensionFields
+    this.headers = fields.headers ?? {}
+    this.links = fields.links ?? {}
+    this.content = fields.content ?? {}
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   isRef(): this is OasRef<'response'> {
@@ -273,22 +274,19 @@ export class OasResponse extends OasBase {
     return {
       ...(this.summary !== undefined ? { summary: this.summary } : {}),
       description: this.description ?? '',
-      headers: this.headers
-        ? Object.fromEntries(
-            Object.entries(this.headers).map(([header, headerObject]) => [
-              header,
-              headerObject.toJsonSchema(options)
-            ])
-          )
-        : undefined,
-      content: this.content
-        ? Object.fromEntries(
-            Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
-              mediaType,
-              mediaTypeObject.toJsonSchema(options)
-            ])
-          )
-        : undefined
+      headers: omitEmpty(
+        Object.fromEntries(
+          Object.entries(this.headers).map(([header, headerObject]) => [header, headerObject.toJsonSchema(options)])
+        )
+      ),
+      content: omitEmpty(
+        Object.fromEntries(
+          Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
+            mediaType,
+            mediaTypeObject.toJsonSchema(options)
+          ])
+        )
+      )
     }
   }
 }

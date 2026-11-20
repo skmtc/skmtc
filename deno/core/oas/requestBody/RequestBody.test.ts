@@ -31,7 +31,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
     assertExists(requestBody.content)
     assertEquals(requestBody.description, undefined)
     assertEquals(requestBody.required, undefined)
-    assertEquals(requestBody.extensionFields, undefined)
+    assertEquals(requestBody.extensionFields, {})
   })
 
   await t.step('should create request body with all fields', () => {

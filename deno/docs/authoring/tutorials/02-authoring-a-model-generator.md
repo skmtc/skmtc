@@ -134,7 +134,7 @@ export class SchemaMetaProjection extends SchemaMetaBase {
     if (schema.isRef() || schema.type !== 'object') {
       this.propNames = []
     } else {
-      this.propNames = Object.keys(schema.properties ?? {})
+      this.propNames = Object.keys(schema.properties)
     }
   }
 

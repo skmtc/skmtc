@@ -48,7 +48,7 @@ export class OasContact {
   /** Email address of the contact person/organization */
   email: string | undefined
   /** Custom extension fields (x-* properties) for additional contact metadata */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   /**
    * Creates a new OasContact instance.
@@ -59,6 +59,6 @@ export class OasContact {
     this.name = fields.name
     this.url = fields.url
     this.email = fields.email
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 }

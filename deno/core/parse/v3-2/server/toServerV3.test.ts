@@ -16,7 +16,7 @@ Deno.test('toServerV3 - basic server with only url', () => {
 
   assertEquals(oasServer.url, 'https://api.example.com')
   assertEquals(oasServer.description, undefined)
-  assertEquals(oasServer.variables, undefined)
+  assertEquals(oasServer.variables, {})
   assertEquals(oasServer.oasType, 'server')
 })
 
@@ -404,5 +404,5 @@ Deno.test('toServersV3 - a null servers is missing and records no issue', () => 
   const { issues, document } = parseDocument({ servers: null })
 
   assertEquals(issues, [])
-  assertEquals(toUrls(document.servers), undefined)
+  assertEquals(toUrls(document.servers), [])
 })

@@ -47,12 +47,12 @@ export class OasServerVariable {
   /** Array of allowed values for the server variable */
   enums?: string[] | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   constructor(fields: ServerVariableFields) {
     this.description = fields.description
     this.default = fields.default
     this.enums = fields.enums
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   isRef(): boolean {

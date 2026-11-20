@@ -1,5 +1,6 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasTag } from '@/oas/tag/Tag.ts'
-import type { ComponentsEntry, OasComponents } from '@/oas/components/Components.ts'
+import { type ComponentsEntry, OasComponents } from '@/oas/components/Components.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import type { OasInfo } from '@/oas/info/Info.ts'
@@ -151,12 +152,34 @@ export type DocumentFields = {
  * }
  * ```
  */
+/**
+ * The fields with an empty value for each collection the document leaves out.
+ */
+type DocumentState = DocumentFields & {
+  servers: OasServer[]
+  webhooks: OasWebhook[]
+  components: OasComponents
+  tags: OasTag[]
+  security: OasSecurityRequirement[]
+  extensionFields: Record<string, unknown>
+}
+
+const toDocumentState = (fields: DocumentFields): DocumentState => ({
+  ...fields,
+  servers: fields.servers ?? [],
+  webhooks: fields.webhooks ?? [],
+  components: fields.components ?? new OasComponents(),
+  tags: fields.tags ?? [],
+  security: fields.security ?? [],
+  extensionFields: fields.extensionFields ?? {}
+})
+
 export class OasDocument {
   /** Static identifier property for OasDocument */
   oasType: 'openapi' = 'openapi'
 
   /** @internal Private fields storage */
-  #fields: DocumentFields | undefined
+  #fields: DocumentState | undefined
 
   /**
    * The targets of refs that do not point at a component, such as
@@ -187,7 +210,7 @@ export class OasDocument {
    * ```
    */
   constructor(fields?: DocumentFields) {
-    this.#fields = fields
+    this.#fields = fields && toDocumentState(fields)
   }
 
   /** The parsed target of a ref that does not point at a component, by its whole pointer. */
@@ -273,7 +296,7 @@ export class OasDocument {
           throw new Error(`RefName cannot be a number: ${third}`)
         }
 
-        return this.#fields?.components?.removeEntry(second, third as RefName)
+        return this.#fields?.components.removeEntry(second, third as RefName)
       }
 
       default:
@@ -302,7 +325,7 @@ export class OasDocument {
    * ```
    */
   set fields(fields: DocumentFields) {
-    this.#fields = fields
+    this.#fields = toDocumentState(fields)
   }
 
   /** OpenAPI specification version */
@@ -332,7 +355,7 @@ export class OasDocument {
     return this.#fields.info
   }
 
-  get servers(): OasServer[] | undefined {
+  get servers(): OasServer[] {
     if (!this.#fields) {
       throw new Error(`Accessing 'servers' before fields are set`)
     }
@@ -365,11 +388,11 @@ export class OasDocument {
       throw new Error(`Accessing 'webhooks' before fields are set`)
     }
 
-    return this.#fields.webhooks ?? []
+    return this.#fields.webhooks
   }
 
   /** Container object for re-usable schema items within the API */
-  get components(): OasComponents | undefined {
+  get components(): OasComponents {
     if (!this.#fields) {
       throw new Error(`Accessing 'components' before fields are set`)
     }
@@ -378,7 +401,7 @@ export class OasDocument {
   }
 
   /** List of tags used by API with additional metadata */
-  get tags(): OasTag[] | undefined {
+  get tags(): OasTag[] {
     if (!this.#fields) {
       throw new Error(`Accessing 'tags' before fields are set`)
     }
@@ -387,7 +410,7 @@ export class OasDocument {
   }
 
   /** List of security requirements for the API */
-  get security(): OasSecurityRequirement[] | undefined {
+  get security(): OasSecurityRequirement[] {
     if (!this.#fields) {
       throw new Error(`Accessing 'security' before fields are set`)
     }
@@ -396,7 +419,7 @@ export class OasDocument {
   }
 
   /** Specification Extension fields */
-  get extensionFields(): Record<string, unknown> | undefined {
+  get extensionFields(): Record<string, unknown> {
     if (!this.#fields) {
       throw new Error(`Accessing 'extensionFields' before fields are set`)
     }
@@ -438,12 +461,12 @@ export class OasDocument {
       openapi: this.openapi,
       ...(this.$self !== undefined ? { $self: this.$self } : {}),
       info: this.info,
-      servers: this.servers,
+      servers: omitEmpty(this.servers),
       operations: this.operations,
-      webhooks: this.webhooks,
+      webhooks: omitEmpty(this.webhooks),
       components: this.components,
-      tags: this.tags,
-      security: this.security,
+      tags: omitEmpty(this.tags),
+      security: omitEmpty(this.security),
       ...this.extensionFields
     }
   }

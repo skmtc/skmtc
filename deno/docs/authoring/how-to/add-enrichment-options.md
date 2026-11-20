@@ -446,7 +446,7 @@ components:
 
 ```ts
 // In a generator: read the extension off the parsed schema
-const label = resolved.properties?.["firstName"]?.extensionFields?.["x-label"];
+const label = resolved.properties["firstName"]?.extensionFields?.["x-label"];
 ```
 
 ```ts

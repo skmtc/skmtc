@@ -1,3 +1,4 @@
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -115,13 +116,13 @@ export class OasMediaType extends OasBase {
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
   itemSchema: OasSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating the media type content */
-  examples: Record<string, OasExample | OasRef<'example'>> | undefined
+  examples: Record<string, OasExample | OasRef<'example'>>
   /** Custom extension fields (x-* properties) defined for this media type */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
   /** Encoding information for multipart and form data serialization */
-  encoding?: Record<string, unknown> | undefined
+  encoding: Record<string, unknown>
   /** Positional Encoding Objects for a multipart array (OpenAPI 3.2), stored as-is */
-  prefixEncoding?: Record<string, unknown>[] | undefined
+  prefixEncoding: Record<string, unknown>[]
   /** Encoding Object for each array item (OpenAPI 3.2), stored as-is */
   itemEncoding?: Record<string, unknown> | undefined
   /**
@@ -134,11 +135,11 @@ export class OasMediaType extends OasBase {
     this.mediaType = fields.mediaType
     this.schema = fields.schema
     this.itemSchema = fields.itemSchema
-    this.examples = fields.examples
-    this.encoding = fields.encoding
-    this.prefixEncoding = fields.prefixEncoding
+    this.examples = fields.examples ?? {}
+    this.encoding = fields.encoding ?? {}
+    this.prefixEncoding = fields.prefixEncoding ?? []
     this.itemEncoding = fields.itemEncoding
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? {}
   }
 
   /**
@@ -150,7 +151,7 @@ export class OasMediaType extends OasBase {
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.MediaTypeObject {
     return {
       schema: this.schema?.toJsonSchema(options),
-      examples: this.examples
+      examples: omitEmpty(this.examples)
     }
   }
 }
