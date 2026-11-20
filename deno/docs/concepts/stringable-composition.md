@@ -201,8 +201,8 @@ empty Lists. Use it instead of falsy checks (`!v`) which treat
 
 `@skmtc/core` 0.45 adds a smaller `List` and a value for absence. They are the
 start of a replacement for the `List` above. That `List` stays until a later
-release removes it. Stock generators do not use them yet. Import them from `@skmtc/core`,
-or from the subpaths `@skmtc/core/Nothing` and `@skmtc/core/List`.
+release removes it. Import them from `@skmtc/core`, or from the subpaths
+`@skmtc/core/Nothing`, `@skmtc/core/List` and `@skmtc/core/Group`.
 
 | Export | Role |
 |---|---|
@@ -210,6 +210,8 @@ or from the subpaths `@skmtc/core/Nothing` and `@skmtc/core/List`.
 | `Nothing.is(value)` | True when `value` is a `Nothing`. `null`, `''`, `0` and `false` are values, not `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
 | `Maybe<T>` | `T \| Nothing`. A present value is the value itself, with no wrapper. |
 | `List` | `new List(items, separator = ', ')`. Joins the present items. Drops each absent item with its separator. Has no bookends. |
+| `List.from(values, toItem, separator = ', ')` | A `List` made from values that can be absent. Each value becomes an item through `toItem`. `nothing` gives an empty list. |
+| `Group` | `Group.from(list, open, close)`. Writes the list between two bookends, such as `(` and `)`. Gives `nothing` for a list with no present item, so it never writes empty bookends. |
 
 A `List` reads presence from each item's `isNothing()`. It never renders an
 item to find out whether it is empty. A `List` with no present item is absent
@@ -221,6 +223,17 @@ import { List, nothing } from '@skmtc/core'
 const dropped = `${new List(['a', nothing, 'b'])}`              // 'a, b'
 const nested = `${new List(['a', new List([nothing]), 'b'])}`   // 'a, b'
 const kept = `${new List(['a', '', 'b'])}`                      // 'a, , b': '' is a value
+```
+
+`List.from` and `Group` remove the two conditions that a list in bookends
+needs. An enum shown in docs as ``(`a`, `b`)``, and as nothing when the
+schema lists no values, is one expression:
+
+```ts
+import { Group, List, nothing } from '@skmtc/core'
+
+const values = Group.from(List.from(['a', 'b'], value => `\`${value}\``), '(', ')')   // '(`a`, `b`)'
+const absent = Group.from(List.from(nothing, value => `${value}`), '(', ')')          // nothing
 ```
 
 A part that exists only when its input is present builds itself with a static

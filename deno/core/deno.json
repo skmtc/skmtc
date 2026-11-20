@@ -37,6 +37,7 @@
     "./Enrichments": "./types/Enrichments.ts",
     "./strings": "./helpers/strings.ts",
     "./formatNumber": "./helpers/formatNumber.ts",
+    "./Group": "./dsl/Group.ts",
     "./isEmpty": "./helpers/isEmpty.ts",
     "./List": "./dsl/List.ts",
     "./Nothing": "./dsl/Nothing.ts",

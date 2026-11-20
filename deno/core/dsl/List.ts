@@ -1,5 +1,5 @@
 import type { Stringable } from '@/dsl/Stringable.ts'
-import { isNothing, type Maybe } from '@/dsl/Nothing.ts'
+import { isNothing, Nothing, type Maybe } from '@/dsl/Nothing.ts'
 
 /**
  * Items joined by a separator.
@@ -34,6 +34,31 @@ export class List<T extends Stringable = Stringable> {
   constructor(items: readonly Maybe<T>[], separator: string = ', ') {
     this.items = items
     this.separator = separator
+  }
+
+  /**
+   * A list made from values that can be absent: each value becomes an item
+   * through `toItem`, and absent values give an empty list. Use it where
+   * "absent" and "no values" render the same, such as an enum shown in docs.
+   *
+   * @example
+   * ```ts
+   * import { List, nothing } from '@skmtc/core'
+   *
+   * const shown = `${List.from(['a', 'b'], value => `\`${value}\``)}`   // '`a`, `b`'
+   * const empty = List.from(nothing, value => `${value}`).isNothing()   // true
+   * ```
+   *
+   * @param values The values: `nothing` when there are none.
+   * @param toItem The item for one value, or `nothing` to leave it out.
+   * @param separator What goes between two present items. Defaults to `', '`.
+   */
+  static from<Value, T extends Stringable>(
+    values: Maybe<readonly Value[]>,
+    toItem: (value: Value) => Maybe<T>,
+    separator: string = ', '
+  ): List<T> {
+    return new List(Nothing.is(values) ? [] : values.map(toItem), separator)
   }
 
   /** True when no item is present. */

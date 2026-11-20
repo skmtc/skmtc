@@ -23,6 +23,7 @@ await build({
     { name: './Enrichments', path: './types/Enrichments.ts' },
     { name: './formatNumber', path: './helpers/formatNumber.ts' },
     { name: './GeneratorKeys', path: './dsl/GeneratorKeys.ts' },
+    { name: './Group', path: './dsl/Group.ts' },
     { name: './isEmpty', path: './helpers/isEmpty.ts' },
     { name: './List', path: './dsl/List.ts' },
     { name: './Manifest', path: './types/Manifest.ts' },

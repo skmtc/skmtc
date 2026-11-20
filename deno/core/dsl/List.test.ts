@@ -56,3 +56,20 @@ Deno.test('List decides presence without rendering an item', () => {
 Deno.test('a List with no present item renders an empty string', () => {
   assertEquals(`${new List([nothing, new List([])])}`, '')
 })
+
+Deno.test('List.from maps each value to an item', () => {
+  assertEquals(`${List.from(['a', 'b'], value => `\`${value}\``)}`, '`a`, `b`')
+})
+
+Deno.test('List.from gives an empty list for absent values', () => {
+  // An empty list is absent, so a parent List drops it.
+  const absent = List.from(nothing, (value: string) => value)
+
+  assertEquals([absent.isNothing(), `${new List(['a', absent, 'b'])}`], [true, 'a, b'])
+})
+
+Deno.test('List.from leaves out a value whose item is nothing, and keeps the separator', () => {
+  const list = List.from([1, 2, 3], value => (value === 2 ? nothing : `${value}`), ' | ')
+
+  assertEquals(`${list}`, '1 | 3')
+})
