@@ -1,5 +1,4 @@
-import { SnippetBase, type GenerateContextType } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, nothing, SnippetBase, type GenerateContextType, type Nothing } from '@skmtc/core'
 import { InlineCode } from './InlineCode.ts'
 
 type MediaTypesArgs = {
@@ -14,16 +13,18 @@ type MediaTypesArgs = {
  */
 export class MediaTypes extends SnippetBase {
   label: 'Content type' | 'Content types'
-  mediaTypes: List<InlineCode[], ', ', 'none'>
+  mediaTypes: List<InlineCode>
 
   constructor({ context, mediaTypes }: MediaTypesArgs) {
     super({ context })
 
     this.label = mediaTypes.length === 1 ? 'Content type' : 'Content types'
-    this.mediaTypes = new List(
-      mediaTypes.map(mediaType => new InlineCode({ context, value: mediaType })),
-      { separator: ', ' }
-    )
+    this.mediaTypes = new List(mediaTypes.map(mediaType => new InlineCode({ context, value: mediaType })))
+  }
+
+  /** `nothing` when there are no media types to list. */
+  static from({ context, mediaTypes }: MediaTypesArgs): MediaTypes | Nothing {
+    return mediaTypes.length === 0 ? nothing : new MediaTypes({ context, mediaTypes })
   }
 
   override toString(): string {

@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { nothing } from '@skmtc/core'
 import { TopIndex, TagIndex, Catalog, type IndexEntry } from '../../src/snippets/DocsIndex.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 
@@ -19,7 +20,7 @@ const bareTopIndex = () =>
     context: toGenerateContext(),
     title: 'Pet API',
     version: undefined,
-    description: undefined,
+    description: nothing,
     servers: [],
     externalDocs: undefined,
     securitySchemes: undefined
@@ -95,7 +96,7 @@ Deno.test('Catalog - renders servers and a structured record per operation', () 
   const catalog = new Catalog({
     context: toGenerateContext(),
     title: 'Pet API',
-    servers: [{ url: 'https://api.pets.example.com', description: undefined }]
+    servers: [{ url: 'https://api.pets.example.com', description: nothing }]
   })
 
   catalog.add(entry({ operationId: 'listPets' }))

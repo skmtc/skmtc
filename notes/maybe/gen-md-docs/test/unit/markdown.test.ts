@@ -36,7 +36,7 @@ Deno.test('MdFile - orders sections ignoring case first, so a lower-case refName
     file.addDefinition(toDefinition(name, 'section', `### ${name}`))
   }
 
-  assertEquals(file.sections.values.map(section => section.identifier.name), ['apiKey', 'Pet', 'pet', 'Zone'])
+  assertEquals(file.sectionItems.map(section => section.identifier.name), ['apiKey', 'Pet', 'pet', 'Zone'])
   // The engine looks a section up by its name, which is case-sensitive.
   assertEquals(file.findDefinitions({ name: 'pet' })?.map(definition => `${definition}`), ['### pet'])
   assertEquals(file.findDefinitions({ name: 'Missing' }), undefined)

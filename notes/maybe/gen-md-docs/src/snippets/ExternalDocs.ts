@@ -1,15 +1,14 @@
-import { SnippetBase, type GenerateContextType } from '@skmtc/core'
-
-/** The bits of an OpenAPI `externalDocs` object we render (core doesn't export the type). */
-export type ExternalDocsData = {
-  url: string
-  description: string | undefined
-}
+import { Nothing, nothing, SnippetBase, type GenerateContextType, type OasExternalDocs } from '@skmtc/core'
 
 type ExternalDocsArgs = {
   context: GenerateContextType
-  externalDocs: ExternalDocsData
+  externalDocs: OasExternalDocs
   label?: string
+}
+
+type ExternalDocsFromArgs = Omit<ExternalDocsArgs, 'externalDocs'> & {
+  /** `undefined` when the object has no `externalDocs`. */
+  externalDocs: OasExternalDocs | undefined
 }
 
 /**
@@ -26,8 +25,13 @@ export class ExternalDocs extends SnippetBase {
     super({ context })
 
     this.label = label
-    this.text = externalDocs.description ?? externalDocs.url
+    this.text = Nothing.is(externalDocs.description) ? externalDocs.url : externalDocs.description
     this.url = externalDocs.url
+  }
+
+  /** `nothing` when there is no `externalDocs`. */
+  static from({ context, externalDocs, label }: ExternalDocsFromArgs): ExternalDocs | Nothing {
+    return externalDocs === undefined ? nothing : new ExternalDocs({ context, externalDocs, label })
   }
 
   override toString(): string {

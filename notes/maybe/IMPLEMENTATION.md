@@ -518,3 +518,84 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
        skmtc-generators and is not in the notes, so they do not run here.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
+
+## The objective, restated (2026-11-20)
+
+The owner's aim for this push: be more opinionated about generator
+structure. Generators are composable objects, not string concatenation and
+helper functions. `Nothing`, the core `List` and `from` serve that: an absent
+part is a value, so a list drops it and a template renders it as `''`, and
+the caller needs no condition. We are the main users for now, so the push
+happens before the public uses it.
+
+gen-cli is a weak benchmark for this. Of its 210 remaining absence checks,
+about 38 read core data. 82 read its own inputs (x-forge extensions,
+enrichments, overrides) and 90 are local lookups (`Map.get`, `.at(-1)`,
+`find`). The stock generators read core data far more.
+
+Stock generators at skmtc-generators `origin/main` 2aedc8a (18 generators):
+34 `? … : ''` fragments, 41 `.join()` calls, 41 helper functions that build
+strings, 61 `skmtc/no-undefined-maybe` sites. (A first count used the local
+checkout, which was 5 commits behind; these replace it.)
+
+## The `skmtc/no-undefined-maybe` lint rule
+
+In `deno/lint-plugin` (0.2.0). It flags `=== undefined`, `??`, `?.` and
+truthiness on the names of core's `Maybe` fields, because Deno lint has no
+types. On the stock generators it finds 61 sites, all real. On gen-cli it
+finds 10 false positives: gen-cli copies core fields into its own `string`
+fields with the same names. It is a porting aid for our own port.
+
+## gen-md-docs on core 0.45 and core `List`
+
+`notes/maybe/gen-md-docs`. Commit `925c3c05` is the stock copy, unchanged:
+check it out for the before readings. The next commit is the port.
+
+| | Before | After |
+|---|---|---|
+| Decision points | 305 | 239 |
+| absence tests | 86 | 58 |
+| `?.` | 45 | 21 |
+| `??` | 39 | 19 |
+| Cyclomatic total (functions) | 640 (335) | 597 (358) |
+| Largest function | 20 (`OperationDoc.constructor`) | 13 (`Parameter.constructor`) |
+| Functions over 10 / over 5 | 4 / 21 | 2 / 10 |
+| `no-undefined-maybe` sites | 32 | 0 |
+| gen-eval | 2 fails, 18 warnings | 2 fails, 12 warnings |
+| producer classes | 88% (12 other) | 94% (6 other) |
+| `? … : ''` / `.join` / string helpers | 1 / 2 / 6 | 1 / 2 / 6 |
+
+- Output: the golden kitchen-sink test passes unchanged, and all 107 tests
+  pass.
+- gen-md-docs no longer imports `@skmtc/lang-typescript`: it used that
+  package only for its `List`. A Markdown generator needs no TypeScript
+  layer.
+- Each optional part has a `static from` that gives `nothing` when the part
+  is absent: `Constraint`, `Bound`, `Constraints`, `Enums`, `InlineCode`,
+  `Description`, `DescriptionClause`, `Summary`, `ExternalDocs`, `Security`,
+  `Scopes`, `MediaTypes`, `Parameters`, `OperationParameters`,
+  `ParameterNote`, `Responses`, `LabeledList`, `Properties`, `Title`, the
+  YAML fields. A list of parts drops the absent ones, so the
+  `.values.length > 0` checks went.
+- A bookend (`(…)`) is the part's own `toString()`, and its `from` gives
+  `nothing` for an empty list. This replaced lang-typescript's `bookends` and
+  `skipEmpty`.
+- `OAuth2` with no parts: `new List(['OAuth2', parts], ' — ')` replaced a
+  condition in `toString()`.
+- An accumulator keeps its own array and wraps it in a core `List` by
+  reference (`linkItems`, `groups`, `sectionItems`). An empty list is
+  `nothing`, so the "add the list on the first entry" pushes went.
+- `OperationDoc` reads `toEffectiveSecurity()` and `toEffectiveServers()`.
+  The inheritance code it had (`operation.servers ?? pathItem.servers ??
+  document.servers`) went.
+- `Description.from` trims, and treats blank text as `nothing`: the keywords
+  next to a `$ref` are not normalized.
+- Decisions that `from` only moves: each `from` has its one test
+  (`length === 0 ? nothing : …`). Most of the 58 absence tests left are
+  these, one per part, in one place.
+- gen-eval counted `static` methods as extra methods, so each `from` was a
+  warning. The lint rule `skmtc/method-discipline` already leaves statics
+  out; gen-eval now does too (`packages/gen-eval/src/parse.ts`).
+- Open: `depth` in `Schema` is passed down only for the indentation of
+  nested bullets. An `Indent` part that indents its children would remove
+  it.

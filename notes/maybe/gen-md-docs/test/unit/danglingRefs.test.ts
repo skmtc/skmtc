@@ -1,4 +1,5 @@
 import { assert, assertStringIncludes } from '@std/assert'
+import { nothing } from '@skmtc/core'
 import type { OpenAPIV3 } from 'openapi-types'
 import { TopIndex } from '../../src/snippets/DocsIndex.ts'
 import { docsSystem } from '../helpers/docsSystem.ts'
@@ -158,7 +159,7 @@ Deno.test("dangling refs - the index's Authentication list marks a security sche
     context: toGenerateContext({ oasDocument: parsed }),
     title: 'Dangling',
     version: undefined,
-    description: undefined,
+    description: nothing,
     servers: [],
     externalDocs: undefined,
     securitySchemes: parsed.value.components?.securitySchemes

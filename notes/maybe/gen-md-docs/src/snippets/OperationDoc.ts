@@ -1,5 +1,4 @@
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, type OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import { OperationDocBase, type OperationDocOptions } from '../base.ts'
 import type { EnrichmentSchema } from '../enrichments.ts'
 import { Frontmatter } from './Frontmatter.ts'
@@ -35,7 +34,7 @@ type OperationBlock =
  * document is self-contained and lookup-free.
  */
 export class OperationDoc extends OperationDocBase {
-  blocks: List<OperationBlock[], '\n\n', 'none'>
+  blocks: List<OperationBlock>
 
   constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema, OperationDocOptions>) {
     super(args)
@@ -43,31 +42,23 @@ export class OperationDoc extends OperationDocBase {
     const { context, operation, settings } = args
     const destinationPath = settings.exportPath
     const document = context.document.type === 'oas' ? context.document.value : undefined
-    const summary = operation.summary?.trim()
-    const description = operation.description?.trim()
-    const security = operation.security ?? document?.security ?? []
-    // OpenAPI: an operation's servers replace its path item's, which replace the document's.
-    const servers = operation.servers ?? operation.pathItem?.servers ?? document?.servers ?? []
-    const parameters = new OperationParameters({ context, operation, destinationPath })
 
-    this.blocks = new List<OperationBlock[], '\n\n', 'none'>(
+    this.blocks = new List<OperationBlock>(
       [
-        new Frontmatter({ context, operation, servers: servers.map(server => server.url) }),
-        summary || description ? new Summary({ context, summary, description }) : undefined,
+        new Frontmatter({ context, operation, servers: operation.toEffectiveServers().map(server => server.url) }),
+        Summary.from({ context, summary: operation.summary, description: operation.description }),
         new PathMethod({ context, method: operation.method, path: operation.path }),
-        operation.externalDocs !== undefined
-          ? new ExternalDocs({ context, externalDocs: operation.externalDocs })
-          : undefined,
-        security.length > 0
-          ? new Security({ context, security, securitySchemes: document?.components?.securitySchemes })
-          : undefined,
-        parameters.sections.values.length > 0 ? parameters : undefined,
+        ExternalDocs.from({ context, externalDocs: operation.externalDocs }),
+        Security.from({
+          context,
+          security: operation.toEffectiveSecurity(),
+          securitySchemes: document?.components.securitySchemes
+        }),
+        OperationParameters.from({ context, operation, destinationPath }),
         toRequestBodySection({ context, requestBody: operation.requestBody, destinationPath }),
-        Object.keys(operation.responses).length > 0
-          ? new Responses({ context, responses: operation.responses, destinationPath })
-          : undefined
+        Responses.from({ context, responses: operation.responses, destinationPath })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 

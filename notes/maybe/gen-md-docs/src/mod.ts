@@ -1,5 +1,7 @@
 import {
+  fromUndefined,
   MarkdownFile,
+  Nothing,
   toOasOperationEntry,
   type GenerateContextType,
   type OasOperation,
@@ -7,7 +9,7 @@ import {
 } from '@skmtc/core'
 import { OperationDoc } from './snippets/OperationDoc.ts'
 import { toDocumentPath } from './paths.ts'
-import { TopIndex, TagIndex, Catalog, type IndexEntry, type Server } from './snippets/DocsIndex.ts'
+import { TopIndex, TagIndex, Catalog, type IndexEntry } from './snippets/DocsIndex.ts'
 import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
@@ -48,13 +50,15 @@ type AddToIndexesArgs = {
 
 /** Accumulate the operation into the top index, its per-tag index, and the catalog. */
 const addToIndexes = ({ context, operation, destinationPath }: AddToIndexesArgs): void => {
+  // An operation entry runs only on an OpenAPI document.
+  if (context.document.type !== 'oas') {
+    return
+  }
+
   const entry = toIndexEntry(operation, destinationPath)
-  const document = context.document.type === 'oas' ? context.document.value : undefined
-  const title = document?.info.title ?? 'API reference'
-  const servers: Server[] = (document?.servers ?? []).map(server => ({
-    url: server.url,
-    description: server.description
-  }))
+  const document = context.document.value
+  const title = document.info.title
+  const { servers } = document
 
   getOrCreate(
     context,
@@ -64,11 +68,11 @@ const addToIndexes = ({ context, operation, destinationPath }: AddToIndexesArgs)
       new TopIndex({
         context,
         title,
-        version: document?.info.version,
-        description: document?.info.description,
+        version: document.info.version,
+        description: document.info.description,
         servers,
-        externalDocs: document?.externalDocs,
-        securitySchemes: document?.components?.securitySchemes
+        externalDocs: document.externalDocs,
+        securitySchemes: document.components.securitySchemes
       })
   ).add(entry)
 
@@ -89,12 +93,12 @@ const addToIndexes = ({ context, operation, destinationPath }: AddToIndexesArgs)
       tagIndexPath,
       (content): content is TagIndex => content instanceof TagIndex,
       () => {
-        const tag = document?.tags?.find(candidate => candidate.name === tagName)
+        const tag = document.tags.find(candidate => candidate.name === tagName)
 
         return new TagIndex({
           context,
           tag: tagName,
-          description: tag?.description,
+          description: fromUndefined(tag?.description),
           externalDocs: tag?.externalDocs
         })
       }
@@ -126,14 +130,13 @@ const toIndexEntry = (operation: OasOperation, destinationPath: string): IndexEn
   const slash = link.lastIndexOf('/')
 
   return {
-    tags: operation.tags ?? [],
+    tags: operation.tags,
     tagFolder: slash >= 0 ? link.slice(0, slash) : '',
     file: slash >= 0 ? link.slice(slash + 1) : link,
     link,
-    title:
-      operation.summary ??
-      operation.operationId ??
-      `${operation.method.toUpperCase()} ${operation.path}`,
+    title: Nothing.is(operation.summary)
+      ? (operation.operationId ?? `${operation.method.toUpperCase()} ${operation.path}`)
+      : operation.summary,
     method: operation.method.toUpperCase(),
     path: operation.path,
     operationId: operation.operationId

@@ -36,7 +36,7 @@ Deno.test('Security - lists requirements with scheme kind and scopes', () => {
   const document = parsed.value
   const security = new Security({
     context: toGenerateContext({ oasDocument: parsed }),
-    security: document.operations[0].security ?? [],
+    security: document.operations[0].toEffectiveSecurity(),
     securitySchemes: document.components?.securitySchemes
   })
 

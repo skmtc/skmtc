@@ -1,4 +1,4 @@
-import { SnippetBase, type GenerateContextType } from '@skmtc/core'
+import { nothing, SnippetBase, type GenerateContextType, type Nothing } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 
 type JsonExampleArgs = {
@@ -52,11 +52,11 @@ type ToExampleBlockArgs = {
 /**
  * The example's block, chosen once — the Markdown counterpart of the docs
  * viewer's `Example`: a {@link JsonExample} for an object or array, an
- * {@link InlineExample} for a scalar, and `undefined` when there is no example.
+ * {@link InlineExample} for a scalar, and `nothing` when there is no example.
  */
-export const toExampleBlock = ({ context, example }: ToExampleBlockArgs): JsonExample | InlineExample | undefined =>
+export const toExampleBlock = ({ context, example }: ToExampleBlockArgs): JsonExample | InlineExample | Nothing =>
   match(example)
-    .with(P.nullish, () => undefined)
+    .with(P.nullish, () => nothing)
     .when(
       value => typeof value === 'object',
       value => new JsonExample({ context, example: value })

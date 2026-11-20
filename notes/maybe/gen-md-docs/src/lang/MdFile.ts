@@ -1,6 +1,5 @@
-import { CodeFileBase, matchDefinitions } from '@skmtc/core'
+import { CodeFileBase, List, matchDefinitions } from '@skmtc/core'
 import type { DefinitionBase, FindDefinitionsQuery, IdentifierBase, ImportBase, ReExportBase } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
 import { MdIdentifier } from './MdIdentifier.ts'
 
 type MdFileArgs = {
@@ -24,8 +23,9 @@ type MdFileArgs = {
 export class MdFile extends CodeFileBase {
   /** The operation's document. */
   document: DefinitionBase | undefined
-  /** The sections, kept in alphabetical order. */
-  sections: List<DefinitionBase[], '\n\n', 'none'>
+  /** The sections, kept in alphabetical order: `sections` lists this same array. */
+  sectionItems: DefinitionBase[]
+  sections: List<DefinitionBase>
   /** The sections by name, for the engine's lookups. */
   sectionsByName: Map<string, DefinitionBase>
 
@@ -33,7 +33,8 @@ export class MdFile extends CodeFileBase {
     super({ path })
 
     this.document = undefined
-    this.sections = new List<DefinitionBase[], '\n\n', 'none'>([], { separator: '\n\n' })
+    this.sectionItems = []
+    this.sections = new List(this.sectionItems, '\n\n')
     this.sectionsByName = new Map()
   }
 
@@ -57,7 +58,7 @@ export class MdFile extends CodeFileBase {
     }
 
     this.sectionsByName.set(name, definition)
-    this.sections.values.splice(toSectionIndex(this.sections.values, name), 0, definition)
+    this.sectionItems.splice(toSectionIndex(this.sectionItems, name), 0, definition)
   }
 
   // deno-lint-ignore skmtc/method-discipline -- MdFile is a file (a CodeFileBase the engine writes into), not a producer; the rule reads `…Base` as a projection base.
@@ -77,7 +78,7 @@ export class MdFile extends CodeFileBase {
     const candidates =
       query?.name !== undefined
         ? [this.document, this.sectionsByName.get(query.name)]
-        : [this.document, ...this.sections.values]
+        : [this.document, ...this.sectionItems]
     const all = candidates.filter(definition => definition !== undefined)
 
     return matchDefinitions(all, query, identifier =>
@@ -91,7 +92,7 @@ export class MdFile extends CodeFileBase {
       throw new Error(`${this.path}: a Markdown file needs its document`)
     }
 
-    return this.sections.values.length > 0
+    return this.sectionItems.length > 0
       ? `${this.document}\n\n## Referenced types\n\n${this.sections}`
       : `${this.document}`
   }

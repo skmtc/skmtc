@@ -1,5 +1,16 @@
-import { SnippetBase, type GenerateContextType, type OasSchema, type OasRef, type OasObject, type RefName } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import {
+  fromUndefined,
+  List,
+  Nothing,
+  nothing,
+  SnippetBase,
+  type GenerateContextType,
+  type Maybe,
+  type OasSchema,
+  type OasRef,
+  type OasObject,
+  type RefName
+} from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { Name } from './Name.ts'
 import { AliasTypeInfo, TypeInfo, UnresolvedTypeInfo } from './TypeInfo.ts'
@@ -11,8 +22,8 @@ type SchemaArgs = {
   name: string | undefined
   schema: OasSchema | OasRef<'schema'>
   required: boolean | undefined
-  /** An external description (e.g. a parameter's), used in place of the schema's own when present. */
-  description?: string
+  /** An external description (e.g. a parameter's), used in place of the schema's own: `nothing` for none. */
+  description: Maybe<string>
   depth?: number
 }
 
@@ -35,7 +46,7 @@ type SchemaRowPart = Name | TypeInfo | AliasTypeInfo | UnresolvedTypeInfo | Titl
  */
 export class Schema extends SnippetBase {
   /** The row, then the children's rows when it has any. */
-  lines: List<(List<SchemaRowPart[], ' ', 'none'> | Properties)[], '\n', 'none'>
+  lines: List<List<SchemaRowPart> | Properties>
   /** The component schemas the rows link to, in order; a type linked twice is listed twice. */
   links: RefName[]
 
@@ -46,31 +57,28 @@ export class Schema extends SnippetBase {
     // What the row reads its title and description from: the schema it shows,
     // or, for an alias or a `$ref` that names nothing, the keywords next to the `$ref`.
     const shown = site.type === 'schema' ? site.schema : schema
-    const title = shown.title
-    const descriptionText = (description ?? shown.description)?.trim()
-    const expansion = toExpansion(schema)
     const typeInfo = match(site)
       .with({ type: 'schema' }, ({ schema: resolved }) => new TypeInfo({ context, schema, resolved, required }))
       .with({ type: 'alias' }, () => new AliasTypeInfo({ context, schema, required }))
       .with({ type: 'dangling' }, () => new UnresolvedTypeInfo({ context, schema, required }))
       .exhaustive()
-    const properties = expansion.length > 0 ? new Properties({ context, properties: expansion, depth }) : undefined
+    const properties = Properties.from({ context, properties: toExpansion(schema), depth })
 
-    this.links = [...typeInfo.links, ...(properties?.links ?? [])]
-    this.lines = new List(
+    this.links = [...typeInfo.links, ...(Nothing.is(properties) ? [] : properties.links)]
+    this.lines = new List<List<SchemaRowPart> | Properties>(
       [
-        new List<SchemaRowPart[], ' ', 'none'>(
+        new List<SchemaRowPart>(
           [
-            name ? new Name({ context, name }) : undefined,
+            name ? new Name({ context, name }) : nothing,
             typeInfo,
-            title ? new Title({ context, title }) : undefined,
-            descriptionText ? new DescriptionClause({ context, description: descriptionText }) : undefined
+            Title.from({ context, title: shown.title }),
+            DescriptionClause.from({ context, description: Nothing.is(description) ? shown.description : description })
           ],
-          { separator: ' ' }
+          ' '
         ),
         properties
       ],
-      { separator: '\n' }
+      '\n'
     )
   }
 
@@ -84,6 +92,12 @@ type TitleArgs = {
   title: string
 }
 
+type TitleFromArgs = {
+  context: GenerateContextType
+  /** `nothing` when there is no title. A keyword next to a `$ref` can be `undefined` or blank too. */
+  title: Maybe<string> | undefined
+}
+
 /** A schema's title, in italics: `_Pet_`. */
 class Title extends SnippetBase {
   title: string
@@ -92,6 +106,13 @@ class Title extends SnippetBase {
     super({ context })
 
     this.title = title
+  }
+
+  /** `nothing` when there is no title, or it is blank. */
+  static from({ context, title }: TitleFromArgs): Title | Nothing {
+    const text = fromUndefined(title)
+
+    return Nothing.is(text) || text === '' ? nothing : new Title({ context, title: text })
   }
 
   override toString(): string {
@@ -117,20 +138,25 @@ type PropertiesArgs = {
  * gen-typescript's `TsObjectProperties`.
  */
 class Properties extends SnippetBase {
-  rows: List<PropertyRow[], '\n', 'none'>
+  rows: List<PropertyRow>
   /** The component schemas the rows link to. */
   links: RefName[]
 
   constructor({ context, properties, depth }: PropertiesArgs) {
     super({ context })
 
-    const schemas = properties.map(property => new Schema({ context, ...property, depth: depth + 1 }))
+    const schemas = properties.map(property => new Schema({ context, ...property, description: nothing, depth: depth + 1 }))
 
     this.links = schemas.flatMap(schema => schema.links)
     this.rows = new List(
       schemas.map(schema => new PropertyRow({ context, depth, schema })),
-      { separator: '\n' }
+      '\n'
     )
+  }
+
+  /** `nothing` when the node has no children. */
+  static from(args: PropertiesArgs): Properties | Nothing {
+    return args.properties.length === 0 ? nothing : new Properties(args)
   }
 
   override toString(): string {
@@ -182,8 +208,8 @@ const toExpansion = (schema: OasSchema | OasRef<'schema'>): Property[] => {
 }
 
 const toObjectProperties = (object: OasObject): Property[] =>
-  Object.entries(object.properties ?? {}).flatMap(([name, schema]) =>
-    schema.type === 'custom' ? [] : [{ name, schema, required: object.required?.includes(name) }]
+  Object.entries(object.properties).flatMap(([name, schema]) =>
+    schema.type === 'custom' ? [] : [{ name, schema, required: object.required.includes(name) }]
   )
 
 /** A map's value type, as an `«additional properties»` row, when it is a schema (not a boolean). */

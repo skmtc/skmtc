@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { nothing } from '@skmtc/core'
 import { Security } from '../../src/snippets/Security.ts'
 import { TopIndex } from '../../src/snippets/DocsIndex.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
@@ -49,7 +50,7 @@ Deno.test('Security - names each scheme by its kind, and a requirement that dema
 
   const security = new Security({
     context: toGenerateContext({ oasDocument: parsed }),
-    security: operation.security ?? [],
+    security: operation.toEffectiveSecurity(),
     securitySchemes: parsed.value.components?.securitySchemes
   })
 
@@ -73,7 +74,7 @@ Deno.test("TopIndex - the Authentication list gives each OAuth2 flow's URLs and 
     context: toGenerateContext({ oasDocument: parsed }),
     title: 'Schemes',
     version: undefined,
-    description: undefined,
+    description: nothing,
     servers: [],
     externalDocs: undefined,
     securitySchemes: parsed.value.components?.securitySchemes

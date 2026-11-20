@@ -1,13 +1,19 @@
 import {
+  fromUndefined,
+  List,
+  nothing,
   SnippetBase,
   type GenerateContextType,
+  type Maybe,
+  type Nothing,
+  type OasExternalDocs,
   type OasSecurityScheme,
+  type OasServer,
   type OasRef
 } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
 import { Bullet } from './Bullet.ts'
 import { Description, DescriptionClause } from './Description.ts'
-import { ExternalDocs, type ExternalDocsData } from './ExternalDocs.ts'
+import { ExternalDocs } from './ExternalDocs.ts'
 import { Heading } from './Heading.ts'
 import { InlineCode } from './InlineCode.ts'
 import { toSchemeDetail, type SchemeDetail } from './SecuritySchemes.ts'
@@ -29,10 +35,8 @@ export type IndexEntry = {
   operationId: string | undefined
 }
 
-export type Server = {
-  url: string
-  description: string | undefined
-}
+/** What the indexes read from a server. */
+export type Server = Pick<OasServer, 'url' | 'description'>
 
 type SecuritySchemes = Record<string, OasSecurityScheme | OasRef<'securityScheme'>> | undefined
 
@@ -40,9 +44,9 @@ type TopIndexArgs = {
   context: GenerateContextType
   title: string
   version: string | undefined
-  description: string | undefined
+  description: Maybe<string>
   servers: Server[]
-  externalDocs: ExternalDocsData | undefined
+  externalDocs: OasExternalDocs | undefined
   securitySchemes: SecuritySchemes
 }
 
@@ -66,7 +70,9 @@ type TopIndexBlock =
  * An accumulator: the transform adds each operation's {@link IndexEntry}.
  */
 export class TopIndex extends SnippetBase {
-  blocks: List<TopIndexBlock[], '\n\n', 'none'>
+  /** The blocks, grown by {@link TopIndex.add}: `blocks` lists this same array. */
+  blockItems: Maybe<TopIndexBlock>[]
+  blocks: List<TopIndexBlock>
   operations: OperationsSection
   /** The untagged operations; written after the first one is added. */
   other: OtherOperations | undefined
@@ -74,22 +80,18 @@ export class TopIndex extends SnippetBase {
   constructor({ context, title, version, description, servers, externalDocs, securitySchemes }: TopIndexArgs) {
     super({ context })
 
-    const schemes = Object.entries(securitySchemes ?? {})
-
     this.operations = new OperationsSection({ context })
     this.other = undefined
-    this.blocks = new List<TopIndexBlock[], '\n\n', 'none'>(
-      [
-        new Heading({ context, level: 1, text: title }),
-        version !== undefined ? new VersionNote({ context, version }) : undefined,
-        description ? new Description({ context, description }) : undefined,
-        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : undefined,
-        servers.length > 0 ? new ServersSection({ context, servers }) : undefined,
-        schemes.length > 0 ? new AuthSection({ context, schemes }) : undefined,
-        this.operations
-      ],
-      { separator: '\n\n' }
-    )
+    this.blockItems = [
+      new Heading({ context, level: 1, text: title }),
+      version !== undefined ? new VersionNote({ context, version }) : nothing,
+      Description.from({ context, description }),
+      ExternalDocs.from({ context, externalDocs }),
+      ServersSection.from({ context, servers }),
+      AuthSection.from({ context, schemes: Object.entries(securitySchemes ?? {}) }),
+      this.operations
+    ]
+    this.blocks = new List(this.blockItems, '\n\n')
   }
 
   add(entry: IndexEntry): void {
@@ -101,7 +103,7 @@ export class TopIndex extends SnippetBase {
 
     if (this.other === undefined) {
       this.other = new OtherOperations({ context: this.context })
-      this.blocks.values.push(this.other)
+      this.blockItems.push(this.other)
     }
 
     this.other.add(entry)
@@ -115,8 +117,8 @@ export class TopIndex extends SnippetBase {
 type TagIndexArgs = {
   context: GenerateContextType
   tag: string
-  description: string | undefined
-  externalDocs: ExternalDocsData | undefined
+  description: Maybe<string>
+  externalDocs: OasExternalDocs | undefined
 }
 
 /**
@@ -126,29 +128,27 @@ type TagIndexArgs = {
  * An accumulator: the transform adds each tagged operation's {@link IndexEntry}.
  */
 export class TagIndex extends SnippetBase {
-  blocks: List<(Heading | Description | ExternalDocs | List<OperationLink[], '\n', 'none'>)[], '\n\n', 'none'>
-  links: List<OperationLink[], '\n', 'none'>
+  blocks: List<Heading | Description | ExternalDocs | List<OperationLink>>
+  /** The links, grown by {@link TagIndex.add}. Until the first, the list is absent. */
+  linkItems: OperationLink[]
 
   constructor({ context, tag, description, externalDocs }: TagIndexArgs) {
     super({ context })
 
-    this.links = new List<OperationLink[], '\n', 'none'>([], { separator: '\n' })
-    this.blocks = new List<(Heading | Description | ExternalDocs | List<OperationLink[], '\n', 'none'>)[], '\n\n', 'none'>(
+    this.linkItems = []
+    this.blocks = new List<Heading | Description | ExternalDocs | List<OperationLink>>(
       [
         new Heading({ context, level: 1, text: tag }),
-        description ? new Description({ context, description }) : undefined,
-        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : undefined
+        Description.from({ context, description }),
+        ExternalDocs.from({ context, externalDocs }),
+        new List(this.linkItems, '\n')
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
   add(entry: IndexEntry): void {
-    if (this.links.values.length === 0) {
-      this.blocks.values.push(this.links)
-    }
-
-    this.links.values.push(new OperationLink({ context: this.context, entry, href: entry.file }))
+    this.linkItems.push(new OperationLink({ context: this.context, entry, href: entry.file }))
   }
 
   override toString(): string {
@@ -253,20 +253,22 @@ type OperationsSectionArgs = {
  */
 class OperationsSection extends SnippetBase {
   entries: IndexEntry[]
-  groups: List<TagGroup[], '\n', 'none'>
-  blocks: List<(Heading | ReferenceNote | List<TagGroup[], '\n', 'none'>)[], '\n\n', 'none'>
+  /** The tag groups, in tag order, grown by {@link OperationsSection.add}. Until the first, the list is absent. */
+  groups: TagGroup[]
+  blocks: List<Heading | ReferenceNote | List<TagGroup>>
 
   constructor({ context }: OperationsSectionArgs) {
     super({ context })
 
     this.entries = []
-    this.groups = new List<TagGroup[], '\n', 'none'>([], { separator: '\n' })
-    this.blocks = new List<(Heading | ReferenceNote | List<TagGroup[], '\n', 'none'>)[], '\n\n', 'none'>(
+    this.groups = []
+    this.blocks = new List<Heading | ReferenceNote | List<TagGroup>>(
       [
         new Heading({ context, level: 2, text: 'Operations' }),
-        new ReferenceNote({ context, count: new OperationCount({ context, entries: this.entries }) })
+        new ReferenceNote({ context, count: new OperationCount({ context, entries: this.entries }) }),
+        new List(this.groups, '\n')
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -277,7 +279,7 @@ class OperationsSection extends SnippetBase {
       return
     }
 
-    const existing = this.groups.values.find(group => group.folder === entry.tagFolder)
+    const existing = this.groups.find(group => group.folder === entry.tagFolder)
 
     if (existing !== undefined) {
       existing.add(entry)
@@ -286,13 +288,9 @@ class OperationsSection extends SnippetBase {
     }
 
     const group = new TagGroup({ context: this.context, folder: entry.tagFolder, tag: entry.tags[0] ?? entry.tagFolder })
-    const index = this.groups.values.findIndex(other => other.tag.localeCompare(group.tag) > 0)
+    const index = this.groups.findIndex(other => other.tag.localeCompare(group.tag) > 0)
 
-    if (this.groups.values.length === 0) {
-      this.blocks.values.push(this.groups)
-    }
-
-    this.groups.values.splice(index === -1 ? this.groups.values.length : index, 0, group)
+    this.groups.splice(index === -1 ? this.groups.length : index, 0, group)
     group.add(entry)
   }
 
@@ -359,17 +357,20 @@ type OtherOperationsArgs = {
 /** `## Other`: the untagged operations, each linked from the docs root. */
 class OtherOperations extends SnippetBase {
   heading: Heading
-  links: List<OperationLink[], '\n', 'none'>
+  /** The links, grown by {@link OtherOperations.add}: `links` lists this same array. */
+  linkItems: OperationLink[]
+  links: List<OperationLink>
 
   constructor({ context }: OtherOperationsArgs) {
     super({ context })
 
     this.heading = new Heading({ context, level: 2, text: 'Other' })
-    this.links = new List<OperationLink[], '\n', 'none'>([], { separator: '\n' })
+    this.linkItems = []
+    this.links = new List(this.linkItems, '\n')
   }
 
   add(entry: IndexEntry): void {
-    this.links.values.push(new OperationLink({ context: this.context, entry, href: entry.link }))
+    this.linkItems.push(new OperationLink({ context: this.context, entry, href: entry.link }))
   }
 
   override toString(): string {
@@ -407,14 +408,13 @@ class OperationLink extends SnippetBase {
 
 type ServersSectionArgs = {
   context: GenerateContextType
-  /** The servers: at least one. */
   servers: Server[]
 }
 
 /** `## Servers`: each server's URL, with its description when it has one. */
 class ServersSection extends SnippetBase {
   heading: Heading
-  servers: List<Bullet<List<(InlineCode | DescriptionClause)[], ' ', 'none'>>[], '\n', 'none'>
+  servers: List<Bullet<List<InlineCode | DescriptionClause>>>
 
   constructor({ context, servers }: ServersSectionArgs) {
     super({ context })
@@ -425,19 +425,22 @@ class ServersSection extends SnippetBase {
         server =>
           new Bullet({
             context,
-            item: new List<(InlineCode | DescriptionClause)[], ' ', 'none'>(
+            item: new List<InlineCode | DescriptionClause>(
               [
                 new InlineCode({ context, value: server.url }),
-                server.description
-                  ? new DescriptionClause({ context, description: server.description })
-                  : undefined
+                DescriptionClause.from({ context, description: server.description })
               ],
-              { separator: ' ' }
+              ' '
             )
           })
       ),
-      { separator: '\n' }
+      '\n'
     )
+  }
+
+  /** `nothing` when the document lists no servers. */
+  static from({ context, servers }: ServersSectionArgs): ServersSection | Nothing {
+    return servers.length === 0 ? nothing : new ServersSection({ context, servers })
   }
 
   override toString(): string {
@@ -447,14 +450,13 @@ class ServersSection extends SnippetBase {
 
 type AuthSectionArgs = {
   context: GenerateContextType
-  /** The document's security schemes: at least one. */
   schemes: [string, OasSecurityScheme | OasRef<'securityScheme'>][]
 }
 
 /** `## Authentication`: each security scheme the document declares, as the index describes it. */
 class AuthSection extends SnippetBase {
   heading: Heading
-  schemes: List<Bullet<AuthScheme | UnresolvedAuthScheme>[], '\n', 'none'>
+  schemes: List<Bullet<AuthScheme | UnresolvedAuthScheme>>
 
   constructor({ context, schemes }: AuthSectionArgs) {
     super({ context })
@@ -472,8 +474,13 @@ class AuthSection extends SnippetBase {
               : new UnresolvedAuthScheme({ context, name })
         })
       }),
-      { separator: '\n' }
+      '\n'
     )
+  }
+
+  /** `nothing` when the document declares no security scheme. */
+  static from({ context, schemes }: AuthSectionArgs): AuthSection | Nothing {
+    return schemes.length === 0 ? nothing : new AuthSection({ context, schemes })
   }
 
   override toString(): string {
@@ -489,18 +496,14 @@ type AuthSchemeArgs = {
 
 /** One security scheme in the index: ``\`oauth\` — OAuth2 — client credentials (token `…`) — Our login``. */
 class AuthScheme extends SnippetBase {
-  parts: List<(InlineCode | SchemeDetail | string)[], ' — ', 'none'>
+  parts: List<InlineCode | SchemeDetail | string>
 
   constructor({ context, name, scheme }: AuthSchemeArgs) {
     super({ context })
 
-    this.parts = new List<(InlineCode | SchemeDetail | string)[], ' — ', 'none'>(
-      [
-        new InlineCode({ context, value: name }),
-        toSchemeDetail({ context, scheme }),
-        scheme.description === '' ? undefined : scheme.description
-      ],
-      { separator: ' — ' }
+    this.parts = new List<InlineCode | SchemeDetail | string>(
+      [new InlineCode({ context, value: name }), toSchemeDetail({ context, scheme }), fromUndefined(scheme.description)],
+      ' — '
     )
   }
 

@@ -1,5 +1,4 @@
-import { SnippetBase, type GenerateContextType, type ModelProjectionArgs, type RefName } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, SnippetBase, type GenerateContextType, type ModelProjectionArgs, type RefName } from '@skmtc/core'
 import { ObjectPageBase } from '../base.ts'
 import type { EnrichmentSchema } from '../enrichments.ts'
 import { isExpandable } from '../expandable.ts'
@@ -16,20 +15,20 @@ import { TypeContent } from './TypeDefinition.ts'
  * page, so a page holds the object and the types only it reaches.
  */
 export class ObjectPage extends ObjectPageBase {
-  blocks: List<(ObjectFrontmatter | Heading | TypeContent)[], '\n\n', 'none'>
+  blocks: List<ObjectFrontmatter | Heading | TypeContent>
 
   constructor(args: ModelProjectionArgs<EnrichmentSchema>) {
     super(args)
 
     const { context, refName, settings } = args
 
-    this.blocks = new List<(ObjectFrontmatter | Heading | TypeContent)[], '\n\n', 'none'>(
+    this.blocks = new List<ObjectFrontmatter | Heading | TypeContent>(
       [
         new ObjectFrontmatter({ context, refName }),
         new Heading({ context, level: 1, text: new TypeTitle({ context, refName }) }),
         new TypeContent({ context, refName, documentPath: settings.exportPath })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -48,12 +47,12 @@ type ObjectFrontmatterArgs = {
  * object is shown by, which a retrieval layer reads as the page's title.
  */
 class ObjectFrontmatter extends SnippetBase {
-  fields: List<YamlField[], '\n', 'none'>
+  fields: List<YamlField>
 
   constructor({ context, refName }: ObjectFrontmatterArgs) {
     super({ context })
 
-    this.fields = new List<YamlField[], '\n', 'none'>(
+    this.fields = new List<YamlField>(
       [
         new YamlField({ context, key: 'type', value: 'schema' }),
         new YamlField({ context, key: 'name', value: new YamlString({ context, value: refName }) }),
@@ -63,7 +62,7 @@ class ObjectFrontmatter extends SnippetBase {
           value: new YamlString({ context, value: new ComponentName({ context, refName }).name })
         })
       ],
-      { separator: '\n' }
+      '\n'
     )
   }
 

@@ -1,9 +1,10 @@
 import { assertEquals } from '@std/assert'
+import { nothing } from '@skmtc/core'
 import { Summary } from '../../src/snippets/Summary.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 
 Deno.test('Summary - renders the summary as a heading above the description', () => {
-  const snippet = new Summary({
+  const snippet = Summary.from({
     context: toGenerateContext(),
     summary: 'Get pet by ID',
     description: 'Returns a single pet.'
@@ -13,19 +14,19 @@ Deno.test('Summary - renders the summary as a heading above the description', ()
 })
 
 Deno.test('Summary - renders just the heading when there is no description', () => {
-  const snippet = new Summary({
+  const snippet = Summary.from({
     context: toGenerateContext(),
     summary: 'Get pet by ID',
-    description: undefined
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '# Get pet by ID')
 })
 
 Deno.test('Summary - renders just the description when there is no summary', () => {
-  const snippet = new Summary({
+  const snippet = Summary.from({
     context: toGenerateContext(),
-    summary: undefined,
+    summary: nothing,
     description: 'Returns a single pet.'
   })
 

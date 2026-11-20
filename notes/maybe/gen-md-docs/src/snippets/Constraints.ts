@@ -1,19 +1,17 @@
-import {
-  SnippetBase,
-  type GenerateContextType,
-  type OasArray,
-  type OasInteger,
-  type OasNumber,
-  type OasObject,
-  type OasString
-} from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, Nothing, nothing, SnippetBase, type GenerateContextType, type Maybe } from '@skmtc/core'
 import { InlineCode } from './InlineCode.ts'
 
 type ConstraintArgs = {
   context: GenerateContextType
   label: string
   value: number | InlineCode
+}
+
+type ConstraintFromArgs = {
+  context: GenerateContextType
+  label: string
+  /** The schema's value: `nothing` when the schema does not set it. `0` is a value. */
+  value: Maybe<number | InlineCode>
 }
 
 /** One validation constraint and its value: `min length: 3`, ``pattern: `^[a-z]+$` ``. */
@@ -26,6 +24,11 @@ export class Constraint extends SnippetBase {
 
     this.label = label
     this.value = value
+  }
+
+  /** `nothing` when the schema does not set the value. */
+  static from({ context, label, value }: ConstraintFromArgs): Constraint | Nothing {
+    return Nothing.is(value) ? nothing : new Constraint({ context, label, value })
   }
 
   override toString(): string {
@@ -41,6 +44,11 @@ type BoundArgs = {
   exclusive: boolean
 }
 
+type BoundFromArgs = Omit<BoundArgs, 'value'> & {
+  /** The schema's bound: `nothing` when the schema sets none. */
+  value: Maybe<number>
+}
+
 /** A numeric bound: `minimum: 0`, or `maximum: 10 (exclusive)`. */
 export class Bound extends SnippetBase {
   label: 'minimum' | 'maximum'
@@ -53,6 +61,11 @@ export class Bound extends SnippetBase {
     this.label = label
     this.value = value
     this.exclusive = exclusive
+  }
+
+  /** `nothing` when the schema sets no bound. */
+  static from({ context, label, value, exclusive }: BoundFromArgs): Bound | Nothing {
+    return Nothing.is(value) ? nothing : new Bound({ context, label, value, exclusive })
   }
 
   override toString(): string {
@@ -80,130 +93,44 @@ export type ConstraintItem = Constraint | Bound | UniqueItems
 
 type ConstraintsArgs = {
   context: GenerateContextType
-  /** The constraints of the schema's type, in order: `undefined` for one it does not set. */
-  values: (ConstraintItem | undefined)[]
-  /** The schema's `default`. It is not written when it is `undefined` or `null`. */
-  defaultValue: unknown
+  /** At least one constraint is present. */
+  items: List<ConstraintItem>
+}
+
+type ConstraintsFromArgs = {
+  context: GenerateContextType
+  /** The constraints of the schema's type, in order: `nothing` for one it does not set. */
+  items: Maybe<ConstraintItem>[]
+  /** The schema's `default`. It is not written when it is `nothing` or `null`. */
+  defaultValue: Maybe<unknown>
 }
 
 /**
  * The validation constraints a schema carries, then its default, as one
  * group an agent needs to build a valid value: ``(min length: 3, default: `guest`)``.
- * Renders the empty string when there are none.
  */
-export class Constraints extends List<ConstraintItem[], ', ', '()'> {
-  constructor({ context, values, defaultValue }: ConstraintsArgs) {
-    const defaultConstraint =
-      defaultValue === undefined || defaultValue === null
-        ? undefined
-        : new Constraint({
-            context,
-            label: 'default',
-            value: new InlineCode({ context, value: String(defaultValue) })
-          })
+export class Constraints extends SnippetBase {
+  items: List<ConstraintItem>
 
-    super([...values, defaultConstraint], { separator: ', ', bookends: '()', skipEmpty: true })
+  constructor({ context, items }: ConstraintsArgs) {
+    super({ context })
+
+    this.items = items
   }
-}
 
-type StringConstraintsArgs = {
-  context: GenerateContextType
-  schema: OasString
-}
+  /** `nothing` when the schema sets no constraint and no default. */
+  static from({ context, items, defaultValue }: ConstraintsFromArgs): Constraints | Nothing {
+    // `null` is a default the docs do not show.
+    const shown = Nothing.is(defaultValue) || defaultValue === null ? nothing : String(defaultValue)
+    const list = new List([
+      ...items,
+      Constraint.from({ context, label: 'default', value: InlineCode.from({ context, value: shown }) })
+    ])
 
-/** A string's constraints: its length, its pattern and its default. */
-export class StringConstraints extends Constraints {
-  constructor({ context, schema }: StringConstraintsArgs) {
-    super({
-      context,
-      values: [
-        schema.minLength !== undefined
-          ? new Constraint({ context, label: 'min length', value: schema.minLength })
-          : undefined,
-        schema.maxLength !== undefined
-          ? new Constraint({ context, label: 'max length', value: schema.maxLength })
-          : undefined,
-        schema.pattern !== undefined
-          ? new Constraint({ context, label: 'pattern', value: new InlineCode({ context, value: schema.pattern }) })
-          : undefined
-      ],
-      defaultValue: schema.default
-    })
+    return list.isNothing() ? nothing : new Constraints({ context, items: list })
   }
-}
 
-type NumberConstraintsArgs = {
-  context: GenerateContextType
-  schema: OasNumber | OasInteger
-}
-
-/** A number's or integer's constraints: its bounds, its multiple and its default. */
-export class NumberConstraints extends Constraints {
-  constructor({ context, schema }: NumberConstraintsArgs) {
-    super({
-      context,
-      values: [
-        schema.minimum !== undefined
-          ? new Bound({ context, label: 'minimum', value: schema.minimum, exclusive: schema.exclusiveMinimum === true })
-          : undefined,
-        schema.maximum !== undefined
-          ? new Bound({ context, label: 'maximum', value: schema.maximum, exclusive: schema.exclusiveMaximum === true })
-          : undefined,
-        schema.multipleOf !== undefined
-          ? new Constraint({ context, label: 'multiple of', value: schema.multipleOf })
-          : undefined
-      ],
-      defaultValue: schema.default
-    })
-  }
-}
-
-type ArrayConstraintsArgs = {
-  context: GenerateContextType
-  schema: OasArray
-}
-
-/**
- * An array's constraints: its item counts and whether its items are unique.
- * Core keeps an array's default as `defaultValue`, which the docs do not show.
- */
-export class ArrayConstraints extends Constraints {
-  constructor({ context, schema }: ArrayConstraintsArgs) {
-    super({
-      context,
-      values: [
-        schema.minItems !== undefined
-          ? new Constraint({ context, label: 'min items', value: schema.minItems })
-          : undefined,
-        schema.maxItems !== undefined
-          ? new Constraint({ context, label: 'max items', value: schema.maxItems })
-          : undefined,
-        schema.uniqueItems === true ? new UniqueItems({ context }) : undefined
-      ],
-      defaultValue: undefined
-    })
-  }
-}
-
-type ObjectConstraintsArgs = {
-  context: GenerateContextType
-  schema: OasObject
-}
-
-/** An object's constraints: its property counts and its default. */
-export class ObjectConstraints extends Constraints {
-  constructor({ context, schema }: ObjectConstraintsArgs) {
-    super({
-      context,
-      values: [
-        schema.minProperties !== undefined
-          ? new Constraint({ context, label: 'min properties', value: schema.minProperties })
-          : undefined,
-        schema.maxProperties !== undefined
-          ? new Constraint({ context, label: 'max properties', value: schema.maxProperties })
-          : undefined
-      ],
-      defaultValue: schema.default
-    })
+  override toString(): string {
+    return `(${this.items})`
   }
 }

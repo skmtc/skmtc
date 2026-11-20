@@ -1,5 +1,4 @@
-import type { GenerateContextType, ModelProjectionArgs, OasRef, OasSchema, RefName } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, nothing, type GenerateContextType, type ModelProjectionArgs, type OasRef, type OasSchema, type RefName } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { TypeDefinitionBase, type TypeDefinitionOptions } from '../base.ts'
 import type { EnrichmentSchema } from '../enrichments.ts'
@@ -21,21 +20,21 @@ import { TypeTitle } from './ComponentName.ts'
  * define the types the object links to.
  */
 export class TypeDefinition extends TypeDefinitionBase {
-  blocks: List<(Heading | TypeContent | PageLink)[], '\n\n', 'none'>
+  blocks: List<Heading | TypeContent | PageLink>
 
   constructor(args: ModelProjectionArgs<EnrichmentSchema, TypeDefinitionOptions>) {
     super(args)
 
     const { context, refName, settings } = args
 
-    this.blocks = new List<(Heading | TypeContent | PageLink)[], '\n\n', 'none'>(
+    this.blocks = new List<Heading | TypeContent | PageLink>(
       [
         new Heading({ context, level: 3, text: new TypeTitle({ context, refName }) }),
         isExpandable({ context, refName })
           ? new PageLink({ context, refName, documentPath: settings.exportPath })
           : new TypeContent({ context, refName, documentPath: settings.exportPath })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -58,10 +57,10 @@ type TypeContentArgs = {
  * defined in turn. (`context.resolveSchemaRefOnce` looks one step past the
  * component, which for an alias is what it names.)
  */
-export class TypeContent extends List<(DocumentSchema | ExternalDocs)[], '\n\n', 'none'> {
+export class TypeContent extends List<DocumentSchema | ExternalDocs> {
   constructor({ context, refName, documentPath }: TypeContentArgs) {
     const component =
-      context.document.type === 'oas' ? context.document.value.components?.schemas?.[refName] : undefined
+      context.document.type === 'oas' ? context.document.value.components.schemas[refName] : undefined
 
     if (component === undefined) {
       throw new Error(`'${refName}' is not one of the document's component schemas`)
@@ -74,9 +73,9 @@ export class TypeContent extends List<(DocumentSchema | ExternalDocs)[], '\n\n',
     super(
       [
         new DocumentSchema({ context, schema: toTypeRows({ context, refName, component }), documentPath }),
-        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : undefined
+        ExternalDocs.from({ context, externalDocs })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 }
@@ -100,7 +99,7 @@ type ToTypeRowsArgs = {
 /** The rows of the type `refName` in this run: built on first use, then shared. */
 const toTypeRows = ({ context, refName, component }: ToTypeRowsArgs): Schema => {
   const rows = typeRows.get(context) ?? new Map<RefName, Schema>()
-  const schema = rows.get(refName) ?? new Schema({ context, name: undefined, schema: component, required: undefined })
+  const schema = rows.get(refName) ?? new Schema({ context, name: undefined, schema: component, required: undefined, description: nothing })
 
   rows.set(refName, schema)
   typeRows.set(context, rows)

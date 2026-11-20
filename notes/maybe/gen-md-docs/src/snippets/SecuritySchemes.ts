@@ -1,5 +1,4 @@
-import { SnippetBase, type GenerateContextType, type OasSecurityScheme } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, nothing, SnippetBase, type GenerateContextType, type Nothing, type OasSecurityScheme } from '@skmtc/core'
 import { match } from 'ts-pattern'
 import { InlineCode } from './InlineCode.ts'
 
@@ -200,15 +199,17 @@ type OAuth2ScopesArgs = {
 
 /** The scopes an OAuth2 scheme offers across its flows: ``scopes: `read` (Read), `write` ``. */
 class OAuth2Scopes extends SnippetBase {
-  scopes: List<OAuth2Scope[], ', ', 'none'>
+  scopes: List<OAuth2Scope>
 
   constructor({ context, scopes }: OAuth2ScopesArgs) {
     super({ context })
 
-    this.scopes = new List(
-      Object.entries(scopes).map(([name, detail]) => new OAuth2Scope({ context, name, detail })),
-      { separator: ', ' }
-    )
+    this.scopes = new List(Object.entries(scopes).map(([name, detail]) => new OAuth2Scope({ context, name, detail })))
+  }
+
+  /** `nothing` when no flow offers a scope. */
+  static from({ context, scopes }: OAuth2ScopesArgs): OAuth2Scopes | Nothing {
+    return Object.keys(scopes).length === 0 ? nothing : new OAuth2Scopes({ context, scopes })
   }
 
   override toString(): string {
@@ -229,7 +230,8 @@ type OAuth2Part = AuthorizationCodeFlow | ClientCredentialsFlow | ImplicitFlow |
  * the scopes of every flow — ``OAuth2 — client credentials (token `…`); scopes: `read` ``.
  */
 export class OAuth2Detail extends SnippetBase {
-  parts: List<OAuth2Part[], '; ', 'none'>
+  /** `OAuth2`, then its parts when it has any. */
+  detail: List<string | List<OAuth2Part>>
 
   constructor({ context, scheme }: OAuth2DetailArgs) {
     super({ context })
@@ -242,7 +244,7 @@ export class OAuth2Detail extends SnippetBase {
       ...flows.authorizationCode?.scopes
     }
 
-    this.parts = new List<OAuth2Part[], '; ', 'none'>(
+    const parts = new List<OAuth2Part>(
       [
         flows.authorizationCode !== undefined
           ? new AuthorizationCodeFlow({
@@ -250,22 +252,24 @@ export class OAuth2Detail extends SnippetBase {
               authorizationUrl: flows.authorizationCode.authorizationUrl,
               tokenUrl: flows.authorizationCode.tokenUrl
             })
-          : undefined,
+          : nothing,
         flows.clientCredentials !== undefined
           ? new ClientCredentialsFlow({ context, url: flows.clientCredentials.tokenUrl })
-          : undefined,
+          : nothing,
         flows.implicit !== undefined
           ? new ImplicitFlow({ context, url: flows.implicit.authorizationUrl })
-          : undefined,
-        flows.password !== undefined ? new PasswordFlow({ context, url: flows.password.tokenUrl }) : undefined,
-        Object.keys(scopes).length > 0 ? new OAuth2Scopes({ context, scopes }) : undefined
+          : nothing,
+        flows.password !== undefined ? new PasswordFlow({ context, url: flows.password.tokenUrl }) : nothing,
+        OAuth2Scopes.from({ context, scopes })
       ],
-      { separator: '; ' }
+      '; '
     )
+
+    this.detail = new List<string | List<OAuth2Part>>(['OAuth2', parts], ' — ')
   }
 
   override toString(): string {
-    return this.parts.values.length > 0 ? `OAuth2 — ${this.parts}` : 'OAuth2'
+    return `${this.detail}`
   }
 }
 

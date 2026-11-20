@@ -1,14 +1,18 @@
-import { SnippetBase, type GenerateContextType, type OasSchema, type OasRef, type RefName } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import {
+  List,
+  nothing,
+  SnippetBase,
+  type GenerateContextType,
+  type Maybe,
+  type Nothing,
+  type OasSchema,
+  type OasRef,
+  type RefName
+} from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { Enums } from './Enums.ts'
-import {
-  ArrayConstraints,
-  Constraints,
-  NumberConstraints,
-  ObjectConstraints,
-  StringConstraints
-} from './Constraints.ts'
+import { Bound, Constraint, Constraints, UniqueItems } from './Constraints.ts'
+import { InlineCode } from './InlineCode.ts'
 import { UnresolvedMarker } from './Unresolved.ts'
 import { ComponentName } from './ComponentName.ts'
 import { toSiteSchema } from '../safeResolve.ts'
@@ -68,7 +72,8 @@ export class TypeName extends SnippetBase {
 }
 
 type ModifiersArgs = {
-  format?: string
+  /** `nothing` for a type that has no format. */
+  format: Maybe<string>
   nullable?: boolean
   required: boolean | undefined
   deprecated?: boolean
@@ -77,39 +82,37 @@ type ModifiersArgs = {
 }
 
 /** A schema's format and flags, space-separated: `date-time nullable required read-only`. */
-export class Modifiers extends List<string[], ' ', 'none'> {
+export class Modifiers extends List<string> {
   constructor({ format, nullable, required, deprecated, readOnly, writeOnly }: ModifiersArgs) {
     super(
       [
-        format === '' ? undefined : format,
-        nullable === true ? 'nullable' : undefined,
-        required === true ? 'required' : undefined,
-        deprecated === true ? 'deprecated' : undefined,
-        readOnly === true ? 'read-only' : undefined,
-        writeOnly === true ? 'write-only' : undefined
+        format === '' ? nothing : format,
+        nullable === true ? 'nullable' : nothing,
+        required === true ? 'required' : nothing,
+        deprecated === true ? 'deprecated' : nothing,
+        readOnly === true ? 'read-only' : nothing,
+        writeOnly === true ? 'write-only' : nothing
       ],
-      { separator: ' ' }
+      ' '
     )
   }
 }
 
 type TypeFacetsArgs = {
   modifiers: Modifiers
-  /** `undefined` for a type that has no allowed values: a union, an unknown. */
-  enums: Enums | undefined
-  constraints: Constraints
+  /** `nothing` for a type that has no allowed values: a union, an unknown. */
+  enums: Enums | Nothing
+  constraints: Constraints | Nothing
 }
 
 /**
  * What a type annotation shows after the type: its modifiers, its allowed
- * values ({@link Enums}) and its {@link Constraints}, each only when it has any.
+ * values ({@link Enums}) and its {@link Constraints}. The list leaves out each
+ * one that is absent, and is absent itself when all three are.
  */
-export class TypeFacets extends List<(Modifiers | Enums | Constraints)[], ' ', 'none'> {
+export class TypeFacets extends List<Modifiers | Enums | Constraints> {
   constructor({ modifiers, enums, constraints }: TypeFacetsArgs) {
-    super(
-      [modifiers, enums, constraints].filter(group => group !== undefined && group.values.length > 0),
-      { separator: ' ' }
-    )
+    super([modifiers, enums, constraints], ' ')
   }
 }
 
@@ -137,8 +140,16 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
             readOnly: string.readOnly,
             writeOnly: string.writeOnly
           }),
-          enums: new Enums({ context, enums: string.enums ?? [] }),
-          constraints: new StringConstraints({ context, schema: string })
+          enums: Enums.from({ context, enums: string.enums }),
+          constraints: Constraints.from({
+            context,
+            items: [
+              Constraint.from({ context, label: 'min length', value: string.minLength }),
+              Constraint.from({ context, label: 'max length', value: string.maxLength }),
+              Constraint.from({ context, label: 'pattern', value: InlineCode.from({ context, value: string.pattern }) })
+            ],
+            defaultValue: string.default
+          })
         })
     )
     .with(
@@ -153,8 +164,16 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
             readOnly: number.readOnly,
             writeOnly: number.writeOnly
           }),
-          enums: new Enums({ context, enums: number.enums ?? [] }),
-          constraints: new NumberConstraints({ context, schema: number })
+          enums: Enums.from({ context, enums: number.enums }),
+          constraints: Constraints.from({
+            context,
+            items: [
+              Bound.from({ context, label: 'minimum', value: number.minimum, exclusive: number.exclusiveMinimum }),
+              Bound.from({ context, label: 'maximum', value: number.maximum, exclusive: number.exclusiveMaximum }),
+              Constraint.from({ context, label: 'multiple of', value: number.multipleOf })
+            ],
+            defaultValue: number.default
+          })
         })
     )
     .with(
@@ -162,14 +181,24 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
       array =>
         new TypeFacets({
           modifiers: new Modifiers({
+            format: nothing,
             nullable: array.nullable,
             required,
             deprecated: array.deprecated,
             readOnly: array.readOnly,
             writeOnly: array.writeOnly
           }),
-          enums: new Enums({ context, enums: array.enums ?? [] }),
-          constraints: new ArrayConstraints({ context, schema: array })
+          enums: Enums.from({ context, enums: array.enums }),
+          // Core keeps an array's default as `defaultValue`, which the docs do not show.
+          constraints: Constraints.from({
+            context,
+            items: [
+              Constraint.from({ context, label: 'min items', value: array.minItems }),
+              Constraint.from({ context, label: 'max items', value: array.maxItems }),
+              array.uniqueItems ? new UniqueItems({ context }) : nothing
+            ],
+            defaultValue: nothing
+          })
         })
     )
     .with(
@@ -177,14 +206,22 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
       object =>
         new TypeFacets({
           modifiers: new Modifiers({
+            format: nothing,
             nullable: object.nullable,
             required,
             deprecated: object.deprecated,
             readOnly: object.readOnly,
             writeOnly: object.writeOnly
           }),
-          enums: new Enums({ context, enums: object.enums ?? [] }),
-          constraints: new ObjectConstraints({ context, schema: object })
+          enums: Enums.from({ context, enums: object.enums }),
+          constraints: Constraints.from({
+            context,
+            items: [
+              Constraint.from({ context, label: 'min properties', value: object.minProperties }),
+              Constraint.from({ context, label: 'max properties', value: object.maxProperties })
+            ],
+            defaultValue: object.default
+          })
         })
     )
     .with(
@@ -192,32 +229,33 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
       boolean =>
         new TypeFacets({
           modifiers: new Modifiers({
+            format: nothing,
             nullable: boolean.nullable,
             required,
             deprecated: boolean.deprecated,
             readOnly: boolean.readOnly,
             writeOnly: boolean.writeOnly
           }),
-          enums: new Enums({ context, enums: boolean.enums ?? [] }),
-          constraints: new Constraints({ context, values: [], defaultValue: boolean.default })
+          enums: Enums.from({ context, enums: boolean.enums }),
+          constraints: Constraints.from({ context, items: [], defaultValue: boolean.default })
         })
     )
     .with(
       { type: 'union' },
       union =>
         new TypeFacets({
-          modifiers: new Modifiers({ nullable: union.nullable, required }),
-          enums: undefined,
-          constraints: new Constraints({ context, values: [], defaultValue: union.default })
+          modifiers: new Modifiers({ format: nothing, nullable: union.nullable, required }),
+          enums: nothing,
+          constraints: Constraints.from({ context, items: [], defaultValue: union.default })
         })
     )
     .with(
       { type: 'unknown' },
       unknown =>
         new TypeFacets({
-          modifiers: new Modifiers({ nullable: unknown.nullable, required }),
-          enums: undefined,
-          constraints: new Constraints({ context, values: [], defaultValue: undefined })
+          modifiers: new Modifiers({ format: nothing, nullable: unknown.nullable, required }),
+          enums: nothing,
+          constraints: nothing
         })
     )
     .exhaustive()
@@ -238,7 +276,7 @@ type TypeInfoArgs = {
  * `` `string` required (min length: 3, pattern: `^[a-z]+$`) ``.
  */
 export class TypeInfo extends SnippetBase {
-  annotation: List<(TypeName | TypeFacets | UnresolvedMarker)[], ' ', 'none'>
+  annotation: List<TypeName | TypeFacets | UnresolvedMarker>
   /** The component schemas the annotation links to. */
   links: RefName[]
 
@@ -246,17 +284,16 @@ export class TypeInfo extends SnippetBase {
     super({ context, stackTrail: schema.stackTrail.clone() })
 
     const typeName = new TypeName({ context, schema })
-    const facets = toTypeFacets({ context, schema: resolved, required })
 
     this.links = typeName.links
 
     this.annotation = new List(
       [
         typeName,
-        facets.values.length > 0 ? facets : undefined,
-        typeName.unresolved ? new UnresolvedMarker({ context }) : undefined
+        toTypeFacets({ context, schema: resolved, required }),
+        typeName.unresolved ? new UnresolvedMarker({ context }) : nothing
       ],
-      { separator: ' ' }
+      ' '
     )
   }
 
@@ -278,7 +315,7 @@ type UnresolvedTypeInfoArgs = {
  * facets or link to show. Example: `` `Missing` required (unresolved $ref) ``.
  */
 export class UnresolvedTypeInfo extends SnippetBase {
-  annotation: List<(TypeName | string | UnresolvedMarker)[], ' ', 'none'>
+  annotation: List<TypeName | string | UnresolvedMarker>
   /** The component schemas the annotation links to: none, as its `$ref` names nothing. */
   links: RefName[]
 
@@ -289,12 +326,8 @@ export class UnresolvedTypeInfo extends SnippetBase {
 
     this.links = typeName.links
     this.annotation = new List(
-      [
-        typeName,
-        required === true ? 'required' : undefined,
-        new UnresolvedMarker({ context })
-      ],
-      { separator: ' ' }
+      [typeName, required === true ? 'required' : nothing, new UnresolvedMarker({ context })],
+      ' '
     )
   }
 
@@ -317,7 +350,7 @@ type AliasTypeInfoArgs = {
  * Example: `` [`AccountId`](#type-account_id) required ``.
  */
 export class AliasTypeInfo extends SnippetBase {
-  annotation: List<(TypeName | string)[], ' ', 'none'>
+  annotation: List<TypeName | string>
   /** The component schemas the annotation links to: the alias. */
   links: RefName[]
 
@@ -327,7 +360,7 @@ export class AliasTypeInfo extends SnippetBase {
     const typeName = new TypeName({ context, schema })
 
     this.links = typeName.links
-    this.annotation = new List([typeName, required === true ? 'required' : undefined], { separator: ' ' })
+    this.annotation = new List([typeName, required === true ? 'required' : nothing], ' ')
   }
 
   override toString(): string {

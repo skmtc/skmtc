@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertExists } from '@std/assert'
-import { OasArray, OasNumber, OasObject, OasString, OasUnion } from '@skmtc/core'
+import { nothing, OasArray, OasNumber, OasObject, OasString, OasUnion } from '@skmtc/core'
 import { Schema } from '../../src/snippets/Schema.ts'
 import { DocumentSchema } from '../../src/snippets/DocumentSchema.ts'
 import { MdFile } from '../../src/lang/MdFile.ts'
@@ -15,7 +15,8 @@ Deno.test('Schema - renders a named scalar with its description', () => {
     context: toGenerateContext(),
     name: 'id',
     schema: new OasString({ description: 'The pet identifier' }),
-    required: true
+    required: true,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '**id** `string` required — The pet identifier')
@@ -26,7 +27,8 @@ Deno.test('Schema - renders the format modifier from the schema', () => {
     context: toGenerateContext(),
     name: 'createdAt',
     schema: new OasString({ format: 'date-time' }),
-    required: true
+    required: true,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '**createdAt** `string` date-time required')
@@ -37,7 +39,8 @@ Deno.test('Schema - renders enum values and omits required when optional', () =>
     context: toGenerateContext(),
     name: 'status',
     schema: new OasString({ enums: ['active', 'inactive'] }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '**status** `string` (`active`, `inactive`)')
@@ -48,7 +51,8 @@ Deno.test('Schema - drops the bold name for a root schema', () => {
     context: toGenerateContext(),
     name: undefined,
     schema: new OasString({}),
-    required: true
+    required: true,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '`string` required')
@@ -62,7 +66,8 @@ Deno.test('Schema - renders object properties as a nested bullet list', () => {
       properties: { id: new OasString({}), name: new OasString({}) },
       required: ['id']
     }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '`object`\n- **id** `string` required\n- **name** `string`')
@@ -77,7 +82,8 @@ Deno.test('Schema - indents a nested object one level deeper', () => {
         owner: new OasObject({ properties: { name: new OasString({}) } })
       }
     }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '`object`\n- **owner** `object`\n  - **name** `string`')
@@ -88,7 +94,8 @@ Deno.test('Schema - renders an array of scalars as a leaf', () => {
     context: toGenerateContext(),
     name: 'tags',
     schema: new OasArray({ items: new OasString({}) }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '**tags** `string[]`')
@@ -105,7 +112,8 @@ Deno.test('Schema - expands the item properties of an object array', () => {
         })
       }
     }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '`object`\n- **addresses** `object[]`\n  - **city** `string`')
@@ -116,7 +124,8 @@ Deno.test('Schema - renders union members as bullets', () => {
     context: toGenerateContext(),
     name: undefined,
     schema: new OasUnion({ members: [new OasString({}), new OasNumber({})] }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '`union`\n- `string`\n- `number`')
@@ -127,7 +136,8 @@ Deno.test('Schema - renders string length, pattern and default constraints', () 
     context: toGenerateContext(),
     name: 'username',
     schema: new OasString({ minLength: 3, maxLength: 20, pattern: '^[a-z]+$', default: 'guest' }),
-    required: true
+    required: true,
+    description: nothing
   })
 
   assertEquals(
@@ -141,7 +151,8 @@ Deno.test('Schema - renders numeric range with read-only and deprecated flags', 
     context: toGenerateContext(),
     name: 'age',
     schema: new OasNumber({ minimum: 0, maximum: 120, readOnly: true, deprecated: true }),
-    required: false
+    required: false,
+    description: nothing
   })
 
   assertEquals(snippet.toString(), '**age** `number` deprecated read-only (minimum: 0, maximum: 120)')
@@ -172,7 +183,7 @@ Deno.test('Schema - a $ref that names nothing renders its name, marked unresolve
   const context = toGenerateContext({ oasDocument: parsed })
 
   // No crash: the dangling ref renders its name, marked, with no anchor link.
-  const body = new Schema({ context, name: undefined, schema: bodyRef, required: false })
+  const body = new Schema({ context, name: undefined, schema: bodyRef, required: false, description: nothing })
   assertEquals(body.toString(), '`Missing` (unresolved $ref)')
   assertEquals(body.links, [])
 
@@ -214,7 +225,7 @@ Deno.test('Schema - renders a $ref by name, linked to its definition in the same
   const context = toGenerateContext({ oasDocument: parsed })
 
   // In the body, the ref is a leaf — its name, linked to its definition.
-  const body = new Schema({ context, name: undefined, schema: bodyRef, required: false })
+  const body = new Schema({ context, name: undefined, schema: bodyRef, required: false, description: nothing })
   assertEquals(body.toString(), '[`Node`](#type-Node)')
   assertEquals(body.links, ['Node'])
 
@@ -222,7 +233,7 @@ Deno.test('Schema - renders a $ref by name, linked to its definition in the same
   new DocumentSchema({ context, schema: body, documentPath: DOC })
   const file = context.getFile(DOC)
   assert(file instanceof MdFile)
-  assertEquals(file.sections.values.map(section => section.identifier.name), ['Node'])
+  assertEquals(file.sectionItems.map(section => section.identifier.name), ['Node'])
   assertEquals(
     `${file.sections}`,
     '### <a id="type-Node"></a>Node\n\n`object`\n- **id** `string` required\n- **next** [`Node`](#type-Node)'
