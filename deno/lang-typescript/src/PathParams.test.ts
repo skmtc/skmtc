@@ -1,6 +1,7 @@
 import { assertEquals } from '@std/assert'
 import { PathParams } from './PathParams.ts'
 import type { GenerateContext } from '@skmtc/core'
+import { nothing } from '@skmtc/core'
 import type { TypeSystemObject, TypeSystemString } from '@skmtc/core'
 
 // Mock helper to create a simple GenerateContext
@@ -13,7 +14,7 @@ const createMockContext = (): GenerateContext => {
 // Helper to create a mock string type for testing
 const mockStringType = (): TypeSystemString => ({
   type: 'string',
-  format: undefined,
+  format: nothing,
   enums: undefined,
   modifiers: { required: true, nullable: false }
 })

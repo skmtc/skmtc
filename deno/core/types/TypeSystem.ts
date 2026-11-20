@@ -1,3 +1,4 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { Modifiers } from '@/types/Modifiers.ts'
@@ -333,7 +334,7 @@ export type TypeSystemObjectProperties = {
  *
  * const statusEnum: TypeSystemString = {
  *   type: 'string',
- *   format: undefined,
+ *   format: nothing,
  *   enums: ['active', 'inactive', 'pending'],
  *   modifiers: { optional: false, nullable: false }
  * };
@@ -342,8 +343,8 @@ export type TypeSystemObjectProperties = {
 export type TypeSystemString = {
   /** Discriminator for the string type */
   type: 'string'
-  /** String format specification (email, uuid, date-time, etc.) */
-  format: string | undefined
+  /** String format specification (email, uuid, date-time, etc.); `nothing` when the schema gives none */
+  format: Maybe<string>
   /** Array of allowed enum values */
   enums: string[] | (string | null)[] | undefined
   /** Type modifiers (optional, nullable, etc.) */

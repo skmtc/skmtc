@@ -257,7 +257,7 @@ once:
 // skmtc-generators/gen-typescript/src/TsString.ts
 export class TsString extends TsSnippet {
   type = 'string' as const          // ← satisfies TypeSystemString
-  format: string | undefined         // ← satisfies TypeSystemString
+  format: Maybe<string>              // ← satisfies TypeSystemString
   enums: string[] | undefined        // ← satisfies TypeSystemString
   modifiers: Modifiers               // ← satisfies TypeSystemString
 

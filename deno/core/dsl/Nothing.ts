@@ -64,6 +64,14 @@ export const nothing: Nothing = new Nothing()
 export type Maybe<T> = T | Nothing
 
 /**
+ * `nothing` for `undefined`, else the value itself (Effect's
+ * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values.
+ */
+export const fromUndefined = <T>(value: Maybe<T> | undefined): Maybe<T> => {
+  return value === undefined ? nothing : value
+}
+
+/**
  * A value that can be absent at render: a {@link Nothing}, or a `List` with no
  * present item. Its `isNothing()` reads its own state. It never renders.
  */

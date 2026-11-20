@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -32,9 +33,9 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Example array value */
   example?: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
   /** Maximum number of items allowed */
-  maxItems?: number
+  maxItems?: Maybe<number> | undefined
   /** Minimum number of items required */
-  minItems?: number
+  minItems?: Maybe<number> | undefined
   /** Array of allowed enum values for the entire array */
   enums?: Nullable extends true ? (unknown | null)[] | undefined : unknown[] | undefined
   /** Default value for the array */
@@ -87,7 +88,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * Indicates whether the array items must be unique.
    */
-  uniqueItems: boolean | undefined
+  uniqueItems: boolean
 
   /** Specification Extension fields */
   extensionFields: Record<string, unknown>
@@ -99,11 +100,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * The maximum number of items in the array.
    */
-  maxItems: number | undefined
+  maxItems: Maybe<number>
   /**
    * The minimum number of items in the array.
    */
-  minItems: number | undefined
+  minItems: Maybe<number>
 
   /**
    * The enum values for the array.
@@ -145,11 +146,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
-    this.uniqueItems = fields.uniqueItems
+    this.uniqueItems = fields.uniqueItems ?? false
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
-    this.maxItems = fields.maxItems
-    this.minItems = fields.minItems
+    this.maxItems = fromUndefined(fields.maxItems)
+    this.minItems = fromUndefined(fields.minItems)
     this.enums = fields.enums
     this.defaultValue = fields.defaultValue
     this.readOnly = fields.readOnly
@@ -242,9 +243,9 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
       description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
-      maxItems: this.maxItems,
-      minItems: this.minItems,
-      uniqueItems: this.uniqueItems,
+      maxItems: omitNothing(this.maxItems),
+      minItems: omitNothing(this.minItems),
+      uniqueItems: this.uniqueItems || undefined,
       default: this.defaultValue,
       readOnly: this.readOnly,
       writeOnly: this.writeOnly

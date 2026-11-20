@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import * as log from '@std/log'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -121,12 +122,12 @@ Deno.test('resolve() applies the keywords next to a reference to a copy of the t
 
   // resolveOnce() applies no siblings: it is one step along the chain.
   const once = site.title?.isRef() ? site.title.resolveOnce() : undefined
-  assertEquals(once?.type === 'string' ? once.minLength : 'not a string', undefined)
+  assertEquals(once?.type === 'string' ? once.minLength : 'not a string', nothing)
 
   // The trap: the shared Name is not changed by one site's keywords.
   const name = atSite(site.plain)
   assertEquals(name.type === 'string' ? [name.minLength, name.description] : [], [
-    undefined,
+    nothing,
     'A name.'
   ])
 })
@@ -342,7 +343,7 @@ Deno.test(
     const badRequired = atSite(site.badRequired)
 
     // The trap: `.max("10")`, and `required: ['i', 'd']` from spreading the string.
-    assertEquals(badLength.type === 'string' ? badLength.maxLength : 'not a string', undefined)
+    assertEquals(badLength.type === 'string' ? badLength.maxLength : 'not a string', nothing)
     assertEquals(
       badRequired.type === 'object'
         ? [badRequired.required, badRequired.minProperties]

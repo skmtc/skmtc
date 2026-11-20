@@ -143,8 +143,9 @@ class OasArray {
   oasType: 'schema'
   type: 'array'
   items: OasSchema | OasRef<'schema'>
-  minItems?: number
-  maxItems?: number
+  minItems: Maybe<number>      // nothing when left out
+  maxItems: Maybe<number>      // nothing when left out
+  uniqueItems: boolean         // false when left out
   // ... other array fields
 
   isRef(): false
@@ -222,12 +223,16 @@ class OasString {
   oasType: 'schema'
   type: 'string'
   enums?: (string | number | boolean | null)[]
-  format?: string              // 'date', 'date-time', 'email', 'uri', etc.
-  pattern?: string
-  minLength?: number
-  maxLength?: number
+  format: Maybe<string>        // 'date', 'date-time', 'email', 'uri', etc.; nothing when left out
+  pattern: Maybe<string>       // nothing when left out
+  minLength: Maybe<number>     // nothing when left out; 0 is a limit
+  maxLength: Maybe<number>     // nothing when left out
 }
 ```
+
+A constraint that the schema leaves out is `nothing`, never `undefined`.
+Test it with `Nothing.is`. A truthiness test is wrong for two reasons:
+`nothing` is an object, and `0` is a limit.
 
 ### `OasInteger` and `OasNumber`
 
@@ -238,19 +243,25 @@ in OAS:
 class OasInteger {
   oasType: 'schema'
   type: 'integer'
-  minimum?: number
-  maximum?: number
+  minimum: Maybe<number>              // nothing when left out
+  maximum: Maybe<number>              // nothing when left out
+  exclusiveMinimum: boolean           // false when left out
+  exclusiveMaximum: boolean           // false when left out
+  multipleOf: Maybe<number>           // nothing when left out
   enums?: (number | null)[]
-  format?: 'int32' | 'int64'
+  format: Maybe<'int32' | 'int64'>    // nothing when left out
 }
 
 class OasNumber {
   oasType: 'schema'
   type: 'number'
-  minimum?: number
-  maximum?: number
+  minimum: Maybe<number>              // nothing when left out
+  maximum: Maybe<number>              // nothing when left out
+  exclusiveMinimum: boolean           // false when left out
+  exclusiveMaximum: boolean           // false when left out
+  multipleOf: Maybe<number>           // nothing when left out
   enums?: (number | null)[]
-  format?: 'float' | 'double'
+  format: Maybe<'float' | 'double'>   // nothing when left out
 }
 ```
 

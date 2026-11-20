@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -22,17 +23,17 @@ export type StringFields<Nullable extends boolean | undefined> = {
   /** A description of the string schema */
   description?: Maybe<string> | undefined
   /** String format (e.g., 'email', 'date-time', 'uri') */
-  format?: string
+  format?: Maybe<string> | undefined
   /** Default value for the string */
   default?: Nullable extends true ? string | null | undefined : string | undefined
   /** Regular expression pattern for validation */
-  pattern?: string
+  pattern?: Maybe<string> | undefined
   /** Array of allowed enum values */
   enums?: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
   /** Maximum length constraint */
-  maxLength?: number
+  maxLength?: Maybe<number> | undefined
   /** Minimum length constraint */
-  minLength?: number
+  minLength?: Maybe<number> | undefined
   /** Whether the string value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
@@ -75,7 +76,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * The format of the string.
    */
-  format: string | undefined
+  format: Maybe<string>
   /**
    * An array of allowed values for the string.
    */
@@ -83,11 +84,11 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * The maximum length of the string.
    */
-  maxLength: number | undefined
+  maxLength: Maybe<number>
   /**
    * The minimum length of the string.
    */
-  minLength: number | undefined
+  minLength: Maybe<number>
   /**
    * Indicates whether value can be null.
    */
@@ -99,7 +100,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * The pattern of the string.
    */
-  pattern: string | undefined
+  pattern: Maybe<string>
   /**
    * The default value of the string.
    */
@@ -127,14 +128,14 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     super(context)
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
-    this.format = fields.format
+    this.format = fromUndefined(fields.format)
     this.enums = fields.enums
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
-    this.maxLength = fields.maxLength
-    this.minLength = fields.minLength
-    this.pattern = fields.pattern
+    this.maxLength = fromUndefined(fields.maxLength)
+    this.minLength = fromUndefined(fields.minLength)
+    this.pattern = fromUndefined(fields.pattern)
     this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -204,11 +205,11 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
       description: omitNothing(this.description),
       nullable: this.nullable,
       example: this.example,
-      format: this.format,
+      format: omitNothing(this.format),
       enum: this.enums,
-      maxLength: this.maxLength,
-      minLength: this.minLength,
-      pattern: this.pattern,
+      maxLength: omitNothing(this.maxLength),
+      minLength: omitNothing(this.minLength),
+      pattern: omitNothing(this.pattern),
       default: this.default,
       readOnly: this.readOnly,
       writeOnly: this.writeOnly

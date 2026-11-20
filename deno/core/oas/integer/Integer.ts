@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -23,7 +24,7 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   /** Whether the integer value can be null */
   nullable?: Nullable
   /** Integer format specification (int32 or int64) */
-  format?: 'int32' | 'int64'
+  format?: Maybe<'int32' | 'int64'> | undefined
   /** Default value for the integer */
   default?: Nullable extends true ? number | null | undefined : number | undefined
   /** Array of allowed enum values */
@@ -33,13 +34,13 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   /** Example value for the integer */
   example?: Nullable extends true ? number | null | undefined : number | undefined
   /** Number must be a multiple of this value */
-  multipleOf?: number
+  multipleOf?: Maybe<number> | undefined
   /** Maximum value (inclusive by default) */
-  maximum?: number
+  maximum?: Maybe<number> | undefined
   /** Whether maximum is exclusive */
   exclusiveMaximum?: boolean
   /** Minimum value (inclusive by default) */
-  minimum?: number
+  minimum?: Maybe<number> | undefined
   /** Whether minimum is exclusive */
   exclusiveMinimum?: boolean
   /** Whether the integer is read-only */
@@ -86,7 +87,7 @@ export class OasInteger<
   /**
    * The format of the integer.
    */
-  format: 'int32' | 'int64' | undefined
+  format: Maybe<'int32' | 'int64'>
   /**
    * An array of allowed values for the integer.
    */
@@ -100,23 +101,23 @@ export class OasInteger<
   /**
    * The multiple of the integer.
    */
-  multipleOf: number | undefined
+  multipleOf: Maybe<number>
   /**
    * The maximum value of the integer.
    */
-  maximum: number | undefined
+  maximum: Maybe<number>
   /**
    * Whether the maximum value is exclusive.
    */
-  exclusiveMaximum: boolean | undefined
+  exclusiveMaximum: boolean
   /**
    * The minimum value of the integer.
    */
-  minimum: number | undefined
+  minimum: Maybe<number>
   /**
    * Whether the minimum value is exclusive.
    */
-  exclusiveMinimum: boolean | undefined
+  exclusiveMinimum: boolean
   /**
    * The default value of the integer.
    */
@@ -145,15 +146,15 @@ export class OasInteger<
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
-    this.format = fields.format
+    this.format = fromUndefined(fields.format)
     this.enums = fields.enums
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
-    this.multipleOf = fields.multipleOf
-    this.maximum = fields.maximum
-    this.exclusiveMaximum = fields.exclusiveMaximum
-    this.minimum = fields.minimum
-    this.exclusiveMinimum = fields.exclusiveMinimum
+    this.multipleOf = fromUndefined(fields.multipleOf)
+    this.maximum = fromUndefined(fields.maximum)
+    this.exclusiveMaximum = fields.exclusiveMaximum ?? false
+    this.minimum = fromUndefined(fields.minimum)
+    this.exclusiveMinimum = fields.exclusiveMinimum ?? false
     this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -224,14 +225,14 @@ export class OasInteger<
       title: omitNothing(this.title),
       description: omitNothing(this.description),
       nullable: this.nullable,
-      format: this.format,
+      format: omitNothing(this.format),
       enum: this.enums,
       example: this.example,
-      multipleOf: this.multipleOf,
-      maximum: this.maximum,
-      exclusiveMaximum: this.exclusiveMaximum,
-      minimum: this.minimum,
-      exclusiveMinimum: this.exclusiveMinimum,
+      multipleOf: omitNothing(this.multipleOf),
+      maximum: omitNothing(this.maximum),
+      exclusiveMaximum: this.exclusiveMaximum || undefined,
+      minimum: omitNothing(this.minimum),
+      exclusiveMinimum: this.exclusiveMinimum || undefined,
       default: this.default,
       readOnly: this.readOnly,
       writeOnly: this.writeOnly

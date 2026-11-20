@@ -9,6 +9,7 @@ import type {
   TypeSystemVoid,
   TypeSystemString
 } from '@skmtc/core'
+import { nothing } from '@skmtc/core'
 
 // Mock helper to create a simple Definition-like object. FunctionParameter
 // only consumes the neutral `DefinitionBase` surface (`.value`), so the mock
@@ -28,7 +29,7 @@ const createMockDefinition = (
 // Helper to create a mock string type for testing
 const mockStringType = (): TypeSystemString => ({
   type: 'string',
-  format: undefined,
+  format: nothing,
   enums: undefined,
   modifiers: { required: true, nullable: false }
 })

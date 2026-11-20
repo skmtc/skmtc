@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -32,15 +33,15 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
   enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
   /** The format of the number (float or double precision) */
-  format?: 'float' | 'double'
+  format?: Maybe<'float' | 'double'> | undefined
   /** Value must be a multiple of this number */
-  multipleOf?: number
+  multipleOf?: Maybe<number> | undefined
   /** Maximum value allowed (inclusive by default) */
-  maximum?: number
+  maximum?: Maybe<number> | undefined
   /** Whether the maximum value is exclusive */
   exclusiveMaximum?: boolean
   /** Minimum value allowed (inclusive by default) */
-  minimum?: number
+  minimum?: Maybe<number> | undefined
   /** Whether the minimum value is exclusive */
   exclusiveMinimum?: boolean
   /** Whether the number is read-only */
@@ -99,27 +100,27 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * The format of the number.
    */
-  format: 'float' | 'double' | undefined
+  format: Maybe<'float' | 'double'>
   /**
    * The multiple of the number.
    */
-  multipleOf: number | undefined
+  multipleOf: Maybe<number>
   /**
    * The maximum value of the number.
    */
-  maximum: number | undefined
+  maximum: Maybe<number>
   /**
    * Whether the maximum value is exclusive.
    */
-  exclusiveMaximum: boolean | undefined
+  exclusiveMaximum: boolean
   /**
    * The minimum value of the number.
    */
-  minimum: number | undefined
+  minimum: Maybe<number>
   /**
    * Whether the minimum value is exclusive.
    */
-  exclusiveMinimum: boolean | undefined
+  exclusiveMinimum: boolean
   /**
    * Whether the number is read-only.
    */
@@ -148,12 +149,12 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.enums = fields.enums
-    this.format = fields.format
-    this.multipleOf = fields.multipleOf
-    this.maximum = fields.maximum
-    this.exclusiveMaximum = fields.exclusiveMaximum
-    this.minimum = fields.minimum
-    this.exclusiveMinimum = fields.exclusiveMinimum
+    this.format = fromUndefined(fields.format)
+    this.multipleOf = fromUndefined(fields.multipleOf)
+    this.maximum = fromUndefined(fields.maximum)
+    this.exclusiveMaximum = fields.exclusiveMaximum ?? false
+    this.minimum = fromUndefined(fields.minimum)
+    this.exclusiveMinimum = fields.exclusiveMinimum ?? false
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -225,12 +226,12 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
       nullable: this.nullable,
       example: this.example,
       enum: this.enums,
-      format: this.format,
-      multipleOf: this.multipleOf,
-      maximum: this.maximum,
-      exclusiveMaximum: this.exclusiveMaximum,
-      minimum: this.minimum,
-      exclusiveMinimum: this.exclusiveMinimum,
+      format: omitNothing(this.format),
+      multipleOf: omitNothing(this.multipleOf),
+      maximum: omitNothing(this.maximum),
+      exclusiveMaximum: this.exclusiveMaximum || undefined,
+      minimum: omitNothing(this.minimum),
+      exclusiveMinimum: this.exclusiveMinimum || undefined,
       readOnly: this.readOnly,
       writeOnly: this.writeOnly
     }

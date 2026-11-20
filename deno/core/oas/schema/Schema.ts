@@ -39,13 +39,14 @@ import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
  * function processSchema(schema: OasSchema): string {
  *   if (schema.type === 'object') {
  *     // TypeScript knows this is OasObject
- *     return `Object with ${Object.keys(schema.properties || {}).length} properties`;
+ *     return `Object with ${Object.keys(schema.properties).length} properties`;
  *   } else if (schema.type === 'array') {
  *     // TypeScript knows this is OasArray
  *     return `Array of ${schema.items.type} items`;
  *   } else if (schema.type === 'string') {
- *     // TypeScript knows this is OasString
- *     return `String${schema.format ? ` (${schema.format})` : ''}`;
+ *     // TypeScript knows this is OasString. `format` is `nothing` when the
+ *     // document gives none: test it with `Nothing.is`, as `nothing` is truthy.
+ *     return `String${Nothing.is(schema.format) ? '' : ` (${schema.format})`}`;
  *   }
  *   // Handle other types...
  *   return `${schema.type} type`;
@@ -54,27 +55,27 @@ import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
  *
  * @example Schema validation and constraints
  * ```typescript
+ * // A constraint the document leaves out is `nothing`. `0` is a constraint.
+ * const atLeast = (min: Maybe<number>, n: number) => Nothing.is(min) || n >= min;
+ * const atMost = (max: Maybe<number>, n: number) => Nothing.is(max) || n <= max;
+ *
  * function validateSchemaConstraints(schema: OasSchema, value: unknown): boolean {
  *   switch (schema.type) {
  *     case 'string':
  *       if (typeof value !== 'string') return false;
- *       if (schema.minLength && value.length < schema.minLength) return false;
- *       if (schema.maxLength && value.length > schema.maxLength) return false;
- *       if (schema.pattern && !new RegExp(schema.pattern).test(value)) return false;
+ *       if (!atLeast(schema.minLength, value.length)) return false;
+ *       if (!atMost(schema.maxLength, value.length)) return false;
+ *       if (!Nothing.is(schema.pattern) && !new RegExp(schema.pattern).test(value)) return false;
  *       return true;
  *
  *     case 'integer':
  *     case 'number':
  *       if (typeof value !== 'number') return false;
- *       if (schema.minimum && value < schema.minimum) return false;
- *       if (schema.maximum && value > schema.maximum) return false;
- *       return true;
+ *       return atLeast(schema.minimum, value) && atMost(schema.maximum, value);
  *
  *     case 'array':
  *       if (!Array.isArray(value)) return false;
- *       if (schema.minItems && value.length < schema.minItems) return false;
- *       if (schema.maxItems && value.length > schema.maxItems) return false;
- *       return true;
+ *       return atLeast(schema.minItems, value.length) && atMost(schema.maxItems, value.length);
  *
  *     default:
  *       return true;

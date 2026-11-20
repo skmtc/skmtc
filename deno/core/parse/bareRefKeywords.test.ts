@@ -63,7 +63,7 @@ const parseBare = (openapi: string) => {
 }
 
 Deno.test('3.0: keywords beside a bare $ref are ignored, as the 3.0 spec says, and reported', () => {
-  assertEquals(parseBare('3.0.3'), { description: nothing, maxLength: undefined, unexpected: 2 })
+  assertEquals(parseBare('3.0.3'), { description: nothing, maxLength: nothing, unexpected: 2 })
 })
 
 for (const openapi of ['3.1.0', '3.2.0']) {

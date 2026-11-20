@@ -1,3 +1,6 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
@@ -16,9 +19,9 @@ import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
  */
 export type IntersectionFields = {
   /** A short summary of the intersection */
-  title?: string
+  title?: Maybe<string> | undefined
   /** A description of the intersection */
-  description?: string
+  description?: Maybe<string> | undefined
   /** External documentation for the intersection */
   externalDocs?: OasExternalDocs | undefined
   /** Whether the value can be null */
@@ -66,9 +69,9 @@ export class OasIntersection extends OasBase {
    */
   type = 'intersection' as const
   /** A short summary of the intersection. */
-  title: string | undefined
+  title: Maybe<string>
   /** A description of the intersection. */
-  description: string | undefined
+  description: Maybe<string>
   /** External documentation for the intersection. */
   externalDocs: OasExternalDocs | undefined
   /** Indicates whether the value can be null. */
@@ -96,8 +99,8 @@ export class OasIntersection extends OasBase {
 
   constructor(fields: IntersectionFields, context?: ParseContextType) {
     super(context)
-    this.title = fields.title
-    this.description = fields.description
+    this.title = toProse(fields.title)
+    this.description = toProse(fields.description)
     this.externalDocs = fields.externalDocs
     this.nullable = fields.nullable
     this.readOnly = fields.readOnly
@@ -211,8 +214,8 @@ export class OasIntersection extends OasBase {
 
   toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
     return {
-      title: this.title,
-      description: this.description,
+      title: omitNothing(this.title),
+      description: omitNothing(this.description),
       nullable: this.nullable,
       readOnly: this.readOnly,
       writeOnly: this.writeOnly,

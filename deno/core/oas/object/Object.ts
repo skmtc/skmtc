@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -39,9 +40,9 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** Whether the object value can be null */
   nullable?: Nullable
   /** Maximum number of properties allowed */
-  maxProperties?: number
+  maxProperties?: Maybe<number> | undefined
   /** Minimum number of properties required */
-  minProperties?: number
+  minProperties?: Maybe<number> | undefined
   /** Array of valid enum values for the object */
   enums?: Nullable extends true
     ? (Record<string, unknown> | null)[] | undefined
@@ -213,9 +214,9 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     ? Record<string, unknown> | null | undefined
     : Record<string, unknown> | undefined
   /** Maximum number of properties allowed in the object */
-  maxProperties?: number
+  maxProperties: Maybe<number>
   /** Minimum number of properties required in the object */
-  minProperties?: number
+  minProperties: Maybe<number>
   /** Whether the object is read-only */
   readOnly?: boolean
   /** Whether the object is write-only */
@@ -263,8 +264,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fields.example
     this.default = fields.default
-    this.maxProperties = fields.maxProperties
-    this.minProperties = fields.minProperties
+    this.maxProperties = fromUndefined(fields.maxProperties)
+    this.minProperties = fromUndefined(fields.minProperties)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -528,8 +529,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
         )
       ),
       required: omitEmpty(this.required),
-      maxProperties: this.maxProperties,
-      minProperties: this.minProperties,
+      maxProperties: omitNothing(this.maxProperties),
+      minProperties: omitNothing(this.minProperties),
       enum: this.enums,
       additionalProperties: (() => {
         if (this.additionalProperties === null || this.additionalProperties === undefined) {
