@@ -42,9 +42,7 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** Minimum number of properties required */
   minProperties?: Maybe<number> | undefined
   /** Array of valid enum values for the object */
-  enums?: Nullable extends true
-    ? (Record<string, unknown> | null)[] | undefined
-    : Record<string, unknown>[] | undefined
+  enums?: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]> | undefined
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the object (null allowed if Nullable is true) */
@@ -216,9 +214,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /** Whether the object schema is deprecated */
   deprecated?: boolean
   /** Array of valid enum values for the object */
-  enums?: Nullable extends true
-    ? (Record<string, unknown> | null)[] | undefined
-    : Record<string, unknown>[] | undefined
+  enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
   /**
    * Creates a new OasObject instance.
    *
@@ -261,7 +257,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
   }
 
   /**
@@ -446,7 +442,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
-      enums: toSiblingEnums(ref?.enums, isObjectValue, nullable) ?? this.enums,
+      enums: firstDefined(toSiblingEnums(ref?.enums, isObjectValue, nullable), this.enums),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -523,7 +519,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       required: omitEmpty(this.required),
       maxProperties: omitNothing(this.maxProperties),
       minProperties: omitNothing(this.minProperties),
-      enum: this.enums,
+      enum: omitNothing(this.enums),
       additionalProperties: (() => {
         if (this.additionalProperties === null || this.additionalProperties === undefined) {
           return false

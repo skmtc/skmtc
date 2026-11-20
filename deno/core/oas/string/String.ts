@@ -29,7 +29,7 @@ export type StringFields<Nullable extends boolean | undefined> = {
   /** Regular expression pattern for validation */
   pattern?: Maybe<string> | undefined
   /** Array of allowed enum values */
-  enums?: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
+  enums?: Maybe<Nullable extends true ? (string | null)[] : string[]> | undefined
   /** Maximum length constraint */
   maxLength?: Maybe<number> | undefined
   /** Minimum length constraint */
@@ -80,7 +80,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * An array of allowed values for the string.
    */
-  enums: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
   /**
    * The maximum length of the string.
    */
@@ -129,7 +129,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
     this.format = fromUndefined(fields.format)
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fromUndefined(fields.example)
@@ -169,7 +169,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
       ...toSiblingAnnotations(this, ref),
       example: firstDefined(toSiblingValue(ref?.example, isStringValue, nullable), this.example),
       format: ref?.format ?? this.format,
-      enums: toSiblingEnums(ref?.enums, isStringValue, nullable) ?? this.enums,
+      enums: firstDefined(toSiblingEnums(ref?.enums, isStringValue, nullable), this.enums),
       nullable,
       maxLength: ref?.maxLength ?? this.maxLength,
       minLength: ref?.minLength ?? this.minLength,
@@ -206,7 +206,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
       nullable: this.nullable,
       example: omitNothing(this.example),
       format: omitNothing(this.format),
-      enum: this.enums,
+      enum: omitNothing(this.enums),
       maxLength: omitNothing(this.maxLength),
       minLength: omitNothing(this.minLength),
       pattern: omitNothing(this.pattern),

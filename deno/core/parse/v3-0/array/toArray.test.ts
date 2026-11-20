@@ -1,3 +1,4 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -278,7 +279,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // parseEnum returns undefined if ANY invalid value is found (fail-fast)
-      assertEquals(oasArray.enums, undefined)
+      assertEquals(oasArray.enums, nothing)
     })
 
     await t.step('should handle undefined enum', () => {
@@ -289,7 +290,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums, undefined)
+      assertEquals(oasArray.enums, nothing)
     })
   })
 
@@ -595,7 +596,7 @@ Deno.test('toArray', async t => {
       assertEquals(oasArray.minItems, nothing)
       assertEquals(oasArray.maxItems, nothing)
       assertEquals(oasArray.example, nothing)
-      assertEquals(oasArray.enums, undefined)
+      assertEquals(oasArray.enums, nothing)
       assertEquals(oasArray.defaultValue, nothing)
       assertEquals(oasArray.readOnly, undefined)
       assertEquals(oasArray.writeOnly, undefined)
@@ -705,7 +706,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums?.length, 3)
+      assertEquals(omitNothing(oasArray.enums)?.length, 3)
       assertEquals(oasArray.description, 'One of the predefined array combinations')
     })
   })

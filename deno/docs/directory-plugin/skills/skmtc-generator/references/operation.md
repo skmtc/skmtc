@@ -80,7 +80,7 @@ a response shape) breaks the moment the schema evolves.
   done: the operation's own value, else the path item's (servers only), else
   the document's root value. Do not read `operation.security` or
   `operation.servers` for this. They hold what the operation writes, and
-  `undefined` there means "inherited". An empty array from
+  `nothing` there means "inherited". An empty array from
   `toEffectiveSecurity()` means no security applies.
 - **Grouping**: `operation.tags`, `[]` when the operation has none.
 

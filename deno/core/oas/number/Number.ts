@@ -31,7 +31,7 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   /** Example value for the number (null allowed if Nullable is true) */
   example?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
-  enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums?: Maybe<Nullable extends true ? (number | null)[] : number[]> | undefined
   /** The format of the number (float or double precision) */
   format?: Maybe<'float' | 'double'> | undefined
   /** Value must be a multiple of this number */
@@ -96,7 +96,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * An array of allowed values for the number.
    */
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /**
    * The format of the number.
    */
@@ -148,7 +148,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.default = fromUndefined(fields.default)
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fromUndefined(fields.example)
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
     this.format = fromUndefined(fields.format)
     this.multipleOf = fromUndefined(fields.multipleOf)
     this.maximum = fromUndefined(fields.maximum)
@@ -188,7 +188,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
       example: firstDefined(toSiblingValue(ref?.example, isNumberValue, nullable), this.example),
       nullable,
       default: firstDefined(toSiblingValue(ref?.default, isNumberValue, nullable), this.default),
-      enums: toSiblingEnums(ref?.enums, isNumberValue, nullable) ?? this.enums,
+      enums: firstDefined(toSiblingEnums(ref?.enums, isNumberValue, nullable), this.enums),
       format: toSiblingValue(ref?.format, isNumberFormat) ?? this.format,
       multipleOf: ref?.multipleOf ?? this.multipleOf,
       maximum: ref?.maximum ?? this.maximum,
@@ -225,7 +225,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
       description: omitNothing(this.description),
       nullable: this.nullable,
       example: omitNothing(this.example),
-      enum: this.enums,
+      enum: omitNothing(this.enums),
       format: omitNothing(this.format),
       multipleOf: omitNothing(this.multipleOf),
       maximum: omitNothing(this.maximum),

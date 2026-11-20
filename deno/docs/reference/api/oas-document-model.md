@@ -130,8 +130,8 @@ class OasOperation {
   parameters: (OasParameter | OasRef<'parameter'>)[]    // [] when left out
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   responses: Record<string, OasResponse | OasRef<'response'>>
-  security: OasSecurityRequirement[] | undefined        // as written; undefined: the root's applies
-  servers: OasServer[] | undefined                      // as written; undefined: the path item's or root's apply
+  security: Maybe<OasSecurityRequirement[]>             // as written; nothing: the root's applies
+  servers: Maybe<OasServer[]>                           // as written; nothing: the path item's or root's apply
   deprecated: boolean | undefined
   extensionFields: Record<string, unknown>              // {} when left out
 
@@ -188,7 +188,7 @@ May be inline or refs. The path item's parameters are not in this field. Use
 #### `toEffectiveSecurity()` and `toEffectiveServers()`
 
 An operation can leave out `security` and `servers`. Then it inherits them, so
-the `security` and `servers` fields hold `undefined`. Do not read these fields
+the `security` and `servers` fields hold `nothing`. Do not read these fields
 to find out what applies. Call the two methods. Each one gives an array:
 
 | Method | Gives |

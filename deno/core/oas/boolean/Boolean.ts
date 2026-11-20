@@ -28,7 +28,7 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
   /** Example value for the boolean (null allowed if Nullable is true) */
   example?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
-  enums?: Nullable extends true ? (boolean | null)[] | undefined : boolean[] | undefined
+  enums?: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]> | undefined
   /** Default value for the boolean (null allowed if Nullable is true) */
   default?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
   /** Whether the boolean is read-only */
@@ -80,7 +80,7 @@ export class OasBoolean<
   /**
    * Possible values the boolean can have
    */
-  enums: Nullable extends true ? (boolean | null)[] | undefined : boolean[] | undefined
+  enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
   /**
    * The default value of the boolean.
    */
@@ -114,7 +114,7 @@ export class OasBoolean<
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fromUndefined(fields.example)
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
     this.default = fromUndefined(fields.default)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -153,7 +153,7 @@ export class OasBoolean<
       ...toSiblingAnnotations(this, ref),
       example: firstDefined(toSiblingValue(ref?.example, isBooleanValue, nullable), this.example),
       nullable,
-      enums: toSiblingEnums(ref?.enums, isBooleanValue, nullable) ?? this.enums,
+      enums: firstDefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable), this.enums),
       default: firstDefined(toSiblingValue(ref?.default, isBooleanValue, nullable), this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
@@ -201,7 +201,7 @@ export class OasBoolean<
       description: omitNothing(this.description),
       nullable: this.nullable,
       example: omitNothing(this.example),
-      enum: this.enums,
+      enum: omitNothing(this.enums),
       default: omitNothing(this.default),
       readOnly: this.readOnly,
       writeOnly: this.writeOnly,

@@ -1,3 +1,4 @@
+import { Nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assert } from '@std/assert'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toOperationsV3, toOperationV3 } from './toOperationsV3.ts'
@@ -523,7 +524,7 @@ Deno.test('toOperationsV3 - operation with all optional fields', () => {
   assertEquals(result.deprecated, true)
   assert(result.parameters !== undefined && result.parameters.length > 0)
   assert(result.requestBody !== undefined)
-  assert(result.security !== undefined && result.security.length > 0)
+  assert(!Nothing.is(result.security) && result.security.length > 0)
 })
 
 Deno.test('toOperationsV3 - real-world example with nested paths', () => {

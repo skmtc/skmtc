@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assert, assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import * as log from 'jsr:@std/log@^0.224.0'
@@ -67,7 +68,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
   Deno.test(`${openapi} an operation with no security or servers of its own gets the root's`, () => {
     const operation = toOperation(document, '/inherits')
 
-    assertEquals(operation.security, undefined)
+    assertEquals(operation.security, nothing)
     assertEquals(toSchemeNames(operation), [['rootKey']])
     assertEquals(toUrls(operation), ['https://root.example'])
   })

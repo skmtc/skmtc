@@ -144,7 +144,7 @@ type ToParsedStringArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? string | null : string) | undefined
-  enums: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
+  enums: (Nullable extends true ? (string | null)[] : string[]) | undefined
   defaultValue: (Nullable extends true ? string | null : string) | undefined
   stackTrail: StackTrail
 }

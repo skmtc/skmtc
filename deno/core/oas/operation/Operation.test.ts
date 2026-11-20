@@ -1,3 +1,4 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { OasOperation } from './Operation.ts'
@@ -76,11 +77,11 @@ Deno.test('OasOperation', async t => {
       assertEquals(operation.parameters?.length, 1)
       assertExists(operation.requestBody)
       assertEquals(Object.keys(operation.responses).length, 1)
-      assertEquals(operation.security, undefined)
+      assertEquals(operation.security, nothing)
       assertEquals(operation.deprecated, false)
       assertExists(operation.externalDocs)
       assertEquals(operation.extensionFields, { 'x-custom': 'value' })
-      assertEquals(operation.servers?.length, 1)
+      assertEquals(omitNothing(operation.servers)?.length, 1)
     })
 
     await t.step(
@@ -103,11 +104,11 @@ Deno.test('OasOperation', async t => {
         assertEquals(operation.description, nothing)
         assertEquals(operation.parameters, [])
         assertEquals(operation.requestBody, undefined)
-        assertEquals(operation.security, undefined)
+        assertEquals(operation.security, nothing)
         assertEquals(operation.deprecated, undefined)
         assertEquals(operation.externalDocs, undefined)
         assertEquals(operation.extensionFields, {})
-        assertEquals(operation.servers, undefined)
+        assertEquals(operation.servers, nothing)
       }
     )
 
@@ -216,7 +217,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      assertEquals(operation.security, undefined)
+      assertEquals(operation.security, nothing)
     })
 
     await t.step('should handle extension fields (x-* properties)', () => {
@@ -1149,9 +1150,9 @@ Deno.test('OasOperation', async t => {
         responses: {}
       })
 
-      assertEquals(operation.servers?.length, 2)
-      assertEquals(operation.servers?.[0].url, 'https://api.example.com')
-      assertEquals(operation.servers?.[1].url, 'https://api-staging.example.com')
+      assertEquals(omitNothing(operation.servers)?.length, 2)
+      assertEquals(omitNothing(operation.servers)?.[0].url, 'https://api.example.com')
+      assertEquals(omitNothing(operation.servers)?.[1].url, 'https://api-staging.example.com')
     })
   })
 
@@ -1182,7 +1183,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      assertEquals(operation.security, undefined)
+      assertEquals(operation.security, nothing)
     })
 
     await t.step('should work with realistic REST API scenarios', () => {

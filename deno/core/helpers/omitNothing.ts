@@ -7,6 +7,6 @@ import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
  * this leaves out a field that is `nothing`. `JSON.stringify` would otherwise
  * write `nothing` as `{}`.
  */
-export const omitNothing = <T>(value: Maybe<T>): T | undefined => {
+export const omitNothing = <T>(value: Maybe<T> | undefined): T | undefined => {
   return Nothing.is(value) ? undefined : value
 }

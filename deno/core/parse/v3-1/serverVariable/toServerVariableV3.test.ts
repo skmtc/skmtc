@@ -23,7 +23,7 @@ Deno.test('toServerVariableV3 - basic server variable with only default', () => 
 
   assertEquals(oasServerVariable.default, 'v1')
   assertEquals(oasServerVariable.description, nothing)
-  assertEquals(oasServerVariable.enums, undefined)
+  assertEquals(oasServerVariable.enums, nothing)
   assertEquals(oasServerVariable.oasType, 'serverVariable')
 })
 

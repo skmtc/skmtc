@@ -93,10 +93,11 @@ import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
  *       case 'array':
  *         return `Array<${this.generateType(schema.items)}>`;
  *       case 'string':
- *         if (schema.enums) {
- *           return schema.enums.map(e => `'${e}'`).join(' | ');
+ *         // `enums` is `nothing` when the schema allows any string.
+ *         if (Nothing.is(schema.enums)) {
+ *           return 'string';
  *         }
- *         return 'string';
+ *         return schema.enums.map(e => `'${e}'`).join(' | ');
  *       case 'integer':
  *       case 'number':
  *         return 'number';

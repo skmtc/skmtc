@@ -328,7 +328,7 @@ export type TypeSystemObjectProperties = {
  * const emailString: TypeSystemString = {
  *   type: 'string',
  *   format: 'email',
- *   enums: undefined,
+ *   enums: nothing,
  *   modifiers: { optional: false, nullable: false }
  * };
  *
@@ -340,15 +340,18 @@ export type TypeSystemObjectProperties = {
  * };
  * ```
  */
-export type TypeSystemString = {
+export type TypeSystemString<Nullable extends boolean | undefined = boolean | undefined> = {
   /** Discriminator for the string type */
   type: 'string'
   /** String format specification (email, uuid, date-time, etc.); `nothing` when the schema gives none */
   format: Maybe<string>
-  /** Array of allowed enum values */
-  enums: string[] | (string | null)[] | undefined
-  /** Type modifiers (optional, nullable, etc.) */
-  modifiers: Modifiers
+  /**
+   * The allowed values; `nothing` when the schema allows any string. A `null`
+   * member is allowed only when `Nullable` is true, as on `OasString`.
+   */
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
+  /** Type modifiers (optional, nullable, etc.). `nullable` is the same flag as `Nullable`. */
+  modifiers: Modifiers & { nullable?: Nullable }
   /** Optional generator-specific key for tracking */
   generatorKey?: GeneratorKey
 }

@@ -75,7 +75,7 @@ type ToParsedNumberArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? number | null : number) | undefined
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: (Nullable extends true ? (number | null)[] : number[]) | undefined
   defaultValue: (Nullable extends true ? number | null : number) | undefined
 }
 

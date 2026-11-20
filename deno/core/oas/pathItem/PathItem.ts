@@ -1,4 +1,4 @@
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -111,14 +111,14 @@ export class OasPathItem {
   description: Maybe<string>
   parameters: (OasParameter | OasRef<'parameter'>)[]
   /** Servers that replace the document's servers for all operations on this path */
-  servers: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
   extensionFields: Record<string, unknown>
 
   constructor(fields: PathItemFields = {}) {
     this.summary = toProse(fields.summary)
     this.description = toProse(fields.description)
     this.parameters = fields.parameters ?? []
-    this.servers = fields.servers
+    this.servers = fromUndefined(fields.servers)
     this.extensionFields = fields.extensionFields ?? {}
   }
 }

@@ -1,3 +1,4 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
 import { OasObject, type OasObjectFields, type AddPropertyArgs } from './Object.ts'
@@ -50,7 +51,7 @@ Deno.test('OasObject', async t => {
       assertEquals(obj.writeOnly, false)
       assertEquals(obj.deprecated, true)
       assertEquals(obj.extensionFields, { 'x-custom': 'value' })
-      assertEquals(obj.enums?.length, 2)
+      assertEquals(omitNothing(obj.enums)?.length, 2)
     })
 
     await t.step('should initialize with minimal/empty fields', () => {

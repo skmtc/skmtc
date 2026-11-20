@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toPathItemV3 } from './toPathItemV3.ts'
@@ -44,7 +46,7 @@ const parse = (document: Record<string, unknown>) => {
 }
 
 const toServerSummaries = (pathItem: OasPathItem | undefined) =>
-  pathItem?.servers?.map(({ url, description }) => ({ url, description }))
+  omitNothing(pathItem?.servers)?.map(({ url, description }) => ({ url, description }))
 
 Deno.test('toPathItemV3 - an operation path item exposes its servers', () => {
   const { issues, document } = parse({ paths: { '/pets': { servers, get: ok } } })
@@ -65,7 +67,7 @@ Deno.test('toPathItemV3 - a path item without servers leaves the field undefined
 
   assertEquals(issues, [])
   assert(document.operations[0].pathItem instanceof OasPathItem)
-  assertEquals(document.operations[0].pathItem.servers, undefined)
+  assertEquals(document.operations[0].pathItem.servers, nothing)
 })
 
 Deno.test('toPathItemV3 - servers that is not an array logs an issue instead of throwing', () => {

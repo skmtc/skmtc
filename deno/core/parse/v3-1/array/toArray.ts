@@ -139,7 +139,7 @@ type ToParsedArrayArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
-  enums: Nullable extends true ? (unknown[] | null)[] | undefined : unknown[] | undefined
+  enums: (Nullable extends true ? (unknown[] | null)[] : unknown[]) | undefined
   defaultValue: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
 }
 

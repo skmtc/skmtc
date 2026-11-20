@@ -30,7 +30,7 @@ const createMockDefinition = (
 const mockStringType = (): TypeSystemString => ({
   type: 'string',
   format: nothing,
-  enums: undefined,
+  enums: nothing,
   modifiers: { required: true, nullable: false }
 })
 

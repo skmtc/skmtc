@@ -1,4 +1,4 @@
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
@@ -104,7 +104,7 @@ export class OasWebhook extends OasBase {
   /** Acknowledgement responses mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this webhook */
-  security: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this webhook is deprecated */
   deprecated: boolean | undefined
   /** External documentation for this webhook */
@@ -112,7 +112,7 @@ export class OasWebhook extends OasBase {
   /** OpenAPI specification extensions */
   extensionFields: Record<string, unknown>
   /** Servers for this webhook */
-  servers: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
 
   constructor(fields: WebhookFields, context?: ParseContextType) {
     super(context)
@@ -126,11 +126,11 @@ export class OasWebhook extends OasBase {
     this.parameters = fields.parameters ?? []
     this.requestBody = fields.requestBody
     this.responses = fields.responses
-    this.security = fields.security
+    this.security = fromUndefined(fields.security)
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
     this.extensionFields = fields.extensionFields ?? {}
-    this.servers = fields.servers
+    this.servers = fromUndefined(fields.servers)
   }
 
   /**
@@ -211,7 +211,7 @@ export class OasWebhook extends OasBase {
       parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       responses: this.responses,
-      security: this.security,
+      security: omitNothing(this.security),
       deprecated: this.deprecated,
       ...this.extensionFields
     }

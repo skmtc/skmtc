@@ -222,7 +222,7 @@ it ends.
 class OasString {
   oasType: 'schema'
   type: 'string'
-  enums?: (string | number | boolean | null)[]
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>   // nothing when left out: any string
   format: Maybe<string>        // 'date', 'date-time', 'email', 'uri', etc.; nothing when left out
   pattern: Maybe<string>       // nothing when left out
   minLength: Maybe<number>     // nothing when left out; 0 is a limit
@@ -248,7 +248,7 @@ class OasInteger {
   exclusiveMinimum: boolean           // false when left out
   exclusiveMaximum: boolean           // false when left out
   multipleOf: Maybe<number>           // nothing when left out
-  enums?: (number | null)[]
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>   // nothing when left out
   format: Maybe<'int32' | 'int64'>    // nothing when left out
 }
 
@@ -260,7 +260,7 @@ class OasNumber {
   exclusiveMinimum: boolean           // false when left out
   exclusiveMaximum: boolean           // false when left out
   multipleOf: Maybe<number>           // nothing when left out
-  enums?: (number | null)[]
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>   // nothing when left out
   format: Maybe<'float' | 'double'>   // nothing when left out
 }
 ```

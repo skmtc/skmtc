@@ -37,7 +37,7 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Minimum number of items required */
   minItems?: Maybe<number> | undefined
   /** Array of allowed enum values for the entire array */
-  enums?: Nullable extends true ? (unknown | null)[] | undefined : unknown[] | undefined
+  enums?: Maybe<Nullable extends true ? (unknown | null)[] : unknown[]> | undefined
   /** Default value for the array */
   defaultValue?: Maybe<Nullable extends true ? unknown[] | null : unknown[]> | undefined
   /** Whether the array is read-only */
@@ -109,7 +109,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * The enum values for the array.
    */
-  enums: Nullable extends true ? (unknown | null)[] | undefined : unknown[] | undefined
+  enums: Maybe<Nullable extends true ? (unknown | null)[] : unknown[]>
 
   /**
    * The default value for the array.
@@ -151,7 +151,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.example = fromUndefined(fields.example)
     this.maxItems = fromUndefined(fields.maxItems)
     this.minItems = fromUndefined(fields.minItems)
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
     this.defaultValue = fromUndefined(fields.defaultValue)
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -194,7 +194,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
       maxItems: ref?.maxItems ?? this.maxItems,
       minItems: ref?.minItems ?? this.minItems,
-      enums: toSiblingEnums(ref?.enums, isArrayValue, nullable) ?? this.enums,
+      enums: firstDefined(toSiblingEnums(ref?.enums, isArrayValue, nullable), this.enums),
       defaultValue: firstDefined(toSiblingValue(ref?.default, isArrayValue, nullable), this.defaultValue),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
@@ -239,7 +239,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
       type: 'array',
       items: this.items.toJsonSchema(options),
       title: omitNothing(this.title),
-      enum: this.enums,
+      enum: omitNothing(this.enums),
       description: omitNothing(this.description),
       nullable: this.nullable,
       example: omitNothing(this.example),

@@ -1,4 +1,4 @@
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, fromUndefined, Nothing, nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
@@ -120,11 +120,11 @@ export class OasOperation extends OasBase {
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /**
-   * The operation's own security requirements, as written. `undefined` means
+   * The operation's own security requirements, as written. `nothing` means
    * that the document's root `security` applies; `[]` means no security. Read
    * {@link OasOperation.toEffectiveSecurity} for the requirements that apply.
    */
-  security: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this operation is deprecated */
   deprecated: boolean | undefined
   /** External documentation for this operation */
@@ -132,11 +132,11 @@ export class OasOperation extends OasBase {
   /** OpenAPI specification extensions */
   extensionFields: Record<string, unknown>
   /**
-   * The operation's own servers, as written. `undefined` means that the path
+   * The operation's own servers, as written. `nothing` means that the path
    * item's servers apply, or else the document's. Read
    * {@link OasOperation.toEffectiveServers} for the servers that apply.
    */
-  servers: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
   #document: OasDocument | undefined
   /**
    * Creates a new OasOperation instance from operation field data.
@@ -156,11 +156,11 @@ export class OasOperation extends OasBase {
     this.parameters = fields.parameters ?? []
     this.requestBody = fields.requestBody
     this.responses = fields.responses
-    this.security = fields.security
+    this.security = fromUndefined(fields.security)
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
     this.extensionFields = fields.extensionFields ?? {}
-    this.servers = fields.servers
+    this.servers = fromUndefined(fields.servers)
   }
 
   /**
@@ -288,7 +288,7 @@ export class OasOperation extends OasBase {
    * @returns the requirements that apply; any one of them is enough
    */
   toEffectiveSecurity(): OasSecurityRequirement[] {
-    return this.security ?? this.#document?.security ?? []
+    return Nothing.is(this.security) ? (this.#document?.security ?? []) : this.security
   }
 
   /**
@@ -300,7 +300,11 @@ export class OasOperation extends OasBase {
    * @returns the servers that apply
    */
   toEffectiveServers(): OasServer[] {
-    return this.servers ?? this.pathItem?.servers ?? this.#document?.servers ?? []
+    const own = [this.servers, this.pathItem?.servers ?? nothing].find(
+      (servers): servers is OasServer[] => !Nothing.is(servers)
+    )
+
+    return own ?? this.#document?.servers ?? []
   }
 
   /**
@@ -364,7 +368,7 @@ export class OasOperation extends OasBase {
       responses: Object.fromEntries(
         Object.entries(this.responses).map(([key, value]) => [key, value.toJsonSchema(options)])
       ),
-      security: this.security?.map(security => security.toJsonSchema()),
+      security: omitNothing(this.security)?.map(security => security.toJsonSchema()),
       deprecated: this.deprecated,
       ...this.extensionFields
     }
@@ -384,7 +388,7 @@ export class OasOperation extends OasBase {
       parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       responses: this.responses,
-      security: this.security,
+      security: omitNothing(this.security),
       deprecated: this.deprecated,
       ...this.extensionFields
     }

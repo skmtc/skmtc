@@ -258,7 +258,7 @@ once:
 export class TsString extends TsSnippet {
   type = 'string' as const          // ← satisfies TypeSystemString
   format: Maybe<string>              // ← satisfies TypeSystemString
-  enums: string[] | undefined        // ← satisfies TypeSystemString
+  enums: Maybe<string[]>             // ← satisfies TypeSystemString
   modifiers: Modifiers               // ← satisfies TypeSystemString
 
   override toString(): string {       // ← satisfies Stringable

@@ -1,4 +1,4 @@
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
@@ -48,13 +48,13 @@ export class OasServerVariable {
   /** Default value for the server variable */
   default: string
   /** Array of allowed values for the server variable */
-  enums?: string[] | undefined
+  enums: Maybe<string[]>
   /** OpenAPI specification extensions */
   extensionFields: Record<string, unknown>
   constructor(fields: ServerVariableFields) {
     this.description = toProse(fields.description)
     this.default = fields.default
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
     this.extensionFields = fields.extensionFields ?? {}
   }
 
@@ -74,7 +74,7 @@ export class OasServerVariable {
     return {
       description: omitNothing(this.description),
       default: this.default,
-      enum: this.enums
+      enum: omitNothing(this.enums)
     }
   }
 }

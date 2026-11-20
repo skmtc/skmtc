@@ -1,5 +1,5 @@
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
@@ -356,7 +356,7 @@ const toLiteralValues = (schema: OasSchema | OasRef<'schema'> | CustomValue): st
     return schema.nullable ? undefined : toLiteralValues(schema.resolve())
   }
 
-  if (schema.type !== 'string' || schema.nullable || schema.enums === undefined) {
+  if (schema.type !== 'string' || schema.nullable || Nothing.is(schema.enums)) {
     return undefined
   }
 

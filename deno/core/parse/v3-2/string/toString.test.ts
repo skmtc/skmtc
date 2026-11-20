@@ -198,7 +198,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.enums, undefined)
+      assertEquals(oasString.enums, nothing)
       // Verify logIssue was called
       assertEquals(contextSpy.calls.length >= 1, true)
 
@@ -515,7 +515,7 @@ Deno.test('toParsedString', async t => {
       assertEquals(oasString.type, 'string')
       assertEquals(oasString.nullable, undefined)
       assertEquals(oasString.example, nothing)
-      assertEquals(oasString.enums, undefined)
+      assertEquals(oasString.enums, nothing)
       assertEquals(oasString.default, nothing)
     })
   })

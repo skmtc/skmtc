@@ -28,7 +28,7 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   /** Default value for the integer */
   default?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Array of allowed enum values */
-  enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums?: Maybe<Nullable extends true ? (number | null)[] : number[]> | undefined
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
   /** Example value for the integer */
@@ -91,7 +91,7 @@ export class OasInteger<
   /**
    * An array of allowed values for the integer.
    */
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** Specification Extension fields */
   extensionFields: Record<string, unknown>
   /**
@@ -147,7 +147,7 @@ export class OasInteger<
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.format = fromUndefined(fields.format)
-    this.enums = fields.enums
+    this.enums = fromUndefined(fields.enums)
     this.extensionFields = fields.extensionFields ?? {}
     this.example = fromUndefined(fields.example)
     this.multipleOf = fromUndefined(fields.multipleOf)
@@ -189,7 +189,7 @@ export class OasInteger<
       example: firstDefined(toSiblingValue(ref?.example, isIntegerValue, nullable), this.example),
       nullable,
       format: toSiblingValue(ref?.format, isIntegerFormat) ?? this.format,
-      enums: toSiblingEnums(ref?.enums, isIntegerValue, nullable) ?? this.enums,
+      enums: firstDefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable), this.enums),
       multipleOf: ref?.multipleOf ?? this.multipleOf,
       maximum: ref?.maximum ?? this.maximum,
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
@@ -226,7 +226,7 @@ export class OasInteger<
       description: omitNothing(this.description),
       nullable: this.nullable,
       format: omitNothing(this.format),
-      enum: this.enums,
+      enum: omitNothing(this.enums),
       example: omitNothing(this.example),
       multipleOf: omitNothing(this.multipleOf),
       maximum: omitNothing(this.maximum),

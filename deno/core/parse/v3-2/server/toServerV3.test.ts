@@ -1,3 +1,5 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -244,7 +246,7 @@ const parseDocument = (document: Record<string, unknown>) => {
   }
 }
 
-const toUrls = (servers: OasServer[] | undefined) => servers?.map(({ url }) => url)
+const toUrls = (servers: Maybe<OasServer[]> | undefined) => omitNothing(servers)?.map(({ url }) => url)
 
 const invalidServer = (location: string) => ({
   level: 'error',
