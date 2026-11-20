@@ -2,7 +2,7 @@ import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
 import { applyModifiers } from './applyModifiers.ts'
 import { getCustomScalar } from './scalars.ts'
-import type { Modifiers, GeneratorKey, GenerateContextType, OasString } from '@skmtc/core'
+import type { Modifiers, GeneratorKey, GenerateContextType, OasString, Maybe } from '@skmtc/core'
 
 type TsStringArgs = {
   context: GenerateContextType
@@ -13,7 +13,7 @@ type TsStringArgs = {
 
 export class TsString extends TsSnippet {
   type = 'string' as const
-  format: string | undefined
+  format: Maybe<string>
   enums: string[] | (string | null)[] | undefined
   modifiers: Modifiers
   constructor({ context, stringSchema, generatorKey, modifiers }: TsStringArgs) {

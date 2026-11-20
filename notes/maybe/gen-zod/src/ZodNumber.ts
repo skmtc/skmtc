@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core'
 import type { GenerateContextType, GeneratorKey, Modifiers, OasNumber } from '@skmtc/core'
-import { TsSnippet, List } from '@skmtc/lang-typescript'
+import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
 import { ZodConstraint } from "./ZodConstraints.ts";
 
@@ -15,7 +16,7 @@ export class ZodNumber extends TsSnippet {
   type = "number" as const;
   modifiers: Modifiers;
   enums?: number[] | (number | null)[];
-  constraints: List<ZodConstraint[]>;
+  constraints: List<ZodConstraint>;
   constructor(
     { context, modifiers, schema, destinationPath, generatorKey }:
       ZodNumberArgs,
@@ -24,44 +25,12 @@ export class ZodNumber extends TsSnippet {
 
     this.modifiers = modifiers;
     this.enums = schema.enums;
-    this.constraints = new List<ZodConstraint[]>([], {
-      skipEmpty: true,
-      separator: "",
-    });
-
-    if (schema.minimum !== undefined) {
-      if (schema.exclusiveMinimum) {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "gt", value: schema.minimum }),
-        );
-      } else {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "gte", value: schema.minimum }),
-        );
-      }
-    }
-
-    if (schema.maximum !== undefined) {
-      if (schema.exclusiveMaximum) {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "lt", value: schema.maximum }),
-        );
-      } else {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "lte", value: schema.maximum }),
-        );
-      }
-    }
-
-    if (schema.multipleOf !== undefined) {
-      this.constraints.values.push(
-        new ZodConstraint({
-          context,
-          name: "multipleOf",
-          value: schema.multipleOf,
-        }),
-      );
-    }
+    // `exclusiveMinimum` and `exclusiveMaximum` are `false` unless the schema sets them.
+    this.constraints = new List([
+      ZodConstraint.from({ context, name: schema.exclusiveMinimum ? "gt" : "gte", value: schema.minimum }),
+      ZodConstraint.from({ context, name: schema.exclusiveMaximum ? "lt" : "lte", value: schema.maximum }),
+      ZodConstraint.from({ context, name: "multipleOf", value: schema.multipleOf }),
+    ], "");
 
     this.register({ imports: { zod: ["z"] }, destinationPath });
   }

@@ -1,5 +1,6 @@
-import { TsSnippet, List } from '@skmtc/lang-typescript'
+import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
+import { List, type Maybe } from '@skmtc/core'
 import type { GenerateContextType, GeneratorKey, Modifiers, OasString } from '@skmtc/core'
 import { ZodConstraint } from "./ZodConstraints.ts";
 
@@ -13,9 +14,9 @@ type ZodStringArgs = {
 
 export class ZodString extends TsSnippet {
   type = "string" as const;
-  format: string | undefined;
+  format: Maybe<string>;
   enums: string[] | (string | null)[] | undefined;
-  constraints: List<ZodConstraint[]>;
+  constraints: List<ZodConstraint>;
   modifiers: Modifiers;
   constructor(
     { context, stringSchema, generatorKey, destinationPath, modifiers }:
@@ -25,30 +26,10 @@ export class ZodString extends TsSnippet {
 
     this.enums = stringSchema.enums;
     this.format = stringSchema.format;
-    this.constraints = new List<ZodConstraint[]>([], {
-      skipEmpty: true,
-      separator: "",
-    });
-
-    if (stringSchema.minLength) {
-      this.constraints.values.push(
-        new ZodConstraint({
-          context,
-          name: "min",
-          value: stringSchema.minLength,
-        }),
-      );
-    }
-
-    if (stringSchema.maxLength) {
-      this.constraints.values.push(
-        new ZodConstraint({
-          context,
-          name: "max",
-          value: stringSchema.maxLength,
-        }),
-      );
-    }
+    this.constraints = new List([
+      ZodConstraint.from({ context, name: "min", value: stringSchema.minLength }),
+      ZodConstraint.from({ context, name: "max", value: stringSchema.maxLength }),
+    ], "");
 
     this.modifiers = modifiers;
 

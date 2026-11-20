@@ -1,6 +1,6 @@
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from './applyModifiers.ts'
-import type { OasInteger, GeneratorKey, Modifiers, GenerateContextType } from '@skmtc/core'
+import type { OasInteger, GeneratorKey, Modifiers, GenerateContextType, Maybe } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 
 type TsIntegerArgs = {
@@ -13,7 +13,7 @@ type TsIntegerArgs = {
 export class TsInteger extends TsSnippet {
   type = 'integer' as const
   modifiers: Modifiers
-  format?: 'int32' | 'int64'
+  format: Maybe<'int32' | 'int64'>
   enums?: number[] | (number | null)[]
 
   constructor({ context, integerSchema, generatorKey, modifiers }: TsIntegerArgs) {

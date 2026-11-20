@@ -430,8 +430,22 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
      `firstText`) and still renders `''` for none. Decision points 381 → 375,
      total 871 → 868; the Cloudflare output is unchanged. The stock gen-zod and
      gen-typescript read no prose.
-   - Next: constraints (`format`, `pattern`, `minimum` …), then `default`,
-     `example` and `const` as `JsonValue | Nothing`, then `enum`, operation
-     `security` and `servers` as `T[] | Nothing`.
+   - 4b, constraints, done: `format`, `pattern`, `minLength`, `maxLength`,
+     `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`,
+     `minProperties` and `maxProperties` are `Maybe<T>` (`fromUndefined` in
+     `dsl/Nothing.ts`). `exclusiveMinimum`, `exclusiveMaximum` and
+     `uniqueItems` are `boolean`, `false` when left out (the specification's
+     default). `TypeSystemString.format` is `Maybe<string>`.
+   - gen-zod (the copy in `notes/maybe`): `ZodConstraint.from` holds the one
+     absence check, and each schema class builds its limits as a core `List`.
+     Decision points 77 → 69, total 124 → 117. It also writes `.min(0)` for
+     `minLength: 0`, which its truthiness test used to skip. gen-typescript:
+     `format` is `Maybe`, 48 decisions, unchanged. gen-cli reads none of these
+     fields. The Cloudflare output is unchanged.
+   - The skmtc-model skeleton pins published core (`^0.40.0`) and is outside
+     the workspace, so CI tests it as authors use it. Its `format` field moves
+     to `Maybe<string>` after core 0.45 is published.
+   - Next: `default`, `example` and `const` as `JsonValue | Nothing`, then
+     `enum`, operation `security` and `servers` as `T[] | Nothing`.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
