@@ -1,3 +1,4 @@
+import { toText } from './text.ts'
 import { type GenerateContextType, toGeneratorEnrichment } from '@skmtc/core'
 import invariant from 'tiny-invariant'
 import denoJson from '../deno.json' with { type: 'json' }
@@ -25,7 +26,8 @@ class ProgramDocument {
   name: string
   /** `info.version`. */
   version: string
-  description: string | undefined
+  /** `info.description`, `''` when there is none. */
+  description: string
   /** The names under `components.securitySchemes`. */
   schemes: string[]
   /** The document root's extensions, for `x-forge-commands` and `x-forge-group-info`. */
@@ -36,7 +38,7 @@ class ProgramDocument {
 
     this.name = document.info.title
     this.version = document.info.version
-    this.description = document.info.description
+    this.description = toText(document.info.description)
     this.schemes = Object.keys(document.components.securitySchemes)
     this.extensionFields = document.extensionFields
   }
@@ -53,7 +55,8 @@ export class ProgramSettings {
   /** `<PREFIX>` of every environment variable (spec R27): `envPrefix`, else `info.title` in upper snake case. */
   envPrefix: string
   version: string
-  description: string | undefined
+  /** The `description` setting, else the document's `info.description`. `''` when there is none. */
+  description: string
   /** By wire name. */
   contextParameters: Record<string, ContextParameter>
   /** By the wire name of the path parameter that takes the scope's value (spec R8a). */

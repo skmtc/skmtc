@@ -1,3 +1,4 @@
+import { firstText, toText } from './text.ts'
 import type { OasParameter, OasSchema } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
@@ -166,7 +167,7 @@ class SchemaDocument {
   constructor({ schema }: SchemaDocumentArgs) {
     const forgeSchema = new ForgeSchemaExtensions({ extensionFields: schema.extensionFields })
 
-    this.description = schema.description ?? ''
+    this.description = toText(schema.description)
     this.deprecated = 'deprecated' in schema && schema.deprecated === true
     this.sensitive = forgeSchema.sensitive ?? false
     this.shownDefault = 'default' in schema ? schema.default : undefined
@@ -216,7 +217,7 @@ class ParameterDocument {
       .otherwise(() => 'query')
     this.rename = forgeParameter.name
     this.required = parameter.required ?? parameter.location === 'path'
-    this.description = parameter.description ?? schemaDocument.description
+    this.description = firstText(parameter.description, schemaDocument.description)
     this.deprecated = parameter.deprecated ?? false
     this.sensitive = schemaDocument.sensitive
     this.explode = parameter.explode ?? true

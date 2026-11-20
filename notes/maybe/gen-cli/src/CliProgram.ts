@@ -55,7 +55,7 @@ export class CliProgram extends CliParent {
 
     this.newCommand = new CliNewCommand({ context, cliName: settings.bin })
     this.version = new CliVersion({ context, text: settings.version })
-    this.description = new CliDescription({ context, text: settings.description?.trim() ?? '' })
+    this.description = new CliDescription({ context, text: settings.description.trim() })
     this.schemaHelp = new CliHelpAfter({
       context,
       text: 'To see the request a command sends, without sending it, run the command with --schema.',

@@ -1,3 +1,4 @@
+import { toText } from './text.ts'
 import {
   type CustomValue,
   isEmpty,
@@ -690,7 +691,7 @@ export class CliRequestBody {
     this.defaultMediaType = media.defaultMediaType
     this.supported = !this.present || this.mediaTypes.length > 0
     this.required = requestBody?.required ?? false
-    this.description = (requestBody?.description ?? '').trim()
+    this.description = toText(requestBody?.description).trim()
     this.schema = content.schema
     this.fields = content.fields
     this.parts = content.parts

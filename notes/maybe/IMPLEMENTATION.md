@@ -419,5 +419,19 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
    output: the core `List` holds the one branch, and step 4 gives `Nothing`
    for an empty description. A rule stays a decision.
 4. Scalars to `Nothing` in the parser: 2 to 4 days, a breaking change.
+   - 4a, prose, done: `title`, `description` and `summary` are
+     `Maybe<string>` on every OAS class (`helpers/toProse.ts`), `nothing` for
+     left out, `''` or whitespace. `OasRef` keeps them as written, for the
+     sibling merge. `toJsonSchema()` leaves `nothing` out
+     (`helpers/omitNothing.ts`); it now also writes examples and server
+     variables as JSON, not as class instances. `Modifiers.description` and
+     lang-typescript's `withDescription` take `Maybe<string>`.
+   - gen-cli reads core's prose through `src/text.ts` (`toText`,
+     `firstText`) and still renders `''` for none. Decision points 381 → 375,
+     total 871 → 868; the Cloudflare output is unchanged. The stock gen-zod and
+     gen-typescript read no prose.
+   - Next: constraints (`format`, `pattern`, `minimum` …), then `default`,
+     `example` and `const` as `JsonValue | Nothing`, then `enum`, operation
+     `security` and `servers` as `T[] | Nothing`.
 5. Dangling refs as values, accessors that always return a value, and
    enrichment defaults: not estimated.
