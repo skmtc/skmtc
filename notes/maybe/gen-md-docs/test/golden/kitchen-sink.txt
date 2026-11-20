@@ -1,0 +1,492 @@
+==== api/docs/health-GET.md ====
+
+---
+type: operation
+title: "Health check"
+operationId: "healthCheck"
+method: GET
+path: "/health"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+---
+
+# Health check
+
+`GET` `/health`
+
+## Responses
+
+### `200` — Healthy
+
+`object`
+- **status** `string` (`ok`, `degraded`)
+
+```json
+{
+  "status": "ok"
+}
+```
+
+==== api/docs/index.json ====
+
+{
+  "title": "Kitchen Sink API",
+  "servers": [
+    "https://api.example.com/v1",
+    "https://staging.example.com/v1"
+  ],
+  "operations": [
+    {
+      "operationId": "getRoot",
+      "method": "GET",
+      "path": "/",
+      "tags": [
+        "meta"
+      ],
+      "summary": "API root",
+      "file": "meta/root-GET.md"
+    },
+    {
+      "operationId": "healthCheck",
+      "method": "GET",
+      "path": "/health",
+      "tags": [],
+      "summary": "Health check",
+      "file": "health-GET.md"
+    },
+    {
+      "operationId": "listPets",
+      "method": "GET",
+      "path": "/pets",
+      "tags": [
+        "pets"
+      ],
+      "summary": "List pets",
+      "file": "pets/pets-GET.md"
+    },
+    {
+      "operationId": "createPet",
+      "method": "POST",
+      "path": "/pets",
+      "tags": [
+        "pets"
+      ],
+      "summary": "Create a pet",
+      "file": "pets/pets-POST.md"
+    },
+    {
+      "operationId": "getPet",
+      "method": "GET",
+      "path": "/pets/{petId}",
+      "tags": [
+        "pets"
+      ],
+      "summary": "Get a pet",
+      "file": "pets/pets-petId-GET.md"
+    },
+    {
+      "operationId": "uploadPhoto",
+      "method": "PUT",
+      "path": "/pets/{petId}/photo",
+      "tags": [
+        "pets"
+      ],
+      "summary": "Upload a photo",
+      "file": "pets/pets-petId-photo-PUT.md"
+    },
+    {
+      "operationId": "getInventory",
+      "method": "GET",
+      "path": "/store/inventory",
+      "tags": [
+        "store"
+      ],
+      "summary": "Inventory levels",
+      "file": "store/store-inventory-GET.md"
+    }
+  ]
+}
+
+==== api/docs/index.md ====
+
+# Kitchen Sink API
+
+> Version 1.0.0.
+
+A deliberately exhaustive API used to exercise the docs generator.
+
+**See also:** [Full documentation](https://docs.example.com)
+
+## Servers
+
+- `https://api.example.com/v1` — Production
+- `https://staging.example.com/v1`
+
+## Authentication
+
+- `apiKey` — API key in header `X-API-Key` — A project API key.
+- `bearerAuth` — HTTP bearer (JWT)
+- `oauth2` — OAuth2 — authorization code (authorize `https://auth.example.com/authorize`, token `https://auth.example.com/token`); scopes: `pets:read` (Read pets), `pets:write` (Create and update pets)
+
+## Operations
+
+> Reference for 7 operations, grouped by tag.
+
+- [meta](meta/index.md) — 1 operation
+- [pets](pets/index.md) — 4 operations
+- [store](store/index.md) — 1 operation
+
+## Other
+
+- [Health check](health-GET.md) — `GET` `/health`
+
+==== api/docs/meta/index.md ====
+
+# meta
+
+- [API root](root-GET.md) — `GET` `/`
+
+==== api/docs/meta/root-GET.md ====
+
+---
+type: operation
+title: "API root"
+operationId: "getRoot"
+method: GET
+path: "/"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+tags:
+  - "meta"
+---
+
+# API root
+
+`GET` `/`
+
+## Responses
+
+### `200` — Service metadata
+
+`object`
+- **version** `string`
+
+==== api/docs/pets/index.md ====
+
+# pets
+
+Everything about pets.
+
+**See also:** [https://docs.example.com/pets](https://docs.example.com/pets)
+
+- [List pets](pets-GET.md) — `GET` `/pets`
+- [Create a pet](pets-POST.md) — `POST` `/pets`
+- [Get a pet](pets-petId-GET.md) — `GET` `/pets/{petId}`
+- [Upload a photo](pets-petId-photo-PUT.md) — `PUT` `/pets/{petId}/photo`
+
+==== api/docs/pets/pets-GET.md ====
+
+---
+type: operation
+title: "List pets"
+operationId: "listPets"
+method: GET
+path: "/pets"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+tags:
+  - "pets"
+---
+
+# List pets
+
+Returns all pets, optionally filtered.
+
+`GET` `/pets`
+
+## Query parameters
+
+**limit** `integer` (minimum: 1, maximum: 100, default: `20`) — Maximum results
+
+**tags** `string[]`
+
+_deprecated, not exploded_
+
+**filter** `object`
+- **color** `string`
+
+## Headers
+
+**X-Request-Id** `string` uuid
+
+## Responses
+
+### `200` — A list of pets
+
+[`Pet[]`](#type-Pet)
+
+**Headers**
+
+- **X-Total-Count** `integer` — Total number of pets
+- **X-RateLimit-Remaining** `integer`
+
+### `400` — Bad request
+
+[`Error`](#type-Error)
+
+## Referenced types
+
+### <a id="type-Category"></a>Category
+
+`object` _Pet category_
+- **id** `integer`
+- **name** `string`
+
+### <a id="type-Error"></a>Error
+
+`object`
+- **code** `integer` required
+- **message** `string` required
+
+### <a id="type-Pet"></a>Pet
+
+`object`
+- **id** `integer` int64 required read-only
+- **name** `string` required (min length: 1, max length: 50)
+- **status** `string` (`active`, `inactive`) (default: `active`)
+- **tags** `string[]`
+- **category** [`Category`](#type-Category) _Pet category_
+- **friends** [`Pet[]`](#type-Pet)
+
+**See also:** [Pet model reference](https://docs.example.com/pets/model)
+
+==== api/docs/pets/pets-POST.md ====
+
+---
+type: operation
+title: "Create a pet"
+operationId: "createPet"
+method: POST
+path: "/pets"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+tags:
+  - "pets"
+---
+
+# Create a pet
+
+`POST` `/pets`
+
+## Security
+
+- `oauth2` (OAuth2) — scopes: `pets:write`
+
+## Request body
+
+**Required.**
+
+The pet to create.
+
+[`NewPet`](#type-NewPet)
+
+## Responses
+
+### `201` — Created
+
+[`Pet`](#type-Pet)
+
+**Links**
+
+- **GetPetById** → `getPet` — The created pet can be fetched by its `id`.
+
+### `422` — Validation failed
+
+[`ValidationError`](#type-ValidationError)
+
+### `default` — Unexpected error
+
+[`Error`](#type-Error)
+
+## Referenced types
+
+### <a id="type-Category"></a>Category
+
+`object` _Pet category_
+- **id** `integer`
+- **name** `string`
+
+### <a id="type-Error"></a>Error
+
+`object`
+- **code** `integer` required
+- **message** `string` required
+
+### <a id="type-NewPet"></a>NewPet
+
+`object`
+- **name** `string` required (min length: 1)
+- **status** `string` (`active`, `inactive`)
+- **category** [`Category`](#type-Category) _Pet category_
+- **photoUrls** `string[]` (min items: 1)
+- **metadata** `union`
+  - `string`
+  - `integer`
+
+### <a id="type-Pet"></a>Pet
+
+`object`
+- **id** `integer` int64 required read-only
+- **name** `string` required (min length: 1, max length: 50)
+- **status** `string` (`active`, `inactive`) (default: `active`)
+- **tags** `string[]`
+- **category** [`Category`](#type-Category) _Pet category_
+- **friends** [`Pet[]`](#type-Pet)
+
+**See also:** [Pet model reference](https://docs.example.com/pets/model)
+
+### <a id="type-ValidationError"></a>ValidationError
+
+`object`
+- **errors** `object[]`
+  - **field** `string`
+  - **message** `string`
+
+==== api/docs/pets/pets-petId-GET.md ====
+
+---
+type: operation
+title: "Get a pet"
+operationId: "getPet"
+method: GET
+path: "/pets/{petId}"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+tags:
+  - "pets"
+---
+
+# Get a pet
+
+`GET` `/pets/{petId}`
+
+**See also:** [Retrieval guide](https://docs.example.com/pets/get)
+
+## Path parameters
+
+**petId** `string` required — The pet identifier
+
+## Cookies
+
+**session** `string`
+
+## Responses
+
+### `200` — The pet
+
+[`Pet`](#type-Pet)
+
+### `404` — Not found
+
+[`Error`](#type-Error)
+
+## Referenced types
+
+### <a id="type-Category"></a>Category
+
+`object` _Pet category_
+- **id** `integer`
+- **name** `string`
+
+### <a id="type-Error"></a>Error
+
+`object`
+- **code** `integer` required
+- **message** `string` required
+
+### <a id="type-Pet"></a>Pet
+
+`object`
+- **id** `integer` int64 required read-only
+- **name** `string` required (min length: 1, max length: 50)
+- **status** `string` (`active`, `inactive`) (default: `active`)
+- **tags** `string[]`
+- **category** [`Category`](#type-Category) _Pet category_
+- **friends** [`Pet[]`](#type-Pet)
+
+**See also:** [Pet model reference](https://docs.example.com/pets/model)
+
+==== api/docs/pets/pets-petId-photo-PUT.md ====
+
+---
+type: operation
+title: "Upload a photo"
+operationId: "uploadPhoto"
+method: PUT
+path: "/pets/{petId}/photo"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+tags:
+  - "pets"
+---
+
+# Upload a photo
+
+`PUT` `/pets/{petId}/photo`
+
+## Path parameters
+
+**petId** `string` required
+
+## Request body
+
+**Required.**
+
+Content type: `application/octet-stream`
+
+`string` binary
+
+## Responses
+
+### `204` — No content
+
+==== api/docs/store/index.md ====
+
+# store
+
+Store and inventory operations.
+
+- [Inventory levels](store-inventory-GET.md) — `GET` `/store/inventory`
+
+==== api/docs/store/store-inventory-GET.md ====
+
+---
+type: operation
+title: "Inventory levels"
+operationId: "getInventory"
+method: GET
+path: "/store/inventory"
+servers:
+  - "https://api.example.com/v1"
+  - "https://staging.example.com/v1"
+tags:
+  - "store"
+deprecated: true
+---
+
+# Inventory levels
+
+`GET` `/store/inventory`
+
+## Responses
+
+### `200` — Inventory counts
+
+`object` (min properties: 1) _Inventory_
+- **«additional properties»** `integer`
