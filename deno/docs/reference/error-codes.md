@@ -518,14 +518,22 @@ deterministically (singular wins) and warns.
 
 ### `INVALID_ENUM` — warning
 
-**When:** An `enum` member doesn't conform to the schema's declared
-type (for example a numeric member on a `type: string` schema; a
-`null` member is tolerated when the schema is nullable). The whole
-enum list is dropped; the schema proceeds without the enum
-constraint.
+**When:** One of these:
 
-**Remediation:** Fix the offending enum member in the OpenAPI source
-so every member matches the schema's type.
+- An `enum` member does not agree with the schema's type. An example is a
+  number in the `enum` of a `type: string` schema. The parser removes the
+  full `enum` list. The schema then has no enum constraint.
+- An `enum` has a `null` member, but the schema is not nullable. A `null`
+  member does not make a schema nullable. The parser removes only the
+  `null` member, and the message is `Removed null from enum: the schema is
+  not nullable`.
+
+A nullable schema can hold a `null` member. It is nullable without one too.
+
+**Remediation:** Fix the incorrect enum member in the OpenAPI source,
+so that each member agrees with the schema's type. If the value can be
+null, make the schema nullable: `nullable: true` in 3.0, or `"null"` in the
+`type` array in 3.1 and 3.2.
 
 ### `INVALID_TAG_PARENT` — warning
 

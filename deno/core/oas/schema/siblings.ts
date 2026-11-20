@@ -470,12 +470,17 @@ export const toSiblingValue = <T>(
 export const firstDefined = <A, B>(over: A | undefined, base: B): A | B => (over === undefined ? base : over)
 
 /**
- * `enums` when every member passes `check`, or is `null` at a nullable site,
- * else `undefined`. The parser reports the members that do not.
+ * `enums` when every member passes `check`, else `undefined`. A `null` member
+ * stays at a nullable site. At a site that is not nullable it does not make
+ * the site nullable: it is removed and the other members stay, as `parseEnum`
+ * does for a schema's own `enum`.
  */
 export const toSiblingEnums = <T>(
   enums: unknown[] | undefined,
   check: (value: unknown) => value is T,
   nullable: boolean | undefined
-): (T | null)[] | undefined =>
-  enums?.every((item): item is T | null => check(item) || (nullable === true && item === null)) ? enums : undefined
+): (T | null)[] | undefined => {
+  const members = enums?.filter(item => nullable === true || item !== null)
+
+  return members?.every((item): item is T | null => item === null || check(item)) ? members : undefined
+}

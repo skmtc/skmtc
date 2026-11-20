@@ -6,7 +6,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import type { RefName } from '@/types/RefName.ts'
 
-const parse = (openapi: string, schemas: Record<string, unknown>) => {
+const parseWithIssues = (openapi: string, schemas: Record<string, unknown>) => {
   const document: OpenAPIV3.Document = JSON.parse(
     JSON.stringify({ openapi, info: { title: 't', version: '0' }, paths: {}, components: { schemas } })
   )
@@ -19,13 +19,17 @@ const parse = (openapi: string, schemas: Record<string, unknown>) => {
   assert(result.type === 'oas')
 
   // Each schema here resolves to a string; the type check narrows it.
-  return (refName: string) => {
+  const toSchema = (refName: string) => {
     const schema = result.value.components.schemas[refName as RefName].resolve()
     assert(schema.type === 'string', `${refName} is not a string`)
 
     return schema
   }
+
+  return { toSchema, issues: context.issues }
 }
+
+const parse = (openapi: string, schemas: Record<string, unknown>) => parseWithIssues(openapi, schemas).toSchema
 
 const site = (keywords: Record<string, unknown>) => ({ allOf: [{ $ref: '#/components/schemas/Target' }], ...keywords })
 
@@ -60,3 +64,39 @@ Deno.test('3.0.3 a schema with no default gives nothing, and default: null on a 
   assertEquals(toSchema('Bare').default, nothing)
   assertEquals(toSchema('Null').default, null)
 })
+
+// `nullable` says whether a schema can be null. The two ways each version
+// writes a nullable string, and a string that is not nullable.
+const nullableString: [string, Record<string, unknown>, Record<string, unknown>][] = [
+  ['3.0.3', { type: 'string', nullable: true }, { type: 'string' }],
+  ['3.1.0', { type: ['string', 'null'] }, { type: 'string' }]
+]
+
+for (const [openapi, nullable, notNullable] of nullableString) {
+  Deno.test(`${openapi} a nullable schema is nullable whether or not its enum lists null`, () => {
+    const toSchema = parse(openapi, {
+      Listed: { ...nullable, enum: ['a', null] },
+      Unlisted: { ...nullable, enum: ['a'] }
+    })
+
+    assertEquals([toSchema('Listed').nullable, toSchema('Listed').enums], [true, ['a', null]])
+    assertEquals([toSchema('Unlisted').nullable, toSchema('Unlisted').enums], [true, ['a']])
+  })
+
+  Deno.test(`${openapi} a null member does not make a schema nullable: it is removed with a warning`, () => {
+    const { toSchema, issues } = parseWithIssues(openapi, { Letter: { ...notNullable, enum: ['a', null] } })
+
+    // Only the null member goes. Dropping the whole enum would let any string through.
+    assertEquals([toSchema('Letter').nullable, toSchema('Letter').enums], [undefined, ['a']])
+    assertEquals(
+      issues.filter(({ type }) => type === 'INVALID_ENUM').map(({ level, message }) => ({ level, message })),
+      [{ level: 'warning', message: 'Removed null from enum: the schema is not nullable' }]
+    )
+  })
+
+  Deno.test(`${openapi} a null member next to a reference to a schema that is not nullable is removed`, () => {
+    const toSchema = parse(openapi, { Target: { ...notNullable, enum: ['z'] }, Site: site({ enum: ['a', null] }) })
+
+    assertEquals(toSchema('Site').enums, ['a'])
+  })
+}

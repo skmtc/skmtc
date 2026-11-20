@@ -143,7 +143,9 @@ Deno.test('parseEnum', async t => {
       assertEquals(result, arrayWithNull)
     })
 
-    await t.step('should reject null items when nullable is false', () => {
+    // A null member does not make the schema nullable. Only the null member
+    // goes: dropping the whole list would let any value through.
+    await t.step('removes a null member with a warning when nullable is false', () => {
       const stackTrail = new StackTrail(['TEST'])
       const parent = {}
       const arrayWithNull = ['one', null, 'three']
@@ -160,20 +162,63 @@ Deno.test('parseEnum', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(result, undefined)
+      assertEquals(result, ['one', 'three'])
       assertSpyCalls(contextSpy, 1)
       assertSpyCall(contextSpy, 0, {
         args: [
           {
             key: 'enum',
             level: 'warning',
-            message: 'Invalid item: null',
+            message: 'Removed null from enum: the schema is not nullable',
             parent,
             stackTrail,
             type: 'INVALID_ENUM'
           }
         ]
       })
+
+      contextSpy.restore()
+    })
+
+    await t.step('gives an empty list when null is the only member and nullable is false', () => {
+      const stackTrail = new StackTrail(['TEST'])
+
+      const contextSpy = spy(mockParseContext, 'logIssue')
+
+      const result = parseEnum({
+        stackTrail,
+        value: [null],
+        nullable: false,
+        parent: {},
+        check: item => typeof item === 'string',
+        toMessage: item => `Invalid item: ${item}`,
+        context: mockParseContext as ParseContextType
+      })
+
+      assertEquals(result, [])
+      assertSpyCalls(contextSpy, 1)
+
+      contextSpy.restore()
+    })
+
+    await t.step('removes the whole list when a member fails the check after null is removed', () => {
+      const stackTrail = new StackTrail(['TEST'])
+
+      const contextSpy = spy(mockParseContext, 'logIssue')
+
+      const result = parseEnum({
+        stackTrail,
+        value: ['one', null, 2],
+        nullable: false,
+        parent: {},
+        check: item => typeof item === 'string',
+        toMessage: item => `Invalid item: ${item}`,
+        context: mockParseContext as ParseContextType
+      })
+
+      assertEquals(result, undefined)
+      assertSpyCalls(contextSpy, 2)
+      assertEquals(contextSpy.calls[1].args[0].message, 'Invalid item: 2')
 
       contextSpy.restore()
     })
@@ -212,7 +257,7 @@ Deno.test('parseEnum', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(result, undefined)
+      assertEquals(result, ['one'])
       assertSpyCalls(contextSpy, 1)
 
       contextSpy.restore()

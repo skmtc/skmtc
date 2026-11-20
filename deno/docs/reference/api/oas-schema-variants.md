@@ -234,6 +234,12 @@ A constraint that the schema leaves out is `nothing`, never `undefined`.
 Test it with `Nothing.is`. A truthiness test is wrong for two reasons:
 `nothing` is an object, and `0` is a limit.
 
+`nullable` tells you if the value can be null. Do not look for `null` in
+`enums` to find out. A nullable schema is nullable whether its `enums`
+holds a `null` member or not. Only a nullable schema can hold a `null`
+member. On a schema that is not nullable, the parser removes a `null`
+member and logs an `INVALID_ENUM` warning.
+
 ### `OasInteger` and `OasNumber`
 
 Distinct types — integers are not just specially-formatted numbers
