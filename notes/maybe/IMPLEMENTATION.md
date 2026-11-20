@@ -134,6 +134,10 @@ gives holds no TypeScript syntax.
   that an item is absent.
 - The `List` in `@skmtc/lang-typescript` is removed in the same breaking
   release, so there is one `List`.
+- Core's `GeneratedValueList` goes in that release too. It renders each item
+  to find the `EMPTY` marker, which is the presence test by rendering that
+  this design removes. No code in skmtc, skmtc-generators or skmtc-hub uses
+  it (checked 2026-11-20).
 
 This settles finding 5 of the gen-cli report. The part says it is absent: it
 is `Nothing`, or its `from` gives `Nothing` (section 9). The parent `List`
@@ -327,7 +331,11 @@ The decision points go from 397 to about 260 (−35%). The highest score stays
 
 ## Order of work
 
-1. `Nothing` and the new `List` in core: about half a day with tests.
+1. `Nothing` and the new `List` in core: about half a day with tests. Done
+   on branch `feat/maybe-nothing-list` (core 0.45.0): `core/dsl/Nothing.ts`,
+   `core/dsl/List.ts`, subpath exports `@skmtc/core/Nothing` and
+   `@skmtc/core/List`, and a section in
+   `docs/concepts/stringable-composition.md`.
 2. Empty defaults for collections in core: 1 to 2 days, plus updates to the
    stock generators.
 3. Measure gen-cli again with `complexity.ts` and `classify-branches.ts`.

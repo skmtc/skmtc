@@ -38,6 +38,8 @@
     "./strings": "./helpers/strings.ts",
     "./formatNumber": "./helpers/formatNumber.ts",
     "./isEmpty": "./helpers/isEmpty.ts",
+    "./List": "./dsl/List.ts",
+    "./Nothing": "./dsl/Nothing.ts",
     "./toResolvedArtifactPath": "./helpers/toResolvedArtifactPath.ts",
     "./normalizeWorkspacePath": "./helpers/normalizeWorkspacePath.ts",
     "./toWorkspacePath": "./helpers/toWorkspacePath.ts",

@@ -197,6 +197,43 @@ predicate. It returns `false` for `undefined`, empty arrays, and
 empty Lists. Use it instead of falsy checks (`!v`) which treat
 `0` and `''` as absent.
 
+### `Nothing` and the core `List`
+
+`@skmtc/core` 0.45 adds a smaller `List` and a value for absence. They are the
+start of a replacement for the `List` above. That `List` stays until a later
+release removes it. Stock generators do not use them yet. Import them from `@skmtc/core`,
+or from the subpaths `@skmtc/core/Nothing` and `@skmtc/core/List`.
+
+| Export | Role |
+|---|---|
+| `Nothing`, `nothing` | A value that is absent. `nothing` is the shared instance. It renders `''`. |
+| `Nothing.is(value)` | True when `value` is a `Nothing`. `null`, `''`, `0` and `false` are values, not `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
+| `Maybe<T>` | `T \| Nothing`. A present value is the value itself, with no wrapper. |
+| `List` | `new List(items, separator = ', ')`. Joins the present items. Drops each absent item with its separator. Has no bookends. |
+
+A `List` reads presence from each item's `isNothing()`. It never renders an
+item to find out whether it is empty. A `List` with no present item is absent
+itself, so a parent `List` drops it too:
+
+```ts
+import { List, nothing } from '@skmtc/core'
+
+const dropped = `${new List(['a', nothing, 'b'])}`              // 'a, b'
+const nested = `${new List(['a', new List([nothing]), 'b'])}`   // 'a, b'
+const kept = `${new List(['a', '', 'b'])}`                      // 'a, , b': '' is a value
+```
+
+A part that exists only when its input is present builds itself with a static
+`from`. `from` gives `nothing` when the input is `Nothing`, and otherwise
+constructs the part. The constructor takes present values only, so it runs,
+and registers its imports, only when the part exists:
+
+```ts fragment
+static from({ description }: { description: Maybe<string> }): BodyOption | Nothing {
+  return Nothing.is(description) ? nothing : new BodyOption({ description })
+}
+```
+
 ### The Snippet roster
 
 Snippets are anonymous classes that extend the language's snippet
