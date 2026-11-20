@@ -598,4 +598,60 @@ check it out for the before readings. The next commit is the port.
   out; gen-eval now does too (`packages/gen-eval/src/parse.ts`).
 - Open: `depth` in `Schema` is passed down only for the indentation of
   nested bullets. An `Indent` part that indents its children would remove
-  it.
+  it. The owner: not important, leave it.
+
+## `List.from` and `Group` in core
+
+Decided 2026-11-20. Not a `List` in the parser model: absent and empty
+enums mean different things (any value, no value), and each target renders
+the items and the separator its own way. Instead core absorbs the two
+conditions a list in bookends needs:
+
+- `List.from(values, toItem, separator)`: a `Maybe` array to a `List`;
+  `nothing` gives an empty list.
+- `Group.from(list, open, close)`: the list between bookends, `nothing`
+  when no item is present. This brings bookends back as their own part,
+  outside `List`.
+
+gen-md-docs: `Enums` and `Constraints` went; `TypeFacets` builds both groups.
+
+## Status, end of 2026-11-20
+
+The stock generators are ported in skmtc-generators worktree
+`skmtc-generators-worktrees/core-maybe`, branch `feat/core-0.45-maybe`:
+
+| Commit | What |
+|---|---|
+| `786e89f` | Pins core 0.45.0, lang-typescript 0.14.7, lang-kotlin 0.11.29; root `links` to this worktree (remove before merge); gen-zod, gen-typescript, gen-md-docs from these notes |
+| `87e47a6` | gen-shadcn-form, gen-supabase-hono (supabase-hono reads `toEffectiveSecurity()`: root bearer security now applies) |
+| `d91aafa` | gen-valibot, gen-express (`toEffectiveSecurity()` too), gen-arktype |
+| `42b92a9` | gen-kotlin-jackson, gen-kotlin-spring |
+| `96e0f62` | gen-md-docs on `Group` and `List.from` |
+| `c153cb5` | gen-effect-schema (output identical on six real documents); gen-effect-http needed no change |
+
+The other generators (msw, shadcn-select, shadcn-table, both tanstack-query,
+fetch-example) needed no change. Workspace tests: 733 pass, 1 fails: the
+test that wants one `@skmtc/core@0.45.0` in the lockfile, because `links`
+resolves core locally. It passes once 0.45.0 is published and `links` goes.
+
+Open, in order:
+
+1. valibot: core uses 1.5.0 (since 0.44.2), skmtc-generators pins 1.1.0 at
+   the root, in gen-effect-schema and gen-fetch-example. Move them to 1.5.0;
+   the Kotlin port then may not need its named type arguments on
+   `toGeneratorEnrichment`.
+2. `toProse` trims present text, and the prose next to a `$ref` is
+   normalized (blank to `nothing`, `undefined` still "no override"). Then
+   gen-md-docs's `toText` goes. Measure the JSDoc output change on the stock
+   tests and the Cloudflare output.
+3. The structure pass: the valibot and arktype ports added module-level
+   string helpers (`toBooleanEnum`, `toEnumSyntax`, `toMemberlessEnum`);
+   make them parts. Lint rules for the proven patterns.
+4. Release: core PR (skmtc) merges and publishes 0.45.0; then the generators
+   PR drops `links`, bumps each generator, and merges.
+5. Known old bugs seen on the way, not fixed: gen-shadcn-form renders
+   `label="undefined"` for an array without `x-label`, and an empty heading
+   for a nested object; gen-express `toString()` has
+   `${list.values.length > 0 ? … : ''}` fragments; gen-typescript renders a
+   nullable integer enum `[1, null]` as `(1 |  | null)`, which is not valid
+   TypeScript, and a null string member as `'null'`.
