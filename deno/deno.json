@@ -1,6 +1,5 @@
 {
   "imports": {
-    "@babel/helper-validator-identifier": "npm:@babel/helper-validator-identifier@7.27.1",
     "@deno/dnt": "jsr:@deno/dnt@0.43.2",
     "@std/assert": "jsr:@std/assert@^1.0.10",
     "@std/encoding": "jsr:@std/encoding@^1.0.10",

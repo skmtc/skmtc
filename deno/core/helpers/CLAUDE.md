@@ -40,6 +40,10 @@ artifact paths goes through these — never re-implement the strip):
 - `parseModuleName`, `refFns`, `isImported`, `formatNumber`,
   `isEmpty`, `isGeneratorName`, `collateExamples`,
   `toResolvedArtifactPath` — narrower-purpose utilities.
+- `isDeepEqual(left, right)` — equality by content, for the Drivers'
+  caller options and the keywords next to a reference.
+- `getPath(value, path)` — a read by literal keys; behind
+  `GenerateContext.readEnrichment`.
 
 **Logging / tracing:**
 

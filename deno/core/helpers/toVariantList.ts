@@ -4,7 +4,7 @@ type ToVariantListArgs = {
   /**
    * The enrichment block at `[generatorId][path][method]` (OAS) or
    * `[generatorId][rootKind][fieldName]` (GQL). Typed as `unknown`
-   * because `lodash-es/get()` returns `unknown` and the engine
+   * because `readEnrichment` returns `unknown` and the engine
    * doesn't pre-validate this branch.
    */
   opEnrichments: unknown

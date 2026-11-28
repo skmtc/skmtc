@@ -387,11 +387,11 @@ Deno.test('variants - a generator with no enrichments configured still receives 
   )
 })
 
-// ─── Dotted operation paths: enrichment keys are literal, not lodash paths ──
+// ─── Dotted operation paths: enrichment keys are literal, not dotted paths ──
 
 Deno.test('variants - enrichment resolves for operation paths containing dots', () => {
   // Real-world shape: OneBusAway-style paths end in `.json`. The lookup
-  // must treat the whole path as ONE key — a dot-joined lodash string
+  // must treat the whole path as ONE key — a dot-joined string
   // path would split `current-time.json` into nested keys and miss
   // (the gen-kotlin-sdk arc discovery, note 32).
   const transform: Spy<undefined, [TransformArgs], unknown> = spy(

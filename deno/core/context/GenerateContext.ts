@@ -86,8 +86,7 @@ export {
   toOasOperationSource,
   toWebhookSource
 } from '@/context/Subject.ts'
-// @deno-types="npm:@types/lodash-es@4.17.12/get.d.ts"
-import get from 'lodash-es/get'
+import { getPath } from '@/helpers/getPath.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type * as log from '@std/log'
 import type { Logger } from '@/types/Logger.ts'
@@ -460,9 +459,9 @@ export class GenerateContext implements GenerateContextType {
    * The recording enrichment accessor — the single choke point every
    * enrichment lookup routes through (dispatch loops, projection-base
    * `toEnrichments`, the Drivers' peer-variant guards). Segments are
-   * literal keys (the array form of `get` keeps dotted paths intact);
-   * the read is recorded so the post-walk consumption audit can flag
-   * configured entries no lookup ever touched.
+   * literal keys (`getPath` keeps dotted paths intact); the read is
+   * recorded so the post-walk consumption audit can flag configured
+   * entries no lookup ever touched.
    */
   readEnrichment(segments: readonly string[]): unknown {
     // Recording only matters when there is config to audit — on the common
@@ -471,7 +470,7 @@ export class GenerateContext implements GenerateContextType {
     if (this.settings?.enrichments !== undefined) {
       this.#enrichmentAudit.consume(segments)
     }
-    return get(this.settings, ['enrichments', ...segments])
+    return getPath(this.settings, ['enrichments', ...segments])
   }
 
   /** Add a warning to this run's enrichment audit (deduplicated). */

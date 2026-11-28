@@ -39,6 +39,7 @@
     "core/dsl/SnippetBase.ts capturingToString": 9000,
     "core/enrichments/findUnknownKeys.ts walk": 6500,
     "core/helpers/getByWorkspacePath.ts getByWorkspacePath": 5800,
+    "core/helpers/getPath.ts getPath": 7400,
     "core/helpers/isEmpty.ts isEmpty": 22000,
     "core/helpers/normalizeWorkspacePath.ts hasParentSegment": 5700,
     "core/helpers/normalizeWorkspacePath.ts isDriveOrUncPath": 5700,
@@ -82,6 +83,7 @@
     "lang-typescript/src/List.ts toString": 6100,
     "lang-typescript/src/createIdentifier.ts isTsEntityType": 5100,
     "lang-typescript/src/createIdentifier.ts toTsEntityType": 5100,
+    "lang-typescript/src/isIdentifierName.ts isIdentifierName": 8300,
     "lang-typescript/src/withDescription.ts withDescription": 6700
   }
 }

@@ -48,21 +48,21 @@ export type ParsedModuleName = {
  * import { parseModuleName } from '@skmtc/core';
  *
  * // Simple package name
- * const simple = parseModuleName('lodash');
+ * const simple = parseModuleName('zod');
  * // {
  * //   scheme: null,
  * //   scopeName: null,
- * //   packageName: 'lodash',
+ * //   packageName: 'zod',
  * //   version: null
  * // }
  *
  * // Package with version
- * const versioned = parseModuleName('lodash@4.17.21');
+ * const versioned = parseModuleName('zod@3.23.8');
  * // {
  * //   scheme: null,
  * //   scopeName: null,
- * //   packageName: 'lodash',
- * //   version: '4.17.21'
+ * //   packageName: 'zod',
+ * //   version: '3.23.8'
  * // }
  * ```
  *
@@ -99,12 +99,12 @@ export type ParsedModuleName = {
  * // }
  *
  * // npm module with scheme
- * const npmModule = parseModuleName('npm:lodash@^4.17.0');
+ * const npmModule = parseModuleName('npm:zod@^3.23.0');
  * // {
  * //   scheme: 'npm',
  * //   scopeName: null,
- * //   packageName: 'lodash',
- * //   version: '^4.17.0'
+ * //   packageName: 'zod',
+ * //   version: '^3.23.0'
  * // }
  *
  * // HTTPS module

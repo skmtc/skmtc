@@ -157,7 +157,6 @@ The TypeScript-level utility types and interfaces.
 | `capitalize(s)` | First-letter uppercase |
 | `decapitalize(s)` | First-letter lowercase |
 | `toMethodVerb(method)` | HTTP method → verb name (e.g., `'post'` → `'Create'`) |
-| `isIdentifierName(s)` | Check if a string is a valid JS identifier |
 
 ### Parsing helpers
 
