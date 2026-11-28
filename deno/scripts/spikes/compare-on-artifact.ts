@@ -273,7 +273,27 @@ const runSide = async (side: Side, mode: string, document: string, set: string, 
   return parsed
 }
 
-type Counts = { pairs: number; compared: number; same: number; different: number; bothFailed: number; oneFailed: number; files: number; differing: number; missing: number; extra: number }
+/**
+ * `bothThrew` and `oneThrew` count pairs whose process gave no output, which
+ * are not compared. `bothRunsFailed` counts compared pairs whose run failed
+ * (`RUN_FAILED`) on both sides: such a run gives no file after its first
+ * failing subject, so only the files before it are compared. `failedSets`
+ * names those pairs.
+ */
+type Counts = {
+  pairs: number
+  compared: number
+  same: number
+  different: number
+  bothThrew: number
+  oneThrew: number
+  bothRunsFailed: number
+  failedSets: string[]
+  files: number
+  differing: number
+  missing: number
+  extra: number
+}
 
 /** By path, the hash of each file the sink got. A path has no space in it. */
 const toFiles = (lines: string[]) =>
@@ -286,7 +306,20 @@ const toFiles = (lines: string[]) =>
   )
 
 const compare = async (sides: [Side, Side], documents: string[], sets: string[], work: string) => {
-  const counts: Counts = { pairs: 0, compared: 0, same: 0, different: 0, bothFailed: 0, oneFailed: 0, files: 0, differing: 0, missing: 0, extra: 0 }
+  const counts: Counts = {
+    pairs: 0,
+    compared: 0,
+    same: 0,
+    different: 0,
+    bothThrew: 0,
+    oneThrew: 0,
+    bothRunsFailed: 0,
+    failedSets: [],
+    files: 0,
+    differing: 0,
+    missing: 0,
+    extra: 0
+  }
   const outputs = join(work, 'compare')
 
   await Deno.mkdir(outputs, { recursive: true })
@@ -295,7 +328,8 @@ const compare = async (sides: [Side, Side], documents: string[], sets: string[],
     for (const set of sets) {
       counts.pairs += 1
 
-      const name = `${set}--${basename(document)}`
+      // With the folder: `core/_schemas` and the public documents both have a `cloudflare.json`.
+      const name = `${set}--${basename(dirname(document))}-${basename(document)}`
       const [base, branch] = sides
       const baseOut = join(outputs, `${name}.base`)
       const branchOut = join(outputs, `${name}.branch`)
@@ -304,7 +338,7 @@ const compare = async (sides: [Side, Side], documents: string[], sets: string[],
 
       if (baseResult === undefined || branchResult === undefined) {
         const verdict = baseResult === branchResult ? 'BOTH-THREW' : 'ONE-SIDE-THREW'
-        counts[baseResult === branchResult ? 'bothFailed' : 'oneFailed'] += 1
+        counts[baseResult === branchResult ? 'bothThrew' : 'oneThrew'] += 1
         console.log(`${verdict} ${name}`)
         continue
       }
@@ -327,7 +361,8 @@ const compare = async (sides: [Side, Side], documents: string[], sets: string[],
       counts[same ? 'same' : 'different'] += 1
 
       if (baseResult.failed && branchResult.failed) {
-        counts.bothFailed += 1
+        counts.bothRunsFailed += 1
+        counts.failedSets.push(name)
       }
 
       console.log(
@@ -374,9 +409,10 @@ const main = async () => {
     throw new Error('Give --generators, a git checkout of skmtc-generators')
   }
 
-  const work = args.work ?? (await Deno.makeTempDir({ prefix: 'compare-on-artifact-' }))
+  // Each path is made absolute: the runner reads documents from inside a copy of the generators.
+  const work = args.work === undefined ? await Deno.makeTempDir({ prefix: 'compare-on-artifact-' }) : resolve(args.work)
   const repository = resolve(repositoryDeno, '..')
-  const specs = args.specs
+  const specs = args.specs === undefined ? undefined : resolve(args.specs)
   const baseRef = args.base ?? 'origin/main'
   const baseRoot = join(work, 'base')
 
