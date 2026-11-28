@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert/equals'
+// Pinned to the version `isIdentifierName` replaced.
 // @deno-types="npm:@types/babel__helper-validator-identifier@7.15.2"
 import { isIdentifierName as babelIsIdentifierName } from 'npm:@babel/helper-validator-identifier@7.27.1'
 import { isIdentifierName } from '@/src/isIdentifierName.ts'
@@ -54,8 +55,8 @@ testCases('a leading digit', [
   ['9_', false],
   ['_2', true],
   // Arabic-Indic digit one: ID_Continue, not ID_Start.
-  ['١', false],
-  ['a١', true]
+  ['\u{661}', false],
+  ['a\u{661}', true]
 ])
 
 testCases('reserved words are identifier names', [
@@ -73,8 +74,8 @@ testCases('Unicode letters', [
   ['\u{20BB7}', true],
   ['a\u{20BB7}', true],
   // A combining mark continues a name and cannot start one.
-  ['é', true],
-  ['́', false],
+  ['e\u{301}', true],
+  ['\u{301}', false],
   ['€', false],
   ['a😀', false],
   // Half of a surrogate pair.
@@ -84,15 +85,15 @@ testCases('Unicode letters', [
 
 testCases('zero-width joiners', [
   // U+200D, the zero-width joiner.
-  ['a‍', true],
-  ['a‍b', true],
-  ['‍a', false],
-  ['‍', false],
+  ['a\u{200D}', true],
+  ['a\u{200D}b', true],
+  ['\u{200D}a', false],
+  ['\u{200D}', false],
   // U+200C, the zero-width non-joiner.
-  ['a‌', true],
-  ['‌a', false],
+  ['a\u{200C}', true],
+  ['\u{200C}a', false],
   // U+200B, the zero-width space, is neither.
-  ['a​', false]
+  ['a\u{200B}', false]
 ])
 
 testCases('an empty string', [['', false]])

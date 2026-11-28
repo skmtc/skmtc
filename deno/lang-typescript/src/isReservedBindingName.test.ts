@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert/equals'
+// Pinned to the version `isReservedBindingName` replaced.
 // @deno-types="npm:@types/babel__helper-validator-identifier@7.15.2"
 import { isKeyword, isStrictBindReservedWord } from 'npm:@babel/helper-validator-identifier@7.27.1'
 import { isReservedBindingName } from '@/src/isReservedBindingName.ts'
