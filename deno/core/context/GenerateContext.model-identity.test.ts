@@ -17,11 +17,10 @@ import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
 import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
-import { toRefParts, toSchemaComponentRef } from '@/helpers/refFns.ts'
+import { toRefParts } from '@/helpers/refFns.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { Lang } from '@/dsl/Lang.ts'
-import type { RefName } from '@/types/RefName.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 
 // An unconfigured named logger has no handlers, so it is silent.
@@ -66,7 +65,7 @@ const toContext = (settings?: ClientSettings) =>
     toGeneratorConfigMap: () => ({})
   })
 
-const pet = toSchemaComponentRef('Pet' as RefName)
+const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
 
 Deno.test('a second call for one model asks the name and path statics no more', () => {
   const context = toContext()
@@ -77,7 +76,7 @@ Deno.test('a second call for one model asks the name and path statics no more', 
   const first = context.toModelContentSettings({ ref: pet, projection })
   // The same model by another object, with the default variant spelled out.
   const second = context.toModelContentSettings({
-    ref: toSchemaComponentRef('Pet' as RefName),
+    ref: toRefParts({ $ref: '#/components/schemas/Pet' }),
     projection,
     variant: 'main'
   })
@@ -119,7 +118,7 @@ Deno.test('each variant, model and ref path gets its own name and path', () => {
   const refs = [
     { ref: pet, variant: 'main' },
     { ref: pet, variant: 'input' },
-    { ref: toSchemaComponentRef('Owner' as RefName), variant: 'main' },
+    { ref: toRefParts({ $ref: '#/components/schemas/Owner' }), variant: 'main' },
     { ref: toRefParts({ $ref: '#/$defs/Pet' }), variant: 'main' }
   ]
 
@@ -137,6 +136,18 @@ Deno.test('each variant, model and ref path gets its own name and path', () => {
   ]
 
   assertEquals(names, [...expected, ...expected])
+})
+
+Deno.test('a newline in a ref does not make two refs one', () => {
+  const context = toContext()
+  const projection = toProjection('model')
+
+  const names = ['#/$defs/Foo/x\ny', '#/$defs/Foo\nx/y'].map(
+    $ref =>
+      context.toModelContentSettings({ ref: toRefParts({ $ref }), projection }).identifier.name
+  )
+
+  assertEquals(names, ['model:#/$defs/Foo:x\ny:main:', 'model:#/$defs/Foo\nx:y:main:'])
 })
 
 Deno.test('two projection classes of one model each get their own name and path', () => {
