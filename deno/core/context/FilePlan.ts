@@ -39,11 +39,16 @@ type DeclaredOfType = {
   groupOf: number[]
 }
 
-/** Whether two declared projections of one kind give every subject the same answer. */
+/**
+ * Whether two declared projections of one kind give every subject the same
+ * answer. A projection always does with itself, also when it gives a new
+ * function each time a static is read.
+ */
 const haveSameAnswers = (first: DeclaredProjection, second: DeclaredProjection): boolean =>
-  first.id === second.id &&
-  first.toEnrichments === second.toEnrichments &&
-  first.toExportPath === second.toExportPath
+  first === second ||
+  (first.id === second.id &&
+    first.toEnrichments === second.toEnrichments &&
+    first.toExportPath === second.toExportPath)
 
 /** Groups the declared projections of one kind. The groups keep the order of their first projections. */
 const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => {
@@ -220,8 +225,9 @@ export class FilePlan {
 
   /**
    * The files the declared projections of a subject's kind map it to, for
-   * each of its variants: one for each declared projection and variant, in the
-   * order of the declared projections.
+   * each of its variants, in the order of the declared projections. A file is
+   * listed one time for each declared projection and variant that maps the
+   * subject to it.
    */
   #toFiles(subject: PlannedSubject): number[] {
     const declared = this.#projections.get(subject.type)

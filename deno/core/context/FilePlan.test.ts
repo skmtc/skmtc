@@ -12,6 +12,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { GqlOperationSubject, ModelSubject, OasOperationSubject, type PlannedSubject } from '@/context/Subject.ts'
 import type { FilePlan } from '@/context/FilePlan.ts'
 import type { DeclaredOasOperationProjection, DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
+import type { ToOasOperationExportPathArgs } from '@/dsl/operation/oas/types.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toModelKey, toSchemaComponentRef } from '@/helpers/refFns.ts'
@@ -407,6 +408,25 @@ Deno.test('FilePlan - projections with the same id and another toEnrichments are
   assertEquals(
     sorted(plan.filesOf(operation('/ping'))),
     sorted(['@/first/ping.generated.ts', '@/second/ping.generated.ts'])
+  )
+})
+
+// A getter that makes its function when read is equal to no other, itself
+// included: the projection is a group of its own.
+Deno.test('FilePlan - a projection whose static is a new function at each read is asked', () => {
+  const readAnew: DeclaredProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    toEnrichments: () => undefined,
+    get toExportPath() {
+      return ({ operation }: ToOasOperationExportPathArgs<unknown, unknown>) => `@/anew${operation.path}.ts`
+    }
+  }
+  const { plan, operation } = toPlanned({ operationProjections: [operationFiles, readAnew] })
+
+  assertEquals(
+    sorted(plan.filesOf(operation('/ping'))),
+    sorted([operationFile('/ping'), '@/anew/ping.generated.ts'])
   )
 })
 

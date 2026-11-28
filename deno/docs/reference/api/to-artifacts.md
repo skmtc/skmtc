@@ -189,8 +189,10 @@ gives a file of a generator with no list at the end.
 
 A generator can write to a file that the run gave earlier. This occurs if
 it inserts a projection that its entry does not list, or a model that the
-subject does not reach through `$ref`s. The run then fails, and the error
-names the file.
+subject does not reach through `$ref`s. It can also happen if listed
+projections share a static that answers differently through `this`. See
+[`projections`](entry-factories.md#projections-readonly-declaredprojection-optional).
+The run then fails, and the error names the file.
 
 The plan that tells the run when a file is complete costs time: about 0.4 s
 for a document of 18,000 operations in a run of 2.5 s. A run without

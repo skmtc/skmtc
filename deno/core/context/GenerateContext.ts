@@ -858,15 +858,18 @@ export class GenerateContext implements GenerateContextType {
   /**
    * A read or a write of a file that was given to the host is a fault: the
    * file is gone. It means a generator got to a file that the plan does not
-   * give its subject: by a projection that its entry does not list, or by a
-   * model that the subject does not reach through `$ref`s.
+   * give its subject: by a projection that its entry does not list, by a
+   * model that the subject does not reach through `$ref`s, or by a listed
+   * projection that answers through `this` and so unlike the one the plan
+   * asked for it (see `DeclaredProjection`).
    */
   #affirmNotReleased(path: string): void {
     if (this.#released.has(path)) {
       throw new Error(
         `File '${path}' was complete and given to the host before this subject used it. ` +
           `A generator inserts a projection that its entry does not list in 'projections', ` +
-          `or inserts a model that this subject does not reach through '$ref's.`
+          `or inserts a model that this subject does not reach through '$ref's, ` +
+          `or a static of a listed projection answers differently through 'this' from one that shares it.`
       )
     }
   }
