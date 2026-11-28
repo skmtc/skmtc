@@ -1,6 +1,5 @@
-// @deno-types="npm:@types/babel__helper-validator-identifier@7.15.2"
-import { isIdentifierName } from 'npm:@babel/helper-validator-identifier@7.27.1'
 import { camelCase } from '@skmtc/core'
+import { isIdentifierName } from '@/src/isIdentifierName.ts'
 import { sanitizeIdentifier } from '@/src/sanitizeIdentifier.ts'
 
 /**

@@ -1,9 +1,5 @@
-// @deno-types="npm:@types/babel__helper-validator-identifier@7.15.2"
-import {
-  isIdentifierName,
-  isKeyword,
-  isStrictBindReservedWord
-} from 'npm:@babel/helper-validator-identifier@7.27.1'
+import { isIdentifierName } from '@/src/isIdentifierName.ts'
+import { isReservedBindingName } from '@/src/isReservedBindingName.ts'
 
 /**
  * Makes a name safe to emit as a **JavaScript binding** — `export const
@@ -53,12 +49,7 @@ import {
 export const sanitizeIdentifier = (name: string): string => {
   const valid = isIdentifierName(name) ? name : toValidIdentifierName(name)
 
-  // `isKeyword` covers the always-reserved words. `isStrictBindReservedWord`
-  // with `inModule` adds those reserved only under strict mode / modules —
-  // which generated files always are — and, unlike `isStrictReservedWord`,
-  // includes `eval` and `arguments`, which are illegal as bindings but legal
-  // everywhere else.
-  return isKeyword(valid) || isStrictBindReservedWord(valid, true) ? `${valid}Value` : valid
+  return isReservedBindingName(valid) ? `${valid}Value` : valid
 }
 
 const toValidIdentifierName = (name: string): string => {

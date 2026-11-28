@@ -1,5 +1,4 @@
-// @deno-types="npm:@types/babel__helper-validator-identifier@7.15.2"
-import { isIdentifierName } from 'npm:@babel/helper-validator-identifier@7.27.1'
+import { isIdentifierName } from '@/src/isIdentifierName.ts'
 import { List } from './List.ts'
 import { camelCase } from '@skmtc/core'
 import { protectedKeywords } from './protectedKeywords.ts'

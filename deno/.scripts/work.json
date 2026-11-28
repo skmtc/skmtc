@@ -83,6 +83,7 @@
     "lang-typescript/src/List.ts toString": 6100,
     "lang-typescript/src/createIdentifier.ts isTsEntityType": 5100,
     "lang-typescript/src/createIdentifier.ts toTsEntityType": 5100,
+    "lang-typescript/src/isIdentifierName.ts isIdentifierName": 8300,
     "lang-typescript/src/withDescription.ts withDescription": 6700
   }
 }
