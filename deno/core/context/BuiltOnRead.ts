@@ -1,6 +1,7 @@
 /**
- * In a run with `onArtifact`, the operations and the component schemas that
- * pass 1 parsed are let go once the file plan is built. Each is built again
+ * In a run with `onArtifact`, the operations that pass 1 parsed are let go
+ * once the file plan is built. Pass 1 lets each component schema go as soon
+ * as it is parsed, and keeps a mark in its place. Each is built again
  * from the input document when a generator reads it, and let go after the
  * last subject that can read it. Internal: `mod.ts` does not list this file.
  */
@@ -39,7 +40,8 @@ export class BuiltOnRead {
   }
 
   /**
-   * Lets the parsed operations and component schemas of `document` go, or
+   * Lets the parsed operations of `document` go, and replaces the entries
+   * pass 1 kept for its component schemas, or
    * returns `undefined` when its parse context builds nothing again (a run
    * without `onArtifact`). Call it once the file plan is built.
    */
@@ -205,7 +207,7 @@ class SchemasOnRead {
     })
 
     // Each entry becomes a getter at its own position, so the names keep
-    // their order, and the parsed schema it held is let go.
+    // their order, and what it held goes: the mark, or a schema that is a `$ref`.
     names.forEach(name => {
       Object.defineProperty(record, name, {
         get: () => this.#read(name),

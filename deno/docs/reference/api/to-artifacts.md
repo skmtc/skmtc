@@ -201,7 +201,8 @@ for a document of 18,000 operations. A run without `onArtifact` does not
 build it.
 
 The run also builds each operation and each component schema a second time.
-It lets the parsed ones go when the plan is complete, to use less memory.
+To use less memory, it lets each parsed schema go when it has parsed it,
+and the parsed operations go when the plan is complete.
 Each step builds its operation again. The run builds a schema again when a
 generator reads it, and keeps it while a later subject can reach it. For a
 document of 18,000 operations, the run takes about 3.0 s, not 2.5 s.
