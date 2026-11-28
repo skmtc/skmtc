@@ -108,12 +108,12 @@ testCases('primitives of different types', [
   ['a string against an array of it', 'a', ['a'], false]
 ])
 
-const fn = () => 1
+const transform = () => 1
 
 testCases('functions', [
-  ['the same function', { transform: fn }, { transform: fn }, true],
+  ['the same function', { transform }, { transform }, true],
   ['two functions with one body', { transform: () => 1 }, { transform: () => 1 }, false],
-  ['a function against an object', fn, {}, false]
+  ['a function against an object', transform, {}, false]
 ])
 
 class Named {

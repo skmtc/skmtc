@@ -5,7 +5,7 @@ import { isKeyword, isStrictBindReservedWord } from 'npm:@babel/helper-validator
 import { isReservedBindingName } from '@/src/isReservedBindingName.ts'
 import { sanitizeIdentifier } from '@/src/sanitizeIdentifier.ts'
 
-/** The check `sanitizeIdentifier` made with Babel. */
+/** Babel's answer for a binding in a module: either of its two checks. */
 const babelIsReservedBindingName = (name: string): boolean =>
   isKeyword(name) || isStrictBindReservedWord(name, true)
 
