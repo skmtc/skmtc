@@ -1,4 +1,5 @@
 import { assertStrictEquals } from '@std/assert/strict-equals'
+// Pinned to the version `getPath` replaced.
 // @deno-types="npm:@types/lodash-es@4.17.12/get.d.ts"
 import lodashGet from 'npm:lodash-es@4.17.21/get.js'
 import { getPath } from '@/helpers/getPath.ts'
@@ -71,6 +72,7 @@ testCases('the paths GenerateContext passes', [
 testCases('a missing step', [
   ['no settings', undefined, ['enrichments', '_stack'], undefined],
   ['null settings', null, ['enrichments', '_stack'], undefined],
+  ['an inherited name after a missing step', undefined, ['enrichments', 'constructor'], undefined],
   ['settings with no enrichments', {}, ['enrichments', '_stack'], undefined],
   ['no generator', settings, ['enrichments', '@scope/gen-none', 'User', 'main'], undefined],
   ['no subject', settings, ['enrichments', '@scope/gen-model', 'None', 'main'], undefined],

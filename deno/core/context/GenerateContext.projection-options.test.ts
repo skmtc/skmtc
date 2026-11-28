@@ -32,6 +32,11 @@ import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
 import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
+import { toWebhookProjectionBase } from '@/dsl/webhook/toWebhookProjectionBase.ts'
+import { toGqlOperationProjectionBase } from '@/dsl/operation/gql/toGqlOperationProjectionBase.ts'
+import { OasWebhook } from '@/oas/webhook/Webhook.ts'
+import { OasString } from '@/oas/string/String.ts'
+import { GqlOperation } from '@/gql/operation/GqlOperation.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
@@ -145,6 +150,30 @@ class HandlerProjection extends HandlerBase {
   }
 }
 
+/** An OAS operation, a webhook and a GraphQL operation that forget the fold too. */
+const forgetfulSubject = {
+  toIdentifierName: () => 'forgetful',
+  toIdentifierType: () => ({ type: 'entity' as const }),
+  toExportPath: () => '@/subjects/forgetful.ts',
+  toEnrichmentSchema: () => emptyEnrichmentSchema
+}
+
+class ForgetfulOperation extends toOasOperationProjectionBase<
+  Enrichments,
+  IdentifierType,
+  PetOptions
+>(NeutralSnippet, { ...forgetfulSubject, id: '@test/forgetful-operation' }) {}
+
+class ForgetfulWebhook extends toWebhookProjectionBase<Enrichments, IdentifierType, PetOptions>(
+  NeutralSnippet,
+  { ...forgetfulSubject, id: '@test/forgetful-webhook' }
+) {}
+
+class ForgetfulQuery extends toGqlOperationProjectionBase<Enrichments, IdentifierType, PetOptions>(
+  NeutralSnippet,
+  { ...forgetfulSubject, id: '@test/forgetful-query' }
+) {}
+
 /** A non-literal trailing argument carrying a key the helper must not forward. */
 const bag: InsertModelOptions = { destinationPath: '@/somewhere/else.ts' }
 
@@ -230,6 +259,85 @@ Deno.test('projection options - a cache hit with the same options is reused; dif
     'Registered definition mismatch'
   )
 })
+
+Deno.test('projection options - a cache hit takes the options keys in any order', () => {
+  const context = buildContext(HandlerProjection)
+  const noted: PetOptions & { note: string } = { suffix: 'Input', note: 'a' }
+  const reordered: PetOptions & { note: string } = { note: 'a', suffix: 'Input' }
+
+  const first = context.insertModel(ForgetfulModel, pet, { options: noted })
+  const again = context.insertModel(ForgetfulModel, pet, { options: reordered })
+
+  assertStrictEquals(again.definition, first.definition)
+})
+
+Deno.test('projection options - an undefined option differs from a missing one', () => {
+  const context = buildContext(HandlerProjection)
+  const noted: PetOptions & { note: undefined } = { suffix: 'Input', note: undefined }
+
+  context.insertModel(ForgetfulModel, pet, { options: { suffix: 'Input' } })
+
+  assertThrows(
+    () => context.insertModel(ForgetfulModel, pet, { options: noted }),
+    Error,
+    'Registered definition mismatch'
+  )
+})
+
+const operation = new OasOperation({
+  path: '/pets',
+  method: 'get',
+  pathItem: undefined,
+  responses: {}
+})
+const webhook = new OasWebhook({
+  name: 'newPet',
+  method: 'post',
+  pathItem: undefined,
+  responses: {}
+})
+const query = new GqlOperation({
+  rootKind: 'query',
+  fieldName: 'pets',
+  arguments: [],
+  returnType: new OasString({})
+})
+
+type Insert = (context: GenerateContext, options: PetOptions) => { definition: unknown }
+
+const inserts: [kind: string, insert: Insert][] = [
+  [
+    'OAS operation',
+    (context, options) =>
+      context.insertOperation({ projection: ForgetfulOperation, operation, options })
+  ],
+  [
+    'webhook',
+    (context, options) => context.insertWebhook({ projection: ForgetfulWebhook, webhook, options })
+  ],
+  [
+    'GraphQL operation',
+    (context, options) =>
+      context.insertOperation({ projection: ForgetfulQuery, operation: query, options })
+  ]
+]
+
+for (const [kind, insert] of inserts) {
+  Deno.test(`projection options - ${kind}: a cache hit compares options by content`, () => {
+    const context = buildContext(HandlerProjection)
+    const noted: PetOptions & { note: string } = { suffix: 'Input', note: 'a' }
+    const reordered: PetOptions & { note: string } = { note: 'a', suffix: 'Input' }
+
+    const first = insert(context, noted)
+
+    assertStrictEquals(insert(context, reordered).definition, first.definition)
+    assertThrows(
+      () => insert(context, { suffix: 'Input' }),
+      Error,
+      'Cached options'
+    )
+  })
+}
 
 Deno.test('projection options - only noExport, variant and options reach the engine from the trailing argument', () => {
   const context = buildContext(LeakyHandler)

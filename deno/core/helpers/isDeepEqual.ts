@@ -6,11 +6,12 @@
  * - Arrays are equal item by item; a hole is `undefined`.
  * - Objects need one constructor and the same own enumerable keys, in any
  *   order: `{ a: undefined }` is not `{}`. Private fields are not read.
- * - Dates are equal by time, regular expressions by source and flags, and
- *   maps and sets by their entries in any order.
+ * - Dates and boxed primitives are equal by value, regular expressions by
+ *   source and flags, errors by name and message, typed arrays by their items,
+ *   and maps and sets by their entries in any order.
  * - Cycles of the same shape are equal.
- * - Every other kind of object (a typed array, an error, a boxed primitive) is
- *   equal to itself only.
+ * - Every other kind of object (an `ArrayBuffer`, a `DataView`, a promise) is
+ *   equal to itself only. A boxed primitive is not equal to the primitive.
  */
 export const isDeepEqual = (left: unknown, right: unknown): boolean =>
   isEqualWithin(left, right, new Map())
@@ -69,14 +70,26 @@ const isSameContent = ({ left, right, tag, pairs }: IsSameContentArgs): boolean 
       return left instanceof Map && right instanceof Map && isSameUnordered([...left], [...right], pairs)
     case '[object Set]':
       return left instanceof Set && right instanceof Set && isSameUnordered([...left], [...right], pairs)
+    case '[object Boolean]':
+    case '[object Number]':
     case '[object Date]':
       return isEqualWithin(Number(left), Number(right), pairs)
+    case '[object String]':
     case '[object RegExp]':
       return String(left) === String(right)
+    case '[object Error]':
+      return left instanceof Error && right instanceof Error && isSameError(left, right)
     default:
-      return false
+      // The indices of a typed array are its own enumerable keys.
+      return isTypedArray(left) && isSameObject(left, right, pairs)
   }
 }
+
+const isSameError = (left: Error, right: Error): boolean =>
+  left.name === right.name && left.message === right.message
+
+const isTypedArray = (value: object): boolean =>
+  ArrayBuffer.isView(value) && !(value instanceof DataView)
 
 const isSameObject = (left: object, right: object, pairs: Pairs): boolean => {
   const keys = toEnumerableKeys(left)

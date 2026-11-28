@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert/equals'
+// Pinned to the version `isDeepEqual` replaced.
 // @deno-types="npm:@types/lodash-es@4.17.12/isEqual.d.ts"
 import lodashIsEqual from 'npm:lodash-es@4.17.21/isEqual.js'
 import { OasInteger } from '@/oas/integer/Integer.ts'
@@ -56,6 +57,7 @@ testCases('arrays', [
   ['another length', [1], [1, 2], false],
   ['another length, the extra item undefined', [1], [1, undefined], false],
   ['a hole against undefined', sparse, [undefined, 2], true],
+  ['a hole against a value', sparse, [1, 2], false],
   ['a property that is not an index', Object.assign([1], { a: 1 }), [1], true],
   ['an array against an object with the same keys', [1], { 0: 1 }, false],
   ['an empty array against an empty object', [], {}, false],
@@ -67,7 +69,8 @@ testCases('nested values', [
   ['equal at depth', { a: [{ b: { c: [1, 2] } }] }, { a: [{ b: { c: [1, 2] } }] }, true],
   ['another value at depth', { a: [{ b: { c: [1, 2] } }] }, { a: [{ b: { c: [1, 3] } }] }, false],
   ['another type at depth', { a: [{ b: 1 }] }, { a: [{ b: '1' }] }, false],
-  ['one object in two places against two copies', toShared(), [{ a: 1 }, { a: 1 }], true]
+  ['one object in two places against two copies', toShared(), [{ a: 1 }, { a: 1 }], true],
+  ['shared objects in other places on each side', toSharedAt(0, 1, 0), toSharedAt(0, 1, 1), true]
 ])
 
 testCases('NaN', [
@@ -176,6 +179,45 @@ testCases('maps and sets', [
   ['two weak maps', new WeakMap(), new WeakMap(), false]
 ])
 
+testCases('typed arrays', [
+  ['equal bytes', new Uint8Array([1, 2]), new Uint8Array([1, 2]), true],
+  ['another byte', new Uint8Array([1, 2]), new Uint8Array([1, 3]), false],
+  ['another length', new Uint8Array([1]), new Uint8Array([1, 0]), false],
+  ['two element types', new Uint8Array([1]), new Int8Array([1]), false],
+  ['equal floats with NaN', new Float64Array([NaN, 0]), new Float64Array([NaN, -0]), true],
+  ['a typed array against an array', new Uint8Array([1]), [1], false]
+])
+
+testCases('boxed primitives', [
+  ['equal numbers', new Number(1), new Number(1), true],
+  ['different numbers', new Number(1), new Number(2), false],
+  ['equal booleans', new Boolean(false), new Boolean(false), true],
+  ['different booleans', new Boolean(false), new Boolean(true), false],
+  ['equal strings', new String('a'), new String('a'), true],
+  ['different strings', new String('a'), new String('b'), false],
+  ['a regular expression against a string of it', /a/, new String('/a/'), false]
+])
+
+testCases('errors', [
+  ['one name and message', new TypeError('a'), new TypeError('a'), true],
+  ['another message', new Error('a'), new Error('b'), false],
+  ['another name', new TypeError('a'), new RangeError('a'), false]
+])
+
+/** `lodash-es` `isEqual` reads inside these, and no caller compares them. */
+Deno.test('isDeepEqual - kinds equal to themselves only, unlike lodash', () => {
+  const pairs: [unknown, unknown][] = [
+    [new ArrayBuffer(1), new ArrayBuffer(1)],
+    [new DataView(new ArrayBuffer(1)), new DataView(new ArrayBuffer(1))],
+    [new Number(1), 1]
+  ]
+
+  for (const [left, right] of pairs) {
+    assertEquals([isDeepEqual(left, left), isDeepEqual(left, right)], [true, false])
+    assertEquals(lodashIsEqual(left, right), true)
+  }
+})
+
 testCases('cycles', [
   ['two equal cyclic objects', toCycle(1), toCycle(1), true],
   ['two cyclic objects with another value', toCycle(1), toCycle(2), false],
@@ -187,6 +229,12 @@ testCases('cycles', [
 function toShared(): unknown[] {
   const shared = { a: 1 }
   return [shared, shared]
+}
+
+/** An array of two equal objects, taken at the indices in `order`. */
+function toSharedAt(...order: (0 | 1)[]): unknown[] {
+  const shared = [{ a: 1 }, { a: 1 }] as const
+  return order.map(index => shared[index])
 }
 
 type Cycle = { value: number; self?: Cycle }
