@@ -25,6 +25,40 @@ type Held = {
   models: readonly string[]
 }
 
+/** Declared projections whose answers are the same: the plan asks one for all of them. */
+type ProjectionGroup = {
+  projection: DeclaredProjection
+  /** How many declared projections it answers for, itself included. */
+  size: number
+}
+
+/** The declared projections of one kind. */
+type DeclaredOfType = {
+  groups: ProjectionGroup[]
+  /** For each declared projection, in order: the index of its group in `groups`. */
+  groupOf: number[]
+}
+
+/** Whether two declared projections of one kind give every subject the same answer. */
+const haveSameAnswers = (first: DeclaredProjection, second: DeclaredProjection): boolean =>
+  first.id === second.id &&
+  first.toEnrichments === second.toEnrichments &&
+  first.toExportPath === second.toExportPath
+
+/** Groups the declared projections of one kind. The groups keep the order of their first projections. */
+const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => {
+  const asked = projections.filter(
+    (projection, index) => projections.findIndex(other => haveSameAnswers(other, projection)) === index
+  )
+  const groupOf = projections.map(projection => asked.findIndex(other => haveSameAnswers(other, projection)))
+  const groups = asked.map((projection, index) => ({
+    projection,
+    size: groupOf.filter(group => group === index).length
+  }))
+
+  return { groups, groupOf }
+}
+
 /**
  * Which subjects of a run hold each file, known before the run from what the
  * entries declared. A subject holds a file when it can write to it or read
@@ -49,7 +83,7 @@ type Held = {
 export class FilePlan {
   #context: GenerateContextType
   /** The declared projections, by the kind of subject they take. */
-  #projections: Map<DeclaredProjection['type'], DeclaredProjection[]>
+  #projections: Map<DeclaredProjection['type'], DeclaredOfType>
   #toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
   #paths: WorkspacePath[] = []
   #indexes = new Map<WorkspacePath, number>()
@@ -66,13 +100,19 @@ export class FilePlan {
   /**
    * How many times a projection could not say where a subject's file is: a
    * static threw, or the subject's enrichments have variants and no `main`.
+   * Each declared projection counts, also one that another is asked for.
    * The run reports such a fault where it happens. The plan leaves the file out.
    */
   unanswered = 0
 
   constructor({ context, subjects, projections, reach, toFilePath }: FilePlanArgs) {
     this.#context = context
-    this.#projections = Map.groupBy(projections, projection => projection.type)
+    this.#projections = new Map(
+      [...Map.groupBy(projections, projection => projection.type)].map(([type, ofType]) => [
+        type,
+        toDeclaredOfType(ofType)
+      ])
+    )
     this.#toFilePath = toFilePath
 
     subjects.forEach(subject => {
@@ -180,29 +220,44 @@ export class FilePlan {
 
   /**
    * The files the declared projections of a subject's kind map it to, for
-   * each of its variants. Each variant is answered on its own, as the run
-   * runs each on its own: a variant that throws leaves out its file only.
+   * each of its variants: one for each declared projection and variant, in the
+   * order of the declared projections.
    */
   #toFiles(subject: PlannedSubject): number[] {
-    const projections = this.#projections.get(subject.type) ?? []
+    const declared = this.#projections.get(subject.type)
 
-    return projections.flatMap(projection =>
-      this.#toVariants(subject, projection).flatMap(variant => {
-        try {
-          const exportPath = subject.toExportPath({ projection, context: this.#context, variant })
+    if (declared === undefined) {
+      return []
+    }
 
-          return exportPath === undefined ? [] : [this.#toIndex(this.#toFilePath(exportPath, projection.id))]
-        } catch {
-          this.unanswered += 1
+    const filesOfGroup = declared.groups.map(group => this.#toGroupFiles(subject, group))
 
-          return []
-        }
-      })
-    )
+    return declared.groupOf.flatMap(group => filesOfGroup[group])
   }
 
-  /** The variants of a subject's enrichments for a projection, or none when they have no `main`. */
-  #toVariants(subject: PlannedSubject, projection: DeclaredProjection): string[] {
+  /**
+   * The files one group maps a subject to. Each variant is answered on its
+   * own, as the run runs each on its own: a variant that throws leaves out its
+   * file only.
+   */
+  #toGroupFiles(subject: PlannedSubject, group: ProjectionGroup): number[] {
+    const { projection, size } = group
+
+    return this.#toVariants(subject, group).flatMap(variant => {
+      try {
+        const exportPath = subject.toExportPath({ projection, context: this.#context, variant })
+
+        return exportPath === undefined ? [] : [this.#toIndex(this.#toFilePath(exportPath, projection.id))]
+      } catch {
+        this.unanswered += size
+
+        return []
+      }
+    })
+  }
+
+  /** The variants of a subject's enrichments for a group, or none when they have no `main`. */
+  #toVariants(subject: PlannedSubject, { projection, size }: ProjectionGroup): string[] {
     try {
       return toVariantList({
         opEnrichments: this.#context.readEnrichment([projection.id, ...subject.enrichmentPath]),
@@ -210,7 +265,7 @@ export class FilePlan {
         operationLabel: subject.label
       })
     } catch {
-      this.unanswered += 1
+      this.unanswered += size
 
       return []
     }
