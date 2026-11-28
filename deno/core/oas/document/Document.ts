@@ -8,6 +8,7 @@ import type { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityR
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
+import { takeUnlistedOperations } from '@/oas/document/documentSource.ts'
 
 /**
  * Fields that define the structure of an OpenAPI v3 document.
@@ -341,10 +342,20 @@ export class OasDocument {
     return this.#fields.servers
   }
 
-  /** List of all operations for the API */
+  /**
+   * List of all operations for the API. In a run with `onArtifact` the parsed
+   * operations are let go once the file plan is built; the first time they
+   * are listed after that, each is built again and kept.
+   */
   get operations(): OasOperation[] {
     if (!this.#fields) {
       throw new Error(`Accessing 'operations' before fields are set`)
+    }
+
+    const list = takeUnlistedOperations(this)
+
+    if (list !== undefined) {
+      this.#fields.operations = list()
     }
 
     return this.#fields.operations

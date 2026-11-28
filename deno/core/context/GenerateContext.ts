@@ -78,6 +78,7 @@ import {
   type Subject
 } from '@/context/Subject.ts'
 import { FilePlan } from '@/context/FilePlan.ts'
+import { BuiltOnRead } from '@/context/BuiltOnRead.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
 export {
@@ -743,13 +744,21 @@ export class GenerateContext implements GenerateContextType {
       ...modelSteps.flatMap((step, index) => [step, ...(readyAfter.get(index + 1) ?? [])])
     ]
 
-    const plan = this.toFilePlan({ subjects: steps.map(({ subject }) => subject), reach })
+    const subjects = steps.map(({ subject }) => subject)
+    const plan = this.toFilePlan({ subjects, reach })
+
+    // The plan asked the pass 1 operations. From here each step builds its
+    // operation again, and each schema is built when it is read.
+    const builtOnRead = BuiltOnRead.start({ document: oasDocument, subjects, reach })
 
     steps.forEach(step => {
+      builtOnRead?.start(step.subject)
       step.run()
 
       // A run that has failed gives no more files: it will write nothing.
       const complete = plan.finish(step.subject)
+
+      builtOnRead?.finish(step.subject)
 
       if (this.#failedItems.length === 0) {
         complete.forEach(path => this.#release(path, onFile))

@@ -33,6 +33,7 @@ import { toSerializedError } from '@/types/SerializedError.ts'
 import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
 import { GenerationFailure } from '@/context/toGenerationFailure.ts'
 import { toCountPhrase } from '@/helpers/toCountPhrase.ts'
+import { markPlannedParse } from '@/oas/document/documentSource.ts'
 
 /**
  * Represents the parse phase of the SKMTC pipeline.
@@ -488,7 +489,14 @@ export class CoreContext {
       this.#phaseName = 'parse'
       this.#parseIssues = []
       this.#enrichmentWarnings = []
-      const phase = this.#setupParsePhase(document, settings)
+
+      // A capturing render and an inspection read every file at the end
+      // of the run, so such a run gives no file before then. A run that
+      // gives files early can build its operations and schemas again when
+      // a generator reads them, so the parse context knows it first.
+      const givesFilesEarly = onArtifact !== undefined && !attribution?.postPass && !inspect
+
+      const phase = this.#setupParsePhase(document, settings, givesFilesEarly)
       this.#phase = phase
       this.#parseIssues = phase.context.issues
       const parsedDocument: SkmtcParsedDocument = stackTrail.trace('parse', st =>
@@ -521,10 +529,6 @@ export class CoreContext {
             captureChannel
           })
           this.#phase = generatePhase
-
-          // A capturing render and an inspection read every file at the end
-          // of the run, so such a run gives no file before then.
-          const givesFilesEarly = onArtifact !== undefined && !attribution?.postPass && !inspect
 
           const generated = generatePhase.context.toArtifacts(
             st,
@@ -867,7 +871,7 @@ export class CoreContext {
     }
   }
 
-  #setupParsePhase(input: SkmtcDocumentInput, settings?: ClientSettings): ParsePhase {
+  #setupParsePhase(input: SkmtcDocumentInput, settings?: ClientSettings, planned = false): ParsePhase {
     if (settings?.parse && settings.system) {
       this.logger.warn(
         'settings.parse and settings.system are both set: settings.parse is used and settings.system is ignored. ' +
@@ -881,6 +885,10 @@ export class CoreContext {
       silent: this.silent,
       system: settings?.parse ?? settings?.system
     })
+
+    if (planned) {
+      markPlannedParse(parseContext)
+    }
 
     return { type: 'parse', context: parseContext }
   }

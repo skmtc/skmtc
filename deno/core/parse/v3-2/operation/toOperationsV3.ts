@@ -134,89 +134,108 @@ export const toOperationsV3 = ({
     return []
   }
 
-  return Object.entries(paths).flatMap(([path, pathItem]) => {
-    return stackTrail.trace(path, pathStack => {
-      if (!pathItem) {
-        return []
+  return Object.entries(paths).flatMap(([path, pathItem]) =>
+    stackTrail.trace(path, pathStack =>
+      pathItem ? toPathOperationsV3({ path, pathItem, stackTrail: pathStack, context }) : []
+    )
+  )
+}
+
+export type ToPathOperationsV3Args = {
+  path: string
+  pathItem: OpenAPIV3.PathItemObject
+  /** The trail of the path item, with `path` already pushed. */
+  stackTrail: StackTrail
+  context: ParseContextType
+  /** Parses only the operation at this method. */
+  method?: Method
+}
+
+/**
+ * The operations of the path item at `path`. They share one parsed path
+ * item. With `method`, only the operation at that method is parsed.
+ */
+export const toPathOperationsV3 = ({
+  path,
+  pathItem,
+  stackTrail: pathStack,
+  context,
+  method: only
+}: ToPathOperationsV3Args): OasOperation[] => {
+  const fixedFields = dropAdditionalOperationsV3({ pathItem, stackTrail: pathStack, context })
+
+  const cleaned = Object.entries(fixedFields).reduce<MethodObjects>(
+    ({ rest, methodObject }, [key, operation]) => {
+      const method = toPathItemMethod(key)
+
+      if (method) {
+        const { [method]: _deleted, ...remaining } = rest
+
+        return {
+          rest: remaining,
+          methodObject: {
+            ...methodObject,
+            [method]: operation
+          }
+        }
       }
 
-      const fixedFields = dropAdditionalOperationsV3({ pathItem, stackTrail: pathStack, context })
+      return { rest, methodObject }
+    },
+    {
+      rest: fixedFields,
+      methodObject: {}
+    }
+  )
 
-      const cleaned = Object.entries(fixedFields).reduce<MethodObjects>(
-        ({ rest, methodObject }, [key, operation]) => {
-          const method = toPathItemMethod(key)
+  const pathItemResult = !isEmpty(cleaned.rest)
+    ? toPathItemV3({ pathItem: cleaned.rest, stackTrail: pathStack, context })
+    : undefined
+  const pathItemObject = pathItemResult?.pathItem
+  const brokenParameters = pathItemResult?.brokenParameters ?? []
 
-          if (method) {
-            const { [method]: _deleted, ...remaining } = rest
-
-            return {
-              rest: remaining,
-              methodObject: {
-                ...methodObject,
-                [method]: operation
-              }
-            }
-          }
-
-          return { rest, methodObject }
-        },
-        {
-          rest: fixedFields,
-          methodObject: {}
+  return Object.entries(cleaned.methodObject)
+    .filter(([method]) => only === undefined || method === only)
+    .map(([method, operation]) => {
+      // Use `pathStack` (the trail with `path` already pushed),
+      // not the outer `stackTrail` — otherwise downstream traces
+      // record paths:<method>:... and lose the actual path
+      // segment, which breaks `OasDocument.removeItem` and the
+      // dependency-ref invalidation it backs.
+      return pathStack.trace(method, st => {
+        if (!operation) {
+          return
         }
-      )
 
-      const pathItemResult = !isEmpty(cleaned.rest)
-        ? toPathItemV3({ pathItem: cleaned.rest, stackTrail: pathStack, context })
-        : undefined
-      const pathItemObject = pathItemResult?.pathItem
-      const brokenParameters = pathItemResult?.brokenParameters ?? []
+        if (isDroppedByPathParameter({ brokenParameters, operation, stackTrail: st, context })) {
+          return undefined
+        }
 
-      return Object.entries(cleaned.methodObject)
-        .map(([method, operation]) => {
-          // Use `pathStack` (the trail with `path` already pushed),
-          // not the outer `stackTrail` — otherwise downstream traces
-          // record paths:<method>:... and lose the actual path
-          // segment, which breaks `OasDocument.removeItem` and the
-          // dependency-ref invalidation it backs.
-          return pathStack.trace(method, st => {
-            if (!operation) {
-              return
-            }
-
-            if (
-              isDroppedByPathParameter({ brokenParameters, operation, stackTrail: st, context })
-            ) {
-              return undefined
-            }
-
-            try {
-              return toOperationV3({
-                operation,
-                operationInfo: {
-                  method: method as Method,
-                  path,
-                  pathItem: pathItemObject
-                },
-                stackTrail: st,
-                context
-              })
-            } catch (error) {
-              const normalized = error instanceof Error ? error : new Error(String(error))
-              context.logIssueNoKey({
-                parent: operation,
-                level: 'error',
-                message: normalized.message,
-                cause: normalized,
-                stackTrail: st,
-                type: 'INVALID_OPERATION'
-              })
-
-              return undefined
-            }
+        try {
+          return toOperationV3({
+            operation,
+            operationInfo: {
+              method: method as Method,
+              path,
+              pathItem: pathItemObject
+            },
+            stackTrail: st,
+            context
           })
-        })
-        .filter((item): item is OasOperation => Boolean(item))
+        } catch (error) {
+          const normalized = error instanceof Error ? error : new Error(String(error))
+          context.logIssueNoKey({
+            parent: operation,
+            level: 'error',
+            message: normalized.message,
+            cause: normalized,
+            stackTrail: st,
+            type: 'INVALID_OPERATION'
+          })
+
+          return undefined
+        }
+      })
     })
-  })
+    .filter((item): item is OasOperation => Boolean(item))
 }

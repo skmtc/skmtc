@@ -8,6 +8,7 @@ import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import type { GqlOperation } from '@/gql/operation/GqlOperation.ts'
 import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
 import type { Reach } from '@/parse/Reach.ts'
+import type { OperationPlace } from '@/oas/document/documentSource.ts'
 import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type { Method } from '@/types/Method.ts'
@@ -91,19 +92,76 @@ export type Subject<Entry, Filter> = PlannedSubject & {
   toSource(args: ToSourceArgs): OasOperationSource | WebhookSource | GqlOperationSource | ModelSource
 }
 
-/** An OpenAPI operation as a subject. Its results and enrichments are at `[path][method]`. */
+/** What builds an operation again from its place, and lets it go. */
+export type OperationLoader = {
+  load(place: OperationPlace): OasOperation
+  letGo(place: OperationPlace): void
+}
+
+/**
+ * An OpenAPI operation as a subject. Its results and enrichments are at `[path][method]`.
+ *
+ * It holds the operation it is constructed with. In a run that builds
+ * operations on read, it lets that one go once the file plan is built. In
+ * its step, the first read builds its operation through the document, and
+ * it lets the operation go when the step has run.
+ */
 export class OasOperationSubject implements Subject<OasOperationEntry, IncludePaths | SkipPaths> {
   readonly type = 'oasOperation'
-  operation: OasOperation
+  readonly path: string
+  readonly method: Method
   trail: string[]
   enrichmentPath: string[]
   label: string
+  #operation: OasOperation | undefined
+  #loader: OperationLoader | undefined
+  /** Whether its step runs now. */
+  #inStep = false
 
   constructor(operation: OasOperation) {
-    this.operation = operation
+    this.#operation = operation
+    this.path = operation.path
+    this.method = operation.method
     this.trail = [operation.path, operation.method]
     this.enrichmentPath = this.trail
     this.label = `${operation.method.toUpperCase()} ${operation.path}`
+  }
+
+  /**
+   * Its operation. In a run that builds operations on read, only while its
+   * step runs: the first read in the step builds it.
+   */
+  get operation(): OasOperation {
+    if (this.#operation === undefined && this.#inStep && this.#loader !== undefined) {
+      this.#operation = this.#loader.load(this)
+    }
+
+    if (this.#operation === undefined) {
+      throw new Error(`The operation of ${this.label} is read outside its step, after it was let go`)
+    }
+
+    return this.#operation
+  }
+
+  /** Lets go of the operation it was constructed with: from now on, `loader` gives it. */
+  buildOnRead(loader: OperationLoader): void {
+    this.#loader = loader
+    this.#operation = undefined
+  }
+
+  /** Its step starts. A step that never reads its operation, such as one with no generator, builds none. */
+  startStep(): void {
+    this.#inStep = true
+  }
+
+  /** Its step has run: it lets go of the operation the step built. */
+  finishStep(): void {
+    this.#inStep = false
+
+    if (this.#loader !== undefined) {
+      this.#loader.letGo(this)
+      this.#operation = undefined
+    }
   }
 
   isSupported({ entry, context, variant }: AskArgs<OasOperationEntry>): boolean {
@@ -114,9 +172,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
   }
 
   matches(filter: IncludePaths | SkipPaths | undefined, variant: string): boolean {
-    const { path, method } = this.operation
-
-    return matchesPathFilter({ paths: filter, path, method, variant })
+    return matchesPathFilter({ paths: filter, path: this.path, method: this.method, variant })
   }
 
   transform({ entry, context, variant }: AskArgs<OasOperationEntry>): void {
@@ -138,7 +194,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
   }
 
   toNamedModels(reach: Reach): readonly string[] {
-    return reach.namedByOperation(this.operation)
+    return reach.namedByOperation(this)
   }
 
   toSource({ generatorId, variant }: ToSourceArgs): OasOperationSource {
