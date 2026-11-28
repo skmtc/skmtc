@@ -35,7 +35,6 @@ import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
-import type { RefName } from '@/types/RefName.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
@@ -291,8 +290,13 @@ const toOasDocument = (context: GenerateContextType): OasDocument => {
   return context.document.value
 }
 
-const toComponentSchema = (context: GenerateContextType, name: string) =>
-  toOasDocument(context).components?.schemas?.[name as RefName]
+/** A read of `components.schemas[name]`, as a generator reads it. */
+const toComponentSchema = (context: GenerateContextType, name: string) => {
+  const components = toOasDocument(context).components
+  const refName = components?.toSchemasRefNames().find(each => each === name)
+
+  return refName === undefined ? undefined : components?.schemas?.[refName]
+}
 
 for (const openapi of openapis) {
   Deno.test(`${openapi} a run with onArtifact gives the same files, bytes and parse issues as one without`, () => {
