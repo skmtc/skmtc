@@ -102,9 +102,9 @@ export type OperationLoader = {
  * An OpenAPI operation as a subject. Its results and enrichments are at `[path][method]`.
  *
  * It holds the operation it is constructed with. In a run that builds
- * operations on read, it lets that one go once the file plan is built, loads
- * its operation through the document when its step runs, and lets it go
- * when told to.
+ * operations on read, it lets that one go once the file plan is built. In
+ * its step, the first read builds its operation through the document, and
+ * it lets the operation go when the step has run.
  */
 export class OasOperationSubject implements Subject<OasOperationEntry, IncludePaths | SkipPaths> {
   readonly type = 'oasOperation'
@@ -115,6 +115,8 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
   label: string
   #operation: OasOperation | undefined
   #loader: OperationLoader | undefined
+  /** Whether its step runs now. */
+  #inStep = false
 
   constructor(operation: OasOperation) {
     this.#operation = operation
@@ -125,8 +127,15 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
     this.label = `${operation.method.toUpperCase()} ${operation.path}`
   }
 
-  /** Its operation. In a run that builds operations on read, only while its step runs. */
+  /**
+   * Its operation. In a run that builds operations on read, only while its
+   * step runs: the first read in the step builds it.
+   */
   get operation(): OasOperation {
+    if (this.#operation === undefined && this.#inStep && this.#loader !== undefined) {
+      this.#operation = this.#loader.load(this)
+    }
+
     if (this.#operation === undefined) {
       throw new Error(`The operation of ${this.label} is read outside its step, after it was let go`)
     }
@@ -140,15 +149,15 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
     this.#operation = undefined
   }
 
-  /** Loads its operation for its step. */
-  load(): void {
-    if (this.#loader !== undefined) {
-      this.#operation = this.#loader.load(this)
-    }
+  /** Its step starts. A step that never reads its operation, such as one with no generator, builds none. */
+  startStep(): void {
+    this.#inStep = true
   }
 
-  /** Lets go of the operation its step loaded. */
-  letGo(): void {
+  /** Its step has run: it lets go of the operation the step built. */
+  finishStep(): void {
+    this.#inStep = false
+
     if (this.#loader !== undefined) {
       this.#loader.letGo(this)
       this.#operation = undefined

@@ -61,17 +61,20 @@ export class BuiltOnRead {
     return new BuiltOnRead(new SchemasOnRead({ document, source, subjects, reach }))
   }
 
-  /** `subject`'s step starts: its operation is built, for every generator of the step. */
+  /**
+   * `subject`'s step starts. The first read of its operation in the step
+   * builds it, and every generator of the step gets that object.
+   */
   start(subject: PlannedSubject): void {
     if (subject instanceof OasOperationSubject) {
-      subject.load()
+      subject.startStep()
     }
   }
 
   /** `subject`'s step has run: its operation goes, and each schema no subject left reaches. */
   finish(subject: PlannedSubject): void {
     if (subject instanceof OasOperationSubject) {
-      subject.letGo()
+      subject.finishStep()
     }
 
     this.#schemas.finish(subject)
