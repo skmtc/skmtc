@@ -247,9 +247,9 @@ key — just the two scalars.
 Why not the full object? Identity stability. Each call to a
 `to…ContentSettings` method builds a new `ContentSettings`, and equal
 inputs give an equal name and path. Keying by scalars sidesteps the
-issue of comparing object references. (For a model with no projection
-options, the engine calls `toIdentifierName` and `toExportPath` once in
-a run for each projection, ref and variant.)
+issue of comparing object references. (With no projection options,
+`toModelContentSettings` calls `toIdentifierName` and `toExportPath`
+once in a run for each projection, ref and variant.)
 
 ## Examples
 

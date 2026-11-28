@@ -263,7 +263,9 @@ dependencies in its constructor.
 
 Probably a non-pure `toIdentifierName` or `toExportPath` — same input
 producing different output across calls. The cache splits into two
-entries. See [cross-generator-coordination.md](cross-generator-coordination.md#identifier-and-exportpath-are-pure-functions).
+entries. A model call with no projection options cannot cause this: it
+keeps its first name and export path for the run. See
+[cross-generator-coordination.md](cross-generator-coordination.md#identifier-and-exportpath-are-pure-functions).
 
 ### "`Registered definition mismatch`"
 
