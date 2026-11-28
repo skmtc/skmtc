@@ -202,7 +202,8 @@ build it.
 
 The run also builds each operation and each component schema a second time.
 To use less memory, it lets each parsed schema go when it has parsed it,
-and the parsed operations go when the plan is complete.
+and the parsed operations go when the plan is complete. A schema that is a
+`$ref` goes when the plan is complete too.
 Each step builds its operation again. The run builds a schema again when a
 generator reads it, and keeps it while a later subject can reach it. For a
 document of 18,000 operations, the run takes about 3.0 s, not 2.5 s.

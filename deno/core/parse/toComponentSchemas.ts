@@ -59,7 +59,7 @@ export const toComponentSchemas = ({
       context,
       type: 'INVALID_SCHEMA',
       parent: schema,
-      fn: st => toSchema({ schema, stackTrail: st, context })
+      fn: schemaTrail => toSchema({ schema, stackTrail: schemaTrail, context })
     })
 
     if (value !== undefined) {
