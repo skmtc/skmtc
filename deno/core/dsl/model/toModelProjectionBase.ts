@@ -68,7 +68,10 @@ export type ModelProjectionBaseConfig<
   ProjectionOptions = undefined
 > = {
   id: string
-  /** Pure: the cache-key name (the cache-check path runs this). */
+  /**
+   * Pure: the cache-key name. With no projection options,
+   * `toModelContentSettings` asks for it once in a run and keeps it.
+   */
   toIdentifierName: (args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>) => string
   /**
    * Context-aware, overridable: the non-`name` parts of the identifier
