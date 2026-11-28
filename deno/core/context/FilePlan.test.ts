@@ -11,7 +11,8 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { GqlOperationSubject, ModelSubject, OasOperationSubject, type PlannedSubject } from '@/context/Subject.ts'
 import type { FilePlan } from '@/context/FilePlan.ts'
-import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
+import type { DeclaredOasOperationProjection, DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
+import type { ToOasOperationExportPathArgs } from '@/dsl/operation/oas/types.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toModelKey, toSchemaComponentRef } from '@/helpers/refFns.ts'
@@ -293,6 +294,199 @@ Deno.test('FilePlan - a variant whose static throws is left out, and the other v
 
   assertEquals(plan.unanswered, 1)
   assertEquals(plan.filesOf(operation('/ping')), [operationFile('/ping', 'main')])
+})
+
+/**
+ * An operation projection as {@link operationFiles}, with each subject and
+ * variant its `toExportPath` is asked for.
+ */
+const toCountedOperationFiles = () => {
+  const asked: string[] = []
+  const projection: DeclaredOasOperationProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    toEnrichments: () => undefined,
+    toExportPath: ({ operation, variant }) => {
+      asked.push(`${operation.path} ${variant}`)
+
+      return `@/operations${operation.path}.${variant}.ts`
+    }
+  }
+
+  return { asked, projection }
+}
+
+const pingVariants: ClientSettings = { enrichments: { operations: { '/ping': { get: { main: {}, other: {} } } } } }
+
+// A generator's projections extend one base and inherit its statics, so a
+// copy of an object with the same functions stands for a second projection.
+Deno.test('FilePlan - projections with the same id and statics are asked one time for each subject and variant', () => {
+  const operations = toCountedOperationFiles()
+  const askedModels: string[] = []
+  const models: DeclaredProjection = {
+    id: 'twins',
+    type: 'model',
+    toEnrichments: () => undefined,
+    toExportPath: ({ ref }) => {
+      askedModels.push(ref.refName)
+
+      return `@/models/${ref.refName}.ts`
+    }
+  }
+
+  const { plan, operation, subjects } = toPlanned({
+    settings: pingVariants,
+    operationProjections: [operations.projection, { ...operations.projection }, models, { ...models }]
+  })
+
+  assertEquals(sorted(operations.asked), sorted(['/orders main', '/tags main', '/ping main', '/ping other']))
+  assertEquals(sorted(askedModels), sorted(['Order', 'Customer', 'Address', 'Tag']))
+  assertEquals(
+    sorted(plan.filesOf(operation('/orders'))),
+    sorted([operationFile('/orders'), modelFile('Order'), modelFile('Customer'), modelFile('Address')])
+  )
+  assertEquals(
+    sorted(plan.filesOf(operation('/ping'))),
+    sorted([operationFile('/ping'), operationFile('/ping', 'other')])
+  )
+  assertEquals(
+    sorted(subjects.flatMap(subject => plan.finish(subject))),
+    sorted([
+      ...['/orders', '/tags', '/ping'].map(path => operationFile(path)),
+      operationFile('/ping', 'other'),
+      ...['Order', 'Customer', 'Address', 'Tag'].map(modelFile)
+    ])
+  )
+})
+
+// A file is given at the last hold on it. The second projection of the first
+// group comes after `between`, so its file is given after that one's.
+Deno.test('FilePlan - finish gives files in the order of the declared projections, not of their groups', () => {
+  const between: DeclaredProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    toEnrichments: () => undefined,
+    toExportPath: ({ operation }) => `@/between${operation.path}.ts`
+  }
+  const { plan, operation } = toPlanned({ operationProjections: [operationFiles, between, { ...operationFiles }] })
+
+  assertEquals(plan.finish(operation('/ping')), ['@/between/ping.generated.ts', operationFile('/ping')])
+})
+
+Deno.test('FilePlan - projections with the same id and another toExportPath are each asked', () => {
+  const first = toCountedOperationFiles()
+  const askedSecond: string[] = []
+  const second: DeclaredOasOperationProjection = {
+    ...first.projection,
+    toExportPath: ({ operation }) => {
+      askedSecond.push(operation.path)
+
+      return `@/second${operation.path}.ts`
+    }
+  }
+
+  const { plan, operation } = toPlanned({ operationProjections: [first.projection, second] })
+
+  assertEquals(sorted(first.asked), sorted(['/orders main', '/tags main', '/ping main']))
+  assertEquals(sorted(askedSecond), sorted(['/orders', '/tags', '/ping']))
+  assertEquals(
+    sorted(plan.filesOf(operation('/ping'))),
+    sorted([operationFile('/ping'), '@/second/ping.generated.ts'])
+  )
+})
+
+Deno.test('FilePlan - projections with the same id and another toEnrichments are each asked', () => {
+  const first: DeclaredProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    toEnrichments: () => 'first',
+    toExportPath: ({ operation, enrichments }) => `@/${enrichments}${operation.path}.ts`
+  }
+  const second: DeclaredProjection = { ...first, toEnrichments: () => 'second' }
+  const { plan, operation } = toPlanned({ operationProjections: [first, second] })
+
+  assertEquals(
+    sorted(plan.filesOf(operation('/ping'))),
+    sorted(['@/first/ping.generated.ts', '@/second/ping.generated.ts'])
+  )
+})
+
+// A getter that makes its function when read is equal to no other, itself
+// included: the projection is a group of its own.
+Deno.test('FilePlan - a projection whose static is a new function at each read is asked', () => {
+  const readAnew: DeclaredProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    toEnrichments: () => undefined,
+    get toExportPath() {
+      return ({ operation }: ToOasOperationExportPathArgs<unknown, unknown>) => `@/anew${operation.path}.ts`
+    }
+  }
+  const { plan, operation } = toPlanned({ operationProjections: [operationFiles, readAnew] })
+
+  assertEquals(
+    sorted(plan.filesOf(operation('/ping'))),
+    sorted([operationFile('/ping'), '@/anew/ping.generated.ts'])
+  )
+})
+
+// The id is where a projection's enrichments are, and so its variants.
+Deno.test('FilePlan - projections with the same statics and another id are each asked', () => {
+  const operations = toCountedOperationFiles()
+  const { plan, operation } = toPlanned({
+    settings: pingVariants,
+    operationProjections: [{ ...operations.projection, id: 'plain' }, operations.projection]
+  })
+
+  assertEquals(
+    sorted(operations.asked),
+    sorted([
+      ...['/orders main', '/tags main', '/ping main'],
+      ...['/orders main', '/tags main', '/ping main', '/ping other']
+    ])
+  )
+  assertEquals(
+    sorted(plan.filesOf(operation('/ping'))),
+    sorted([operationFile('/ping'), operationFile('/ping', 'other')])
+  )
+})
+
+// `unanswered` is a count for each declared projection, asked or not.
+Deno.test('FilePlan - a static that throws is counted one time for each projection of its group', () => {
+  const asked: string[] = []
+  const throwsForTags: DeclaredProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    toEnrichments: () => undefined,
+    toExportPath: ({ operation, variant }) => {
+      asked.push(operation.path)
+
+      if (operation.path === '/tags') {
+        throw new Error('no path for /tags')
+      }
+
+      return `@/operations${operation.path}.${variant}.ts`
+    }
+  }
+
+  const { plan, operation } = toPlanned({
+    operationProjections: [throwsForTags, { ...throwsForTags }, modelFiles]
+  })
+
+  assertEquals(asked.filter(path => path === '/tags'), ['/tags'])
+  assertEquals(plan.unanswered, 2)
+  assertEquals(plan.filesOf(operation('/tags')), [modelFile('Tag')])
+  assertEquals(plan.filesOf(operation('/ping')), [operationFile('/ping')])
+})
+
+Deno.test('FilePlan - variants with no main are counted one time for each projection of a group', () => {
+  const { plan, operation } = toPlanned({
+    settings: { enrichments: { operations: { '/ping': { get: { other: {} } } } } },
+    operationProjections: [operationFiles, { ...operationFiles }]
+  })
+
+  assertEquals(plan.unanswered, 2)
+  assertEquals(plan.filesOf(operation('/ping')), [])
 })
 
 // A `$ref` to a place inside a schema gives a model that is no component.

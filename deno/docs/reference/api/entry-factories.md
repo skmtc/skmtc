@@ -141,6 +141,12 @@ before a run which files the generator can write. The list is
 optional. In a run with [`onArtifact`](to-artifacts.md#onartifact), a list
 that does not have a projection the generator inserts can make the run fail.
 
+Projections can have the same `type`, `id`, `toEnrichments` function and
+`toExportPath` function. Core compares the functions by reference. To find
+the files before the run, core asks only one of these projections, and uses
+its answer for the others. Thus, the answer of such a static must not
+change with the class that core calls it on, through `this`.
+
 ### `toEnrichmentDefaults?: ({ context, <operation|ref>, variant }) => EnrichmentType | undefined` (optional)
 
 Compute the DEFAULT enrichment values for an item from its schema —

@@ -55,6 +55,11 @@ export type DeclaredGqlOperationProjection = {
  * and each one of another generator that it inserts, such as the model
  * projection an operation generator takes its schemas from. From the list,
  * core can know before a run which files the generator can write.
+ *
+ * Projections with the same `type` and `id`, and the same `toEnrichments`
+ * and `toExportPath` functions (compared by reference), are taken to give the
+ * same answers: the file plan asks one of them for all. So the answer of such
+ * a static must not depend on the class it is called on, through `this`.
  */
 export type DeclaredProjection =
   | DeclaredModelProjection
