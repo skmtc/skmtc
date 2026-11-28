@@ -255,7 +255,9 @@ A generator's `toIdentifierName` could depend on context state
 (e.g., reading `this.context.someState`), accidentally violating
 purity. The cache would then miss inconsistently — sometimes
 hitting, sometimes missing, depending on what state had been
-mutated when.
+mutated when. For a model with no projection options, the engine keeps
+the first name and export path for the run, so the first call decides
+both.
 
 This is an anti-pattern: generator authors should treat
 `toIdentifierName` and `toExportPath` as pure functions of their

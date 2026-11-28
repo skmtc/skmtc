@@ -244,10 +244,12 @@ those two fields exactly. They're derived from
 respectively. The full `ContentSettings` instance isn't part of the
 key — just the two scalars.
 
-Why not the full object? Identity stability. The static methods
-recompute fresh objects on every call (they're pure), but their
-outputs are equal-by-content. Keying by scalars sidesteps the issue
-of comparing object references.
+Why not the full object? Identity stability. Each call to a
+`to…ContentSettings` method builds a new `ContentSettings`, and equal
+inputs give an equal name and path. Keying by scalars sidesteps the
+issue of comparing object references. (For a model with no projection
+options, the engine calls `toIdentifierName` and `toExportPath` once in
+a run for each projection, ref and variant.)
 
 ## Examples
 

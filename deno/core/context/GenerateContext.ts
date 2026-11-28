@@ -215,6 +215,9 @@ const toKindRank = ({ type }: GeneratorConfig): number => {
   }
 }
 
+/** The name and the export path a model projection gives one model and variant. */
+type ModelIdentity = { name: string; exportPath: WorkspacePath }
+
 /** What one of a generator's subjects is called on its log line. */
 const toSubjectNoun = ({ type }: GeneratorConfig): string => {
   switch (type) {
@@ -1378,6 +1381,9 @@ export class GenerateContext implements GenerateContextType {
 
   #ejectedBySuffixedPathCache: Map<WorkspacePath, WorkspacePath> | undefined
 
+  /** By a model projection class: the name and the export path of each model and variant it was asked for. */
+  #modelIdentities = new Map<object, Map<string, ModelIdentity>>()
+
   /**
    * Look up an already-registered file by path, or `undefined` if none
    * exists. In a run with `onArtifact`, a lookup of a file that was given
@@ -1853,6 +1859,9 @@ export class GenerateContext implements GenerateContextType {
    * `toEnrichments` against the given `ref` and `variant`. The full
    * identifier is assembled through the projection's language
    * (`lang.toIdentifier`).
+   *
+   * With no projection options, `toIdentifierName` and `toExportPath` are
+   * asked once in a run for each projection, ref and variant.
    */
   toModelContentSettings<V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     args: BuildModelSettingsArgs<V, EnrichmentType, ProjectionOptions>
@@ -1860,15 +1869,35 @@ export class GenerateContext implements GenerateContextType {
     const { ref, projection, variant = DEFAULT_VARIANT } = args
     const options = readProjectionOptions<ProjectionOptions>(args)
     const enrichments = projection.toEnrichments({ ref, context: this, variant })
-    return new ContentSettings<EnrichmentType>({
-      identifier: projection.lang.toIdentifier({
-        name: projection.toIdentifierName({ ref, enrichments, variant, options }),
-        ...projection.toIdentifierType(ref, this)
-      }),
+
+    // A model is referred to many times in a run, and its name and its
+    // export path are the same each time: they come from the ref, the
+    // enrichments and the variant. With options they can differ, so only a
+    // call with no options is kept.
+    const key = options === undefined ? `${ref.refPath}\n${ref.refName}\n${variant}` : undefined
+    const kept = key === undefined ? undefined : this.#modelIdentities.get(projection)?.get(key)
+
+    const identity = kept ?? {
+      name: projection.toIdentifierName({ ref, enrichments, variant, options }),
       exportPath: this.#toContentSettingsExportPath(
         projection.toExportPath({ ref, enrichments, variant, options }),
         projection.id
-      ),
+      )
+    }
+
+    if (key !== undefined && kept === undefined) {
+      const byKey = this.#modelIdentities.get(projection) ?? new Map<string, ModelIdentity>()
+
+      byKey.set(key, identity)
+      this.#modelIdentities.set(projection, byKey)
+    }
+
+    return new ContentSettings<EnrichmentType>({
+      identifier: projection.lang.toIdentifier({
+        name: identity.name,
+        ...projection.toIdentifierType(ref, this)
+      }),
+      exportPath: identity.exportPath,
       enrichments,
       variant
     })

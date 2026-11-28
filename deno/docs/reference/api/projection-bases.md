@@ -395,6 +395,11 @@ coordination. If `toIdentifierName(args)` returned different names
 on successive calls, the cache would lose its uniqueness invariant
 and the order-independence guarantee would break.
 
+The engine relies on this for models. In a model call with no
+projection options, it calls the two statics once in a run for each
+projection, ref and variant. It keeps the name and the export path and
+uses them again.
+
 `toIdentifierType` is deliberately *not* under this constraint: it
 receives the `context` and runs only on cache-miss, so it may derive
 the declaration type from the resolved schema.
