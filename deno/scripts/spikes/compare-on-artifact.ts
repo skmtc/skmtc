@@ -17,7 +17,8 @@
  *   --work <dir>        where the copies and the outputs go (default: a new temporary directory)
  *   --documents <a,b>   the documents (default: every one in `core/_schemas`, and `--specs`' sentry,
  *                       github, cloudflare and Microsoft Graph documents)
- *   --specs <dir>       the directory of the public documents (default `../../skmtc-rs/bench/specs` from the repository)
+ *   --specs <dir>       the directory of the public documents, needed when `--documents` is left out:
+ *                       `sentry.json`, `github.json`, `cloudflare.json` and `msgraph/openapi.json` in it
  *   --sets <a,b+c>      what runs: a generator alone, or a stack joined by `+` (default: each stock
  *                       generator alone and the stacks below)
  *   --repeat <n>        `time`: runs for each side, alternated (default 3)
@@ -371,7 +372,7 @@ const main = async () => {
 
   const work = args.work ?? (await Deno.makeTempDir({ prefix: 'compare-on-artifact-' }))
   const repository = resolve(repositoryDeno, '..')
-  const specs = args.specs ?? resolve(repository, '..', '..', 'skmtc-rs', 'bench', 'specs')
+  const specs = args.specs
   const baseRef = args.base ?? 'origin/main'
   const baseRoot = join(work, 'base')
 
@@ -387,12 +388,22 @@ const main = async () => {
   }
 
   const schemas = join(repositoryDeno, 'core', '_schemas')
-  const documents =
-    args.documents?.split(',').map(path => resolve(path)) ??
-    [
-      ...[...Deno.readDirSync(schemas)].filter(({ name }) => /\.(json|yaml)$/.test(name) && name !== 'deno.json').map(({ name }) => join(schemas, name)).sort(),
+
+  const toDefaultDocuments = () => {
+    if (specs === undefined) {
+      throw new Error('Give --documents, or --specs for the default documents')
+    }
+
+    return [
+      ...[...Deno.readDirSync(schemas)]
+        .filter(({ name }) => /\.(json|yaml)$/.test(name) && name !== 'deno.json')
+        .map(({ name }) => join(schemas, name))
+        .sort(),
       ...['sentry.json', 'github.json', 'cloudflare.json', 'msgraph/openapi.json'].map(name => join(specs, name))
     ]
+  }
+
+  const documents = args.documents?.split(',').map(path => resolve(path)) ?? toDefaultDocuments()
   const generators = [...Deno.readDirSync(sides[0].generators)].filter(({ name }) => name.startsWith('gen-')).map(({ name }) => name).sort()
   const sets = args.sets?.split(',') ?? [...generators, ...stacks]
 
