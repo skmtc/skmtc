@@ -6,12 +6,13 @@
  * - Arrays are equal item by item; a hole is `undefined`.
  * - Objects need one constructor and the same own enumerable keys, in any
  *   order: `{ a: undefined }` is not `{}`. Private fields are not read.
- * - Dates and boxed primitives are equal by value, regular expressions by
- *   source and flags, errors by name and message, typed arrays by their items,
- *   and maps and sets by their entries in any order.
+ * - Dates and boxed booleans, numbers and strings are equal by value, regular
+ *   expressions by source and flags, errors by name and message, typed arrays
+ *   by their items, and maps and sets by their entries in any order.
  * - Cycles of the same shape are equal.
- * - Every other kind of object (an `ArrayBuffer`, a `DataView`, a promise) is
- *   equal to itself only. A boxed primitive is not equal to the primitive.
+ * - Every other kind of object (an `ArrayBuffer`, a `DataView`, a boxed symbol
+ *   or bigint, a promise) is equal to itself only. A boxed primitive is not
+ *   equal to the primitive.
  */
 export const isDeepEqual = (left: unknown, right: unknown): boolean =>
   isEqualWithin(left, right, new Map())

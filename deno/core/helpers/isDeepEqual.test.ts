@@ -231,6 +231,7 @@ testCases('boxed primitives', [
   ['different booleans', new Boolean(false), new Boolean(true), false],
   ['equal strings', new String('a'), new String('a'), true],
   ['different strings', new String('a'), new String('b'), false],
+  ['two boxes of one big integer', Object(1n), Object(1n), false],
   ['a regular expression against a string of it', /a/, new String('/a/'), false]
 ])
 
@@ -245,6 +246,7 @@ Deno.test('isDeepEqual - kinds equal to themselves only, unlike lodash', () => {
   const pairs: [unknown, unknown][] = [
     [new ArrayBuffer(1), new ArrayBuffer(1)],
     [new DataView(new ArrayBuffer(1)), new DataView(new ArrayBuffer(1))],
+    [Object(symbol), Object(symbol)],
     [new Number(1), 1]
   ]
 
