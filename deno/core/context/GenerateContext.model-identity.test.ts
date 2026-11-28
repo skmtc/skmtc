@@ -138,16 +138,34 @@ Deno.test('each variant, model and ref path gets its own name and path', () => {
   assertEquals(names, [...expected, ...expected])
 })
 
-Deno.test('a newline in a ref does not make two refs one', () => {
+Deno.test('parts that run together to one text stay different models', () => {
   const context = toContext()
   const projection = toProjection('model')
 
-  const names = ['#/$defs/Foo/x\ny', '#/$defs/Foo\nx/y'].map(
-    $ref =>
-      context.toModelContentSettings({ ref: toRefParts({ $ref }), projection }).identifier.name
+  // In pairs: ref path, ref name and variant spell one text, joined bare or by newlines.
+  const calls = [
+    { $ref: '#/$defs/Foo/ab', variant: 'cmain' },
+    { $ref: '#/$defs/Fooa/bc', variant: 'main' },
+    { $ref: '#/$defs/Bar/a', variant: 'bmain' },
+    { $ref: '#/$defs/Bar/ab', variant: 'main' },
+    { $ref: '#/$defs/Baz/x\ny', variant: 'main' },
+    { $ref: '#/$defs/Baz\nx/y', variant: 'main' }
+  ]
+
+  const names = calls.map(
+    ({ $ref, variant }) =>
+      context.toModelContentSettings({ ref: toRefParts({ $ref }), projection, variant }).identifier
+        .name
   )
 
-  assertEquals(names, ['model:#/$defs/Foo:x\ny:main:', 'model:#/$defs/Foo\nx:y:main:'])
+  assertEquals(names, [
+    'model:#/$defs/Foo:ab:cmain:',
+    'model:#/$defs/Fooa:bc:main:',
+    'model:#/$defs/Bar:a:bmain:',
+    'model:#/$defs/Bar:ab:main:',
+    'model:#/$defs/Baz:x\ny:main:',
+    'model:#/$defs/Baz\nx:y:main:'
+  ])
 })
 
 Deno.test('two projection classes of one model each get their own name and path', () => {

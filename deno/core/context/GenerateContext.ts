@@ -1874,8 +1874,11 @@ export class GenerateContext implements GenerateContextType {
     // export path are the same each time: they come from the ref, the
     // enrichments and the variant. With options they can differ, so only a
     // call with no options is kept.
+    // Each part of the key can hold any character: the lengths keep them apart.
     const key =
-      options === undefined ? JSON.stringify([ref.refPath, ref.refName, variant]) : undefined
+      options === undefined
+        ? `${ref.refPath.length}:${ref.refName.length}:${ref.refPath}${ref.refName}${variant}`
+        : undefined
     const kept = key === undefined ? undefined : this.#modelIdentities.get(projection)?.get(key)
 
     const identity = kept ?? {
