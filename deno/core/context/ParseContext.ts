@@ -64,6 +64,18 @@ import { toRefTargetV3 as toRefTargetV31 } from '@/parse/v3-1/ref/toRefTargetV3.
 import { toRefTargetV3 as toRefTargetV32 } from '@/parse/v3-2/ref/toRefTargetV3.ts'
 import type { ToRefTargetArgs } from '@/parse/v3-1/ref/toRefTargetV3.ts'
 import type { ComponentsEntry } from '@/oas/components/Components.ts'
+import { toPathOperationsV3 } from '@/parse/v3-0/operation/toOperationsV3.ts'
+import { toPathOperationsV3 as toPathOperationsV31 } from '@/parse/v3-1/operation/toOperationsV3.ts'
+import { toPathOperationsV3 as toPathOperationsV32 } from '@/parse/v3-2/operation/toOperationsV3.ts'
+import { toSchemaV3 } from '@/parse/v3-0/schema/toSchemasV3.ts'
+import { toSchemaV3 as toSchemaV31 } from '@/parse/v3-1/schema/toSchemasV3.ts'
+import { toSchemaV3 as toSchemaV32 } from '@/parse/v3-2/schema/toSchemasV3.ts'
+import type { OasDialect } from '@/parse/toOasDialect.ts'
+import { isPlannedParse, setDocumentSource, type OperationPlace } from '@/oas/document/documentSource.ts'
+import type { OasOperation } from '@/oas/operation/Operation.ts'
+import type { OasPathItem } from '@/oas/pathItem/PathItem.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { RefName } from '@/types/RefName.ts'
 
 // Re-exports kept here for backwards-compat with the previous flat
 // surface. New parser helpers should `import type` from
@@ -152,6 +164,25 @@ type ToDanglingAllOfMemberArgs = {
   error: DanglingRefError
   /** The schema that holds the `allOf`. */
   stackTrail: StackTrail
+}
+
+/** A path-level parameter that `#removePathParameterConsumer` took out of a path item: its `$ref`, or its name and `in`. */
+type RemovedPathParameter = ReturnType<typeof toNameAndIn> & {
+  entryRef: string | undefined
+}
+
+/** Takes a removed path-level parameter out of `pathItem`, which its operations share. */
+const removePathParameter = (
+  pathItem: OasPathItem | undefined,
+  { entryRef, name, in: location }: RemovedPathParameter
+): void => {
+  if (pathItem?.parameters) {
+    pathItem.parameters = pathItem.parameters.filter(parameter =>
+      parameter.isRef()
+        ? parameter.$ref !== entryRef
+        : entryRef !== undefined || parameter.name !== name || parameter.location !== location
+    )
+  }
 }
 
 /** The issue logged when a ref target's parser throws. */
@@ -259,6 +290,12 @@ export class ParseContext {
    * starts with them; `#toDocumentTrail` strips them.
    */
   #rootFrames: readonly string[] = []
+  /** The dialect `parse()` picked for an OpenAPI document. */
+  #dialect: OasDialect | undefined
+  /** While a part of the document is built again, nothing is recorded: no issue, no ref and no ref error. */
+  #rebuilding = false
+  /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
+  #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
   constructor({ input, logger, silent = true, options, system }: ConstructorArgs) {
     this.logger = logger
@@ -389,6 +426,7 @@ export class ParseContext {
         // parser tree. Everything downstream is version-specific code living
         // in its own tree (v3-0 / v3-1 / v3-2) and never re-checks the version.
         const dialect = toOasDialect(oasState.documentObject.openapi)
+        this.#dialect = dialect
         switch (dialect) {
           case '3.0':
             oasState.oasDocument.fields = toDocumentFieldsV3({
@@ -421,6 +459,16 @@ export class ParseContext {
         }
         this.#checkRefs()
         this.removeErroredItems()
+
+        // A run that gives files early builds its operations and component
+        // schemas again when a generator reads them (`BuiltOnRead`).
+        if (isPlannedParse(this)) {
+          setDocumentSource(oasState.oasDocument, {
+            toOperation: place => this.#rebuildOperation(place),
+            toSchema: name => this.#rebuildSchema(name)
+          })
+        }
+
         return { type: 'oas', value: oasState.oasDocument }
       }
       case 'gql': {
@@ -441,6 +489,89 @@ export class ParseContext {
         const _exhaustive: never = this.protocol
         throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
       }
+    }
+  }
+
+  /**
+   * Builds the operation at `place` again from the input document, with its
+   * path item, at the trail pass 1 parsed it at. The path-level parameters
+   * pass 1 took out of the path item are taken out again. It records nothing.
+   */
+  #rebuildOperation({ path, method }: OperationPlace): OasOperation {
+    const pathItem = this.documentObject.paths?.[path]
+
+    if (!isPlainObject(pathItem)) {
+      throw new Error(`Cannot build the operation '${method.toUpperCase()} ${path}' again: the document has no such path`)
+    }
+
+    const args = {
+      path,
+      pathItem,
+      method,
+      stackTrail: new StackTrail([...this.#rootFrames, 'paths', path]),
+      context: this
+    }
+
+    const [operation] = this.#whileRebuilding(() => {
+      switch (this.#dialect) {
+        case '3.0':
+          return toPathOperationsV3(args)
+        case '3.1':
+          return toPathOperationsV31(args)
+        case '3.2':
+          return toPathOperationsV32(args)
+        default:
+          throw new Error('Cannot build an operation again before the document is parsed')
+      }
+    })
+
+    if (operation === undefined) {
+      throw new Error(`Cannot build the operation '${method.toUpperCase()} ${path}' again: it does not parse`)
+    }
+
+    this.#removedPathParameters
+      .get(path)
+      ?.forEach(removed => removePathParameter(operation.pathItem, removed))
+
+    return operation
+  }
+
+  /** Builds the component schema `name` again from the input document, at the trail pass 1 parsed it at. It records nothing. */
+  #rebuildSchema(name: RefName): OasSchema | OasRef<'schema'> {
+    const schema = this.documentObject.components?.schemas?.[name]
+
+    if (schema === undefined) {
+      throw new Error(`Cannot build the schema '${name}' again: the document has no such schema`)
+    }
+
+    const args = {
+      schema,
+      stackTrail: new StackTrail([...this.#rootFrames, 'components', 'schemas', name]),
+      context: this
+    }
+
+    return this.#whileRebuilding(() => {
+      switch (this.#dialect) {
+        case '3.0':
+          return toSchemaV3(args)
+        case '3.1':
+          return toSchemaV31(args)
+        case '3.2':
+          return toSchemaV32(args)
+        default:
+          throw new Error('Cannot build a schema again before the document is parsed')
+      }
+    })
+  }
+
+  /** Runs `fn` with {@link #rebuilding} set. */
+  #whileRebuilding<T>(fn: () => T): T {
+    const previous = this.#rebuilding
+    this.#rebuilding = true
+    try {
+      return fn()
+    } finally {
+      this.#rebuilding = previous
     }
   }
 
@@ -690,6 +821,12 @@ export class ParseContext {
         : toRawRefTarget(documentObject, toRefParts({ $ref: entryRef }))
     )
     const broken = [{ location: documentTrail.toString(), message: '', ...nameAndIn }]
+    const removed = { entryRef, ...nameAndIn }
+
+    // An operation built again later gets a path item of its own, which loses the entry the same way.
+    if (first === 'paths') {
+      this.#removedPathParameters.set(second, [...(this.#removedPathParameters.get(second) ?? []), removed])
+    }
 
     const operations =
       first === 'paths'
@@ -700,15 +837,7 @@ export class ParseContext {
       const rawOperation = isPlainObject(rawPathItem) ? rawPathItem[method] : undefined
 
       if (toApplyingBrokenParameter({ broken, operation: rawOperation }) === undefined) {
-        if (pathItem?.parameters) {
-          pathItem.parameters = pathItem.parameters.filter(parameter =>
-            parameter.isRef()
-              ? parameter.$ref !== entryRef
-              : entryRef !== undefined ||
-                parameter.name !== nameAndIn.name ||
-                parameter.location !== nameAndIn.in
-          )
-        }
+        removePathParameter(pathItem, removed)
         return []
       }
 
@@ -830,6 +959,10 @@ export class ParseContext {
    * would use type names or qualified field paths.
    */
   registerRef(consumer: StackTrail, refKey: string): void {
+    if (this.#rebuilding) {
+      return
+    }
+
     const refConsumer = { consumer, refTarget: this.#refTarget }
     const existing = this.#refConsumers.get(refKey)
     if (existing) {
@@ -846,6 +979,10 @@ export class ParseContext {
    * resolve it there.
    */
   registerOasRef<T extends OasRefData['refType']>(consumer: StackTrail, ref: OasRef<T>): void {
+    if (this.#rebuilding) {
+      return
+    }
+
     this.registerRef(consumer, toRefKey(ref))
     this.#oasRefs.push({ consumer, ref, refTarget: this.#refTarget })
   }
@@ -1021,7 +1158,7 @@ export class ParseContext {
    * each `INVALID_DEPENDENCY_REF` it causes names it.
    */
   registerRefError(error: unknown, refKey: string | undefined, location?: string): void {
-    if (!refKey) return
+    if (!refKey || this.#rebuilding) return
     const refError = { error, location }
     const existing = this.#refErrors.get(refKey)
     if (existing) {
@@ -1048,6 +1185,11 @@ export class ParseContext {
    * manifest).
    */
   logIssueAt(issue: LogIssueAtArgs, parent?: unknown): void {
+    // A rebuild logs nothing: pass 1 logged each issue once. Every issue is kept through here.
+    if (this.#rebuilding) {
+      return
+    }
+
     const added = this.#addIssue(toParseIssue(issue))
 
     if (added && !this.silent) {

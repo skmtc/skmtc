@@ -182,6 +182,8 @@ With `onArtifact`:
   document, gives every file at the end.
 - A run that fails has no files. Drop the files that it gave before it
   failed. After the first subject that fails, the run gives no more files.
+- A generator can keep an operation or schema object from an earlier
+  subject. A later subject can get a different object.
 
 The run knows when a file is complete from the `projections` that each
 generator's entry lists. See [entry factories](entry-factories.md). The run
