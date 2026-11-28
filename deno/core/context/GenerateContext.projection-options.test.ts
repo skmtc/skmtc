@@ -153,7 +153,7 @@ class HandlerProjection extends HandlerBase {
 /** An OAS operation, a webhook and a GraphQL operation that forget the fold too. */
 const forgetfulSubject = {
   toIdentifierName: () => 'forgetful',
-  toIdentifierType: () => ({ type: 'entity' as const }),
+  toIdentifierType: (): IdentifierType => ({ type: 'entity' }),
   toExportPath: () => '@/subjects/forgetful.ts',
   toEnrichmentSchema: () => emptyEnrichmentSchema
 }

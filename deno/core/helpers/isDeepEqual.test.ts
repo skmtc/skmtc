@@ -271,7 +271,7 @@ function toShared(): unknown[] {
 
 /** An array of two equal objects, taken at the indices in `order`. */
 function toSharedAt(...order: (0 | 1)[]): unknown[] {
-  const shared = [{ a: 1 }, { a: 1 }] as const
+  const shared = [{ a: 1 }, { a: 1 }]
   return order.map(index => shared[index])
 }
 
