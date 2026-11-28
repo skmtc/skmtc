@@ -13,10 +13,7 @@ const testCases = (kind: string, cases: Case[]): void => {
   Deno.test(`isDeepEqual - ${kind}`, async t => {
     for (const [label, left, right, expected] of cases) {
       await t.step(label, () => {
-        assertEquals(
-          [isDeepEqual(left, right), isDeepEqual(right, left)],
-          [expected, expected]
-        )
+        assertEquals([isDeepEqual(left, right), isDeepEqual(right, left)], [expected, expected])
         assertEquals([lodashIsEqual(left, right), lodashIsEqual(right, left)], [expected, expected])
       })
     }
@@ -31,9 +28,24 @@ testCases('plain objects', [
   ['another value', { a: 1 }, { a: 2 }, false],
   ['another key', { a: 1 }, { b: 1 }, false],
   ['one more key', { a: 1 }, { a: 1, b: 2 }, false],
-  ['no prototype against an object literal', Object.assign(Object.create(null), { a: 1 }), { a: 1 }, true],
-  ['an own `constructor` key with equal values', { constructor: { a: 1 } }, { constructor: { a: 1 } }, true],
-  ['an own `constructor` key with other values', { constructor: { a: 1 } }, { constructor: { a: 2 } }, false],
+  [
+    'no prototype against an object literal',
+    Object.assign(Object.create(null), { a: 1 }),
+    { a: 1 },
+    true
+  ],
+  [
+    'an own `constructor` key with equal values',
+    { constructor: { a: 1 } },
+    { constructor: { a: 1 } },
+    true
+  ],
+  [
+    'an own `constructor` key with other values',
+    { constructor: { a: 1 } },
+    { constructor: { a: 2 } },
+    false
+  ],
   ['an own `constructor` key against a missing one', { constructor: 1 }, {}, false],
   ['an empty object against null', {}, null, false],
   ['an empty object against undefined', {}, undefined, false]
@@ -118,7 +130,10 @@ testCases('functions', [
 
 class Named {
   #hidden: number
-  constructor(public name: string, hidden = 0) {
+  constructor(
+    public name: string,
+    hidden = 0
+  ) {
     this.#hidden = hidden
   }
   get hidden(): number {
@@ -137,7 +152,12 @@ testCases('class instances', [
   ['two classes with equal fields', new Named('a'), new Renamed('a'), false],
   ['an instance against an object literal', new Renamed('a'), { name: 'a' }, false],
   ['equal schemas', new OasString({ title: 'a' }), new OasString({ title: 'a' }), true],
-  ['schemas with another keyword', new OasString({ minLength: 1 }), new OasString({ minLength: 2 }), false],
+  [
+    'schemas with another keyword',
+    new OasString({ minLength: 1 }),
+    new OasString({ minLength: 2 }),
+    false
+  ],
   ['schemas of two types', new OasString({ title: 'a' }), new OasInteger({ title: 'a' }), false],
   [
     'records of schemas, one under a `constructor` name',
@@ -170,8 +190,24 @@ testCases('maps and sets', [
   ['sets of equal objects', new Set([{ a: 1 }]), new Set([{ a: 1 }]), true],
   ['different sets', new Set([1]), new Set([2]), false],
   ['sets of two sizes', new Set([1]), new Set([1, 2]), false],
-  ['one item matched only once', new Set([{ a: 1 }, { a: 1 }]), new Set([{ a: 1 }, { a: 2 }]), false],
-  ['equal maps in another order', new Map([['a', 1], ['b', 2]]), new Map([['b', 2], ['a', 1]]), true],
+  [
+    'one item matched only once',
+    new Set([{ a: 1 }, { a: 1 }]),
+    new Set([{ a: 1 }, { a: 2 }]),
+    false
+  ],
+  [
+    'equal maps in another order',
+    new Map([
+      ['a', 1],
+      ['b', 2]
+    ]),
+    new Map([
+      ['b', 2],
+      ['a', 1]
+    ]),
+    true
+  ],
   ['maps with another value', new Map([['a', 1]]), new Map([['a', 2]]), false],
   ['maps with another key', new Map([['a', 1]]), new Map([['b', 1]]), false],
   ['a set against an array', new Set([1]), [1], false],

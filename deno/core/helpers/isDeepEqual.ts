@@ -67,9 +67,13 @@ const isSameContent = ({ left, right, tag, pairs }: IsSameContentArgs): boolean 
     case '[object Array]':
       return Array.isArray(left) && Array.isArray(right) && isSameItems(left, right, pairs)
     case '[object Map]':
-      return left instanceof Map && right instanceof Map && isSameUnordered([...left], [...right], pairs)
+      return (
+        left instanceof Map && right instanceof Map && isSameUnordered([...left], [...right], pairs)
+      )
     case '[object Set]':
-      return left instanceof Set && right instanceof Set && isSameUnordered([...left], [...right], pairs)
+      return (
+        left instanceof Set && right instanceof Set && isSameUnordered([...left], [...right], pairs)
+      )
     case '[object Boolean]':
     case '[object Number]':
     case '[object Date]':
@@ -97,7 +101,9 @@ const isSameObject = (left: object, right: object, pairs: Pairs): boolean => {
   return (
     keys.length === toEnumerableKeys(right).length &&
     keys.every(
-      key => Object.hasOwn(right, key) && isEqualWithin(Reflect.get(left, key), Reflect.get(right, key), pairs)
+      key =>
+        Object.hasOwn(right, key) &&
+        isEqualWithin(Reflect.get(left, key), Reflect.get(right, key), pairs)
     ) &&
     // An own `constructor` key is data, such as a property of that name: it
     // was compared with the other keys.

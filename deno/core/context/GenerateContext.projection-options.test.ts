@@ -331,11 +331,7 @@ for (const [kind, insert] of inserts) {
     const first = insert(context, noted)
 
     assertStrictEquals(insert(context, reordered).definition, first.definition)
-    assertThrows(
-      () => insert(context, { suffix: 'Input' }),
-      Error,
-      'Cached options'
-    )
+    assertThrows(() => insert(context, { suffix: 'Input' }), Error, 'Cached options')
   })
 }
 

@@ -57,7 +57,12 @@ testCases('the paths GenerateContext passes', [
     ['enrichments', '@scope/gen-operation', '/files/a[0]', 'get', 'main'],
     main
   ],
-  ['a GraphQL operation', settings, ['enrichments', '@scope/gen-gql', 'query', 'user', 'main'], main],
+  [
+    'a GraphQL operation',
+    settings,
+    ['enrichments', '@scope/gen-gql', 'query', 'user', 'main'],
+    main
+  ],
   ['a model', settings, ['enrichments', '@scope/gen-model', 'User', 'main'], main],
   [
     'a deep model target',
@@ -65,7 +70,12 @@ testCases('the paths GenerateContext passes', [
     ['enrichments', '@scope/gen-model', '#/components/schemas/User/properties/a~1b', 'main'],
     main
   ],
-  ['a webhook', settings, ['enrichments', '@scope/gen-webhook', 'user.created', 'post', 'main'], main],
+  [
+    'a webhook',
+    settings,
+    ['enrichments', '@scope/gen-webhook', 'user.created', 'post', 'main'],
+    main
+  ],
   ['a block of variants', settings, ['enrichments', '@scope/gen-model', 'User'], operation]
 ])
 
