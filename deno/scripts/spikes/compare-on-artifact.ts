@@ -260,7 +260,11 @@ const runSide = async (side: Side, mode: string, document: string, set: string, 
   const last = result.stdout.trim().split('\n').at(-1)
 
   if (!result.success || last === undefined || !last.startsWith('{')) {
-    await Deno.writeTextFile(`${out}.err`, result.stderr)
+    // In `heap` a run that fails is a probe below the smallest heap: nothing to keep.
+    if (mode === 'compare') {
+      await Deno.writeTextFile(`${out}.err`, result.stderr)
+    }
+
     return undefined
   }
 
