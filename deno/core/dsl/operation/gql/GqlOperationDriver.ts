@@ -17,7 +17,7 @@ import type { GenerateContextType, InsertGqlOperationArgs } from '@/context/gene
 import { toGqlOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
-import isEqual from 'lodash-es/isEqual'
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 
 /**
  * The `insertOperation` call plus the context. The Driver defaults
@@ -202,7 +202,7 @@ export class GqlOperationDriver<
     // is checked against the options its value was built with.
     const cachedOptions = toValueOptions(definition.value)
 
-    if (!isEqual(cachedOptions, this.options)) {
+    if (!isDeepEqual(cachedOptions, this.options)) {
       throw new Error(
         `Registered definition mismatch: '${definition.identifier.name}' in file '${exportPath}'. Cached options ${JSON.stringify(cachedOptions)} do not match new options ${JSON.stringify(this.options)}. Fold options into toIdentifierName.`
       )

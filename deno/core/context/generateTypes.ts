@@ -698,8 +698,8 @@ export type GenerateContextType = {
    * The recording enrichment accessor — the single choke point every
    * enrichment lookup routes through. Reads the node at
    * `settings.enrichments[...segments]` (segments are literal keys, never
-   * dotted lodash paths) and records the read for the post-walk
-   * consumption audit, so configured-but-never-read entries surface as
+   * dotted paths) and records the read for the post-walk consumption
+   * audit, so configured-but-never-read entries surface as
    * `UNCONSUMED_ENRICHMENT` warnings.
    */
   readEnrichment: (segments: readonly string[]) => unknown

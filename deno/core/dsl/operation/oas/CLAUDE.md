@@ -15,10 +15,8 @@ machinery. Files:
   threads it into the `toOasOperationGeneratorKey` call so the
   resulting Definition's `generatorKey` carries the variant.
 - `toOasOperationEntry.ts` — pipeline-side factory. Wraps user's
-  `isSupported` / `transform` etc. in a config object. The
-  `isSupported` wrapper does its own enrichment-path walk via
-  `lodash-es/get(..., \`enrichments.${id}.${path}.${method}.${variant}\`)`
-  before calling the user's predicate.
+  `isSupported` / `transform` etc. in a config object. `isSupported`
+  defaults to `() => true`.
 - `OasOperationDriver.ts` — the insertion lifecycle (compose
   `ContentSettings`, look up via `findDefinition`, integrity-check
   via `affirmDefinition`, register the Definition, register the

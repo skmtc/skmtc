@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import isEqual from 'lodash-es/isEqual'
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
@@ -227,7 +227,9 @@ const toChangedKeywords = (copy: OasSchema, target: OasSchema, siblings: Sibling
     const applied: unknown = Reflect.get(copy, keyword)
     const original: unknown = Reflect.get(target, keyword)
 
-    return BOOLEAN_KEYWORDS.includes(keyword) ? (applied === true) !== (original === true) : !isEqual(applied, original)
+    return BOOLEAN_KEYWORDS.includes(keyword)
+      ? (applied === true) !== (original === true)
+      : !isDeepEqual(applied, original)
   })
 }
 
@@ -297,7 +299,7 @@ export const toSkippedSiblings = (
 export const toChangedObjectKeywords = (target: OasIntersection, siblings: SiblingKeywords): SiblingKeyword[] => {
   const objects = target.toTargetParts().filter(part => part.type === 'object')
   const isSame = (keyword: 'additionalProperties' | 'minProperties' | 'maxProperties'): boolean =>
-    objects.some(object => isEqual(object[keyword], siblings[keyword]))
+    objects.some(object => isDeepEqual(object[keyword], siblings[keyword]))
 
   const isUnchanged = (keyword: SiblingKeyword): boolean => {
     switch (keyword) {
@@ -305,7 +307,7 @@ export const toChangedObjectKeywords = (target: OasIntersection, siblings: Sibli
         return (siblings.required ?? []).every(name => objects.some(object => object.required?.includes(name)))
       case 'properties':
         return Object.keys(siblings.properties ?? {}).every(name =>
-          objects.some(object => isEqual(object.properties?.[name], siblings.properties?.[name]))
+          objects.some(object => isDeepEqual(object.properties?.[name], siblings.properties?.[name]))
         )
       case 'additionalProperties':
       case 'minProperties':

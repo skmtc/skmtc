@@ -16,7 +16,7 @@ import { toModelGeneratorKey } from '../GeneratorKeys.ts'
 import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
-import isEqual from 'lodash-es/isEqual'
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { PendingDefinition } from '@/dsl/PendingDefinition.ts'
@@ -275,7 +275,7 @@ const assertSameOptions = ({
   cachedOptions,
   options
 }: AssertSameOptionsArgs): void => {
-  if (!isEqual(cachedOptions, options)) {
+  if (!isDeepEqual(cachedOptions, options)) {
     throw new Error(
       `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached options ${JSON.stringify(cachedOptions)} do not match new options ${JSON.stringify(options)}. Fold options into toIdentifierName.`
     )
