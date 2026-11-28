@@ -197,8 +197,18 @@ projections share a static that answers differently through `this`. See
 The run then fails, and the error names the file.
 
 The plan that tells the run when a file is complete costs time: about 0.4 s
-for a document of 18,000 operations in a run of 2.5 s. A run without
-`onArtifact` does not build it.
+for a document of 18,000 operations. A run without `onArtifact` does not
+build it.
+
+The run also builds each operation and each component schema a second time.
+It lets the parsed ones go when the plan is complete, to use less memory.
+Each step builds its operation again. The run builds a schema again when a
+generator reads it, and keeps it while a later subject can reach it. For a
+document of 18,000 operations, the run takes about 3.0 s, not 2.5 s.
+
+A step that reads a schema that no subject left can reach builds it again.
+Thus, a generator that reads every schema of `components.schemas` must read
+them one time for each document, not in each step.
 
 ## Returns
 

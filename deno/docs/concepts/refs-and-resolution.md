@@ -239,6 +239,10 @@ Other code can get the same object from `resolve()`, so do not change
 it. The shared model is what every reference to it sees. A reference
 builds its copy one time, keeps it, and returns it on every call.
 
+In a run with [`onArtifact`](../reference/api/to-artifacts.md#onartifact),
+the run builds a schema again when a later step reads it. Thus, two
+references to one model can give two objects, with the same content.
+
 A generator renders a reference in one of two ways. It renders the
 reference by name and applies the keywords of the reference. Or it
 renders the resolved schema and uses only the keywords of that
