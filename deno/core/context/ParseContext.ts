@@ -234,7 +234,7 @@ export class ParseContext {
   #refTargets: Set<string> = new Set()
   /** The key of the ref target `#inRefTarget` runs for; `undefined` in the document's own walk. */
   #refTarget: string | undefined
-  /** {@link keptRefs}, once a merge or a read of an entry has asked for it. */
+  /** {@link keptRefs}, once a merge, or under `cycles` the first read of an entry, has asked for it. */
   #keptRefs: { value: KeptRefs | undefined } | undefined
   /** The document as the host gave it. */
   #input: OpenAPIV3.Document

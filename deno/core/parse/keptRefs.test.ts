@@ -151,10 +151,7 @@ Deno.test('toKeptRefs - a ref is kept by where it is written, in each copy of an
   const copies = [structuredClone(schemas.B), structuredClone(schemas.B)]
   const toItems = (schema: unknown) => (isPlainObject(schema) && isPlainObject(schema.items) && isRef(schema.items) ? schema.items : undefined)
 
-  // The first copy is taken before a merge asks, so before the places are found; the second after.
-  kept?.take('#/components/schemas/B', copies[0])
-  assertEquals(kept?.has(ref), false)
-  kept?.take('#/components/schemas/B', copies[1])
+  copies.forEach(copy => kept?.take('#/components/schemas/B', copy))
 
   const [first, second] = copies.map(toItems)
   const notTaken = toItems(structuredClone(schemas.B))

@@ -63,7 +63,7 @@ const mark = (places: CyclicRefPlaces, marked: WeakSet<object>, pointer: string,
  * Under `cycles` a ref is kept by where it is written: core marks the refs in
  * a cycle in each entry it reads from the document, so a document that gives
  * a new copy of an entry on each read keeps the same refs as parsed JSON. The
- * places are found once, at the first question a merge asks.
+ * places are found once, here.
  */
 export const toKeptRefs = ({ input, documentObject, setting = 'cycles' }: ToKeptRefsArgs): KeptRefs | undefined => {
   if (setting === 'merge') {
@@ -71,35 +71,15 @@ export const toKeptRefs = ({ input, documentObject, setting = 'cycles' }: ToKept
   }
 
   const marked = new WeakSet<object>()
-  const found: { places?: CyclicRefPlaces; taken: { pointer: string; value: WeakRef<object> }[] } = { taken: [] }
-
-  // An entry read before the places are found is marked when they are. A
-  // weak reference keeps no entry that core has let go.
-  const toMarked = (): WeakSet<object> => {
-    if (found.places === undefined) {
-      const places = toCyclicRefPlaces(input)
-
-      found.places = places
-      found.taken.forEach(({ pointer, value }) => mark(places, marked, pointer, value.deref()))
-      found.taken = []
-    }
-
-    return marked
-  }
+  const places = setting === 'cycles' ? toCyclicRefPlaces(input) : undefined
 
   const take = (pointer: string, value: unknown): void => {
-    if (setting !== 'cycles' || typeof value !== 'object' || value === null) {
-      return
-    }
-
-    if (found.places === undefined) {
-      found.taken.push({ pointer, value: new WeakRef(value) })
-    } else {
-      mark(found.places, marked, pointer, value)
+    if (places !== undefined) {
+      mark(places, marked, pointer, value)
     }
   }
 
-  const has = (ref: ReferenceObject): boolean => setting === 'all' || toMarked().has(ref)
+  const has = (ref: ReferenceObject): boolean => setting === 'all' || marked.has(ref)
   const getRef = toGetRef(documentObject)
 
   // A ref that names nothing is reported where the merge follows it.
@@ -150,7 +130,7 @@ export const toKeptRefs = ({ input, documentObject, setting = 'cycles' }: ToKept
     holds,
     take,
     copy: (from, to) => {
-      if (setting === 'cycles' && toMarked().has(from)) {
+      if (marked.has(from)) {
         marked.add(to)
       }
 
