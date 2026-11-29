@@ -19,13 +19,14 @@ allowed-tools:
   - Edit
 metadata:
   describes:
-    '@skmtc/cli': '0.14'
+    '@skmtc/cli': '0.15'
 ---
 
 # Skmtc CLI
 
-The Skmtc CLI generates code from an OpenAPI document. The CLI carries its own guide, so what you read matches the
-version that is installed. This skill tells you how to reach it.
+The Skmtc CLI generates code from an OpenAPI document. The CLI
+carries its own guide, so what you read matches the version that is
+installed. This skill tells you how to reach it.
 
 ## Steps
 
