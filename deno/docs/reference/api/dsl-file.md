@@ -47,40 +47,44 @@ carry the body.
 
 ```ts
 abstract class CodeFileBase extends FileBase {
-  abstract addDefinition(definition: DefinitionBase): void
+  abstract index: Index
+  addDefinition(definition: DefinitionBase): void
   abstract addImports(imports: ImportBase[]): void
   abstract addReExports(reExports: ReExportBase[]): void
-  abstract findDefinitions(query?: { name?: string; type?: string }): DefinitionBase[] | undefined
+  findDefinitions(query?: { name?: string; type?: string }): DefinitionBase[] | undefined
 }
 ```
 
-The base every language's *code* file extends. Pure contract — no
-fields, no merge logic. Storage and the duplication/merge policy are
-language-specific and live in the concrete lang subclass; the
-language-blind engine speaks only these four neutral operations:
-three writers driven by `context.register`, plus `findDefinitions`,
-the read seam the cross-generator cache and file inspection use (the
-cache resolves a single primary by name via
-`findDefinitions({ name })?.[0]`).
+The base every language's *code* file extends. Its definitions are its
+`index`, the root [Index](../glossary.md#index) of the file:
+`addDefinition` and `findDefinitions` pass to it. Most languages use
+core's `FileIndex`, which keys definitions by declaration key and keeps
+the first one written. A language with rules of its own at the file
+level gives its own Index.
+
+Imports and re-exports, and their merge
+policy, are the concrete lang subclass's. The engine uses only four
+neutral operations. `context.register` calls the three writers.
+`findDefinitions` is the read that the cross-generator cache and file
+inspection use. The cache finds one primary definition by name with
+`findDefinitions({ name })?.[0]`.
 
 Core also exports `matchDefinitions`, the neutral name/type filter
-languages implement `findDefinitions` with.
+an Index implements `findDefinitions` with.
 
 ## `TsFile` (`@skmtc/lang-typescript`, concrete)
 
 ```ts
 class TsFile extends CodeFileBase {
   packages: ModulePackage[] | undefined
-  definitions: Map<string, TsDefinition>
+  index: FileIndex<TsDefinition>
   imports: Map<string, TsImport>
   reExports: Map<string, TsReExport>
 
   constructor(args: { path: string; settings: ClientSettings | undefined })
 
-  override addDefinition(definition: TsDefinition): void
   override addImports(incoming: TsImport[]): void
   override addReExports(incoming: TsReExport[]): void
-  override findDefinitions(query?: { name?: string; type?: TsEntityType }): DefinitionBase[] | undefined
   override toString(): string
 }
 ```
@@ -93,9 +97,10 @@ the lang package's `register` function
 
 ### Properties
 
-#### `definitions: Map<string, TsDefinition>`
+#### `index: FileIndex<TsDefinition>`
 
-Keyed by each identifier's **declaration slot**
+The file's definitions, in `index.definitions`, keyed by each
+identifier's **declaration slot**
 (`TsIdentifier.declarationKey()` — `` `${keyword} ${name}` ``).
 `addDefinition` gates writes with `Map.has` —
 **first-write-wins per slot**. Subsequent registrations of the same

@@ -219,7 +219,7 @@ Deno.test('TsFile renders declaration-merging slots — class + same-name namesp
   tsFile.addDefinition(namespaceDef) // same name, different type → its own declaration slot
   tsFile.addDefinition(classDef) // exact re-add → idempotent no-op
 
-  assertEquals(tsFile.definitions.size, 3) // 'class Models', 'interface Model', 'declare namespace Models' — one map, no overflow lane
+  assertEquals(tsFile.index.definitions.size, 3) // 'class Models', 'interface Model', 'declare namespace Models' — one map, no overflow lane
   assertEquals(
     tsFile.toString(),
     `export class Models extends APIResource {}\n\nexport interface Model { id: string }\n\nexport declare namespace Models { export { type Model as Model } }\n`
@@ -278,7 +278,7 @@ Deno.test('TsFile collapses same-name + same-type definitions into one slot', ()
   tsFile.addDefinition(first)
   tsFile.addDefinition(second)
 
-  assertEquals(tsFile.definitions.size, 1)
+  assertEquals(tsFile.index.definitions.size, 1)
   assertEquals(tsFile.toString(), `export const columnHelper = createColumnHelper<Row>();\n`)
 })
 
@@ -294,7 +294,7 @@ Deno.test('TsFile collapses same-name + same-type even when the value differs (t
     new TsDefinition({ context: mockContext, identifier: createType('Id'), value: value('number') })
   )
 
-  assertEquals(tsFile.definitions.size, 1)
+  assertEquals(tsFile.index.definitions.size, 1)
   assertEquals(tsFile.toString(), `export type Id = string;\n`)
 })
 

@@ -1,6 +1,6 @@
 import { DefinitionBase } from '@skmtc/core'
 import { withDescription } from './withDescription.ts'
-import { toTsKeyword, isBlockType } from './createIdentifier.ts'
+import { toTsKeyword, isBlockType, isMemberType } from './createIdentifier.ts'
 import type { GeneratedValue, GenerateContextType } from '@skmtc/core'
 import type { TsIdentifier } from './TsIdentifier.ts'
 
@@ -64,6 +64,17 @@ export class TsDefinition<
           .map(line => `// ${line}\n`)
           .join('')
       : ''
+
+    // A class member has no keyword and no export: a property is
+    // `name: Type = value;`, a method `name` followed by its value. It
+    // renders the same wherever it is put; it belongs in a class Index.
+    if (isMemberType(type)) {
+      const member = type === 'method'
+        ? `${name}${this.value}`
+        : `${typeName ? `${name}: ${typeName}` : name} = ${this.value};`
+
+      return leadingComment + withDescription(member, { description: this.description })
+    }
 
     // Block-form declarations (class / interface / declare namespace) take no
     // `= value` and no trailing `;` — the value carries the heritage and the

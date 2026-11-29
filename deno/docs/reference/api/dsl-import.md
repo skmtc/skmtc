@@ -74,7 +74,7 @@ type ImportNameArg =
   | { [name: string]: string }                        // { merge: 'lodashMerge' } — rename form
   | { name: string; alias?: string; type?: TsEntityType }  // full form
 
-type TsEntityType = 'variable' | 'type' | 'class' | 'interface' | 'namespace'
+type TsEntityType = 'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'
 ```
 
 Owned by `@skmtc/lang-typescript` (each language defines its own

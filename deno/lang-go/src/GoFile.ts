@@ -1,4 +1,4 @@
-import { CodeFileBase, matchDefinitions } from '@skmtc/core'
+import { CodeFileBase, FileIndex } from '@skmtc/core'
 import type { DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
 import { GoIdentifier } from './GoIdentifier.ts'
 import type { GoEntityType } from './GoIdentifier.ts'
@@ -26,18 +26,15 @@ export type GoFileArgs = {
 export class GoFile extends CodeFileBase {
   packageName: string
 
-  /** Definitions keyed by identifier name (first write wins). */
-  definitions: Map<string, DefinitionBase> = new Map()
+  /** The file's Index: definitions keyed by name (first write wins). */
+  index = new FileIndex<DefinitionBase>({
+    typeOf: identifier =>
+      identifier instanceof GoIdentifier ? identifier.type : undefined
+  })
 
   constructor({ path, packageName }: GoFileArgs) {
     super({ path })
     this.packageName = packageName
-  }
-
-  override addDefinition(definition: DefinitionBase): void {
-    if (!this.definitions.has(definition.identifier.name)) {
-      this.definitions.set(definition.identifier.name, definition)
-    }
   }
 
   override addImports(_imports: ImportBase[]): void {
@@ -48,17 +45,8 @@ export class GoFile extends CodeFileBase {
     throw new Error('GoFile does not support re-exports.')
   }
 
-  override findDefinitions(query?: {
-    name?: string
-    type?: GoEntityType
-  }): DefinitionBase[] | undefined {
-    return matchDefinitions([...this.definitions.values()], query, identifier =>
-      identifier instanceof GoIdentifier ? identifier.type : undefined
-    )
-  }
-
   override toString(): string {
-    const definitions = Array.from(this.definitions.values()).map(definition =>
+    const definitions = Array.from(this.index.definitions.values()).map(definition =>
       definition.toString()
     )
 

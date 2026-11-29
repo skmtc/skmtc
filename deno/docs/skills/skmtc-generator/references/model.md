@@ -200,5 +200,5 @@ Kotlin lang package. There is no Kotlin skeleton.
 - Register calls, identifier kinds, imports, `List` and
   `FunctionParameter`: `typescript.md`.
 - Operation generators: `operation.md`. Accumulators: clone
-  `@skmtc/gen-msw` or `@skmtc/gen-express` (`engine.md`, "Two shapes of
+  `@skmtc/gen-msw` or `@skmtc/gen-express` (`engine.md`, "Shapes of
   generator").

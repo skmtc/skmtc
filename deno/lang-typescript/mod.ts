@@ -50,6 +50,8 @@ export {
 } from './src/register.ts'
 export { toTsModelProjectionBase } from './src/toTsModelProjectionBase.ts'
 export { toTsOasOperationProjectionBase } from './src/toTsOasOperationProjectionBase.ts'
+export { toTsOasOperationIndexBase } from './src/toTsOasOperationIndexBase.ts'
+export { TsMethodValue, type TsMethodValueArgs } from './src/TsMethodValue.ts'
 export { toTsWebhookProjectionBase } from './src/toTsWebhookProjectionBase.ts'
 export { ReactRouterPathParams } from './src/ReactRouterPathParams.ts'
 export { TsFile, type TsFileArgs } from './src/TsFile.ts'
@@ -96,12 +98,16 @@ export {
   createClass,
   createInterface,
   createNamespace,
+  createProperty,
+  createMethod,
   toTsKeyword,
   toTsEntityType,
   isTsEntityType,
   isBlockType,
   isTypeOnly,
+  isMemberType,
   type TsEntityType,
+  type CreatePropertyArgs,
   type CreateVariableArgs,
   type CreateTypeArgs,
   type CreateDeclarationArgs

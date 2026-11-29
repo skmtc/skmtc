@@ -1,4 +1,4 @@
-import { CodeFileBase, matchDefinitions } from '@skmtc/core'
+import { CodeFileBase, FileIndex } from '@skmtc/core'
 import type { DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
 import { RsIdentifier } from './RsIdentifier.ts'
 import type { RsEntityType } from './RsIdentifier.ts'
@@ -25,8 +25,11 @@ export type RsFileArgs = {
 export class RsFile extends CodeFileBase {
   uses: string[] = []
 
-  /** Definitions keyed by identifier name (first write wins). */
-  definitions: Map<string, DefinitionBase> = new Map()
+  /** The file's Index: definitions keyed by name (first write wins). */
+  index = new FileIndex<DefinitionBase>({
+    typeOf: identifier =>
+      identifier instanceof RsIdentifier ? identifier.type : undefined
+  })
 
   constructor({ path }: RsFileArgs) {
     super({ path })
@@ -34,12 +37,6 @@ export class RsFile extends CodeFileBase {
 
   addUse(path: string): void {
     this.uses.push(path)
-  }
-
-  override addDefinition(definition: DefinitionBase): void {
-    if (!this.definitions.has(definition.identifier.name)) {
-      this.definitions.set(definition.identifier.name, definition)
-    }
   }
 
   override addImports(_imports: ImportBase[]): void {
@@ -50,19 +47,10 @@ export class RsFile extends CodeFileBase {
     throw new Error('RsFile does not support re-exports yet (spike).')
   }
 
-  override findDefinitions(query?: {
-    name?: string
-    type?: RsEntityType
-  }): DefinitionBase[] | undefined {
-    return matchDefinitions([...this.definitions.values()], query, identifier =>
-      identifier instanceof RsIdentifier ? identifier.type : undefined
-    )
-  }
-
   override toString(): string {
     const uses = this.uses.map(use => `use ${use};`).join('\n')
 
-    const definitions = Array.from(this.definitions.values())
+    const definitions = Array.from(this.index.definitions.values())
       .map(definition => definition.toString())
       .join('\n\n')
 

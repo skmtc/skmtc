@@ -94,8 +94,8 @@ import type { SchemaToValueFn, SchemaType } from '@/types/TypeSystem.ts'
 import { Inserted } from '@/dsl/Inserted.ts'
 import type { CaptureChannel, CaptureSink } from '@/anchors/CaptureSink.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
-import { isDefinitionContainer } from '@/dsl/DefinitionContainer.ts'
-import type { DefinitionContainer } from '@/dsl/DefinitionContainer.ts'
+import { findStep, isIndex, toIndexPathText } from '@/dsl/Index.ts'
+import type { Index, IndexPath } from '@/dsl/Index.ts'
 import type { FileBase } from '@/dsl/FileBase.ts'
 import { JsonFile } from '@/dsl/JsonFile.ts'
 import { MarkdownFile } from '@/dsl/MarkdownFile.ts'
@@ -1479,10 +1479,10 @@ export class GenerateContext implements GenerateContextType {
     // policy — are code-file concerns owned by the language subclass.
     // `JsonFile` (no definitions/imports) is skipped by the guard.
     if (currentFile instanceof CodeFileBase) {
-      // Definitions may land in the file or inside a declaration in it;
+      // Definitions may land in the file's Index or in an Index inside it;
       // imports, re-exports and `custom` are always the file's. Resolved
       // only when a definition is actually placed — `into` alongside
-      // imports alone must not throw for a container nothing needed. The
+      // imports alone must not throw for an Index nothing needed. The
       // test is the same one the loop below applies: the array is
       // `(DefinitionBase | undefined)[]`, so a non-zero length is not
       // proof that anything lands.
@@ -1491,7 +1491,7 @@ export class GenerateContext implements GenerateContextType {
       const place =
         into === undefined || !placesADefinition
           ? currentFile
-          : this.#toContainer(currentFile, into, currentFile.path)
+          : this.#toIndex(currentFile, into, currentFile.path)
 
       definitions?.forEach(definition => {
         if (definition) {
@@ -1676,8 +1676,9 @@ export class GenerateContext implements GenerateContextType {
         }),
         ...args.projection.toIdentifierType(args.operation, this)
       }),
-      // A member has no file of its own: the Driver passes its container's,
-      // which is a finished export path (normalized, suffixed, ejected).
+      // A definition in an Index has no file of its own: the Driver passes
+      // its Index's, which is a finished export path (normalized, suffixed,
+      // ejected).
       exportPath:
         args.exportPath ??
         this.#toContentSettingsExportPath(
@@ -1690,7 +1691,8 @@ export class GenerateContext implements GenerateContextType {
           args.projection.id
         ),
       enrichments,
-      variant
+      variant,
+      indexPath: args.indexPath
     })
   }
 
@@ -1838,48 +1840,53 @@ export class GenerateContext implements GenerateContextType {
     }
 
     // Resolve the place, then ask it once — the same two steps `register`
-    // takes. A miss on the container is a miss on the member: nothing is
-    // created here, and a member cannot exist before the definition holding
+    // takes. A miss on the Index is a miss on the definition: nothing is
+    // created here, and a definition cannot exist before the Index holding
     // it.
-    const place = into === undefined ? file : this.#findContainer(file, into)
+    const place = into === undefined ? file : this.#findIndex(file, into)
 
     return place?.findDefinitions({ name })?.[0]
   }
 
   /**
-   * The definition named `into` in `file` as a place, or `undefined` when it
-   * is absent or holds no members — the read-path counterpart of
-   * {@link GenerateContext.#toContainer}, which throws on both.
+   * The Index `into` leads to from `file`, or `undefined` when a step is
+   * absent or is not an Index — the read-path counterpart of
+   * {@link GenerateContext.#toIndex}, which throws on both.
    */
-  #findContainer(file: CodeFileBase, into: string): DefinitionContainer | undefined {
-    const definition = file.findDefinitions({ name: into })?.[0]
+  #findIndex(file: CodeFileBase, into: IndexPath): Index | undefined {
+    return into.reduce<Index | undefined>((place, step) => {
+      const definition = place && findStep(place, step)
 
-    return definition && isDefinitionContainer(definition.value) ? definition.value : undefined
+      return definition && isIndex(definition.value) ? definition.value : undefined
+    }, file)
   }
 
   /**
-   * Resolve the declaration named `into` in `file` as an insertion target.
+   * Resolve the Index `into` leads to from `file` as an insertion target.
    *
-   * Throws rather than falling back to the file: a member silently landing
-   * beside its intended container instead of inside it is a rendering
+   * Throws rather than falling back to the file: a definition silently
+   * landing beside its intended Index instead of inside it is a rendering
    * difference no test would attribute to this call.
    */
-  #toContainer(file: CodeFileBase, into: string, path: string): DefinitionContainer {
-    const definition = file.findDefinitions({ name: into })?.[0]
+  #toIndex(file: CodeFileBase, into: IndexPath, path: string): Index {
+    return into.reduce<Index>((place, step, position) => {
+      const definition = findStep(place, step)
+      const text = toIndexPathText(into.slice(0, position + 1))
 
-    invariant(
-      definition,
-      `Cannot register into '${into}' in '${path}' — no declaration of that name exists. ` +
-        `Register the container before its members, or look it up with findDefinition first.`
-    )
+      invariant(
+        definition,
+        `Cannot register into '${text}' in '${path}' — no declaration of that name exists. ` +
+          `Insert the Index before the definitions in it, or look it up with findDefinition first.`
+      )
 
-    invariant(
-      isDefinitionContainer(definition.value),
-      `Cannot register into '${into}' in '${path}' — that declaration does not hold members. ` +
-        `Its value must implement addDefinition and findDefinitions.`
-    )
+      invariant(
+        isIndex(definition.value),
+        `Cannot register into '${text}' in '${path}' — that declaration is not an Index. ` +
+          `Its value must implement addDefinition and findDefinitions.`
+      )
 
-    return definition.value
+      return definition.value
+    }, file)
   }
 }
 

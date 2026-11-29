@@ -143,8 +143,8 @@ that:
    from the Projection's static `toIdentifierName` / `toIdentifierType` /
    `toExportPath` / `toEnrichments` methods. The identity statics
    receive the call's `variant` and `options`.
-2. Looks up `(identifier.name, exportPath)` in the
-   `currentFile.definitions` cache.
+2. Looks up `(identifier.name, exportPath)` in the file's Index, the
+   cache.
 3. **On cache miss:** constructs `new MyProjection({ context,
    operation/ref, settings, destinationPath, options })` — this is
    where the Projection class is actually instantiated — wraps the

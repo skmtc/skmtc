@@ -1,9 +1,9 @@
 ---
 name: skmtc-lang-kotlin
-version: 0.11.0
+version: 0.12.0
 description: >
   The Kotlin target-language layer for Skmtc generators
-  (@skmtc/lang-kotlin): base factories, KtSnippet, the seven entity
+  (@skmtc/lang-kotlin): base factories, KtSnippet, the eight entity
   kinds, packages-from-paths imports, the head+value render model,
   KtAnnotation and the composition classes, sanitization and
   @SerialName placement, plus the current-API worked example (the
@@ -30,8 +30,10 @@ Read `skmtc-generator` first.
 
 ## 1. Declaring the language
 
-Same pattern as TypeScript — the import graph declares it. Two
-factories: `toKtModelProjectionBase`, `toKtOasOperationProjectionBase`;
+Same pattern as TypeScript — the import graph declares it. Three
+factories: `toKtModelProjectionBase`, `toKtOasOperationProjectionBase`,
+and `toKtOasOperationIndexBase` for a class or interface body that holds
+a `fun` for each operation (`lang-kotlin/src/toKtOasOperationIndexBase.test.ts`);
 snippets extend `KtSnippet`.
 
 ```ts
@@ -72,13 +74,18 @@ check; no `noExport` — visibility is the identifier's fact: pass
 
 ## 3. Identifier kinds
 
-Kotlin output has seven entity kinds (`KtEntityType`): `class`,
+Kotlin output has eight entity kinds (`KtEntityType`): `class`,
 `data-class`, `enum-class`, `interface`, `sealed-interface`,
-`typealias`, `val` —
+`typealias`, `val`, and the member kind `fun` (its `override-fun` type
+renders `override fun`) —
 factories `createClass`, `createDataClass`, `createEnumClass`,
 `createInterface`, `createSealedInterface`, `createTypeAlias`,
-`createValue` (only `createValue` takes `typeName`; `exported: false`
-renders `private `). Deferred kinds (`object`, `fun`, `var`) make
+`createValue`, `createFunction(name, { override? })` (only `createValue` takes `typeName`; `exported: false`
+renders `private `). A `fun` is a member of a class or interface Index
+(`toKtOasOperationIndexBase`). Insert it only through a projection with
+`toIndex`. The member projection is the definition's value; its
+`toString()` renders a `KtFunctionValue`.
+Deferred kinds (`object`, `var`) make
 `toKtEntityType` throw — deliberately loud. Kind does NOT affect import
 form. The engine's `type` is an opaque string: `isKtEntityType` narrows
 it to the vocabulary above, and `isKtIdentifier` narrows a neutral
@@ -330,7 +337,7 @@ discriminator omission. Everything else renders the honest wire type
 | `segment 'x' is not a valid package name part` | Fix the export-path policy — packages validate, never sanitize |
 | Import mid-file / duplicated | `register` / annotation `packageName`, never templates |
 | `String??` | Type expression owns the single `?` |
-| `Unknown Kotlin entity type` | Use the seven Kotlin factories, not TS kinds |
+| `Unknown Kotlin entity type` | Use the eight Kotlin factories, not TS kinds |
 | Empty `data class` throws | Shape dispatch must route empty objects to `typealias` |
 | TDZ crash at module load | Break base↔router↔projection cycles with a leaf module (`peekSchema` pattern) |
 | Nondeterministic output | No module state; config via enrichments; memoize document scans in `WeakMap` |

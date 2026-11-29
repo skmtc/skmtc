@@ -52,7 +52,7 @@ merge.
 // lang-typescript/src/TsFile.ts
 class TsFile extends CodeFileBase {
   packages: ModulePackage[] | undefined
-  definitions: Map<string, TsDefinition> = new Map()
+  index = new FileIndex<TsDefinition>({ typeOf })
   imports: Map<string, TsImport> = new Map()
   reExports: Map<string, TsReExport> = new Map()
 }
@@ -62,7 +62,13 @@ class TsFile extends CodeFileBase {
 |---|---|---|---|
 | `imports` | `Map<module, TsImport>` | source module (`TsImport.mergeKey`) | `TsImport.merge` collapses repeated names |
 | `reExports` | `Map<module, TsReExport>` | source module (`TsReExport.mergeKey`) | `TsReExport.merge`; value/type groups split at render |
-| `definitions` | `Map<declarationKey, TsDefinition>` | the identifier's declaration slot (`(type, name)`) | none — `Map.has` gates writes |
+| `index.definitions` | `Map<declarationKey, TsDefinition>` | the identifier's declaration slot (`(type, name)`) | none — `Map.has` gates writes |
+
+The definitions are the file's Index (`FileIndex` in core). Every
+language file uses the same Index. The language gives only the reader of
+its declaration type. A definition whose value is an Index, such as a
+class body, holds its own members. See the
+[Index entry in the glossary](../reference/glossary.md#index).
 
 The three maps render in fixed order at file serialization time:
 re-exports → imports → definitions
@@ -152,8 +158,8 @@ re-exports of the same name in the same group dedup on merge.
 ### Definitions — `Map.has` gates writes (first-write-wins)
 
 ```ts
-// lang-typescript/src/TsFile.ts
-override addDefinition(definition: TsDefinition): void {
+// core/dsl/FileIndex.ts — the Index a TsFile holds as `index`
+addDefinition(definition: Definition): void {
   const key = definition.identifier.declarationKey()
 
   if (!this.definitions.has(key)) {
@@ -250,7 +256,7 @@ generator, same input, same output — passes; accidental collision
 | `OasOperationGeneratorKey` | `<generatorId>\|<path>\|<method>\|<variant>` | `toOasOperationGeneratorKey` |
 | `ModelGeneratorKey` | `<generatorId>\|<modelKey>\|<variant>` (a component's `refName`, or a deep target's pointer) | `toModelGeneratorKey` |
 | `WebhookGeneratorKey` | `<generatorId>\|webhook\|<name>\|<method>\|<variant>` | `toWebhookGeneratorKey` |
-| `ContainerGeneratorKey` | `<generatorId>\|container\|<group>\|<name>\|<variant>` | `toContainerGeneratorKey` |
+| `IndexGeneratorKey` | `<generatorId>\|index\|<exportPath>\|<path>` | `toIndexGeneratorKey` |
 | `GeneratorOnlyKey` | `<generatorId>` | `toGeneratorOnlyKey` |
 
 The trailing `<variant>` segment carries the variant axis: `'main'`
@@ -311,7 +317,7 @@ Two different keys, two different jobs:
 |---|---|---|
 | Composed of | `(identifier.name, exportPath)` | `(generatorId, item, variant)` |
 | Decides | *whether* to reuse a cached `Definition` | *that* reuse is safe |
-| Lives in | the file's `definitions` map (looked up by name via `findDefinitions`; file is the outer map) | `Definition.generatorKey` field |
+| Lives in | the file's Index (looked up by name via `findDefinitions`; file is the outer map) | `Definition.generatorKey` field |
 | Pure function of | `(operation/ref, enrichments, variant)` via `toIdentifierName` / `toExportPath` | `(generatorId, operation/ref, variant)` |
 | Mismatch means | cache miss → construct fresh | name collision between different generators OR a variants-aware Projection that forgot to fold variant into `toIdentifierName` → throw |
 
@@ -334,8 +340,7 @@ constructor:
 
 1. Computes settings — `identifier`, `exportPath`, `enrichments` —
    by calling the Projection's static methods.
-2. Looks up `(identifier.name, exportPath)` in
-   `currentFile.definitions`.
+2. Looks up `(identifier.name, exportPath)` in the file's Index.
 3. On **cache miss**: instantiates the Projection
    (`new MyProjection({...})`), wraps the value in a `Definition`
    tagged with the current `generatorKey`, calls

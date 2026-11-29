@@ -103,7 +103,7 @@ again when an input of the build changed. See
 ### Cache key
 
 The `(identifier.name, exportPath)` pair that looks up a `Definition`
-in `File.definitions`; decides *whether* to reuse, while the
+in the file's Index; decides *whether* to reuse, while the
 [Generator key](#generator-key) decides *that* reuse is safe. See
 [files-and-dedup](../concepts/files-and-dedup.md#cache-key-vs-integrity-key).
 
@@ -200,7 +200,7 @@ for an LLM-fillable enrichment, returned by the optional
 
 The per-language declaration discriminant on a language package's
 identifier subclass — TypeScript's vocabulary is
-`'variable' | 'type' | 'class' | 'interface' | 'namespace'`. See
+`'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'`. See
 [stringable-composition](../concepts/stringable-composition.md#identifier-and-entity-kinds).
 
 ### `exportPath`
@@ -220,9 +220,9 @@ named `$ref`; passed to `insertNormalizedModel` for inline schemas. See
 
 ### File (DSL class)
 
-The in-memory representation of a generated file: three maps
-(`imports`, `reExports`, `definitions`), each with its own dedup rule;
-serialized by Render via `file.toString()`. See
+The in-memory representation of a generated file: its imports and
+re-exports, each with its own dedup rule, and its definitions in an
+[Index](#index). Render serializes it with `file.toString()`. See
 [files-and-dedup](../concepts/files-and-dedup.md).
 
 ## G
@@ -245,7 +245,7 @@ or `toModelEntry`. See
 ### Generator key
 
 A branded composite identifier on every `Definition` — five shapes (OAS
-operation, webhook, model, container, generator-only) — used by
+operation, webhook, model, Index, generator-only) — used by
 [`affirmDefinition`](#affirmdefinition) to detect cache-hit collisions.
 See
 [files-and-dedup](../concepts/files-and-dedup.md#the-generator-key-shapes).
@@ -280,6 +280,29 @@ Neutral naming data (name + opaque per-language `kind` + `exported` +
 allow-lists and deny-lists; filter order is `isSupported` → `include`
 → `skip`. See
 [skip or include operations](../using/how-to/skip-or-include-operations.md).
+
+### Index
+
+A Projection that holds Definitions and gives one way to write and read
+them. Each entry is a Projection too. It names its Index, and the engine
+creates the Index for the first entry. Each Definition has its [`Identifier`](#identifier), and the Index
+finds a Definition through it. The value of a Definition is a Stringable
+or another Index, so a class is an Index inside the file's Index. Replaces
+the earlier Container.
+
+Each language defines its Indexes and their rules: which entity types
+each one accepts, and which names may repeat.
+
+A code File holds one Index as its content. A File without Definitions,
+such as a JSON file, has no Index. Every generator can reach a File's
+Index. An Index below it belongs to the generator that created it, so
+other generators import only the File's own Definitions.
+
+### Index path
+
+The list of keys that leads from a File's Index to one Definition, such
+as `[PetsController, getPet]`. A name matches the first Definition with
+that name; an [`Identifier`](#identifier) matches exactly one.
 
 ### `insertModel`
 

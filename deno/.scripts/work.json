@@ -27,7 +27,7 @@
     "core/context/documentTrail.ts isPhaseFrame": 38000,
     "core/context/tryParseAt.ts tryParseAt": 5900,
     "core/dsl/GeneratorKeys.ts fromGeneratorKey": 9000,
-    "core/dsl/GeneratorKeys.ts isContainerGeneratorKey": 17000,
+    "core/dsl/GeneratorKeys.ts isIndexGeneratorKey": 17000,
     "core/dsl/GeneratorKeys.ts isModelGeneratorKey": 17000,
     "core/dsl/GeneratorKeys.ts isOasOperationGeneratorKey": 18000,
     "core/dsl/GeneratorKeys.ts isWebhookGeneratorKey": 17000,

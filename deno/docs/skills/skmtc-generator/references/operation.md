@@ -17,7 +17,8 @@ output is nearest:
 | A function for each operation: a client call, a handler | `@skmtc/gen-effect-http`. `producers.md` walks through its ten classes |
 | A hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
 | A form or other UI for each operation, with variants | `@skmtc/gen-shadcn-form` |
-| Many operations in one file | An accumulator: `@skmtc/gen-msw`, `@skmtc/gen-express` (`engine.md`, "Two shapes of generator") |
+| A member for each operation in one class or interface | An Index: lang-typescript's `src/toTsOasOperationIndexBase.test.ts` (`engine.md`, "Shapes of generator") |
+| Many operations in one file | An accumulator: `@skmtc/gen-msw`, `@skmtc/gen-express` (`engine.md`, "Shapes of generator") |
 
 Then follow the steps in `SKILL.md`: write the output for two
 operations by hand, name its parts, and make one producer for each. The

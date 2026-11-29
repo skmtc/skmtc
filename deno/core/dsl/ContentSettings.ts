@@ -1,4 +1,5 @@
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
+import type { IdentifierPath } from '@/dsl/Index.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
@@ -38,6 +39,12 @@ type CreateArgs<EnrichmentType = undefined> = {
    * operation generators and for model Projections it is `'main'`.
    */
   variant: string
+  /**
+   * The Index this content's definition sits in, as the identifiers that
+   * lead to it from its file's Index. Empty for a definition at the file
+   * level, the common case.
+   */
+  indexPath?: IdentifierPath
 }
 
 /**
@@ -157,6 +164,13 @@ export class ContentSettings<EnrichmentType = undefined> {
   variant: string
 
   /**
+   * The identifiers that lead from the file's Index to the Index this
+   * content's definition sits in. Absent or empty at the file level.
+   * Optional so settings written as plain objects stay valid.
+   */
+  indexPath?: IdentifierPath
+
+  /**
    * Creates a new ContentSettings instance with enrichments.
    *
    * @param args - Settings configuration
@@ -178,11 +192,18 @@ export class ContentSettings<EnrichmentType = undefined> {
    * });
    * ```
    */
-  constructor({ identifier, exportPath, enrichments, variant }: CreateArgs<EnrichmentType>) {
+  constructor({
+    identifier,
+    exportPath,
+    enrichments,
+    variant,
+    indexPath
+  }: CreateArgs<EnrichmentType>) {
     this.identifier = identifier
     this.exportPath = exportPath
     this.enrichments = enrichments
     this.variant = variant
+    this.indexPath = indexPath
   }
 
   /**

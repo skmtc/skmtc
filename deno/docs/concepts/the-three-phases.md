@@ -319,8 +319,9 @@ contains:
   `register({ imports })`. The per-module merge is what dedupes.
 - `reExports: Map<module, TsReExport>` — populated by
   `register({ reExports })`.
-- `definitions: Map<declarationKey, TsDefinition>` — populated by
-  `register({ definitions })`. First-write-wins.
+- `index: FileIndex<TsDefinition>` — the definitions, keyed by
+  declaration key, populated by `register({ definitions })`.
+  First-write-wins.
 
 The `JsonFile` variant is used when the path ends in `.json`; instead of
 definitions, it holds a JSON value.

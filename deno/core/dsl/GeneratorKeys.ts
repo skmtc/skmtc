@@ -97,23 +97,26 @@ export type NakedModelGeneratorKey = `${string}|${string}|${string}`
 export type NakedWebhookGeneratorKey = `${string}|webhook|${string}|${Method}|${string}`
 
 /**
- * Raw string format for container generator keys:
- * `generatorId|container|group|name|variant`.
+ * Raw string format for Index generator keys:
+ * `generatorId|index|exportPath|path`.
  *
- * A container is a place, not a subject — many subjects insert members into
+ * An Index is a place, not a subject — many subjects insert definitions into
  * one — so its key cannot name a subject the way an operation's does. It
- * names the GROUP those subjects share instead: the tag they carry, the
- * module they belong to, whatever the generator collects them by. Every
- * member of the group computes the same one, and the `generatorId` segment
- * is what the integrity check compares, so a second generator claiming that
- * declaration fails rather than silently inheriting it.
+ * names where the Index is: its file and the path of identifier names that
+ * leads to it from the file's Index (`PetsController`, or
+ * `PetsController.Companion`). Every subject that inserts into it computes
+ * the same one, and the `generatorId` segment is what the integrity check
+ * compares, so a second generator claiming that declaration fails rather
+ * than silently inheriting it.
  *
- * `name` distinguishes containers within one group — a tag may produce a
- * service interface and a controller class. The literal `container` segment
- * in position 2 keeps the key disjoint from the 5-segment webhook key, whose
- * own discriminator is `webhook`.
+ * There is no variant segment. Whether the variants of a subject share an
+ * Index is the generator's decision, made through the Index's name: one
+ * that folds the variant into the name gets an Index per variant.
+ *
+ * The literal `index` segment in position 2 keeps the key disjoint from the
+ * 4-segment operation key, whose position 3 is a method.
  */
-export type NakedContainerGeneratorKey = `${string}|container|${string}|${string}|${string}`
+export type NakedIndexGeneratorKey = `${string}|index|${string}|${string}`
 
 /**
  * Branded type for OAS operation generator keys.
@@ -146,10 +149,10 @@ export type ModelGeneratorKey = Brand<NakedModelGeneratorKey, 'ModelGeneratorKey
 export type WebhookGeneratorKey = Brand<NakedWebhookGeneratorKey, 'WebhookGeneratorKey'>
 
 /**
- * Branded type for container generator keys — the key a definition that
- * holds members carries. See {@link NakedContainerGeneratorKey}.
+ * Branded type for Index generator keys — the key a definition whose value
+ * is an Index carries. See {@link NakedIndexGeneratorKey}.
  */
-export type ContainerGeneratorKey = Brand<NakedContainerGeneratorKey, 'ContainerGeneratorKey'>
+export type IndexGeneratorKey = Brand<NakedIndexGeneratorKey, 'IndexGeneratorKey'>
 
 /**
  * Branded type for generator-only keys.
@@ -193,7 +196,7 @@ export type GeneratorKey =
   | OasOperationGeneratorKey
   | WebhookGeneratorKey
   | ModelGeneratorKey
-  | ContainerGeneratorKey
+  | IndexGeneratorKey
   | GeneratorOnlyKey
 
 /**
@@ -318,56 +321,61 @@ export const toWebhookGeneratorKey = ({
 }
 
 /**
- * Arguments for {@link toContainerGeneratorKey}.
+ * Arguments for {@link toIndexGeneratorKey}.
  */
-export type ToContainerGeneratorKeyArgs = {
-  /** The generator that owns the container. */
+export type ToIndexGeneratorKeyArgs = {
+  /** The generator that owns the Index. */
   generatorId: string
-  /** The group its members share — a tag, a module, a service. */
-  group: string
-  /** The container's identifier name, distinguishing it within the group. */
-  name: string
-  /** Variant the container belongs to (see {@link Variant}). */
-  variant?: string
+  /** The file the Index is in. */
+  exportPath: string
+  /**
+   * The identifier names that lead from the file's Index to this one, its
+   * own name last.
+   */
+  path: string[]
 }
 
 /**
- * Build the key for a definition that holds members.
+ * Build the key for a definition whose value is an Index.
  *
- * Every member of a group computes the same key for the container it inserts
- * into, because the group is a function of the subject the same way an
- * identifier name is. Deriving it from the group rather than from where the
- * container happens to land keeps the key stable when a generator changes
- * its file or naming policy, and keeps it saying what the definition IS
- * rather than where it sits.
+ * Every subject that inserts into the Index computes the same key, because
+ * its file and path are functions of the subject the same way an identifier
+ * name is.
  */
-export const toContainerGeneratorKey = ({
+export const toIndexGeneratorKey = ({
   generatorId,
-  group,
-  name,
-  variant = DEFAULT_VARIANT
-}: ToContainerGeneratorKeyArgs): ContainerGeneratorKey => {
-  const nakedKey: NakedContainerGeneratorKey =
-    `${generatorId}|container|${escapeKeySegment(group)}|${escapeKeySegment(name)}|${variant}`
+  exportPath,
+  path
+}: ToIndexGeneratorKeyArgs): IndexGeneratorKey => {
+  const nakedKey: NakedIndexGeneratorKey =
+    `${generatorId}|index|${escapeKeySegment(exportPath)}|${path.map(toPathStep).join('.')}`
 
-  return nakedKey as ContainerGeneratorKey
+  return nakedKey as IndexGeneratorKey
 }
 
 /**
- * A group is whatever the generator groups by, and an OpenAPI tag is free
- * text — `Users | Admin` is not unusual. An unescaped `|` would add a
- * segment, so the key would still compare equal to itself and group
- * correctly, while `isContainerGeneratorKey` rejected it on arity and
- * `fromGeneratorKey` fell through to `generator-only` with the whole key
+ * An unescaped `|` in a segment would add a segment, so the key would still
+ * compare equal to itself, while `isIndexGeneratorKey` rejected it on arity
+ * and `fromGeneratorKey` fell through to `generator-only` with the whole key
  * as the generator id. Attribution would then record that, with nothing
  * reporting a problem.
  *
- * `%` is escaped first so the mapping round-trips: without it a group
+ * `%` is escaped first so the mapping round-trips: without it a segment
  * holding the literal text `%7C` would come back out of
  * {@link fromGeneratorKey} as `|`.
  */
 const escapeKeySegment = (segment: string): string =>
   segment.replaceAll('%', '%25').replaceAll('|', '%7C')
+
+/**
+ * One step of an Index path in a key: escaped like a segment, and with `.`
+ * escaped too, since `.` joins the steps. Without it `['A.B']` and
+ * `['A', 'B']` would make one key.
+ */
+const toPathStep = (step: string): string => escapeKeySegment(step).replaceAll('.', '%2E')
+
+/** Reverses {@link toPathStep} for one step. */
+const fromPathStep = (step: string): string => unescapeKeySegment(step.replaceAll('%2E', '.'))
 
 /** Reverses {@link escapeKeySegment}: `%` last, so `%257C` returns `%7C`. */
 const unescapeKeySegment = (segment: string): string =>
@@ -605,31 +613,31 @@ export const isWebhookGeneratorKey = (arg: unknown): arg is WebhookGeneratorKey 
 }
 
 /**
- * Type guard to check if a value is a valid {@link ContainerGeneratorKey}.
+ * Type guard to check if a value is a valid {@link IndexGeneratorKey}.
  *
- * Validates `generatorId|container|group|name|variant`: five
- * pipe-delimited segments with a literal `container` discriminator in
- * position 2. That literal is what keeps it disjoint from the webhook key,
- * which is also five segments but carries `webhook` in the same position.
+ * Validates `generatorId|index|exportPath|path`: four pipe-delimited
+ * segments with a literal `index` discriminator in position 2. That literal
+ * keeps it disjoint from the operation key, which is also four segments but
+ * carries a path in position 2 and a method in position 3.
  */
-export const isContainerGeneratorKey = (arg: unknown): arg is ContainerGeneratorKey => {
+export const isIndexGeneratorKey = (arg: unknown): arg is IndexGeneratorKey => {
   if (typeof arg !== 'string') {
     return false
   }
 
   const keyTokens = arg.split('|')
 
-  if (keyTokens.length !== 5) {
+  if (keyTokens.length !== 4) {
     return false
   }
 
-  const [generatorId, discriminator, group, name, variant] = keyTokens
+  const [generatorId, discriminator, exportPath, path] = keyTokens
 
-  if (discriminator !== 'container') {
+  if (discriminator !== 'index') {
     return false
   }
 
-  return [generatorId, group, name, variant].every(
+  return [generatorId, exportPath, path].every(
     token => typeof token === 'string' && token.length > 0
   )
 }
@@ -756,7 +764,7 @@ export const toGeneratorId = (generatorKey: GeneratorKey): string => {
     return generatorKey.split('|')[0]
   }
 
-  if (isContainerGeneratorKey(generatorKey)) {
+  if (isIndexGeneratorKey(generatorKey)) {
     return generatorKey.split('|')[0]
   }
 
@@ -800,16 +808,14 @@ export type GeneratorKeyObject =
       variant: string
     }
   | {
-      /** Discriminator for container generator keys */
-      type: 'container'
+      /** Discriminator for Index generator keys */
+      type: 'index'
       /** Generator identifier */
       generatorId: string
-      /** The group the container's members share */
-      group: string
-      /** The container's identifier name */
-      name: string
-      /** Container variant name */
-      variant: string
+      /** The file the Index is in */
+      exportPath: string
+      /** The identifier names that lead to the Index, its own name last */
+      path: string[]
     }
   | {
       /** Discriminator for model generator keys */
@@ -883,14 +889,13 @@ export const fromGeneratorKey = (generatorKey: GeneratorKey): GeneratorKeyObject
     return { type: 'webhook', generatorId, name, method: method as Method, variant }
   }
 
-  if (isContainerGeneratorKey(generatorKey)) {
-    const [generatorId, _container, group, name, variant] = generatorKey.split('|')
+  if (isIndexGeneratorKey(generatorKey)) {
+    const [generatorId, _index, exportPath, path] = generatorKey.split('|')
     return {
-      type: 'container',
+      type: 'index',
       generatorId,
-      group: unescapeKeySegment(group),
-      name: unescapeKeySegment(name),
-      variant
+      exportPath: unescapeKeySegment(exportPath),
+      path: path.split('.').map(fromPathStep)
     }
   }
 

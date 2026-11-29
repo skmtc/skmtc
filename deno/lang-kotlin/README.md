@@ -49,6 +49,9 @@ the current model).
   `registerInto(path, args)`). Veneers are demand-driven: the model
   veneer came with `gen-kotlin`, the OAS operation veneer with
   `gen-kotlin-sdk`'s Response models.
+- **`toKtOasOperationIndexBase`** — an Index for a class or interface
+  body. Each operation inserts a `fun` through a projection with
+  `toIndex`; the engine creates the body on the first one.
 - **`register` / `defineAndRegister`** functions +
   **`KtRegisterArgs`** — the concise vocabulary. Deliberately **no
   `reExports` field**: Kotlin has none, so the absence is compile-time.
@@ -101,7 +104,9 @@ the current model).
   annotation to emit is generator policy.
 - **Identifier factories** — `createClass`, `createDataClass`,
   `createEnumClass`, `createInterface`, `createSealedInterface`,
-  `createTypeAlias`, `createValue` (+
+  `createTypeAlias`, `createValue`, `createFunction` (a `fun` or
+  `override fun` member of a class Index; its value renders a
+  `KtFunctionValue`) (+
   `toKtEntityType`, the cast-free narrowing of the engine's opaque
   `type` string; throws outside the vocabulary).
 - **`sanitizePropertyName`** — hard keywords + invalid names →

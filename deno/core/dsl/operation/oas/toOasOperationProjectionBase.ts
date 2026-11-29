@@ -20,11 +20,11 @@ import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
-  OasOperationContainerProjection,
+  OasOperationIndexProjection,
   ToGeneratorKeyArgs,
   OasOperationProjection,
   OasOperationProjectionConstructorArgs,
-  ToOasOperationContainerArgs,
+  ToOasOperationIndexArgs,
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
@@ -57,24 +57,6 @@ export type OasOperationProjectionBaseConfig<
    * default); the tightening rides the type argument.
    */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /**
-   * Declares this projection a MEMBER: its definition is inserted into the
-   * container this returns, rather than at file level.
-   *
-   * Shaped like its identity siblings, and run on the same cache-check path,
-   * so it must be pure. It returns the container class rather than naming
-   * one, which also defers the reference to call time — a module-level
-   * reference between a member and its container is one more way to build
-   * the load-order cycles a leaf module exists to break.
-   *
-   * A member's file is its container's, so `toExportPath` is not consulted
-   * when this is present. A container takes no caller options: the member's
-   * options may select the container class, never parameterise it.
-   */
-  toContainer?: (
-    args: ToOasOperationContainerArgs<EnrichmentType, ProjectionOptions>
-  ) => OasOperationContainerProjection
   /**
    * Required composite schema for the `{ subject, generator, stack }`
    * enrichment umbrella. Required (not optional) is load-bearing: it is what
@@ -99,6 +81,78 @@ export type OasOperationProjectionBaseConfig<
    * every operation.
    */
   isSupported?: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
+} & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
+
+type ToExportPath<EnrichmentType, ProjectionOptions> = (
+  args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
+) => string
+
+/**
+ * The Index this projection's definition is inserted into, rather than the
+ * file's Index. The engine finds the Index, or creates it from the same
+ * operation, so the generator never looks it up.
+ *
+ * Shaped like its identity siblings, and run on the same cache-check path,
+ * so it must be pure. It returns the Index class rather than naming one,
+ * which also defers the reference to call time — a module-level reference
+ * between a definition and its Index is one more way to build the load-order
+ * cycles a leaf module exists to break. The Index is chosen from the
+ * operation and its enrichments only: the file plan asks before any insert,
+ * so it has no caller options to pass.
+ */
+type ToIndex<EnrichmentType, ProjectionOptions> = (
+  args: ToOasOperationIndexArgs<EnrichmentType>
+) => OasOperationIndexProjection
+
+/**
+ * Where a projection's definition goes: a file of its own (`toExportPath`),
+ * or an Index (`toIndex`), whose file is then its file. A projection in an
+ * Index need not state a file; when it does, the Index's file still wins.
+ */
+export type OasOperationFileOrIndex<EnrichmentType = undefined, ProjectionOptions = undefined> =
+  | {
+    toExportPath: ToExportPath<EnrichmentType, ProjectionOptions>
+    toIndex?: ToIndex<EnrichmentType, ProjectionOptions>
+  }
+  | {
+    toIndex: ToIndex<EnrichmentType, ProjectionOptions>
+    toExportPath?: undefined
+  }
+
+/**
+ * The export path of a projection's config: its Index's file when it states
+ * `toIndex`, else its own `toExportPath`. Outside the class because it
+ * narrows the config once, when the class is built, and it reads the config
+ * and never the class, so the static answers the same for every class that
+ * shares it (see `DeclaredProjection`).
+ *
+ * The Index is asked with the projection's enrichments. An Index and its
+ * entries belong to one generator and share its enrichment schema.
+ */
+export const toExportPathOf = <EnrichmentType, ProjectionOptions>(
+  config: OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
+): ToExportPath<EnrichmentType, ProjectionOptions> => {
+  const { toIndex, toExportPath } = config
+
+  // The Index decides the file: a projection that also states a path of its
+  // own is still placed in its Index's file, and the plan must say the same.
+  if (toIndex !== undefined) {
+    // An Index takes no caller options, so they are not passed on.
+    // Called as the Driver calls the static: bound to its config.
+    return args =>
+      toIndex.call(config, args).toExportPath({
+        operation: args.operation,
+        enrichments: args.enrichments,
+        variant: args.variant
+      })
+  }
+
+  // The config type gives one of the two; a hand-built config may not.
+  if (toExportPath === undefined) {
+    throw new Error('A projection states toExportPath, toIndex, or both.')
+  }
+
+  return toExportPath.bind(config)
 }
 
 type ToEnrichmentsArgs = {
@@ -141,12 +195,10 @@ export const toOasOperationProjectionBase = <
     /**
      * How this projection's key is computed — read by the Driver so it can
      * check a cache hit without knowing whether it holds a subject's
-     * projection or a container.
+     * projection or an Index.
      *
-     * A method rather than a field, and reading `id` through `this`, for the
-     * same reason the container reads its group that way: a subclass
-     * overriding the generator id must change the key its values are stored
-     * under, not just what callers are told.
+     * The generator id is the generator's `deno.json` name and is never
+     * overridden: a clone takes a new id by changing that name.
      */
     static toGeneratorKey({
       operation,
@@ -163,8 +215,8 @@ export const toOasOperationProjectionBase = <
 
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = config.toExportPath.bind(config)
-    static toContainer = config.toContainer?.bind(config)
+    static toExportPath = toExportPathOf(config)
+    static toIndex = config.toIndex?.bind(config)
 
     static isSupported = config.isSupported ?? (() => true)
 

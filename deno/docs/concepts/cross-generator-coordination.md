@@ -50,8 +50,8 @@ outputs.
 
 ## The mechanism: memoization by `(name, exportPath)`
 
-The cache lives in `GenerateContext.#files`. Each `File` has a
-`definitions: Map<string, Definition>`. The cache key is
+The cache lives in `GenerateContext.#files`. Each `File` holds its
+definitions in its `index` (a `FileIndex` in most languages). The cache key is
 `(identifier.name, exportPath)` — name is the key within the file's
 map, exportPath identifies which file's map.
 
@@ -205,7 +205,7 @@ The integrity-check rigor differs by code path:
 | `insertOperation` / `insertModel` via Driver | `affirmDefinition`: `generatorKey` match + `instanceof` check | **Throws loudly** |
 | `insertNormalizedModel` ref branch (delegates to insertModel) | Same as Driver | Throws loudly |
 | `insertNormalizedModel` fallback-name branch (for inline schemas) | Name-only check | **Silent merge** |
-| Direct `register({ definitions })` | Name-only check in `File.definitions.has(name)` | First-write-wins silently |
+| Direct `register({ definitions })` | Key-only check in the file's Index | First-write-wins silently |
 
 The asymmetry is a known gap — the fallback-name path
 lacks the strict integrity check that the Driver path has. In
@@ -254,9 +254,9 @@ the framework needs to make that name resolve at render time.
 
 | What `insertOperation(Producer, op)` does | What static `Producer.toIdentifierName(op)` skips |
 |---|---|
-| **Registers the producer's `Definition`** at `Producer.toExportPath(op)`. On a cache miss, the Driver instantiates `new Producer(...)`, wraps the value, and writes it into the target `File`'s `definitions` map. | If no Driver path ever runs the producer for `op`, the producer's value is never wrapped in a `Definition` and never lands in any `File`. The consumer's rendered code references an identifier no `File` exports. |
+| **Registers the producer's `Definition`** at `Producer.toExportPath(op)`. On a cache miss, the Driver instantiates `new Producer(...)`, wraps the value, and writes it into the target `File`'s Index. | If no Driver path ever runs the producer for `op`, the producer's value is never wrapped in a `Definition` and never lands in any `File`. The consumer's rendered code references an identifier no `File` exports. |
 | **Registers the cross-File import.** When `consumer.settings.exportPath !== Producer.toExportPath(op)`, the Driver calls `register({ imports, destinationPath })` so the consumer's File has an `import { ProducerName } from 'producer/path'` entry. | The consumer's File contains the name string but no import line for it. The consumer app fails to resolve the symbol at TypeScript-compile time as `Cannot find name 'ProducerName'`. |
-| **Establishes Definition registration order within a File.** The Driver writes the producer's Definition into `File.definitions` before returning control to the consumer's constructor — so when the File is later serialized, the producer's `export const` appears before the consumer's. | When the consumer's `toString()` produces an eager top-level expression that reads the producer's value at module load — e.g., `export const X = { ...PRODUCER_CONST }` — the producer can land *after* the consumer in the same File's serialization order. Result: `Cannot access 'PRODUCER_CONST' before initialization` (TDZ) at consumer-app runtime. The error is silent at TypeScript-compile time; it surfaces only when the generated code executes. |
+| **Establishes Definition registration order within a File.** The Driver writes the producer's Definition into the file's Index before returning control to the consumer's constructor — so when the File is later serialized, the producer's `export const` appears before the consumer's. | When the consumer's `toString()` produces an eager top-level expression that reads the producer's value at module load — e.g., `export const X = { ...PRODUCER_CONST }` — the producer can land *after* the consumer in the same File's serialization order. Result: `Cannot access 'PRODUCER_CONST' before initialization` (TDZ) at consumer-app runtime. The error is silent at TypeScript-compile time; it surfaces only when the generated code executes. |
 | **Re-resolves the producer on every cache miss.** The Driver re-evaluates `Producer.toIdentifierName`, `Producer.toExportPath`, and (on miss) runs the constructor — including any nested `insertOperation` / `insertModel` calls. Refactors to the producer (rename, move, new transitive imports, new variant) follow through every consumer automatically. | The static call returns whatever the producer's `toIdentifierName` currently produces, but contributes nothing to import wiring, dependency Definition registration, or transitive composition. If the producer's `exportPath` moves, every static call site keeps returning the right name string while *no* call site updates the consumer File's import to point at the new location. |
 
 Default: call `insertOperation(Producer, op)` and use `.toName()`. The

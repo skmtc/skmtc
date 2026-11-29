@@ -1,5 +1,6 @@
 import { FileBase } from '@/dsl/FileBase.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
+import type { Index } from '@/dsl/Index.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
@@ -49,15 +50,12 @@ export const matchDefinitions = (
 
 /**
  * The base every language's *code* file extends — a {@link FileBase} that
- * coordinates definitions, imports, and re-exports. (`JsonFile`, with none of
+ * holds definitions, imports, and re-exports. (`JsonFile`, with none of
  * these, extends {@link FileBase} directly.)
  *
- * Language-blind: the declaration type {@link findDefinitions} filters on is
- * the opaque-boundary `string` here; a lang's concrete file narrows its own
- * `findDefinitions` override to its `XxEntityType`.
- *
- * Pure contract — no fields, no merge logic. Storage AND the duplication/merge
- * policy are language-specific and live in the concrete lang subclass; the
+ * Its definitions are its {@link index}, the root Index every generator
+ * reaches; the file only passes writes and reads on to it. Imports and
+ * re-exports, and their merge policy, are the language subclass's. The
  * engine speaks only these four neutral operations — three writers driven by
  * `register`, plus {@link findDefinitions}, the read seam the cross-generator
  * cache and file inspection use. The cache resolves a single primary by name
@@ -65,10 +63,18 @@ export const matchDefinitions = (
  */
 export abstract class CodeFileBase extends FileBase {
   /**
-   * Add a definition, applying the language's duplication rule (e.g.
-   * TypeScript declaration merging). Called by the engine's `register`.
+   * The file's content: the root Index of its definitions. Most languages
+   * use core's `FileIndex`; a language with rules of its own at the file
+   * level (one document per Markdown file) gives its own Index.
    */
-  abstract addDefinition(definition: DefinitionBase): void
+  abstract index: Index
+
+  /**
+   * Add a definition to the file's Index. Called by the engine's `register`.
+   */
+  addDefinition(definition: DefinitionBase): void {
+    this.index.addDefinition(definition)
+  }
 
   /**
    * Merge imports in, applying the language's collapse rule (typically
@@ -88,8 +94,9 @@ export abstract class CodeFileBase extends FileBase {
    * array; the neutral "list all" used to inspect a file, e.g. assert the
    * peer-dedup invariant). With `name` and/or `type` → the matching subset, or
    * `undefined` when nothing matches. `type` is the declaration type as the
-   * opaque `string`; a lang's concrete file may narrow it. Implement with
-   * {@link matchDefinitions}.
+   * opaque `string`.
    */
-  abstract findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined
+  findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
+    return this.index.findDefinitions(query)
+  }
 }

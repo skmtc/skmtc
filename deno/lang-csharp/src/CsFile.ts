@@ -1,4 +1,4 @@
-import { CodeFileBase, matchDefinitions } from '@skmtc/core'
+import { CodeFileBase, FileIndex } from '@skmtc/core'
 import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
 import { CsImport } from './CsImport.ts'
 import { CsIdentifier } from './CsIdentifier.ts'
@@ -52,8 +52,11 @@ export class CsFile extends CodeFileBase {
   /** Held for the multi-package (`settings.packages`) story; unused in v1. */
   settings: ClientSettings | undefined
 
-  /** Definitions keyed by identifier name (first write wins; C# has no declaration merging). */
-  definitions: Map<string, DefinitionBase> = new Map()
+  /** The file's Index: definitions keyed by name (first write wins; C# has no declaration merging). */
+  index = new FileIndex<DefinitionBase>({
+    typeOf: identifier =>
+      identifier instanceof CsIdentifier ? identifier.type : undefined
+  })
 
   /** Imports keyed by {@link ImportBase.mergeKey}. */
   imports: Map<string, ImportBase> = new Map()
@@ -65,12 +68,6 @@ export class CsFile extends CodeFileBase {
     super({ path })
     this.namespaceName = toNamespaceName(path)
     this.settings = settings
-  }
-
-  override addDefinition(definition: DefinitionBase): void {
-    if (!this.definitions.has(definition.identifier.name)) {
-      this.definitions.set(definition.identifier.name, definition)
-    }
   }
 
   override addImports(incoming: ImportBase[]): void {
@@ -87,15 +84,6 @@ export class CsFile extends CodeFileBase {
       const existing = this.reExports.get(key)
       this.reExports.set(key, existing ? existing.merge(reExportEntry) : reExportEntry)
     }
-  }
-
-  override findDefinitions(query?: {
-    name?: string
-    type?: CsEntityType
-  }): DefinitionBase[] | undefined {
-    return matchDefinitions([...this.definitions.values()], query, identifier =>
-      identifier instanceof CsIdentifier ? identifier.type : undefined
-    )
   }
 
   override toString(): string {
@@ -124,7 +112,7 @@ export class CsFile extends CodeFileBase {
       return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0
     })
 
-    const definitions = Array.from(this.definitions.values())
+    const definitions = Array.from(this.index.definitions.values())
       .map(definition => definition.toString())
       .join('\n\n')
 

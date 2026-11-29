@@ -98,7 +98,7 @@ by exactly those two fields. The check is:
 findDefinition({ name, exportPath }): Definition | undefined {
   const file = this.#files.get(exportPath)
   if (!file) return undefined
-  return file.definitions.get(name)
+  return file.findDefinitions({ name })?.[0]
 }
 ```
 

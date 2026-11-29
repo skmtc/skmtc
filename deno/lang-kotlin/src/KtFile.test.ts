@@ -19,7 +19,7 @@ Deno.test('package directive is derived from the file path', () => {
 
 Deno.test('a root-level file renders no package line (default package)', () => {
   const file = new KtFile({ path: '@/Scratch.kt', settings: undefined })
-  file.definitions.set(
+  file.index.definitions.set(
     'MAX',
     new KtDefinition({
       context,
@@ -76,7 +76,7 @@ Deno.test('the Track 2 User-DTO worked example renders byte-for-byte (note 19 sn
 
   file.addImports([KtImport.fromConcise('kotlinx.serialization', ['Serializable', 'SerialName'])])
 
-  file.definitions.set(
+  file.index.definitions.set(
     'User',
     new KtDefinition({
       context,

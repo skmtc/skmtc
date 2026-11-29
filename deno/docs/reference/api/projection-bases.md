@@ -77,7 +77,8 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   toIdentifierType: (subject, context) => IdentifierType
                                               // required — the non-name identifier parts,
                                               //   e.g. () => ({ type: 'variable' })
-  toExportPath: (args) => string              // required — pure function: file path from input
+  toExportPath?: (args) => string             // pure function: file path from input; required unless toIndex is given
+  toIndex?: (args) => IndexProjection         // optional — the Index the definition goes in; its file is then the definition's file
   toEnrichmentSchema: () => v.GenericSchema<E>  // required — declare accepted enrichment shape
   toEnrichmentDefaults?: (args) => E | undefined  // optional — seed values
   isSupported?: (args) => boolean             // optional — defaults to `() => true`
@@ -97,7 +98,7 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   `lang.toIdentifier({ name: toIdentifierName(args), ...toIdentifierType(subject, context) })`.
   Under the TypeScript veneer the return is `TsIdentifierType`, whose
   `type` is bound to `TsEntityType`
-  (`'variable' | 'type' | 'class' | 'interface' | 'namespace'`).
+  (`'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'`).
   For most value-producing generators this is
   `() => ({ type: 'variable' })`.
 - **`toEnrichmentSchema`** is **required** — required (not optional)
@@ -141,7 +142,8 @@ The factory returns a class with the following statics
 | `type` | factory-hardcoded discriminator (`'oasOperation'` or `'model'`) |
 | `toIdentifierName` | `config.toIdentifierName` |
 | `toIdentifierType` | `config.toIdentifierType` |
-| `toExportPath` | `config.toExportPath` |
+| `toExportPath` | the Index's file when `config.toIndex` is given, else `config.toExportPath` |
+| `toIndex` | `config.toIndex` |
 | `isSupported` | `config.isSupported ?? (() => true)` |
 | `toEnrichments` | factory-built; assembles the `{ subject, generator, stack }` umbrella from `context.settings.enrichments` and parses it against `config.toEnrichmentSchema()` |
 | `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted |

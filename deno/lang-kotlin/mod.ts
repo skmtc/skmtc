@@ -44,6 +44,7 @@ export {
   type KtIdentifierArgs
 } from './src/KtIdentifier.ts'
 export { KtParameterList, type KtParameterArgs } from './src/KtParameterList.ts'
+export { KtFunctionValue, type KtFunctionValueArgs } from './src/KtFunctionValue.ts'
 export {
   KtFunctionSignature,
   KtFunctionParameter,
@@ -72,11 +73,13 @@ export {
   createSealedInterface,
   createTypeAlias,
   createValue,
+  createFunction,
   isKtEntityType,
   toKtEntityType,
   type KtEntityType,
   type CreateKtIdentifierArgs,
-  type CreateValueArgs
+  type CreateValueArgs,
+  type CreateFunctionArgs
 } from './src/createIdentifier.ts'
 export { sanitizePropertyName } from './src/sanitizePropertyName.ts'
 export { toPackageName } from './src/toPackageName.ts'
@@ -91,3 +94,4 @@ export {
 } from './src/register.ts'
 export { toKtModelProjectionBase } from './src/toKtModelProjectionBase.ts'
 export { toKtOasOperationProjectionBase } from './src/toKtOasOperationProjectionBase.ts'
+export { toKtOasOperationIndexBase } from './src/toKtOasOperationIndexBase.ts'

@@ -88,7 +88,7 @@ the top-level `File.toString()` call is roughly:
 ```
 TsFile.toString()
 └─ joins file.imports → "import { ... } from '...'"
-└─ joins file.definitions, each calls TsDefinition.toString()
+└─ joins file.index.definitions, each calls TsDefinition.toString()
    TsDefinition.toString()         // lang-typescript/src/TsDefinition.ts
    ├─ toTsKeyword(this.identifier.type)  → "type"
    ├─ ${this.identifier.name}            → "User"
@@ -491,7 +491,7 @@ Three reasons:
 ### Why doesn't `register` produce strings?
 
 `register` is for *file map* updates — adding a `Definition` to
-`File.definitions`, an import to `File.imports`, a re-export.
+the file's Index, an import to `File.imports`, a re-export.
 None of those are strings at registration time; they are
 structured entries in maps. Serialization to strings happens at
 Render time, when `File.toString()` joins them.

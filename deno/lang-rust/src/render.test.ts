@@ -107,7 +107,7 @@ Deno.test('RsFile needs no header — empty file renders empty (contrast Go pack
 Deno.test('RsFile assembles use imports + definitions', () => {
   const file = new RsFile({ path: 'models/user.rs' })
   file.addUse('serde::Serialize')
-  file.definitions.set(
+  file.index.definitions.set(
     'User',
     new RsDefinition({
       context,

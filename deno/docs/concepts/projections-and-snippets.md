@@ -373,7 +373,7 @@ touch `Definition` directly.
 Yes. Each Projection has its own `Definition`; the file holds a
 definitions map keyed by the identifier's declaration slot. Multiple
 Projections targeting the same `exportPath` add their entries to the same
-file's `definitions` map. The file's `toString()` joins them with blank lines.
+file's Index. The file's `toString()` joins them with blank lines.
 
 ### What if I want a named export but not a full Projection?
 

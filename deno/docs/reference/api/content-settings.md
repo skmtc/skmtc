@@ -69,7 +69,7 @@ The Projection's name and entity-type marker. Used in two ways:
 
 See [API: Identifier](dsl-identifier.md) for the entity-type
 semantics (`TsEntityType`:
-`'variable' | 'type' | 'class' | 'interface' | 'namespace'`; the
+`'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'`; the
 rendered declaration keyword for `'variable'` is `const`) and the
 factory functions.
 

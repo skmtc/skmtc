@@ -17,6 +17,10 @@ import { KtIdentifier } from './KtIdentifier.ts'
  * - `'typealias'` — a `typealias Name = …` declaration.
  * - `'val'` — a top-level `val Name = …` assignment (Kotlin's distinctive
  *   file-scope value, illegal in C#/PHP/Java).
+ * - `'fun'` — a `fun name(…)` function, a member of a class or interface
+ *   Index.
+ * - `'override-fun'` — an `override fun name(…)`, the member that
+ *   implements an interface's `fun`.
  *
  * Every kind names a REAL declaration — an identifier that never appears
  * in code is a contradiction. Raw whole-file content (static template
@@ -26,7 +30,7 @@ import { KtIdentifier } from './KtIdentifier.ts'
  *
  * Unlike TypeScript, the type does NOT drive import form — every Kotlin
  * import is `import pkg.Name`. It drives only the declaration shell.
- * Deferred kinds (`object`, `fun`, `var`, `const-val`) arrive with the
+ * Deferred kinds (`object`, `var`, `const-val`) arrive with the
  * milestones that need them; {@link toKtEntityType} throwing on them is
  * the desired behavior until then.
  */
@@ -43,7 +47,9 @@ const ktEntityTypes = [
   'interface',
   'sealed-interface',
   'typealias',
-  'val'
+  'val',
+  'fun',
+  'override-fun'
 ] as const
 
 const ktEntityTypeSet: ReadonlySet<string> = new Set(ktEntityTypes)
@@ -58,6 +64,14 @@ export const isKtEntityType = (type: string): type is KtEntityType => ktEntityTy
  * the common case stays `createDataClass(name)`.
  */
 export type CreateKtIdentifierArgs = {
+  /** Whether the identifier is public (Kotlin's default). Defaults to `true`; `false` renders `private`. */
+  exported?: boolean
+}
+
+/** Options for {@link createFunction}. */
+export type CreateFunctionArgs = {
+  /** Renders `override fun`. Defaults to `false`. */
+  override?: boolean
   /** Whether the identifier is public (Kotlin's default). Defaults to `true`; `false` renders `private`. */
   exported?: boolean
 }
@@ -174,6 +188,18 @@ export const createValue = (name: string, args: CreateValueArgs = {}): KtIdentif
   const { typeName, exported } = args
 
   return new KtIdentifier({ name, typeName, exported, type: 'val' })
+}
+
+/**
+ * A `fun` — a member of a class or interface Index. `override: true` makes
+ * it the `override fun` that implements an interface's member. Give
+ * `exported: false` only to a function that overrides nothing: Kotlin does
+ * not accept `private override fun`.
+ */
+export const createFunction = (name: string, args: CreateFunctionArgs = {}): KtIdentifier => {
+  const { override = false, exported } = args
+
+  return new KtIdentifier({ name, exported, type: override ? 'override-fun' : 'fun' })
 }
 
 /**

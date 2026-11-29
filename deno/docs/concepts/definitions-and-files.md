@@ -50,7 +50,7 @@ whole system composable. The rest of this page unpacks the chain.
 // the shape that matters (TsFile, abridged)
 class TsFile {
   imports: Map<string, TsImport> // keyed by source module
-  definitions: Map<string, TsDefinition> // keyed by the identifier's declaration slot
+  index: FileIndex<TsDefinition> // the definitions, keyed by the identifier's declaration slot
   reExports: Map<string, TsReExport> // keyed by source module
 }
 ```

@@ -240,7 +240,7 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 
 ## Cross-generator coordination
 
-**Mechanism:** memoization cache on `context.#files`. Each `File` has a `definitions: Map<name, Definition>`. The cache key is `(identifier.name, exportPath)`. Identifier and exportPath are pure functions of `(operation, enrichments)` computed by static methods on the Projection class. Same inputs → same key → cached value reused.
+**Mechanism:** memoization cache on `context.#files`. Each `File` holds its definitions in its `index`. The cache key is `(identifier.name, exportPath)`. Identifier and exportPath are pure functions of `(operation, enrichments)` computed by static methods on the Projection class. Same inputs → same key → cached value reused.
 
 **Code path** (for `ShadcnForm.constructor` calling `this.insertOperation(TanstackQuery, operation)`):
 
@@ -261,7 +261,7 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 | `insertOperation` / `insertModel` (Driver) | `affirmDefinition` checks `generatorKey` and `instanceof projection` | Throws loudly |
 | `insertNormalizedModel` ref branch (Driver via `insertModel`) | Same as above | Throws loudly |
 | `insertNormalizedModel` fallback-name path | Name-only (`#SKM-47` TODO) | Silent merge |
-| Direct `register({ definitions })` | None (`File.definitions.has(name)` gate) | First wins silently |
+| Direct `register({ definitions })` | None (the file's Index keeps the first per key) | First wins silently |
 
 ---
 

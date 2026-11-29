@@ -10,8 +10,8 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.59'
-    '@skmtc/lang-typescript': '0.16'
+    '@skmtc/core': '0.60'
+    '@skmtc/lang-typescript': '0.17'
 ---
 
 # Write a Skmtc generator
@@ -29,7 +29,7 @@ A **producer** is a class with a constructor and a `toString()`.
 - The constructor takes one part of the document and stores what that
   part is made of as fields: other producers, and plain facts such as a
   name, a method or a flag.
-- `toString()` arranges those fields into target code. It reads its own
+- `toString()` outputs those fields as target code. It reads its own
   fields and nothing else.
 
 A **projection** is a producer that owns one named definition in a file.
@@ -136,6 +136,7 @@ Four jobs are yours, and each has one place:
    | An operation generator that builds a function: a client call, a handler | `@skmtc/gen-effect-http`: `EffectEndpoint.ts` and the nine classes beside it |
    | An operation generator for a hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
    | A form or other UI for each operation | `@skmtc/gen-shadcn-form` |
+   | A member for each operation in one class or interface (an Index) | lang-typescript's `src/toTsOasOperationIndexBase.test.ts`, or lang-kotlin's `src/toKtOasOperationIndexBase.test.ts` (`references/engine.md`, "Shapes of generator") |
    | Many operations in one file (an accumulator) | `@skmtc/gen-msw`, `@skmtc/gen-express` |
    | A class for one schema type | The class for that type in `skeleton/src/` or `@skmtc/gen-effect-schema` |
 

@@ -11,6 +11,7 @@ import {
 } from '@/dsl/driverFiles.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
+import { type IdentifierPath, toIndexPathText } from '@/dsl/Index.ts'
 import type { GeneratedDefinition } from '@/dsl/GeneratedValue.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { GenerateContextType, InsertOasOperationArgs } from '@/context/generateTypes.ts'
@@ -67,10 +68,10 @@ export class OasOperationDriver<
   /** The caller's options, as passed to `insertOperation`. */
   options: ProjectionOptions
   /**
-   * The definition this projection's own definition goes inside, when it
-   * declared one — its name, which is how a place is addressed.
+   * The Index this projection's own definition goes inside, when it
+   * declared one — the identifiers that lead to it from the file's Index.
    */
-  #into: string | undefined
+  #into: IdentifierPath | undefined
 
   constructor(args: CreateOperationArgs<V, EnrichmentType, ProjectionOptions>) {
     const {
@@ -99,23 +100,25 @@ export class OasOperationDriver<
 
     assertPeerSupported({ context, projection, operation, variant })
 
-    // A member's place is declared on the projection, like its name and its
-    // file are. The container is inserted the same way anything else is —
+    // A definition's Index is declared on the projection, like its name and
+    // its file are. The Index is inserted the same way anything else is —
     // its own run of this Driver, with its own identity, cache probe and
     // integrity check — so nothing about placing a definition is written
-    // twice. Resolved before the member's settings, which take its file.
-    const container = projection.toContainer?.({
+    // twice, and an Index inside an Index is the same step again. Resolved
+    // before the definition's settings, which take its file and path.
+    const index = projection.toIndex?.({
       operation,
       enrichments: projection.toEnrichments({ operation, context, variant }),
-      variant,
-      options: this.options
+      variant
     })
 
-    const insertedContainer = container
-      ? this.context.insertOperation({ projection: container, operation, variant })
+    const insertedIndex = index
+      ? this.context.insertOperation({ projection: index, operation, variant })
       : undefined
 
-    this.#into = insertedContainer?.settings.identifier.name
+    this.#into = insertedIndex
+      ? [...(insertedIndex.settings.indexPath ?? []), insertedIndex.settings.identifier]
+      : undefined
 
     this.settings = this.context.toOperationContentSettings({
       operation,
@@ -123,9 +126,9 @@ export class OasOperationDriver<
       variant,
       options: this.options,
       // Same reason as the register/findDefinition spreads: a projection with
-      // no container is asked for its settings exactly as it always was.
-      ...(insertedContainer !== undefined
-        ? { exportPath: insertedContainer.settings.exportPath }
+      // no Index is asked for its settings exactly as it always was.
+      ...(insertedIndex !== undefined
+        ? { exportPath: insertedIndex.settings.exportPath, indexPath: this.#into }
         : {})
     })
 
@@ -139,16 +142,17 @@ export class OasOperationDriver<
     // is none to stitch — no destination, or the projection's own file.
     const importInto = toImportDestination({ context: this.context, exportPath, destinationPath })
 
-    // A member is declared inside its container, so it has no module-level
-    // name — an import of it would name a symbol its file never exports, and
-    // the `Inserted.toName()` handed back would be unresolvable. What a caller
-    // in another file wants is the container, which it can insert itself.
-    // Only the cross-file case is refused: a member inserted into the file its
-    // container already lives in stitches no import and needs no name.
+    // A definition inside an Index below the file has no module-level name,
+    // and only the generator that owns the Index reads below the file — so
+    // only file-level definitions are imported. What a caller in another
+    // file wants is the Index's root definition, which it can insert itself.
+    // Only the cross-file case is refused: a definition inserted into the
+    // file its Index already lives in stitches no import and needs no name.
     invariant(
       !(this.#into !== undefined && importInto !== undefined),
-      `'${identifier.name}' is declared inside '${this.#into}', so it cannot be ` +
-        `imported into '${destinationPath}'. Insert its container instead.`
+      () =>
+        `'${identifier.name}' is declared inside '${toIndexPathText(this.#into ?? [])}', so it cannot be ` +
+        `imported into '${destinationPath}'. Insert '${this.#into?.[0]?.name}', the definition of its Index at the file level, instead.`
     )
 
     const definition = this.getDefinition({ identifier, exportPath })
@@ -184,12 +188,9 @@ export class OasOperationDriver<
   }
 
   private getDefinition({ identifier, exportPath }: GetDefinitionArgs): DefinitionBase<V> {
-    // A member's place is its container, resolved (and created, on the first
-    // member) before the member itself — `register` stores, it never builds
-    // a declaration, exactly as it never builds a file.
-    // Presence, not truthiness: a container whose identifier name is empty
-    // would otherwise route the member to file level, silently landing it
-    // beside its container instead of inside it.
+    // A definition's place is its Index, resolved (and created, on the first
+    // definition) before the definition itself — `register` stores, it never
+    // builds a declaration, exactly as it never builds a file.
     const into = this.#into
 
     // Spread rather than always-pass: a non-member's call shape is exactly
@@ -238,7 +239,7 @@ export class OasOperationDriver<
     }
 
     // The projection knows how its own key is made — a subject's projection
-    // keys on its subject, a container on the group its members share. A
+    // keys on its subject, an Index on its file and path. A
     // hand-rolled projection that declares neither is keyed on its subject.
     const currentKey =
       this.projection.toGeneratorKey?.({ operation: this.operation, settings: this.settings }) ??
