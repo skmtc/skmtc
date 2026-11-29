@@ -342,7 +342,7 @@ export class OasDocument {
 
   /**
    * List of all operations for the API. In a run with `onArtifact` the parsed
-   * operations are let go once the file plan is built; the first time they
+   * operations are let go before the file plan is built; the first time they
    * are listed after that, each is built again and kept.
    */
   get operations(): OasOperation[] {

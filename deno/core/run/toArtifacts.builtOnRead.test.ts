@@ -1,8 +1,8 @@
 /**
  * In a run with `onArtifact`, the operations that pass 1 parsed are let go
- * once the file plan is built, and its component schemas as soon as each is
- * parsed. Each is built
- * again from the input document when a generator reads it. These tests run
+ * before the file plan is built, and its component schemas as soon as each is
+ * parsed. Each is built again from the input document when the plan or a
+ * generator reads it. These tests run
  * each document with and without `onArtifact` and compare what the two runs
  * give, in OpenAPI 3.0, 3.1 and 3.2.
  *

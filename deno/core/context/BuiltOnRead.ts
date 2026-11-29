@@ -1,9 +1,10 @@
 /**
- * In a run with `onArtifact`, the operations that pass 1 parsed are let go
- * once the file plan is built. Pass 1 lets each component schema go as soon
- * as it is parsed, and keeps a mark in its place. Each is built again
- * from the input document when a generator reads it, and let go after the
- * last subject that can read it. Internal: `mod.ts` does not list this file.
+ * In a run with `onArtifact`, pass 1 keeps each operation without its path
+ * item, parameters, request body and responses, and lets it go before the
+ * file plan is built. It lets each component schema go as soon as it is
+ * parsed, and keeps a mark in its place. Each is built again from the input
+ * document when the plan or a generator reads it, and let go after the last
+ * subject that can read it. Internal: `mod.ts` does not list this file.
  */
 import type { OasDocument } from '@/oas/document/Document.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
@@ -33,22 +34,28 @@ type BuiltOnReadArgs = {
  * `finish` go round each step, as `FilePlan.finish` does.
  */
 export class BuiltOnRead {
-  #document: OasDocument
-  #source: DocumentSource
+  #operations: OperationsOnRead
   #schemas: SchemasOnRead
 
   private constructor({ document, source, subjects, reach }: BuiltOnReadArgs & { source: DocumentSource }) {
-    this.#document = document
-    this.#source = source
+    this.#operations = new OperationsOnRead({ document, source })
     this.#schemas = new SchemasOnRead({ document, source, subjects, reach })
+
+    subjects.forEach(subject => {
+      if (subject instanceof OasOperationSubject) {
+        subject.buildOnRead(this.#operations)
+      }
+    })
   }
 
   /**
-   * Replaces the entries pass 1 kept for the component schemas of
-   * `document` with schemas built on read, or returns `undefined` when its
-   * parse context builds nothing again (a run without `onArtifact`). Call it
-   * before the file plan is built, so the plan reads built schemas too. A
-   * schema the plan reads is kept while a subject reaches it, or until the
+   * Lets the operations pass 1 kept go, and replaces the entries it kept for
+   * the component schemas of `document` with schemas built on read, or
+   * returns `undefined` when its parse context builds nothing again (a run
+   * without `onArtifact`). Each operation subject of `subjects` then builds
+   * its operation on read. Call it before the file plan is built, so the plan
+   * reads built operations and schemas too: pass 1 kept no operation's body.
+   * A schema the plan reads is kept while a subject reaches it, or until the
    * first step has run.
    */
   static start({ document, subjects, reach }: BuiltOnReadArgs): BuiltOnRead | undefined {
@@ -57,19 +64,9 @@ export class BuiltOnRead {
     return source === undefined ? undefined : new BuiltOnRead({ document, source, subjects, reach })
   }
 
-  /**
-   * Lets the parsed operations go, and has each operation subject of
-   * `subjects` build its operation on read. Call it once the file plan is
-   * built: the plan asks the pass 1 operations.
-   */
-  letOperationsGo(subjects: PlannedSubject[]): void {
-    const operations = new OperationsOnRead({ document: this.#document, source: this.#source })
-
-    subjects.forEach(subject => {
-      if (subject instanceof OasOperationSubject) {
-        subject.buildOnRead(operations)
-      }
-    })
+  /** The file plan is built: from now on an operation is built only in its step. */
+  planBuilt(): void {
+    this.#operations.planBuilt()
   }
 
   /**
@@ -113,6 +110,9 @@ class OperationsOnRead implements OperationLoader {
   #held = new Map<string, OasOperation>()
   /** Every operation, once they are listed. */
   #listed: Map<string, OasOperation> | undefined
+  /** While the file plan is built: the operation it read last. */
+  #planned: { key: string; operation: OasOperation } | undefined
+  #planning = true
 
   constructor({ document, source }: OperationsOnReadArgs) {
     this.#source = source
@@ -121,10 +121,38 @@ class OperationsOnRead implements OperationLoader {
 
     this.#places = operations.map(({ path, method }) => ({ path, method }))
 
-    // The getter gives the document's own array: emptying it lets the parsed operations go.
+    // The getter gives the document's own array: emptying it lets the pass 1 operations go.
     operations.splice(0)
 
     setUnlistedOperations(document, () => this.#list())
+  }
+
+  /**
+   * The plan reads the projections' statics for one subject after another,
+   * so it keeps only the operation it read last.
+   */
+  toPlanned(place: OperationPlace): OasOperation | undefined {
+    if (!this.#planning) {
+      return undefined
+    }
+
+    const key = toPlaceKey(place)
+    const listed = this.#listed?.get(key)
+
+    if (listed !== undefined) {
+      return listed
+    }
+
+    if (this.#planned?.key !== key) {
+      this.#planned = { key, operation: this.#source.toOperation(place) }
+    }
+
+    return this.#planned.operation
+  }
+
+  planBuilt(): void {
+    this.#planning = false
+    this.#planned = undefined
   }
 
   load(place: OperationPlace): OasOperation {

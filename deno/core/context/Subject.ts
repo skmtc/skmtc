@@ -90,17 +90,21 @@ export type Subject<Entry, Filter> = PlannedSubject & {
 
 /** What builds an operation again from its place, and lets it go. */
 export type OperationLoader = {
+  /** The operation at `place` for its step, kept until {@link letGo}. */
   load(place: OperationPlace): OasOperation
   letGo(place: OperationPlace): void
+  /** The operation at `place` while the file plan is built, or `undefined` once it is built. */
+  toPlanned(place: OperationPlace): OasOperation | undefined
 }
 
 /**
  * An OpenAPI operation as a subject. Its results and enrichments are at `[path][method]`.
  *
  * It holds the operation it is constructed with. In a run that builds
- * operations on read, it lets that one go once the file plan is built. In
- * its step, the first read builds its operation through the document, and
- * it lets the operation go when the step has run.
+ * operations on read, it lets that one go before the file plan is built,
+ * and the plan reads an operation built again. In its step, the first read
+ * builds its operation through the document, and it lets the operation go
+ * when the step has run.
  */
 export class OasOperationSubject implements Subject<OasOperationEntry, IncludePaths | SkipPaths> {
   readonly type = 'oasOperation'
@@ -124,19 +128,22 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
   }
 
   /**
-   * Its operation. In a run that builds operations on read, only while its
-   * step runs: the first read in the step builds it.
+   * Its operation. In a run that builds operations on read, only while the
+   * file plan is built and while its step runs: the first read in the step
+   * builds it.
    */
   get operation(): OasOperation {
     if (this.#operation === undefined && this.#inStep && this.#loader !== undefined) {
       this.#operation = this.#loader.load(this)
     }
 
-    if (this.#operation === undefined) {
+    const operation = this.#operation ?? this.#loader?.toPlanned(this)
+
+    if (operation === undefined) {
       throw new Error(`The operation of ${this.label} is read outside its step, after it was let go`)
     }
 
-    return this.#operation
+    return operation
   }
 
   /** Lets go of the operation it was constructed with: from now on, `loader` gives it. */
