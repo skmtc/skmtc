@@ -283,8 +283,9 @@ allow-lists and deny-lists; filter order is `isSupported` → `include`
 
 ### Index
 
-A Snippet that holds Definitions and gives one way to write and read
-them. Each Definition has its [`Identifier`](#identifier), and the Index
+A Projection that holds Definitions and gives one way to write and read
+them. Each entry is a Projection too. It names its Index, and the engine
+creates the Index for the first entry. Each Definition has its [`Identifier`](#identifier), and the Index
 finds a Definition through it. The value of a Definition is a Stringable
 or another Index, so a class is an Index inside the file's Index. Replaces
 the earlier Container.

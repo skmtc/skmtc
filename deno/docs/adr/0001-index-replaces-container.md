@@ -7,7 +7,7 @@ status: proposed
 Generators must put Definitions inside other Definitions, for example
 methods in a class. Container gave one level of this, and its members
 could not nest, take options or import. We replace Container with
-Index. An Index is a Snippet that holds Definitions and gives one way to
+Index. An Index is a Projection that holds Definitions and gives one way to
 write and read them through their Identifiers and an Index path.
 
 Each code File holds one Index as its content. Each language defines its
@@ -19,6 +19,12 @@ we add after TypeScript needs nested output.
 - **Keep Container and let it nest.** We rejected this option. Container
   takes its identity from a group name, not from the path to its
   members. A second structure for the file level would also stay.
+- **An Index as a Snippet.** We rejected this option. A Snippet has no
+  identity. Thus the engine cannot find an Index, make one when there
+  is none, and use it again. As a Projection, an Index has a name,
+  an export path and a key. Each entry is a Projection that names its
+  Index. A static Index has a fixed name. An example is one server
+  object with a route for each operation.
 - **A plain map from Identifier to Stringable.** We rejected this option.
   An entry without a generator key cannot show who owns it. The engine
   then cannot find two Definitions that claim one key.
