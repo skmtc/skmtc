@@ -134,6 +134,13 @@ form of the declaration. When it is not what you want:
   holds only the definitions of the generator that made it. Other
   generators import only the definitions at the file level. Clone
   `@skmtc/gen-kotlin-spring`.
+
+  An Index gets its entries after its constructor runs. Thus build each
+  part of the Index in the constructor over the `definitions` array,
+  which grows as entries arrive. In `toString()`, only filter, sort and
+  join those definitions. A count is a snippet that reads the length of
+  the array when it renders. `@skmtc/gen-md-docs` (`TopContents`) shows
+  this.
 - **Accumulator.** Many subjects add to one definition. The entry does
   `context.findDefinition(…) ?? defineAndRegister(context, { … })` and
   then calls a method on the value that holds the items. That method is
