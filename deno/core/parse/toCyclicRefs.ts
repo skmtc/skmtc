@@ -29,10 +29,17 @@ type PlacedRef = { ref: RawRef; pointer: string }
 /** The pointer of the value under `key` of the value at `pointer`. */
 const toChildPointer = (pointer: string, key: string | number): string => `${pointer}/${escapeSegment(String(key))}`
 
+/** Adds the refs inside `child`, the value under `key` of the value at `pointer`. A value that is not an object holds none, so its pointer is not built. */
+const addChildRefs = (child: unknown, pointer: string, key: string | number, found: PlacedRef[]): void => {
+  if (typeof child === 'object' && child !== null) {
+    toSchemaRefs(child, toChildPointer(pointer, key), found)
+  }
+}
+
 /** Every `$ref` object anywhere inside a raw schema at `pointer`, with its pointer, added to `found` in document order. */
 const toSchemaRefs = (value: unknown, pointer: string, found: PlacedRef[] = []): PlacedRef[] => {
   if (Array.isArray(value)) {
-    value.forEach((item, index) => toSchemaRefs(item, toChildPointer(pointer, index), found))
+    value.forEach((item, index) => addChildRefs(item, pointer, index, found))
 
     return found
   }
@@ -50,12 +57,12 @@ const toSchemaRefs = (value: unknown, pointer: string, found: PlacedRef[] = []):
       return
     }
 
-    const childPointer = toChildPointer(pointer, key)
-
     if (SCHEMA_MAP_KEYWORDS.includes(key) && isPlainObject(child)) {
-      Object.entries(child).forEach(([name, member]) => toSchemaRefs(member, toChildPointer(childPointer, name), found))
+      const mapPointer = toChildPointer(pointer, key)
+
+      Object.entries(child).forEach(([name, member]) => addChildRefs(member, mapPointer, name, found))
     } else {
-      toSchemaRefs(child, childPointer, found)
+      addChildRefs(child, pointer, key, found)
     }
   })
 
