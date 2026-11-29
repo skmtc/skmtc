@@ -110,15 +110,25 @@ type RefConsumer = {
   refTarget: string | undefined
 }
 
-/** An OAS ref and the place it is written, which `#checkRefs` resolves. */
-type WrittenRef = RefConsumer & {
-  ref: RefParts & {
-    $ref: string
-    refType: OasRefData['refType']
-    resolveOnce(): unknown
-    toLoop(): { $ref: string }[] | undefined
-  }
+/** What `#checkRefs` reads of an OAS ref. */
+type CheckedRef = RefParts & {
+  $ref: string
+  refType: OasRefData['refType']
+  resolveOnce(): unknown
+  toLoop(): CheckedRef[] | undefined
 }
+
+/** An OAS ref and the place it is written, which `#checkRefs` resolves. */
+type WrittenRef = RefConsumer & { ref: CheckedRef }
+
+/** A place an OAS ref is written, with the order the parse read it in. */
+type RefPlace = RefConsumer & { order: number }
+
+/** One OAS ref for every place that writes the same `$ref` as the same kind, and those places in parse order. */
+type RefGroup = { ref: CheckedRef; places: RefPlace[] }
+
+/** A place where a ref does not resolve, with the ref written there and why. */
+type FailingPlace = { ref: CheckedRef; place: RefPlace; error: unknown }
 
 /** The dialect's parser for the target of a ref that does not point at a component. */
 type ToRefTarget = (args: ToRefTargetArgs) => ComponentsEntry | undefined
@@ -181,6 +191,12 @@ const toInvalidType = (refType: OasRefData['refType']): OasIssueType => {
   }
 }
 
+/**
+ * The key of a ref's group: places that write the same `$ref` as the same
+ * kind resolve it the same way, so they keep one ref (`#refGroups`).
+ */
+const toRefGroupKey = ({ refType, $ref }: CheckedRef): string => `${refType}\n${$ref}`
+
 /** Two issues with the same level, type, location and message are the same issue. */
 const toIssueIdentity = (issue: ParseIssue): string =>
   [issue.level, issue.type, issue.location, issue.message].join('\u0000')
@@ -228,8 +244,19 @@ export class ParseContext {
   // references, keyed by `$ref` strings.
   #refConsumers: Map<string, RefConsumer[]> = new Map()
   #refErrors: Map<string, RefError[]> = new Map()
-  /** Each OAS ref and the place it is written, which `#checkRefs` resolves once the document is parsed. */
-  #oasRefs: WrittenRef[] = []
+  /**
+   * By `refType` and `$ref` (`toRefGroupKey`): one OAS ref and each place
+   * that writes it, which `#checkRefs` resolves once the document is parsed.
+   */
+  #refGroups: Map<string, RefGroup> = new Map()
+  /** How many OAS refs the parse has registered: the order of the next one. */
+  #refCount = 0
+  /**
+   * By each registered OAS ref: the order of its place. A loop of `$ref`s is
+   * found by its refs (`#toFailingPlaces`). Weak, so a ref that no group
+   * keeps goes once the document lets go of it.
+   */
+  #refOrders: WeakMap<CheckedRef, number> = new WeakMap()
   /** The key (`toRefKey`) of each ref target `#parseRefTargets` parsed. */
   #refTargets: Set<string> = new Set()
   /** The key of the ref target `#inRefTarget` runs for; `undefined` in the document's own walk. */
@@ -527,8 +554,10 @@ export class ParseContext {
    * (`#/components/schemas/Pet/properties/tag`, `#/paths/~1pets/get/parameters/0`),
    * once, at its own position, and keeps it on the document under its key,
    * so the ref resolves. A target holds refs of its own, which may point at
-   * more targets: the list of written refs grows while it is walked, so those
-   * are parsed too.
+   * more targets: the groups of written refs grow while they are walked, and
+   * a `Map` iterator visits a group added while it runs, so those are parsed
+   * too. The places of one group write one `$ref`, so its first ref stands
+   * for them.
    *
    * A pointer that leads nowhere is left to `#checkRefs`, which reports it as
    * naming nothing. A target that fails to parse removes what holds a ref to
@@ -537,7 +566,7 @@ export class ParseContext {
   #parseRefTargets(toRefTarget: ToRefTarget): void {
     const { oasDocument, documentObject } = this.protocol
 
-    for (const { ref } of this.#oasRefs) {
+    for (const { ref } of this.#refGroups.values()) {
       const key = toRefKey(ref)
 
       // A ref to a component, of its own kind or not, is resolved in
@@ -772,7 +801,7 @@ export class ParseContext {
     const rootDepth = this.#rootFrames.length
 
     const reach = new Reach(
-      this.#oasRefs.map(({ consumer, ref, refTarget }) => ({
+      this.#toWrittenRefs().map(({ consumer, ref, refTarget }) => ({
         ref,
         place: consumer.stackTrail.slice(rootDepth),
         refTarget
@@ -793,7 +822,8 @@ export class ParseContext {
    * early, the document's source keeps this context alive until the run ends.
    */
   #releaseRefChecks(): void {
-    this.#oasRefs = []
+    this.#refGroups = new Map()
+    this.#refOrders = new WeakMap()
     this.#refConsumers = new Map()
     this.#refErrors = new Map()
     this.#issueIdentities = new Set()
@@ -808,7 +838,10 @@ export class ParseContext {
       return
     }
 
-    const refConsumer = { consumer, refTarget: this.#refTarget }
+    this.#addRefConsumer(refKey, { consumer, refTarget: this.#refTarget })
+  }
+
+  #addRefConsumer(refKey: string, refConsumer: RefConsumer): void {
     const existing = this.#refConsumers.get(refKey)
     if (existing) {
       existing.push(refConsumer)
@@ -819,17 +852,37 @@ export class ParseContext {
 
   /**
    * Register an OAS `$ref` at its consumer site, as {@link registerRef}
-   * does, under the key {@link toRefKey} gives its `$ref`, and keep the ref
-   * with that site, so that once the document is parsed `#checkRefs` can
-   * resolve it there.
+   * does, under the key {@link toRefKey} gives its `$ref`, and keep the site,
+   * so that once the document is parsed `#checkRefs` can resolve the ref
+   * there. The sites that write the same `$ref` as the same kind keep the
+   * first such ref (`#refGroups`).
    */
   registerOasRef<T extends OasRefData['refType']>(consumer: StackTrail, ref: OasRef<T>): void {
     if (this.#rebuilding) {
       return
     }
 
-    this.registerRef(consumer, toRefKey(ref))
-    this.#oasRefs.push({ consumer, ref, refTarget: this.#refTarget })
+    const place: RefPlace = { consumer, refTarget: this.#refTarget, order: this.#refCount++ }
+
+    this.#addRefConsumer(toRefKey(ref), place)
+    this.#refOrders.set(ref, place.order)
+
+    const groupKey = toRefGroupKey(ref)
+    const group = this.#refGroups.get(groupKey)
+
+    if (group === undefined) {
+      this.#refGroups.set(groupKey, { ref, places: [place] })
+    } else {
+      group.places.push(place)
+    }
+  }
+
+  /** Each written ref with its place, in the order the parse read them. */
+  #toWrittenRefs(): WrittenRef[] {
+    return [...this.#refGroups.values()]
+      .flatMap(({ ref, places }) => places.map(place => ({ ref, place })))
+      .sort((a, b) => a.place.order - b.place.order)
+      .map(({ ref, place: { consumer, refTarget } }) => ({ consumer, ref, refTarget }))
   }
 
   /**
@@ -850,49 +903,92 @@ export class ParseContext {
    *
    * A ref whose target failed to parse is left out: the target's error
    * removes what holds it.
+   *
+   * Each group's places are found before anything is removed, and visited
+   * in parse order. A removal takes out an operation, never a component or
+   * a ref target, so it does not change how a ref resolves.
    */
   #checkRefs(): void {
-    this.#oasRefs.forEach(({ consumer, ref, refTarget }) =>
+    const failing = [...this.#refGroups.values()]
+      .flatMap(group => this.#toFailingPlaces(group))
+      .sort((a, b) => a.place.order - b.place.order)
+
+    failing.forEach(({ ref, place: { consumer, refTarget }, error }) =>
       this.#inRefTarget(refTarget, () => {
         if (this.#refErrors.has(toRefKey(ref))) {
           return
         }
 
-        const error = this.#toRefError(ref)
+        if (!DanglingRefError.is(error)) {
+          const message = error instanceof Error ? error.message : String(error)
 
-        if (error !== undefined) {
-          if (!DanglingRefError.is(error)) {
-            const message = error instanceof Error ? error.message : String(error)
-
-            this.#removeHolder({
-              consumer,
-              ref,
-              refTarget,
-              error,
-              type: 'REF_TYPE_MISMATCH',
-              message: `${message}, so what holds it is removed.`
-            })
-          } else if (this.system.danglingRefs?.includes(ref.refType)) {
-            this.logIssueNoKey({
-              level: 'warning',
-              message: `${error.message}. It is kept (parse.danglingRefs lists '${ref.refType}'), and resolving it throws DanglingRefError.`,
-              parent: { $ref: ref.$ref },
-              stackTrail: consumer,
-              type: 'DANGLING_REF'
-            })
-          } else {
-            this.#removeHolder({
-              consumer,
-              ref,
-              refTarget,
-              error,
-              type: 'DANGLING_REF',
-              message: `${error.message}, so what holds it is removed. To keep it, list '${ref.refType}' in parse.danglingRefs.`
-            })
-          }
+          this.#removeHolder({
+            consumer,
+            ref,
+            refTarget,
+            error,
+            type: 'REF_TYPE_MISMATCH',
+            message: `${message}, so what holds it is removed.`
+          })
+        } else if (this.system.danglingRefs?.includes(ref.refType)) {
+          this.logIssueNoKey({
+            level: 'warning',
+            message: `${error.message}. It is kept (parse.danglingRefs lists '${ref.refType}'), and resolving it throws DanglingRefError.`,
+            parent: { $ref: ref.$ref },
+            stackTrail: consumer,
+            type: 'DANGLING_REF'
+          })
+        } else {
+          this.#removeHolder({
+            consumer,
+            ref,
+            refTarget,
+            error,
+            type: 'DANGLING_REF',
+            message: `${error.message}, so what holds it is removed. To keep it, list '${ref.refType}' in parse.danglingRefs.`
+          })
         }
       })
     )
+  }
+
+  /**
+   * The places of a group where its `$ref` does not resolve, each with its
+   * error, as `#toRefError` gives it for the ref written there. A ref that
+   * names nothing or the wrong kind fails at every place of the group. A
+   * loop of `$ref`s fails only at the places of the refs that make it:
+   * `OasRef.toLoop` compares refs, and two refs can share one place (the
+   * document's walk's and a ref target's), so each ref of the loop is found
+   * by its own order (`#refOrders`), not by its trail.
+   */
+  #toFailingPlaces({ ref, places }: RefGroup): FailingPlace[] {
+    try {
+      ref.resolveOnce()
+    } catch (error) {
+      return places.map(place => ({ ref, place, error }))
+    }
+
+    // Every ref of the group resolves one step to the same object, so each leads into the same loop.
+    const loop = this.#toLoopFrom(ref)
+
+    if (loop === undefined) {
+      return []
+    }
+
+    const members = new Map(
+      loop.flatMap((member): [number, CheckedRef][] => {
+        const order = this.#refOrders.get(member)
+
+        return order === undefined ? [] : [[order, member]]
+      })
+    )
+
+    return places.flatMap(place => {
+      const member = members.get(place.order)
+      const error = member === undefined ? undefined : this.#toRefError(member)
+
+      return member === undefined || error === undefined ? [] : [{ ref: member, place, error }]
+    })
   }
 
   /**
@@ -904,7 +1000,7 @@ export class ParseContext {
    * wrong kind, resolves here: the refs further on report it where they are
    * written, and what holds them goes with what uses it.
    */
-  #toRefError(ref: WrittenRef['ref']): unknown {
+  #toRefError(ref: CheckedRef): unknown {
     try {
       ref.resolveOnce()
     } catch (error) {
@@ -919,11 +1015,16 @@ export class ParseContext {
   }
 
   /** The loop of `$ref`s that `ref` is part of, or `undefined`. */
-  #toLoopOf(ref: WrittenRef['ref']): { $ref: string }[] | undefined {
-    try {
-      const loop = ref.toLoop()
+  #toLoopOf(ref: CheckedRef): CheckedRef[] | undefined {
+    const loop = this.#toLoopFrom(ref)
 
-      return loop?.includes(ref) ? loop : undefined
+    return loop?.includes(ref) ? loop : undefined
+  }
+
+  /** The loop of `$ref`s that `ref` is part of or leads into, or `undefined`. */
+  #toLoopFrom(ref: CheckedRef): CheckedRef[] | undefined {
+    try {
+      return ref.toLoop()
     } catch {
       // A ref further on names nothing or the wrong kind: it reports that itself.
       return undefined

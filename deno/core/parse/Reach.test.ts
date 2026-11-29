@@ -1,4 +1,4 @@
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -231,4 +231,18 @@ Deno.test('Reach - a webhook names the models of its own refs', () => {
   })
 
   assertEquals(webhooks.namedByWebhook({ name: 'orderPaid', method: 'post' }), ['Tag'])
+})
+
+Deno.test('Reach - once the places are released, a model read before keeps its reach, and every other read throws', () => {
+  const released = toReach(document)
+  const customer = released.ofModel(model('Customer'))
+
+  released.releasePlaces()
+
+  assertStrictEquals(released.ofModel(model('Customer')), customer)
+  assertEquals(sorted(released.ofModel(model('Customer'))), ['Address', 'Customer', 'Order', 'Tag'])
+  // `Address` is reached from `Customer`, but its own reach was not read.
+  assertThrows(() => released.ofModel(model('Address')), Error, "The reach of 'Address' was not read")
+  assertThrows(() => released.namedByOperation({ path: '/tags', method: 'get' }), Error, 'The places of the reach were released')
+  assertThrows(() => released.namedByWebhook({ name: 'orderPaid', method: 'post' }), Error, 'The places of the reach were released')
 })

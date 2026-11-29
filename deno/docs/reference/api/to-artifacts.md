@@ -198,7 +198,10 @@ The run also builds each operation and each component schema again. To use
 less memory, it lets each parsed schema go when it has parsed it. It keeps
 each parsed operation without its path item, parameters, request body and
 responses, and lets it go before it builds the plan. A schema that is a
-`$ref` goes before the run builds the plan.
+`$ref` goes before the run builds the plan. After the run builds the
+plan, the reach keeps the models that each model it read reaches through
+`$ref`s. It lets go of the lists of the models that each operation and
+webhook names.
 
 The plan builds each operation again, one at a time, and each step builds
 its operation again. The run builds a schema again when the plan or a

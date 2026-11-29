@@ -770,6 +770,8 @@ export class GenerateContext implements GenerateContextType {
 
     // From here each step builds its operation again.
     builtOnRead?.planBuilt()
+    // The plan and the schemas built on read have read the reach of each model the run reads.
+    reach.releasePlaces()
 
     return { runs, pending: steps.reverse(), builtOnRead, plan }
   }
