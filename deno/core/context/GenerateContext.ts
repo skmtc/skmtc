@@ -75,6 +75,7 @@ import {
 } from '@/context/Subject.ts'
 import { FilePlan } from '@/context/FilePlan.ts'
 import { BuiltOnRead } from '@/context/BuiltOnRead.ts'
+import { FoldedPaths } from '@/helpers/FoldedPaths.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
 export {
@@ -367,8 +368,8 @@ export class GenerateContext implements GenerateContextType {
   #files: Map<string, FileBase>
   /** Each subject whose generation threw: its trail and the error message. */
   #failedItems: FailedItem[] = []
-  /** Each file's path folded (case, Unicode form) → the path: a file system that ignores case sees one file. */
-  #foldedPaths: Map<string, string> = new Map()
+  /** Each file's path, by a hash of it folded (case, Unicode form): a file system that ignores case sees one file. */
+  #foldedPaths = new FoldedPaths()
   /** The paths of the files that were given to the host and let go. */
   #released = new Set<string>()
   #previews: Record<string, Preview>
@@ -1379,8 +1380,7 @@ export class GenerateContext implements GenerateContextType {
     // Two paths that differ only in case are one file on a file system that
     // ignores case, as macOS's and Windows' do by default: writing the
     // second would replace the first without a word.
-    const foldedPath = normalizedPath.normalize('NFD').toLowerCase()
-    const existingPath = this.#foldedPaths.get(foldedPath)
+    const existingPath = this.#foldedPaths.add(normalizedPath)
 
     if (existingPath !== undefined) {
       throw new Error(
@@ -1390,7 +1390,6 @@ export class GenerateContext implements GenerateContextType {
 
     file.path = normalizedPath
     this.#files.set(normalizedPath, file)
-    this.#foldedPaths.set(foldedPath, normalizedPath)
 
     return file
   }
