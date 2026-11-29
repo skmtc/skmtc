@@ -190,7 +190,7 @@ projections share a static that answers differently through `this`. See
 [`projections`](entry-factories.md#projections-readonly-declaredprojection-optional).
 The run then fails, and the error names the file.
 
-The plan that tells the run when a file is complete costs time: about 0.4 s
+The plan that tells the run when a file is complete costs time: about 0.6 s
 for a document of 18,000 operations. A run without `onArtifact` does not
 build it.
 
@@ -201,9 +201,9 @@ responses, and lets it go before it builds the plan. A schema that is a
 `$ref` goes before the run builds the plan.
 
 The plan builds each operation again, one at a time, and each step builds
-its operation again. The run builds a schema again when a
+its operation again. The run builds a schema again when the plan or a
 generator reads it, and keeps it while a later subject can reach it. For a
-document of 18,000 operations, the run takes about 3.0 s, not 2.5 s.
+document of 18,000 operations, the run takes about 3.2 s, not 2.5 s.
 
 A step that reads a schema that no subject left can reach builds it again.
 Thus, a generator that reads every schema of `components.schemas` must read
