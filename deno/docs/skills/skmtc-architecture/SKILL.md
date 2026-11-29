@@ -83,8 +83,8 @@ needs facts 1, 2 and 5 most.
 
 ## 2. What Skmtc is
 
-> Skmtc is a code generator. It takes one **OpenAPI v3** document or
-> one **GraphQL SDL** schema and produces
+> Skmtc is a code generator. It takes one **OpenAPI** document and
+> produces
 > **source files** — types, runtime validators, query hooks, forms,
 > mocks, server routes — all derived from that one schema, in one
 > run, all consistent with each other. The output is committed to the
@@ -138,14 +138,12 @@ another host of the same engine.**
   not kill the run; it is logged and its dependents pruned. The
   `manifest.json` is an exhaustive record even when output is
   partial.
-- **OAS and GraphQL through one engine.** The GraphQL pipeline reuses
-  the same DSL, the same renderer, the same manifest.
 
 ## 4. When to use Skmtc — and when not to
 
 | Verdict | Situation |
 |---|---|
-| **Strong fit** | An OpenAPI v3 or GraphQL schema is the contract; you need *multiple* artifact types from it; you want generated code committed to the repo. |
+| **Strong fit** | An OpenAPI document is the contract; you need *multiple* artifact types from it; you want generated code committed to the repo. |
 | **Overkill** | You only need types (`openapi-typescript`); you only need a typed fetch client (`@hey-api/openapi-ts`); schemas are dynamic at runtime (use a runtime renderer). |
 | **Wrong tool** | Can't run Deno *and* won't use the hosted Sandbox API; you need production output in a language with no `@skmtc/lang-*` package yet (today that is everything except TypeScript — use `openapi-generator`). |
 
@@ -177,8 +175,7 @@ producing an immutable artifact the next consumes:
         └─────────────────────────────────────────────┘
 ```
 
-- **Parse** — schema → typed object model (`OasDocument` /
-  `GqlDocument`). Lenient: a per-item parser that throws becomes a
+- **Parse** — schema → typed object model (`OasDocument`). Lenient: a per-item parser that throws becomes a
   `ParseIssue`; `removeErroredItems` then removes any component with
   an error and prunes every `$ref` consumer that reaches it, at any
   depth. Generate can trust every surviving item.
@@ -198,16 +195,11 @@ never mutates. Detail:
 
 The engine physically runs in a **Deno Worker** spawned by the host,
 one per run (fact 5). The boundary is `postMessage`, which uses the
-structured-clone algorithm — and that shapes a real asymmetry:
-
-- **OAS is parsed host-side.** A plain `OpenAPIV3.Document` is JSON —
-  it survives structured clone. The host upgrades Swagger 2 to OAS 3.0
-  via `@skmtc/convert` (OAS 3.0, 3.1 and 3.2 pass through unchanged),
-  then posts the plain document.
-- **GraphQL is parsed Worker-side.** A parsed `GqlDocument` has class
-  instances with cyclic back-references — structured clone strips
-  methods and prototypes. So the host posts the raw SDL **string**
-  and the Worker parses it.
+structured-clone algorithm. A plain `OpenAPIV3.Document` is JSON, so
+it survives structured clone. The host upgrades Swagger 2 to OAS 3.0
+via `@skmtc/convert` (OAS 3.0, 3.1 and 3.2 pass through unchanged),
+then posts the plain document. The Worker parses it into the object
+model.
 
 The Worker boundary is also the **security boundary**. The Worker is
 spawned with Deno permissions `read: true, write: true, env: true,
@@ -226,7 +218,7 @@ Every host calls one function:
 ```ts
 toArtifacts({
   traceId, spanId, startAt,          // run correlation
-  document,                          // SkmtcDocumentInput (oas | gql)
+  document,                          // SkmtcDocumentInput ({ type: 'oas', value })
   settings,                          // ClientSettings (basePath, enrichments, skip, include)
   toGeneratorConfigMap,              // () => the registered generators
   stackTrail,                        // position/trace stack
@@ -250,8 +242,7 @@ dependency graph and no topological sort.** Coordination is
 - A generator that needs a peer's output calls
   `this.insertOperation(PeerProjection, op)` (or `insertModel` /
   `insertNormalizedModel`).
-- A **Driver** (`OasOperationDriver`, `GqlOperationDriver`,
-  `ModelDriver`) computes a cache key `(identifier.name, exportPath)`
+- A **Driver** (`OasOperationDriver`, `ModelDriver`) computes a cache key `(identifier.name, exportPath)`
   — both pure functions of `(operation, enrichments, variant, options)`
   via the peer's static methods. `options` is typed data the caller
   passes on the insert; a peer that uses it folds it into the name.
@@ -284,7 +275,7 @@ you should recognize the vocabulary (defer authoring to
 `skmtc-generator`):
 
 - A **generator** is a JSR package exporting an *entry* built with
-  `toOasOperationEntry` / `toGqlOperationEntry` / `toModelEntry`.
+  `toOasOperationEntry` / `toModelEntry`.
   Entries are pure pipeline config — no `lang` field; the generator
   declares its target language by importing its projection bases
   from a `@skmtc/lang-*` package, and the engine's Drivers read it
@@ -337,7 +328,7 @@ What an infra builder must internalize:
   outcome is addressable as
   `traceId → spanId → generate → generatorId → item → "variant" → variant`,
   where the item is one to three levels (`[path][method]`,
-  `["webhook"][name][method]`, `[rootKind][fieldName]` or `[refName]`). `deploymentId`
+  `["webhook"][name][method]` or `[refName]`). `deploymentId`
   and `region` come from Deno Deploy env vars on the hosted path.
   Wire these straight into an observability backend.
 - **Exit / status derives from `parseIssues`, not from throws.** The
@@ -439,7 +430,6 @@ The project is **Deno-locked**, and that is an accepted trade. The
 | Dependency | Used for |
 |---|---|
 | `valibot` | Runtime validation of the manifest, settings, parse issues, generator configs, and sidecars. Each schema is paired with a TS type via an unread `_driftCheck` binding — **do not delete those**. |
-| `graphql` | GraphQL SDL parsing (Worker-side). |
 | `oxc-parser` | AST parsing for the attribution post-pass (chosen over `tsc` because `tsc` won't bundle into a Worker). |
 | `openapi-types` | Type definitions for OpenAPI documents. |
 | `hono` | The `@skmtc/server` HTTP framework. |
@@ -469,7 +459,7 @@ the engine stops and your platform code begins.
 
 | Platform concern | What the engine gives you | What you build |
 |---|---|---|
-| **Hosting APIs (schemas)** | A schema enters `toArtifacts` as `SkmtcDocumentInput` — `{ type:'oas', value: OpenAPIV3.Document }` or `{ type:'gql', value: sdlString }`. `@skmtc/convert` upgrades Swagger 2 to OAS 3.0 *before* the engine; OAS 3.0, 3.1 and 3.2 pass through. | Schema storage, versioning, ingest validation, the normalize-on-ingest-or-on-run decision. |
+| **Hosting APIs (schemas)** | A schema enters `toArtifacts` as `SkmtcDocumentInput` — `{ type:'oas', value: OpenAPIV3.Document }`. `@skmtc/convert` upgrades Swagger 2 to OAS 3.0 *before* the engine; OAS 3.0, 3.1 and 3.2 pass through. | Schema storage, versioning, ingest validation, the normalize-on-ingest-or-on-run decision. |
 | **Hosting generators** | Generators are ordinary JSR packages (`@skmtc/gen-*`). `jsr.skmtc.dev` is already a JSR-compatible private registry. | A registry UX; discovery, search, featured ranking; the publish pipeline. |
 | **Running generators** | A run needs a **bundle** — `worker.ts` (templated from the import map) compiled to `bundle.js`. `toArtifacts` then executes it. Three reference hosts exist: local Worker (CLI), Hono `POST /artifacts` (`@skmtc/server`), the Worker message protocol (`@skmtc/worker`). | The run service: validate → convert → `toArtifacts` → return/store `{ artifacts, manifest }`. Bundle build & cache. Execution pooling if you need throughput. |
 | **Tracing** | `traceId` / `spanId` / `deploymentId` / `region` already populate the manifest and `StackTrail`; the `results` tree is trace-addressable. | Shipping them to an observability backend; cross-run dashboards. |

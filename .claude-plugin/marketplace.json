@@ -37,7 +37,7 @@
       "name": "skmtc-cli",
       "source": "./deno/docs/skills/skmtc-cli",
       "strict": false,
-      "description": "Run the Skmtc CLI: scaffold projects, install generators from JSR, configure schema sources and enrichments, and generate code from an OpenAPI or GraphQL schema.",
+      "description": "Run the Skmtc CLI: scaffold projects, install generators from JSR, configure schema sources and enrichments, and generate code from an OpenAPI document.",
       "version": "0.1.82",
       "author": {
         "name": "Skmtc",

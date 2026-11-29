@@ -28,5 +28,4 @@
 - [Files, deduplication, and integrity](files-and-dedup.md) — the file object in depth
 - [The type system](the-type-system.md) — schema-to-value dispatch
 - [Variants](variants.md) — one source item, several artifacts
-- [The GraphQL pipeline](the-graphql-pipeline.md) — the SDL path
 - [Languages](languages.md) — where the target language enters

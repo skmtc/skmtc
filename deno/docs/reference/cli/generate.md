@@ -335,7 +335,6 @@ A generator that prints its own lines must use `console.error`.
   "variant", variant]`. The item has one or more elements:
   - OAS operation: `path, method`
   - Webhook: `"webhook", name, method`
-  - GraphQL operation: `rootKind, fieldName`
   - Model: `refName`
 
   For example, a failed `GET /pets` is

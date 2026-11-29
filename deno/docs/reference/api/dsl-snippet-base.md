@@ -245,8 +245,7 @@ a pure-data seam. Core's `SnippetBase` itself has no `register`.
   partial expression) → extend `TsSnippet` directly.
 - **Named, exportable artifact** (e.g., a hook, a form component, a
   validation schema) → extend a projection base built by
-  `toTsOasOperationProjectionBase` / `toTsModelProjectionBase` /
-  `toTsGqlOperationProjectionBase`.
+  `toTsOasOperationProjectionBase` / `toTsModelProjectionBase`.
 
 The deciding question: does this need its own name and file? If
 yes, Projection; if no, Snippet. See
@@ -271,7 +270,7 @@ to was pragmatic.
 ### What's `GeneratorKey`?
 
 A branded, pipe-delimited string type — 4 segments for operations
-(`id|path|method|variant` OAS, `id|rootKind|fieldName|variant` GQL),
+(`id|path|method|variant`),
 3 for models (`id|modelKey|variant`), 1 for generator-only. A model
 key is a component's `refName`, or the `|`-escaped pointer of a deep
 target. The Driver's `affirmDefinition` uses the key to verify that a

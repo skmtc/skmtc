@@ -1,7 +1,7 @@
 # Comparison to other tools
 
 > Skmtc vs the TypeScript codegen landscape — openapi-typescript,
-> hey-api, orval, kubb, openapi-generator, graphql-codegen — and
+> hey-api, orval, kubb, openapi-generator — and
 > where Skmtc sits along the customization-vs-convenience spectrum.
 
 ## The question
@@ -63,14 +63,6 @@ language from any spec."
   dozens of language targets. Powerful and unwieldy; the
   TypeScript output is one target among many and tends to feel
   generic.
-
-### GraphQL-native
-
-Tools focused on GraphQL.
-
-- **`graphql-codegen`** — by The Guild. Plugin-based, ecosystem
-  of plugins for every imaginable GraphQL consumer (Apollo,
-  TanStack Query, Relay, etc.). The de facto GraphQL codegen.
 
 ## Skmtc's distinctive position
 
@@ -150,19 +142,6 @@ bearing piece.
 
 This is a small but consequential divergence. Skmtc users need a
 post-generate format step.
-
-### Multi-protocol support
-
-- `openapi-typescript`, `orval`, `kubb`, `hey-api`: OAS only
-- `graphql-codegen`: GraphQL only
-- `openapi-generator`: OAS only
-- Skmtc: OAS and GraphQL via a unified engine
-
-The unified support is unusual. Most tools live on one side of
-the OAS/GraphQL divide. Skmtc's GraphQL story isn't as deep as
-graphql-codegen's, but the engine is genuinely shared — the
-GraphQL generators reuse the TypeScript schema renderer, for
-example.
 
 ### Runtime cost
 
@@ -255,19 +234,6 @@ calibrated to TS idioms the way TS-native tools are.
 from the same spec. **Pick Skmtc** if you're TypeScript-only and
 want better-feeling output.
 
-### vs `graphql-codegen`
-
-The de facto GraphQL codegen tool. Massive plugin ecosystem,
-deeply integrated with major GraphQL clients (Apollo, Relay,
-URQL).
-
-vs Skmtc: graphql-codegen is GraphQL-native and far deeper in
-that domain. Skmtc's GraphQL support is more recent and shallower.
-
-**Pick graphql-codegen** when GraphQL is your primary use case.
-**Pick Skmtc** when you have both OAS and GraphQL and want one
-toolchain.
-
 ## When to pick what
 
 The decision shorthand:
@@ -277,9 +243,6 @@ The decision shorthand:
 - **"I want plugins + community"** → `kubb` (or `hey-api`)
 - **"I want to own my generators as source code"** → Skmtc
 - **"I need multi-language output"** → `openapi-generator`
-- **"I'm GraphQL-only"** → `graphql-codegen`
-- **"I have both OAS and GraphQL"** → Skmtc (or run two of the above)
-
 Skmtc isn't "better" than these tools — it's positioned
 differently. The clone-to-customize bet is the central
 distinction. If that bet fits your team, Skmtc is the right tool.

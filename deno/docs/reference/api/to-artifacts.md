@@ -7,7 +7,7 @@
 
 Everything before `toArtifacts` (the CLI, the Worker bootstrap, the generator
 map construction) is orchestration. Everything after it is the engine. The
-function takes a parsed OAS-or-GQL document, a client settings object, and a
+function takes a parsed OAS document, a client settings object, and a
 generator map factory — and produces the artifacts and manifest.
 
 ## Source
@@ -54,33 +54,27 @@ timestamps + nonces).
 
 ### `document`
 
-The parsed input document. Accepts either an OAS document object or a GraphQL
-schema string:
+The parsed input document, an OpenAPI document object:
 
 ```ts
-type SkmtcDocumentInput =
-  | {
-      type: "oas";
-      value: OpenAPIV3.Document<Record<string, never>> & {
-        webhooks?: Record<string, OpenAPIV3.PathItemObject>;
-      };
-    }
-  | { type: "gql"; value: string | GraphQLSchema };
+type SkmtcDocumentInput = {
+  type: "oas";
+  value: OpenAPIV3.Document<Record<string, never>> & {
+    webhooks?: Record<string, OpenAPIV3.PathItemObject>;
+  };
+};
 ```
 
-Both variants carry the source as `value` — the field name is uniform across
-protocols. For OAS, `value` is an OAS 3.0, 3.1 or 3.2 document, as-is: the
+`value` is an OAS 3.0, 3.1 or 3.2 document, as-is: the
 engine parses each version with its own parser. `toArtifacts` does not accept
 Swagger 2: convert it to 3.0 first with `toV3Document` from `@skmtc/convert`,
 as the CLI does. The type is the
 3.0 `OpenAPIV3.Document`, widened with `webhooks` to carry the 3.1 and 3.2
-webhook map. For GraphQL, `value` is either an SDL string (parsed via
-`buildSchema` inside the pipeline) or a pre-built `GraphQLSchema` instance (used
-as-is).
+webhook map.
 
 The post-parse internal shape is the parallel
-[`SkmtcParsedDocument`](../../concepts/the-three-phases.md) union, which also
-keys the protocol payload on `value` (`OasDocument` or `GqlDocument`).
+[`SkmtcParsedDocument`](../../concepts/the-three-phases.md), which also
+keys the parsed `OasDocument` on `value`.
 
 ### `settings`
 
@@ -178,8 +172,8 @@ With `onArtifact`:
   operation generators, then the webhook generators. With `onArtifact`,
   each subject runs only the generators of its kind. Thus, the order of
   these kinds in the config changes no file in either run.
-- A run with `attribution.postPass` or `inspect`, and a run of a GraphQL
-  document, gives every file at the end.
+- A run with `attribution.postPass` or `inspect` gives every file at the
+  end.
 - A run that fails has no files. Drop the files that it gave before it
   failed. After the first subject that fails, the run gives no more files.
 - A generator can keep an operation or schema object from an earlier
@@ -274,7 +268,7 @@ Internally, `toArtifacts` runs three sequential phases:
 
 ```
 toArtifacts
-  ├── 1. Parse:     document → OasDocument | GqlSchema (parsed model)
+  ├── 1. Parse:     document → OasDocument (parsed model)
   ├── 2. Generate:  parsed model → File/Projection/Definition tree
   └── 3. Render:    file tree → artifacts (Record<path, contents>)
 ```
@@ -414,9 +408,10 @@ request at a time, and bench scripts typically run sequentially.
 ## Related types
 
 ```ts
-type SkmtcDocumentInput =
-  | { type: "oas"; value: OpenAPIV3.Document<Record<string, never>> }
-  | { type: "gql"; value: string | GraphQLSchema };
+type SkmtcDocumentInput = {
+  type: "oas";
+  value: OpenAPIV3.Document<Record<string, never>>;
+};
 
 type GeneratorsMapContainer<E> = {
   generators: Record<string, GeneratorConfigInput<E>>;

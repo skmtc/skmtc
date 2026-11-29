@@ -102,11 +102,6 @@ issue for `Comment`:
 `Depends on '#/components/schemas/Post', removed because of the error at
 'components:schemas:User:properties:email': <message>`. That error is the
 `cause` of the issue.
-
-GraphQL keeps its own consumer model. It removes the field, union member or
-operation that holds the ref, and the parent type stays. Thus no other ref
-points at a removed item.
-
 ## How the mechanism is engineered
 
 The high-level model (parse fails open, refs are cloned, cascade prunes
@@ -137,11 +132,6 @@ set`). At the end of
 parse, `parse()` mutates the same instance via
 `oasState.oasDocument.fields = toDocumentFieldsV3(...)`. All the refs that
 captured the empty wrapper now resolve through the now-populated fields.
-
-The same pattern is applied to `GqlDocument` (`ParseContext.ts`). Issued
-empty at construction, populated by `parseGqlDocument` at the end of the walk.
-The symmetry is deliberate.
-
 Without this pattern, lazy ref resolution would require either two passes (parse
 all schemas first, then resolve refs) or strict topological ordering of
 components in the source document. The issued-empty-then-mutated trick avoids
@@ -309,7 +299,6 @@ Nested: `traceId → spanId → "generate" → generatorId → item →
 
 - OAS operation: `[path][method]`
 - Webhook: `["webhook"][name][method]`
-- GraphQL operation: `[rootKind][fieldName]`
 - Model: `[refName]`
 
 See

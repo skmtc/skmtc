@@ -26,7 +26,7 @@ inside it's how each phase stays simple enough to reason about.
 
 ### Parse: error tolerance + typed model
 
-The Parse phase walks an OAS document (or GraphQL SDL) and
+The Parse phase walks an OAS document and
 produces a typed in-memory model — `OasDocument`, `OasOperation`,
 `OasSchema`, etc. Its invariant: **lenient input, strict
 diagnostics**. One badly-formed schema doesn't kill the run; it
@@ -44,7 +44,7 @@ trust:
 - Every `OasSchema` variant is well-typed
 - Refs are tracked, with broken refs already pruned
 - The model is JSON-serializable (load-bearing for the worker
-  boundary — see [the GraphQL asymmetry](the-graphql-asymmetry.md))
+  boundary — see [the worker runtime](../concepts/the-worker-runtime.md))
 
 ### Generate: cross-generator coordination
 
@@ -163,17 +163,13 @@ host-side and continue worker-side mid-stream, which would force
 *all* of Generate's state to be cloneable. The current split puts
 the boundary at the cleanest place: after Parse completes,
 crossing into the Worker is one `postMessage` of a stable model.
-
-GraphQL takes a different path (parses worker-side) for reasons
-covered in [the GraphQL asymmetry](the-graphql-asymmetry.md), but
-the principle holds: phase boundaries are also good cross-process
-boundaries.
+Phase boundaries are also good cross-process boundaries.
 
 ### Composability of replacement phases
 
 Theoretically: each phase could be replaced independently. A
-different Parse phase could ingest GraphQL the way OAS is ingested
-today. A different Render phase could render JSON instead of TS.
+different Parse phase could ingest another schema language the way
+OAS is ingested today. A different Render phase could render JSON instead of TS.
 The three-way split makes such swaps a single-phase concern, not
 a system-wide rewrite.
 
@@ -186,7 +182,7 @@ matters — it means Skmtc isn't locked to OAS+TS forever.
   the practical walkthrough
 - [How idempotency works](how-idempotency-works.md) — the
   mechanism that makes Generate's invariant hold
-- [The GraphQL asymmetry](the-graphql-asymmetry.md) — why one
+- [The worker runtime](../concepts/the-worker-runtime.md) — why one
   phase boundary is also a cross-process boundary
 - [Error handling philosophy](error-handling-philosophy.md) —
   how Parse's leniency cascades into Generate

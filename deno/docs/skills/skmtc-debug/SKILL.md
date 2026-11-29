@@ -159,8 +159,7 @@ Each key is a stack trail frame as it is, with no `%3A` escapes:
 ```
 
 The item levels: `[path][method]` for an OAS operation,
-`["webhook"][name][method]` for a webhook, `[rootKind][fieldName]`
-for a GraphQL operation and `[refName]` for a model.
+`["webhook"][name][method]` for a webhook and `[refName]` for a model.
 
 Each leaf is a `ResultType`:
 
@@ -376,8 +375,7 @@ caller.
    producing the same identifier at the same `exportPath`.
 2. Read the two `generatorKey` values from the error. They identify
    the colliding generators. The 4-segment OAS format is
-   `generatorId|path|method|variant`; GQL is
-   `generatorId|rootKind|fieldName|variant`. **If the only segment
+   `generatorId|path|method|variant`. **If the only segment
    that differs is `variant`**, this is the variants-aware case
    (Scenario G below); follow that branch instead.
 3. Branches:
@@ -397,8 +395,7 @@ caller.
 must include a 'main' variant. Found variants: customer, location.`
 
 1. The consumer's `skmtc.config.json` declares variant keys at
-   `enrichments[<gen-id>][<path>][<method>]` (or
-   `[<rootKind>][<fieldName>]` for GraphQL) without `'main'` among
+   `enrichments[<gen-id>][<path>][<method>]` without `'main'` among
    them.
 2. The engine refuses to dispatch because every variants-aware path
    defaults to `'main'` — silently inventing it would mask the
@@ -440,8 +437,8 @@ for '<METHOD> <path>' — peer has no enrichments configured. Only
      enrichment must declare that variant before the call will
      succeed. Either add the declaration or remove the threading.
 4. Where it's thrown:
-   `core/dsl/operation/oas/OasOperationDriver.ts` (and the GQL
-   counterpart) → `assertPeerVariantExists`. Pinning tests:
+   `core/dsl/operation/oas/OasOperationDriver.ts` →
+   `assertPeerVariantExists`. Pinning tests:
    `core/dsl/operation/oas/OasOperationDriver.test.ts` →
    "Variant validation".
 

@@ -1,6 +1,6 @@
 # Skmtc
 
-Generate idiomatic TypeScript source code from an OpenAPI v3 or GraphQL schema. Types, validators, query hooks, mocks, forms, and server routes — all from one schema, in one run, all consistent with each other.
+Generate idiomatic TypeScript source code from an OpenAPI document. Types, validators, query hooks, mocks, forms, and server routes — all from one schema, in one run, all consistent with each other.
 
 ```bash
 curl -fsSL https://skmtc.dev/install | sh
@@ -58,7 +58,7 @@ One schema, five files. Add a field, regenerate, all five update consistently. F
 ## When to use Skmtc
 
 **Strong fit:**
-- You have an OpenAPI v3 or GraphQL schema as your contract.
+- You have an OpenAPI document as your contract.
 - You need *multiple* artifact types from that schema.
 - You want generated code committed to your repo (readable, grep-able).
 
@@ -209,7 +209,7 @@ Per-generator reference: [`reference/stock-generators/`](reference/stock-generat
 
 ## FAQ
 
-**Is Skmtc production-ready?** Engine and CLI are stable. Stock generators vary in maturity — TypeScript / Zod / Tanstack Query are well-tested; GraphQL pipeline is less battle-tested. See [`explanation/status-and-roadmap.md`](explanation/status-and-roadmap.md).
+**Is Skmtc production-ready?** Engine and CLI are stable. Stock generators vary in maturity — TypeScript / Zod / Tanstack Query are well-tested. See [`explanation/status-and-roadmap.md`](explanation/status-and-roadmap.md).
 
 **Does Skmtc format the output?** No. Run Prettier or Biome as a separate step.
 
@@ -243,7 +243,7 @@ Each one reads fine on its own — for example [`skmtc-generator`](skills/skmtc-
 
 - **Stable:** three-phase pipeline, DSL (Projection / Snippet / Definition), CLI command surface, OAS object model.
 - **Active:** import rendering under `verbatimModuleSyntax`, enrichment schema improvements.
-- **Experimental:** GraphQL pipeline, hosted Sandbox API.
+- **Experimental:** hosted Sandbox API.
 
 See [`explanation/status-and-roadmap.md`](explanation/status-and-roadmap.md).
 

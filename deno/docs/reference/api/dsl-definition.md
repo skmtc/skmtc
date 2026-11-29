@@ -94,7 +94,7 @@ Drivers never name a concrete class — they read the `Lang` off the
 projection class's inherited static and use its factory:
 
 ```ts
-// In ModelDriver / OasOperationDriver / GqlOperationDriver (simplified)
+// In ModelDriver / OasOperationDriver (simplified)
 const cached = context.findDefinition({ name, exportPath })
 if (cached && affirmDefinition(cached)) return cached
 

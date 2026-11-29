@@ -212,7 +212,7 @@ definition in the same file? It depends on the insertion path:
   `insertNormalizedModel`): the second writer throws
   `Registered definition mismatch` via `affirmDefinition`
   (`core/dsl/operation/oas/OasOperationDriver.ts`,
-  `GqlOperationDriver.ts`, `model/ModelDriver.ts`).
+  `model/ModelDriver.ts`).
   The collision is loud.
 - **Bare `register({ definitions })` path**: silent
   first-write-wins via `Map.has`. The second is dropped.

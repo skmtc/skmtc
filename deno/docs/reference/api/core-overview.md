@@ -6,7 +6,7 @@
 
 `@skmtc/core` is the engine package — Apache 2.0, no JSR-published
 generators included. It carries the three-phase pipeline, the
-context classes, the DSL primitives, the OAS and GraphQL parsed
+context classes, the DSL primitives, the parsed OAS
 models, and the helpers that generators and Drivers depend on.
 
 For the broader system context (the CLI, stock generators, the
@@ -40,7 +40,6 @@ The functions you call to run the engine.
 | `toArtifacts` | Run Parse → Generate → Render end-to-end | [toArtifacts](to-artifacts.md) |
 | `toOasOperationEntry` | Factory for operation generators | [Projection bases](projection-bases.md) |
 | `toModelEntry` | Factory for model generators | [Projection bases](projection-bases.md) |
-| `toGqlOperationEntry` | Factory for GraphQL operation generators | [Projection bases](projection-bases.md) |
 
 `toArtifacts` is the engine's true entry point. The `toXxxEntry`
 factories are the generator-author entry points — what each
@@ -92,7 +91,6 @@ Generators extend the result.
 |---------|-------------------|-----------|
 | `toOasOperationProjectionBase` | OAS operation generators (REST endpoints) | [Projection bases](projection-bases.md) |
 | `toModelProjectionBase` | Model generators (OAS schemas) | [Projection bases](projection-bases.md) |
-| `toGqlOperationProjectionBase` | GraphQL operation generators | [Projection bases](projection-bases.md) |
 
 The base classes provide `insertOperation`, `insertModel`, and
 `insertNormalizedModel` — thin wrappers around the same-named methods
@@ -120,18 +118,6 @@ The union-with-discriminator pattern (`OasSchema` is a union of 8
 sibling classes, **not** a class hierarchy) is load-bearing. See the
 [OAS schema variants reference](oas-schema-variants.md) for the "why
 not a BaseSchema" discussion.
-
-## GraphQL object model
-
-| Class | Purpose | Reference |
-|-------|---------|-----------|
-| `GqlDocument` | Parsed GraphQL schema | [GqlDocument](gql-document.md) |
-| `GqlRegistry` | Looks up GraphQL types by name | [GqlDocument](gql-document.md) |
-| `GqlOperation` | A single GraphQL operation | [GqlDocument](gql-document.md) |
-
-GraphQL parsing happens **worker-side** (unlike OAS, which is
-host-side). See [the worker runtime concept](../../concepts/the-worker-runtime.md)
-for the reason.
 
 ## Type system helpers
 
@@ -198,7 +184,7 @@ for the full reasoning.
 
 - Context class APIs (e.g., `register` signature)
 - DSL class APIs (e.g., the lang package's `createVariable`)
-- OAS or GraphQL parsed model shapes
+- OAS parsed model shapes
 
 are major-version bumps. Additive changes (new helper methods, new
 exported types) are minor bumps.

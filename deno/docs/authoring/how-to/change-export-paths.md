@@ -22,7 +22,7 @@ one directory.
 model generators it takes `{ ref, enrichments, variant }`, where
 `ref` is the model's `{ refName, refPath }`;
 for operation generators it takes `{ operation, enrichments,
-variant }` (and similar for GraphQL).
+variant }`.
 
 ### Edit `toExportPath`
 

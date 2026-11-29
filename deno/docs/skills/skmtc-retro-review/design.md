@@ -96,8 +96,7 @@ The "something else altogether" types that go beyond code/doc/skill:
   briefing upstream eliminates the friction at source rather than
   documenting around it after the fact.
 - **`removal`**: sometimes deletion is higher-leverage than continued
-  documentation. The GraphQL thin-wrapper generators were removed
-  rather than fixed. The decision tree includes removal as a legitimate
+  documentation. The decision tree includes removal as a legitimate
   option after lower-permanence interventions have failed.
 
 ### Friction Recurrence Rate as the primary metric

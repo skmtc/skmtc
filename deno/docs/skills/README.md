@@ -77,7 +77,6 @@ belongs in the CLI. Until 0.6.0 that text was this skill's `reference.md` and
 | --- | --- | --- |
 | [`skmtc-architecture/`](skmtc-architecture/) | System mental model for building infrastructure around Skmtc | Platform-team audience, not generator authors |
 | [`skmtc-debug/`](skmtc-debug/) | Diagnose failures — no output, wrong output, errors | Leans on repo-internal diagnostics |
-| [`skmtc-graphql/`](skmtc-graphql/) | The GraphQL SDL pipeline, alongside `skmtc-generator` | GraphQL input is not yet a supported public path |
 | [`skmtc-lang-kotlin/`](skmtc-lang-kotlin/) | The Kotlin target-language layer; source↔skill sync enforced by `verify-docs`, worked example pinned by `lang-kotlin/src/skill-example.test.ts` | Kotlin publication deferred |
 | [`skmtc-retro/`](skmtc-retro/) | Capture session friction/wins to the friction log | Internal feedback tooling |
 | [`skmtc-retro-review/`](skmtc-retro-review/) | Aggregate friction logs into patterns and priorities | Internal feedback tooling |

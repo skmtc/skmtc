@@ -1,8 +1,8 @@
 # Source resolution
 
 > How the CLI locates the schema source, loads it, and turns it into
-> a JSON-cloneable OAS 3.0, 3.1 or 3.2 document (or a raw GraphQL SDL
-> string) before handing it to the engine.
+> a JSON-cloneable OAS 3.0, 3.1 or 3.2 document before handing it to
+> the engine.
 
 The schema source can come from a CLI argument, the project's
 `skmtc.config.json`, or — when running interactively — a prompt. The CLI
@@ -14,8 +14,7 @@ The work in this doc happens **host-side** — entirely in the CLI
 process, before the worker spawns. This is the same `structuredClone`-
 imposed boundary documented in the
 [worker runtime concept](../../concepts/the-worker-runtime.md): OAS
-must be a JSON-cloneable object before crossing into the worker;
-GraphQL stays as a raw SDL string.
+must be a JSON-cloneable object before crossing into the worker.
 
 ## Resolution order
 
@@ -116,41 +115,21 @@ YAML comments are dropped during conversion (JSON has no comment
 syntax). Multi-document YAML files (`---` separated) are not
 supported — the CLI reads only the first document.
 
-### GraphQL SDL
-
-GraphQL Schema Definition Language as plain text:
-
-```graphql
-type Query {
-  users: [User!]!
-}
-
-type User {
-  id: ID!
-  name: String!
-}
-```
-
-Unlike OAS, GraphQL SDL is **not** parsed host-side. The CLI reads
-the file contents (or fetches the URL response), validates that it
-looks like SDL, and forwards the raw string into the worker. The
-worker parses it via the GraphQL runtime there.
-
 ### Format detection
 
 The CLI detects format in this order:
 
-1. **File extension** — `.json`, `.yaml`/`.yml`, `.graphql`/`.gql`
+1. **File extension** — `.json`, `.yaml`/`.yml`
 2. **HTTP `Content-Type` header** — `application/json`,
-   `application/yaml` / `text/yaml`, `application/graphql` /
-   `text/graphql`
+   `application/yaml` / `text/yaml`
 3. **Content sniffing** — first non-whitespace byte:
    - `{` → JSON
    - `swagger:` / `openapi:` at line start → YAML
-   - `type ` / `schema ` / `scalar ` at line start → GraphQL SDL
 
 If detection fails (e.g., a `.txt` file with ambiguous contents),
-the CLI exits with a clear error rather than guessing.
+the CLI exits with a clear error rather than guessing. A source that
+is not OpenAPI fails with an error that says the CLI reads only
+OpenAPI.
 
 ## Pre-parse normalization
 
@@ -190,24 +169,6 @@ When this happens, the user's options are:
 1. Pre-convert the spec themselves (using `swagger2openapi` or a
    similar tool) and pass the resulting OAS 3.0 file
 2. Fix the source spec to remove the incompatible extension
-
-### GraphQL stays as SDL string
-
-GraphQL is the exception to the "JSON-cloneable object before
-crossing" rule.
-The CLI:
-
-1. Reads/fetches the SDL content
-2. Does a lightweight format check (it must contain a `type`
-   declaration)
-3. Passes the raw string into `toArtifacts` as
-   `{ type: 'gql', sdl: '...' }`
-4. The worker parses the SDL using the GraphQL runtime
-
-The reason — GraphQL's parsed AST carries class instances that
-`structuredClone` cannot transfer, so the SDL crosses as a string and
-parsing happens inside the worker — is covered in full in
-[the GraphQL asymmetry](../../explanation/the-graphql-asymmetry.md).
 
 ## Remote sources
 
@@ -339,16 +300,6 @@ The CLI reads the file, detects YAML via the `.yaml` extension,
 parses YAML to JSON, detects Swagger 2 via the `swagger: "2.0"`
 field, runs the upconversion, and passes OAS 3.0 to the worker.
 
-### GraphQL SDL from URL
-
-```jsonc
-// skmtc.config.json
-{ "source": "https://api.example.com/graphql.schema" }
-```
-
-The CLI fetches, detects SDL via content (or `Content-Type:
-application/graphql`), and passes the raw string into the worker.
-
 ### Override via CLI argument
 
 ```bash
@@ -429,26 +380,12 @@ different generator combinations from it.
 For project-private specs, use a path that includes the project
 directory: `./.skmtc/<project>/openapi.json`.
 
-### How does GraphQL source resolution differ from OAS?
-
-GraphQL takes the "stay-as-string" path because parsing it would
-produce a non-cloneable AST. The CLI:
-
-1. Resolves the source (same precedence as OAS)
-2. Reads/fetches the SDL
-3. Does a *lightweight* format check (looking for a `type`
-   declaration)
-4. Forwards the raw string into the worker
-
-The worker parses the SDL inside its context (via the GraphQL
-runtime), then proceeds as if it were any other parsed source.
-
 ### What's the difference between `source` and the engine's `document` parameter?
 
 `source` (in `skmtc.config.json`) is the **user-facing string** — a URL
 or path. The engine's `document` parameter (on
 [`toArtifacts`](../api/to-artifacts.md)) is the **resolved value**
-— either a parsed OAS object or a GraphQL SDL string.
+— a parsed OAS object.
 
 Source resolution is the work that bridges them. The CLI does this
 work; the engine accepts the resolved form.
@@ -457,7 +394,7 @@ work; the engine accepts the resolved form.
 
 - [Reference: skmtc.config.json schema — `source` field](client-json-schema.md#source-top-level-optional) — the configuration shape
 - [Reference: API — toArtifacts](../api/to-artifacts.md) — the engine entry that accepts the resolved `document`
-- [The worker runtime concept](../../concepts/the-worker-runtime.md) — why OAS is host-parsed and GraphQL is worker-parsed
+- [The worker runtime concept](../../concepts/the-worker-runtime.md) — why the CLI converts OAS host-side
 - [The three phases concept](../../concepts/the-three-phases.md) — where source resolution sits in the lifecycle (it's the step *before* Parse)
 - [Refs and resolution concept](../../concepts/refs-and-resolution.md) — internal `$ref` handling (distinct from external $ref bundling discussed here)
 - [How to debug a failing generation](../../using/how-to/debug-failing-generation.md) — diagnosing source failures

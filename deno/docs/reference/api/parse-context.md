@@ -25,7 +25,6 @@ class ParseContext {
     input: SkmtcDocumentInput
     logger: Logger
     silent?: boolean
-    options?: { gql?: GqlParseOptions }
   })
 
   // Parse-phase entry
@@ -43,13 +42,10 @@ class ParseContext {
   log(args: LogAtArgs): void
   logSkippedFields(args: LogSkippedValuesArgs): void
 
-  // Protocol-discriminated getters
-  get oasDocument(): OasDocument             // OAS-only; throws on GQL
-  get documentObject(): OpenAPIV3.Document   // OAS-only; throws on GQL
-  get schema(): GraphQLSchema                // GQL-only; throws on OAS
-  get registry(): GqlRegistry                // GQL-only; throws on OAS
-  get gqlDocument(): GqlDocument             // GQL-only; throws on OAS
-  get parsedDocument(): SkmtcParsedDocument  // either
+  // Document getters
+  get oasDocument(): OasDocument
+  get documentObject(): OpenAPIV3.Document
+  get parsedDocument(): SkmtcParsedDocument
 }
 ```
 
@@ -60,19 +56,12 @@ new ParseContext({
   input: SkmtcDocumentInput,   // the discriminated document input
   logger: Logger,
   silent?: boolean,            // suppress logger output; default true
-  options?: { gql?: GqlParseOptions }
 })
 ```
 
-The constructor sets up `protocol` based on `input.type`:
-
-- For `{ type: 'oas', value: OpenAPIV3.Document }`: initializes
-  `protocol` as `OasProtocolState` with an empty `OasDocument` ready
-  to be populated.
-- For `{ type: 'gql', value: GraphQLSchema | string }`: builds the
-  schema (if string), initializes `protocol` as `GqlProtocolState`
-  with an empty `GqlDocument` (the forward-reference target —
-  populated by `parse()`).
+For `{ type: 'oas', value: OpenAPIV3.Document }`, the constructor
+initializes `protocol` as `OasProtocolState` with an empty
+`OasDocument` ready to be populated.
 
 Generators don't instantiate `ParseContext` — it's created
 internally by `toArtifacts`.
@@ -88,7 +77,7 @@ Each issue:
 
 ```ts
 type ParseIssue = {
-  protocol: 'oas' | 'gql'
+  protocol: 'oas'
   level: 'error' | 'warning'
   type: string              // see reference/error-codes.md
   location: string
@@ -116,7 +105,7 @@ record).
 
 ### `protocol: ProtocolState`
 
-Discriminated union. Either:
+The OpenAPI protocol state:
 
 ```ts
 type OasProtocolState = {
@@ -124,18 +113,10 @@ type OasProtocolState = {
   documentObject: OpenAPIV3.Document
   oasDocument: OasDocument
 }
-
-type GqlProtocolState = {
-  type: 'gql'
-  schema: GraphQLSchema
-  registry: GqlRegistry
-  gqlDocument: GqlDocument
-  options: GqlParseOptions
-}
 ```
 
 Most callers access protocol state through the typed getters
-(`oasDocument`, `gqlDocument`, etc.) which throw on misroute.
+(`oasDocument`, `documentObject`).
 
 ### `#refConsumers: Map<string, StackTrail[]>` (private)
 
@@ -157,13 +138,8 @@ The Parse-phase entry point. Walks the input document, builds the
 parsed model, runs cascade pruning. Returns the discriminated
 `SkmtcParsedDocument`.
 
-Dispatches on `protocol.type`:
-
-- **OAS**: calls `toDocumentFieldsV3` to populate
-  `oasState.oasDocument.fields`, then `removeErroredItems`.
-- **GQL**: calls `parseGqlDocument` to compute fields, populates
-  the empty `gqlDocument` issued at construction, then
-  `removeErroredItems`.
+It calls `toDocumentFieldsV3` to populate
+`oasState.oasDocument.fields`, then `removeErroredItems`.
 
 **Does not throw.** All parse-time failures become issues in the
 `issues` array. Worst case: the returned document has fewer items
@@ -183,9 +159,8 @@ The message names the ref and the error that started the removal:
 **Cascade depth: transitive.** A removed consumer can be a
 component (its trail starts `components:<bucket>:<name>`). Then the
 method removes the consumers of that component too, at all depths.
-It visits each component one time, so cycles stop. GraphQL removes
-the field, union member or operation that holds the ref, and keeps
-the parent type. Thus no other ref points at a removed item.
+It visits each component one time, so cycles stop. Thus no other ref
+points at a removed item.
 
 Trails start with the frames of the trail that `parse()` gets
 (`[traceId, spanId, 'parse']` through `toArtifacts`). The method
@@ -227,8 +202,6 @@ logger when `silent` is false.
 type LogIssueAtArgs =
   | { protocol: 'oas', level: 'error', type: OasIssueType, location, message, cause? }
   | { protocol: 'oas', level: 'warning', type: OasIssueType, location, message }
-  | { protocol: 'gql', level: 'error', type: GqlIssueType, location, message, cause? }
-  | { protocol: 'gql', level: 'warning', type: GqlIssueType, location, message }
 ```
 
 The logged line has the message `<TYPE> at <location>: <message>`,
@@ -247,7 +220,7 @@ type LogIssueArgs = {
   key: string
   stackTrail: StackTrail
   parent?: unknown
-  type: OasIssueType | GqlIssueType
+  type: OasIssueType
   level: 'error'
   message: string
   cause?: unknown
@@ -255,7 +228,7 @@ type LogIssueArgs = {
   key: string
   stackTrail: StackTrail
   parent?: unknown
-  type: OasIssueType | GqlIssueType
+  type: OasIssueType
   level: 'warning'
   message: string
 }
@@ -274,14 +247,13 @@ automatically populate `#refErrors`.
 ### `log({ location, parent, type, ...issue }): void`
 
 Convenience for logging an issue at a pre-computed string
-location (e.g., `@auth` for a GraphQL directive definition). Constructs a
+location. Constructs a
 `StackTrail` with `StackTrail.fromString(location)` and delegates to
 `logIssueNoKey`.
 
 Useful when:
 
-- The natural location isn't a tree position (e.g., schema-level
-  directive definitions)
+- The natural location isn't a tree position
 - The parser threw before producing an entity to attach to
 
 ### `logSkippedFields({ skipped, stackTrail, parent, parentType, type? }): void`
@@ -289,8 +261,7 @@ Useful when:
 Records one warning per unrecognized key under `parent`. Each
 skipped key is traced as a child of `stackTrail`.
 
-`type` defaults to `UNEXPECTED_PROPERTY`. GQL callers may pass a
-more specific category.
+`type` defaults to `UNEXPECTED_PROPERTY`.
 
 ```ts
 // Typical use in OAS parsers
@@ -305,40 +276,23 @@ context.logSkippedFields({
 
 ## Getters
 
-The protocol-discriminated getters throw if accessed on the wrong
-protocol. This is **deliberate** — parser code that uses these is
-protocol-specific; a misroute is a real bug, not a recoverable
-situation.
-
-### `oasDocument`, `documentObject` (OAS-only)
+### `oasDocument`, `documentObject`
 
 ```ts
-get oasDocument(): OasDocument             // throws on GQL
-get documentObject(): OpenAPIV3.Document   // throws on GQL
+get oasDocument(): OasDocument
+get documentObject(): OpenAPIV3.Document
 ```
 
 `oasDocument` is the in-progress parsed `OasDocument` instance.
 `documentObject` is the raw input (the `OpenAPIV3.Document` JSON).
 
-### `schema`, `registry`, `gqlDocument` (GQL-only)
-
-```ts
-get schema(): GraphQLSchema                // throws on OAS
-get registry(): GqlRegistry                // throws on OAS
-get gqlDocument(): GqlDocument             // throws on OAS
-```
-
-`schema` is the `graphql-js` parsed schema. `registry` is the
-Skmtc-side registry of GQL types. `gqlDocument` is the in-progress
-parsed `GqlDocument` (populated by `parse()`).
-
-### `parsedDocument` (either)
+### `parsedDocument`
 
 ```ts
 get parsedDocument(): SkmtcParsedDocument
 ```
 
-Discriminated wrapper for the current protocol's parsed document.
+Discriminated wrapper for the parsed document.
 Used when constructing `OasRef`s (which need a document reference
 for resolution).
 
@@ -399,27 +353,6 @@ the offending entry is omitted from output.
 
 ## Common questions
 
-### Why does `oasDocument` throw on GQL contexts?
-
-To prevent misrouted parser code. OAS-specific parsers shouldn't
-run on GQL contexts; if they do, the throw makes the bug visible
-immediately. Returning `undefined` would let the parser proceed
-into undefined-behavior territory.
-
-### When is `gqlDocument` accessed during parse vs after?
-
-During parse, `gqlDocument` is **empty** at construction time. The
-empty instance is issued so `OasRef`s constructed during the walk
-have a stable resolution target. `parse()` populates the empty
-document at the end of the walk via
-`gqlState.gqlDocument.fields = fields`.
-
-After parse, the document is fully populated; refs resolve through
-the now-filled registry.
-
-This is the forward-reference resolution trick described in
-[refs-and-resolution](../../concepts/refs-and-resolution.md#the-forward-ref-problem).
-
 ### Why does cascade pruning remove the whole component and go to any depth?
 
 The unit of failure is the component. A component without the
@@ -448,18 +381,9 @@ parser internals to see structured warn events as they happen.
 ## Related types
 
 ```ts
-type SkmtcDocumentInput =
-  | { type: 'oas', value: OpenAPIV3.Document }
-  | { type: 'gql', value: GraphQLSchema | string }
+type SkmtcDocumentInput = { type: 'oas', value: OpenAPIV3.Document }
 
-type SkmtcParsedDocument =
-  | { type: 'oas', value: OasDocument }
-  | { type: 'gql', value: GqlDocument }
-
-type GqlParseOptions = {
-  includeIntrospection?: boolean
-  // ... protocol-specific options
-}
+type SkmtcParsedDocument = { type: 'oas', value: OasDocument }
 ```
 
 ## See also

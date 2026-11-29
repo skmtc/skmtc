@@ -7,7 +7,6 @@
 
 | ID | Time | T | Title | Read |
 |----|------|---|-------|------|
-| #21053 | 8:33 PM | ✅ | Vocabulary refinement in the-graphql-pipeline.md scalar handling section | ~291 |
 | #21040 | 7:50 PM | ✅ | Documented AI-driven enrichment request system in enrichments concept page | ~528 |
 | #21038 | 7:33 PM | ✅ | Vocabulary cleanup in the-three-phases.md | ~222 |
 | #21037 | " | ✅ | Vocabulary refinement in the-three-phases.md Generate phase description | ~295 |
@@ -43,7 +42,6 @@
 |----|------|---|-------|------|
 | #21203 | 11:05 AM | ✅ | Expanded generators-as-packages.md to document all three entry factory variants side-by-side | ~525 |
 | #21201 | 11:04 AM | ✅ | Created comprehensive API reference documentation for entry factory functions | ~544 |
-| #21168 | 8:14 AM | ✅ | Added "Authoring asymmetries vs OAS" section to GraphQL pipeline concepts doc | ~305 |
 | #21166 | " | ✅ | Added operation-reference protocol pattern to cross-generator coordination concept doc | ~986 |
 | #21165 | " | ✅ | Documentation added warning against using enrichments as isSupported filter | ~707 |
 | #21158 | 8:11 AM | 🔵 | Spelling inconsistency documentation found claiming intentional difference between methods | ~596 |

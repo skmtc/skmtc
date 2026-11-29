@@ -34,7 +34,7 @@ before `refName` for a ref into a `$defs` entry, a property or
 `refName`.
 
 Factories: `toTsModelProjectionBase`, `toTsOasOperationProjectionBase`
-(+ webhook/GQL variants). Snippets extend `TsSnippet` directly. Casing
+(+ `toTsWebhookProjectionBase`). Snippets extend `TsSnippet` directly. Casing
 helpers (`camelCase`, `capitalize`, `decapitalize`) and `toEndpointName`
 come from `@skmtc/core`. An export path is `@/` plus a forward-slash path
 relative to `basePath`; write it as a template literal, never with a

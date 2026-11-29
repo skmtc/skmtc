@@ -14,7 +14,6 @@ This file is the lookup reference for specific codes.
 |---|---|---|
 | `manifest.parseIssues[].type` (OAS source) | `INVALID_SCHEMA`, `INVALID_DEPENDENCY_REF`, `MISSING_*_TYPE`, `UNEXPECTED_PROPERTY`, `INVALID_OPERATION`, … | [OAS parse-issue types](#oas-parse-issue-types) |
 | Output of `skmtc generate` (`parseIssues` with `--json`); the manifest on disk keeps the last good run | `RUN_FAILED` | [RUN_FAILED](#run_failed--error) |
-| `manifest.parseIssues[].type` (GraphQL source) | `INVALID_TYPE_DEFINITION`, `SKIPPED_FIELD_ARGUMENTS`, `NESTED_LIST_LOSSY`, `DROPPED_DIRECTIVE`, … | [GraphQL parse-issue types](#graphql-parse-issue-types) |
 | Thrown on stderr during generate | `Registered definition mismatch: '<X>' in file '<Y>' …` | [Registered definition mismatch](#registered-definition-mismatch) |
 | Thrown on stderr during generate | `Max lookups reached` | [Max lookups reached](#max-lookups-reached) |
 | Thrown on stderr during generate | `Ref "<$ref>" not found` / `Ref type mismatch for "<$ref>"` | [Ref not found](#ref-ref-not-found) · [Ref type mismatch](#ref-type-mismatch-for-ref) |
@@ -708,67 +707,6 @@ this issue.
 **Remediation:** Correct the `$ref` so that it names an item of the
 correct kind, for example `#/components/requestBodies/Pet`.
 
-## GraphQL parse-issue types
-
-### `INVALID_TYPE_DEFINITION` — error
-
-**When:** A GraphQL type definition failed to parse. The type is
-dropped from the registry; downstream consumers are pruned.
-
-### `INVALID_DEPENDENCY_REF` — error
-
-The GraphQL flavor of the shared `INVALID_DEPENDENCY_REF` code (the
-same identifier appears in both `OasIssueType` and `GqlIssueType`).
-Cascade-prunes consumers when a referenced GraphQL type fails to
-parse. The parser removes the field, union member or operation that
-holds the ref; the parent type stays.
-
-**Discriminator:** `protocol: 'gql'` on the `ParseIssue` —
-generators that read by code alone should also check `protocol`.
-
-### `RUN_FAILED` — error
-
-The GraphQL flavor of the shared [`RUN_FAILED`](#run_failed--error)
-code: the run failed outside the per-item catches, for a GraphQL
-input.
-
-### `SKIPPED_FIELD_ARGUMENTS` — warning
-
-**When:** A GraphQL field has arguments the engine doesn't yet
-support (e.g., complex input types in certain positions). The field
-is included but its arguments are dropped.
-
-### `NESTED_LIST_LOSSY` — warning
-
-**When:** A GraphQL field has a nested-list type (`[[T]]` and
-deeper). Skmtc can't represent nested lists as a single `OasArray`
-in v1, so it collapses to `OasUnknown`. The field is preserved but
-loses its inner-list shape.
-
-### `DROPPED_DIRECTIVE` — warning
-
-**When:** A field or type carries a directive Skmtc doesn't model.
-The directive is silently dropped; the field/type is preserved
-without the directive.
-
-**Remediation:** None needed if you don't care about the directive.
-If you want it preserved, expose it via `extensionFields` (planned
-for v2).
-
-### `UNKNOWN_TYPE_KIND` — error
-
-**When:** A GraphQL type's kind didn't match any known
-`isScalarType` / `isObjectType` / `isInputObjectType` /
-`isInterfaceType` / `isUnionType` / `isEnumType` check. Defensive
-fallback — shouldn't fire under `graphql-js`'s type system. The
-field falls back to `OasUnknown`.
-
-### `SKIPPED_FEATURE` — reserved
-
-Declared in the `GqlIssueType` union but not currently logged from
-any parser. Reserved for future use; treat similarly to
-`INVALID_ENUM` above.
-
 ## Generate-time errors
 
 These aren't `ParseIssue`s — they're exceptions raised during the
@@ -966,12 +904,6 @@ preference.
 If you want stricter parsing (treat warnings as errors), filter
 the manifest's `parseIssues` post-hoc in your CI script and exit
 non-zero on any warning of your choice.
-
-### Are GraphQL and OAS errors interchangeable?
-
-No — the `protocol` field on each `ParseIssue` discriminates. OAS
-generators won't see GraphQL issue types and vice versa, since
-each run processes only one protocol.
 
 ## Cross-references
 

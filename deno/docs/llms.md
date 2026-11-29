@@ -15,7 +15,7 @@ A primer for AI coding assistants and agents working with Skmtc code. **Flat and
 | Where are stock generators? | `skmtc-generators/gen-*/` — `@skmtc/gen-*` on JSR |
 | Engine entry point | `core/run/toArtifacts.ts` |
 | Pipeline phases | Parse, Generate, Render (engine) wrapped by Bootstrap, Spawn, Persist (CLI) |
-| Phase boundary | Worker boundary; host parses OAS, worker parses GraphQL |
+| Phase boundary | Worker boundary; host converts OAS to a JSON-cloneable v3 document |
 | Cross-generator coordination | `Map` cache keyed by `(name, exportPath)`, identifier and path are pure functions |
 | Output format | Unformatted TypeScript; no Prettier in pipeline |
 | Customization model | `install` (JSR, enrichments only) or `clone` (source, edit anything) |
@@ -62,7 +62,7 @@ If unsure which role applies: read **The generation model** + **Read this first*
 
 The one story every rule in this document falls out of. Hold this model and the principle tables below read as consequences, not as arbitrary conventions. (The `skmtc-generator` skill carries the authoring-weighted version.)
 
-1. **Parse.** The engine parses the schema (OpenAPI v3 or GraphQL SDL) into typesafe intermediate-representation objects — `OasOperation`, the `OasSchema` union, `GqlOperation`. `allOf` is pre-merged. A `$ref` that closes a cycle is not: it stays a member of an `OasIntersection` (`parse.intersections`). `$ref`s are lazy (`OasRef`, resolved with `.resolve()`).
+1. **Parse.** The engine parses the OpenAPI document into typesafe intermediate-representation objects — `OasOperation` and the `OasSchema` union. `allOf` is pre-merged. A `$ref` that closes a cycle is not: it stays a member of an `OasIntersection` (`parse.intersections`). `$ref`s are lazy (`OasRef`, resolved with `.resolve()`).
 
 2. **Loop.** The Generate phase walks `(generator × item × variant)` and calls each generator entry's `transform({ context, operation | ref, variant })` per item (a model's `ref` is `{ refName, refPath }`). `transform` returns `void` — everything a generator produces, it produces by side effect on `context`.
 
@@ -86,7 +86,7 @@ The one story every rule in this document falls out of. Hold this model and the 
 
 ## Read this first: six facts that override default LLM intuitions
 
-The facts below pin the highest-drift corollaries of the model — the assertions you would most likely get wrong by extrapolating from other codegen tools (orval, openapi-generator, kubb, graphql-codegen).
+The facts below pin the highest-drift corollaries of the model. These are the assertions you would most likely get wrong by extrapolating from other codegen tools (orval, openapi-generator, kubb).
 
 1. **No plugin registry, no dependency graph, no topological sort — generation is writing definition objects into file objects, and every producer creates its own dependencies.** A file is `{ imports, definitions }` (plus `reExports`), with `definitions` keyed by identifier, so the file map doubles as a cache: `insertOperation` / `insertModel` / `insertNormalizedModel` are create-or-reuse — a dependency already registered at `(name, exportPath)` is returned, not re-created; a miss constructs it on the spot, recursively. Cross-generator coordination is that `Map<(name, exportPath), Definition>` cache. Generator order does not affect output; never propose ordering, priorities, or a pre-generation pass.
 
@@ -96,9 +96,9 @@ The facts below pin the highest-drift corollaries of the model — the assertion
 
 4. **`OasSchema` is a union type, not a class hierarchy.** `OasSchema = OasArray | OasBoolean | OasInteger | OasNumber | OasObject | OasString | OasUnknown | OasUnion | OasIntersection`. Every variant independently implements `.isRef()` returning `false`. `OasRef` is a *sibling*, not a parent, with `.isRef()` returning `true`.
 
-5. **The variant axis fans out at the engine, not the generator.** A single source item can produce N Definitions via named variants under `enrichments[id][path][method]` (OAS), `[id][rootKind][fieldName]` (GQL), or `[id][refName]` (model). `'main'` is always present — the engine throws at start if a consumer wrote variants without it. Variants flow through `ContentSettings.variant`, the `GeneratorKey`'s trailing segment, and the per-call `variant` arg in every projection static method and entry callback. Cross-generator `insertOperation` / `insertModel` defaults to `'main'`; passing a non-`'main'` variant the peer doesn't declare throws at the Driver (`assertPeerVariantExists`). See [concepts/variants.md](concepts/variants.md).
+5. **The variant axis fans out at the engine, not the generator.** A single source item can produce N Definitions via named variants under `enrichments[id][path][method]` (OAS operation) or `[id][refName]` (model). `'main'` is always present — the engine throws at start if a consumer wrote variants without it. Variants flow through `ContentSettings.variant`, the `GeneratorKey`'s trailing segment, and the per-call `variant` arg in every projection static method and entry callback. Cross-generator `insertOperation` / `insertModel` defaults to `'main'`; passing a non-`'main'` variant the peer doesn't declare throws at the Driver (`assertPeerVariantExists`). See [concepts/variants.md](concepts/variants.md).
 
-6. **The engine is language-blind; the import graph declares the language.** A generator imports its projection-base factories and snippet base from its language package (e.g. `toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — language enters the DSL class hierarchy at the lang package's snippet base, and the engine's Drivers read it off the projection class's inherited static (`projection.lang`) when creating files and building `Definition`s. Entries (`toOasOperationEntry` / `toGqlOperationEntry` / `toModelEntry`) carry **no `lang` field**; `register` passes plain data (no `Lang`, no `createFile`, no `generatorId`). The lang package also owns the identifier factories (`createVariable` / `createType`), the TS syntax helpers (`List`, `FunctionParameter`, …), and `sanitizePropertyName` (moved from core under F5/F6 — note `17`); core's `Identifier` is neutral data (`name`, opaque `kind`, `exported`, opaque `typeName`) and `EntityType` no longer exists. TypeScript (`@skmtc/lang-typescript`) is the production language; the other lang packages (Kotlin, C#, …) are pre-alpha. See [concepts/languages.md](concepts/languages.md).
+6. **The engine is language-blind; the import graph declares the language.** A generator imports its projection-base factories and snippet base from its language package (e.g. `toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — language enters the DSL class hierarchy at the lang package's snippet base, and the engine's Drivers read it off the projection class's inherited static (`projection.lang`) when creating files and building `Definition`s. Entries (`toOasOperationEntry` / `toModelEntry`) carry **no `lang` field**; `register` passes plain data (no `Lang`, no `createFile`, no `generatorId`). The lang package also owns the identifier factories (`createVariable` / `createType`), the TS syntax helpers (`List`, `FunctionParameter`, …), and `sanitizePropertyName` (moved from core under F5/F6 — note `17`); core's `Identifier` is neutral data (`name`, opaque `kind`, `exported`, opaque `typeName`) and `EntityType` no longer exists. TypeScript (`@skmtc/lang-typescript`) is the production language; the other lang packages (Kotlin, C#, …) are pre-alpha. See [concepts/languages.md](concepts/languages.md).
 
 ---
 
@@ -167,7 +167,6 @@ Before stating any architectural claim from this document, verify against the ci
 | "anyOf/oneOf discard sibling properties when length 1" | They don't — `collapseSingleMember` merges the wrapper's siblings into the member (`{ ...value, ...member }`); only a bare `$ref` member drops them (3.0 ref semantics) | `core/parse/v3-1/schema/toSchemasV3.ts` (`collapseSingleMember`) |
 | "Generators can run in any order safely" | True for Driver paths; not for the `insertNormalizedModel` fallback | Both `insertNormalizedModel` branches |
 | "The worker is reused across runs" | One-shot per run; `terminate()` after each | `cli/lib/generate-worker.ts:75` |
-| "GraphQL is parsed host-side" | No, worker-side; OAS is host-side | `cli/lib/generate-worker.ts:62` |
 | "Workers can make network requests" | `net: false` by default | `cli/lib/generate-worker.ts:75` |
 
 **If you find a discrepancy between this document and the code, the code is canonical.** Flag the drift in your response so the docs can be updated.
@@ -176,7 +175,7 @@ Before stating any architectural claim from this document, verify against the ci
 
 ## What Skmtc is
 
-A code generator. Input: an OpenAPI v3 document or a GraphQL SDL string. Output: a tree of source files (TypeScript types, Zod schemas, React hooks, MSW mocks, forms, server routes) determined by installed generators. Generated files are idiomatic source code committed to the consumer's repo — TypeScript from the published stock generators; the language is set per generator by its lang package (see fact 6).
+A code generator. Input: an OpenAPI document. Output: a tree of source files (TypeScript types, Zod schemas, React hooks, MSW mocks, forms, server routes) determined by installed generators. Generated files are idiomatic source code committed to the consumer's repo — TypeScript from the published stock generators; the language is set per generator by its lang package (see fact 6).
 
 Engine = `@skmtc/core`. CLI = `@skmtc/cli`. Stock generators = `@skmtc/gen-*`.
 
@@ -206,18 +205,15 @@ Engine = `@skmtc/core`. CLI = `@skmtc/cli`. Stock generators = `@skmtc/gen-*`.
 | Phase | Location | Action |
 |---|---|---|
 | **Bootstrap** | `cli/commands/generate-switch.ts` | Load skmtc.config.json; locate schema; build `bundle.js` when its inputs changed (refuses two copies of `@skmtc/core`) |
-| **Pre-parse** | `cli/lib/generate-worker.ts:62` | OAS → v3 (clone-safe); GraphQL stays SDL string |
+| **Pre-parse** | `cli/lib/generate-worker.ts:62` | OAS → v3 (clone-safe) |
 | **Spawn worker** | `cli/lib/generate-worker.ts:43-51` | `new Worker(bundle, { permissions: {...} })` |
 | **Message protocol** | `cli/lib/generate-worker.ts:83-122` | `READY` → `GENERATE` → `RESULT` (+ `ERROR` on throw) |
 | **Persist** | `cli/lib/write-generated-files.ts` | Write artifacts under `basePath`; write `manifest.json` |
 | **Exit** | `cli/commands/generate-switch.ts:144-152` | Exit 1 if fatal `parseIssue` or `--typecheck` failed |
 
-### Worker boundary asymmetry
+### Worker boundary
 
-The structured-clone constraint forces this:
-
-- **OAS:** parsed host-side; passed as plain JSON to worker. Worker re-parses into `OasDocument`.
-- **GraphQL:** SDL stays a string until worker. Parsed `GqlDocument` has class instances with back-refs that don't survive `structuredClone`.
+The structured-clone constraint forces this: the host parses OAS and passes it to the worker as plain JSON. The worker re-parses it into `OasDocument`.
 
 ---
 
@@ -227,7 +223,7 @@ Both descend from `SnippetBase` (`core/dsl/SnippetBase.ts`). The differentiator:
 
 | | Projection | Snippet |
 |---|---|---|
-| Base class | A class built by the lang package's projection-base veneers (`toTsModelProjectionBase`, `toTsOasOperationProjectionBase`, `toTsGqlOperationProjectionBase` from `@skmtc/lang-typescript`) | `TsSnippet` (the lang snippet base) when it registers; `SnippetBase` directly for pure value fragments |
+| Base class | A class built by the lang package's projection-base veneers (`toTsModelProjectionBase`, `toTsOasOperationProjectionBase` from `@skmtc/lang-typescript`) | `TsSnippet` (the lang snippet base) when it registers; `SnippetBase` directly for pure value fragments |
 | Static methods required | `id`, `type`, `toIdentifierName`, `toIdentifierType`, `toExportPath`, `isSupported`, `toEnrichments` | None |
 | Instance has | `settings: ContentSettings` | `context`, optional `generatorKey` / `stackTrail` (attribution), `register()` (from `TsSnippet`, keyless) |
 | Wrapped in `Definition` | Yes (by Driver) | No |
@@ -363,7 +359,6 @@ Routing keys are hardcoded per projection-base factory:
 
 - OAS operation generators: `enrichments[generatorId][operation.path][operation.method][variant]`
 - Model generators: `enrichments[generatorId][refName][variant]`
-- GraphQL operation generators: `enrichments[generatorId][rootKind][fieldName][variant]`
 - Webhook generators: `enrichments[generatorId][webhookName][method][variant]`
 - Run-constant scopes at reserved keys: `enrichments[generatorId]._generator` (one generator) and `enrichments._stack` (every generator). A generator accepts them only when its umbrella declares that scope; `v.undefined()` rejects any value.
 
@@ -414,7 +409,6 @@ Order: `isSupported` (capability) → `include` (allow) → `skip` (deny).
 | OAS document model | `oas/document/Document.ts` |
 | OAS operation model | `oas/operation/Operation.ts` |
 | `allOf` merging | `oas/_merge-all-of/merge.ts` |
-| GraphQL parser | `gql/document/parseGqlDocument.ts` |
 
 ### DSL — `skmtc/deno/core/dsl/`
 
@@ -431,8 +425,6 @@ Order: `isSupported` (capability) → `include` (allow) → `skip` (deny).
 | CustomValue (escape hatch) | `CustomValue.ts` |
 | Operation projection-base factory (OAS) | `operation/oas/toOasOperationProjectionBase.ts` |
 | Operation driver (OAS) | `operation/oas/OasOperationDriver.ts` |
-| Operation projection-base factory (GQL) | `operation/gql/toGqlOperationProjectionBase.ts` |
-| Operation driver (GQL) | `operation/gql/GqlOperationDriver.ts` |
 | Model projection-base factory | `model/toModelProjectionBase.ts` |
 | Model driver | `model/ModelDriver.ts` |
 
@@ -532,7 +524,7 @@ Self-contained playbooks. Read only the one you need.
 
 1. Read the target generator's `gen-x/src/enrichments.ts` to know the accepted shape.
 2. Open `.skmtc/<project>/.settings/skmtc.config.json`.
-3. Add under `settings.enrichments[generatorId][...routingKeys][variant]` — routing keys depend on factory: `[path][method]` for OAS ops, `[refName]` for models, `[rootKind][fieldName]` for GraphQL ops. The trailing `variant` level defaults to `'main'`; declare extra variants to get N artifacts per item from a variants-aware generator.
+3. Add under `settings.enrichments[generatorId][...routingKeys][variant]` — routing keys depend on factory: `[path][method]` for OAS ops, `[refName]` for models. The trailing `variant` level defaults to `'main'`; declare extra variants to get N artifacts per item from a variants-aware generator.
 4. `skmtc generate <project>` (no rebundle needed).
 5. If the value does not land, read `manifest.enrichmentWarnings` — a typo'd routing key or leaf key is reported there with a suggestion.
 

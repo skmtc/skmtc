@@ -4,7 +4,7 @@ version: 0.6.1
 description: |
   Run the Skmtc CLI: create a project, install or clone generators
   from JSR, set the schema source and enrichments, and generate code
-  from an OpenAPI v3 or GraphQL SDL document. Use when the user asks
+  from an OpenAPI document. Use when the user asks
   to run skmtc, to generate code from an OpenAPI document, to install
   or customize a generator, to configure enrichments, to use Skmtc in
   CI, or to deploy a stack to skmtc-hub. The CLI carries its own guide
@@ -24,8 +24,7 @@ metadata:
 
 # Skmtc CLI
 
-The Skmtc CLI generates code from an OpenAPI v3 or GraphQL SDL
-document. The CLI carries its own guide, so what you read matches the
+The Skmtc CLI generates code from an OpenAPI document. The CLI carries its own guide, so what you read matches the
 version that is installed. This skill tells you how to reach it.
 
 ## Steps

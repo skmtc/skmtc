@@ -110,11 +110,10 @@ The Driver also uses `exportPath` to route the Projection's
 ### `enrichments`
 
 The validated enrichment payload for this specific Projection
-instance. The projection-base factory routes via a key path that
-depends on the factory kind (OAS operation, model, or GraphQL
-operation) — see
-[enrichments-shape reference](../settings/enrichments-shape.md)
-for the three routing structures.
+instance. The projection-base factory routes via a key path. The
+path depends on the factory kind: OAS operation, model, or webhook.
+The [enrichments-shape reference](../settings/enrichments-shape.md)
+shows the three routing structures.
 
 The result is type-narrowed to `E`, the schema declared by the
 generator's `toEnrichmentSchema` factory. May be `undefined` when:
@@ -206,7 +205,7 @@ is rendered (`export const ${this.settings.identifier.name} = ...`).
 
 ### In Drivers (computed from projection static methods)
 
-Drivers (`OasOperationDriver`, `OasModelDriver`, `GqlOperationDriver`)
+Drivers (`OasOperationDriver`, `OasModelDriver`)
 compute `ContentSettings` by calling the projection's static methods.
 The flow:
 
@@ -306,7 +305,7 @@ Projection constructor to accept three args instead of one — and
 would make it harder for projection-base classes to forward them.
 
 The single `settings` object is the consistent interface across
-operation, model, and GQL projection bases.
+operation and model projection bases.
 
 ### Why does `ContentSettings.empty` exist if I can just pass `enrichments: undefined`?
 

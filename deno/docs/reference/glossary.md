@@ -14,7 +14,7 @@ Skmtc-native definition below; the analogues lose detail.
 | Projection | An exportable React component | In memory until Render; coordinate by name, not source text |
 | Snippet | A JSX expression embedded in a parent | No file-scope name; registers imports against the parent's `destinationPath` |
 | `SnippetBase` | The shared base of component and expression | The literal DSL spine — Projections and Snippets both descend from it |
-| `toTs*ProjectionBase` factories | Factories returning specialized component base classes | Three flavors — pick by what drives the Definition: refName, OAS operation, or GQL operation |
+| `toTs*ProjectionBase` factories | Factories returning specialized component base classes | Two flavors — pick by what drives the Definition: refName or OAS operation |
 | `Definition` | The `export const Component = …` wrapper | The Driver adds the `export const`; don't write it in `toString()` |
 | `ContentSettings` | A props bag computed before construction | Built from the Projection's static methods, then handed to the constructor |
 | `Identifier` | A name + per-language kind | The kind drives declaration keywords and imports under `verbatimModuleSyntax` |
@@ -39,7 +39,7 @@ Skmtc-native definition below; the analogues lose detail.
 | `'main'` | The always-present default branch | Engine-guaranteed; filled in when no enrichments are configured |
 | Project | A workspace folder for one schema-to-code mapping | Lives at `<root>/.skmtc/<project>/`; not the consumer app |
 | `skmtc.config.json#settings` | A `tsconfig.json`-style config | Carries `basePath`, `source`, `enrichments`, `include`, `skip`, `parse` |
-| `enrichments` | Per-item prop overrides | Routed per protocol: path/method (OAS), rootKind/fieldName (GQL), or refName (models) |
+| `enrichments` | Per-item prop overrides | Routed per subject: path/method (operations) or refName (models) |
 | `basePath` | The `@` alias root in `tsconfig.paths` | Required, relative; must match the consumer bundler's alias |
 | `include` | An allow-list | Empty array = no filter |
 | `skip` | A deny-list | `skip` wins over `include` |
@@ -63,7 +63,7 @@ likely don't have a referent in the code.
 | **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` |
 | **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
 | **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath`, `toEnrichments`, `isSupported` |
-| **Driver orchestration classes** | `OasOperationDriver`, `GqlOperationDriver`, `ModelDriver` |
+| **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
 
 ---
 
@@ -166,7 +166,7 @@ The file path a Snippet's imports or child definitions register against
 ### Driver
 
 The orchestrator class for inserting a Projection
-(`OasOperationDriver`, `GqlOperationDriver`, `ModelDriver`): computes
+(`OasOperationDriver`, `ModelDriver`): computes
 settings, performs the cache lookup, instantiates on miss or affirms on
 hit, registers the `Definition`. See
 [files-and-dedup §What Drivers do](../concepts/files-and-dedup.md#what-drivers-do--in-one-sentence-each).
@@ -238,14 +238,14 @@ location, and variant that produced them. Toggled by
 ### Generator
 
 A JSR package (or local TypeScript directory) implementing the
-generator protocol: exports an entry function via `toOasOperationEntry`,
-`toGqlOperationEntry`, or `toModelEntry`. See
+generator protocol: exports an entry function via `toOasOperationEntry`
+or `toModelEntry`. See
 [generators-as-packages](../concepts/generators-as-packages.md).
 
 ### Generator key
 
-A branded composite identifier on every `Definition` — four shapes (OAS
-operation, GQL operation, model, generator-only) — used by
+A branded composite identifier on every `Definition` — five shapes (OAS
+operation, webhook, model, container, generator-only) — used by
 [`affirmDefinition`](#affirmdefinition) to detect cache-hit collisions.
 See
 [files-and-dedup](../concepts/files-and-dedup.md#the-generator-key-shapes).
@@ -297,8 +297,8 @@ The `GenerateContext` method for inserting a Projection from an
 
 ### `insertOperation`
 
-The `GenerateContext` method for inserting an operation Projection (OAS
-or GraphQL) via the appropriate Driver; returns an
+The `GenerateContext` method for inserting an operation Projection
+via the operation Driver; returns an
 [`Inserted`](#inserted). See
 [how-generators-produce-output](../concepts/how-generators-produce-output.md#contextinsertoperation-projection-operation--and-contextinsertmodelmyprojection-refname).
 
@@ -541,7 +541,7 @@ artifacts + manifest. Authenticated via a stored token.
 
 ### Schema source
 
-The OAS or GraphQL document Skmtc generates from — positional on
+The OpenAPI document Skmtc generates from — positional on
 `skmtc generate <project> <source>` or pinned in `skmtc.config.json#source`.
 
 ### `schemaToValueFn`
@@ -553,15 +553,13 @@ schema-plus-context bag and returns a structurally matching
 
 ### `SkmtcDocumentInput`
 
-A discriminated union — `{ type: 'oas', value }` or
-`{ type: 'gql', value }` — that the Worker receives on the `GENERATE`
-message.
+The input document shape — `{ type: 'oas', value }` — that the Worker
+receives on the `GENERATE` message.
 
 ### `SkmtcParsedDocument`
 
 The parsed counterpart to `SkmtcDocumentInput`:
-`{ type: 'oas', value: OasDocument }` or
-`{ type: 'gql', value: GqlDocument }`.
+`{ type: 'oas', value: OasDocument }`.
 
 ### `skmtc.config.json`
 
@@ -610,13 +608,6 @@ The structural type for anything with a `toString(): string` method —
 the DSL's composition mechanism via template-literal interpolation. See
 [stringable-composition](../concepts/stringable-composition.md).
 
-### `synthesizeArgsObject`
-
-Core helper that turns a `GqlOperation`'s typed argument list into an
-`OasObject` schema; returns `undefined` for argument-less operations.
-See
-[the-graphql-pipeline §synthesizeArgsObject](../concepts/the-graphql-pipeline.md#synthesizeargsobject--turning-arguments-into-a-schema).
-
 ## T
 
 ### `transform`
@@ -644,8 +635,7 @@ carrying [`Modifiers`](#modifiers). See
 
 ### Variant
 
-A named axis below `(operation, method)` / `(rootKind, fieldName)` /
-`refName` along which one source item produces *N* Definitions
+A named axis below `(operation, method)` / `refName` along which one source item produces *N* Definitions
 instead of one (section-edit forms, wizard steps, mock scenarios).
 Defaults to `'main'`. See [variants](../concepts/variants.md).
 

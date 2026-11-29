@@ -20,7 +20,7 @@ The project name — becomes the subdirectory under
 `<root>/.skmtc/`. Required in strict mode.
 
 Convention: lowercase kebab-case (`my-api`, `mobile-app`,
-`graphql-ops`). The CLI accepts other casings but kebab-case is
+`billing-api`). The CLI accepts other casings but kebab-case is
 established practice.
 
 ### `[basePath]`

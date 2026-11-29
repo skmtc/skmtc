@@ -233,10 +233,6 @@ package, and the engine reads the language off the projection class.
 Base factory names, snippet classes, identifier factories and import
 rules are in `typescript.md`.
 
-GraphQL SDL input exists (`toGqlOperationEntry`, with subjects routed by
-`[rootKind][fieldName]`), and these rules apply to it. Its entry, its
-enrichment routing and its base factories are not covered here.
-
 ## Pitfalls
 
 | Symptom | Fix |

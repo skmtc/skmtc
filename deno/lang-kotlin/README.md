@@ -48,8 +48,7 @@ the current model).
   — the projection-base veneers (own-file `register(args)` + cross-file
   `registerInto(path, args)`). Veneers are demand-driven: the model
   veneer came with `gen-kotlin`, the OAS operation veneer with
-  `gen-kotlin-sdk`'s Response models; a GraphQL veneer arrives with the
-  first generator that needs it.
+  `gen-kotlin-sdk`'s Response models.
 - **`register` / `defineAndRegister`** functions +
   **`KtRegisterArgs`** — the concise vocabulary. Deliberately **no
   `reExports` field**: Kotlin has none, so the absence is compile-time.

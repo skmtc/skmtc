@@ -18,7 +18,7 @@ clone-to-customize.
 
 ## The principles
 
-Each principle is **contestable** — a choice Skmtc makes that another reasonable codegen tool makes differently. If a claim could equally describe orval, kubb, OpenAPI Generator, and graphql-codegen, it isn't load-bearing for Skmtc and isn't here.
+Each principle is **contestable** — a choice Skmtc makes that another reasonable codegen tool makes differently. If a claim could equally describe orval, kubb, and OpenAPI Generator, it isn't load-bearing for Skmtc and isn't here.
 
 ### 1. Clone-to-customize, not configure-to-customize
 
@@ -240,7 +240,5 @@ The asymmetry encodes the model: engine is the *platform* (stable, contributor-f
 
 - [Why clone-to-customize](why-clone-to-customize.md) — deep dive on the central bet
 - [Why three phases](why-three-phases.md) — why Parse, Generate, Render are separate
-- [How idempotency works](how-idempotency-works.md) — the mechanism behind order-independence
-- [The GraphQL asymmetry](the-graphql-asymmetry.md) — why GraphQL input crosses the Worker boundary as a string
-- [Security model](security-model.md) — worker sandboxing
+- [How idempotency works](how-idempotency-works.md) — the mechanism behind order-independence- [Security model](security-model.md) — worker sandboxing
 - [Comparison to other tools](comparison-to-other-tools.md) — how these principles differ from other codegen tools

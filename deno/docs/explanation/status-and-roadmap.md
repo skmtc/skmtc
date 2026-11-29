@@ -16,8 +16,7 @@ The engine (`@skmtc/core`) and CLI are **stable**. Stock
 generators range from **stable** (gen-typescript, gen-zod,
 gen-msw, gen-shadcn-form) through **active** (the
 tanstack-query-* family, gen-shadcn-select/table) to
-**experimental** (GraphQL generators, gen-arktype, gen-supabase-
-hono, gen-express).
+**experimental** (gen-arktype, gen-supabase-hono, gen-express).
 
 The project is **locally developed** — there's no
 external-contribution flow yet. Breaking changes are managed by
@@ -100,13 +99,14 @@ specific projects but expect more frequent shape changes.
 - **`@skmtc/gen-supabase-hono`** — Hono routes for Supabase Edge.
   Similar to gen-express in maturity.
 
-The GraphQL surface is narrower than the OAS surface. The core
-GraphQL parse path works, but corner cases (interface types, union
-resolution, deeply nested fragments) may surface issues. GraphQL
-generators are currently custom builds per project — the 2026-05-13
-cleanup removed `@skmtc/gen-graphql-operation` and
-`@skmtc/gen-graphql-typed-document-node` (both deleted as thin
-wrappers around `TsProjection` with zero real consumers).
+### GraphQL input removed
+
+Skmtc reads only OpenAPI documents.
+The project owner removed GraphQL input from the engine on 2026-11-29.
+No stock generator used that input. But the engine loaded its parser
+package on every run, also for OpenAPI input. That package was about
+341 KiB of the 1.3 MB core bundle and added about 40 ms to module load.
+Git history keeps the removed GraphQL code if it is necessary again.
 
 ## Known limitations
 
@@ -194,8 +194,8 @@ schemas, consider partitioning into multiple Skmtc projects.
 ### Worker payload size
 
 The Worker bundle includes all peer dependencies the generators
-reference. For projects with many generators (especially GraphQL
-+ heavy validation), the bundle can grow into multiple megabytes,
+reference. For projects with many generators (especially heavy
+validation), the bundle can grow into multiple megabytes,
 slowing Worker spawn.
 
 **Mitigation:** measure the bundle on disk —
