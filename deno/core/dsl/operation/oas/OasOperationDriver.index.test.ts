@@ -478,35 +478,3 @@ Deno.test('a projection that states a file and an Index is placed in the Index f
   assertEquals(Both.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
   assertEquals(inserted.settings.exportPath, '@/api/UsersApi.generated.ts')
 })
-
-Deno.test('a subclass that overrides id owns its Index under that id', () => {
-  const getUsers = toOperation('get', '/users', 'Users')
-  const context = createContext([getUsers])
-
-  class MyIndex extends ServiceIndex {
-    static override id = '@me/gen-service'
-  }
-
-  const MyMethodBase = toOasOperationProjectionBase(TsSnippet, {
-    id: '@test/gen-service',
-    toIdentifierName: () => 'mine',
-    toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => MyIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
-  })
-
-  class MyMethod extends MyMethodBase {
-    static override id = '@me/gen-service'
-
-    override toString(): string {
-      return 'null'
-    }
-  }
-
-  context.insertOperation({ projection: MyMethod, operation: getUsers })
-
-  assertEquals(
-    context.findDefinition({ name: 'UsersService', exportPath: '@/api/UsersApi.generated.ts' })?.generatorKey,
-    '@me/gen-service|index|@/api/UsersApi.generated.ts|UsersService|main'
-  )
-})

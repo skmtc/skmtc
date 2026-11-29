@@ -98,14 +98,10 @@ export const toOasOperationIndexBase = <
     static id = config.id
     static type = 'oasOperation' as const
 
-    /**
-     * Keyed on the Index's file and path, so every subject computes the same
-     * key. Reads `id` through `this`, as the projection base does, so a
-     * subclass that overrides `id` owns the Index under that id.
-     */
+    /** Keyed on the Index's file and path, so every subject computes the same key. */
     static toGeneratorKey({ settings }: ToGeneratorKeyArgs<EnrichmentType>): GeneratorKey {
       return toIndexGeneratorKey({
-        generatorId: this.id,
+        generatorId: config.id,
         exportPath: settings.exportPath,
         path: [...(settings.indexPath ?? []), settings.identifier].map(identifier => identifier.name),
         variant: settings.variant ?? DEFAULT_VARIANT
@@ -170,14 +166,11 @@ export const toOasOperationIndexBase = <
         throw new Error(`Index rule: ${place} — this Index does not hold that kind of declaration.`)
       }
 
-      // The owner is the generator of the Index's own key, which the class
-      // made with its `id`, so the check and the key cannot disagree.
-      const owner = this.generatorKey === undefined ? undefined : toGeneratorId(this.generatorKey)
-      const writer = generatorKey === undefined ? undefined : toGeneratorId(generatorKey)
+      const owner = generatorKey === undefined ? undefined : toGeneratorId(generatorKey)
 
-      if (writer !== owner) {
+      if (owner !== config.id) {
         throw new Error(
-          `Index rule: ${place} — the Index belongs to '${owner}', not '${writer ?? 'a definition without a generator key'}'.`
+          `Index rule: ${place} — the Index belongs to '${config.id}', not '${owner ?? 'a definition without a generator key'}'.`
         )
       }
 
