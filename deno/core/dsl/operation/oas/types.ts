@@ -95,15 +95,12 @@ export type ToGeneratorKeyArgs<EnrichmentType = undefined> = {
  * `(operation, enrichments, variant)` its identity siblings receive, and run
  * on the same cache-check path, so it must be pure and cheap.
  */
-export type ToOasOperationIndexArgs<
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
-> = {
+export type ToOasOperationIndexArgs<EnrichmentType = undefined> = {
   operation: OasOperation
   enrichments: EnrichmentType
   /** Variant the Index should disambiguate (see {@link Variant}) */
   variant: string
-} & ProjectionOptionsArg<ProjectionOptions>
+}
 
 export type ToOasOperationExportPathArgs<
   EnrichmentType = undefined,
@@ -193,11 +190,12 @@ export type OasOperationProjection<
    *
    * The definition's file is its Index's: when this is present, the static
    * `toExportPath` that the factory bases build answers with the Index's
-   * file, and the file plan reads that. An Index takes no caller options: the
-   * options may select the Index class, never parameterise it.
+   * file, and the file plan reads that. The Index is chosen
+   * from the operation and its enrichments only, never from caller options:
+   * the file plan asks before any insert, so it has no options to pass.
    */
   toIndex?: (
-    args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>
+    args: ToOasOperationIndexArgs<EnrichmentType>
   ) => OasOperationIndexProjection
   toEnrichments: ({ operation, context }: ToOasOperationEnrichmentsArgs) => EnrichmentType
   /**

@@ -5,6 +5,7 @@ import { assertEquals, assertThrows } from '@std/assert'
 import { toTsOasOperationIndexBase } from '@/src/toTsOasOperationIndexBase.ts'
 import { toTsOasOperationProjectionBase } from '@/src/toTsOasOperationProjectionBase.ts'
 import { TsMethodValue } from '@/src/TsMethodValue.ts'
+import { toStringLiteral } from '@/src/identifiers.ts'
 
 const toOperation = (method: 'get' | 'post', path: string) =>
   new OasOperation({ path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
@@ -47,6 +48,21 @@ const MethodBase = toTsOasOperationProjectionBase({
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })
 
+/** The method body: a fetch of the operation's path with its method. */
+class FetchBody {
+  path: string
+  method: string
+
+  constructor({ path, method }: { path: string; method: string }) {
+    this.path = path
+    this.method = method
+  }
+
+  toString(): string {
+    return `return fetch(${toStringLiteral(this.path)}, { method: ${toStringLiteral(this.method)} })`
+  }
+}
+
 class ClientMethod extends MethodBase {
   signature: TsMethodValue
 
@@ -55,7 +71,7 @@ class ClientMethod extends MethodBase {
 
     this.signature = new TsMethodValue({
       returnType: 'Promise<Response>',
-      body: `return fetch('${this.operation.path}', { method: '${this.operation.method}' })`
+      body: new FetchBody({ path: this.operation.path, method: this.operation.method })
     })
   }
 

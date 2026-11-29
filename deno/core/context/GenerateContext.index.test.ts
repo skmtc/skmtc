@@ -263,7 +263,7 @@ Deno.test('an Index key round-trips and stays disjoint from the webhook key', ()
     path: ['UsersService']
   })
 
-  assertEquals(key, '@skmtc/gen-kotlin-spring|index|@/api/UsersApi.kt|UsersService|main')
+  assertEquals(key, '@skmtc/gen-kotlin-spring|index|@/api/UsersApi.kt|UsersService')
   assertEquals(isIndexGeneratorKey(key), true)
   assertEquals(isWebhookGeneratorKey(key), false)
   assertEquals(toGeneratorId(key), '@skmtc/gen-kotlin-spring')
@@ -271,8 +271,7 @@ Deno.test('an Index key round-trips and stays disjoint from the webhook key', ()
     type: 'index',
     generatorId: '@skmtc/gen-kotlin-spring',
     exportPath: '@/api/UsersApi.kt',
-    path: ['UsersService'],
-    variant: 'main'
+    path: ['UsersService']
   })
 })
 
@@ -286,8 +285,7 @@ Deno.test('an Index key names its path, so a nested Index has its own key', () =
     type: 'index',
     generatorId: '@skmtc/gen-kotlin-spring',
     exportPath: '@/api/UsersApi.kt',
-    path: ['UsersService', 'Companion'],
-    variant: 'main'
+    path: ['UsersService', 'Companion']
   })
 })
 
@@ -374,8 +372,7 @@ Deno.test('an export path containing the key delimiter stays parseable', () => {
     type: 'index',
     generatorId: '@skmtc/gen-kotlin-spring',
     exportPath: '@/api/Users|Admin.kt',
-    path: ['UsersService'],
-    variant: 'main'
+    path: ['UsersService']
   })
 })
 
@@ -388,7 +385,6 @@ Deno.test('a dot in a path step does not join two steps into one key', () => {
     type: 'index',
     generatorId: '@test/gen',
     exportPath: '@/a.kt',
-    path: ['A.B'],
-    variant: 'main'
+    path: ['A.B']
   })
 })

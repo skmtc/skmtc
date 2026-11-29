@@ -109,8 +109,7 @@ export class OasOperationDriver<
     const index = projection.toIndex?.({
       operation,
       enrichments: projection.toEnrichments({ operation, context, variant }),
-      variant,
-      options: this.options
+      variant
     })
 
     const insertedIndex = index

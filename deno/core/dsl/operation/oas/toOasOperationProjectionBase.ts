@@ -96,11 +96,12 @@ type ToExportPath<EnrichmentType, ProjectionOptions> = (
  * so it must be pure. It returns the Index class rather than naming one,
  * which also defers the reference to call time — a module-level reference
  * between a definition and its Index is one more way to build the load-order
- * cycles a leaf module exists to break. An Index takes no caller options:
- * the options may select the Index class, never parameterise it.
+ * cycles a leaf module exists to break. The Index is chosen from the
+ * operation and its enrichments only: the file plan asks before any insert,
+ * so it has no caller options to pass.
  */
 type ToIndex<EnrichmentType, ProjectionOptions> = (
-  args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>
+  args: ToOasOperationIndexArgs<EnrichmentType>
 ) => OasOperationIndexProjection
 
 /**

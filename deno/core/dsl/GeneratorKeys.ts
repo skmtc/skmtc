@@ -98,7 +98,7 @@ export type NakedWebhookGeneratorKey = `${string}|webhook|${string}|${Method}|${
 
 /**
  * Raw string format for Index generator keys:
- * `generatorId|index|exportPath|path|variant`.
+ * `generatorId|index|exportPath|path`.
  *
  * An Index is a place, not a subject — many subjects insert definitions into
  * one — so its key cannot name a subject the way an operation's does. It
@@ -109,10 +109,14 @@ export type NakedWebhookGeneratorKey = `${string}|webhook|${string}|${Method}|${
  * compares, so a second generator claiming that declaration fails rather
  * than silently inheriting it.
  *
+ * There is no variant segment. Whether the variants of a subject share an
+ * Index is the generator's decision, made through the Index's name: one
+ * that folds the variant into the name gets an Index per variant.
+ *
  * The literal `index` segment in position 2 keeps the key disjoint from the
- * 5-segment webhook key, whose own discriminator is `webhook`.
+ * 4-segment operation key, whose position 3 is a method.
  */
-export type NakedIndexGeneratorKey = `${string}|index|${string}|${string}|${string}`
+export type NakedIndexGeneratorKey = `${string}|index|${string}|${string}`
 
 /**
  * Branded type for OAS operation generator keys.
@@ -329,8 +333,6 @@ export type ToIndexGeneratorKeyArgs = {
    * own name last.
    */
   path: string[]
-  /** Variant the Index belongs to (see {@link Variant}). */
-  variant?: string
 }
 
 /**
@@ -343,11 +345,10 @@ export type ToIndexGeneratorKeyArgs = {
 export const toIndexGeneratorKey = ({
   generatorId,
   exportPath,
-  path,
-  variant = DEFAULT_VARIANT
+  path
 }: ToIndexGeneratorKeyArgs): IndexGeneratorKey => {
   const nakedKey: NakedIndexGeneratorKey =
-    `${generatorId}|index|${escapeKeySegment(exportPath)}|${path.map(toPathStep).join('.')}|${variant}`
+    `${generatorId}|index|${escapeKeySegment(exportPath)}|${path.map(toPathStep).join('.')}`
 
   return nakedKey as IndexGeneratorKey
 }
@@ -614,10 +615,10 @@ export const isWebhookGeneratorKey = (arg: unknown): arg is WebhookGeneratorKey 
 /**
  * Type guard to check if a value is a valid {@link IndexGeneratorKey}.
  *
- * Validates `generatorId|index|exportPath|path|variant`: five
- * pipe-delimited segments with a literal `index` discriminator in
- * position 2. That literal is what keeps it disjoint from the webhook key,
- * which is also five segments but carries `webhook` in the same position.
+ * Validates `generatorId|index|exportPath|path`: four pipe-delimited
+ * segments with a literal `index` discriminator in position 2. That literal
+ * keeps it disjoint from the operation key, which is also four segments but
+ * carries a path in position 2 and a method in position 3.
  */
 export const isIndexGeneratorKey = (arg: unknown): arg is IndexGeneratorKey => {
   if (typeof arg !== 'string') {
@@ -626,17 +627,17 @@ export const isIndexGeneratorKey = (arg: unknown): arg is IndexGeneratorKey => {
 
   const keyTokens = arg.split('|')
 
-  if (keyTokens.length !== 5) {
+  if (keyTokens.length !== 4) {
     return false
   }
 
-  const [generatorId, discriminator, exportPath, path, variant] = keyTokens
+  const [generatorId, discriminator, exportPath, path] = keyTokens
 
   if (discriminator !== 'index') {
     return false
   }
 
-  return [generatorId, exportPath, path, variant].every(
+  return [generatorId, exportPath, path].every(
     token => typeof token === 'string' && token.length > 0
   )
 }
@@ -815,8 +816,6 @@ export type GeneratorKeyObject =
       exportPath: string
       /** The identifier names that lead to the Index, its own name last */
       path: string[]
-      /** Index variant name */
-      variant: string
     }
   | {
       /** Discriminator for model generator keys */
@@ -891,13 +890,12 @@ export const fromGeneratorKey = (generatorKey: GeneratorKey): GeneratorKeyObject
   }
 
   if (isIndexGeneratorKey(generatorKey)) {
-    const [generatorId, _index, exportPath, path, variant] = generatorKey.split('|')
+    const [generatorId, _index, exportPath, path] = generatorKey.split('|')
     return {
       type: 'index',
       generatorId,
       exportPath: unescapeKeySegment(exportPath),
-      path: path.split('.').map(fromPathStep),
-      variant
+      path: path.split('.').map(fromPathStep)
     }
   }
 

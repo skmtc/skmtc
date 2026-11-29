@@ -7,7 +7,7 @@
  */
 import { assertEquals, assertThrows } from '@std/assert'
 import type * as log from '@std/log'
-import { TsDefinition, TsSnippet, createVariable, typescript } from '@skmtc/lang-typescript'
+import { TsSnippet, createVariable, typescript } from '@skmtc/lang-typescript'
 import { GenerateContext } from '@/context/GenerateContext.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import { toOasOperationIndexBase } from '@/dsl/operation/oas/toOasOperationIndexBase.ts'
@@ -164,7 +164,7 @@ Deno.test('the Index carries a key of its file and path, so every subject comput
 
   assertEquals(
     index?.generatorKey,
-    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService|main'
+    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService'
   )
 })
 
@@ -407,7 +407,7 @@ Deno.test('an Index inside an Index is found and created the same way', () => {
   assertEquals(
     context.findDefinition({ name: 'Handlers', exportPath: path, into: ['UsersService'] })
       ?.generatorKey,
-    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService.Handlers|main'
+    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService.Handlers'
   )
 })
 
@@ -477,4 +477,60 @@ Deno.test('a projection that states a file and an Index is placed in the Index f
   // The file plan asks the static; it must name the file the definition is in.
   assertEquals(Both.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
   assertEquals(inserted.settings.exportPath, '@/api/UsersApi.generated.ts')
+})
+
+Deno.test('an operation whose path holds a | still adds to its Index', () => {
+  // The operation key does not escape its path, so the owner is read from the
+  // key's first segment only.
+  const search = toOperation('get', '/search|legacy', 'Users')
+  const context = createContext([search])
+
+  const inserted = context.insertOperation({ projection: ServiceMethod, operation: search })
+
+  assertEquals(inserted.settings.indexPath?.map(identifier => identifier.name), ['UsersService'])
+})
+
+Deno.test('the file plan asks toIndex bound to its config, as the Driver does', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const context = createContext([getUsers])
+
+  const config = {
+    id: '@test/gen-service',
+    indexClass: ServiceIndex,
+    toIdentifierName: () => 'bound',
+    toIdentifierType: () => ({ type: 'variable' }),
+    // Reads `this`: it must be the config in both callers.
+    toIndex(this: { indexClass: typeof ServiceIndex }) {
+      return this.indexClass
+    },
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
+
+  class Bound extends toOasOperationProjectionBase(TsSnippet, config) {
+    override toString(): string {
+      return 'null'
+    }
+  }
+
+  const enrichments = Bound.toEnrichments({ operation: getUsers, context, variant: 'main' })
+
+  assertEquals(Bound.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
+  assertEquals(
+    context.insertOperation({ projection: Bound, operation: getUsers }).settings.exportPath,
+    '@/api/UsersApi.generated.ts'
+  )
+})
+
+Deno.test('an Index key has no variant: whether variants share an Index is up to its name', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const context = createContext([getUsers])
+
+  // Whether variants share an Index is the generator's choice, made through
+  // the Index's name: this one does not fold the variant into it.
+  context.insertOperation({ projection: ServiceMethod, operation: getUsers, variant: 'main' })
+
+  assertEquals(
+    context.findDefinition({ name: 'UsersService', exportPath: '@/api/UsersApi.generated.ts' })?.generatorKey,
+    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService'
+  )
 })

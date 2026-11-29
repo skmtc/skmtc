@@ -20,7 +20,7 @@ const acceptsMember = (identifier: IdentifierBase): boolean => {
 
 /**
  * The config minus `accepts`, which is Kotlin's to set. Distributes over the
- * placement union, which a plain `Omit` would flatten.
+ * `OasOperationFileOrIndex` union, which a plain `Omit` would flatten.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
 

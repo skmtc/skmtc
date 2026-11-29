@@ -7,9 +7,8 @@ import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
-import { toGeneratorId, toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
+import { toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import {
@@ -103,8 +102,7 @@ export const toOasOperationIndexBase = <
       return toIndexGeneratorKey({
         generatorId: config.id,
         exportPath: settings.exportPath,
-        path: [...(settings.indexPath ?? []), settings.identifier].map(identifier => identifier.name),
-        variant: settings.variant ?? DEFAULT_VARIANT
+        path: [...(settings.indexPath ?? []), settings.identifier].map(identifier => identifier.name)
       })
     }
 
@@ -166,11 +164,14 @@ export const toOasOperationIndexBase = <
         throw new Error(`Index rule: ${place} — this Index does not hold that kind of declaration.`)
       }
 
-      const owner = generatorKey === undefined ? undefined : toGeneratorId(generatorKey)
+      // The writer is the key's first segment, its generator id. A path in an
+      // operation key is not escaped, so parsing the whole key would misread
+      // one whose path holds a `|`.
+      const writer = generatorKey?.split('|', 1)[0]
 
-      if (owner !== config.id) {
+      if (writer !== config.id) {
         throw new Error(
-          `Index rule: ${place} — the Index belongs to '${config.id}', not '${owner ?? 'a definition without a generator key'}'.`
+          `Index rule: ${place} — the Index belongs to '${config.id}', not '${writer ?? 'a definition without a generator key'}'.`
         )
       }
 
