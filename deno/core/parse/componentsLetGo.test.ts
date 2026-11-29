@@ -35,6 +35,7 @@ import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
+import type { OasOperation } from '@/oas/operation/Operation.ts'
 
 const openapis = ['3.0.3', '3.1.0', '3.2.0']
 
@@ -207,11 +208,36 @@ class ModelDump extends ModelBase {
   }
 }
 
+/**
+ * Resolves the schema of each parameter of `operation`, as a projection
+ * static can while the file plan is built. A resolution is kept on the ref,
+ * so one made then is what every later read gets.
+ */
+const readParameterSchemas = (operation: OasOperation): void => {
+  operation.toEffectiveParameters().forEach(parameter => {
+    try {
+      const { schema } = parameter.resolve()
+
+      if (schema !== undefined) {
+        toResolved(schema)
+      }
+    } catch (error) {
+      if (!DanglingRefError.is(error)) {
+        throw error
+      }
+    }
+  })
+}
+
 const OperationBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'operations',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => `@/operations${operation.path}.${operation.method}.txt`,
+  toExportPath: ({ operation }) => {
+    readParameterSchemas(operation)
+
+    return `@/operations${operation.path}.${operation.method}.txt`
+  },
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })
 
@@ -363,7 +389,8 @@ for (const openapi of openapis) {
     assert(files[modelFile('Pet')].includes('owner: object\nalias: object'))
     assert(files[modelFile('Alias')].includes('resolves to: object'))
     assert(files[modelFile('LimitValue')].includes('"type":"integer"'))
-    // The parameter component is kept from pass 1. Its schema is a `$ref`, which resolves to the built schema.
+    // The parameter component is kept from pass 1. Its schema is a `$ref`, which resolves to the built schema,
+    // also when the projection's `toExportPath` resolved it first, while the file plan was built.
     assert(files[operationFile('/pets')].includes('parameters: limit: integer'))
     assert(files[operationFile('/pets')].includes('response: object'))
   })

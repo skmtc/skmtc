@@ -14,8 +14,9 @@ import { isPlannedParse } from '@/oas/document/documentSource.ts'
 /**
  * What stands for a parsed component schema in a run that gives files
  * early. The ref checks of pass 1 read only that it is a schema and not a
- * `$ref`. Before generation starts, the record of schemas built on read
- * (`BuiltOnRead`) replaces it.
+ * `$ref`. Before the file plan is built, the record of schemas built on read
+ * (`BuiltOnRead.start`) replaces it, so no projection static or generator
+ * reads it.
  */
 export const parsedSchemaMark: OasUnknown = new OasUnknown()
 
