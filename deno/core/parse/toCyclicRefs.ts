@@ -10,6 +10,7 @@ import {
   type RefParts
 } from '@/helpers/refFns.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { escapeSegment } from '@/types/JsonPointer.ts'
 
 /** Keywords whose value is data, so a `$ref` inside it is not a reference. */
 const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
@@ -19,13 +20,19 @@ const SCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'defini
 
 type RawRef = { $ref: string }
 
-/** A `$ref` inside a schema, and the key of the schema it points at. */
-type GraphEdge = { ref: RawRef; target: string }
+/** The pointer of a `$ref` inside a schema, and the key of the schema it points at. */
+type GraphEdge = { pointer: string; target: string }
 
-/** Every `$ref` object anywhere inside a raw schema, added to `found` in document order. */
-const toSchemaRefs = (value: unknown, found: RawRef[] = []): RawRef[] => {
+/** A `$ref` object and its pointer in the document. */
+type PlacedRef = { ref: RawRef; pointer: string }
+
+/** The pointer of the value under `key` of the value at `pointer`. */
+const toChildPointer = (pointer: string, key: string | number): string => `${pointer}/${escapeSegment(String(key))}`
+
+/** Every `$ref` object anywhere inside a raw schema at `pointer`, with its pointer, added to `found` in document order. */
+const toSchemaRefs = (value: unknown, pointer: string, found: PlacedRef[] = []): PlacedRef[] => {
   if (Array.isArray(value)) {
-    value.forEach(item => toSchemaRefs(item, found))
+    value.forEach((item, index) => toSchemaRefs(item, toChildPointer(pointer, index), found))
 
     return found
   }
@@ -35,7 +42,7 @@ const toSchemaRefs = (value: unknown, found: RawRef[] = []): RawRef[] => {
   }
 
   if (isRef(value)) {
-    found.push(value)
+    found.push({ ref: value, pointer })
   }
 
   Object.entries(value).forEach(([key, child]) => {
@@ -43,10 +50,12 @@ const toSchemaRefs = (value: unknown, found: RawRef[] = []): RawRef[] => {
       return
     }
 
+    const childPointer = toChildPointer(pointer, key)
+
     if (SCHEMA_MAP_KEYWORDS.includes(key) && isPlainObject(child)) {
-      Object.values(child).forEach(member => toSchemaRefs(member, found))
+      Object.entries(child).forEach(([name, member]) => toSchemaRefs(member, toChildPointer(childPointer, name), found))
     } else {
-      toSchemaRefs(child, found)
+      toSchemaRefs(child, childPointer, found)
     }
   })
 
@@ -101,12 +110,12 @@ const toRefGraph = (document: unknown): Map<string, GraphEdge[]> => {
       continue
     }
 
-    const edges = toSchemaRefs(toRawRefTarget(document, parts)).map(ref => ({
-      ref,
+    const edges = toSchemaRefs(toRawRefTarget(document, parts), key).map(({ ref, pointer }) => ({
+      pointer,
       parts: toRefParts({ $ref: ref.$ref })
     }))
 
-    graph.set(key, edges.map(edge => ({ ref: edge.ref, target: toRefPointer(edge.parts) })))
+    graph.set(key, edges.map(edge => ({ pointer: edge.pointer, target: toRefPointer(edge.parts) })))
     edges.forEach(edge => pending.push(edge.parts))
   }
 
@@ -179,20 +188,53 @@ const toConnectedSets = (graph: Map<string, GraphEdge[]>): Map<string, number> =
   return sets
 }
 
+/** Where the `$ref`s in a cycle are written in a document. */
+export type CyclicRefPlaces = {
+  /** The pointer of each `$ref` in a cycle. */
+  refs: Set<string>
+  /** For each pointer above a `$ref` in a cycle, the keys, as escaped segments, that lead down to one. */
+  steps: Map<string, Set<string>>
+}
+
+/** Adds each pointer above `pointer`, and the key that leads down from it, to `steps`. */
+const addSteps = (steps: Map<string, Set<string>>, pointer: string): void => {
+  const end = pointer.lastIndexOf('/')
+
+  if (end <= 0) {
+    return
+  }
+
+  const parent = pointer.slice(0, end)
+  const keys = steps.get(parent)
+
+  if (keys === undefined) {
+    steps.set(parent, new Set([pointer.slice(end + 1)]))
+    addSteps(steps, parent)
+  } else {
+    keys.add(pointer.slice(end + 1))
+  }
+}
+
 /**
- * The `$ref` objects of a raw document that are in a cycle: the ref's target
- * leads back, through any refs, to a schema that holds the ref. A ref inside a
- * deep ref target is held by that target and by the schema around it.
+ * Where the `$ref`s of a raw document that are in a cycle are written: the
+ * ref's target leads back, through any refs, to a schema that holds the ref.
+ * A ref inside a deep ref target is held by that target and by the schema
+ * around it.
  *
- * The answer depends on the document only, not on where a parse enters it.
+ * The answer is pointers, so it holds for any read of the document, and it
+ * depends on the document only, not on where a parse enters it.
  */
-export const toCyclicRefs = (document: unknown): WeakSet<object> => {
+export const toCyclicRefPlaces = (document: unknown): CyclicRefPlaces => {
   const graph = toRefGraph(document)
   const sets = toConnectedSets(graph)
-
-  return new WeakSet(
+  const refs = new Set(
     [...graph].flatMap(([holder, edges]) =>
-      edges.filter(({ target }) => sets.get(target) === sets.get(holder)).map(({ ref }) => ref)
+      edges.filter(({ target }) => sets.get(target) === sets.get(holder)).map(({ pointer }) => pointer)
     )
   )
+  const steps = new Map<string, Set<string>>()
+
+  refs.forEach(pointer => addSteps(steps, pointer))
+
+  return { refs, steps }
 }

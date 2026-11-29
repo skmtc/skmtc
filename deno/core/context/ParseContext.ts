@@ -20,6 +20,7 @@ export type { AttributionState } from '@/types/AttributionState.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toKeptRefs, type KeptRefs } from '@/parse/keptRefs.ts'
+import { toTakingDocument } from '@/parse/toTakingDocument.ts'
 import { toApplyingBrokenParameter, toNameAndIn } from '@/parse/pathParameters.ts'
 import type { SkmtcDocumentInput, SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type {
@@ -233,8 +234,10 @@ export class ParseContext {
   #refTargets: Set<string> = new Set()
   /** The key of the ref target `#inRefTarget` runs for; `undefined` in the document's own walk. */
   #refTarget: string | undefined
-  /** {@link keptRefs}, once a merge has asked for it. */
+  /** {@link keptRefs}, once a merge or a read of an entry has asked for it. */
   #keptRefs: { value: KeptRefs | undefined } | undefined
+  /** The document as the host gave it. */
+  #input: OpenAPIV3.Document
   /** What identifies each issue logged so far (`toIssueIdentity`). */
   #issueIdentities: Set<string> = new Set()
   /**
@@ -255,10 +258,14 @@ export class ParseContext {
     this.silent = silent
     this.system = system ?? {}
 
+    // A caller without types can leave out the input: `parse()` reports it.
+    const value = input?.value
+    const marksEntries = isPlainObject(value) && (this.system.intersections ?? 'cycles') === 'cycles'
+
+    this.#input = value
     this.protocol = {
       type: 'oas',
-      // A caller without types can leave out the input: `parse()` reports it.
-      documentObject: input?.value,
+      documentObject: marksEntries ? toTakingDocument(value, (pointer, entry) => this.keptRefs?.take(pointer, entry)) : value,
       oasDocument: new OasDocument()
     }
   }
@@ -268,7 +275,7 @@ export class ParseContext {
     return this.protocol.oasDocument
   }
 
-  /** The input document. */
+  /** The input document, as the parse reads it: under `parse.intersections: 'cycles'`, each entry it gives marks its kept refs. */
   get documentObject(): OpenAPIV3.Document {
     return this.protocol.documentObject
   }
@@ -276,7 +283,7 @@ export class ParseContext {
   /** The refs of the document that a merge keeps as refs (`parse.intersections`); `undefined` under `merge`. */
   get keptRefs(): KeptRefs | undefined {
     this.#keptRefs ??= {
-      value: toKeptRefs({ documentObject: this.documentObject, setting: this.system.intersections })
+      value: toKeptRefs({ input: this.#input, documentObject: this.documentObject, setting: this.system.intersections })
     }
 
     return this.#keptRefs.value

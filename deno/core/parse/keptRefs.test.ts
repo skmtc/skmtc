@@ -1,6 +1,8 @@
 import { assert, assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
-import { toKeptRefs } from '@/parse/keptRefs.ts'
+import { toKeptRefs, type KeptRefs } from '@/parse/keptRefs.ts'
+import { isRef } from '@/helpers/refFns.ts'
+import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toDeclaredTypes } from '@/parse/toDeclaredTypes.ts'
 import { mergeIntersection as mergeIntersection30 } from '@/parse/v3-0/_merge-all-of/merge-intersection.ts'
 import { mergeIntersection as mergeIntersection31 } from '@/parse/v3-1/_merge-all-of/merge-intersection.ts'
@@ -29,7 +31,7 @@ const toArgs = () => ({
   system: {
     allOf: 'strict' as const,
     replaced: new Set<string>(),
-    keptRefs: toKeptRefs({ documentObject: toDocument({}), setting: 'all' })
+    keptRefs: toKeptRefs({ input: toDocument({}), documentObject: toDocument({}), setting: 'all' })
   }
 })
 
@@ -96,22 +98,41 @@ for (const { version, mergeIntersection, mergeUnion } of versions) {
   }
 }
 
-Deno.test('toKeptRefs - a self-reference, a ref on the way round and no other ref', () => {
+type Schemas = Record<string, OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject>
+
+/** The kept refs of a document of `schemas`, read as the parse reads it. */
+const toKept = (schemas: Schemas, setting: 'merge' | 'cycles' | 'all' | undefined = undefined) => {
+  const document = toDocument(schemas)
+
+  return toKeptRefs({ input: document, documentObject: document, setting })
+}
+
+/** Takes each schema of `schemas`, as the parse reads a component. */
+const takeEach = (kept: KeptRefs | undefined, schemas: Schemas) =>
+  Object.entries(schemas).forEach(([name, schema]) => kept?.take(`#/components/schemas/${name}`, schema))
+
+const toCycleSchemas = () => {
   const self = { $ref: '#/components/schemas/Self' }
   const toB = { $ref: '#/components/schemas/B' }
   const backToA = { $ref: '#/components/schemas/A' }
   const intoCycle = { $ref: '#/components/schemas/A' }
   const remote = { $ref: 'other.yml#/components/schemas/A' }
   const nowhere = { $ref: '#/components/schemas/Nowhere' }
-  const kept = toKeptRefs({
-    documentObject: toDocument({
-      Self: { properties: { p: self, escaped: { $ref: '#/components/schemas/Self' } } },
-      A: { properties: { p: toB, q: remote, r: nowhere } },
-      B: { type: 'array', items: backToA },
-      C: { properties: { p: intoCycle } }
-    }),
-    setting: undefined
-  })
+  const schemas: Schemas = {
+    Self: { properties: { p: self, escaped: { $ref: '#/components/schemas/Self' } } },
+    A: { properties: { p: toB, q: remote, r: nowhere } },
+    B: { type: 'array', items: backToA },
+    C: { properties: { p: intoCycle } }
+  }
+
+  return { schemas, self, toB, backToA, intoCycle, remote, nowhere }
+}
+
+Deno.test('toKeptRefs - a self-reference, a ref on the way round and no other ref', () => {
+  const { schemas, self, toB, backToA, intoCycle, remote, nowhere } = toCycleSchemas()
+  const kept = toKept(schemas)
+
+  takeEach(kept, schemas)
 
   assertEquals(
     [self, toB, backToA, intoCycle, remote, nowhere].map(each => kept?.has(each)),
@@ -122,9 +143,40 @@ Deno.test('toKeptRefs - a self-reference, a ref on the way round and no other re
   assertEquals(kept?.has(kept.copy(intoCycle, { ...intoCycle })), false)
 })
 
+// The places are found by pointer, so a new copy of an entry keeps the refs
+// of the first, once it is taken, and an entry that is not taken keeps none.
+Deno.test('toKeptRefs - a ref is kept by where it is written, in each copy of an entry that is taken', () => {
+  const { schemas } = toCycleSchemas()
+  const kept = toKept(schemas)
+  const copies = [structuredClone(schemas.B), structuredClone(schemas.B)]
+  const toItems = (schema: unknown) => (isPlainObject(schema) && isPlainObject(schema.items) && isRef(schema.items) ? schema.items : undefined)
+
+  // The first copy is taken before a merge asks, so before the places are found; the second after.
+  kept?.take('#/components/schemas/B', copies[0])
+  assertEquals(kept?.has(ref), false)
+  kept?.take('#/components/schemas/B', copies[1])
+
+  const [first, second] = copies.map(toItems)
+  const notTaken = toItems(structuredClone(schemas.B))
+
+  assert(first !== undefined && second !== undefined && notTaken !== undefined)
+  assertEquals([first, second, notTaken].map(each => kept?.has(each)), [true, true, false])
+})
+
+Deno.test('toKeptRefs - an entry taken at another pointer keeps the refs written there', () => {
+  const { schemas } = toCycleSchemas()
+  const kept = toKept(schemas)
+  const copy = structuredClone(schemas.B)
+
+  kept?.take('#/components/schemas/C', copy)
+
+  assert(isPlainObject(copy) && isRef(copy.items))
+  assertEquals(kept?.has(copy.items), false)
+})
+
 Deno.test('toKeptRefs - merge keeps none, all keeps each', () => {
-  assertEquals(toKeptRefs({ documentObject: toDocument({}), setting: 'merge' }), undefined)
-  assertEquals(toKeptRefs({ documentObject: toDocument({}), setting: 'all' })?.has(ref), true)
+  assertEquals(toKept({}, 'merge'), undefined)
+  assertEquals(toKept({}, 'all')?.has(ref), true)
 })
 
 Deno.test('toKeptRefs - a long chain of refs does not run out of stack', () => {
@@ -137,7 +189,10 @@ Deno.test('toKeptRefs - a long chain of refs does not run out of stack', () => {
     ])
   )
 
-  assertEquals(toKeptRefs({ documentObject: toDocument(schemas), setting: 'cycles' })?.has(last), true)
+  const kept = toKept(schemas, 'cycles')
+
+  takeEach(kept, schemas)
+  assertEquals(kept?.has(last), true)
 })
 
 Deno.test('toDeclaredTypes - through refs, allOf and unions, and around a cycle', () => {
