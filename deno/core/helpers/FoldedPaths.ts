@@ -8,15 +8,11 @@
 const toFoldedPath = (path: string): string => path.normalize('NFD').toLowerCase()
 
 /** The 32-bit FNV-1a hash of the UTF-16 code units of `text`. */
-export const toFnv1aHash = (text: string): number => {
-  let hash = 0x811c9dc5
-
-  for (let index = 0; index < text.length; index++) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)
-  }
-
-  return hash >>> 0
-}
+export const toFnv1aHash = (text: string): number =>
+  Array.from({ length: text.length }, (_, index) => text.charCodeAt(index)).reduce(
+    (hash, codeUnit) => Math.imul(hash ^ codeUnit, 0x01000193),
+    0x811c9dc5
+  ) >>> 0
 
 /**
  * Keeps each path it is given, by the hash of the path folded, and not a
