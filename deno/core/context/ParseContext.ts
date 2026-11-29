@@ -765,18 +765,38 @@ export class ParseContext {
   /**
    * @internal
    * What each subject of the parsed document can reach through `$ref`s, read
-   * from the refs this parse read. Call it when the document is parsed.
+   * from the refs this parse read. Call it once, when the document is parsed:
+   * in a run that gives files early, it then lets go of the ref checks.
    */
   toReach(): Reach {
     const rootDepth = this.#rootFrames.length
 
-    return new Reach(
+    const reach = new Reach(
       this.#oasRefs.map(({ consumer, ref, refTarget }) => ({
         ref,
         place: consumer.stackTrail.slice(rootDepth),
         refTarget
       }))
     )
+
+    if (isPlannedParse(this)) {
+      this.#releaseRefChecks()
+    }
+
+    return reach
+  }
+
+  /**
+   * Lets go of what the ref checks read: each ref and its place, the
+   * consumers of each ref, the ref errors and the identities of the issues.
+   * Only the parse reads them, and {@link toReach}. In a run that gives files
+   * early, the document's source keeps this context alive until the run ends.
+   */
+  #releaseRefChecks(): void {
+    this.#oasRefs = []
+    this.#refConsumers = new Map()
+    this.#refErrors = new Map()
+    this.#issueIdentities = new Set()
   }
 
   /**
