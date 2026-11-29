@@ -24,6 +24,7 @@ import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
+import type { IdentifierPath, IndexPath } from '@/dsl/Index.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { StackTrail } from './StackTrail.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
@@ -364,13 +365,13 @@ export type ContextRegisterArgs = {
   /** The destination file path. */
   destinationPath: string
   /**
-   * Name of a declaration IN that file to insert the definitions into,
-   * rather than the file itself — a class or interface body holding members.
-   * The declaration must already exist and its value must satisfy
-   * {@link import('@/dsl/DefinitionContainer.ts').DefinitionContainer};
-   * `imports`, `reExports` and `custom` always target the file.
+   * The path to an Index IN that file to insert the definitions into, rather
+   * than the file's Index — a class or interface body. Every step must
+   * already exist and its value must be an
+   * {@link import('@/dsl/Index.ts').Index}; `imports`, `reExports` and
+   * `custom` always target the file.
    */
-  into?: string
+  into?: IndexPath
 }
 
 /**
@@ -424,11 +425,11 @@ export type PickArgs = {
  */
 export type FindDefinitionArgs = PickArgs & {
   /**
-   * Name of a declaration in that file to look inside, rather than the file
-   * itself. A member and a top-level declaration may share a name without
-   * colliding, so the place is part of the lookup.
+   * The path to an Index in that file to look inside, rather than the
+   * file's Index. A definition in a class and one at the file level may
+   * share a name without colliding, so the place is part of the lookup.
    */
-  into?: string
+  into?: IndexPath
 }
 
 /**
@@ -477,13 +478,18 @@ export type ToOasOperationSettingsFields<
   /**
    * The file to use instead of the projection's own `toExportPath`.
    *
-   * The Driver passes the container's path when the projection declared a
-   * `toContainer`: a member is declared inside its container, so it has no
+   * The Driver passes the Index's path when the projection declared a
+   * `toIndex`: the definition is declared inside its Index, so it has no
    * file of its own to compute, and restating one is a way for the two to
-   * disagree. It is the container's `ContentSettings.exportPath`, used as it
+   * disagree. It is the Index's `ContentSettings.exportPath`, used as it
    * is: the suffix and `ejected` were applied when that was made.
    */
   exportPath?: WorkspacePath
+  /**
+   * The identifiers that lead to the Index the definition goes in, when the
+   * projection declared a `toIndex`. Becomes `ContentSettings.indexPath`.
+   */
+  indexPath?: IdentifierPath
 }
 
 /** {@link ToOasOperationSettingsFields} plus the caller's options. */

@@ -1,8 +1,8 @@
 /**
- * A member projection declares its container; the engine does the rest.
+ * A projection declares its Index; the engine does the rest.
  *
  * The whole point is what the entry does NOT contain: no probe for the
- * container, no accumulating `add`, no knowledge of which operation arrived
+ * Index, no accumulating `add`, no knowledge of which operation arrived
  * first. Every operation makes the same call and the cache decides.
  */
 import { assertEquals, assertThrows } from '@std/assert'
@@ -10,7 +10,7 @@ import type * as log from '@std/log'
 import { TsDefinition, TsSnippet, createVariable, typescript } from '@skmtc/lang-typescript'
 import { GenerateContext } from '@/context/GenerateContext.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
-import { toOasOperationContainerBase } from '@/dsl/operation/oas/toOasOperationContainerBase.ts'
+import { toOasOperationIndexBase } from '@/dsl/operation/oas/toOasOperationIndexBase.ts'
 import { OasDocument } from '@/oas/document/Document.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
@@ -18,7 +18,7 @@ import type { Method } from '@/types/Method.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
-import type { OasOperationContainerConstructorArgs } from '@/dsl/operation/oas/toOasOperationContainerBase.ts'
+import type { OasOperationIndexConstructorArgs } from '@/dsl/operation/oas/toOasOperationIndexBase.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
 
 const mockLogger: log.Logger = {
@@ -50,17 +50,16 @@ const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
 
 const toTag = (operation: OasOperation) => operation.tags?.[0] ?? 'Default'
 
-const ServiceBase = toOasOperationContainerBase(TsSnippet, {
+const ServiceBase = toOasOperationIndexBase(TsSnippet, {
   id: '@test/gen-service',
-  toGroupName: ({ operation }) => toTag(operation),
   toIdentifierName: ({ operation }) => `${toTag(operation)}Service`,
   toIdentifierType: () => ({ type: 'variable' }),
   toExportPath: ({ operation }) => `@/api/${toTag(operation)}Api.ts`,
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })
 
-class ServiceContainer extends ServiceBase {
-  constructor(args: OasOperationContainerConstructorArgs<EmptyEnrichments>) {
+class ServiceIndex extends ServiceBase {
+  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
     super(args)
   }
   override toString(): string {
@@ -72,9 +71,9 @@ const MethodBase = toOasOperationProjectionBase(TsSnippet, {
   id: '@test/gen-service',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '')}`,
   toIdentifierType: () => ({ type: 'variable' }),
-  // Never consulted: a member's file is its container's.
+  // Never consulted: the definition's file is its Index's.
   toExportPath: () => '@/unused.ts',
-  toContainer: () => ServiceContainer,
+  toIndex: () => ServiceIndex,
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })
 
@@ -87,7 +86,7 @@ class ServiceMethod extends MethodBase {
   }
 }
 
-Deno.test('every member makes the same call; the first one creates the container', () => {
+Deno.test('every definition makes the same call; the first one creates the Index', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const postUsers = toOperation('post', '/users', 'Users')
   const context = createContext([getUsers, postUsers])
@@ -97,57 +96,57 @@ Deno.test('every member makes the same call; the first one creates the container
   context.insertOperation({ projection: ServiceMethod, operation: postUsers })
 
   const file = context.getFile('@/api/UsersApi.generated.ts')
-  const container = context.findDefinition({
+  const index = context.findDefinition({
     name: 'UsersService',
     exportPath: '@/api/UsersApi.generated.ts'
   })
 
-  assertEquals(container?.identifier.name, 'UsersService')
+  assertEquals(index?.identifier.name, 'UsersService')
   assertEquals(
     context.findDefinition({
       name: 'getusers',
       exportPath: '@/api/UsersApi.generated.ts',
-      into: 'UsersService'
+      into: ['UsersService']
     })?.identifier.name,
     'getusers'
   )
-  // The members are NOT file-level declarations.
+  // The definitions in the Index are NOT file-level declarations.
   assertEquals(
     context.findDefinition({ name: 'getusers', exportPath: '@/api/UsersApi.generated.ts' }),
     undefined
   )
-  // One container, both members, rendered inside it. How a member renders is
-  // the language's concern, not the engine's — TsDefinition's `export const
-  // … ;` is wrong for a class member, and giving each language a member form
-  // is the veneer's job.
+  // One Index, both definitions, rendered inside it. How a definition in an
+  // Index renders is the language's concern, not the engine's —
+  // TsDefinition's `export const … ;` is wrong for a class member, and giving
+  // each language a member form is the veneer's job.
   assertEquals(
     `${file}`,
     "export const UsersService = { export const getusers = () => 'get /users';\n, " +
       "export const postusers = () => 'post /users';\n };\n"
   )
-  // The member's `toExportPath` was never consulted.
+  // The definition's `toExportPath` was never consulted.
   assertEquals(context.getFile('@/unused.ts'), undefined)
 })
 
-Deno.test('a member is in its container with a generated suffix that has a separator', () => {
+Deno.test('a definition is in its Index with a generated suffix that has a separator', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers], { generatedSuffix: './/gen' })
 
   const inserted = context.insertOperation({ projection: ServiceMethod, operation: getUsers })
 
-  // The container's export path, used as it is: the suffix goes in once.
+  // The Index's export path, used as it is: the suffix goes in once.
   assertEquals(inserted.settings.exportPath, '@/api/UsersApi./gen.ts')
   assertEquals(
     context.findDefinition({
       name: 'getusers',
       exportPath: '@/api/UsersApi./gen.ts',
-      into: 'UsersService'
+      into: ['UsersService']
     })?.identifier.name,
     'getusers'
   )
 })
 
-Deno.test('the container carries an identity key, so every member computes the same one', () => {
+Deno.test('the Index carries a key of its file and path, so every subject computes the same one', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const postUsers = toOperation('post', '/users', 'Users')
   const context = createContext([getUsers, postUsers])
@@ -155,18 +154,18 @@ Deno.test('the container carries an identity key, so every member computes the s
   context.insertOperation({ projection: ServiceMethod, operation: getUsers })
   context.insertOperation({ projection: ServiceMethod, operation: postUsers })
 
-  const container = context.findDefinition({
+  const index = context.findDefinition({
     name: 'UsersService',
     exportPath: '@/api/UsersApi.generated.ts'
   })
 
   assertEquals(
-    container?.generatorKey,
-    '@test/gen-service|container|Users|UsersService|main'
+    index?.generatorKey,
+    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService|main'
   )
 })
 
-Deno.test('operations of different tags get their own container and file', () => {
+Deno.test('operations of different tags get their own Index and file', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const getOrders = toOperation('get', '/orders', 'Orders')
   const context = createContext([getUsers, getOrders])
@@ -186,7 +185,7 @@ Deno.test('operations of different tags get their own container and file', () =>
   )
 })
 
-Deno.test('two members deriving one name collide loudly', () => {
+Deno.test('two definitions deriving one name collide loudly', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const getUsersAgain = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers, getUsersAgain])
@@ -196,7 +195,7 @@ Deno.test('two members deriving one name collide loudly', () => {
     toIdentifierName: () => 'handler',
     toIdentifierType: () => ({ type: 'variable' }),
     toExportPath: () => '@/unused.ts',
-    toContainer: () => ServiceContainer,
+    toIndex: () => ServiceIndex,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
 
@@ -208,8 +207,8 @@ Deno.test('two members deriving one name collide loudly', () => {
 
   context.insertOperation({ projection: SameName, operation: getUsers })
 
-  // A second subject claiming a member name the first already owns is the
-  // same failure a file-level name clash is — the member keys differ.
+  // A second subject claiming a name the first already owns is the same
+  // failure a file-level name clash is — the definitions' keys differ.
   assertThrows(
     () =>
       context.insertOperation({
@@ -221,11 +220,11 @@ Deno.test('two members deriving one name collide loudly', () => {
   )
 })
 
-Deno.test('a projection whose value holds no members is not a container', () => {
+Deno.test('a projection whose value holds no definitions is not an Index', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
-  const NotAContainerBase = toOasOperationProjectionBase(TsSnippet, {
+  const NotAnIndexBase = toOasOperationProjectionBase(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: ({ operation }) => `${toTag(operation)}Service`,
     toIdentifierType: () => ({ type: 'variable' }),
@@ -234,7 +233,7 @@ Deno.test('a projection whose value holds no members is not a container', () => 
   })
 
   // No addDefinition / findDefinitions: nothing to insert into.
-  class NotAContainer extends NotAContainerBase {
+  class NotAnIndex extends NotAnIndexBase {
     override toString(): string {
       return '{}'
     }
@@ -245,8 +244,8 @@ Deno.test('a projection whose value holds no members is not a container', () => 
     toIdentifierName: () => 'handler',
     toIdentifierType: () => ({ type: 'variable' }),
     toExportPath: () => '@/unused.ts',
-    // @ts-expect-error - its value has no member store, which is the point
-    toContainer: () => NotAContainer,
+    // @ts-expect-error - its value holds no definitions, which is the point
+    toIndex: () => NotAnIndex,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
 
@@ -261,65 +260,164 @@ Deno.test('a projection whose value holds no members is not a container', () => 
   assertThrows(
     () => context.insertOperation({ projection: Member, operation: getUsers }),
     Error,
-    'that declaration does not hold members'
+    'that declaration is not an Index'
   )
 })
 
-Deno.test('typescript lang is carried through to the container definition', () => {
-  assertEquals(ServiceContainer.lang, typescript)
+Deno.test('typescript lang is carried through to the Index definition', () => {
+  assertEquals(ServiceIndex.lang, typescript)
   assertEquals(createVariable('UsersService').name, 'UsersService')
 })
 
-Deno.test('a container applies a duplication rule, as a file does', () => {
+Deno.test('adding a definition again with the same key does nothing', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const context = createContext([getUsers])
+
+  const inserted = context.insertOperation({ projection: ServiceMethod, operation: getUsers })
+  const path = '@/api/UsersApi.generated.ts'
+  const index = context.findDefinition({ name: 'UsersService', exportPath: path })
+
+  context.register({
+    definitions: [inserted.definition],
+    destinationPath: path,
+    into: ['UsersService']
+  })
+
+  const definitions = (index?.value as ServiceIndex).definitions
+
+  assertEquals(definitions.map(definition => definition.identifier.name), ['getusers'])
+})
+
+Deno.test('an Index holds only the definitions of the generator that owns it', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
   context.insertOperation({ projection: ServiceMethod, operation: getUsers })
 
-  const path = '@/api/UsersApi.generated.ts'
-  const container = context.findDefinition({ name: 'UsersService', exportPath: path })
-
-  // A second definition of a member already present — what a caller using
-  // `register({ into })` without a preceding lookup produces. A file
-  // collapses the pair, so a container has to as well.
-  context.register({
-    definitions: [
-      new TsDefinition({
-        context,
-        identifier: createVariable('getusers'),
-        value: { toString: () => "() => 'again'" }
-      })
-    ],
-    destinationPath: path,
-    into: 'UsersService'
+  const OtherBase = toOasOperationProjectionBase(TsSnippet, {
+    id: '@test/gen-other',
+    toIdentifierName: () => 'intruder',
+    toIdentifierType: () => ({ type: 'variable' }),
+    toExportPath: () => '@/unused.ts',
+    toIndex: () => ServiceIndex,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
   })
 
-  const members = (container?.value as ServiceContainer).definitions
-
-  assertEquals(members.map(member => member.identifier.name), ['getusers'])
-})
-
-Deno.test('an overridden toGroupName changes the key the container is stored under', () => {
-  class RegroupedContainer extends ServiceContainer {
-    static override toGroupName = () => 'Regrouped'
+  class Other extends OtherBase {
+    override toString(): string {
+      return '() => null'
+    }
   }
 
-  const getUsers = toOperation('get', '/users', 'Users')
-  const context = createContext([getUsers])
-
-  const inserted = context.insertOperation({ projection: RegroupedContainer, operation: getUsers })
-
-  assertEquals(
-    inserted.definition.generatorKey,
-    '@test/gen-service|container|Regrouped|UsersService|main'
+  assertThrows(
+    () => context.insertOperation({ projection: Other, operation: getUsers }),
+    Error,
+    "the Index belongs to '@test/gen-service', not '@test/gen-other'"
   )
 })
 
-Deno.test('a member cannot be imported into another file', () => {
+Deno.test('an Index rejects a declaration its language does not accept', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
-  // A member has no module-level name, so there is nothing to import.
+  const StrictBase = toOasOperationIndexBase(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: () => 'Strict',
+    toIdentifierType: () => ({ type: 'class' }),
+    toExportPath: () => '@/api/Strict.ts',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    accepts: () => false
+  })
+
+  class Strict extends StrictBase {
+    override toString(): string {
+      return '{}'
+    }
+  }
+
+  const MemberBase = toOasOperationProjectionBase(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: () => 'member',
+    toIdentifierType: () => ({ type: 'variable' }),
+    toExportPath: () => '@/unused.ts',
+    toIndex: () => Strict,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  })
+
+  class Member extends MemberBase {
+    override toString(): string {
+      return '() => null'
+    }
+  }
+
+  assertThrows(
+    () => context.insertOperation({ projection: Member, operation: getUsers }),
+    Error,
+    'this Index does not hold that kind of declaration'
+  )
+})
+
+Deno.test('an Index inside an Index is found and created the same way', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const postUsers = toOperation('post', '/users', 'Users')
+  const context = createContext([getUsers, postUsers])
+
+  const InnerBase = toOasOperationIndexBase(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: () => 'Handlers',
+    toIdentifierType: () => ({ type: 'variable' }),
+    toExportPath: () => '@/unused.ts',
+    toIndex: () => ServiceIndex,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  })
+
+  class Inner extends InnerBase {
+    override toString(): string {
+      return `[ ${this.definitions.map(definition => `${definition}`).join(', ')} ]`
+    }
+  }
+
+  const LeafBase = toOasOperationProjectionBase(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '')}`,
+    toIdentifierType: () => ({ type: 'variable' }),
+    toExportPath: () => '@/unused.ts',
+    toIndex: () => Inner,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  })
+
+  class Leaf extends LeafBase {
+    override toString(): string {
+      return 'null'
+    }
+  }
+
+  const inserted = context.insertOperation({ projection: Leaf, operation: getUsers })
+  context.insertOperation({ projection: Leaf, operation: postUsers })
+
+  const path = '@/api/UsersApi.generated.ts'
+
+  assertEquals((inserted.settings.indexPath ?? []).map(identifier => identifier.name), [
+    'UsersService',
+    'Handlers'
+  ])
+  assertEquals(
+    context.findDefinition({ name: 'postusers', exportPath: path, into: ['UsersService', 'Handlers'] })
+      ?.identifier.name,
+    'postusers'
+  )
+  assertEquals(
+    context.findDefinition({ name: 'Handlers', exportPath: path, into: ['UsersService'] })
+      ?.generatorKey,
+    '@test/gen-service|index|@/api/UsersApi.generated.ts|UsersService.Handlers|main'
+  )
+})
+
+Deno.test('a definition below the file cannot be imported into another file', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const context = createContext([getUsers])
+
+  // It has no module-level name, so there is nothing to import.
   assertThrows(
     () =>
       context.insertOperation({
@@ -332,13 +430,13 @@ Deno.test('a member cannot be imported into another file', () => {
   )
 })
 
-Deno.test('a member inserted into its own container\'s file needs no import', () => {
+Deno.test('a definition inserted into its own Index\'s file needs no import', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
-  // The refusal above is about the import, not about the member: a caller
-  // already writing into the container's file asks for nothing that has to
-  // be named across a module boundary.
+  // The refusal above is about the import, not about the definition: a
+  // caller already writing into the Index's file asks for nothing that has
+  // to be named across a module boundary.
   const inserted = context.insertOperation({
     projection: ServiceMethod,
     operation: getUsers,
@@ -350,7 +448,7 @@ Deno.test('a member inserted into its own container\'s file needs no import', ()
     context.findDefinition({
       name: 'getusers',
       exportPath: '@/api/UsersApi.generated.ts',
-      into: 'UsersService'
+      into: ['UsersService']
     })?.identifier.name,
     'getusers'
   )

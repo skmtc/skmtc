@@ -59,9 +59,9 @@ export const attribute = (producer: SnippetBase): Attribution => {
  *
  * - OAS operation → `#/paths/<escaped-path>/<method>`
  * - Model → its ref's pointer: `#/components/schemas/<refName>` for a component
- * - Container / generator-only / no key → `''` (no schema location to point
- *   at — a container is a place many subjects insert into, so it has no
- *   position of its own; its MEMBERS carry their subjects' keys)
+ * - Index / generator-only / no key → `''` (no schema location to point
+ *   at — an Index is a place many subjects insert into, so it has no
+ *   position of its own; the definitions in it carry their subjects' keys)
  */
 const schemaPointerFromKey = (parsed: GeneratorKeyObject | undefined): string => {
   if (!parsed) return ''
@@ -72,7 +72,7 @@ const schemaPointerFromKey = (parsed: GeneratorKeyObject | undefined): string =>
       return `#/webhooks/${escapeJsonPointer(parsed.name)}/${parsed.method}`
     case 'model':
       return toRefPointer(parsed.ref)
-    case 'container':
+    case 'index':
     case 'generator-only':
       return ''
     default: {

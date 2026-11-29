@@ -20,11 +20,11 @@ import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
-  OasOperationContainerProjection,
+  OasOperationIndexProjection,
   ToGeneratorKeyArgs,
   OasOperationProjection,
   OasOperationProjectionConstructorArgs,
-  ToOasOperationContainerArgs,
+  ToOasOperationIndexArgs,
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
@@ -59,22 +59,23 @@ export type OasOperationProjectionBaseConfig<
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
   toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /**
-   * Declares this projection a MEMBER: its definition is inserted into the
-   * container this returns, rather than at file level.
+   * The Index this projection's definition is inserted into, rather than
+   * the file's Index. The engine finds the Index, or creates it from the
+   * same operation, so the generator never looks it up.
    *
    * Shaped like its identity siblings, and run on the same cache-check path,
-   * so it must be pure. It returns the container class rather than naming
-   * one, which also defers the reference to call time — a module-level
-   * reference between a member and its container is one more way to build
-   * the load-order cycles a leaf module exists to break.
+   * so it must be pure. It returns the Index class rather than naming one,
+   * which also defers the reference to call time — a module-level reference
+   * between a definition and its Index is one more way to build the
+   * load-order cycles a leaf module exists to break.
    *
-   * A member's file is its container's, so `toExportPath` is not consulted
-   * when this is present. A container takes no caller options: the member's
-   * options may select the container class, never parameterise it.
+   * The definition's file is its Index's, so `toExportPath` is not consulted
+   * when this is present. An Index takes no caller options: the options may
+   * select the Index class, never parameterise it.
    */
-  toContainer?: (
-    args: ToOasOperationContainerArgs<EnrichmentType, ProjectionOptions>
-  ) => OasOperationContainerProjection
+  toIndex?: (
+    args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>
+  ) => OasOperationIndexProjection
   /**
    * Required composite schema for the `{ subject, generator, stack }`
    * enrichment umbrella. Required (not optional) is load-bearing: it is what
@@ -141,11 +142,10 @@ export const toOasOperationProjectionBase = <
     /**
      * How this projection's key is computed — read by the Driver so it can
      * check a cache hit without knowing whether it holds a subject's
-     * projection or a container.
+     * projection or an Index.
      *
-     * A method rather than a field, and reading `id` through `this`, for the
-     * same reason the container reads its group that way: a subclass
-     * overriding the generator id must change the key its values are stored
+     * A method rather than a field, and reading `id` through `this`: a
+     * subclass overriding the generator id must change the key its values are stored
      * under, not just what callers are told.
      */
     static toGeneratorKey({
@@ -164,7 +164,7 @@ export const toOasOperationProjectionBase = <
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
-    static toContainer = config.toContainer?.bind(config)
+    static toIndex = config.toIndex?.bind(config)
 
     static isSupported = config.isSupported ?? (() => true)
 

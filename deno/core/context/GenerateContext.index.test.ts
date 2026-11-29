@@ -1,12 +1,13 @@
 /**
- * A declaration as an insertion target.
+ * An Index as an insertion target.
  *
  * Files were the only place definitions could be inserted into, which forced
  * every generator grouping its output into a declaration — a Kotlin
  * interface, a C# class — to invent an accumulating `add` method on the
- * value. These tests cover the alternative: a definition whose value holds
- * members is a place, addressed with the same `findDefinition` / `register`
- * pair a file is, with the order independence that gives.
+ * value. These tests cover the alternative: a definition whose value is an
+ * Index is a place, addressed by an Index path with the same
+ * `findDefinition` / `register` pair a file is, with the order independence
+ * that gives.
  */
 import { assertEquals, assertThrows } from '@std/assert'
 import type * as log from '@std/log'
@@ -14,7 +15,7 @@ import { GenerateContext } from '@/context/GenerateContext.ts'
 import { CodeFileBase, matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import { DefinitionBase } from '@/dsl/Definition.ts'
-import { isDefinitionContainer } from '@/dsl/DefinitionContainer.ts'
+import { isIndex } from '@/dsl/Index.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
@@ -23,9 +24,9 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import {
   fromGeneratorKey,
-  isContainerGeneratorKey,
+  isIndexGeneratorKey,
   isWebhookGeneratorKey,
-  toContainerGeneratorKey,
+  toIndexGeneratorKey,
   toGeneratorId
 } from '@/dsl/GeneratorKeys.ts'
 
@@ -77,11 +78,11 @@ class TestDefinition extends DefinitionBase {
 }
 
 /**
- * A value that holds members — what makes its definition a place. A stub:
- * the duplication rule belongs to the real container base, and is covered
- * where that is exercised.
+ * A value that is an Index — what makes its definition a place. A stub: the
+ * Index rules belong to the real Index base, and are covered where that is
+ * exercised.
  */
-class TestContainerValue {
+class TestIndexValue {
   members: DefinitionBase[] = []
 
   addDefinition(definition: DefinitionBase): void {
@@ -105,28 +106,28 @@ class TestPlainValue {
 type SeedArgs = {
   context: GenerateContextType
   path: string
-  containerName?: string
+  indexName?: string
 }
 
-const seed = ({ context, path, containerName = 'UsersService' }: SeedArgs) => {
+const seed = ({ context, path, indexName = 'UsersService' }: SeedArgs) => {
   const file = new TestFile({ path })
 
   context.addFile(file)
 
-  const container = new TestContainerValue()
+  const index = new TestIndexValue()
 
   context.register({
     definitions: [
       new TestDefinition({
         context,
-        identifier: new IdentifierBase({ name: containerName }),
-        value: container
+        identifier: new IdentifierBase({ name: indexName }),
+        value: index
       })
     ],
     destinationPath: path
   })
 
-  return { file, container }
+  return { file, index }
 }
 
 const toMember = (context: GenerateContextType, name: string) =>
@@ -136,22 +137,22 @@ const toMember = (context: GenerateContextType, name: string) =>
     value: new TestPlainValue()
   })
 
-Deno.test('a member registered with `into` lands in the container, not the file', () => {
+Deno.test('a member registered with `into` lands in the Index, not the file', () => {
   const context = createContext()
-  const { file, container } = seed({ context, path: '@/api/UsersApi.kt' })
+  const { file, index } = seed({ context, path: '@/api/UsersApi.kt' })
 
   context.register({
     definitions: [toMember(context, 'getUsersId')],
     destinationPath: '@/api/UsersApi.kt',
-    into: 'UsersService'
+    into: ['UsersService']
   })
 
-  assertEquals(container.members.map(member => member.identifier.name), ['getUsersId'])
-  // The file still holds only the container itself.
+  assertEquals(index.members.map(member => member.identifier.name), ['getUsersId'])
+  // The file still holds only the Index itself.
   assertEquals(file.definitions.map(definition => definition.identifier.name), ['UsersService'])
 })
 
-Deno.test('findDefinition looks inside the named container, and only there', () => {
+Deno.test('findDefinition looks inside the named Index, and only there', () => {
   const context = createContext()
   const path = '@/api/UsersApi.kt'
   seed({ context, path })
@@ -159,10 +160,10 @@ Deno.test('findDefinition looks inside the named container, and only there', () 
   context.register({
     definitions: [toMember(context, 'getUsersId')],
     destinationPath: path,
-    into: 'UsersService'
+    into: ['UsersService']
   })
 
-  assertEquals(context.findDefinition({ name: 'getUsersId', exportPath: path, into: 'UsersService' })
+  assertEquals(context.findDefinition({ name: 'getUsersId', exportPath: path, into: ['UsersService'] })
     ?.identifier.name, 'getUsersId')
   // Not visible at file level — a member and a top-level declaration may
   // share a name without colliding, so the place is part of the lookup.
@@ -172,10 +173,10 @@ Deno.test('findDefinition looks inside the named container, and only there', () 
 Deno.test('members arrive in any order — the second producer finds the first one', () => {
   const context = createContext()
   const path = '@/api/UsersApi.kt'
-  const { container } = seed({ context, path })
+  const { index } = seed({ context, path })
 
   const insert = (name: string) => {
-    const existing = context.findDefinition({ name, exportPath: path, into: 'UsersService' })
+    const existing = context.findDefinition({ name, exportPath: path, into: ['UsersService'] })
 
     if (existing) {
       return existing
@@ -183,7 +184,7 @@ Deno.test('members arrive in any order — the second producer finds the first o
 
     const member = toMember(context, name)
 
-    context.register({ definitions: [member], destinationPath: path, into: 'UsersService' })
+    context.register({ definitions: [member], destinationPath: path, into: ['UsersService'] })
 
     return member
   }
@@ -192,11 +193,11 @@ Deno.test('members arrive in any order — the second producer finds the first o
   insert('postUsers')
   const reused = insert('getUsersId')
 
-  assertEquals(container.members.map(member => member.identifier.name), ['getUsersId', 'postUsers'])
+  assertEquals(index.members.map(member => member.identifier.name), ['getUsersId', 'postUsers'])
   assertEquals(reused.identifier.name, 'getUsersId')
 })
 
-Deno.test('a missing container fails the register rather than falling back to the file', () => {
+Deno.test('a missing index fails the register rather than falling back to the file', () => {
   const context = createContext()
   const path = '@/api/UsersApi.kt'
   seed({ context, path })
@@ -206,7 +207,7 @@ Deno.test('a missing container fails the register rather than falling back to th
       context.register({
         definitions: [toMember(context, 'getUsersId')],
         destinationPath: path,
-        into: 'NoSuchService'
+        into: ['NoSuchService']
       }),
     Error,
     "Cannot register into 'NoSuchService'"
@@ -235,66 +236,67 @@ Deno.test('a declaration that does not hold members is not an insertion target',
       context.register({
         definitions: [toMember(context, 'status')],
         destinationPath: path,
-        into: 'ApiError'
+        into: ['ApiError']
       }),
     Error,
-    'does not hold members'
+    'is not an Index'
   )
 })
 
-Deno.test('findDefinition returns undefined for a member of a container that does not exist', () => {
+Deno.test('findDefinition returns undefined for a member of an Index that does not exist', () => {
   const context = createContext()
   const path = '@/api/UsersApi.kt'
   seed({ context, path })
 
   assertEquals(
-    context.findDefinition({ name: 'getUsersId', exportPath: path, into: 'NoSuchService' }),
+    context.findDefinition({ name: 'getUsersId', exportPath: path, into: ['NoSuchService'] }),
     undefined
   )
 })
 
-Deno.test('isDefinitionContainer is structural, so a value from any module instance passes', () => {
-  assertEquals(isDefinitionContainer(new TestContainerValue()), true)
-  assertEquals(isDefinitionContainer(new TestPlainValue()), false)
-  assertEquals(isDefinitionContainer(undefined), false)
-  assertEquals(isDefinitionContainer({ addDefinition: () => {}, findDefinitions: () => undefined }), true)
+Deno.test('isIndex is structural, so a value from any module instance passes', () => {
+  assertEquals(isIndex(new TestIndexValue()), true)
+  assertEquals(isIndex(new TestPlainValue()), false)
+  assertEquals(isIndex(undefined), false)
+  assertEquals(isIndex({ addDefinition: () => {}, findDefinitions: () => undefined }), true)
 })
 
-Deno.test('a container key round-trips and stays disjoint from the webhook key', () => {
-  const key = toContainerGeneratorKey({
+Deno.test('an Index key round-trips and stays disjoint from the webhook key', () => {
+  const key = toIndexGeneratorKey({
     generatorId: '@skmtc/gen-kotlin-spring',
-    group: 'Users',
-    name: 'UsersService'
+    exportPath: '@/api/UsersApi.kt',
+    path: ['UsersService']
   })
 
-  assertEquals(key, '@skmtc/gen-kotlin-spring|container|Users|UsersService|main')
-  assertEquals(isContainerGeneratorKey(key), true)
+  assertEquals(key, '@skmtc/gen-kotlin-spring|index|@/api/UsersApi.kt|UsersService|main')
+  assertEquals(isIndexGeneratorKey(key), true)
   assertEquals(isWebhookGeneratorKey(key), false)
   assertEquals(toGeneratorId(key), '@skmtc/gen-kotlin-spring')
   assertEquals(fromGeneratorKey(key), {
-    type: 'container',
+    type: 'index',
     generatorId: '@skmtc/gen-kotlin-spring',
-    group: 'Users',
-    name: 'UsersService',
+    exportPath: '@/api/UsersApi.kt',
+    path: ['UsersService'],
     variant: 'main'
   })
 })
 
-Deno.test('every member of a group computes the same key for its container', () => {
-  const forMember = (tag: string) =>
-    toContainerGeneratorKey({
-      generatorId: '@skmtc/gen-kotlin-spring',
-      group: tag,
-      name: `${tag}Service`
-    })
+Deno.test('an Index key names its path, so a nested Index has its own key', () => {
+  const toKey = (path: string[]) =>
+    toIndexGeneratorKey({ generatorId: '@skmtc/gen-kotlin-spring', exportPath: '@/api/UsersApi.kt', path })
 
-  // Same group, different subjects — one key.
-  assertEquals(forMember('Users'), forMember('Users'))
-  // Different groups are different containers, even in one file.
-  assertEquals(forMember('Users') === forMember('Orders'), false)
+  assertEquals(toKey(['UsersService']), toKey(['UsersService']))
+  assertEquals(toKey(['UsersService']) === toKey(['UsersService', 'Companion']), false)
+  assertEquals(fromGeneratorKey(toKey(['UsersService', 'Companion'])), {
+    type: 'index',
+    generatorId: '@skmtc/gen-kotlin-spring',
+    exportPath: '@/api/UsersApi.kt',
+    path: ['UsersService', 'Companion'],
+    variant: 'main'
+  })
 })
 
-Deno.test('the tag-file shape: members create the container on demand, no accumulating method', () => {
+Deno.test('the tag-file shape: members create the Index on demand, no accumulating method', () => {
   const context = createContext()
   const path = '@/api/UsersApi.kt'
 
@@ -302,15 +304,15 @@ Deno.test('the tag-file shape: members create the container on demand, no accumu
 
   // What a generator's transform would do for one subject. Nothing here
   // knows whether it is the first subject of the group, and nothing calls a
-  // method the container had to invent.
-  const contribute = (containerName: string, memberName: string) => {
-    const container =
-      context.findDefinition({ name: containerName, exportPath: path }) ??
+  // method the Index had to invent.
+  const contribute = (indexName: string, memberName: string) => {
+    const index =
+      context.findDefinition({ name: indexName, exportPath: path }) ??
       (() => {
         const definition = new TestDefinition({
           context,
-          identifier: new IdentifierBase({ name: containerName }),
-          value: new TestContainerValue()
+          identifier: new IdentifierBase({ name: indexName }),
+          value: new TestIndexValue()
         })
 
         context.register({ definitions: [definition], destinationPath: path })
@@ -318,18 +320,18 @@ Deno.test('the tag-file shape: members create the container on demand, no accumu
         return definition
       })()
 
-    if (!context.findDefinition({ name: memberName, exportPath: path, into: containerName })) {
+    if (!context.findDefinition({ name: memberName, exportPath: path, into: [indexName] })) {
       context.register({
         definitions: [toMember(context, memberName)],
         destinationPath: path,
-        into: containerName
+        into: [indexName]
       })
     }
 
-    return container
+    return index
   }
 
-  // Two containers in one file, subjects arriving interleaved.
+  // Two Indexes in one file, subjects arriving interleaved.
   contribute('UsersService', 'getUsersId')
   contribute('UsersController', 'getUsersId')
   contribute('UsersService', 'postUsers')
@@ -348,7 +350,7 @@ Deno.test('the tag-file shape: members create the container on demand, no accumu
   )
 })
 
-Deno.test('`into` alongside imports alone does not resolve a container', () => {
+Deno.test('`into` alongside imports alone does not resolve an Index', () => {
   const context = createContext()
   const path = '@/api/UsersApi.kt'
 
@@ -356,29 +358,28 @@ Deno.test('`into` alongside imports alone does not resolve a container', () => {
 
   // Nothing is being placed, so nothing needs a place — naming one that does
   // not exist must not throw.
-  context.register({ destinationPath: path, into: 'NoSuchService' })
-  context.register({ definitions: [], destinationPath: path, into: 'NoSuchService' })
+  context.register({ destinationPath: path, into: ['NoSuchService'] })
+  context.register({ definitions: [], destinationPath: path, into: ['NoSuchService'] })
   // `definitions` is `(DefinitionBase | undefined)[]`, so a caller passing a
   // lookup that missed sends a non-empty array that places nothing. Length is
   // not the test; the same presence check the placing loop makes is.
-  context.register({ definitions: [undefined], destinationPath: path, into: 'NoSuchService' })
+  context.register({ definitions: [undefined], destinationPath: path, into: ['NoSuchService'] })
 })
 
-Deno.test('a group containing the key delimiter stays parseable', () => {
-  const key = toContainerGeneratorKey({
+Deno.test('an export path containing the key delimiter stays parseable', () => {
+  const key = toIndexGeneratorKey({
     generatorId: '@skmtc/gen-kotlin-spring',
-    // An OpenAPI tag is free text.
-    group: 'Users | Admin',
-    name: 'UsersService'
+    exportPath: '@/api/Users|Admin.kt',
+    path: ['UsersService']
   })
 
-  assertEquals(isContainerGeneratorKey(key), true)
+  assertEquals(isIndexGeneratorKey(key), true)
   assertEquals(toGeneratorId(key), '@skmtc/gen-kotlin-spring')
   assertEquals(fromGeneratorKey(key), {
-    type: 'container',
+    type: 'index',
     generatorId: '@skmtc/gen-kotlin-spring',
-    group: 'Users | Admin',
-    name: 'UsersService',
+    exportPath: '@/api/Users|Admin.kt',
+    path: ['UsersService'],
     variant: 'main'
   })
 })

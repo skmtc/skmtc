@@ -4,7 +4,7 @@ import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
-import type { DefinitionContainer } from '@/dsl/DefinitionContainer.ts'
+import type { Index } from '@/dsl/Index.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { ProjectionOptionsArg } from '@/types/ProjectionOptions.ts'
 
@@ -91,22 +91,11 @@ export type ToGeneratorKeyArgs<EnrichmentType = undefined> = {
 }
 
 /**
- * Arguments for a container projection's `toGroupName` static — the same
- * `(operation, enrichments, variant)` its identity siblings receive.
- */
-export type ToOasOperationGroupNameArgs<EnrichmentType = undefined> = {
-  operation: OasOperation
-  enrichments: EnrichmentType
-  /** Variant the group belongs to (see {@link Variant}) */
-  variant: string
-}
-
-/**
- * Arguments for a member projection's `toContainer` static — the same
+ * Arguments for a projection's `toIndex` static — the same
  * `(operation, enrichments, variant)` its identity siblings receive, and run
  * on the same cache-check path, so it must be pure and cheap.
  */
-export type ToOasOperationContainerArgs<
+export type ToOasOperationIndexArgs<
   EnrichmentType = undefined,
   ProjectionOptions = undefined
 > = {
@@ -127,24 +116,20 @@ export type ToOasOperationExportPathArgs<
 } & ProjectionOptionsArg<ProjectionOptions>
 
 /**
- * Static structural type of a container projection class — a projection
- * whose VALUE holds definitions.
+ * Static structural type of an Index projection class — a projection whose
+ * VALUE is an {@link Index}.
  *
  * Nothing is declared: the constraint is the value's own type, so a
- * projection whose value has no member store is not assignable here. That is
- * the same contract a file satisfies
- * ({@link import('@/dsl/DefinitionContainer.ts').DefinitionContainer}), which
- * is what makes both of them places. A container takes no caller options:
- * its identity is its group's, shared by every member.
+ * projection whose value holds no definitions is not assignable here. An
+ * Index takes no caller options: its identity is its file and path, shared
+ * by every subject that inserts into it.
  */
 // deno-lint-ignore no-explicit-any
-export type OasOperationContainerProjection<EnrichmentType = any> = OasOperationProjection<
-  GeneratedValue & DefinitionContainer,
+export type OasOperationIndexProjection<EnrichmentType = any> = OasOperationProjection<
+  GeneratedValue & Index,
   EnrichmentType
 > & {
-  /** The group its members share — what its key is made of. */
-  toGroupName: (args: ToOasOperationGroupNameArgs<EnrichmentType>) => string
-  /** Required here: a container is keyed on its group, never its subject. */
+  /** Required here: an Index is keyed on its file and path, never its subject. */
   toGeneratorKey: (args: ToGeneratorKeyArgs<EnrichmentType>) => GeneratorKey
 }
 
@@ -193,25 +178,26 @@ export type OasOperationProjection<
   toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /**
    * How this projection's key is computed. A subject's projection keys on
-   * its subject; a container keys on the group its members share. The Driver
+   * its subject; an Index keys on its file and path. The Driver
    * reads it rather than branching on which kind it holds.
    *
    * Optional, like {@link isSupported}: a hand-rolled projection may omit it
    * and is keyed on its subject, which is what every projection did before
-   * containers existed.
+   * Indexes existed.
    */
   toGeneratorKey?: (args: ToGeneratorKeyArgs<EnrichmentType>) => GeneratorKey
   /**
-   * The declaration this projection's definition is inserted into, rather
-   * than the file. Absent for a top-level definition — the common case.
+   * The Index projection this projection's definition is inserted into,
+   * rather than the file's Index. Absent for a definition at the file level
+   * — the common case. The engine finds or creates the Index.
    *
-   * A member's file is its container's, so `toExportPath` is not consulted
-   * when this is present. A container takes no caller options: the member's
-   * options may select the container class, never parameterise it.
+   * The definition's file is its Index's, so `toExportPath` is not consulted
+   * when this is present. An Index takes no caller options: the options may
+   * select the Index class, never parameterise it.
    */
-  toContainer?: (
-    args: ToOasOperationContainerArgs<EnrichmentType, ProjectionOptions>
-  ) => OasOperationContainerProjection
+  toIndex?: (
+    args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>
+  ) => OasOperationIndexProjection
   toEnrichments: ({ operation, context }: ToOasOperationEnrichmentsArgs) => EnrichmentType
   /**
    * Family-level capability predicate, surfaced as a static by
