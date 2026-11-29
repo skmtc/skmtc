@@ -257,7 +257,8 @@ export class ParseContext {
 
     this.protocol = {
       type: 'oas',
-      documentObject: input.value,
+      // A caller without types can leave out the input: `parse()` reports it.
+      documentObject: input?.value,
       oasDocument: new OasDocument()
     }
   }

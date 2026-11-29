@@ -388,10 +388,6 @@ export class CoreContext {
     this.#phase = this.#setupParsePhase({ type: 'oas', value: documentObject })
 
     const parsed = this.#phase.context.parse(stackTrail)
-    if (parsed.type !== 'oas') {
-      // Unreachable: input was tagged 'oas' so the parsed branch must match.
-      throw new Error('CoreContext.parse: expected OAS parsed document')
-    }
 
     return {
       oasDocument: parsed.value

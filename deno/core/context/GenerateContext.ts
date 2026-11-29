@@ -561,7 +561,7 @@ export class GenerateContext implements GenerateContextType {
     // models, the operations, the webhooks. Both write the same files,
     // whatever the order of the kinds in the config; a file that more than
     // one generator inserts into can have its definitions in another order.
-    if (release !== undefined && this.document.type === 'oas') {
+    if (release !== undefined) {
       this.#runBySubject(this.document.value, generators, stackTrail, release)
     } else {
       this.#runByGenerator(generators, stackTrail)
@@ -937,8 +937,7 @@ export class GenerateContext implements GenerateContextType {
    * and report the subjects each generator supports — capability only, no
    * transform and no render. Operation generators report the operations their
    * `isSupported` accepts; model generators report the models theirs accepts
-   * (a generator that declares no `isSupported` defaults to every subject). A
-   * generator targeting the other protocol reports nothing.
+   * (a generator that declares no `isSupported` defaults to every subject).
    */
   toSupportedSubjects(): SupportedSubjects {
     const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
@@ -947,34 +946,28 @@ export class GenerateContext implements GenerateContextType {
     generators.forEach(generatorConfig => {
       switch (generatorConfig.type) {
         case 'oasOperation': {
-          const operations =
-            this.document.type === 'oas'
-              ? this.document.value.operations
-                  .filter(operation =>
-                    generatorConfig.isSupported({
-                      operation,
-                      context: this,
-                      variant: DEFAULT_VARIANT
-                    })
-                  )
-                  .map(operation => ({ path: operation.path, method: operation.method }))
-              : []
+          const operations = this.document.value.operations
+            .filter(operation =>
+              generatorConfig.isSupported({
+                operation,
+                context: this,
+                variant: DEFAULT_VARIANT
+              })
+            )
+            .map(operation => ({ path: operation.path, method: operation.method }))
           out[generatorConfig.id] = { type: 'oasOperation', operations }
           break
         }
         case 'webhook': {
-          const webhooks =
-            this.document.type === 'oas'
-              ? this.document.value.webhooks
-                  .filter(webhook =>
-                    generatorConfig.isSupported({
-                      webhook,
-                      context: this,
-                      variant: DEFAULT_VARIANT
-                    })
-                  )
-                  .map(webhook => ({ name: webhook.name, method: webhook.method }))
-              : []
+          const webhooks = this.document.value.webhooks
+            .filter(webhook =>
+              generatorConfig.isSupported({
+                webhook,
+                context: this,
+                variant: DEFAULT_VARIANT
+              })
+            )
+            .map(webhook => ({ name: webhook.name, method: webhook.method }))
           out[generatorConfig.id] = { type: 'webhook', webhooks }
           break
         }
@@ -1026,7 +1019,7 @@ export class GenerateContext implements GenerateContextType {
       switch (generatorConfig.type) {
         case 'oasOperation': {
           const toDefaults = generatorConfig.toEnrichmentDefaults
-          if (!toDefaults || this.document.type !== 'oas') break
+          if (!toDefaults) break
 
           const operations: OperationEnrichmentDefaults = {}
           this.document.value.operations.forEach(operation => {
@@ -1052,7 +1045,7 @@ export class GenerateContext implements GenerateContextType {
         }
         case 'webhook': {
           const toDefaults = generatorConfig.toEnrichmentDefaults
-          if (!toDefaults || this.document.type !== 'oas') break
+          if (!toDefaults) break
 
           const webhooks: WebhookEnrichmentDefaults = {}
           this.document.value.webhooks.forEach(webhook => {

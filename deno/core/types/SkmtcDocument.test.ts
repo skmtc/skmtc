@@ -1,7 +1,7 @@
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasDocument } from '@/oas/document/Document.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
-import { toOasParsedDocument, type SkmtcProtocol } from './SkmtcDocument.ts'
+import { toOasParsedDocument, type SkmtcProtocol } from '@/types/SkmtcDocument.ts'
 
 Deno.test('SkmtcParsedDocument - toOasParsedDocument wraps an OasDocument', () => {
   const oas = new OasDocument({

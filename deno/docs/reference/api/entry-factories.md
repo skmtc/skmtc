@@ -4,7 +4,7 @@
 > `toOasOperationEntry` and `toModelEntry`.
 > Each takes a config object and returns a `*Entry` value whose
 > `type` discriminator routes it through the dispatcher's matching
-> per-protocol loop.
+> per-kind loop.
 
 A generator's `src/mod.ts` calls one of these factories and exports
 the result as the package default. The pipeline iterates over the
@@ -249,7 +249,7 @@ config you handed in, plus:
 
 - `type: 'oasOperation' | 'model'` — the
   discriminator the dispatcher reads to route to the right
-  per-protocol loop.
+  per-kind loop.
 - `isSupported` — always present on a built entry (defaulted to
   `() => true` when omitted).
 - `supportsVariant` — always present (defaulted to `() => false`).
@@ -418,7 +418,7 @@ See [projection-bases](projection-bases.md).
 ### Can the same generator produce both model and operation output?
 
 No, not from a single Entry. Each Entry has one `type` discriminator
-and only sees one per-protocol loop. If you need both, export two
+and only sees one per-kind loop. If you need both, export two
 Entries — one for each — and list both in the project's
 `worker.ts` generator map.
 

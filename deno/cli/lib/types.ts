@@ -14,8 +14,7 @@ export type FileType = 'json' | 'yaml'
  * Aliased from core's {@link SkmtcProtocol} (which is
  * `SkmtcDocument['type']`) so the CLI carries the same vocabulary at
  * its own boundaries (worker payload, sandbox API). Re-aliased here
- * rather than re-defined so adding a third protocol in core
- * automatically propagates.
+ * rather than re-defined so a change in core propagates.
  */
 export type Protocol = SkmtcProtocol
 

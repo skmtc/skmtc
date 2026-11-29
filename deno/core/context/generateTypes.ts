@@ -115,8 +115,8 @@ export type RenderResult = {
 
 /**
  * Return shape of `CoreContext.toArtifacts` — the {@link RenderResult}
- * plus the parse-time {@link ParseIssue} list collected from whichever
- * protocol-specific parse context ran. Lives here rather than on
+ * plus the parse-time {@link ParseIssue} list collected from the parse
+ * context. Lives here rather than on
  * `RenderResult` because the render phase itself doesn't produce
  * parse issues; they're collected one phase earlier.
  */

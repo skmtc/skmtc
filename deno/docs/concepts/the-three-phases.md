@@ -80,7 +80,7 @@ a populated `ParseContext.issues` array.
 
 **Where it runs:** Inside the Worker. (The host _does_ run a pre-parse step for
 OAS — see [the worker runtime concept](the-worker-runtime.md) for why — but the
-protocol-specific parse always happens worker-side.)
+parse always happens worker-side.)
 
 ### Mechanism
 

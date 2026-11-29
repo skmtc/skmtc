@@ -59,7 +59,7 @@ Subdirectories:
   `assertPeerVariantExists`.
 - `operation/oas/` — OAS operation flavour (Projection base,
   factory, entry, Driver). Variants-aware path.
-- `webhook/` — OAS 3.1 webhook flavour. Same shape as operations.
+- `webhook/` — OAS 3.1 and 3.2 webhook flavor. Same shape as operations.
 
 Concept doc: `docs/concepts/projections-and-snippets.md`. Variants
 concept: `docs/concepts/variants.md`. Skill:
