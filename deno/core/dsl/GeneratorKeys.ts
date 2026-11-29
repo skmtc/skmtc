@@ -347,7 +347,7 @@ export const toIndexGeneratorKey = ({
   variant = DEFAULT_VARIANT
 }: ToIndexGeneratorKeyArgs): IndexGeneratorKey => {
   const nakedKey: NakedIndexGeneratorKey =
-    `${generatorId}|index|${escapeKeySegment(exportPath)}|${escapeKeySegment(path.join('.'))}|${variant}`
+    `${generatorId}|index|${escapeKeySegment(exportPath)}|${path.map(toPathStep).join('.')}|${variant}`
 
   return nakedKey as IndexGeneratorKey
 }
@@ -365,6 +365,16 @@ export const toIndexGeneratorKey = ({
  */
 const escapeKeySegment = (segment: string): string =>
   segment.replaceAll('%', '%25').replaceAll('|', '%7C')
+
+/**
+ * One step of an Index path in a key: escaped like a segment, and with `.`
+ * escaped too, since `.` joins the steps. Without it `['A.B']` and
+ * `['A', 'B']` would make one key.
+ */
+const toPathStep = (step: string): string => escapeKeySegment(step).replaceAll('.', '%2E')
+
+/** Reverses {@link toPathStep} for one step. */
+const fromPathStep = (step: string): string => unescapeKeySegment(step.replaceAll('%2E', '.'))
 
 /** Reverses {@link escapeKeySegment}: `%` last, so `%257C` returns `%7C`. */
 const unescapeKeySegment = (segment: string): string =>
@@ -886,7 +896,7 @@ export const fromGeneratorKey = (generatorKey: GeneratorKey): GeneratorKeyObject
       type: 'index',
       generatorId,
       exportPath: unescapeKeySegment(exportPath),
-      path: unescapeKeySegment(path).split('.'),
+      path: path.split('.').map(fromPathStep),
       variant
     }
   }

@@ -197,7 +197,7 @@ generated, so we got `undefined` back" path.
 ### Does `Inserted` participate in caching?
 
 No. `Inserted` is a transient wrapper constructed on each `insert*`
-call. The cache lives in `File.definitions: Map<name, Definition>`;
+call. The cache lives in each file's `index`;
 the `Inserted` instances are built fresh from cached `Definition`s
 on each lookup.
 

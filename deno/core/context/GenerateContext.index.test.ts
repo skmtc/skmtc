@@ -378,3 +378,17 @@ Deno.test('an export path containing the key delimiter stays parseable', () => {
     variant: 'main'
   })
 })
+
+Deno.test('a dot in a path step does not join two steps into one key', () => {
+  const toKey = (path: string[]) =>
+    toIndexGeneratorKey({ generatorId: '@test/gen', exportPath: '@/a.kt', path })
+
+  assertEquals(toKey(['A.B']) === toKey(['A', 'B']), false)
+  assertEquals(fromGeneratorKey(toKey(['A.B'])), {
+    type: 'index',
+    generatorId: '@test/gen',
+    exportPath: '@/a.kt',
+    path: ['A.B'],
+    variant: 'main'
+  })
+})

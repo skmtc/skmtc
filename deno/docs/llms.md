@@ -240,7 +240,7 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 
 ## Cross-generator coordination
 
-**Mechanism:** memoization cache on `context.#files`. Each `File` has a `definitions: Map<name, Definition>`. The cache key is `(identifier.name, exportPath)`. Identifier and exportPath are pure functions of `(operation, enrichments)` computed by static methods on the Projection class. Same inputs → same key → cached value reused.
+**Mechanism:** memoization cache on `context.#files`. Each `File` holds its definitions in its `index`. The cache key is `(identifier.name, exportPath)`. Identifier and exportPath are pure functions of `(operation, enrichments)` computed by static methods on the Projection class. Same inputs → same key → cached value reused.
 
 **Code path** (for `ShadcnForm.constructor` calling `this.insertOperation(TanstackQuery, operation)`):
 

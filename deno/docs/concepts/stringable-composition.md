@@ -88,7 +88,7 @@ the top-level `File.toString()` call is roughly:
 ```
 TsFile.toString()
 └─ joins file.imports → "import { ... } from '...'"
-└─ joins file.definitions, each calls TsDefinition.toString()
+└─ joins file.index.definitions, each calls TsDefinition.toString()
    TsDefinition.toString()         // lang-typescript/src/TsDefinition.ts
    ├─ toTsKeyword(this.identifier.type)  → "type"
    ├─ ${this.identifier.name}            → "User"

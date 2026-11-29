@@ -50,8 +50,8 @@ outputs.
 
 ## The mechanism: memoization by `(name, exportPath)`
 
-The cache lives in `GenerateContext.#files`. Each `File` has a
-`definitions: Map<string, Definition>`. The cache key is
+The cache lives in `GenerateContext.#files`. Each `File` holds its
+definitions in its `index` (a `FileIndex` in most languages). The cache key is
 `(identifier.name, exportPath)` — name is the key within the file's
 map, exportPath identifies which file's map.
 

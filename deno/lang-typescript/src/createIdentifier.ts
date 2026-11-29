@@ -167,7 +167,10 @@ export type CreatePropertyArgs = {
 }
 
 /**
- * Creates a class property identifier — a member of a class Index.
+ * Creates a class property identifier — a member of a class Index
+ * (`toTsOasOperationIndexBase`). Insert it through a projection with
+ * `toIndex`: at the file level it still renders as a member, which is not
+ * valid TypeScript there.
  *
  * @example
  * ```typescript
@@ -180,7 +183,10 @@ export const createProperty = (name: string, args: CreatePropertyArgs = {}): TsI
 }
 
 /**
- * Creates a class method identifier — a member of a class Index.
+ * Creates a class method identifier — a member of a class Index
+ * (`toTsOasOperationIndexBase`). Insert it through a projection with
+ * `toIndex`: at the file level it still renders as a member, which is not
+ * valid TypeScript there.
  *
  * @example
  * ```typescript

@@ -1,5 +1,10 @@
-import { toOasOperationIndexBase } from '@skmtc/core'
-import type { IdentifierBase, OasOperationIndexBaseConfig } from '@skmtc/core'
+import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
+import type {
+  DefinitionBase,
+  FindDefinitionsQuery,
+  IdentifierBase,
+  OasOperationIndexBaseConfig
+} from '@skmtc/core'
 import { KtSnippet } from './KtSnippet.ts'
 import { register, type KtRegisterArgs } from './register.ts'
 import { isKtIdentifier, type KtIdentifierType } from './KtIdentifier.ts'
@@ -22,7 +27,8 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
 /**
  * The Kotlin veneer over core's Index projection base: an Index for a
  * class or interface body, with Kotlin's rule for what the body holds and
- * the same `register` / `registerInto` the operation veneer gives.
+ * a `type` filter on its reads, and the same `register` / `registerInto` the
+ * operation veneer gives.
  *
  * The subclass renders the body from `definitions`, in arrival order;
  * where they sit in the declaration is the subclass's choice.
@@ -31,6 +37,12 @@ export const toKtOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>
 ) => {
   return class extends toOasOperationIndexBase(KtSnippet, { ...config, accepts: acceptsMember }) {
+    override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
+      return matchDefinitions(this.definitions, query, identifier =>
+        isKtIdentifier(identifier) ? identifier.type : undefined
+      )
+    }
+
     register(args: KtRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }

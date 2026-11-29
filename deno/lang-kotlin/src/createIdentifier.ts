@@ -192,7 +192,9 @@ export const createValue = (name: string, args: CreateValueArgs = {}): KtIdentif
 
 /**
  * A `fun` — a member of a class or interface Index. `override: true` makes
- * it the `override fun` that implements an interface's member.
+ * it the `override fun` that implements an interface's member. Give
+ * `exported: false` only to a function that overrides nothing: Kotlin does
+ * not accept `private override fun`.
  */
 export const createFunction = (name: string, args: CreateFunctionArgs = {}): KtIdentifier => {
   const { override = false, exported } = args

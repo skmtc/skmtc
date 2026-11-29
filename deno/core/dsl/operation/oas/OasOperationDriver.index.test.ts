@@ -451,3 +451,62 @@ Deno.test('a definition inserted into its own Index\'s file needs no import', ()
     'getusers'
   )
 })
+
+Deno.test('a projection that states a file and an Index is placed in the Index file, and says so', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const context = createContext([getUsers])
+
+  const BothBase = toOasOperationProjectionBase(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: () => 'both',
+    toIdentifierType: () => ({ type: 'variable' }),
+    toExportPath: () => '@/elsewhere.ts',
+    toIndex: () => ServiceIndex,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  })
+
+  class Both extends BothBase {
+    override toString(): string {
+      return 'null'
+    }
+  }
+
+  const inserted = context.insertOperation({ projection: Both, operation: getUsers })
+  const enrichments = Both.toEnrichments({ operation: getUsers, context, variant: 'main' })
+
+  // The file plan asks the static; it must name the file the definition is in.
+  assertEquals(Both.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
+  assertEquals(inserted.settings.exportPath, '@/api/UsersApi.generated.ts')
+})
+
+Deno.test('a subclass that overrides id owns its Index under that id', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const context = createContext([getUsers])
+
+  class MyIndex extends ServiceIndex {
+    static override id = '@me/gen-service'
+  }
+
+  const MyMethodBase = toOasOperationProjectionBase(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: () => 'mine',
+    toIdentifierType: () => ({ type: 'variable' }),
+    toIndex: () => MyIndex,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  })
+
+  class MyMethod extends MyMethodBase {
+    static override id = '@me/gen-service'
+
+    override toString(): string {
+      return 'null'
+    }
+  }
+
+  context.insertOperation({ projection: MyMethod, operation: getUsers })
+
+  assertEquals(
+    context.findDefinition({ name: 'UsersService', exportPath: '@/api/UsersApi.generated.ts' })?.generatorKey,
+    '@me/gen-service|index|@/api/UsersApi.generated.ts|UsersService|main'
+  )
+})

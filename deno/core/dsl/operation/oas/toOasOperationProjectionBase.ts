@@ -106,7 +106,7 @@ type ToIndex<EnrichmentType, ProjectionOptions> = (
 /**
  * Where a projection's definition goes: a file of its own (`toExportPath`),
  * or an Index (`toIndex`), whose file is then its file. A projection in an
- * Index states no file, so the two cannot disagree.
+ * Index need not state a file; when it does, the Index's file still wins.
  */
 export type OasOperationPlacement<EnrichmentType = undefined, ProjectionOptions = undefined> =
   | {
@@ -130,19 +130,26 @@ export type OasOperationPlacement<EnrichmentType = undefined, ProjectionOptions 
 export const toPlacedExportPath = <EnrichmentType, ProjectionOptions>(
   placement: OasOperationPlacement<EnrichmentType, ProjectionOptions>
 ): ToExportPath<EnrichmentType, ProjectionOptions> => {
-  if (placement.toExportPath) {
-    return placement.toExportPath.bind(placement)
+  const { toIndex, toExportPath } = placement
+
+  // The Index decides the file: a projection that also states a path of its
+  // own is still placed in its Index's file, and the plan must say the same.
+  if (toIndex !== undefined) {
+    // An Index takes no caller options, so they are not passed on.
+    return args =>
+      toIndex(args).toExportPath({
+        operation: args.operation,
+        enrichments: args.enrichments,
+        variant: args.variant
+      })
   }
 
-  const { toIndex } = placement
+  // The placement type gives one of the two; a hand-built config may not.
+  if (toExportPath === undefined) {
+    throw new Error('A projection states toExportPath, toIndex, or both.')
+  }
 
-  // An Index takes no caller options, so they are not passed on.
-  return args =>
-    toIndex(args).toExportPath({
-      operation: args.operation,
-      enrichments: args.enrichments,
-      variant: args.variant
-    })
+  return toExportPath.bind(placement)
 }
 
 type ToEnrichmentsArgs = {

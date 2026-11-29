@@ -153,7 +153,7 @@ export class OasOperationDriver<
       !(this.#into !== undefined && importInto !== undefined),
       () =>
         `'${identifier.name}' is declared inside '${toIndexPathText(this.#into ?? [])}', so it cannot be ` +
-        `imported into '${destinationPath}'. Insert the definition at the file level instead.`
+        `imported into '${destinationPath}'. Insert '${this.#into?.[0]?.name}', the definition of its Index at the file level, instead.`
     )
 
     const definition = this.getDefinition({ identifier, exportPath })

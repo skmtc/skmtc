@@ -158,8 +158,8 @@ re-exports of the same name in the same group dedup on merge.
 ### Definitions — `Map.has` gates writes (first-write-wins)
 
 ```ts
-// lang-typescript/src/TsFile.ts
-override addDefinition(definition: TsDefinition): void {
+// core/dsl/FileIndex.ts — the Index a TsFile holds as `index`
+addDefinition(definition: Definition): void {
   const key = definition.identifier.declarationKey()
 
   if (!this.definitions.has(key)) {
@@ -256,7 +256,7 @@ generator, same input, same output — passes; accidental collision
 | `OasOperationGeneratorKey` | `<generatorId>\|<path>\|<method>\|<variant>` | `toOasOperationGeneratorKey` |
 | `ModelGeneratorKey` | `<generatorId>\|<modelKey>\|<variant>` (a component's `refName`, or a deep target's pointer) | `toModelGeneratorKey` |
 | `WebhookGeneratorKey` | `<generatorId>\|webhook\|<name>\|<method>\|<variant>` | `toWebhookGeneratorKey` |
-| `ContainerGeneratorKey` | `<generatorId>\|container\|<group>\|<name>\|<variant>` | `toContainerGeneratorKey` |
+| `IndexGeneratorKey` | `<generatorId>\|index\|<exportPath>\|<path>\|<variant>` | `toIndexGeneratorKey` |
 | `GeneratorOnlyKey` | `<generatorId>` | `toGeneratorOnlyKey` |
 
 The trailing `<variant>` segment carries the variant axis: `'main'`

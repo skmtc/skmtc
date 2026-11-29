@@ -66,7 +66,8 @@ export class TsDefinition<
       : ''
 
     // A class member has no keyword and no export: a property is
-    // `name: Type = value;`, a method `name` followed by its value.
+    // `name: Type = value;`, a method `name` followed by its value. It
+    // renders the same wherever it is put; it belongs in a class Index.
     if (isMemberType(type)) {
       const member = type === 'method'
         ? `${name}${this.value}`
