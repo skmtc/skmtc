@@ -253,8 +253,8 @@ export class ParseContext {
   #refCount = 0
   /**
    * By each registered OAS ref: the order of its place. A loop of `$ref`s is
-   * found by its refs (`#toFailingPlaces`). Weak, so a ref that only a place
-   * of a group wrote, and that the document let go of, goes.
+   * found by its refs (`#toFailingPlaces`). Weak, so a ref that no group
+   * keeps goes once the document lets go of it.
    */
   #refOrders: WeakMap<CheckedRef, number> = new WeakMap()
   /** The key (`toRefKey`) of each ref target `#parseRefTargets` parsed. */

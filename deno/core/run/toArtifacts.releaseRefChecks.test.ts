@@ -64,7 +64,7 @@ const runHoldingParseContext = async (onArtifact: RunArgs['onArtifact']) => {
       contexts.push(this)
     }
 
-    // The ref is in `#oasRefs`; its consumer trail is in `#oasRefs` and `#refConsumers`.
+    // The ref is in `#refGroups`; its consumer trail is in `#refGroups` and `#refConsumers`.
     if (ref.$ref === '#/components/schemas/Tag') {
       watched.push(new WeakRef(ref), new WeakRef(consumer))
     }

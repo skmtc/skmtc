@@ -250,7 +250,7 @@ for (const openapi of openapis) {
   })
 }
 
-// What core 0.60.0 gives, before pass 1 kept one ref for each `$ref`.
+// The issues, in order, and what each document keeps.
 const EXPECTED = {
   danglingError: {
     // The ref target's copy of `/one`'s schema logs the same issue, so it is dropped.
