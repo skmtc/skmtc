@@ -147,7 +147,7 @@ for (const spelling of [
 
     context.register({ definitions: [toDefinition(context, 'A')], destinationPath: spelling })
 
-    assertEquals([...file.definitions.keys()], ['A'])
+    assertEquals([...file.index.definitions.keys()], ['A'])
     assertEquals(context.findDefinition({ name: 'A', exportPath: spelling })?.identifier.name, 'A')
     assertEquals([...context.inspectedFiles.keys()], ['@/types/a.ts'])
   })

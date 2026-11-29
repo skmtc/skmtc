@@ -85,7 +85,7 @@ Deno.test('exported is ignored at the class level (no file-private class in PHP)
 
 Deno.test('PhpFile renders the <?php + namespace header', () => {
   const file = new PhpFile({ path: 'Models/User.php', namespace: 'App\\Models' })
-  file.definitions.set(
+  file.index.definitions.set(
     'User',
     new PhpDefinition({
       context,

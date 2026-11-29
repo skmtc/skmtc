@@ -1,4 +1,4 @@
-import { CodeFileBase, matchDefinitions } from '@skmtc/core'
+import { CodeFileBase, FileIndex } from '@skmtc/core'
 import { toRenderedModule } from './toImportModule.ts'
 import type { ClientSettings, ModulePackage, DefinitionBase } from '@skmtc/core'
 import { TsImport } from './TsImport.ts'
@@ -30,7 +30,7 @@ export class TsFile extends CodeFileBase {
   packages: ModulePackage[] | undefined
 
   /**
-   * Definitions keyed by each identifier's declaration slot
+   * The file's Index: definitions keyed by each identifier's declaration slot
    * ({@link TsIdentifier.declarationKey} — `(type, name)`). A later definition
    * for a slot already taken collapses into the first; distinct slots that
    * share a name (a `class Foo` and a `declare namespace Foo`) both live here
@@ -43,7 +43,10 @@ export class TsFile extends CodeFileBase {
    * lands after the models its constructor added, and a `const` never reads
    * one before it is defined.
    */
-  definitions: Map<string, TsDefinition> = new Map()
+  index = new FileIndex<TsDefinition>({
+    typeOf: identifier =>
+      identifier instanceof TsIdentifier ? identifier.type : undefined
+  })
 
   /** Imports keyed by {@link TsImport.mergeKey} (the module path). */
   imports: Map<string, TsImport> = new Map()
@@ -54,26 +57,6 @@ export class TsFile extends CodeFileBase {
   constructor({ path, settings }: TsFileArgs) {
     super({ path })
     this.packages = settings?.packages
-  }
-
-  /**
-   * TypeScript's duplication rule, keyed by the identifier's declaration slot
-   * ({@link TsIdentifier.declarationKey} — `(type, name)`), not its rendered
-   * value. The first definition for a slot wins; a later definition for the
-   * same slot is the same declaration and collapses to a no-op — e.g. a
-   * `columnHelper` const independently registered per table column (distinct
-   * objects, same `const`), or a type alias re-registered with a different
-   * value (the identifier, not the value, is the key). Definitions that share
-   * a name but differ in type occupy *different* slots and both render — that
-   * is TypeScript declaration merging (a `class Foo` and its `declare
-   * namespace Foo`).
-   */
-  override addDefinition(definition: TsDefinition): void {
-    const key = definition.identifier.declarationKey()
-
-    if (!this.definitions.has(key)) {
-      this.definitions.set(key, definition)
-    }
   }
 
   /**
@@ -94,22 +77,6 @@ export class TsFile extends CodeFileBase {
   }
 
   /**
-   * Query definitions by `name` and/or declaration `type`. No query → every
-   * definition. The cross-generator cache's read seam
-   * (`findDefinitions({ name })?.[0]` → the first-registered definition for a
-   * name) plus the generator/test inspection surface
-   * (`findDefinitions({ type: 'class' })`).
-   */
-  override findDefinitions(query?: {
-    name?: string
-    type?: TsEntityType
-  }): DefinitionBase[] | undefined {
-    return matchDefinitions([...this.definitions.values()], query, identifier =>
-      identifier instanceof TsIdentifier ? identifier.type : undefined
-    )
-  }
-
-  /**
    * Definitions in render order: primaries first (the order each was added:
    * a model's when its constructor returned), then
    * same-name companions. A companion is a definition whose name an earlier
@@ -123,7 +90,7 @@ export class TsFile extends CodeFileBase {
     const seenNames = new Set<string>()
     const primaries: TsDefinition[] = []
     const companions: TsDefinition[] = []
-    for (const definition of this.definitions.values()) {
+    for (const definition of this.index.definitions.values()) {
       if (seenNames.has(definition.identifier.name)) {
         companions.push(definition)
       } else {

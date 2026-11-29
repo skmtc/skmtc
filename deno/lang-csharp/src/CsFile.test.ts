@@ -18,7 +18,7 @@ Deno.test('namespace directive is derived from the file path', () => {
 
 Deno.test('a root-level file renders the header pair and no namespace line', () => {
   const file = new CsFile({ path: '@/Scratch.generated.cs', settings: undefined })
-  file.definitions.set(
+  file.index.definitions.set(
     'Marker',
     new CsDefinition({
       context,
@@ -42,7 +42,7 @@ Deno.test('usings render sorted and deduplicated across modules resolving to one
     CsImport.fromConcise('@/Acme/Shared/Money.generated.cs', ['Money']),
     CsImport.fromConcise('@/Acme/Shared/Currency.generated.cs', ['Currency'])
   ])
-  file.definitions.set(
+  file.index.definitions.set(
     'Order',
     new CsDefinition({
       context,
@@ -74,7 +74,7 @@ Deno.test('same-namespace usings are suppressed (C# needs no using for them)', (
     // Different namespace → renders
     CsImport.fromConcise('@/Acme/Shared/Money.generated.cs', ['Money'])
   ])
-  file.definitions.set(
+  file.index.definitions.set(
     'Order',
     new CsDefinition({
       context,
@@ -122,7 +122,7 @@ Deno.test('the Track 2 User-DTO worked example renders byte-for-byte (CS-A spec 
     ])
   ])
 
-  file.definitions.set(
+  file.index.definitions.set(
     'User',
     new CsDefinition({
       context,

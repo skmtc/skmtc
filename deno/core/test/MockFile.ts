@@ -1,4 +1,5 @@
-import { CodeFileBase, matchDefinitions } from '@/dsl/CodeFileBase.ts'
+import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
+import { FileIndex } from '@/dsl/FileIndex.ts'
 import { DefinitionBase } from '@/dsl/Definition.ts'
 import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
@@ -66,18 +67,14 @@ export class MockDefinition<V extends GeneratedValue = GeneratedValue> extends D
  * import/re-export merge, definitions joined by blank lines).
  */
 export class MockFile extends CodeFileBase {
-  definitions: Map<string, DefinitionBase> = new Map()
+  index = new FileIndex<DefinitionBase>({
+    typeOf: () => undefined
+  })
   imports: Map<string, ImportBase> = new Map()
   reExports: Map<string, ReExportBase> = new Map()
 
   constructor({ path }: { path: string }) {
     super({ path })
-  }
-
-  override addDefinition(definition: DefinitionBase): void {
-    if (!this.definitions.has(definition.identifier.name)) {
-      this.definitions.set(definition.identifier.name, definition)
-    }
   }
 
   override addImports(incoming: ImportBase[]): void {
@@ -96,11 +93,7 @@ export class MockFile extends CodeFileBase {
     }
   }
 
-  override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
-    return matchDefinitions([...this.definitions.values()], query, () => undefined)
-  }
-
   override toString(): string {
-    return [...this.definitions.values()].map(definition => definition.toString()).join('\n\n')
+    return [...this.index.definitions.values()].map(definition => definition.toString()).join('\n\n')
   }
 }

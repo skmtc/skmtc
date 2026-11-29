@@ -15,6 +15,7 @@ import { GenerateContext } from '@/context/GenerateContext.ts'
 import { CodeFileBase, matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import { DefinitionBase } from '@/dsl/Definition.ts'
+import { FileIndex } from '@/dsl/FileIndex.ts'
 import { isIndex } from '@/dsl/Index.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
@@ -56,18 +57,12 @@ const createContext = () =>
 
 /** A lang-style code file — the engine never constructs one itself. */
 class TestFile extends CodeFileBase {
-  definitions: DefinitionBase[] = []
+  index = new FileIndex({ typeOf: () => undefined })
 
-  override addDefinition(definition: DefinitionBase): void {
-    this.definitions.push(definition)
-  }
   override addImports(_imports: ImportBase[]): void {}
   override addReExports(_reExports: ReExportBase[]): void {}
-  override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
-    return matchDefinitions(this.definitions, query, () => undefined)
-  }
   override toString(): string {
-    return this.definitions.join('\n')
+    return [...this.index.definitions.values()].join('\n')
   }
 }
 
@@ -149,7 +144,7 @@ Deno.test('a member registered with `into` lands in the Index, not the file', ()
 
   assertEquals(index.members.map(member => member.identifier.name), ['getUsersId'])
   // The file still holds only the Index itself.
-  assertEquals(file.definitions.map(definition => definition.identifier.name), ['UsersService'])
+  assertEquals([...file.index.definitions.values()].map(definition => definition.identifier.name), ['UsersService'])
 })
 
 Deno.test('findDefinition looks inside the named Index, and only there', () => {
@@ -339,7 +334,7 @@ Deno.test('the tag-file shape: members create the Index on demand, no accumulati
 
   const file = context.getFile(path) as TestFile
 
-  assertEquals(file.definitions.map(definition => definition.identifier.name), [
+  assertEquals([...file.index.definitions.values()].map(definition => definition.identifier.name), [
     'UsersService',
     'UsersController'
   ])

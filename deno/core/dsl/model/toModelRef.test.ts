@@ -312,7 +312,7 @@ Deno.test("a model's Definition is added when its constructor returns, after wha
 
   // B's constructor returned first, so its Definition went in first.
   assertEquals(
-    [...file.definitions.values()].map(({ identifier }) => identifier.name),
+    [...file.index.definitions.values()].map(({ identifier }) => identifier.name),
     ['B', 'A']
   )
   // The trap: A, which reads B, rendered above B, and the module fails when it loads.
