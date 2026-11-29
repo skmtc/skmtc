@@ -128,7 +128,6 @@ export const toOasOperationIndexBase = <
     }
 
     settings: ContentSettings<EnrichmentType>
-    operation: OasOperation
     /**
      * The definitions inserted into this Index, in arrival order — which is
      * the engine's sweep order, so it is stable across runs.
@@ -144,7 +143,9 @@ export const toOasOperationIndexBase = <
         })
       })
 
-      this.operation = args.operation
+      // The operation is read here and not kept: an Index lives until its
+      // file is released, and a kept operation would outlive the release of
+      // the operation that made the Index.
       this.settings = args.settings
     }
 

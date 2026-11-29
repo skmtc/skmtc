@@ -36,6 +36,14 @@ we add after TypeScript needs nested output.
   This is intentional. It is not a gap.
 - A key that does not render is an entity type whose Identifier renders
   as an empty string. Core has no other kind of key.
+- An Index is the one Projection that changes after the engine inserts
+  it: its Definitions grow as entries arrive. Other Projections, entries
+  included, do not change. The engine reads an Index only when it
+  releases the file. It does this after the last subject that holds the
+  file.
+- An Index keeps no operation. It reads the operation of its first entry
+  in its constructor. Thus the engine can release that operation after
+  its step.
 - An Index has no indentation in this version. A language that needs
   indentation, such as Python, indents the output of its children in
   its own Index.
