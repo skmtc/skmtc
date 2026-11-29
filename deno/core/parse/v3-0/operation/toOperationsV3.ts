@@ -15,6 +15,7 @@ import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 import { toOptionalServersV3 } from '../server/toServerV3.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { isDroppedByPathParameter } from '@/parse/pathParameters.ts'
+import { toPassOneOperations } from '@/parse/toPassOneOperations.ts'
 
 type OperationInfo = {
   method: Method
@@ -127,7 +128,7 @@ export const toOperationsV3 = ({
 }: ToOperationsV3Args): OasOperation[] => {
   return Object.entries(paths).flatMap(([path, pathItem]) =>
     stackTrail.trace(path, pathStack =>
-      pathItem ? toPathOperationsV3({ path, pathItem, stackTrail: pathStack, context }) : []
+      pathItem ? toPassOneOperations(toPathOperationsV3({ path, pathItem, stackTrail: pathStack, context }), context) : []
     )
   )
 }

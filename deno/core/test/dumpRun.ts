@@ -149,6 +149,39 @@ class OperationDump extends OperationBase {
   }
 }
 
+/**
+ * A projection whose file is named by the operation's success response code,
+ * so its `toExportPath` reads `operation.responses`. Operations with the
+ * same code share a file. `onExportPath` gets each operation it is asked for.
+ */
+const toResponsesDump = (onExportPath: (operation: OasOperation) => void) => {
+  const ResponsesBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+    id: 'responses',
+    toIdentifierName: ({ operation }) => `responses_${operation.method}${operation.path.replaceAll('/', '_')}`,
+    toIdentifierType: () => ({ type: 'entity' }),
+    toExportPath: ({ operation }) => {
+      onExportPath(operation)
+
+      return `@/responses/${operation.toSuccessResponseCode() ?? 'none'}.txt`
+    },
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  })
+
+  return class ResponsesDump extends ResponsesBase {
+    text: string
+
+    constructor(args: OasOperationProjectionConstructorArgs<Enrichments>) {
+      super(args)
+
+      this.text = `${args.operation.method} ${args.operation.path}`
+    }
+
+    override toString(): string {
+      return this.text
+    }
+  }
+}
+
 export type RunArgs = {
   document: OpenAPIV3.Document
   settings?: ClientSettings
@@ -158,10 +191,27 @@ export type RunArgs = {
   /** Called by both operation generators, with the generator's id. */
   onOperation?: (args: { id: string; operation: OasOperation; context: GenerateContextType }) => void
   onModel?: (args: { ref: RefParts; context: GenerateContextType }) => void
+  /**
+   * Adds a third operation generator, `responses`, whose `toExportPath`
+   * reads the operation's responses (`toResponsesDump`), and calls this with
+   * each operation that `toExportPath` is asked for.
+   */
+  onResponsesExportPath?: (operation: OasOperation) => void
   inspect?: boolean
 }
 
-export const run = ({ document, settings, onArtifact, frames = ['TEST'], onOperation, onModel, inspect }: RunArgs) => {
+export const run = ({
+  document,
+  settings,
+  onArtifact,
+  frames = ['TEST'],
+  onOperation,
+  onModel,
+  onResponsesExportPath,
+  inspect
+}: RunArgs) => {
+  const ResponsesDump = onResponsesExportPath === undefined ? undefined : toResponsesDump(onResponsesExportPath)
+
   const generators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
     models: toModelEntry({
@@ -191,7 +241,19 @@ export const run = ({ document, settings, onArtifact, frames = ['TEST'], onOpera
       transform: ({ context, operation }) => {
         onOperation?.({ id: 'watch', operation, context })
       }
-    })
+    }),
+    ...(ResponsesDump === undefined
+      ? {}
+      : {
+          responses: toOasOperationEntry({
+            id: 'responses',
+            toEnrichmentSchema: () => emptyEnrichmentSchema,
+            projections: [ResponsesDump],
+            transform: ({ context, operation }) => {
+              context.insertOperation({ projection: ResponsesDump, operation })
+            }
+          })
+        })
   })
 
   return toArtifacts({
