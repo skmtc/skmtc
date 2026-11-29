@@ -1,8 +1,32 @@
 import { assertEquals } from '@std/assert/equals'
+import { assertStrictEquals } from '@std/assert/strict-equals'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ResultsLog } from '@/helpers/ResultsLog.ts'
 
 const trail = (...frames: string[]) => new StackTrail(frames)
+
+Deno.test('ResultsLog - toTree gives the tree the log builds, not a copy', () => {
+  const log = new ResultsLog()
+  const tree = log.toTree()
+
+  log.capture(trail('generate', 'models', 'User'), 'success')
+
+  assertStrictEquals(log.toTree(), tree)
+  assertEquals(tree, { generate: { models: { User: 'success' } } })
+})
+
+Deno.test('ResultsLog - keys keep the order of each trail first capture, also when a later capture is more severe', () => {
+  const log = new ResultsLog()
+  log.capture(trail('generate', 'models', 'User'), 'success')
+  log.capture(trail('generate', 'operations', '/pets'), 'success')
+  log.capture(trail('generate', 'models', 'Pet'), 'warning')
+  log.capture(trail('generate', 'models', 'User'), 'error')
+
+  assertEquals(
+    JSON.stringify(log.toTree()),
+    '{"generate":{"models":{"User":"error","Pet":"warning"},"operations":{"/pets":"success"}}}'
+  )
+})
 
 Deno.test('ResultsLog - captures single success result', () => {
   const log = new ResultsLog()
