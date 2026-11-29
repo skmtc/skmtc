@@ -32,7 +32,9 @@ const ktDeclarationKeywords = {
   'interface': 'interface',
   'sealed-interface': 'sealed interface',
   'typealias': 'typealias',
-  'val': 'val'
+  'val': 'val',
+  'fun': 'fun',
+  'override-fun': 'override fun'
 } as const satisfies Record<KtEntityType, string>
 
 /**
