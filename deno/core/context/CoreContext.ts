@@ -34,6 +34,7 @@ import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
 import { GenerationFailure } from '@/context/toGenerationFailure.ts'
 import { toCountPhrase } from '@/helpers/toCountPhrase.ts'
 import { markPlannedParse } from '@/oas/document/documentSource.ts'
+import type { Reach } from '@/parse/Reach.ts'
 
 /**
  * Represents the parse phase of the SKMTC pipeline.
@@ -520,7 +521,7 @@ export class CoreContext {
             st,
             givesFilesEarly
               ? {
-                  reach: phase.context.toReach(),
+                  reach: toReachAndRelease(phase.context),
                   onFile: (path, file) => {
                     // A file that is complete is rendered now, as the render
                     // phase renders the others, with its result at the same place.
@@ -908,6 +909,18 @@ export class CoreContext {
 
     return { type: 'render', context: renderContext }
   }
+}
+
+/**
+ * The reach of a run that gives files early. Nothing reads the ref checks
+ * after it, and the parse context lives until the run ends, so they go here.
+ */
+const toReachAndRelease = (parseContext: ParseContext): Reach => {
+  const reach = parseContext.toReach()
+
+  parseContext.releaseRefChecks()
+
+  return reach
 }
 
 /** Milliseconds since `startedAt`, a `performance.now()` reading, rounded. */

@@ -780,6 +780,21 @@ export class ParseContext {
   }
 
   /**
+   * @internal
+   * Lets go of what the ref checks read: each ref and its place, the
+   * consumers of each ref, the ref errors and the identities of the issues.
+   * Only the parse reads them, and {@link toReach}. A run that gives files
+   * early calls it once the reach is built, because its document's source
+   * keeps this context alive until the run ends.
+   */
+  releaseRefChecks(): void {
+    this.#oasRefs = []
+    this.#refConsumers = new Map()
+    this.#refErrors = new Map()
+    this.#issueIdentities = new Set()
+  }
+
+  /**
    * Register a `$ref`-style consumer site, keyed by a ref string such as
    * `#/components/schemas/User`.
    */
