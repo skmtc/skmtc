@@ -32,6 +32,7 @@ class ParseContext {
   removeErroredItems(): void
 
   // Ref tracking
+  registerOasRef(consumer: StackTrail, ref: OasRef): void
   registerRef(consumer: StackTrail, refKey: string): void
   registerRefError(error: unknown, refKey: string | undefined): void
 
@@ -120,8 +121,9 @@ Most callers access protocol state through the typed getters
 
 ### `#refConsumers: Map<string, StackTrail[]>` (private)
 
-Inverse index: "who pointed at this ref?" Populated by `registerRef`
-during the parse walk. Used by `removeErroredItems` to identify
+Inverse index: "who pointed at this ref?" During the parse walk,
+`registerOasRef` adds each OAS `$ref`, and `registerRef` adds each
+security scheme that an operation names. Used by `removeErroredItems` to identify
 which items to prune when their referenced schemas failed.
 
 ### `#refErrors: Map<string, { error: unknown; location: string | undefined }[]>` (private)
@@ -176,15 +178,16 @@ Issue locations keep the full trail.
 
 ### `registerRef(consumer: StackTrail, refKey: string): void`
 
-Called by parser code when a `$ref` is encountered. Records the
-consumer (via cloned stack trail) under the ref key.
+Records a consumer that is not an OAS `$ref` under the ref key: a
+security requirement that names a security scheme. An OAS `$ref`
+goes through `registerOasRef`.
 
 ```ts
-// In core/oas/ref/toRefV31.ts
-context.registerRef(stackTrail.clone(), $ref)
+// In core/parse/securityRequirements.ts
+check.context.registerRef(item.stackTrail.clone(), `#/components/securitySchemes/${name}`)
 ```
 
-The `refKey` is typically the literal `$ref` string. The clone is
+The clone is
 necessary because `StackTrail` is mutable; without cloning, the
 stored value would change as the walk progresses.
 
@@ -326,10 +329,13 @@ function toObject({ value, stackTrail, context }) {
 ### Registering a ref consumer
 
 ```ts
-// In core/oas/ref/toRefV31.ts
+// In core/parse/v3-0/ref/toRefV31.ts (shortened)
 export const toRefV31 = ({ ref, refType, stackTrail, context }) => {
-  context.registerRef(stackTrail.clone(), ref.$ref)
-  return new OasRef({ refType, $ref: ref.$ref }, context.parsedDocument)
+  const oasRef = context.withStackTrail(stackTrail, () => new OasRef({ refType, $ref: ref.$ref }, context))
+
+  context.registerOasRef(stackTrail.clone(), oasRef)
+
+  return oasRef
 }
 ```
 
