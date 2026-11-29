@@ -256,7 +256,7 @@ generator, same input, same output — passes; accidental collision
 | `OasOperationGeneratorKey` | `<generatorId>\|<path>\|<method>\|<variant>` | `toOasOperationGeneratorKey` |
 | `ModelGeneratorKey` | `<generatorId>\|<modelKey>\|<variant>` (a component's `refName`, or a deep target's pointer) | `toModelGeneratorKey` |
 | `WebhookGeneratorKey` | `<generatorId>\|webhook\|<name>\|<method>\|<variant>` | `toWebhookGeneratorKey` |
-| `IndexGeneratorKey` | `<generatorId>\|index\|<exportPath>\|<path>\|<variant>` | `toIndexGeneratorKey` |
+| `IndexGeneratorKey` | `<generatorId>\|index\|<exportPath>\|<path>` | `toIndexGeneratorKey` |
 | `GeneratorOnlyKey` | `<generatorId>` | `toGeneratorOnlyKey` |
 
 The trailing `<variant>` segment carries the variant axis: `'main'`
@@ -317,7 +317,7 @@ Two different keys, two different jobs:
 |---|---|---|
 | Composed of | `(identifier.name, exportPath)` | `(generatorId, item, variant)` |
 | Decides | *whether* to reuse a cached `Definition` | *that* reuse is safe |
-| Lives in | the file's `definitions` map (looked up by name via `findDefinitions`; file is the outer map) | `Definition.generatorKey` field |
+| Lives in | the file's Index (looked up by name via `findDefinitions`; file is the outer map) | `Definition.generatorKey` field |
 | Pure function of | `(operation/ref, enrichments, variant)` via `toIdentifierName` / `toExportPath` | `(generatorId, operation/ref, variant)` |
 | Mismatch means | cache miss → construct fresh | name collision between different generators OR a variants-aware Projection that forgot to fold variant into `toIdentifierName` → throw |
 

@@ -85,7 +85,9 @@ language-package authors.
 ## The TypeScript factories (`@skmtc/lang-typescript`)
 
 ```ts
-export type TsEntityType = 'variable' | 'type' | 'class' | 'interface' | 'namespace'
+export type TsEntityType =
+  | 'variable' | 'type' | 'class' | 'interface' | 'namespace'
+  | 'property' | 'method' // members of a class Index
 
 createVariable(name: string, args?: { typeName?: string; exported?: boolean }): TsIdentifier
 createType(name: string, args?: { exported?: boolean }): TsIdentifier
@@ -108,7 +110,9 @@ createType('UserBody')                                      // export type UserB
 createVariable('helper', { exported: false })               // const helper = ... (no export)
 ```
 
-The five entity types split two ways:
+`'property'` and `'method'` are members of a class Index. Make them with
+`createProperty` and `createMethod`; they render with no keyword (see
+`isMemberType`). The five file-level entity types split two ways:
 
 1. **Declaration form** — `'variable'` and `'type'` are
    assignment-form (`export <kw> Name = value;`); `'class'`,

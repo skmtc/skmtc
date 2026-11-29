@@ -200,7 +200,7 @@ for an LLM-fillable enrichment, returned by the optional
 
 The per-language declaration discriminant on a language package's
 identifier subclass — TypeScript's vocabulary is
-`'variable' | 'type' | 'class' | 'interface' | 'namespace'`. See
+`'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'`. See
 [stringable-composition](../concepts/stringable-composition.md#identifier-and-entity-kinds).
 
 ### `exportPath`

@@ -133,10 +133,11 @@ form of the declaration. When it is not what you want:
   An Index holds only the declaration types of its language rule. It
   holds only the definitions of the generator that made it. Other
   generators import only the definitions at the file level. An Index
-  and its members use the enrichment schema of their generator. Read
-  `core/dsl/operation/oas/OasOperationDriver.index.test.ts` and
-  `lang-typescript/src/toTsOasOperationIndexBase.test.ts` for the
-  pattern.
+  and its members use the enrichment schema of their generator. The
+  name of the Index decides if the variants of a subject share it: put
+  the variant in the name to get one Index for each variant. Read
+  `lang-typescript/src/toTsOasOperationIndexBase.test.ts` (or
+  `lang-kotlin/src/toKtOasOperationIndexBase.test.ts`) for the pattern.
 
   An Index gets its entries after its constructor runs. Thus build each
   part of the Index in the constructor over the `definitions` array,

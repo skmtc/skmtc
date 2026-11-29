@@ -30,8 +30,10 @@ Read `skmtc-generator` first.
 
 ## 1. Declaring the language
 
-Same pattern as TypeScript — the import graph declares it. Two
-factories: `toKtModelProjectionBase`, `toKtOasOperationProjectionBase`;
+Same pattern as TypeScript — the import graph declares it. Three
+factories: `toKtModelProjectionBase`, `toKtOasOperationProjectionBase`,
+and `toKtOasOperationIndexBase` for a class or interface body that holds
+a `fun` for each operation (`lang-kotlin/src/toKtOasOperationIndexBase.test.ts`);
 snippets extend `KtSnippet`.
 
 ```ts
@@ -335,7 +337,7 @@ discriminator omission. Everything else renders the honest wire type
 | `segment 'x' is not a valid package name part` | Fix the export-path policy — packages validate, never sanitize |
 | Import mid-file / duplicated | `register` / annotation `packageName`, never templates |
 | `String??` | Type expression owns the single `?` |
-| `Unknown Kotlin entity type` | Use the seven Kotlin factories, not TS kinds |
+| `Unknown Kotlin entity type` | Use the eight Kotlin factories, not TS kinds |
 | Empty `data class` throws | Shape dispatch must route empty objects to `typealias` |
 | TDZ crash at module load | Break base↔router↔projection cycles with a leaf module (`peekSchema` pattern) |
 | Nondeterministic output | No module state; config via enrichments; memoize document scans in `WeakMap` |
