@@ -37,6 +37,8 @@
     "core/dsl/SnippetBase.ts SnippetBase": 9000,
     "core/dsl/SnippetBase.ts capturingToString": 9000,
     "core/enrichments/findUnknownKeys.ts walk": 6500,
+    "core/helpers/ResultsLog.ts toChildNode": 7000,
+    "core/helpers/ResultsLog.ts toNode": 14000,
     "core/helpers/getByWorkspacePath.ts getByWorkspacePath": 5800,
     "core/helpers/getPath.ts getPath": 7400,
     "core/helpers/isEmpty.ts isEmpty": 22000,
