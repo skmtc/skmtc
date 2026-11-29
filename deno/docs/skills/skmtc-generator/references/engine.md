@@ -135,15 +135,21 @@ form of the declaration. When it is not what you want:
   generators import only the definitions at the file level. An Index
   and its members use the enrichment schema of their generator. The
   name of the Index decides if the variants of a subject share it: put
-  the variant in the name to get one Index for each variant. Read
-  `lang-typescript/src/toTsOasOperationIndexBase.test.ts` (or
-  `lang-kotlin/src/toKtOasOperationIndexBase.test.ts`) for the pattern.
+  the variant in the name to get one Index for each variant. List each
+  member projection in the entry's `projections`, with every other
+  projection the generator inserts. Then the file plan knows which
+  subjects hold the file of the Index, and it gives the file out after
+  the last of them. Clone `@skmtc/gen-md-docs`: its contents pages
+  (`TopContents`, `TagGroup`, `TagContents`) are Indexes, and
+  `ContentsEntry.ts` holds their members. The smallest form is in
+  `lang-typescript/src/toTsOasOperationIndexBase.test.ts` and
+  `lang-kotlin/src/toKtOasOperationIndexBase.test.ts`.
 
   An Index gets its entries after its constructor runs. Thus build each
   part of the Index in the constructor over the `definitions` array,
   which grows as entries arrive. In `toString()`, only filter, sort and
   join those definitions. A count is a snippet that reads the length of
-  the array when it renders.
+  the array when it renders. gen-md-docs' `TopContents` shows this.
 - **Accumulator.** Many subjects add to one definition. The entry does
   `context.findDefinition(…) ?? defineAndRegister(context, { … })` and
   then calls a method on the value that holds the items. That method is
