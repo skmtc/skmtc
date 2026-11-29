@@ -283,15 +283,19 @@ allow-lists and deny-lists; filter order is `isSupported` → `include`
 
 ### Index
 
-A Snippet that holds Definitions keyed by [`Identifier`](#identifier).
-A value is a Stringable or another Index, so a class is an Index inside
-the file's Index. Each language defines its Indexes and their rules: which
-entity types each one accepts, and which names may repeat. Replaces the
-earlier Container.
+A Snippet that holds Definitions and gives one way to write and read
+them. Each Definition has its [`Identifier`](#identifier), and the Index
+finds a Definition through it. The value of a Definition is a Stringable
+or another Index, so a class is an Index inside the file's Index. Replaces
+the earlier Container.
 
-A File holds one Index as its content. Every generator can reach a
-File's Index. An Index below it belongs to the generator that created
-it, so other generators import only the File's own Definitions.
+Each language defines its Indexes and their rules: which entity types
+each one accepts, and which names may repeat.
+
+A code File holds one Index as its content. A File without Definitions,
+such as a JSON file, has no Index. Every generator can reach a File's
+Index. An Index below it belongs to the generator that created it, so
+other generators import only the File's own Definitions.
 
 ### Index path
 
