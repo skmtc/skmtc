@@ -1,6 +1,6 @@
 import { FileBase } from '@/dsl/FileBase.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
-import type { FileIndex } from '@/dsl/FileIndex.ts'
+import type { Index } from '@/dsl/Index.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
@@ -63,10 +63,11 @@ export const matchDefinitions = (
  */
 export abstract class CodeFileBase extends FileBase {
   /**
-   * The file's content: the root Index of its definitions. The language
-   * gives it the reader of its declaration type.
+   * The file's content: the root Index of its definitions. Most languages
+   * use core's `FileIndex`; a language with rules of its own at the file
+   * level (one document per Markdown file) gives its own Index.
    */
-  abstract index: FileIndex
+  abstract index: Index
 
   /**
    * Add a definition to the file's Index. Called by the engine's `register`.
