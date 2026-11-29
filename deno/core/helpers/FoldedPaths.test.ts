@@ -12,7 +12,7 @@ Deno.test('FoldedPaths - two paths that differ only in Unicode form clash', () =
   const paths = new FoldedPaths()
 
   assertEquals(paths.add('@/types/Café.ts'), undefined)
-  assertEquals(paths.add('@/types/café.ts'), '@/types/Café.ts')
+  assertEquals(paths.add('@/types/Café.ts'), '@/types/Café.ts')
 })
 
 Deno.test('FoldedPaths - different paths do not clash', () => {
