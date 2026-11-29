@@ -130,9 +130,9 @@ which items to prune when their referenced schemas failed.
 `registerRefError` when a ref's target fails to parse. Cross-referenced
 with `#refConsumers` during cascade pruning.
 
-In a run with `onArtifact`, `releaseRefChecks()` empties both maps
-after core reads what each subject reaches through `$ref`s. The run
-does not read them after that point.
+In a run with `onArtifact`, `toReach()` empties both maps after it
+reads what each subject reaches through `$ref`s. The run does not
+read them after that point.
 
 ## Methods
 
