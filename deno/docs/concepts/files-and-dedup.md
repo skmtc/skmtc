@@ -190,7 +190,7 @@ The `Map.has` gate is necessary but not sufficient. Two
 generators that *both* produce a definition called `User` at
 `./models/User.ts` — but for different reasons — would silently
 merge under naive dedup. The Drivers (`ModelDriver`,
-`OasOperationDriver`, `GqlOperationDriver`) defend against this
+`OasOperationDriver`) defend against this
 with a second check.
 
 Whenever a Driver hits the definition cache (rather than missing
@@ -248,9 +248,9 @@ generator, same input, same output — passes; accidental collision
 | Shape | Format | Created by |
 |---|---|---|
 | `OasOperationGeneratorKey` | `<generatorId>\|<path>\|<method>\|<variant>` | `toOasOperationGeneratorKey` |
-| `GqlOperationGeneratorKey` | `<generatorId>\|<rootKind>\|<fieldName>\|<variant>` | `toGqlOperationGeneratorKey` |
 | `ModelGeneratorKey` | `<generatorId>\|<modelKey>\|<variant>` (a component's `refName`, or a deep target's pointer) | `toModelGeneratorKey` |
 | `WebhookGeneratorKey` | `<generatorId>\|webhook\|<name>\|<method>\|<variant>` | `toWebhookGeneratorKey` |
+| `ContainerGeneratorKey` | `<generatorId>\|container\|<group>\|<name>\|<variant>` | `toContainerGeneratorKey` |
 | `GeneratorOnlyKey` | `<generatorId>` | `toGeneratorOnlyKey` |
 
 The trailing `<variant>` segment carries the variant axis: `'main'`
@@ -329,8 +329,7 @@ for the Driver to reuse.
 
 ## What Drivers do — in one sentence each
 
-The three Drivers (`ModelDriver`, `OasOperationDriver`,
-`GqlOperationDriver`) are short orchestrator classes whose
+The Drivers (`ModelDriver`, `OasOperationDriver`, `WebhookDriver`) are short orchestrator classes whose
 constructor:
 
 1. Computes settings — `identifier`, `exportPath`, `enrichments` —

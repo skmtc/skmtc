@@ -14,7 +14,7 @@ factory; for the mental model see the
 
 The key path is hardcoded inside each projection-base factory, so
 the shape depends on which factory the generator was built from.
-There are four:
+There are three:
 
 ### OAS operation generators
 
@@ -114,44 +114,6 @@ Example (multi-variant — variants-aware model generator):
         "Customer": {
           "main":     { "coerce": false },
           "coercive": { "coerce": true }
-        }
-      }
-    }
-  }
-}
-```
-
-### GraphQL operation generators
-
-Source: `core/dsl/operation/gql/toGqlOperationProjectionBase.ts`:
-
-```ts
-context.readEnrichment([config.id, operation.rootKind, operation.fieldName, variant])
-```
-
-Four levels — the subject leaf sits under a trailing `variant` key:
-
-```
-enrichments
-  └── [generatorId]       e.g., "@skmtc/gen-graphql-x"
-       └── [rootKind]     "query" | "mutation" | "subscription" (lowercase)
-            └── [fieldName]
-                 └── [variant]  "main" by default
-                      └── { ...subject leaf }
-```
-
-Example:
-
-```jsonc
-{
-  "settings": {
-    "enrichments": {
-      "@skmtc/gen-graphql-x": {
-        "mutation": {
-          "createUser": { "main": { "title": "Create User" } }
-        },
-        "query": {
-          "user": { "main": { "label": "User detail" } }
         }
       }
     }
@@ -286,8 +248,8 @@ the schema doesn't anticipate will appear to do nothing.
 ### How do I know which routing shape a generator uses?
 
 Read `src/base.ts` — it calls one of the language veneers,
-`toTsOasOperationProjectionBase`, `toTsModelProjectionBase`,
-`toTsGqlOperationProjectionBase` or `toTsWebhookProjectionBase`.
+`toTsOasOperationProjectionBase`, `toTsModelProjectionBase` or
+`toTsWebhookProjectionBase`.
 That call determines the routing shape.
 
 Stock generators are documented in
@@ -296,8 +258,7 @@ Stock generators are documented in
 ### Can I share enrichment payloads across operations?
 
 Not at the subject scope: there is no wildcard, so a per-item value
-is repeated for each `(path, method)`, `refName`, or
-`(rootKind, fieldName)`. A value that is the same for every item of
+is repeated for each `(path, method)` or `refName`. A value that is the same for every item of
 one generator belongs at `[generatorId]._generator`; one shared by
 every generator belongs at `._stack`. The generator must declare the
 scope on its umbrella to accept it.

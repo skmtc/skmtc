@@ -8,7 +8,7 @@ of `settings.parse`) still work and are deprecated: run
 
 ```jsonc
 {
-  // Optional. URL or path to the OpenAPI / GraphQL schema.
+  // Optional. URL or path to the OpenAPI schema.
   // When set, `skmtc generate <project>` doesn't need a schema arg.
   "source": "./openapi.json",
 
@@ -24,7 +24,6 @@ of `settings.parse`) still work and are deprecated: run
     // Per-generator and per-item user overrides. Routing
     // keys depend on factory:
     //   - OAS operation:  [path][method][variant]
-    //   - GraphQL op:     [rootKind][fieldName][variant]
     //   - Model:          [refName][variant]
     //
     // The trailing `[variant]` level is `'main'` by default. Most
@@ -329,7 +328,7 @@ generator.
   "files": ["mobile-app/src/types/User.generated.ts", "..."],
   // errors: array of paths through manifest.results ending at 'error' leaves.
   // Shape: [traceId, spanId, "generate", generatorId, ...item, "variant", variant]
-  // item: path, method (OAS) | "webhook", name, method | rootKind, fieldName (GraphQL) | refName (model)
+  // item: path, method (OAS) | "webhook", name, method | refName (model)
   "errors": [
     ["trace-1778185255674", "span-1778185255674", "generate",
      "@skmtc/gen-zod", "BrokenModel", "variant", "main"]

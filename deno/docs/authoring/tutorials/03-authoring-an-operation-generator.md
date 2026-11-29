@@ -290,8 +290,6 @@ and `toExportPath` are still pure, the cache key is still
   validation in your curl command)
 - [How to add enrichment options](../how-to/add-enrichment-options.md) —
   more on the enrichments side
-- [How to handle GraphQL instead of OAS](../how-to/handle-graphql-instead-of-oas.md) —
-  the GraphQL equivalent of this tutorial
 - [API: OAS document model](../../reference/api/oas-document-model.md) —
   the parsed types you're reading from
 - [Anatomy of a generator](../anatomy-of-a-generator.md) —

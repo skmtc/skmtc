@@ -76,7 +76,6 @@ import { preview, type Preview } from './Preview.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
 import { enrichmentWarning, type EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
 import { oasIssueType } from '@/context/generateTypes.ts'
-import { gqlIssueType } from '@/context/ParseIssue.ts'
 import {
   serializedError,
   toSerializedError,
@@ -131,30 +130,6 @@ const parseIssue: v.GenericSchema<unknown, ParseIssue> = v.variant('protocol', [
       location: v.string(),
       message: v.string()
     })
-  ]),
-  v.variant('level', [
-    v.object({
-      protocol: v.literal('gql'),
-      level: v.literal('error'),
-      type: gqlIssueType,
-      location: v.string(),
-      message: v.string(),
-      cause: v.optional(issueCause)
-    }),
-    v.object({
-      protocol: v.literal('gql'),
-      level: v.literal('warning'),
-      type: gqlIssueType,
-      location: v.string(),
-      message: v.string()
-    }),
-    v.object({
-      protocol: v.literal('gql'),
-      level: v.literal('debug'),
-      type: gqlIssueType,
-      location: v.string(),
-      message: v.string()
-    })
   ])
 ])
 
@@ -198,8 +173,7 @@ export type ManifestContent = {
   previews: Record<string, Preview>
   results: ResultsItem
   /**
-   * Issues recorded during the parse phase — both protocol-agnostic
-   * (OAS and GQL share the same union). Defaults to `[]` for clean
+   * Issues recorded during the parse phase. Defaults to `[]` for clean
    * parses. Lives in the manifest so post-run diagnostics can re-read
    * it from `.settings/manifest.json` without re-running.
    */

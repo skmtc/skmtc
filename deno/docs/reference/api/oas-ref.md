@@ -228,8 +228,7 @@ The expected category of the target. The type-parameter value `T`.
 ### `document`
 
 The discriminated `SkmtcParsedDocument` this ref resolves through.
-For OAS, contains an `OasDocument`. For GraphQL, contains a
-`GqlDocument` with a `registry` for schema lookup.
+It contains an `OasDocument`.
 
 ## Type-integrity check
 

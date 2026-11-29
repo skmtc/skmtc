@@ -7,8 +7,7 @@
 
 | ID | Time | T | Title | Read |
 |----|------|---|-------|------|
-| #18413 | 8:27 PM | ✅ | CLI Schema Location Prompt Updated for GraphQL Support | ~351 |
-| #18410 | " | 🔄 | Added fileType parameter to CLI generate flow | ~440 |
+| #18410 | 8:27 PM | 🔄 | Added fileType parameter to CLI generate flow | ~440 |
 | #18409 | " | 🔄 | Modified GenerateView to pass fileType metadata enabling protocol detection in generate function | ~562 |
 | #18368 | 8:12 PM | 🔵 | GenerateView Component Schema Loading Flow | ~602 |
 

@@ -25,7 +25,7 @@ Deno.test('parseOrExplain - wraps ValiError with context and dot-path', () => {
     () =>
       parseOrExplain(
         schema,
-        { name: 'a', group: 'graphql-client', count: 1 },
+        { name: 'a', group: 'mock-client', count: 1 },
         'manifest at /tmp/manifest.json'
       ),
     ConfigValidationError
@@ -35,7 +35,7 @@ Deno.test('parseOrExplain - wraps ValiError with context and dot-path', () => {
   assertStringIncludes(error.message, '1 issue')
   assertStringIncludes(error.message, 'group:')
   assertStringIncludes(error.message, 'expected: ("forms" | "tables" | "inputs")')
-  assertStringIncludes(error.message, 'received: "graphql-client"')
+  assertStringIncludes(error.message, 'received: "mock-client"')
 })
 
 Deno.test('parseOrExplain - reports multiple issues with their paths', () => {
@@ -43,7 +43,7 @@ Deno.test('parseOrExplain - reports multiple issues with their paths', () => {
     () =>
       parseOrExplain(
         schema,
-        { name: 42, group: 'graphql-client', count: 'nope' },
+        { name: 42, group: 'mock-client', count: 'nope' },
         'manifest at /tmp/manifest.json'
       ),
     ConfigValidationError

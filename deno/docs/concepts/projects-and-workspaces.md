@@ -33,7 +33,7 @@ working directory.
 my-app/                          ← Skmtc root (nearest .skmtc/ ancestor)
 ├── .skmtc/                      ← root marker
 │   ├── my-api/                  ← project "my-api"
-│   ├── my-graphql/              ← project "my-graphql"
+│   ├── my-admin-api/            ← project "my-admin-api"
 │   └── ...
 ├── src/                         ← consuming app source
 └── package.json                 ← consuming app
@@ -220,7 +220,6 @@ my-app/
 ├── .skmtc/
 │   ├── api-v1/         ← old API generator config
 │   ├── api-v2/         ← new API generator config
-│   ├── graphql/        ← GraphQL operations
 │   └── mocks/          ← MSW handlers
 ├── src/
 │   ├── generated/      ← api-v2 output

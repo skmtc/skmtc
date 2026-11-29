@@ -9,8 +9,7 @@
 
 If you have worked with code generators that ship a base schema
 visitor with overridable per-type hooks (openapi-generator's
-`AbstractTypeScriptCodegen`, graphql-codegen's
-`BaseVisitor`/`BaseTypesVisitor`, etc.), the default expectation is:
+`AbstractTypeScriptCodegen`, etc.), the default expectation is:
 "I extend the base, override `visitStringSchema`, get TypeScript
 output for free." Skmtc does not work this way. Every model
 generator implements the whole `schemaToValueFn` — string, integer,
@@ -582,8 +581,7 @@ the constructor returns, the Driver adds the Definition to the file.
 A projection cannot do this itself: the entry must exist before its
 constructor runs.
 
-Operation Drivers don't need this. OAS operations and GraphQL
-operations are leaf entities — operations can reference models,
+Operation Drivers don't need this. Operations are leaf entities — operations can reference models,
 but operations can't reference other operations. The recursion
 only fans out within the model graph.
 
@@ -627,7 +625,7 @@ nowhere until every generator opts in.
 
 No. `schemaToValueFn` is a contract on `ModelProjection` only
 (`core/dsl/model/types.ts`). Operation generators
-(`OasOperationProjectionBase`, `GqlOperationProjectionBase`) don't
+(`OasOperationProjectionBase`) don't
 have it because operations aren't schema variants — they're path-
 and-method-keyed entities. Operation generators that need to
 render a schema *property* delegate to a model generator via
@@ -681,9 +679,6 @@ keeps the side effects co-located with the rendering.
   DSL classification that variant classes live under
 - [Refs and resolution](refs-and-resolution.md) — `OasRef` in
   `schemaToValueFn` and the lazy resolution it enables
-- [The GraphQL pipeline](the-graphql-pipeline.md) — how GraphQL
-  types are mapped onto this same `OasSchema` vocabulary; custom
-  scalar configuration via the `format` field
 - [Reference: OAS schema variants](../reference/api/oas-schema-variants.md)
   — the parsed-schema union `schemaToValueFn` reads from
 - [Reference: projection-bases](../reference/api/projection-bases.md)

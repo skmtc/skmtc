@@ -39,7 +39,6 @@ The routing keys depend on the generator's projection-base kind:
 |---|---|
 | OAS operation | `enrichments[generatorId][operation.path][operation.method][variant]` |
 | Model | `enrichments[generatorId][refName][variant]` |
-| GraphQL operation | `enrichments[generatorId][rootKind][fieldName][variant]` |
 
 The trailing `variant` key is `"main"` by default. Write your override
 under it; whenever you declare any variant for an item, `"main"` must
@@ -118,8 +117,7 @@ either:
   with the nearest match; a key the schema does not declare is
   reported as `UNKNOWN_ENRICHMENT_KEY` with a suggestion.
 - **No warning, still ignored** — the keys are the literal `path`
-  and lowercase `method` for OAS operations, the refName for models,
-  `rootKind` and `fieldName` for GraphQL operations.
+  and lowercase `method` for OAS operations, the refName for models.
 - **The run fails with `must include a 'main' variant. Found
   variants: …`** — the value sits directly under the item key
   (`"post": { "title": … }`), so its keys were read as variant names.

@@ -5,13 +5,12 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
-import { toGqlOperationEntry } from '@/dsl/operation/gql/toGqlOperationEntry.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 
 // `manifest.results` nests one level per StackTrail frame:
-// generate[gen][path][method]['variant'][variant] and its webhook,
-// GraphQL and model analogues.
+// generate[gen][path][method]['variant'][variant] and its webhook and
+// model analogues.
 
 const variantEnrichmentSchema = v.object({
   subject: v.optional(v.unknown()),
@@ -99,22 +98,30 @@ Deno.test('toArtifacts - results nest one level per frame for operations, webhoo
   assertEquals(JSON.stringify(result.manifest.results).includes('%3A'), false)
 })
 
-Deno.test('toArtifacts - results nest rootKind, fieldName and variant for GraphQL operations', () => {
-  const sdl = /* GraphQL */ `
-    type Query {
-      getUser: String
-      constructor: String
-      toString: String
-    }
-  `
+Deno.test('toArtifacts - results keep models named like Object.prototype keys', () => {
+  const prototypeKeysDocument = toDocumentObject(
+    {
+      openapi: '3.1.0',
+      info: { title: 't', version: '0' },
+      paths: {},
+      components: {
+        schemas: {
+          User: { type: 'string' },
+          constructor: { type: 'string' },
+          toString: { type: 'string' }
+        }
+      }
+    },
+    'prototype keys document'
+  )
 
-  const gqlGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
+  const modelGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     // @ts-expect-error see above
-    gql: toGqlOperationEntry({
-      id: 'gql',
+    models: toModelEntry({
+      id: 'models',
       toEnrichmentSchema: () => variantEnrichmentSchema,
-      transform: ({ operation }) => {
-        if (operation.fieldName === 'constructor') {
+      transform: ({ ref }) => {
+        if (ref.refName === 'constructor') {
           throw new Error('constructor fails')
         }
       }
@@ -124,9 +131,9 @@ Deno.test('toArtifacts - results nest rootKind, fieldName and variant for GraphQ
   const result = toArtifacts({
     traceId: 'trace',
     spanId: 'span',
-    document: { type: 'gql', value: sdl },
-    settings: { enrichments: { gql: { query: { getUser: { main: {}, admin: {} } } } } },
-    toGeneratorConfigMap: gqlGenerators,
+    document: { type: 'oas', value: prototypeKeysDocument },
+    settings: { enrichments: { models: { User: { main: {}, admin: {} } } } },
+    toGeneratorConfigMap: modelGenerators,
     startAt: Date.now(),
     silent: true,
     stackTrail: new StackTrail(['TEST'])
@@ -138,13 +145,11 @@ Deno.test('toArtifacts - results nest rootKind, fieldName and variant for GraphQ
   assertEquals(
     JSON.parse(JSON.stringify(result.manifest.results)),
     JSON.parse(`{
-      "TEST": { "generate": { "gql": { "query": {
-        "getUser": { "variant": { "main": "success", "admin": "success" } },
+      "TEST": { "generate": { "models": {
+        "User": { "variant": { "main": "success", "admin": "success" } },
         "constructor": { "variant": { "main": "error" } },
         "toString": { "variant": { "main": "success" } }
-      } } } }
+      } } }
     }`)
   )
-
-  assertEquals(JSON.stringify(result.manifest.results).includes('%3A'), false)
 })

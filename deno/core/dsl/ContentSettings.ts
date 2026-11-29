@@ -48,8 +48,8 @@ type CreateArgs<EnrichmentType = undefined> = {
  * identify the content, and any custom enrichment data for extending
  * the generation process.
  *
- * This class is used by {@link ModelProjectionBase}, {@link OasOperationProjectionBase}, and
- * {@link GqlOperationProjectionBase} to configure their generation behavior,
+ * This class is used by {@link ModelProjectionBase} and
+ * {@link OasOperationProjectionBase} to configure their generation behavior,
  * providing a consistent interface for generator settings across the system.
  *
  * ## Key Features

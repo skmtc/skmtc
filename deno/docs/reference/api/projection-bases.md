@@ -1,16 +1,14 @@
 # Projection bases
 
 > The factory functions that build a generator's file-level Projection
-> base class: `toTsModelProjectionBase`,
-> `toTsOasOperationProjectionBase`, `toTsGqlOperationProjectionBase`
-> (the authoring-facing veneers in `@skmtc/lang-typescript`) over
-> core's `toModelProjectionBase`, `toOasOperationProjectionBase`,
-> `toGqlOperationProjectionBase`.
+> base class: `toTsModelProjectionBase` and
+> `toTsOasOperationProjectionBase` (the authoring-facing veneers in
+> `@skmtc/lang-typescript`) over core's `toModelProjectionBase` and
+> `toOasOperationProjectionBase`.
 
-A "Projection" is a named, file-level generated artifact. The three
-projection flavors differ in what input they're parameterized over —
-schema components (model), OAS operations, or GraphQL operations —
-but share the same instance API. There are no named base classes to
+A "Projection" is a named, file-level generated artifact. The two
+projection flavors differ in their input — schema components (model)
+or OAS operations — but share the same instance API. There are no named base classes to
 extend directly: the factory *returns* the base class, configured
 with the generator's statics.
 
@@ -21,25 +19,22 @@ snippet base):
 
 - `skmtc/deno/core/dsl/model/toModelProjectionBase.ts`
 - `skmtc/deno/core/dsl/operation/oas/toOasOperationProjectionBase.ts`
-- `skmtc/deno/core/dsl/operation/gql/toGqlOperationProjectionBase.ts`
 
 Lang veneers (authoring-facing; pre-bind `TsSnippet` and add the
 register ergonomics):
 
 - `skmtc/deno/lang-typescript/src/toTsModelProjectionBase.ts`
 - `skmtc/deno/lang-typescript/src/toTsOasOperationProjectionBase.ts`
-- `skmtc/deno/lang-typescript/src/toTsGqlOperationProjectionBase.ts`
 
-A fourth flavor exists for OpenAPI 3.1 and 3.2 webhooks — see
+A third flavor exists for OpenAPI 3.1 and 3.2 webhooks — see
 [webhook generators](webhook-generators.md).
 
-## The three bases
+## The two bases
 
 | Factory (veneer) | Source unit | Use for |
 |---|---|---|
 | `toTsModelProjectionBase` | A schema component (`refName`) | Generators that produce one file per type / schema (gen-typescript, gen-zod) |
 | `toTsOasOperationProjectionBase` | An OAS operation (path + method) | Generators that produce one file per endpoint (gen-shadcn-form, gen-tanstack-query) |
-| `toTsGqlOperationProjectionBase` | A GraphQL operation | GraphQL-side generators |
 
 Every class the factories return extends the language snippet base
 (`TsSnippet`, which extends core's `SnippetBase`), so Projections are
@@ -84,7 +79,7 @@ matches the source type (`OasOperationProjectionBaseConfig`,
                                               //   e.g. () => ({ type: 'variable' })
   toExportPath: (args) => string              // required — pure function: file path from input
   toEnrichmentSchema: () => v.GenericSchema<E>  // required — declare accepted enrichment shape
-  toEnrichmentDefaults?: (args) => E | undefined  // optional (model and OAS only) — seed values
+  toEnrichmentDefaults?: (args) => E | undefined  // optional — seed values
   isSupported?: (args) => boolean             // optional — defaults to `() => true`
 }
 ```
@@ -143,34 +138,31 @@ The factory returns a class with the following statics
 | Static | Source |
 |---|---|
 | `id` | `config.id` |
-| `type` | factory-hardcoded discriminator (`'oasOperation'`, `'gqlOperation'`, or `'model'`) |
+| `type` | factory-hardcoded discriminator (`'oasOperation'` or `'model'`) |
 | `toIdentifierName` | `config.toIdentifierName` |
 | `toIdentifierType` | `config.toIdentifierType` |
 | `toExportPath` | `config.toExportPath` |
 | `isSupported` | `config.isSupported ?? (() => true)` |
 | `toEnrichments` | factory-built; assembles the `{ subject, generator, stack }` umbrella from `context.settings.enrichments` and parses it against `config.toEnrichmentSchema()` |
-| `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted (model and OAS factories only) |
+| `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted |
 | `lang` | inherited from the language snippet base (`TsSnippet.lang`) — the Drivers read it off the class, pre-construction |
 
 `toEnrichments` reads the subject scope per item —
 `enrichments[id][refName][variant]` (model),
-`enrichments[id][path][method][variant]` (OAS),
-`enrichments[id][rootKind][fieldName][variant]` (GQL) — plus the
+`enrichments[id][path][method][variant]` (OAS) — plus the
 run-constant `enrichments[id]._generator` and `enrichments._stack`
 scopes. For a model that is not a component, the whole pointer takes
 the place of `refName`.
 
 The `type` static is the discriminator the engine's dispatcher reads
-to route entries against the right protocol — operation generators
-built via the OAS factory only fire on OAS documents, GraphQL ones
-only on GraphQL documents.
+to route each entry to its loop: operations or models.
 
 ### Instance properties
 
 - `context: GenerateContextType` — inherited from `SnippetBase`
 - `settings: ContentSettings<EnrichmentType>` — computed by the
   Driver. Has `identifier`, `exportPath`, `enrichments`, `variant`.
-- `operation: OasOperation | GqlOperation` (operation bases only) —
+- `operation: OasOperation` (operation base only) —
   the source operation.
 - `ref: RefParts` (model base only) — the source schema's ref,
   `{ refName, refPath }`.
@@ -187,10 +179,10 @@ The projection-base convenience layer auto-fills `destinationPath`
 from `this.settings.exportPath`:
 
 ```ts
-// Operation bases (OAS and GQL)
+// Operation base
 insertOperation<V, E, P>(
   projection: OperationProjection<V, E, P>,
-  operation: OasOperation | GqlOperation,
+  operation: OasOperation,
   ...rest: [args?: { noExport?: boolean; variant?: string; options?: P }]
 ): Inserted<V, E>
 
@@ -334,12 +326,6 @@ class ShadcnForm extends ShadcnFormBase {
   }
 }
 ```
-
-### `toTsGqlOperationProjectionBase<E>(config)`
-
-Same shape as OAS but for GraphQL operations. The `operation`
-parameter has the GQL operation shape (root kind, field name). The
-GQL config has no `toEnrichmentDefaults` field.
 
 ### `toTsModelProjectionBase<E>(config)`
 
@@ -513,12 +499,6 @@ type OasOperationProjectionConstructorArgs<E = undefined> = {
   context: GenerateContextType
   settings: ContentSettings<E>
   operation: OasOperation
-}
-
-type GqlOperationProjectionConstructorArgs<E = undefined> = {
-  context: GenerateContextType
-  settings: ContentSettings<E>
-  operation: GqlOperation
 }
 
 type ModelProjectionArgs<E = undefined> = {

@@ -417,54 +417,6 @@ Deno.test('generateWithWorker - handles undefined clientSettings', async () => {
   }
 })
 
-Deno.test('generateWithWorker - posts GraphQL payload (protocol=gql, gqlSource) for graphql fileType', async () => {
-  let capturedPayload: unknown = null
-
-  globalThis.Worker = class {
-    constructor(url: string | URL, options?: WorkerOptions) {
-      const instance = new MockWorker(url.toString(), options)
-
-      instance.postMessage = (data: unknown) => {
-        const message = data as { type: string; payload: unknown }
-        if (message.type === 'GENERATE') {
-          capturedPayload = message.payload
-          setTimeout(() => {
-            instance.simulateMessage({
-              type: 'RESULT',
-              artifacts: {},
-              manifest: createMockManifest()
-            })
-          }, 0)
-        }
-      }
-
-      setTimeout(() => instance.simulateMessage({ type: 'READY' }), 0)
-
-      return instance as unknown as Worker
-    }
-  } as unknown as typeof Worker
-
-  try {
-    await generateWithWorker({
-      schemaContents: 'type Query { ping: Boolean }',
-      clientSettings: undefined,
-      fileType: 'graphql' as const,
-      bundlePath: './worker.ts'
-    })
-
-    const payload = capturedPayload as GeneratePayload
-    // The wire shape uses a `document` discriminated union now —
-    // `{ type: 'gql', value: <sdl> }` instead of the old
-    // `protocol: 'gql', gqlSource: <sdl>` flat shape.
-    assertEquals(payload.document.type, 'gql')
-    if (payload.document.type === 'gql') {
-      assertEquals(payload.document.value, 'type Query { ping: Boolean }')
-    }
-  } finally {
-    globalThis.Worker = OriginalWorker
-  }
-})
-
 Deno.test('generateWithWorker - posts OAS payload (protocol=oas, documentObject) for json fileType', async () => {
   let capturedPayload: unknown = null
 

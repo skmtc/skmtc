@@ -1,6 +1,6 @@
 # @skmtc/gen-typescript
 
-> Produce TypeScript `type` aliases from OpenAPI schemas and GraphQL types.
+> Produce TypeScript `type` aliases from OpenAPI schemas.
 
 A model generator (one Projection per schema component). Produces
 `type` aliases — not interfaces, not classes — so the output
@@ -35,8 +35,7 @@ right TS class.
   surprises.
 - **Configurable scalar map** via a factory function:
   `toTypescriptEntry({ scalars: {...}, replaceScalars: false })`.
-  Keys match OpenAPI `format` strings (`'date-time'`, `'email'`) or
-  GraphQL custom-scalar names (`'DateTime'`, `'JSON'`). The default
+  Keys match OpenAPI `format` strings (`'date-time'`, `'email'`). The default
   map covers common formats; user overrides merge on top unless
   `replaceScalars: true`.
 - **Module-level scalar state.** Calling `toTypescriptEntry`

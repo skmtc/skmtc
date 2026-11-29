@@ -18,4 +18,3 @@
 - [How idempotency works](how-idempotency-works.md) — the order-independence proof
 - [Why three phases](why-three-phases.md) — what combining phases would break
 - [Error handling philosophy](error-handling-philosophy.md) — lenient input, strict diagnostics
-- [The GraphQL asymmetry](the-graphql-asymmetry.md) — why GraphQL parses worker-side

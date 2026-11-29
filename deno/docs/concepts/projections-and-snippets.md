@@ -37,10 +37,10 @@ keeps the cache small and the authoring ergonomics natural.
 
 The full-citizen class for unit-of-output:
 
-- Extends a projection base *built by a factory*: the language veneer's
-  `toTsModelProjectionBase(config)`, `toTsOasOperationProjectionBase(config)`,
-  or `toTsGqlOperationProjectionBase(config)` (from `@skmtc/lang-typescript`)
-  returns the class the generator subclasses. Core's underlying factories
+- Extends a projection base *built by a factory*. The language veneer's
+  factory returns the class the generator subclasses:
+  `toTsModelProjectionBase(config)` or `toTsOasOperationProjectionBase(config)`
+  (from `@skmtc/lang-typescript`). Core's underlying factories
   (`toModelProjectionBase(base, config)` and siblings) do the assembly.
 - Has a class-level `id` (the generator package name)
 - Has static methods on the class: `toIdentifierName`, `toIdentifierType`,
@@ -69,13 +69,12 @@ Each is a class that extends an operation or model projection base. Each has the
 static `toIdentifierName` / `toExportPath` pair that makes it addressable in the
 cache.
 
-### The three projection-base factories
+### The two projection-base factories
 
 | Factory (lang veneer)              | Source unit                           | When                                             |
 | ---------------------------------- | ------------------------------------- | ------------------------------------------------ |
 | `toTsModelProjectionBase`          | An OAS schema component (a `refName`) | Generators that produce one file per type/schema |
 | `toTsOasOperationProjectionBase`   | An OAS operation (path + method)      | Generators that produce one file per endpoint    |
-| `toTsGqlOperationProjectionBase`   | A GraphQL operation                   | GraphQL-side generators                          |
 
 Each factory takes the generator's config (`id`, `toIdentifierName`,
 `toIdentifierType`, `toExportPath`, `toEnrichmentSchema`, …) and returns the

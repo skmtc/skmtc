@@ -1,9 +1,7 @@
 /**
  * Contract tests for `ParseContext`'s dependency-ref invalidation
  * pipeline (the `registerRef` + `registerRefError` + `removeErroredItems`
- * triple). The OAS side is exercised here; the GQL side mirrors this
- * shape with `protocol: 'gql'` and type-name keys instead of `$ref`
- * strings.
+ * triple).
  *
  * The contract is small and worth pinning explicitly because the
  * mechanism is subtle:

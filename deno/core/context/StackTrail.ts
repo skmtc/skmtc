@@ -280,8 +280,8 @@ export class StackTrail {
    * NOT resolve against the input document — this drops everything up to
    * and including the phase frame, leaving only the document-relative path.
    *
-   * Protocol-agnostic: the remaining frames are the input document's own
-   * keys (`components`, `paths`, … for OAS), never an `oas:`/`gql:` scheme.
+   * The remaining frames are the input document's own keys (`components`,
+   * `paths`, …), never an `oas:` scheme.
    *
    * Falls back to the full trail when no phase frame is present (a trail
    * seeded empty — e.g. in tests — is already document-relative). Returns

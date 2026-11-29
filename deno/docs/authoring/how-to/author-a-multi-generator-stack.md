@@ -31,14 +31,12 @@ exports: `import { TsProjection } from '@skmtc/gen-typescript'`.
 
 ### 2. Decide your projection base
 
-Three options:
+Two options:
 
 - `toTsOasOperationProjectionBase` — one artifact per
   `(path, method)`. The form and table both use this.
 - `toTsModelProjectionBase` — one artifact per schema. Used by
   `gen-typescript`, `gen-zod`, etc.
-- `toTsGqlOperationProjectionBase` — one artifact per root field.
-  Used by GraphQL-side generators.
 
 Your `base.ts` declares `id`, `toIdentifierName`,
 `toIdentifierType`, `toExportPath`, `toEnrichmentSchema` and
@@ -104,9 +102,6 @@ they produced output — verify the `files` map).
   Possible (`gen-arktype` could depend on `gen-typescript` for
   base types). The Driver flow is identical — the cache key
   shapes are model-shaped on both sides.
-- **GraphQL stack.** Replace `toOasOperationEntry` with
-  `toGqlOperationEntry`, replace HTTP-flavored peers with the
-  GraphQL counterpart. The coordination pattern is identical.
 
 ## Common questions
 

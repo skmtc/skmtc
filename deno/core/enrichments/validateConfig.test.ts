@@ -2,7 +2,7 @@ import { assert, assertEquals } from '@std/assert'
 import * as v from 'valibot'
 import { validateConfig } from './validateConfig.ts'
 import type { EnrichmentSource } from './toEnrichmentDescriptor.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { emptyEnrichmentSchema, generatorEnrichments } from '@/types/Enrichments.ts'
 
 const formSource: EnrichmentSource = {
   id: 'gen-form',
@@ -135,28 +135,19 @@ Deno.test('validateConfig — generator run-constant (_generator) value is valid
   assertEquals(issues[0].field, 'strict')
 })
 
-Deno.test('validateConfig — gql operation routing tags fieldName + rootKind', () => {
-  const gqlSource: EnrichmentSource = {
-    id: 'gen-gql',
-    type: 'gqlOperation',
-    supportsVariant: () => false,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: v.optional(v.object({ label: v.optional(v.string()) })),
-        generator: v.undefined(),
-        stack: v.undefined()
-      })
-  }
+Deno.test('validateConfig — an old [rootKind][fieldName] entry loads as any stale key does', () => {
+  // GraphQL input was removed. A config written for it still loads: the
+  // entry matches no subject, and nothing throws.
   const enrichments = {
-    'gen-gql': { mutation: { createUser: { main: { label: 42 } } } }
+    'gen-form': {
+      '/contacts': { post: { main: { title: 'Contact' } } },
+      query: { getUser: { main: { title: 'User' } } }
+    },
+    'gen-zod': { Customer: { main: { coerce: true } } }
   }
-  const issues = validateConfig(enrichments, [gqlSource])
-  assertEquals(issues.length, 1)
-  assertEquals(issues[0].scope, 'subject')
-  assertEquals(issues[0].subject, 'createUser')
-  assertEquals(issues[0].method, 'mutation')
-  assertEquals(issues[0].variant, 'main')
-  assertEquals(issues[0].field, 'label')
+
+  assertEquals(v.parse(generatorEnrichments, enrichments), enrichments)
+  assertEquals(validateConfig(enrichments, [formSource, modelSource]), [])
 })
 
 Deno.test('validateConfig — issues from multiple generators are aggregated', () => {

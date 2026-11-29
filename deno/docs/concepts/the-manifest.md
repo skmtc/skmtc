@@ -120,7 +120,6 @@ Under a generator ID, the levels are:
 
 - OAS operation: `[path][method]['variant'][variant]`
 - Webhook: `['webhook'][name][method]['variant'][variant]`
-- GraphQL operation: `[rootKind][fieldName]['variant'][variant]`
 - Model: `[refName]['variant'][variant]`
 
 Each leaf is one of five `ResultType` values:
@@ -208,7 +207,6 @@ type PreviewModule = { name: string; exportPath: string }
 type Source =
   | { type: 'oasOperation'; generatorId: string; operationPath: string; operationMethod: Method; variant: string }
   | { type: 'webhook'; generatorId: string; webhookName: string; webhookMethod: Method; variant: string }
-  | { type: 'gqlOperation'; generatorId: string; rootKind: GqlRootKind; fieldName: string; variant: string }
   | { type: 'model'; generatorId: string; refName: string; variant: string }
 ```
 
@@ -218,8 +216,8 @@ variant key otherwise (see [variants.md](variants.md)).
 
 The map is populated by `toArtifacts` after each per-item
 `transform` call. `toArtifacts` invokes the generator's optional
-`toPreviewModule({ context, operation })` (or the model/gql
-variants) and pairs the returned module with a source descriptor
+`toPreviewModule({ context, operation })` (or its model
+variant) and pairs the returned module with a source descriptor
 identifying which `(generator, item)` produced it.
 
 A `Preview` says: "Generator `X` produced a UI-renderable artifact
@@ -239,8 +237,8 @@ output or exit codes.
 
 ```ts
 type ParseIssue =
-  | { protocol: 'oas' | 'gql'; level: 'error'; type, location, message, cause? }
-  | { protocol: 'oas' | 'gql'; level: 'warning'; type, location, message }
+  | { protocol: 'oas'; level: 'error'; type, location, message, cause? }
+  | { protocol: 'oas'; level: 'warning'; type, location, message }
 ```
 
 The full diagnostic stream from the Parse phase. Includes:

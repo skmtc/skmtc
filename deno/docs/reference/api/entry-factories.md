@@ -1,17 +1,16 @@
 # Entry factories
 
-> The three factories that produce a generator's pipeline entry —
-> `toOasOperationEntry`, `toGqlOperationEntry`, and `toModelEntry`.
+> The two factories that produce a generator's pipeline entry —
+> `toOasOperationEntry` and `toModelEntry`.
 > Each takes a config object and returns a `*Entry` value whose
 > `type` discriminator routes it through the dispatcher's matching
-> per-protocol loop.
+> per-kind loop.
 
 A generator's `src/mod.ts` calls one of these factories and exports
-the result as the package default. The exported entry is what the
-pipeline iterates over: for every operation (OAS or GQL) or every
-schema component (model) it visits — per variant, for
-variants-aware generators — the dispatcher invokes the entry's
-`transform` callback.
+the result as the package default. The pipeline iterates over the
+exported entry. For each operation or schema component (model) it
+visits, the dispatcher calls the entry's `transform` callback. A
+variants-aware generator gets one call for each variant.
 
 Output is produced by side effects inside `transform`, not by the
 return value (`transform` returns `void`) — see
@@ -20,37 +19,35 @@ return value (`transform` returns `void`) — see
 ## Source
 
 - `skmtc/deno/core/dsl/operation/oas/toOasOperationEntry.ts` — `OasOperationEntry`
-- `skmtc/deno/core/dsl/operation/gql/toGqlOperationEntry.ts` — `GqlOperationEntry`
 - `skmtc/deno/core/dsl/model/toModelEntry.ts` — `ModelEntry`
 
 Argument-shape type files:
 
 - `skmtc/deno/core/dsl/operation/oas/types.ts`
-- `skmtc/deno/core/dsl/operation/gql/types.ts`
 - `skmtc/deno/core/dsl/model/types.ts`
 
-(A fourth flavor exists for OpenAPI 3.1 and 3.2 webhooks — see
+(A third flavor exists for OpenAPI 3.1 and 3.2 webhooks — see
 [webhook generators](webhook-generators.md).)
 
-## The three factories at a glance
+## The two factories at a glance
 
-| | `toOasOperationEntry` | `toGqlOperationEntry` | `toModelEntry` |
-|---|---|---|---|
-| **Iterates** | OAS operations (`oasDocument.operations`) | GQL operations (`gqlDocument.operations`) | Schema components (refNames) |
-| **`type` discriminator** | `'oasOperation'` | `'gqlOperation'` | `'model'` |
-| **`transform` subject arg** | `operation: OasOperation` | `operation: GqlOperation` | `ref: RefParts` |
-| **`transform` return** | `void` | `void` | `void` |
-| **`isSupported`** | Optional; default `() => true` | Optional; default `() => true` | Optional; default `() => true` (predicate gets `ref`, no `operation`) |
-| **Enrichment routing path (projection-base `toEnrichments`)** | `enrichments.<id>.<operation.path>.<operation.method>.<variant>` | `enrichments.<id>.<operation.rootKind>.<operation.fieldName>.<variant>` | `enrichments.<id>.<refName>.<variant>` |
-| **Companion projection-base factory (veneer)** | `toTsOasOperationProjectionBase` | `toTsGqlOperationProjectionBase` | `toTsModelProjectionBase` |
+| | `toOasOperationEntry` | `toModelEntry` |
+|---|---|---|
+| **Iterates** | OAS operations (`oasDocument.operations`) | Schema components (refNames) |
+| **`type` discriminator** | `'oasOperation'` | `'model'` |
+| **`transform` subject arg** | `operation: OasOperation` | `ref: RefParts` |
+| **`transform` return** | `void` | `void` |
+| **`isSupported`** | Optional; default `() => true` | Optional; default `() => true` (predicate gets `ref`, no `operation`) |
+| **Enrichment routing path (projection-base `toEnrichments`)** | `enrichments.<id>.<operation.path>.<operation.method>.<variant>` | `enrichments.<id>.<refName>.<variant>` |
+| **Companion projection-base factory (veneer)** | `toTsOasOperationProjectionBase` | `toTsModelProjectionBase` |
 
-The three factories share the same backbone; the differences are
+The two factories share the same backbone; the differences are
 small but consequential. The rest of this page enumerates the
 config surface and documents the model asymmetry.
 
 ## Common config fields
 
-These appear on all three factories:
+These appear on both factories:
 
 ### `id: string` (required)
 
@@ -73,12 +70,12 @@ manifest. It's the lookup key for enrichment routing.
 ### `transform: ({ context, <operation|ref>, variant }) => void` (required)
 
 The per-item callback. The dispatcher calls it once for every
-operation (OAS, GQL) or every schema component (model) — and, for
+operation or every schema component (model) — and, for
 variants-aware generators, once per declared variant — that the
 engine visits. Output is produced **only** through side effects on
 `context` (`insertOperation`, `insertModel`,
 `insertNormalizedModel`, the lang `register` function) — the return
-type is `void` in all three factories.
+type is `void` in both factories.
 
 ```ts
 transform({ context, operation, variant }) {
@@ -185,7 +182,7 @@ schema" and the enrichment service can respond. Most generators
 don't use this. See
 [enrichments concept](../../authoring/how-to/add-enrichment-options.md#ai-driven-enrichments--enrichmentrequest).
 
-## All three factories: `isSupported`
+## Both factories: `isSupported`
 
 ```ts
 isSupported?: ({
@@ -245,23 +242,14 @@ For a ref into a `$defs` entry or a property, `insertModel` calls the
 predicate with that ref. Pass the whole `ref` to `resolveSchemaRefOnce`,
 so the lookup finds the deep target, not a component of the same name.
 
-## The GQL `acc`-return contract (removed)
-
-Older cores threaded an accumulator (`acc`) through GQL `transform`
-calls and required every branch to `return acc`. That asymmetry is
-gone: all three factories now type `transform` as
-`({ context, <operation|ref>, variant }) => void` — there is no
-accumulator to thread and nothing to return. Historical background:
-[the-graphql-asymmetry](../../explanation/the-graphql-asymmetry.md).
-
 ## What the factory returns
 
 Each factory returns a `*Entry` value with the same shape as the
 config you handed in, plus:
 
-- `type: 'oasOperation' | 'gqlOperation' | 'model'` — the
+- `type: 'oasOperation' | 'model'` — the
   discriminator the dispatcher reads to route to the right
-  per-protocol loop.
+  per-kind loop.
 - `isSupported` — always present on a built entry (defaulted to
   `() => true` when omitted).
 - `supportsVariant` — always present (defaulted to `() => false`).
@@ -283,9 +271,6 @@ type OasOperationEntry<E = undefined> = {
   projections?: readonly DeclaredProjection[]
 }
 
-// GQL — operation/gql/toGqlOperationEntry.ts
-// GqlOperationEntry: identical structure, GqlOperation types
-
 // Model — dsl/model/toModelEntry.ts
 type ModelEntry<E = undefined> = {
   id: string
@@ -301,7 +286,7 @@ type ModelEntry<E = undefined> = {
 }
 ```
 
-## Three complete examples
+## Two complete examples
 
 ### OAS operation entry
 
@@ -335,33 +320,6 @@ const curlEntry = toOasOperationEntry<EnrichmentSchema>({
 })
 
 export default curlEntry
-```
-
-### GraphQL operation entry
-
-```ts
-// gen-gql-mutation/src/mod.ts
-import { toGqlOperationEntry, synthesizeArgsObject } from '@skmtc/core'
-import { GqlMutation } from './GqlMutation.ts'
-import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
-import denoJson from '../deno.json' with { type: 'json' }
-
-const gqlMutationEntry = toGqlOperationEntry<EnrichmentSchema>({
-  id: denoJson.name,
-  toEnrichmentSchema,
-
-  isSupported({ operation }) {
-    return operation.rootKind === 'mutation' &&
-      synthesizeArgsObject(operation) !== undefined
-  },
-
-  transform({ context, operation }) {
-    if (operation.rootKind !== 'mutation') return
-    context.insertOperation({ projection: GqlMutation, operation })
-  }
-})
-
-export default gqlMutationEntry
 ```
 
 ### Model entry
@@ -435,14 +393,14 @@ are two different factory calls with overlapping config:
 |---|---|---|
 | `id` | yes | yes (must match) |
 | `transform` | yes | — |
-| `isSupported` | yes (all three) | yes (all three) |
+| `isSupported` | yes (both) | yes (both) |
 | `toEnrichmentSchema` | yes | yes (must match) |
 | `toIdentifierName` | — | yes |
 | `toIdentifierType` | — | yes |
 | `toExportPath` | — | yes |
 | `toPreviewModule` | yes | — |
 | `toEnrichmentRequest` | yes | — |
-| `toEnrichmentDefaults` | yes (typically forwards the base's static) | yes (model and OAS) |
+| `toEnrichmentDefaults` | yes (typically forwards the base's static) | yes |
 | `supportsVariant` | yes | — |
 | `projections` | yes (optional) | — |
 
@@ -460,7 +418,7 @@ See [projection-bases](projection-bases.md).
 ### Can the same generator produce both model and operation output?
 
 No, not from a single Entry. Each Entry has one `type` discriminator
-and only sees one per-protocol loop. If you need both, export two
+and only sees one per-kind loop. If you need both, export two
 Entries — one for each — and list both in the project's
 `worker.ts` generator map.
 
@@ -524,7 +482,6 @@ local generations don't use it. See
 - [Concept: Generators as packages](../../concepts/generators-as-packages.md) — where `src/mod.ts` sits in the package layout
 - [Concept: Enrichments](../../concepts/enrichments.md) — routing paths, parsing, AI-driven requests
 - [Concept: Cross-generator coordination](../../concepts/cross-generator-coordination.md) — `isSupported` as capability claim
-- [Explanation: The GraphQL asymmetry](../../explanation/the-graphql-asymmetry.md) — why GQL `transform` is different
 - [Tutorial 02: Authoring a model generator](../../authoring/tutorials/02-authoring-a-model-generator.md)
 - [Tutorial 03: Authoring an operation generator](../../authoring/tutorials/03-authoring-an-operation-generator.md)
 - [Tutorial: authoring a model generator](../../authoring/tutorials/02-authoring-a-model-generator.md) — building an entry end to end

@@ -12,9 +12,9 @@ The whole mechanism in one page:
 its producer side.
 
 If you have written generators for other tools (orval,
-openapi-generator, kubb, graphql-codegen) you probably expect the
-following: the engine walks the schema, calls your transform for
-each item, and writes whatever your transform returns to disk.
+openapi-generator, kubb), you probably expect this. The engine
+walks the schema and calls your transform for each item. Then it
+writes to disk what your transform returns.
 Maybe with templates as the rendering step. Skmtc works
 differently in two specific ways that, if missed, lead to silent
 no-output bugs no error message will ever explain.
@@ -41,7 +41,6 @@ kind:
 
 - `oasOperation` — over `oasDocument.operations`
 - `webhook` — over `oasDocument.webhooks`
-- `gqlOperation` — over `gqlDocument.operations`
 - `model` — over schema refNames
 
 Each item is a subject (`core/context/Subject.ts`). A subject holds
@@ -137,7 +136,7 @@ trailing `args` carries `{ destinationPath?, noExport?, variant?, options }`.
 an options type, refused when it does not.)
 
 The cross-generator coordination APIs. Both delegate to a Driver
-class (`OasOperationDriver`, `GqlOperationDriver`, `ModelDriver`)
+class (`OasOperationDriver`, `ModelDriver`)
 that:
 
 1. Computes `settings = { identifier, exportPath, enrichments }`
@@ -325,11 +324,11 @@ happen is mediated by the cache.
 The `toGeneratorConfigMap` argument to `toArtifacts` returns a
 `Record<generatorId, GeneratorConfig>`. `toArtifacts` iterates
 `Object.values(map)`. Each config carries a `type` field
-(`'oasOperation' | 'gqlOperation' | 'model'`) and `toArtifacts`
+(`'oasOperation' | 'webhook' | 'model'`) and `toArtifacts`
 routes by that.
 
 A generator's `mod.ts` exports a config produced by
-`toOasOperationEntry`, `toGqlOperationEntry`, or `toModelEntry`.
+`toOasOperationEntry`, `toWebhookEntry`, or `toModelEntry`.
 The exported config is what populates the map.
 
 ### Can I produce output without a Projection?

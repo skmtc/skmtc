@@ -6,11 +6,9 @@ import { dirname, fromFileUrl, join, relative, resolve } from '@std/path'
  *
  * Builds a self-contained project in a temp dir (deno.json + worker.ts
  * + bundle.js), drops a fixture schema next to it, and shells out to
- * `cli/mod.ts generate <project> <schema>` via `Deno.Command`. The
- * GraphQL tests assert on stdout: file count, parse-issue formatting,
- * and the precise issue lines that should fire for the fixture schema.
- * The OpenAPI tests check which stream a parse warning's log line goes
- * to, with and without `--json`.
+ * `cli/mod.ts generate <project> <schema>` via `Deno.Command`. The tests
+ * check which stream a parse warning's log line goes to, with and without
+ * `--json`, and how a schema URL that answers with an error fails.
  *
  * Slow (one bundle build per test run, ~1s) but full end-to-end —
  * catches any wire-shape regression in the worker → host channel
@@ -29,27 +27,7 @@ const FIXTURES_DIR = join(TEST_DIR, '.fixtures')
 /** The workspace members `skmtc generate` pins in the project, by directory. */
 const LINKED_MEMBERS = ['core', 'worker']
 
-const PROJECT_NAME = 'gql-smoke'
-
-const FIXTURE_SDL = /* GraphQL */ `
-  directive @auth(role: String!) on FIELD_DEFINITION
-
-  type User {
-    id: ID!
-    name: String!
-    grid: [[Int]]
-    posts(limit: Int): [Post!]!
-  }
-
-  type Post {
-    id: ID!
-    title: String!
-  }
-
-  type Query {
-    me: User
-  }
-`
+const PROJECT_NAME = 'cli-smoke'
 
 /**
  * The fixture project's `deno.json`: only `links` to the workspace
@@ -113,6 +91,28 @@ const FIXTURE_CLIENT_JSON = JSON.stringify(
   2
 )
 
+/**
+ * An OpenAPI document with one parse warning: a property OpenAPI does not
+ * define on a schema (`UNEXPECTED_PROPERTY`).
+ */
+const WARNING_SCHEMA = {
+  fileName: 'schema.json',
+  contents: JSON.stringify({
+    openapi: '3.0.3',
+    info: { title: 'Parse warning', version: '1.0.0' },
+    paths: {},
+    components: {
+      schemas: {
+        User: {
+          type: 'object',
+          notAKeyword: true,
+          properties: { name: { type: 'string' } }
+        }
+      }
+    }
+  })
+}
+
 type SetupResult = {
   /** Acts as the SKMTC root for the CLI invocation (contains `.skmtc/`). */
   fixtureRoot: string
@@ -126,10 +126,7 @@ type SetupResult = {
  */
 const setup = async (
   uniqueSuffix: string,
-  schema: { fileName: string; contents: string } = {
-    fileName: 'schema.graphql',
-    contents: FIXTURE_SDL
-  }
+  schema: { fileName: string; contents: string } = WARNING_SCHEMA
 ): Promise<SetupResult> => {
   const fixtureRoot = join(FIXTURES_DIR, `${PROJECT_NAME}-${uniqueSuffix}`)
   // Wipe any leftover state from a previous interrupted run.
@@ -207,113 +204,11 @@ const runGenerate = async (
 }
 
 Deno.test({
-  name: 'CLI smoke - graphql schema generates files and surfaces parseIssues',
-  // Bundle build + worker spawn dominate the time; allow generous slack.
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: async () => {
-    const { fixtureRoot, schemaPath } = await setup('issues')
-    try {
-      const { stdout } = await runGenerate(fixtureRoot, schemaPath)
-
-      // Top-line generation summary present. Without --count-tokens the
-      // CLI emits "Generated M files under <basePath> in <ms>ms." —
-      // assert on the stable anchors of that sentence.
-      assertStringIncludes(stdout, 'Generated')
-      assertStringIncludes(stdout, 'files under')
-      assertEquals(stdout.includes(' tokens, '), false)
-
-      // With --count-tokens, mod.ts passes the flag through and the line
-      // names the count.
-      const counted = await runGenerate(fixtureRoot, schemaPath, ['--count-tokens'])
-
-      assertMatch(counted.stdout, /Generated \d[\d,]* tokens, /)
-
-      // The file is named by the model's `ref.refName`.
-      const generated = join(fixtureRoot, 'generated', 'types', 'User.generated.ts')
-      await Deno.stat(generated)
-
-      // The fixture schema has 3 distinct issue categories — one of each
-      // exercises a different code path in GqlParseContext.
-      assertStringIncludes(stdout, 'Parse issues')
-      assertStringIncludes(stdout, 'DROPPED_DIRECTIVE')
-      assertStringIncludes(stdout, 'NESTED_LIST_LOSSY')
-      assertStringIncludes(stdout, 'SKIPPED_FIELD_ARGUMENTS')
-
-      // Specific locations the parser should attribute issues to.
-      // StackTrail locations use `:` as the segment separator on the
-      // wire, so `User:grid` and `User:posts:limit` are the forms
-      // that appear in the CLI's printed parse-issue list.
-      assertStringIncludes(stdout, '@auth')
-      assertStringIncludes(stdout, 'User:grid')
-      assertStringIncludes(stdout, 'User:posts:limit')
-    } finally {
-      await teardown(fixtureRoot)
-    }
-  }
-})
-
-Deno.test({
-  name: 'CLI smoke - clean graphql schema produces no parse issues',
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: async () => {
-    const { fixtureRoot, schemaPath } = await setup('clean')
-    try {
-      // Overwrite with a clean schema (no directives, no nested lists,
-      // no non-root field args).
-      await Deno.writeTextFile(
-        schemaPath,
-        /* GraphQL */ `
-          type User {
-            id: ID!
-            name: String!
-          }
-          type Query {
-            me: User!
-          }
-        `
-      )
-
-      const { stdout } = await runGenerate(fixtureRoot, schemaPath)
-
-      assertStringIncludes(stdout, 'Generated')
-      // The "Parse issues" section should NOT appear for a clean schema.
-      assertEquals(stdout.includes('Parse issues'), false)
-    } finally {
-      await teardown(fixtureRoot)
-    }
-  }
-})
-
-/**
- * An OpenAPI document with one parse warning: a property OpenAPI does not
- * define on a schema (`UNEXPECTED_PROPERTY`).
- */
-const WARNING_SCHEMA = {
-  fileName: 'schema.json',
-  contents: JSON.stringify({
-    openapi: '3.0.3',
-    info: { title: 'Parse warning', version: '1.0.0' },
-    paths: {},
-    components: {
-      schemas: {
-        User: {
-          type: 'object',
-          notAKeyword: true,
-          properties: { name: { type: 'string' } }
-        }
-      }
-    }
-  })
-}
-
-Deno.test({
   name: 'CLI smoke - generate --json with a parse warning writes only JSON to stdout',
   sanitizeResources: false,
   sanitizeOps: false,
   fn: async () => {
-    const { fixtureRoot, schemaPath } = await setup('json-warning', WARNING_SCHEMA)
+    const { fixtureRoot, schemaPath } = await setup('json-warning')
     try {
       const { stdout, stderr } = await runGenerate(fixtureRoot, schemaPath, ['--json'])
 
@@ -339,13 +234,21 @@ Deno.test({
   sanitizeResources: false,
   sanitizeOps: false,
   fn: async () => {
-    const { fixtureRoot, schemaPath } = await setup('text-warning', WARNING_SCHEMA)
+    const { fixtureRoot, schemaPath } = await setup('text-warning')
     try {
       const { stdout, stderr } = await runGenerate(fixtureRoot, schemaPath)
 
       assertStringIncludes(stdout, 'Generated')
+      assertStringIncludes(stdout, 'files under')
+      assertEquals(stdout.includes(' tokens, '), false)
       assertStringIncludes(stderr, '[WARN]')
       assertEquals(stdout.includes('[WARN]'), false)
+
+      // With --count-tokens, mod.ts passes the flag through and the line
+      // names the count.
+      const counted = await runGenerate(fixtureRoot, schemaPath, ['--count-tokens'])
+
+      assertMatch(counted.stdout, /Generated \d[\d,]* tokens, /)
     } finally {
       await teardown(fixtureRoot)
     }

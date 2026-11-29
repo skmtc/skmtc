@@ -3,7 +3,7 @@
 > Install generators, configure them, and run Skmtc to generate code
 > from your schemas.
 
-Skmtc generates TypeScript from an OpenAPI v3 or GraphQL schema — types,
+Skmtc generates TypeScript from an OpenAPI document — types,
 validators, query hooks, forms, mocks, and server routes, all from one
 schema in one run, all consistent with each other. Add a field to the
 schema, regenerate, and every artifact updates together. The output is
@@ -14,7 +14,7 @@ honest fit test.
 
 ## Who this is for
 
-You have an OpenAPI v3 or GraphQL schema and want code generated from it. Everything in this tree works with installed generators and JSON configuration — using Skmtc never requires writing or reading generator source code.
+You have an OpenAPI document and want code generated from it. Everything in this tree works with installed generators and JSON configuration — using Skmtc never requires writing or reading generator source code.
 
 If you find yourself wanting to change a hardcoded value in a generator, that's the one thing configuration can't do: see [`authoring/`](../authoring/) (authoring generators) when you get there.
 

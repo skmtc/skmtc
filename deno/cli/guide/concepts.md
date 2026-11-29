@@ -1,7 +1,7 @@
 <!-- topic model: The workspace: root, project, config, bundle and manifest -->
 ## Mental model
 
-The Skmtc CLI generates code from OpenAPI v3 or GraphQL SDL documents.
+The Skmtc CLI generates code from OpenAPI v3 documents.
 It's a Deno binary that wraps a project workspace under
 `<root>/.skmtc/`, fetches generators from JSR, and runs them against a
 schema source pinned in each project.

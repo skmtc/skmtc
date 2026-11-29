@@ -5,6 +5,8 @@
  */
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
+import * as v from 'valibot'
+import { manifestContent } from '@/types/Manifest.ts'
 import toWorker, { buildAttributionState } from '@/worker/mod.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 
@@ -100,16 +102,39 @@ Deno.test('toWorker - an unknown message type posts an ERROR instead of throwing
   })
 })
 
-Deno.test('toWorker - a pipeline failure posts an ERROR with the message and stack', () => {
+Deno.test('toWorker - a message the worker cannot read posts an ERROR', () => {
   withWorkerScope(({ posted, send }) => {
     toWorker(emptyGenerators)
 
-    // No document: toArtifacts throws, and the host must hear about it.
-    send({ type: 'GENERATE', payload: {} })
+    // No payload: the worker throws before the run, and the host must hear about it.
+    send({ type: 'GENERATE' })
 
     const result = posted.at(-1)
     assertEquals(result?.type, 'ERROR')
     assertEquals(typeof result?.error, 'string')
+  })
+})
+
+Deno.test('toWorker - a payload with no document posts a RESULT with a RUN_FAILED issue', () => {
+  withWorkerScope(({ posted, send }) => {
+    toWorker(emptyGenerators)
+
+    send({ type: 'GENERATE', payload: {} })
+
+    const result = posted.at(-1)
+    assertEquals(result?.type, 'RESULT')
+
+    const { parseIssues } = v.parse(manifestContent, result?.manifest)
+    assertEquals(
+      parseIssues.map(({ type, message }) => ({ type, message })),
+      [
+        {
+          type: 'RUN_FAILED',
+          message:
+            'parse phase failed: The document is not an OpenAPI document: Skmtc reads only OpenAPI 3.0, 3.1 and 3.2'
+        }
+      ]
+    )
   })
 })
 

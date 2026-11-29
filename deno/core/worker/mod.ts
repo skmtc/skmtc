@@ -93,8 +93,7 @@ const toWorkerScope = (): WorkerScope => {
  *
  * The worker accepts a single `GENERATE` message whose payload carries
  * a {@link SkmtcDocumentInput} `document` field. `toArtifacts` runs the
- * protocol-specific parse step inside the pipeline based on
- * `document.type` — the worker itself doesn't branch on protocol.
+ * parse step inside the pipeline.
  *
  * `parseIssues` are nested inside the manifest now; the worker forwards
  * the manifest as-is and no separate field travels on the wire.

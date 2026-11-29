@@ -1,7 +1,7 @@
 # Variants
 
-A **variant** is a named axis below `(operation, method)` (OAS),
-`(rootKind, fieldName)` (GraphQL), or `refName` (models) along which
+A **variant** is a named axis below `(operation, method)` (operations)
+or `refName` (models) along which
 a single source item can produce *N* Definitions instead of one.
 Variants are how Skmtc handles a consumer whose UI or runtime
 produces multiple artifacts from a single endpoint or schema. The
@@ -18,7 +18,6 @@ common cases:
 - Variants live one level deeper than the pre-variants enrichment
   leaf:
   - OAS:    `enrichments[generatorId][path][method][variantName]`
-  - GQL:    `enrichments[generatorId][rootKind][fieldName][variantName]`
   - Model:  `enrichments[generatorId][refName][variantName]`
 - `'main'` is always present. If the consumer writes any variants at
   all without `'main'`, the engine throws at start.
@@ -77,17 +76,15 @@ The variant flows through:
   — every callback that runs per `(item, variant)` receives the
   variant string. Models' `transform`/`toPreviewModule`/
   `toMappingModule` receive it too.
-- **`GeneratorKey`** — operations went from 3 to 4 segments and
-  models went from 2 to 3 segments, with `variant` appended in both
-  cases (`id|path|method|variant`, `id|rootKind|fieldName|variant`,
-  `id|modelKey|variant`). The `modelKey` is a component's `refName`, or
-  the whole pointer of any other model.
+- **`GeneratorKey`** — `variant` is the last segment. An operation
+  key has 4 segments (`id|path|method|variant`). A model key has 3
+  segments (`id|modelKey|variant`). The `modelKey` is a component's
+  `refName`, or the whole pointer of any other model.
 - **`StackTrail`** — each variant adds the frames `variant` and
   `<name>` after the item frames (`[<root>, <gen-id>, <path>, <method>,
   'variant', <name>]` for operations; `[<root>, <gen-id>, <refName>,
   'variant', <name>]` for models).
-- **Manifest source** — `OasOperationSource`, `GqlOperationSource`,
-  and `ModelSource` all carry the variant; one manifest entry per
+- **Manifest source** — `OasOperationSource` and `ModelSource` both carry the variant; one manifest entry per
   `(item, variant)`.
 
 ## The six invariants

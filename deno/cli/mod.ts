@@ -789,7 +789,7 @@ const run = async () => {
     .command('variants', migrateVariantsCommand)
 
   await new Command()
-    .description('Generate code from an OpenAPI or GraphQL schema')
+    .description('Generate code from an OpenAPI schema')
     // Root-local (not global) so it never clashes with `deploy
     // --version <v>`. `standalone` means it can't be combined with a
     // subcommand; the action prints the version and exits.

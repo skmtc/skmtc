@@ -15,8 +15,8 @@ rendered style).
 A stock generator is a published `@skmtc/gen-*` package on JSR. Each
 ships:
 
-- An `Entry` (`toOasOperationEntry` / `toModelEntry` /
-  `toGqlOperationEntry`) exported from `src/mod.ts`
+- An `Entry` (`toOasOperationEntry` / `toModelEntry`) exported from
+  `src/mod.ts`
 - One or more `Projection` classes (`src/<Name>.ts`)
 - An optional enrichment schema (`src/enrichments.ts`)
 - A `deno.json` declaring its peer dependencies

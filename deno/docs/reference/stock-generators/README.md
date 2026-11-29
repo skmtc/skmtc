@@ -11,7 +11,7 @@ are and how to use them as starting points to clone and edit.
 
 | Generator | Produces |
 | --- | --- |
-| [`@skmtc/gen-typescript`](gen-typescript.md) | TypeScript `type` aliases from OpenAPI schemas and GraphQL types |
+| [`@skmtc/gen-typescript`](gen-typescript.md) | TypeScript `type` aliases from OpenAPI schemas |
 | [`@skmtc/gen-zod`](gen-zod.md) | Zod validation schemas from OpenAPI schemas |
 | [`@skmtc/gen-valibot`](gen-valibot.md) | Valibot validation schemas from OpenAPI schemas |
 | [`@skmtc/gen-arktype`](gen-arktype.md) | ArkType validation schemas from OpenAPI schemas |

@@ -81,7 +81,7 @@ The unchecked boxes reflect docs not yet *systematically swept* for novel discre
 
 **Verification command:**
 ```bash
-grep -n "subjectSegments" core/dsl/operation/oas/toOasOperationProjectionBase.ts core/dsl/model/toModelProjectionBase.ts core/dsl/operation/gql/toGqlOperationProjectionBase.ts core/enrichments/parseEnrichmentUmbrella.ts
+grep -n "subjectSegments" core/dsl/operation/oas/toOasOperationProjectionBase.ts core/dsl/model/toModelProjectionBase.ts core/enrichments/parseEnrichmentUmbrella.ts
 ```
 
 **Actual (verbatim from source):**
@@ -452,8 +452,8 @@ Documents only:
 
 **Verification command:**
 ```bash
+# GQL input was removed (#520), so this checks only the OAS half.
 grep -A 20 "^export type OasIssueType" core/context/generateTypes.ts
-grep -A 10 "^export type GqlIssueType" core/context/ParseIssue.ts
 ```
 
 **Actual (verbatim from source):**

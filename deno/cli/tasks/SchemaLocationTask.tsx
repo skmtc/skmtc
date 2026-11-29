@@ -14,7 +14,7 @@ export const SchemaLocationTask = ({ project }: SchemaLocationTaskProps) => {
 
   return (
     <StringTask
-      prompt="Input schema path or URL (.json / .yaml / .graphql)"
+      prompt="Input schema path or URL (.json / .yaml)"
       defaultValue={
         schemaSource?.type === 'local' ? relative(absoluteRootPath, schemaSource.path) : undefined
       }

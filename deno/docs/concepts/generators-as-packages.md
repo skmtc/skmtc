@@ -84,10 +84,9 @@ The function the engine calls to register the generator. Pick the
 factory matching what the generator operates on:
 
 - `toOasOperationEntry` — one file per OAS operation
-- `toGqlOperationEntry` — one file per GraphQL operation
 - `toModelEntry` — one file per schema component (refName)
 
-The three share a config skeleton; differences are documented in
+The two share a config skeleton; differences are documented in
 [entry-factories reference](../reference/api/entry-factories.md).
 
 **OAS operation entry:**
@@ -140,26 +139,9 @@ document. An optional `isSupported({ context, ref, variant })` gates
 which models the engine dispatches; see
 [entry factories](../reference/api/entry-factories.md).
 
-**GraphQL operation entry** — same skeleton, keyed on `rootKind` /
-`fieldName` instead of `path` / `method`:
-
-```ts
-const MyGqlEntry = toGqlOperationEntry<EnrichmentSchema>({
-  id: denoJson.name,
-  toEnrichmentSchema,
-  isSupported({ operation }) {
-    return operation.rootKind === 'mutation'
-  },
-  transform({ context, operation }) {
-    if (operation.rootKind !== 'mutation') return
-    context.insertOperation({ projection: MyGen, operation })
-  }
-})
-```
-
-A side-by-side comparison of the three factories — config fields and
+A side-by-side comparison of the factories — config fields and
 enrichment routing paths — is in the
-[entry-factories reference](../reference/api/entry-factories.md#the-three-factories-at-a-glance).
+[entry-factories reference](../reference/api/entry-factories.md#the-two-factories-at-a-glance).
 
 ### `src/base.ts` (projection base)
 

@@ -10,7 +10,6 @@ import type { OasRequestBody } from '../requestBody/RequestBody.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
 import type { OasDocument } from '../document/Document.ts'
-import type { GqlDocument } from '@/gql/document/GqlDocument.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type { RefName } from '../../types/RefName.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -233,10 +232,8 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    *
    * @param fields - Reference field data including refType and $ref
    * @param context - The parse context, or what `clone` passes in its place:
-   *   the discriminated document containing the referenced component (for
-   *   OAS, refs resolve through the document's components; for GQL, through
-   *   the document's registry, as GQL only ever creates schema refs) and the
-   *   current trail.
+   *   the document containing the referenced component (refs resolve
+   *   through the document's components) and the current trail.
    */
   constructor(fields: RefFields<T>, context: RefContext) {
     super(context)
@@ -388,10 +385,9 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
   }
 
   /**
-   * Resolves this reference one level. Dispatches on the document's
-   * protocol — OAS reads a component from `document.components.<bucket>`,
-   * and any other target from the targets the parser kept by pointer
-   * (`OasDocument.toRefTarget`); GQL reads from `document.registry.schemas`.
+   * Resolves this reference one level. It reads a component from
+   * `document.components.<bucket>`, and any other target from the targets
+   * the parser kept by pointer (`OasDocument.toRefTarget`).
    *
    * @returns Either the resolved component or another reference in the chain
    * @throws {DanglingRefError} when the reference names nothing in the
@@ -405,10 +401,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
       throw new DanglingRefError(this.$ref)
     }
 
-    const resolved =
-      this.#document.type === 'oas'
-        ? this.#resolveOasOnce(this.#document.value)
-        : this.#resolveGqlOnce(this.#document.value)
+    const resolved = this.#resolveOasOnce(this.#document.value)
 
     if (!resolved) {
       throw new DanglingRefError(this.$ref, { remote: isRemoteRefPath(this.refPath) })
@@ -475,16 +468,6 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
         throw new Error(`Unhandled ref type: ${_exhaustive}`)
       }
     }
-  }
-
-  #resolveGqlOnce(document: GqlDocument): ResolvedRef<T> | OasRef<T> | undefined {
-    // GraphQL only ever creates schema refs — there's no GQL concept
-    // of a response/parameter/header/etc. ref. The refType field is
-    // still typed by `T` for the OAS variants; on the GQL branch we
-    // always do a schema lookup and let the post-lookup refType-vs-
-    // oasType check catch any caller that constructed a non-schema
-    // ref pointing at a GQL document.
-    return document.registry.schemas[this.refName] as ResolvedRef<T> | OasRef<T> | undefined
   }
 
   /**
@@ -630,10 +613,8 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
   }
 
   /**
-   * Returns the discriminated parsed document this ref resolves
-   * through. OAS variant carries the parent `OasDocument`; GQL variant
-   * carries the parent `GqlDocument` (whose registry holds the
-   * schemas).
+   * Returns the parsed document this ref resolves through: the parent
+   * `OasDocument`, wrapped.
    */
   get document(): SkmtcParsedDocument {
     return this.#document

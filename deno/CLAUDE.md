@@ -197,7 +197,6 @@ The CLI uses Cliffy framework with these patterns:
 - `context/` - `ParseContext`, `GenerateContext`, `RenderContext`, `CoreContext`
 - `dsl/` - `Identifier`, `SnippetBase`, the neutral bases (`DefinitionBase`/`CodeFileBase`/`ImportBase`/`ReExportBase`), projection-base factories (concrete `TsFile`/`TsImport`/`TsDefinition` live in `lang-typescript/`)
 - `oas/` - OpenAPI v3 schema types and parsing
-- `gql/` - GraphQL types and parsing
 - `run/` - `toArtifacts`, `toV3JsonDocument` entry points
 - `helpers/` - Naming and string utilities
 - `types/` - Manifest, Settings, branded types

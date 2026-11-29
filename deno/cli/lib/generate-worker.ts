@@ -15,9 +15,8 @@ export const description =
 type GenerateWithWorkerArgs = {
   schemaContents: string
   /**
-   * File type of the schema source. `json`/`yaml` route through the
-   * OpenAPI converter; `graphql` is sent as raw SDL — the worker calls
-   * the GraphQL parser internally.
+   * File type of the schema source. Both `json` and `yaml` route through
+   * the OpenAPI converter.
    */
   fileType: FileType
   clientSettings: ClientSettings | undefined

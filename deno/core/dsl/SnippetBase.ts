@@ -53,8 +53,8 @@ const capturingToString = function (this: SnippetBase): string {
  * Two specializations live below this class:
  *
  * - **Projections** — named, exportable artifacts built by the
- *   projection-base factories (`toModelProjectionBase` and the OAS/GQL
- *   siblings) on a language package's snippet base; the pipeline wraps
+ *   projection-base factories (`toModelProjectionBase` and the operation
+ *   and webhook siblings) on a language package's snippet base; the pipeline wraps
  *   them in a `Definition` and registers them in a file.
  * - **Snippets** are anonymous, embedded values whose `toString()` is spliced
  *   into the body of a Projection (or another Snippet). `Definition` and

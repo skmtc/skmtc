@@ -33,8 +33,8 @@
  *      in cli/mod.ts has a reference/cli/<command>.md page, every
  *      reference/cli page names a command that is still registered,
  *      and the skmtc-cli skill points at `skmtc --help`.
- *   7. PARSE-ISSUE SYNC — every member of the OasIssueType,
- *      GqlIssueType, and EnrichmentWarningType unions has a `### \`CODE\`` entry in
+ *   7. PARSE-ISSUE SYNC — every member of the OasIssueType and
+ *      EnrichmentWarningType unions has a `### \`CODE\`` entry in
  *      reference/error-codes.md, every documented code is still in a
  *      union, and every issue level the source emits is documented.
  *   8. CLIENT-SETTINGS SYNC — every key of the clientSettings and
@@ -603,8 +603,8 @@ if (rootChainIndex === -1 || topLevelCommands.length === 0) {
 }
 
 // ---------------------------------------------------------------------
-// 7. Parse-issue sync — the OasIssueType and GqlIssueType unions are
-//    the source of truth for issue codes; the levels the source emits
+// 7. Parse-issue sync — the OasIssueType and EnrichmentWarningType
+//    unions are the source of truth for issue codes; the levels the source emits
 //    are the source of truth for severity levels. error-codes.md
 //    claims to be the canonical catalog, so both directions must hold.
 // ---------------------------------------------------------------------
@@ -632,18 +632,17 @@ const enrichmentWarningMembers = parseUnionMembers(
   'EnrichmentWarningType'
 )
 const parseIssueText = await Deno.readTextFile(join(denoDir, 'core', 'context', 'ParseIssue.ts'))
-const gqlIssueMembers = parseUnionMembers(parseIssueText, 'GqlIssueType')
 
 const errorCodesText = await Deno.readTextFile(join(docsDir, 'reference', 'error-codes.md'))
 
-if (oasIssueMembers.length === 0 || gqlIssueMembers.length === 0) {
+if (oasIssueMembers.length === 0) {
   fail(
-    'issue-type unions: could not parse OasIssueType or GqlIssueType from ' +
+    'issue-type unions: could not parse OasIssueType from ' +
       'core — the union parser needs updating'
   )
 } else {
   let issueSyncFailures = 0
-  const unionMembers = new Set([...oasIssueMembers, ...gqlIssueMembers, ...enrichmentWarningMembers])
+  const unionMembers = new Set([...oasIssueMembers, ...enrichmentWarningMembers])
 
   for (const code of unionMembers) {
     if (!errorCodesText.includes(`### \`${code}\``)) {
@@ -660,7 +659,7 @@ if (oasIssueMembers.length === 0 || gqlIssueMembers.length === 0) {
       issueSyncFailures++
       fail(
         `reference/error-codes.md: documents ${heading[1]}, which is in ` +
-          `neither OasIssueType nor GqlIssueType`
+          `neither OasIssueType nor EnrichmentWarningType`
       )
     }
   }

@@ -15,7 +15,7 @@ multiple independent generation runs.
 
 - A monorepo (pnpm/npm/yarn workspaces, Turborepo, Nx, or plain
   Deno workspace — any layout)
-- 2+ OpenAPI specs (or one OAS + one GraphQL)
+- 2+ OpenAPI specs
 - Per-project generator combinations
 
 ## Setup
@@ -131,9 +131,6 @@ Updating one API regenerates one project; the other is untouched.
 - **Different schemas for the same generators.** Two projects
   could install the same generator set but point at different
   specs — useful when you have v1 and v2 of an API in parallel.
-- **Mixed OAS and GraphQL.** One project handles your REST API
-  (OAS), another handles your GraphQL endpoint. The CLI
-  dispatches by document type.
 - **Shared cloned generators.** If both projects want the same
   customized generator, clone it once at the workspace root and
   symlink (or just use the same path in each project's

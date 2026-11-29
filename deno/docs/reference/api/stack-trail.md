@@ -152,7 +152,7 @@ Async version of `trace`. Identical semantics with `await fn(...)`.
 
 Provided for symmetry with caller types; the OAS parser is
 synchronous and does not currently call `traceAsync` in the main
-path. The GraphQL parser uses sync `trace`.
+path.
 
 ### `clone(): StackTrail`
 
@@ -278,10 +278,8 @@ export const toSomeFieldsV3 = ({
 const stackTrail = StackTrail.fromString(location)
 ```
 
-`ParseContext.log` takes a location string, not a trail. The
-GraphQL parser calls it when the natural address for an issue is
-not a tree position, for example a schema-level `@directive`
-definition.
+`ParseContext.log` takes a location string, not a trail. Use it when
+the natural address for an issue is not a tree position.
 
 ### Snapshotting for deferred use
 

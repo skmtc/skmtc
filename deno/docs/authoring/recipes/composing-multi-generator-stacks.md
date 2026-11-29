@@ -32,8 +32,7 @@ Two concrete generators serve as the reference:
 
 ## Stack
 
-- An OAS-side stock generator family. The same patterns apply to
-  GraphQL-side generators via `toGqlOperationEntry`.
+- An OAS-side stock generator family.
 - Peer dependencies declared in `deno.json` under the generator's
   own package, pinned to compatible versions:
 

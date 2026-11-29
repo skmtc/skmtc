@@ -3,7 +3,7 @@
  *
  * Attribution *location capture* is always on and needs no configuration:
  *
- * - **Parse phase**: every parsed OAS / GQL node snapshots the visitor's
+ * - **Parse phase**: every parsed OAS node snapshots the visitor's
  *   `StackTrail` into its `OasBase` base (`toLocation()` → JSON Pointer).
  * - **Generate phase**: in a run with `postPass`, every `SnippetBase`
  *   instance wraps its `toString` to capture parent/child edges, so the

@@ -10,10 +10,6 @@ import { TsDefinition, createType, createVariable } from '@skmtc/lang-typescript
 import { toGeneratorOnlyKey } from '@/dsl/GeneratorKeys.ts'
 import { register } from '@skmtc/lang-typescript'
 import type { JsonFile } from '@/dsl/JsonFile.ts'
-import { GqlDocument } from '@/gql/document/GqlDocument.ts'
-import { GqlRegistry } from '@/gql/registry/GqlRegistry.ts'
-import { GqlOperation } from '@/gql/operation/GqlOperation.ts'
-import { OasString } from '@/oas/string/String.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 
 // Mock logger
@@ -439,42 +435,15 @@ Deno.test('GenerateContext - Integration', async t => {
 
 })
 
-// Helper for GraphQL-side testing
-const createGqlContext = (operations: GqlOperation[] = []) => {
-  const captureCurrentResult = spy((_result: ResultType, _st: StackTrail) => {})
-
-  const gqlDocument = new GqlDocument({
-    registry: new GqlRegistry({ schemas: {} }),
-    operations,
-    rootTypes: {}
-  })
-
-  const context = new GenerateContext({
-    document: { type: 'gql', value: gqlDocument },
-    settings: undefined,
-    logger: mockLogger,
-    captureCurrentResult,
-    toGeneratorConfigMap: () => ({})
-  })
-
-  return { context, captureCurrentResult, gqlDocument }
-}
-
-Deno.test('GenerateContext - SkmtcDocument discrimination', async t => {
-  await t.step('document.type is "oas" for OAS context with matching value', () => {
+Deno.test('GenerateContext - SkmtcDocument', async t => {
+  await t.step('document.type is "oas" with matching value', () => {
     const { context } = createTestContext()
     assertEquals(context.document.type, 'oas')
     assertExists(context.document.value)
   })
-
-  await t.step('document.type is "gql" for GQL context with matching value', () => {
-    const { context, gqlDocument } = createGqlContext()
-    assertEquals(context.document.type, 'gql')
-    assertEquals(context.document.value, gqlDocument)
-  })
 })
 
-Deno.test('GenerateContext - protocol-routed operation dispatch', async t => {
+Deno.test('GenerateContext - operation dispatch', async t => {
   await t.step('oas operation generator runs for OAS document', () => {
     const { context } = createTestContext()
     const transform = spy(() => undefined)
@@ -495,114 +464,5 @@ Deno.test('GenerateContext - protocol-routed operation dispatch', async t => {
     // transform is never invoked — but the generator is dispatched without
     // throwing, which is what we're validating here.
     assertSpyCalls(transform, 0)
-  })
-
-  await t.step('gql operation generator runs for GQL document', () => {
-    const op = new GqlOperation({
-      rootKind: 'query',
-      fieldName: 'getUser',
-      arguments: [],
-      returnType: new OasString({})
-    })
-    const { context } = createGqlContext([op])
-    const transform = spy(() => undefined)
-
-    context.toGeneratorConfigMap = () => ({
-      'gql-gen': {
-        id: 'gql-gen',
-        type: 'gqlOperation',
-        // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
-        toEnrichmentSchema: () => emptyEnrichmentSchema,
-        transform,
-        isSupported: () => true
-      }
-    })
-
-    context.toArtifacts(new StackTrail(['test']))
-    assertSpyCalls(transform, 1)
-  })
-
-  await t.step('oas generator does not run for GQL document', () => {
-    const op = new GqlOperation({
-      rootKind: 'query',
-      fieldName: 'getUser',
-      arguments: [],
-      returnType: new OasString({})
-    })
-    const { context } = createGqlContext([op])
-    const transform = spy(() => undefined)
-
-    context.toGeneratorConfigMap = () => ({
-      'http-gen': {
-        id: 'http-gen',
-        type: 'oasOperation',
-        // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
-        toEnrichmentSchema: () => emptyEnrichmentSchema,
-        transform,
-        isSupported: () => true
-      }
-    })
-
-    context.toArtifacts(new StackTrail(['test']))
-    assertSpyCalls(transform, 0)
-  })
-
-  await t.step('gql generator does not run for OAS document', () => {
-    const { context } = createTestContext()
-    const transform = spy(() => undefined)
-
-    context.toGeneratorConfigMap = () => ({
-      'gql-gen': {
-        id: 'gql-gen',
-        type: 'gqlOperation',
-        // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
-        toEnrichmentSchema: () => emptyEnrichmentSchema,
-        transform,
-        isSupported: () => true
-      }
-    })
-
-    context.toArtifacts(new StackTrail(['test']))
-    assertSpyCalls(transform, 0)
-  })
-})
-
-Deno.test('GenerateContext - model dispatch is protocol-neutral', async t => {
-  await t.step('model generator runs on GQL document via registry', () => {
-    const captureCurrentResult = spy((_result: ResultType, _st: StackTrail) => {})
-
-    const registry = new GqlRegistry({
-      schemas: {
-        ['User' as never]: new OasString({})
-      }
-    })
-    const gqlDocument = new GqlDocument({
-      registry,
-      operations: [],
-      rootTypes: {}
-    })
-
-    const context = new GenerateContext({
-      document: { type: 'gql', value: gqlDocument },
-      settings: undefined,
-      logger: mockLogger,
-      captureCurrentResult,
-      toGeneratorConfigMap: () => ({})
-    })
-
-    const transform = spy(() => undefined)
-
-    context.toGeneratorConfigMap = () => ({
-      'model-gen': {
-        id: 'model-gen',
-        type: 'model',
-        // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
-        toEnrichmentSchema: () => emptyEnrichmentSchema,
-        transform
-      }
-    })
-
-    context.toArtifacts(new StackTrail(['test']))
-    assertSpyCalls(transform, 1)
   })
 })

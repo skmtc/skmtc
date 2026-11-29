@@ -21,7 +21,6 @@ export type EnrichmentValidationScope = 'subject' | 'generator' | 'stack'
  *
  *  - **operation subject** — `subject` = path, `method` = HTTP method
  *  - **model subject** — `subject` = refName (no `method`)
- *  - **gql operation subject** — `subject` = field name, `method` = root type
  *  - **generator** run-constant — `scope: 'generator'` (no subject routing)
  *  - **stack** run-constant — `scope: 'stack'` (no subject routing)
  *
@@ -68,8 +67,8 @@ type SubjectLeaf = {
  * Collect every `{ subject, method?, variant, values }` leaf from a
  * generator's enrichment slot, walking the routing depth its **type**
  * dictates — model (`refName → variant`), oas operation
- * (`path → method → variant`), gql operation
- * (`rootKind → fieldName → variant`). Because the type is read from the
+ * (`path → method → variant`), webhook
+ * (`name → method → variant`). Because the type is read from the
  * generator entry, operation-vs-model is known authoritatively — there is
  * no `'main' in value` shape-guessing. Reserved keys (`_generator`) are
  * skipped; malformed nodes are skipped (they surface elsewhere, never here
@@ -109,16 +108,6 @@ const collectSubjectLeaves = (
           if (!isRecord(variants)) continue
           for (const [variant, values] of Object.entries(variants)) {
             leaves.push({ subject: subjectKey, method, variant, values })
-          }
-        }
-        break
-      }
-      case 'gqlOperation': {
-        // rootKind → { fieldName: { variant: values } }
-        for (const [fieldName, variants] of Object.entries(subjectValue)) {
-          if (!isRecord(variants)) continue
-          for (const [variant, values] of Object.entries(variants)) {
-            leaves.push({ subject: fieldName, method: subjectKey, variant, values })
           }
         }
         break
@@ -177,7 +166,7 @@ const parseScope = (
  * schema (`toEnrichmentSchema`) — composed across the supplied generator
  * `sources` — and returns the flat list of value errors. This is the same
  * Valibot that the engine parses at generate time; `validateConfig` exposes
- * it as a standalone, **documentless** check (no OpenAPI/SDL needed — only
+ * it as a standalone, **documentless** check (no OpenAPI document needed — only
  * the values and the schemas), usable wherever a verdict is needed:
  * pre-persist, CLI push, schema-drift migration, and the Publish gate.
  *

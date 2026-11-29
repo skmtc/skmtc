@@ -2,8 +2,7 @@ import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 
 type ToVariantListArgs = {
   /**
-   * The enrichment block at `[generatorId][path][method]` (OAS) or
-   * `[generatorId][rootKind][fieldName]` (GQL). Typed as `unknown`
+   * The enrichment block at `[generatorId][path][method]`. Typed as `unknown`
    * because `readEnrichment` returns `unknown` and the engine
    * doesn't pre-validate this branch.
    */
@@ -11,8 +10,7 @@ type ToVariantListArgs = {
   generatorId: string
   /**
    * Human-readable identifier for the operation used in the
-   * missing-`main` error message — e.g. `'PATCH /v2/quotes/{id}'` for
-   * OAS or `'mutation createUser'` for GraphQL.
+   * missing-`main` error message — e.g. `'PATCH /v2/quotes/{id}'`.
    */
   operationLabel: string
 }

@@ -1,6 +1,6 @@
 # How to update a schema and regenerate
 
-> Refresh generated output after the OpenAPI/GraphQL schema
+> Refresh generated output after the OpenAPI document
 > changes, including handling operations that no longer exist.
 
 ## When to use this

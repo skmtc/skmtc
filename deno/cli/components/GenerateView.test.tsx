@@ -233,7 +233,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │`
         )
       )
@@ -244,7 +244,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  schema.json`
         )
       )
@@ -255,7 +255,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  schema.json
 │
 │  Worker not found. Create it?
@@ -271,7 +271,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  schema.json
 │
 │  Worker not found. Create it?
@@ -292,7 +292,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  schema.json
 │
 │  Worker not found. Create it?
@@ -741,7 +741,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │`
         )
       )
@@ -752,7 +752,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  https://api.example.com/openapi.json`
         )
       )
@@ -763,7 +763,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  https://api.example.com/openapi.json
 │
 │  Worker not found. Create it?
@@ -779,7 +779,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  https://api.example.com/openapi.json
 │
 │  Worker not found. Create it?
@@ -799,7 +799,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  https://api.example.com/openapi.json
 │
 │  Worker not found. Create it?
@@ -819,7 +819,7 @@ Deno.test(
       await waitFor(() =>
         assertEquals(
           lastFrame(),
-          `│  Input schema path or URL (.json / .yaml / .graphql)
+          `│  Input schema path or URL (.json / .yaml)
 │  https://api.example.com/openapi.json
 │
 │  Worker not found. Create it?

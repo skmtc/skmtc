@@ -47,19 +47,11 @@ export type SerializableAttribution = {
 /**
  * Wire shape of the `GENERATE` message payload posted by the host.
  *
- * The `document` field is a {@link SkmtcDocumentInput} discriminated
- * union — `{ type: 'oas', value }` carries the OpenAPI v3 document
+ * The `document` field is a {@link SkmtcDocumentInput} —
+ * `{ type: 'oas', value }` carries the OpenAPI v3 document
  * (3.0, 3.1 or 3.2; Swagger 2 is converted to 3.0 host-side via
- * `@skmtc/convert`),
- * `{ type: 'gql', value }` carries the SDL string. The worker hands the
- * union straight to `toArtifacts`, which runs the protocol-specific
- * parser inside the pipeline.
- *
- * GraphQL `SkmtcDocumentInput.gql.value` is the raw SDL string — not a
- * pre-parsed `GqlDocument` — because `GqlDocument` carries class
- * instances and `OasRef` back-refs that don't survive structured clone
- * across the worker boundary. SDL serializes cleanly; the parsed
- * document would not.
+ * `@skmtc/convert`). The worker hands it straight to `toArtifacts`,
+ * which runs the parser inside the pipeline.
  */
 export type GeneratePayload = {
   clientSettings?: ClientSettings

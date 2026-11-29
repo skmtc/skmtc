@@ -87,9 +87,7 @@ directly under the variant key:
 ```
 
 For OAS operation generators (`toTsOasOperationProjectionBase`) the
-subject path is `enrichments[generatorId][path][method][variant]`; for
-GraphQL (`toTsGqlOperationProjectionBase`) it's
-`enrichments[generatorId][rootKind][fieldName][variant]`. The two
+subject path is `enrichments[generatorId][path][method][variant]`. The two
 run-constant scopes, when used, live at `enrichments[generatorId]._generator`
 and the top-level `enrichments._stack`. See
 [enrichments shape](../../reference/settings/enrichments-shape.md)

@@ -23,7 +23,6 @@ import {
 } from "./requestSchemas.ts";
 import type { Context } from "hono";
 import {
-  assertSdlReadable,
   fetchSource,
   resolveSchemaInput,
   SchemaReadError,
@@ -62,7 +61,7 @@ type GenerateResult = {
 /**
  * Build the unified `SkmtcDocumentInput` from a resolved schema input. The
  * host-side OAS normalization (Swagger 2 → 3.0 via `@skmtc/convert`; 3.0,
- * 3.1 and 3.2 pass through) runs here; GQL passes its SDL through unchanged. A document that cannot be
+ * 3.1 and 3.2 pass through) runs here. A document that cannot be
  * read at all surfaces as a `SchemaReadError` (→ structured 422), distinct
  * from a readable document with issues (→ 200 + `manifest.parseIssues`).
  */
@@ -80,12 +79,6 @@ const toDocumentInput = async (
         const reason = error instanceof Error ? error.message : String(error);
         throw new SchemaReadError(`Could not read OAS document: ${reason}`);
       }
-    }
-    case "gql": {
-      // The readability gate `inferProtocol` applies, applied again here so
-      // an explicit `protocol: "gql"` is not a way around it.
-      assertSdlReadable(schema);
-      return { type: "gql", value: schema };
     }
     default: {
       const _exhaustive: never = protocol;

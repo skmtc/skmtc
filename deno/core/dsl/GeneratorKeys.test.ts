@@ -1,7 +1,6 @@
 import {
   toOasOperationGeneratorKey,
   toWebhookGeneratorKey,
-  toGqlOperationGeneratorKey,
   toModelGeneratorKey,
   toGeneratorOnlyKey,
   isOasOperationGeneratorKey,
@@ -323,8 +322,7 @@ Deno.test('fromGeneratorKey - parses generator-only key into object', () => {
 
 // Round-trip tests pin the serialize/parse contract on the variant
 // segment of the GeneratorKey. The 4-segment format
-// `generatorId|path|method|variant` (OAS) and
-// `generatorId|rootKind|fieldName|variant` (GQL) is load-bearing for
+// `generatorId|path|method|variant` is load-bearing for
 // the Driver's affirmDefinition integrity check: a variants-aware
 // Projection that forgets to vary toIdentifier produces a collision
 // only because the generatorKey threads variant through. If the
@@ -380,25 +378,6 @@ Deno.test('GeneratorKey round-trip - OAS kebab-case variant survives serialize �
   }
 })
 
-Deno.test('GeneratorKey round-trip - GQL variant survives serialize → parse', () => {
-  const key = toGqlOperationGeneratorKey({
-    generatorId: '@skmtc/gen-reapit-form',
-    rootKind: 'mutation',
-    fieldName: 'updateContact',
-    variant: 'description'
-  })
-
-  const parsed = fromGeneratorKey(key)
-
-  assertEquals(parsed.type, 'gqlOperation')
-  if (parsed.type === 'gqlOperation') {
-    assertEquals(parsed.generatorId, '@skmtc/gen-reapit-form')
-    assertEquals(parsed.rootKind, 'mutation')
-    assertEquals(parsed.fieldName, 'updateContact')
-    assertEquals(parsed.variant, 'description')
-  }
-})
-
 Deno.test('GeneratorKey round-trip - OAS query method survives serialize → parse', () => {
   const key = toOasOperationGeneratorKey({
     generatorId: 'gen',
@@ -420,29 +399,18 @@ Deno.test('GeneratorKey round-trip - OAS query method survives serialize → par
   })
 })
 
-Deno.test('fromGeneratorKey - a GQL key whose field is named query stays a GQL key', () => {
-  // `query` is an HTTP method too; the OAS guard rejects `mutation` as a
-  // path because it does not start with `/`.
-  const key = toGqlOperationGeneratorKey({
-    generatorId: 'gen',
-    rootKind: 'mutation',
-    fieldName: 'query',
-    variant: 'main'
+// GraphQL input was removed. A key shaped like its old operation keys has no
+// `/` path segment, so it is not read as an OpenAPI operation key, even when
+// its third segment is an HTTP method (`query`).
+for (const key of ['id|query|getUser|main', 'gen|mutation|query|main']) {
+  Deno.test(`fromGeneratorKey - ${key} is not read as an OpenAPI operation key`, () => {
+    assertEquals(isOasOperationGeneratorKey(key), false)
+
+    const parsed = fromGeneratorKey(toGeneratorOnlyKey({ generatorId: key }))
+
+    assertEquals(parsed, { type: 'generator-only', generatorId: key })
   })
-
-  assertEquals(key, 'gen|mutation|query|main')
-  assertEquals(isOasOperationGeneratorKey(key), false)
-
-  const parsed = fromGeneratorKey(key)
-
-  assertEquals(parsed, {
-    type: 'gqlOperation',
-    generatorId: 'gen',
-    rootKind: 'mutation',
-    fieldName: 'query',
-    variant: 'main'
-  })
-})
+}
 
 Deno.test('model key - a deep ref whose pointer holds | round-trips to the same ref', () => {
   // The trap: a pointer can hold `|` (a property named `a|b`), and an

@@ -4,10 +4,8 @@
  * Core owns only the lookup *hierarchy* — the keys that locate an
  * enrichment payload for a generator + operation/model:
  *
- *   - **Models** are keyed by name (component schema name in OAS;
- *     registry-named type in GraphQL).
+ *   - **Models** are keyed by name (component schema name).
  *   - **OAS operations** are keyed by HTTP path → method.
- *   - **GraphQL operations** are keyed by root type → field name.
  *
  * The leaf at the bottom of each hierarchy is opaque to core — its
  * shape is owned by the generator that consumes it. Each generator
@@ -99,27 +97,6 @@ export const oasPathEnrichments: v.GenericSchema<OasPathEnrichments> = v.record(
 )
 
 /**
- * GraphQL field enrichments: root field name → leaf payload.
- */
-export type GqlFieldEnrichments = Record<string, EnrichmentLeaf>
-
-export const gqlFieldEnrichments: v.GenericSchema<GqlFieldEnrichments> = v.record(
-  v.string(),
-  v.unknown()
-)
-
-/**
- * GraphQL root-type enrichments: `query` / `mutation` / `subscription`
- * → field enrichments.
- */
-export type GqlRootKindEnrichments = Record<string, GqlFieldEnrichments>
-
-export const gqlRootKindEnrichments: v.GenericSchema<GqlRootKindEnrichments> = v.record(
-  v.string(),
-  gqlFieldEnrichments
-)
-
-/**
  * Reserved enrichment key for the **stack** scope. Lives at the top
  * level of the enrichments record (a sibling of the generator-id keys);
  * its value is a single leaf shared across every generator in the
@@ -149,11 +126,10 @@ export const isReservedEnrichmentKey = (key: string): boolean => key.startsWith(
 /**
  * Top-level enrichments: generator id → hierarchy, plus the reserved
  * `_stack` key (stack-scoped leaf). Each generator's slot is one of
- * three structurally-distinct hierarchies depending on the generator's
+ * two structurally-distinct hierarchies depending on the generator's
  * entry type:
  *  - `ModelEnrichments` for `toModelEntry`
  *  - `OasPathEnrichments` for `toOasOperationEntry`
- *  - `GqlRootKindEnrichments` for `toGqlOperationEntry`
  *
  * Each slot may additionally carry the reserved `_generator` key
  * (generator-scoped leaf) alongside its subject keys. The dispatcher
@@ -166,13 +142,10 @@ export const isReservedEnrichmentKey = (key: string): boolean => key.startsWith(
  * {@link STACK_ENRICHMENT_KEY} (top level) and
  * {@link GENERATOR_ENRICHMENT_KEY} (per-generator slot).
  */
-export type GeneratorEnrichments = Record<
-  string,
-  ModelEnrichments | OasPathEnrichments | GqlRootKindEnrichments
->
+export type GeneratorEnrichments = Record<string, ModelEnrichments | OasPathEnrichments>
 
 export const generatorEnrichments: v.GenericSchema<GeneratorEnrichments> = v.pipe(
-  v.record(v.string(), v.union([modelEnrichments, oasPathEnrichments, gqlRootKindEnrichments])),
+  v.record(v.string(), v.union([modelEnrichments, oasPathEnrichments])),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
 

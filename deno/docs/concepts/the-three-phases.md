@@ -73,17 +73,14 @@ permission-unconstrained while the Worker is sandboxed.
 **Purpose:** Convert raw schema input into a typed, navigable internal model
 that downstream phases can rely on.
 
-**Input:** `SkmtcDocumentInput` — a discriminated union, either
-`{ type: 'oas', value: OpenAPIV3.Document }` or
-`{ type: 'gql', value: GraphQLSchema | string }`.
+**Input:** `SkmtcDocumentInput` — `{ type: 'oas', value: OpenAPIV3.Document }`.
 
-**Output:** `SkmtcParsedDocument` (`{ type: 'oas', value: OasDocument }` or
-`{ type: 'gql', value: GqlDocument }`), plus a populated `ParseContext.issues`
-array.
+**Output:** `SkmtcParsedDocument` (`{ type: 'oas', value: OasDocument }`), plus
+a populated `ParseContext.issues` array.
 
 **Where it runs:** Inside the Worker. (The host _does_ run a pre-parse step for
 OAS — see [the worker runtime concept](the-worker-runtime.md) for why — but the
-protocol-specific parse always happens worker-side.)
+parse always happens worker-side.)
 
 ### Mechanism
 
@@ -190,7 +187,7 @@ always true after parse completes.
 
 By the time `parse()` returns:
 
-- Every item in the output `OasDocument` (or `GqlDocument`) parsed without
+- Every item in the output `OasDocument` parsed without
   throwing.
 - Every item that depended on a failed schema has been pruned, with an issue
   logged.
@@ -228,7 +225,6 @@ generators.forEach(generatorConfig => {
     switch (generatorConfig.type) {
       case 'oasOperation': this.#runSubjects(generatorConfig, operationSubjects, filters, st)
       case 'webhook':      this.#runSubjects(generatorConfig, webhookSubjects, filters, st)
-      case 'gqlOperation': this.#runSubjects(generatorConfig, gqlOperationSubjects, filters, st)
       case 'model':        this.#runSubjects(generatorConfig, modelSubjects, filters, st)
     }
   })
@@ -236,7 +232,7 @@ generators.forEach(generatorConfig => {
 ```
 
 `#runSubjects` iterates the subjects and the variants of each. A subject is an
-OpenAPI operation, a webhook, a GraphQL operation or a refName. For each
+OpenAPI operation, a webhook or a refName. For each
 variant, it calls the generator's `isSupported` capability gate, applies
 item-level filters, then calls `generatorConfig.transform`. Both get the
 subject (`operation`, `webhook` or `ref`). The transform is
@@ -433,9 +429,8 @@ The three-phase model encodes several invariants that other code relies on:
 
 3. **The Worker boundary aligns with the parse-safety boundary.** OAS gets
    converted to v3 host-side (so the clone-safe JSON crosses cleanly), then
-   parsed worker-side. GraphQL SDL stays a string until inside the worker. The
-   asymmetry is forced by `structuredClone`'s inability to handle class
-   instances with cyclic back-references.
+   parsed worker-side. `structuredClone` cannot copy the parsed class
+   instances, which have cyclic back-references.
 
 4. **The Worker boundary is also the security boundary.** Generators run
    sandboxed (no network, no subprocess). The host handles disk I/O outside the
@@ -463,15 +458,6 @@ doesn't need to — coordination is by name, not by content.
 No. Render is a one-way serialization. If your generator needs to know something
 about other generators' output, it must happen during Generate via the
 cross-generator coordination mechanism, not in Render.
-
-**Why is OAS converted before the worker but GraphQL isn't?**
-
-`structuredClone` (which the Worker `postMessage` uses) can serialize plain JSON
-but not class instances with cyclic references. A converted `OpenAPIV3.Document`
-is plain JSON — clone-safe. A parsed `GqlDocument` has class instances with
-back-references — clone-unsafe. So OAS gets converted (a JSON-preserving step)
-host-side, but GraphQL parsing happens worker-side. See
-[the GraphQL asymmetry](../explanation/the-graphql-asymmetry.md).
 
 **What happens if I throw in a generator's `transform`?**
 

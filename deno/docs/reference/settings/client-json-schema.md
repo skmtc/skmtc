@@ -82,7 +82,7 @@ shape; will likely move under `settings` in a future major).
 
 ### `source` (top-level, optional)
 
-URL or path to the OpenAPI / GraphQL schema. Supported forms:
+URL or path to the OpenAPI document. Supported forms:
 
 - HTTPS URL: `"https://api.example.com/openapi.json"`
 - HTTP URL: `"http://localhost:3000/schema.json"`
@@ -97,7 +97,6 @@ Supported file types:
 - JSON OpenAPI (Swagger 2, or OpenAPI 3.0.x, 3.1.x or 3.2.x — Swagger 2
   is converted to 3.0; 3.0, 3.1 and 3.2 keep their version)
 - YAML OpenAPI (the same versions; converted from YAML to JSON first)
-- GraphQL SDL (`.graphql` extension or content-type-detected)
 
 The file type is inferred from the URL extension first, then the
 `Content-Type` response header for URLs, then content sniffing.
@@ -240,7 +239,6 @@ kind:
 |---|---|
 | `toOasOperationProjectionBase` | `enrichments[generatorId][operation.path][operation.method][variant]` |
 | `toModelProjectionBase` | `enrichments[generatorId][refName][variant]` |
-| `toGqlOperationProjectionBase` | `enrichments[generatorId][rootKind][fieldName][variant]` |
 | `toWebhookProjectionBase` | `enrichments[generatorId][webhookName][method][variant]` |
 
 The value beneath the trailing `[variant]` key is the leaf payload

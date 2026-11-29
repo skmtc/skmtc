@@ -67,10 +67,9 @@ The parsed source document, wrapped in the discriminated union:
 ```ts
 type SkmtcParsedDocument =
   | { type: 'oas', value: OasDocument }
-  | { type: 'gql', value: GqlDocument }
 ```
 
-Generators that target a specific protocol narrow on `document.type`.
+`type` is always `'oas'`.
 
 ### `settings: ClientSettings | undefined`
 
@@ -201,7 +200,7 @@ and either returns the cached Definition or constructs a new one.
 ```ts
 type InsertOperationArgs<V, E, P> = {
   projection: OperationProjection<V, E, P>   // class, not instance
-  operation: OasOperation | GqlOperation
+  operation: OasOperation
   destinationPath?: string                    // optional override
   noExport?: boolean
   variant?: string

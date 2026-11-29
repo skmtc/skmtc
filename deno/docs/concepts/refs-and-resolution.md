@@ -180,14 +180,12 @@ This is the **empty-instance-issued-up-front** pattern: an empty
 `OasDocument` is constructed at the start of parse, refs capture a
 reference to that wrapper, the document is mutated in place at end
 of parse, and the refs now resolve through the populated fields.
-The pattern is applied symmetrically to `GqlDocument` for GraphQL
-inputs. Together they are what makes lazy resolution work without
+This is what makes lazy resolution work without
 requiring two parse passes or strict topological ordering of
 components.
 
 See [error-handling-philosophy.md](../explanation/error-handling-philosophy.md#1-empty-parsed-document-issued-at-construction-mutated-in-place)
-for the symmetric `GqlDocument` application and the related
-implementation choices.
+for the related implementation choices.
 
 ## resolve() vs resolveOnce()
 
@@ -262,7 +260,7 @@ resolveOnce(): OasRef<T> | ResolvedRef<T> {
     throw new DanglingRefError(this.$ref)
   }
 
-  const resolved = this.#resolveOasOnce(...) ?? this.#resolveGqlOnce(...)
+  const resolved = this.#resolveOasOnce(...)
 
   if (!resolved) {
     throw new DanglingRefError(this.$ref)
@@ -324,8 +322,7 @@ Two maps live on `ParseContext`:
 
 - **`#refConsumers: Map<refKey, StackTrail[]>`** — every `$ref`
   encounter calls `context.registerOasRef(stackTrail.clone(), oasRef)`,
-  which records the consumer under the `$ref` string. (The GraphQL
-  parser calls `context.registerRef(stackTrail.clone(), typeName)`.)
+  which records the consumer under the `$ref` string.
   This builds the "who pointed at this ref?" inverse index. The
   `.clone()` is essential: trails are mutable, and an
   un-cloned trail would mutate as the walk returned through parent

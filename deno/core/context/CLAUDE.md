@@ -2,10 +2,10 @@
 
 The engine lives here. Three context classes, one per pipeline phase:
 
-- **`ParseContext`** — OpenAPI/GraphQL JSON → OAS / GQL objects.
-- **`GenerateContext`** — OAS / GQL → in-memory `File` map. Owns the
+- **`ParseContext`** — OpenAPI JSON → OAS objects.
+- **`GenerateContext`** — OAS → in-memory `File` map. Owns the
   per-generator dispatch loop. The variant fan-out happens in
-  `#runSubjects`, one loop for the four kinds of subject (`Subject.ts`);
+  `#runSubjects`, one loop for the three kinds of subject (`Subject.ts`);
   the helper `toVariantList`
   (`@/helpers/toVariantList.ts`) enumerates variant keys and
   enforces the `'main'`-must-be-present rule.
@@ -15,17 +15,15 @@ The engine lives here. Three context classes, one per pipeline phase:
 **Variant axis touchpoints in this directory:**
 
 - `GenerateContext.#runSubjects` — the per-item dispatch that fans out
-  over variants, for an OpenAPI operation, a webhook, a GraphQL
-  operation or a model. What differs by kind is in `Subject.ts`:
-  `OasOperationSubject`, `WebhookSubject`, `GqlOperationSubject`,
-  `ModelSubject`.
+  over variants, for an OpenAPI operation, a webhook or a model. What
+  differs by kind is in `Subject.ts`: `OasOperationSubject`,
+  `WebhookSubject`, `ModelSubject`.
 - `GenerateContext.toOperationContentSettings` /
   `toModelContentSettings` — thread `variant` into the Projection's
   static methods and into `new ContentSettings`.
 - `GenerateContext.insertOperation` / `insertModel` — `variant`
   defaults to `'main'` when callers omit it.
-- `toOasOperationSource` / `toWebhookSource` / `toGqlOperationSource` /
-  `toModelSource` (in `Subject.ts`) — Source descriptors in the
+- `toOasOperationSource` / `toWebhookSource` / `toModelSource` (in `Subject.ts`) — Source descriptors in the
   manifest carry the variant.
 - `matchesPathFilter` / `matchesRefFilter` (in `Subject.ts`) — sibling helpers that
   match operation- and model-shaped skip/include entries against the
@@ -67,8 +65,6 @@ Concept doc for the variant axis: `docs/concepts/variants.md`.
 | ID | Time | T | Title | Read |
 |----|------|---|-------|------|
 | #20531 | 8:04 PM | 🟣 | Include settings test suite created for allow-list generator filtering | ~531 |
-| #20245 | 10:40 AM | 🔄 | Made GqlParseContext.log() exhaustively checked via switch | ~294 |
-| #20240 | 10:38 AM | 🔄 | Unified parse issue storage across OAS and GraphQL contexts | ~303 |
 
 ### May 12, 2026
 

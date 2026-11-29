@@ -4,7 +4,6 @@ import { MockDefinition } from '@/test/MockFile.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import {
   toOasOperationGeneratorKey,
-  toGqlOperationGeneratorKey,
   toModelGeneratorKey,
   toGeneratorOnlyKey
 } from '@/dsl/GeneratorKeys.ts'
@@ -51,20 +50,6 @@ Deno.test('attribute - OAS operation with non-main variant', () => {
   })
   const attr = attribute(new TestProducer(key))
   assertEquals(attr.variant, 'customer')
-})
-
-Deno.test('attribute - GQL operation key produces <rootKind>.<fieldName>', () => {
-  const key = toGqlOperationGeneratorKey({
-    generatorId: '@scope/gen-gql',
-    rootKind: 'query',
-    fieldName: 'getUser',
-    variant: 'main'
-  })
-  const attr = attribute(new TestProducer(key))
-
-  assertEquals(attr.generatorId, '@scope/gen-gql')
-  assertEquals(attr.schemaPointer, 'query.getUser')
-  assertEquals(attr.variant, 'main')
 })
 
 Deno.test('attribute - Model key produces #/components/schemas/<refName>', () => {

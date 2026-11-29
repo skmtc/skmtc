@@ -197,9 +197,6 @@ Item-identifier formats under `generate`:
   path stays as it is: `["/pets/{id}:archive"]["post"]["variant"]["main"]`.
 - **Webhook generators**: `['webhook'][name][method]['variant'][variant]`.
   Example: `["webhook"]["newPet"]["post"]["variant"]["main"]`.
-- **GraphQL operation generators**: `[rootKind][fieldName]['variant'][variant]`.
-  Example: `["query"]["getApplicants"]["variant"]["main"]`,
-  `["mutation"]["createApplicant"]["variant"]["main"]`.
 - **Model generators**: `[refName]['variant'][variant]`. Example:
   `["UserModel"]["variant"]["main"]`.
 
@@ -216,18 +213,15 @@ Array of parse-time diagnostics. **Always present** in the
 manifest — an empty array means no parse issues, not "old core
 version".
 
-`ParseIssue` is a discriminated union of six shapes, keyed by
-`(protocol, level)` — two protocols (`'oas'`, `'gql'`) × three
-levels (`'error'`, `'warning'`, `'debug'`):
+`ParseIssue` is a discriminated union of three shapes, keyed by
+`level` (`'error'`, `'warning'`, `'debug'`). Every shape has
+`protocol: 'oas'`:
 
 ```ts
 type ParseIssue =
   | { protocol: 'oas'; level: 'error';   type: OasIssueType; location: string; message: string; cause?: SerializedError }
   | { protocol: 'oas'; level: 'warning'; type: OasIssueType; location: string; message: string }
   | { protocol: 'oas'; level: 'debug';   type: OasIssueType; location: string; message: string }
-  | { protocol: 'gql'; level: 'error';   type: GqlIssueType; location: string; message: string; cause?: SerializedError }
-  | { protocol: 'gql'; level: 'warning'; type: GqlIssueType; location: string; message: string }
-  | { protocol: 'gql'; level: 'debug';   type: GqlIssueType; location: string; message: string }
 ```
 
 Note that `cause` exists **only** on `level: 'error'` shapes (and
@@ -256,8 +250,8 @@ The `manifestContent` schema reads such a value and changes it to a
 `SerializedError` with the name `'NonError'`.
 `debug` is informational: the parser handled the input gracefully
 and is recording what it did. The `type` field is constrained to
-the protocol's `OasIssueType` or `GqlIssueType` literal union — see
-[reference/error-codes.md](error-codes.md) for the full lists.
+the `OasIssueType` literal union — see
+[reference/error-codes.md](error-codes.md) for the full list.
 
 The CLI exits with code `1` when any `parseIssues[].level ===
 'error'` is present; an array containing only warnings and debug
@@ -347,9 +341,8 @@ When `silent` is `false`, the parse phase logs one line for each parse
 issue, at the level of the issue. An `error` issue gives an `ERROR`
 line, a `warning` issue gives a `WARN` line, and a `debug` issue gives
 a `DEBUG` line. The message of the line is `<TYPE> at <location>:
-<message>`. The location is the place in the document: a JSON Pointer
-such as `#/paths/~1owners/get` for OpenAPI, or a dotted path such as
-`Query.post.return` for GraphQL. The `issue` field holds the type, the
+<message>`. The location is the place in the document as a JSON Pointer,
+such as `#/paths/~1owners/get`. The `issue` field holds the type, the
 level, the location as in `parseIssues`, and the parent object. These
 lines have no `trail`, and they record no result.
 

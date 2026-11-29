@@ -26,9 +26,8 @@ import type { CsIdentifierType } from './CsIdentifier.ts'
  * `type` bound to `CsEntityType`). The base is the factory's first argument,
  * not a config field.
  *
- * Operation veneers (`toOasOperationProjectionBase`,
- * `toGqlOperationProjectionBase`) arrive with the first operation-emitting
- * C# generator (the CS-C ASP.NET milestone) — veneers are demand-driven,
+ * The operation veneer (`toOasOperationProjectionBase`) arrives with the
+ * first operation-emitting C# generator (the CS-C ASP.NET milestone) — veneers are demand-driven,
  * the Kotlin precedent.
  */
 export const toCsModelProjectionBase = <EnrichmentType = undefined>(

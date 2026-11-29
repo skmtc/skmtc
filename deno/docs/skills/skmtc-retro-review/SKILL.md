@@ -257,8 +257,7 @@ not pseudocode. Label: `example-addition`.
 Sometimes the right fix is deletion. If an API creates persistent footguns
 with no clean fix, or a generator's design is fundamentally incompatible
 with Skmtc's regeneration contract, removing it is higher leverage than
-continuing to document around it. The GraphQL thin-wrapper generators were
-deleted rather than fixed.
+continuing to document around it.
 
 Recommend removal only when: (a) the API is a persistent source of friction
 across multiple sessions, (b) a skill/doc fix has already been attempted and

@@ -42,7 +42,7 @@ generator (remote-only and hybrid projects alike).
    `settings.enrichments[generatorId][...routingKeys][variant]`.
    Routing keys depend on the generator's factory:
    `[path][method][variant]` for OAS ops, `[refName][variant]` for
-   models, `[rootKind][fieldName][variant]` for GraphQL ops. The
+   models. The
    variant level defaults to `'main'`; declare extra variants to
    get N artifacts per item from a variants-aware generator.
 3. Single-variant case (most common):

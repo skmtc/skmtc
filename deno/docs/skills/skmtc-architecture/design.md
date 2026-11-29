@@ -69,8 +69,8 @@ Should NOT auto-load on:
   cold-start determinism).
 - What Skmtc is — the engine / hosts decomposition.
 - Benefits and the when-to-use / when-not table.
-- The three-phase pipeline; the host/Worker boundary; the
-  structured-clone OAS/GraphQL asymmetry; sandboxing.
+- The three-phase pipeline; the host/Worker boundary and
+  structured clone; sandboxing.
 - The `toArtifacts` entry-point signature.
 - Cross-generator coordination by memoization (enough to know it is
   *not* a dependency graph, and that result-caching belongs outside

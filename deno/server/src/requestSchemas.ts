@@ -19,11 +19,11 @@ export class InvalidBodyError extends Error {
 }
 
 const protocolSchema = v.pipe(
-  v.picklist(["oas", "gql"]),
+  v.picklist(["oas"]),
   v.description(
-    "Schema protocol. Optional — inferred from the document content when " +
-      "omitted (a JSON/YAML document with an `openapi` or `swagger` key is " +
-      "`oas`; anything else is treated as GraphQL SDL).",
+    "Schema protocol. Optional — `oas` is the only protocol. When omitted, " +
+      "the document must be JSON/YAML with an `openapi` or `swagger` key; " +
+      "anything else is refused with a 422.",
   ),
 );
 
@@ -50,7 +50,7 @@ const EXACTLY_ONE_MESSAGE =
  * `POST /enrichment-defaults`.
  *
  * The schema input is EXACTLY ONE of:
- * - `schema` — the document itself, as a string (JSON/YAML OpenAPI, or SDL)
+ * - `schema` — the document itself, as a string (JSON/YAML OpenAPI)
  * - `source` — an http(s) URL the server fetches the document from
  *
  * `protocol` is optional either way: when omitted, the server infers it from

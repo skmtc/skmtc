@@ -174,18 +174,17 @@ therefore valid only for a form generator that declares both scopes.
 Routing applies to the **subject** scope only — the per-item leaf. (The
 `generator` and `stack` scopes are run-constants at fixed reserved keys; they
 aren't routed by item.) Each projection-base factory reads the subject leaf
-through `context.readEnrichment` at its own key path. There are four shapes:
+through `context.readEnrichment` at its own key path. There are three shapes:
 
 | Factory                        | Subject path read                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
 | `toOasOperationProjectionBase` | `enrichments.${generatorId}.${operation.path}.${operation.method}.${variant}`        |
 | `toModelProjectionBase`        | `enrichments.${generatorId}.${modelKey}.${variant}`                                  |
-| `toGqlOperationProjectionBase` | `enrichments.${generatorId}.${operation.rootKind}.${operation.fieldName}.${variant}` |
 | `toWebhookProjectionBase`      | `enrichments.${generatorId}.${webhook.name}.${webhook.method}.${variant}`            |
 
 (These are core's own factory names. Generators don't call them directly — they
 wire up through their language package's veneer: `toTsModelProjectionBase` /
-`toTsOasOperationProjectionBase` / `toTsGqlOperationProjectionBase` from
+`toTsOasOperationProjectionBase` from
 `@skmtc/lang-typescript`, and the `toKt*` / `toCs*` equivalents in the Kotlin
 and C# lang packages.)
 
@@ -198,9 +197,6 @@ Specifically:
   component name as it appears under `components.schemas`. For a model at any
   other place it is the whole pointer, such as
   `#/components/schemas/Pet/properties/tag`.
-- **GraphQL operation generators** route by `(rootKind, fieldName, variant)` —
-  `"query" | "mutation" | "subscription"` (lowercase), the operation field, and
-  variant name.
 
 The trailing `variant` level defaults to `'main'` when the consumer declares no
 variants. Whenever any variant is declared, `'main'` MUST be present (the engine
@@ -341,7 +337,7 @@ type for enrichments (`core/types/Enrichments.ts`) is
 ```ts
 type GeneratorEnrichments = Record<
   string,
-  ModelEnrichments | OasPathEnrichments | GqlRootKindEnrichments
+  ModelEnrichments | OasPathEnrichments
 >;
 ```
 

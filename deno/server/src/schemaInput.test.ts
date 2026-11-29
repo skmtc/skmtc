@@ -6,16 +6,15 @@ import {
   assertThrows,
 } from "@std/assert";
 import {
-  assertSdlReadable,
   fetchSource,
   inferProtocol,
   SchemaReadError,
   SourceFetchError,
 } from "./schemaInput.ts";
 
-/** SDL a caller can plausibly post. `type Query { a: Int }` on one line reads
- *  as a YAML mapping, and a field named `openapi` fails the YAML parse — so
- *  neither "it parsed" nor "it threw" can decide the protocol on its own. */
+/** Schema definition language text a caller can plausibly post. It is not
+ *  OpenAPI, so each one is refused. `type Query { a: Int }` on one line reads
+ *  as a YAML mapping, and a field named `openapi` fails the YAML parse. */
 const SDL_DOCUMENTS: [string, string][] = [
   ["multi-line", "type Query {\n  a: Int\n}\n"],
   ["single line", "type Query { a: Int }"],
@@ -39,8 +38,10 @@ const OAS_DOCUMENTS: [string, string][] = [
   ["yaml swagger 2.0", "swagger: '2.0'\ninfo:\n  title: x\n"],
 ];
 
-/** Documents that are neither protocol. Each used to be handed to the
- *  GraphQL parser, which could only report that they are not SDL. */
+const NOT_OPENAPI_MESSAGE = "The document is not an OpenAPI document (no " +
+  "`openapi` or `swagger` key). Only OpenAPI is supported.";
+
+/** Documents that are not OpenAPI. */
 const UNREADABLE_DOCUMENTS: [string, string][] = [
   ["html error page", "<!doctype html><html><body>404</body></html>"],
   ["json without a version key", '{"paths": {"/a": {}}, "info": {}}'],
@@ -49,10 +50,6 @@ const UNREADABLE_DOCUMENTS: [string, string][] = [
   ["bad indent yaml", "openapi: 3.0.0\ninfo:\n  title: x\n   bad: y"],
   ["empty", "   "],
   ["prose", "Not found. Please sign in to view this schema."],
-  // YAML block scalars carry prose, and a wrapped line can open with an SDL
-  // keyword and whitespace. Matching keyword-plus-whitespace alone sent these
-  // to the GraphQL parser — the first below even announces itself as OAS on
-  // line 1 and still came back as a GraphQL syntax error.
   [
     "truncated oas yaml whose prose opens with `schema `",
     "openapi: 3.0.0\ninfo:\n  description: >\n    schema defined in " +
@@ -69,9 +66,23 @@ const UNREADABLE_DOCUMENTS: [string, string][] = [
   ],
 ];
 
-Deno.test("inferProtocol - reads GraphQL SDL as gql", () => {
+// GraphQL input was removed: SDL text is refused, and the reason names OpenAPI only.
+Deno.test("inferProtocol - refuses SDL text with a reason that names OpenAPI only", () => {
   for (const [label, document] of SDL_DOCUMENTS) {
-    assertEquals(inferProtocol(document), "gql", label);
+    const error = assertThrows(
+      () => inferProtocol(document),
+      SchemaReadError,
+      undefined,
+      label,
+    );
+    // One of the two OpenAPI-only reasons; the first quotes the YAML parser.
+    assertEquals(
+      error.message === NOT_OPENAPI_MESSAGE ||
+        (error.message.startsWith("Could not read the document as JSON or YAML: ") &&
+          error.message.endsWith(". Only OpenAPI is supported.")),
+      true,
+      `${label}: ${error.message}`,
+    );
   }
 });
 
@@ -81,16 +92,14 @@ Deno.test("inferProtocol - reads an OpenAPI document as oas", () => {
   }
 });
 
-Deno.test("inferProtocol - refuses a document that is neither", () => {
+Deno.test("inferProtocol - refuses a document that is not OpenAPI", () => {
   for (const [label, document] of UNREADABLE_DOCUMENTS) {
     assertThrows(() => inferProtocol(document), SchemaReadError, undefined, label);
   }
 });
 
 Deno.test("inferProtocol - an unparseable document announcing `openapi:` names the YAML failure", () => {
-  // Not just "a 422": the reason has to name the real problem. Classified as
-  // SDL, this reported a GraphQL syntax error about a document whose first
-  // line says it is OpenAPI.
+  // Not just "a 422": the reason has to name the real problem.
   const error = assertThrows(
     () =>
       inferProtocol(
@@ -100,21 +109,6 @@ Deno.test("inferProtocol - an unparseable document announcing `openapi:` names t
     SchemaReadError,
   );
   assertStringIncludes(error.message, "Could not read the document");
-});
-
-Deno.test("assertSdlReadable - accepts every SDL document", () => {
-  for (const [label, document] of SDL_DOCUMENTS) {
-    assertSdlReadable(document);
-    assertEquals(inferProtocol(document), "gql", label);
-  }
-});
-
-Deno.test("assertSdlReadable - refuses a document carrying no SDL definition", () => {
-  // The gate an explicit `protocol: "gql"` has to clear too, so passing the
-  // protocol is not a way past the readability contract.
-  for (const [label, document] of UNREADABLE_DOCUMENTS) {
-    assertThrows(() => assertSdlReadable(document), SchemaReadError, undefined, label);
-  }
 });
 
 /** `fetchSource` with `globalThis.fetch` replaced, so no test touches the

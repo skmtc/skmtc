@@ -55,11 +55,9 @@ export const attribute = (producer: SnippetBase): Attribution => {
  * Compute a fallback schema pointer from the parsed generator key when
  * the producer has no position of its own (empty trail).
  *
- * Pointers are **protocol-agnostic** — no `oas:` / `gql:` prefix; the
- * protocol is a property of the run's input schema, not of each pointer.
+ * Pointers carry no protocol prefix (no `oas:`).
  *
  * - OAS operation → `#/paths/<escaped-path>/<method>`
- * - GQL operation → `<rootKind>.<fieldName>`
  * - Model → its ref's pointer: `#/components/schemas/<refName>` for a component
  * - Container / generator-only / no key → `''` (no schema location to point
  *   at — a container is a place many subjects insert into, so it has no
@@ -72,8 +70,6 @@ const schemaPointerFromKey = (parsed: GeneratorKeyObject | undefined): string =>
       return `#/paths/${escapeJsonPointer(parsed.path)}/${parsed.method}`
     case 'webhook':
       return `#/webhooks/${escapeJsonPointer(parsed.name)}/${parsed.method}`
-    case 'gqlOperation':
-      return `${parsed.rootKind}.${parsed.fieldName}`
     case 'model':
       return toRefPointer(parsed.ref)
     case 'container':

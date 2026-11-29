@@ -11,8 +11,8 @@
  * The `source` discriminated union narrows on `type`:
  *
  * - `oasOperation` — carries `operationPath` and `operationMethod` (HTTP)
- * - `gqlOperation` — carries `rootKind` and `fieldName` (GraphQL)
- * - `model` — carries `refName` (protocol-neutral)
+ * - `webhook` — carries `webhookName` and `webhookMethod`
+ * - `model` — carries `refName`
  *
  * @example Building an OAS operation source
  * ```typescript
@@ -23,18 +23,6 @@
  *   generatorId: 'react-forms',
  *   operationPath: '/users',
  *   operationMethod: 'post'
- * };
- * ```
- *
- * @example Building a GraphQL operation source
- * ```typescript
- * import type { GqlOperationSource } from '@skmtc/core/Preview';
- *
- * const source: GqlOperationSource = {
- *   type: 'gqlOperation',
- *   generatorId: 'react-forms',
- *   rootKind: 'mutation',
- *   fieldName: 'createUser'
  * };
  * ```
  *
@@ -67,7 +55,6 @@
  */
 
 import { method, type Method } from './Method.ts'
-import type { GqlRootKind } from '@/gql/operation/GqlOperation.ts'
 import * as v from 'valibot'
 
 export type OasOperationSource = {
@@ -94,17 +81,6 @@ export type WebhookSource = {
   variant: string
 }
 
-export type GqlOperationSource = {
-  type: 'gqlOperation'
-  generatorId: string
-  rootKind: GqlRootKind
-  fieldName: string
-  /**
-   * Operation variant the artifact was emitted for (see {@link Variant}).
-   */
-  variant: string
-}
-
 export type ModelSource = {
   type: 'model'
   generatorId: string
@@ -124,15 +100,14 @@ export type PreviewModule = {
 
 export type Preview = {
   module: PreviewModule
-  source: OasOperationSource | WebhookSource | GqlOperationSource | ModelSource
+  source: OasOperationSource | WebhookSource | ModelSource
 }
 
 /**
  * Valibot schema for validating OAS operation source objects.
  *
  * Validates the `oasOperation` source variant — type, generator ID,
- * operation path, and HTTP method. See {@link gqlOperationSource} for the
- * GraphQL counterpart.
+ * operation path, and HTTP method.
  */
 export const oasOperationSource: v.ObjectSchema<
   {
@@ -161,29 +136,6 @@ export const oasOperationSource: v.ObjectSchema<
   generatorId: v.string(),
   operationPath: v.string(),
   operationMethod: method,
-  variant: v.string()
-})
-
-/**
- * Valibot schema for validating GraphQL operation source objects.
- *
- * Sibling to {@link oasOperationSource} for the GraphQL protocol — validates
- * `rootKind` and `fieldName` instead of `path` / `method`.
- */
-export const gqlOperationSource: v.ObjectSchema<
-  {
-    readonly type: v.LiteralSchema<'gqlOperation', undefined>
-    readonly generatorId: v.StringSchema<undefined>
-    readonly rootKind: v.PicklistSchema<['query', 'mutation', 'subscription'], undefined>
-    readonly fieldName: v.StringSchema<undefined>
-    readonly variant: v.StringSchema<undefined>
-  },
-  undefined
-> = v.object({
-  type: v.literal('gqlOperation'),
-  generatorId: v.string(),
-  rootKind: v.picklist(['query', 'mutation', 'subscription']),
-  fieldName: v.string(),
   variant: v.string()
 })
 
@@ -218,11 +170,8 @@ export const previewModule: v.GenericSchema<PreviewModule> = v.object({
   exportPath: v.string()
 })
 
-const source: v.VariantSchema<
-  'type',
-  [typeof oasOperationSource, typeof gqlOperationSource, typeof modelSource],
-  undefined
-> = v.variant('type', [oasOperationSource, gqlOperationSource, modelSource])
+const source: v.VariantSchema<'type', [typeof oasOperationSource, typeof modelSource], undefined> =
+  v.variant('type', [oasOperationSource, modelSource])
 
 /**
  * Valibot schema for validating preview objects.

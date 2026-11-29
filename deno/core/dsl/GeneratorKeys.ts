@@ -33,22 +33,6 @@
  * }
  * ```
  *
- * @example Creating a GraphQL operation generator key
- * ```typescript
- * import { toGqlOperationGeneratorKey, fromGeneratorKey } from '@skmtc/core/GeneratorKeys';
- *
- * const key = toGqlOperationGeneratorKey({
- *   generatorId: 'graphql-client',
- *   rootKind: 'query',
- *   fieldName: 'getUser'
- * });
- *
- * const parsed = fromGeneratorKey(key);
- * if (parsed.type === 'gqlOperation') {
- *   console.log(parsed); // { type: 'gqlOperation', generatorId: 'graphql-client', rootKind: 'query', fieldName: 'getUser' }
- * }
- * ```
- *
  * @example Working with model keys
  * ```typescript
  * import { toModelGeneratorKey } from '@skmtc/core/GeneratorKeys';
@@ -66,16 +50,10 @@
 
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
-import type { GqlOperation, GqlRootKind } from '@/gql/operation/GqlOperation.ts'
 import type { Brand } from '@/types/Brand.ts'
 import { type Method, isMethod } from '@/types/Method.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { fromModelKey, isPointerKey, toModelKey, type RefParts } from '@/helpers/refFns.ts'
-
-const GQL_ROOT_KINDS: readonly GqlRootKind[] = ['query', 'mutation', 'subscription']
-
-const isGqlRootKind = (value: string): value is GqlRootKind =>
-  (GQL_ROOT_KINDS as readonly string[]).includes(value)
 
 /**
  * Template literal type for OAS operation generator keys before branding.
@@ -88,17 +66,6 @@ const isGqlRootKind = (value: string): value is GqlRootKind =>
  * variant name.
  */
 export type NakedOasOperationGeneratorKey = `${string}|${string}|${Method}|${string}`
-
-/**
- * Template literal type for GraphQL operation generator keys before branding.
- * Format: `generatorId|rootKind|fieldName|variant`
- * (e.g., 'graphql-client|query|getUser|main',
- * 'graphql-client|mutation|createPost|customer').
- *
- * The trailing `variant` segment carries the operation-variant axis
- * (see {@link Variant}).
- */
-export type NakedGqlOperationGeneratorKey = `${string}|${GqlRootKind}|${string}|${string}`
 
 /**
  * Template literal type for model generator keys before branding.
@@ -152,24 +119,11 @@ export type NakedContainerGeneratorKey = `${string}|container|${string}|${string
  * Branded type for OAS operation generator keys.
  *
  * Uniquely identifies a generator processing a specific OpenAPI operation —
- * encodes generator ID, API path, and HTTP method. See
- * {@link GqlOperationGeneratorKey} for the GraphQL counterpart.
+ * encodes generator ID, API path, and HTTP method.
  */
 export type OasOperationGeneratorKey = Brand<
   NakedOasOperationGeneratorKey,
   'OasOperationGeneratorKey'
->
-
-/**
- * Branded type for GraphQL operation generator keys.
- *
- * Sibling to {@link OasOperationGeneratorKey} for the GraphQL protocol. The key
- * encodes the generator ID, the root type (`query` / `mutation` /
- * `subscription`), and the root field name.
- */
-export type GqlOperationGeneratorKey = Brand<
-  NakedGqlOperationGeneratorKey,
-  'GqlOperationGeneratorKey'
 >
 
 /**
@@ -222,13 +176,6 @@ export type GeneratorOnlyKey = Brand<string, 'GeneratorOnlyKey'>
  *   method: 'get'
  * });
  *
- * // GraphQL operation generator key
- * const gqlKey: GeneratorKey = toGqlOperationGeneratorKey({
- *   generatorId: 'graphql-client',
- *   rootKind: 'query',
- *   fieldName: 'getUser'
- * });
- *
  * // Model generator key
  * const modelKey: GeneratorKey = toModelGeneratorKey({
  *   generatorId: 'typescript-types',
@@ -245,7 +192,6 @@ export type GeneratorOnlyKey = Brand<string, 'GeneratorOnlyKey'>
 export type GeneratorKey =
   | OasOperationGeneratorKey
   | WebhookGeneratorKey
-  | GqlOperationGeneratorKey
   | ModelGeneratorKey
   | ContainerGeneratorKey
   | GeneratorOnlyKey
@@ -282,8 +228,7 @@ type ToOasOperationGeneratorKeyArgs =
  * Creates an OAS operation generator key from generator ID and operation details.
  *
  * Uniquely identifies a generator processing a specific API operation. The
- * key format is: `generatorId|path|method`. See
- * {@link toGqlOperationGeneratorKey} for the GraphQL counterpart.
+ * key format is: `generatorId|path|method`.
  *
  * @param args - Key construction arguments
  * @returns A branded OasOperationGeneratorKey
@@ -429,54 +374,6 @@ const unescapeKeySegment = (segment: string): string =>
   segment.replaceAll('%7C', '|').replaceAll('%25', '%')
 
 /**
- * Arguments for {@link toGqlOperationGeneratorKey}.
- *
- * Can specify operation details directly or provide a {@link GqlOperation}
- * object from which the root type and field name will be extracted. The
- * `variant` segment is always required (see {@link Variant}).
- */
-type ToGqlOperationGeneratorKeyArgs =
-  | {
-      /** Unique identifier for the generator */
-      generatorId: string
-      /** GraphQL root type */
-      rootKind: GqlRootKind
-      /** Root field name */
-      fieldName: string
-      /** Operation variant name — omitted means `'main'` */
-      variant?: string
-    }
-  | {
-      /** Unique identifier for the generator */
-      generatorId: string
-      /** GraphQL operation object */
-      operation: GqlOperation
-      /** Operation variant name — omitted means `'main'` */
-      variant?: string
-    }
-
-/**
- * Creates a GraphQL operation generator key.
- *
- * Sibling to {@link toOasOperationGeneratorKey} for the GraphQL protocol. Format:
- * `generatorId|rootKind|fieldName|variant`.
- */
-export const toGqlOperationGeneratorKey = ({
-  generatorId,
-  variant = DEFAULT_VARIANT,
-  ...rest
-}: ToGqlOperationGeneratorKeyArgs): GqlOperationGeneratorKey => {
-  const { rootKind, fieldName } =
-    'operation' in rest
-      ? { rootKind: rest.operation.rootKind, fieldName: rest.operation.fieldName }
-      : rest
-
-  const nakedKey: NakedGqlOperationGeneratorKey = `${generatorId}|${rootKind}|${fieldName}|${variant}`
-
-  return nakedKey as GqlOperationGeneratorKey
-}
-
-/**
  * Arguments for {@link toModelGeneratorKey}.
  *
  * The `variant` segment is always required so the resulting key
@@ -599,7 +496,6 @@ export const isGeneratorKey = (arg: unknown): arg is GeneratorKey => {
     isModelGeneratorKey(arg) ||
     isOasOperationGeneratorKey(arg) ||
     isWebhookGeneratorKey(arg) ||
-    isGqlOperationGeneratorKey(arg) ||
     isGeneratorOnlyKey(arg)
   )
 }
@@ -645,9 +541,9 @@ export const isOasOperationGeneratorKey = (arg: unknown): arg is OasOperationGen
     return false
   }
 
-  // An OpenAPI path starts with `/`. Checking it keeps a GraphQL key whose
-  // field name is also an HTTP method (`gen|mutation|query|main`) from
-  // parsing as an operation.
+  // An OpenAPI path starts with `/`. Checking it keeps a key whose second
+  // segment is not a path (`gen|mutation|query|main`) from parsing as an
+  // operation.
   if (typeof path !== 'string' || !path.startsWith('/')) {
     return false
   }
@@ -736,45 +632,6 @@ export const isContainerGeneratorKey = (arg: unknown): arg is ContainerGenerator
   return [generatorId, group, name, variant].every(
     token => typeof token === 'string' && token.length > 0
   )
-}
-
-/**
- * Type guard to check if a value is a valid {@link GqlOperationGeneratorKey}.
- *
- * Validates that the argument is a string with the format
- * `generatorId|rootKind|fieldName`, with `rootKind` constrained to a
- * GraphQL root operation type (`query` / `mutation` / `subscription`).
- */
-export const isGqlOperationGeneratorKey = (arg: unknown): arg is GqlOperationGeneratorKey => {
-  if (typeof arg !== 'string') {
-    return false
-  }
-
-  const keyTokens = arg.split('|')
-
-  if (keyTokens.length !== 4) {
-    return false
-  }
-
-  const [generatorId, rootKind, fieldName, variant] = keyTokens
-
-  if (typeof generatorId !== 'string' || !generatorId.length) {
-    return false
-  }
-
-  if (typeof rootKind !== 'string' || !isGqlRootKind(rootKind)) {
-    return false
-  }
-
-  if (typeof fieldName !== 'string' || !fieldName.length) {
-    return false
-  }
-
-  if (typeof variant !== 'string' || !variant.length) {
-    return false
-  }
-
-  return true
 }
 
 /**
@@ -903,10 +760,6 @@ export const toGeneratorId = (generatorKey: GeneratorKey): string => {
     return generatorKey.split('|')[0]
   }
 
-  if (isGqlOperationGeneratorKey(generatorKey)) {
-    return generatorKey.split('|')[0]
-  }
-
   if (isModelGeneratorKey(generatorKey)) {
     return generatorKey.split('|')[0]
   }
@@ -956,18 +809,6 @@ export type GeneratorKeyObject =
       /** The container's identifier name */
       name: string
       /** Container variant name */
-      variant: string
-    }
-  | {
-      /** Discriminator for GraphQL operation generator keys */
-      type: 'gqlOperation'
-      /** Generator identifier */
-      generatorId: string
-      /** GraphQL root type */
-      rootKind: GqlRootKind
-      /** Root field name */
-      fieldName: string
-      /** Operation variant name */
       variant: string
     }
   | {
@@ -1049,17 +890,6 @@ export const fromGeneratorKey = (generatorKey: GeneratorKey): GeneratorKeyObject
       generatorId,
       group: unescapeKeySegment(group),
       name: unescapeKeySegment(name),
-      variant
-    }
-  }
-
-  if (isGqlOperationGeneratorKey(generatorKey)) {
-    const [generatorId, rootKind, fieldName, variant] = generatorKey.split('|')
-    return {
-      type: 'gqlOperation',
-      generatorId,
-      rootKind: rootKind as GqlRootKind,
-      fieldName,
       variant
     }
   }

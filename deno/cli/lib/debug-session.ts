@@ -9,7 +9,7 @@ import { toEngineSettings } from '@/lib/project-config.ts'
 type RunDebugSessionArgs = {
   /** Absolute path to the project dir (`.skmtc/<project>`). */
   projectPath: string
-  /** The parsed, clone-safe schema document (`{ type: 'oas' | 'gql', value }`). */
+  /** The parsed, clone-safe schema document (`{ type: 'oas', value }`). */
   document: unknown
   /** The project's `skmtc.config.json#settings`. */
   clientSettings: ClientSettings | undefined

@@ -16,8 +16,7 @@ type SupportedSubjectsArgs = {
   /** Unique identifier for this span */
   spanId: string
   /**
-   * Source document. OAS variant carries the OpenAPI v3 JSON; GQL variant
-   * carries the SDL string. Protocol-specific parsing runs inside the pipeline.
+   * Source document: the OpenAPI v3 JSON. Parsing runs inside the pipeline.
    */
   document: SkmtcDocumentInput
   /** Client settings (only `include` / `skip` affect which generators run). */

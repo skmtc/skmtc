@@ -89,8 +89,8 @@ Deno.test('ParseContext - log reads its location with StackTrail.fromString', ()
     level: 'warning',
     location,
     parent: {},
-    message: 'Custom directive',
-    type: 'DROPPED_DIRECTIVE'
+    message: 'Unexpected property',
+    type: 'UNEXPECTED_PROPERTY'
   })
 
   assertEquals(parseContext.issues[0]?.location, 'paths:/pets/{id}%3Aarchive:100%25')

@@ -58,11 +58,10 @@ Five parts matter when you're writing code; `deno.json`/`mod.ts` are
 packaging (see
 [generators-as-packages](../concepts/generators-as-packages.md)).
 
-**The entry (`src/mod.ts`)** declares what the generator operates on —
-one of `toModelEntry` (per schema component), `toOasOperationEntry`
-(per operation), or `toGqlOperationEntry` — and provides two hooks:
-`isSupported` (the capability gate) and `transform` (the per-item
-hook). `transform` produces nothing by returning — it works entirely by
+**The entry (`src/mod.ts`)** declares what the generator operates on:
+`toModelEntry` (per schema component) or `toOasOperationEntry`
+(per operation). It provides two hooks: `isSupported` (the capability
+gate) and `transform` (the per-item hook). `transform` produces nothing by returning — it works entirely by
 side effect, inserting Projections into the run:
 
 ```ts fragment

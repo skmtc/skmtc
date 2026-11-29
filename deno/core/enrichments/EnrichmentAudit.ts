@@ -17,7 +17,7 @@
  * `[id, '/pets', 'post', 'main']` also marks `[id, '/pets', 'post']`,
  * `[id, '/pets']`, and `[id]`. The present-path enumeration walks each
  * generator's slice to the block depth its entry type dictates (model:
- * `[refName]`; operation / webhook / GQL: two segments), so the diff
+ * `[refName]`; operation / webhook: two segments), so the diff
  * compares like with like. Reserved keys (`_generator`, `_stack`) are
  * engine-owned constants and never flagged.
  *
@@ -41,7 +41,7 @@ import { nearestKey } from '@/helpers/nearestKey.ts'
  */
 export type AuditGenerator = {
   readonly id: string
-  readonly type: 'oasOperation' | 'gqlOperation' | 'model' | 'webhook'
+  readonly type: 'oasOperation' | 'model' | 'webhook'
 }
 
 type FinalizeArgs = {
@@ -242,8 +242,7 @@ export class EnrichmentAudit {
       }
 
       // Block depth per entry type: `[refName]` for models,
-      // `[path][method]` / `[name][method]` / `[rootKind][fieldName]`
-      // for the operation-shaped types.
+      // `[path][method]` / `[name][method]` for the operation-shaped types.
       const subjectDepth = generator.type === 'model' ? 1 : 2
 
       for (const [subjectKey, subjectValue] of Object.entries(slot)) {

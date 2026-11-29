@@ -143,7 +143,7 @@ capture       instrumentation    build sidecars          .maps/
 
 ### Stage 1 — location capture during Parse
 
-Capture is unconditional. Every parsed OAS / GraphQL node snapshots
+Capture is unconditional. Every parsed OAS node snapshots
 the visitor's `StackTrail` into its `OasBase` base at construction —
 `toLocation()` renders it as a JSON Pointer. This runs on every parse,
 whether or not emission is configured. A producer's schema pointer is
@@ -327,11 +327,8 @@ for the key shapes). `schemaPointer` is resolved in priority order:
    captured in Stage 1). `toSchemaPointer()` strips the run's
    operational prefix so the pointer is document-relative.
 2. Otherwise, a **coarse** fallback derived from the `generatorKey`.
-   Pointers are **protocol-agnostic** — no `oas:` / `gql:` prefix;
-   the protocol is a property of the run's input schema, not of each
-   pointer:
+   Pointers have no protocol prefix:
    - OAS operation → `#/paths/<escaped-path>/<method>`
-   - GraphQL operation → `<rootKind>.<fieldName>`
    - Model → its ref's pointer: `#/components/schemas/<refName>` for a
      component, the whole pointer for a ref into a `$defs` entry, a
      property or `#/paths/…`

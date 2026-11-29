@@ -187,21 +187,10 @@ clone algorithm. This shapes what can cross:
 - **Functions, DOM nodes, Errors with custom prototypes**: not
   cloneable.
 
-This constraint shapes a specific asymmetry in the parse phase:
-
-- **OAS documents are parsed host-side.** The host pre-parses the
-  OpenAPI JSON/YAML into a plain object document, runs through
-  `@skmtc/convert` for any 2.0 → 3.0 normalization, then posts the
-  result. The plain document survives structured clone.
-
-- **GraphQL documents are parsed Worker-side.** The host posts the
-  raw SDL string. The Worker calls `parseGqlDocument` itself.
-  Why? Because `graphql-js`'s parsed schema objects contain methods
-  and prototype chains that structured clone strips — the host
-  couldn't pre-parse and post the result without losing information.
-
-See [the GraphQL asymmetry](../explanation/the-graphql-asymmetry.md)
-for the full reasoning.
+This constraint shapes the parse phase. The host pre-parses the
+OpenAPI JSON/YAML into a plain object document, runs it through
+`@skmtc/convert` for any 2.0 → 3.0 normalization, then posts the
+result. The plain document survives structured clone.
 
 ## Message protocol
 
@@ -321,7 +310,6 @@ generation always goes through the Worker.
 
 - [The three phases](the-three-phases.md) — what runs inside the Worker
 - [Security model](../explanation/security-model.md) — permissions and threat model in depth
-- [The GraphQL asymmetry](../explanation/the-graphql-asymmetry.md) — why GraphQL parses Worker-side
 - [Projects and workspaces](projects-and-workspaces.md) — where `bundle.js` and `worker.ts` live
 - [Generators as packages](generators-as-packages.md) — how bundles are built
 - [API reference: to-artifacts](../reference/api/to-artifacts.md) — the engine entry point
