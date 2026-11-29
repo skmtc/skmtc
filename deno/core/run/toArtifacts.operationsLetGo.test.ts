@@ -157,9 +157,9 @@ for (const openapi of openapis) {
     asked.forEach(operation => assertNotEquals(Object.keys(operation.responses), [], `${operation.method} ${operation.path}`))
 
     // The plan knows `responses/200`, so the run gives it as soon as /a has run, before /b's file.
-    assert(
-      given.indexOf('responses/200.generated.txt') < given.indexOf('operations/b.get.generated.txt'),
-      given.join(', ')
-    )
+    const [early, later] = ['responses/200.generated.txt', 'operations/b.get.generated.txt'].map(path => given.indexOf(path))
+
+    assert(early !== -1 && later !== -1, given.join(', '))
+    assert(early < later, given.join(', '))
   })
 }

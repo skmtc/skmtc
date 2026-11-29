@@ -98,7 +98,7 @@ type OperationsOnReadArgs = {
 const toPlaceKey = ({ path, method }: OperationPlace): string => `${method} ${path}`
 
 /**
- * The operations of a document, built when a step loads one. Listing
+ * The operations of a document, built when the file plan or a step reads one. Listing
  * `document.operations` builds every one and keeps it for the rest of the
  * run: a subject's operation is then the listed object.
  */
