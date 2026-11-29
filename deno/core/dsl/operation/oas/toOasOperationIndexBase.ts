@@ -13,8 +13,8 @@ import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import {
-  type OasOperationPlacement,
-  toPlacedExportPath
+  type OasOperationFileOrIndex,
+  toExportPathOf
 } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import type {
   IsSupportedOasOperationArgs,
@@ -55,7 +55,7 @@ export type OasOperationIndexBaseConfig<
    * any. A definition it does not accept throws when it is added.
    */
   accepts?: (identifier: IdentifierBase) => boolean
-} & OasOperationPlacement<EnrichmentType>
+} & OasOperationFileOrIndex<EnrichmentType>
 
 /**
  * Arguments every Index projection's constructor receives — the same shape
@@ -110,7 +110,7 @@ export const toOasOperationIndexBase = <
 
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = toPlacedExportPath(config)
+    static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
     static isSupported = config.isSupported ?? (() => true)
 

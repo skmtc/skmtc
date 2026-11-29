@@ -275,5 +275,5 @@ type PickArgs = {
 - [API: GenerateContext](generate-context.md) — what produces the file map Render serializes
 - [API: ParseContext](parse-context.md) — what runs before Generate
 - [API: SnippetBase](dsl-snippet-base.md) — the `toString()` contract Render relies on
-- [API: Definition](dsl-definition.md) — what `File.definitions` holds
+- [API: Definition](dsl-definition.md) — what a file's Index holds
 - [Design philosophy](../../explanation/design-philosophy.md) — the "format is consumer's concern" principle

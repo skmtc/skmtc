@@ -340,8 +340,7 @@ constructor:
 
 1. Computes settings — `identifier`, `exportPath`, `enrichments` —
    by calling the Projection's static methods.
-2. Looks up `(identifier.name, exportPath)` in
-   `currentFile.definitions`.
+2. Looks up `(identifier.name, exportPath)` in the file's Index.
 3. On **cache miss**: instantiates the Projection
    (`new MyProjection({...})`), wraps the value in a `Definition`
    tagged with the current `generatorKey`, calls

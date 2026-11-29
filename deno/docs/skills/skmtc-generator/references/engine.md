@@ -119,7 +119,7 @@ form of the declaration. When it is not what you want:
 5. If the solution needs something the engine lacks, stop and report
    the gap. Do not write the engine's part in the generator.
 
-## Two shapes of generator
+## Shapes of generator
 
 - **Projection.** One definition for each subject. The entry calls
   `insertModel` or `insertOperation`.
@@ -132,15 +132,17 @@ form of the declaration. When it is not what you want:
   for the first member and uses it again for the subsequent members.
   An Index holds only the declaration types of its language rule. It
   holds only the definitions of the generator that made it. Other
-  generators import only the definitions at the file level. Clone
-  `@skmtc/gen-kotlin-spring`.
+  generators import only the definitions at the file level. An Index
+  and its members use the enrichment schema of their generator. Read
+  `core/dsl/operation/oas/OasOperationDriver.index.test.ts` and
+  `lang-typescript/src/toTsOasOperationIndexBase.test.ts` for the
+  pattern.
 
   An Index gets its entries after its constructor runs. Thus build each
   part of the Index in the constructor over the `definitions` array,
   which grows as entries arrive. In `toString()`, only filter, sort and
   join those definitions. A count is a snippet that reads the length of
-  the array when it renders. `@skmtc/gen-md-docs` (`TopContents`) shows
-  this.
+  the array when it renders.
 - **Accumulator.** Many subjects add to one definition. The entry does
   `context.findDefinition(…) ?? defineAndRegister(context, { … })` and
   then calls a method on the value that holds the items. That method is

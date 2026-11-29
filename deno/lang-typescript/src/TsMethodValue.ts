@@ -1,5 +1,5 @@
 import type { Stringable } from '@skmtc/core'
-import { List } from './List.ts'
+import { List } from '@/src/List.ts'
 
 /** Constructor arguments for {@link TsMethodValue}. */
 export type TsMethodValueArgs = {

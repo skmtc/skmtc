@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-kotlin
-version: 0.11.0
+version: 0.12.0
 description: >
   The Kotlin target-language layer for Skmtc generators
   (@skmtc/lang-kotlin): base factories, KtSnippet, the eight entity
@@ -80,7 +80,9 @@ factories `createClass`, `createDataClass`, `createEnumClass`,
 `createInterface`, `createSealedInterface`, `createTypeAlias`,
 `createValue`, `createFunction(name, { override? })` (only `createValue` takes `typeName`; `exported: false`
 renders `private `). A `fun` is a member of a class or interface Index
-(`toKtOasOperationIndexBase`); its value is a `KtFunctionValue`.
+(`toKtOasOperationIndexBase`). Insert it only through a projection with
+`toIndex`. The member projection is the definition's value; its
+`toString()` renders a `KtFunctionValue`.
 Deferred kinds (`object`, `var`) make
 `toKtEntityType` throw — deliberately loud. Kind does NOT affect import
 form. The engine's `type` is an opaque string: `isKtEntityType` narrows

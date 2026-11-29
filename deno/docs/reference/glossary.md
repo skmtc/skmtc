@@ -103,7 +103,7 @@ again when an input of the build changed. See
 ### Cache key
 
 The `(identifier.name, exportPath)` pair that looks up a `Definition`
-in `File.definitions`; decides *whether* to reuse, while the
+in the file's Index; decides *whether* to reuse, while the
 [Generator key](#generator-key) decides *that* reuse is safe. See
 [files-and-dedup](../concepts/files-and-dedup.md#cache-key-vs-integrity-key).
 
@@ -245,7 +245,7 @@ or `toModelEntry`. See
 ### Generator key
 
 A branded composite identifier on every `Definition` — five shapes (OAS
-operation, webhook, model, container, generator-only) — used by
+operation, webhook, model, Index, generator-only) — used by
 [`affirmDefinition`](#affirmdefinition) to detect cache-hit collisions.
 See
 [files-and-dedup](../concepts/files-and-dedup.md#the-generator-key-shapes).

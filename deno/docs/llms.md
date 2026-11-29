@@ -261,7 +261,7 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 | `insertOperation` / `insertModel` (Driver) | `affirmDefinition` checks `generatorKey` and `instanceof projection` | Throws loudly |
 | `insertNormalizedModel` ref branch (Driver via `insertModel`) | Same as above | Throws loudly |
 | `insertNormalizedModel` fallback-name path | Name-only (`#SKM-47` TODO) | Silent merge |
-| Direct `register({ definitions })` | None (`File.definitions.has(name)` gate) | First wins silently |
+| Direct `register({ definitions })` | None (the file's Index keeps the first per key) | First wins silently |
 
 ---
 

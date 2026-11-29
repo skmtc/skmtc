@@ -59,11 +59,13 @@ Defined in deno/lang-kotlin/src/createIdentifier.ts:124:14
 function createEnumClass(name: string, args: CreateKtIdentifierArgs): KtIdentifier
   Creates an `enum class` identifier.
 
-Defined in deno/lang-kotlin/src/createIdentifier.ts:196:14
+Defined in deno/lang-kotlin/src/createIdentifier.ts:198:14
 
 function createFunction(name: string, args: CreateFunctionArgs): KtIdentifier
   A `fun` — a member of a class or interface Index. `override: true` makes
-  it the `override fun` that implements an interface's member.
+  it the `override fun` that implements an interface's member. Give
+  `exported: false` only to a function that overrides nothing: Kotlin does
+  not accept `private override fun`.
 
 Defined in deno/lang-kotlin/src/createIdentifier.ts:137:14
 
@@ -171,7 +173,7 @@ function toKtAnnotations(value: unknown): KtAnnotations
   {@link KtAnnotations} block — empty when the value carries none, so the
   caller renders it without a guard.
 
-Defined in deno/lang-kotlin/src/createIdentifier.ts:212:14
+Defined in deno/lang-kotlin/src/createIdentifier.ts:214:14
 
 function toKtEntityType(type: string): KtEntityType
   Narrow the engine's opaque `type: string` (from `Lang.toIdentifier`'s
@@ -214,12 +216,13 @@ function toKtModelProjectionBase<EnrichmentType = undefined, ProjectionOptions =
   `ProjectionOptions` — the caller options the projection declares (see
   core's `ProjectionOptions`) — is forwarded to the config unchanged.
 
-Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:29:14
+Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:35:14
 
 function toKtOasOperationIndexBase<EnrichmentType = undefined>(config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>)
   The Kotlin veneer over core's Index projection base: an Index for a
   class or interface body, with Kotlin's rule for what the body holds and
-  the same `register` / `registerInto` the operation veneer gives.
+  a `type` filter on its reads, and the same `register` / `registerInto` the
+  operation veneer gives.
 
   The subclass renders the body from `definitions`, in arrival order;
   where they sit in the declaration is the subclass's choice.

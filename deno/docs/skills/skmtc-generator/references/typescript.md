@@ -98,8 +98,10 @@ factories `createVariable(name, { typeName? })`, `createType`,
 `createClass`, `createInterface`, `createNamespace`, `createProperty`,
 `createMethod`. No `'function'` kind: a generated function is a
 `variable` whose value renders as an arrow function. `property` and
-`method` are members of a class Index (`toTsOasOperationIndexBase`); a
-method's value is a `TsMethodValue`. The engine's identifier `type` is
+`method` are members of a class Index (`toTsOasOperationIndexBase`).
+Insert a member only through a projection with `toIndex`. The member
+projection is the definition's value; its `toString()` renders a
+`TsMethodValue`. The engine's identifier `type` is
 an opaque string; `isTsEntityType` narrows it to the seven above. `ContentSettings.identifier` is the neutral
 `IdentifierBase`; `toTsIdentifier(identifier)` narrows it back to the
 `TsIdentifier` a `reExports` entry needs (a barrel:

@@ -1,10 +1,10 @@
 import { toOasOperationIndexBase } from '@skmtc/core'
 import type { DefinitionBase, FindDefinitionsQuery, IdentifierBase, OasOperationIndexBaseConfig } from '@skmtc/core'
 import { matchDefinitions } from '@skmtc/core'
-import { TsSnippet } from './TsSnippet.ts'
-import { register, type TsRegisterArgs } from './register.ts'
-import { TsIdentifier, type TsIdentifierType } from './TsIdentifier.ts'
-import { isMemberType } from './createIdentifier.ts'
+import { TsSnippet } from '@/src/TsSnippet.ts'
+import { register, type TsRegisterArgs } from '@/src/register.ts'
+import { TsIdentifier, type TsIdentifierType } from '@/src/TsIdentifier.ts'
+import { isMemberType } from '@/src/createIdentifier.ts'
 
 /** What a TypeScript class body holds: properties and methods. */
 const acceptsMember = (identifier: IdentifierBase): boolean => {

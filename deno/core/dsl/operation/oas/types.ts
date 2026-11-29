@@ -101,7 +101,7 @@ export type ToOasOperationIndexArgs<
 > = {
   operation: OasOperation
   enrichments: EnrichmentType
-  /** Variant the placement should disambiguate (see {@link Variant}) */
+  /** Variant the Index should disambiguate (see {@link Variant}) */
   variant: string
 } & ProjectionOptionsArg<ProjectionOptions>
 
@@ -191,9 +191,10 @@ export type OasOperationProjection<
    * rather than the file's Index. Absent for a definition at the file level
    * — the common case. The engine finds or creates the Index.
    *
-   * The definition's file is its Index's, so `toExportPath` is not consulted
-   * when this is present. An Index takes no caller options: the options may
-   * select the Index class, never parameterise it.
+   * The definition's file is its Index's: when this is present, the static
+   * `toExportPath` that the factory bases build answers with the Index's
+   * file, and the file plan reads that. An Index takes no caller options: the
+   * options may select the Index class, never parameterise it.
    */
   toIndex?: (
     args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>

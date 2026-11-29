@@ -81,7 +81,7 @@ export type OasOperationProjectionBaseConfig<
    * every operation.
    */
   isSupported?: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
-} & OasOperationPlacement<EnrichmentType, ProjectionOptions>
+} & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
 
 type ToExportPath<EnrichmentType, ProjectionOptions> = (
   args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
@@ -108,7 +108,7 @@ type ToIndex<EnrichmentType, ProjectionOptions> = (
  * or an Index (`toIndex`), whose file is then its file. A projection in an
  * Index need not state a file; when it does, the Index's file still wins.
  */
-export type OasOperationPlacement<EnrichmentType = undefined, ProjectionOptions = undefined> =
+export type OasOperationFileOrIndex<EnrichmentType = undefined, ProjectionOptions = undefined> =
   | {
     toExportPath: ToExportPath<EnrichmentType, ProjectionOptions>
     toIndex?: ToIndex<EnrichmentType, ProjectionOptions>
@@ -119,37 +119,39 @@ export type OasOperationPlacement<EnrichmentType = undefined, ProjectionOptions 
   }
 
 /**
- * The file a projection's definition is in: its own `toExportPath`, else its
- * Index's. Outside the class because it narrows the placement once, when the
- * class is built.
+ * The export path of a projection's config: its Index's file when it states
+ * `toIndex`, else its own `toExportPath`. Outside the class because it
+ * narrows the config once, when the class is built, and it reads the config
+ * and never the class, so the static answers the same for every class that
+ * shares it (see `DeclaredProjection`).
  *
- * The Index is asked with the projection's enrichments. That is sound
- * because an Index holds only its own generator's definitions, so both read
- * the same enrichment schema.
+ * The Index is asked with the projection's enrichments. An Index and its
+ * entries belong to one generator and share its enrichment schema.
  */
-export const toPlacedExportPath = <EnrichmentType, ProjectionOptions>(
-  placement: OasOperationPlacement<EnrichmentType, ProjectionOptions>
+export const toExportPathOf = <EnrichmentType, ProjectionOptions>(
+  config: OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
 ): ToExportPath<EnrichmentType, ProjectionOptions> => {
-  const { toIndex, toExportPath } = placement
+  const { toIndex, toExportPath } = config
 
   // The Index decides the file: a projection that also states a path of its
   // own is still placed in its Index's file, and the plan must say the same.
   if (toIndex !== undefined) {
     // An Index takes no caller options, so they are not passed on.
+    // Called as the Driver calls the static: bound to its config.
     return args =>
-      toIndex(args).toExportPath({
+      toIndex.call(config, args).toExportPath({
         operation: args.operation,
         enrichments: args.enrichments,
         variant: args.variant
       })
   }
 
-  // The placement type gives one of the two; a hand-built config may not.
+  // The config type gives one of the two; a hand-built config may not.
   if (toExportPath === undefined) {
     throw new Error('A projection states toExportPath, toIndex, or both.')
   }
 
-  return toExportPath.bind(placement)
+  return toExportPath.bind(config)
 }
 
 type ToEnrichmentsArgs = {
@@ -212,7 +214,7 @@ export const toOasOperationProjectionBase = <
 
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = toPlacedExportPath(config)
+    static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
 
     static isSupported = config.isSupported ?? (() => true)
