@@ -345,9 +345,13 @@ for that address-bridging step.
 
 ## Refs that name nothing
 
-`registerOasRef` also keeps each `OasRef` with the place that has it.
-At end-of-parse, before the cascade, `ParseContext` resolves each one
-once, at that place. When a `$ref` names nothing in the document,
+`registerOasRef` also keeps the place of each `OasRef`. It keeps one
+`OasRef` for each kind and `$ref`. The places that write the same
+`$ref` as the same kind resolve it in the same way.
+
+At end-of-parse, before the cascade, `ParseContext` resolves each kept
+`OasRef` once. Then it goes to each place where the `$ref` does not
+resolve, in the order of the parse. When a `$ref` names nothing in the document,
 `resolveOnce()` throws `DanglingRefError`, and the place logs a
 `DANGLING_REF` issue. A `$ref` in a [loop](#loops-of-refs) also names
 nothing, and its place logs a `DANGLING_REF` issue too. The

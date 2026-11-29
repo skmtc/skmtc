@@ -51,6 +51,8 @@ export class Reach {
   #reached = new Map<string, readonly string[]>()
   /** By a model's key: the keys of the models it names, read one time. */
   #namedByModel = new Map<string, readonly string[]>()
+  /** Set by {@link releasePlaces}: only the reaches of models read before then can be read. */
+  #placesReleased = false
 
   constructor(refs: Iterable<ReadRef>) {
     for (const { ref, place, refTarget } of refs) {
@@ -73,6 +75,10 @@ export class Reach {
 
     if (found !== undefined) {
       return found
+    }
+
+    if (this.#placesReleased) {
+      throw new Error(`The reach of '${key}' was not read before the places of the reach were released`)
     }
 
     const seen = new Set<string>([key])
@@ -109,6 +115,18 @@ export class Reach {
     ])
   }
 
+  /**
+   * Lets go of what each place names. Once the file plan is built, a run
+   * reads only the reaches of models that the plan read: {@link ofModel}
+   * keeps those, and throws for a model it was not asked for before. Every
+   * other read throws.
+   */
+  releasePlaces(): void {
+    this.#placesReleased = true
+    this.#named = new Map()
+    this.#namedByModel = new Map()
+  }
+
   /** The keys of the models a webhook names: `webhooks[name][method]`, as {@link namedByOperation}. */
   namedByWebhook({ name, method }: WebhookPlace): readonly string[] {
     return this.#namedAt([
@@ -135,6 +153,10 @@ export class Reach {
 
   /** The models the places name, also behind each component that is no schema, through any chain of them. */
   #namedAt(places: string[]): readonly string[] {
+    if (this.#placesReleased) {
+      throw new Error(`The places of the reach were released, so what '${places[0]}' names cannot be read`)
+    }
+
     const seen = new Set<string>(places)
     const models = new Set<string>()
 
