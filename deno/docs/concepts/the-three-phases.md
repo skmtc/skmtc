@@ -224,7 +224,8 @@ generators.forEach(generatorConfig => {
 
     switch (generatorConfig.type) {
       case 'oasOperation': this.#runSubjects(generatorConfig, operationSubjects, filters, st)
-      case 'webhook':      this.#runSubjects(generatorConfig, webhookSubjects, filters, st)      case 'model':        this.#runSubjects(generatorConfig, modelSubjects, filters, st)
+      case 'webhook':      this.#runSubjects(generatorConfig, webhookSubjects, filters, st)
+      case 'model':        this.#runSubjects(generatorConfig, modelSubjects, filters, st)
     }
   })
 })

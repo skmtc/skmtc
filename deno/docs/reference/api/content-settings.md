@@ -205,7 +205,7 @@ is rendered (`export const ${this.settings.identifier.name} = ...`).
 
 ### In Drivers (computed from projection static methods)
 
-Drivers (`OasOperationDriver`, `OasModelDriver`)
+Drivers (`OasOperationDriver`, `ModelDriver`, `WebhookDriver`)
 compute `ContentSettings` by calling the projection's static methods.
 The flow:
 

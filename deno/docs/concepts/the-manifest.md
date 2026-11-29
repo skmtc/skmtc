@@ -206,7 +206,8 @@ type PreviewModule = { name: string; exportPath: string }
 
 type Source =
   | { type: 'oasOperation'; generatorId: string; operationPath: string; operationMethod: Method; variant: string }
-  | { type: 'webhook'; generatorId: string; webhookName: string; webhookMethod: Method; variant: string }  | { type: 'model'; generatorId: string; refName: string; variant: string }
+  | { type: 'webhook'; generatorId: string; webhookName: string; webhookMethod: Method; variant: string }
+  | { type: 'model'; generatorId: string; refName: string; variant: string }
 ```
 
 Every arm carries the `variant` the artifact was emitted for —

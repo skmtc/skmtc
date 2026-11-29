@@ -240,5 +240,6 @@ The asymmetry encodes the model: engine is the *platform* (stable, contributor-f
 
 - [Why clone-to-customize](why-clone-to-customize.md) — deep dive on the central bet
 - [Why three phases](why-three-phases.md) — why Parse, Generate, Render are separate
-- [How idempotency works](how-idempotency-works.md) — the mechanism behind order-independence- [Security model](security-model.md) — worker sandboxing
+- [How idempotency works](how-idempotency-works.md) — the mechanism behind order-independence
+- [Security model](security-model.md) — worker sandboxing
 - [Comparison to other tools](comparison-to-other-tools.md) — how these principles differ from other codegen tools

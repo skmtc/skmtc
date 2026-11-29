@@ -37,7 +37,7 @@ import {
 
 /** The server-contract version — bump on a breaking change to any route's
  *  request/response shape. Independent of the `@skmtc/server` package version. */
-export const SERVER_API_VERSION = "1.1.0";
+export const SERVER_API_VERSION = "2.0.0";
 
 type Schema = OpenAPIV3.SchemaObject;
 type Ref = OpenAPIV3.ReferenceObject;

@@ -43,8 +43,10 @@ trust:
 
 - Every `OasSchema` variant is well-typed
 - Refs are tracked, with broken refs already pruned
-- The model is JSON-serializable (load-bearing for the worker
-  boundary — see [the worker runtime](../concepts/the-worker-runtime.md))
+
+Parse runs inside the Worker. The host posts the plain OpenAPI
+document, which is clone-safe; the parsed model never crosses the
+boundary (see [the worker runtime](../concepts/the-worker-runtime.md)).
 
 ### Generate: cross-generator coordination
 
@@ -150,19 +152,16 @@ Without the split, every test would need a real OAS spec, real
 generators, and real expected output. Each test would couple the
 whole pipeline.
 
-### The structuredClone boundary at Generate's start
+### The structuredClone boundary before Parse
 
-For OAS, the parsed model is produced **host-side** (in the CLI
-process) and **then crossed into the Worker** via
-`structuredClone`. This works because the parsed `OasDocument` is
-a tree of plain objects with discriminators — JSON-cloneable.
+The host converts the schema (Swagger 2 to OpenAPI 3.0) and posts
+the plain OpenAPI document into the Worker via `structuredClone`.
+All three phases then run in the Worker. The parsed `OasDocument`
+holds class instances with cyclic back-references, which
+`structuredClone` cannot copy, so it never crosses the boundary.
 
-Without the three-phase split, the boundary couldn't sit cleanly
-between Parse and Generate. The Generate phase could begin
-host-side and continue worker-side mid-stream, which would force
-*all* of Generate's state to be cloneable. The current split puts
-the boundary at the cleanest place: after Parse completes,
-crossing into the Worker is one `postMessage` of a stable model.
+The boundary sits before Parse because the input is the one stable,
+clone-safe value of the run: one `postMessage` in, one `RESULT` out.
 Phase boundaries are also good cross-process boundaries.
 
 ### Composability of replacement phases

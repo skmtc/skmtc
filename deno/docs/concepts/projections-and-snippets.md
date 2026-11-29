@@ -75,6 +75,7 @@ cache.
 | ---------------------------------- | ------------------------------------- | ------------------------------------------------ |
 | `toTsModelProjectionBase`          | An OAS schema component (a `refName`) | Generators that produce one file per type/schema |
 | `toTsOasOperationProjectionBase`   | An OAS operation (path + method)      | Generators that produce one file per endpoint    |
+
 Each factory takes the generator's config (`id`, `toIdentifierName`,
 `toIdentifierType`, `toExportPath`, `toEnrichmentSchema`, …) and returns the
 class to extend — there is no subclassable `ModelProjectionBase` class to

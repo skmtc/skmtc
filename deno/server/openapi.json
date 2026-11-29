@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "skmtc stack server",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "description": "The public API of a deployed @skmtc/server bundle: generate code from an OpenAPI schema against the bundled generator stack, plus schema, capability and enrichment introspection. Codegen is a pure function of (bundle, schema, client settings)."
   },
   "paths": {

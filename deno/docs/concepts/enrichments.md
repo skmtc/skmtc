@@ -179,7 +179,8 @@ through `context.readEnrichment` at its own key path. There are three shapes:
 | Factory                        | Subject path read                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
 | `toOasOperationProjectionBase` | `enrichments.${generatorId}.${operation.path}.${operation.method}.${variant}`        |
-| `toModelProjectionBase`        | `enrichments.${generatorId}.${modelKey}.${variant}`                                  || `toWebhookProjectionBase`      | `enrichments.${generatorId}.${webhook.name}.${webhook.method}.${variant}`            |
+| `toModelProjectionBase`        | `enrichments.${generatorId}.${modelKey}.${variant}`                                  |
+| `toWebhookProjectionBase`      | `enrichments.${generatorId}.${webhook.name}.${webhook.method}.${variant}`            |
 
 (These are core's own factory names. Generators don't call them directly — they
 wire up through their language package's veneer: `toTsModelProjectionBase` /

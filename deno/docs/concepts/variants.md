@@ -17,7 +17,8 @@ common cases:
 
 - Variants live one level deeper than the pre-variants enrichment
   leaf:
-  - OAS:    `enrichments[generatorId][path][method][variantName]`  - Model:  `enrichments[generatorId][refName][variantName]`
+  - OAS:    `enrichments[generatorId][path][method][variantName]`
+  - Model:  `enrichments[generatorId][refName][variantName]`
 - `'main'` is always present. If the consumer writes any variants at
   all without `'main'`, the engine throws at start.
 - A generator becomes **variants-aware** when its `toIdentifierName`

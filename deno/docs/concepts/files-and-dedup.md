@@ -242,13 +242,15 @@ generator, same input, same output — passes; accidental collision
 ## The generator key shapes
 
 `generatorKey` is a branded composite that uniquely identifies a
-*generator-and-input* pair. Four shapes
+*generator-and-input* pair. Five shapes
 (`core/dsl/GeneratorKeys.ts`):
 
 | Shape | Format | Created by |
 |---|---|---|
-| `OasOperationGeneratorKey` | `<generatorId>\|<path>\|<method>\|<variant>` | `toOasOperationGeneratorKey` || `ModelGeneratorKey` | `<generatorId>\|<modelKey>\|<variant>` (a component's `refName`, or a deep target's pointer) | `toModelGeneratorKey` |
+| `OasOperationGeneratorKey` | `<generatorId>\|<path>\|<method>\|<variant>` | `toOasOperationGeneratorKey` |
+| `ModelGeneratorKey` | `<generatorId>\|<modelKey>\|<variant>` (a component's `refName`, or a deep target's pointer) | `toModelGeneratorKey` |
 | `WebhookGeneratorKey` | `<generatorId>\|webhook\|<name>\|<method>\|<variant>` | `toWebhookGeneratorKey` |
+| `ContainerGeneratorKey` | `<generatorId>\|container\|<group>\|<name>\|<variant>` | `toContainerGeneratorKey` |
 | `GeneratorOnlyKey` | `<generatorId>` | `toGeneratorOnlyKey` |
 
 The trailing `<variant>` segment carries the variant axis: `'main'`

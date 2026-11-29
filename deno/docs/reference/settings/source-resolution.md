@@ -120,16 +120,14 @@ supported — the CLI reads only the first document.
 The CLI detects format in this order:
 
 1. **File extension** — `.json`, `.yaml`/`.yml`
-2. **HTTP `Content-Type` header** — `application/json`,
-   `application/yaml` / `text/yaml`
-3. **Content sniffing** — first non-whitespace byte:
-   - `{` → JSON
-   - `swagger:` / `openapi:` at line start → YAML
+2. **HTTP `Content-Type` header** (remote sources only) —
+   `application/json` / `text/json`, `application/yaml` /
+   `text/yaml` / `application/x-yaml` / `text/x-yaml`
 
-If detection fails (e.g., a `.txt` file with ambiguous contents),
-the CLI exits with a clear error rather than guessing. A source that
-is not OpenAPI fails with an error that says the CLI reads only
-OpenAPI.
+The CLI does not read the contents to guess the format. When a
+source has no known extension and no known `Content-Type`, the CLI
+stops with an error. Examples are a `.txt` file and a URL that
+answers `text/plain`. The error says that the CLI reads only OpenAPI.
 
 ## Pre-parse normalization
 
