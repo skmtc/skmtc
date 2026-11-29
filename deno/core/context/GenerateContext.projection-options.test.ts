@@ -33,10 +33,8 @@ import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toWebhookProjectionBase } from '@/dsl/webhook/toWebhookProjectionBase.ts'
-import { toGqlOperationProjectionBase } from '@/dsl/operation/gql/toGqlOperationProjectionBase.ts'
 import { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import { OasString } from '@/oas/string/String.ts'
-import { GqlOperation } from '@/gql/operation/GqlOperation.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
@@ -150,7 +148,7 @@ class HandlerProjection extends HandlerBase {
   }
 }
 
-/** An OAS operation, a webhook and a GraphQL operation that forget the fold too. */
+/** An OAS operation and a webhook that forget the fold too. */
 const forgetfulSubject = {
   toIdentifierName: () => 'forgetful',
   toIdentifierType: (): IdentifierType => ({ type: 'entity' }),
@@ -167,11 +165,6 @@ class ForgetfulOperation extends toOasOperationProjectionBase<
 class ForgetfulWebhook extends toWebhookProjectionBase<Enrichments, IdentifierType, PetOptions>(
   NeutralSnippet,
   { ...forgetfulSubject, id: '@test/forgetful-webhook' }
-) {}
-
-class ForgetfulQuery extends toGqlOperationProjectionBase<Enrichments, IdentifierType, PetOptions>(
-  NeutralSnippet,
-  { ...forgetfulSubject, id: '@test/forgetful-query' }
 ) {}
 
 /** A non-literal trailing argument carrying a key the helper must not forward. */
@@ -296,12 +289,6 @@ const webhook = new OasWebhook({
   pathItem: undefined,
   responses: {}
 })
-const query = new GqlOperation({
-  rootKind: 'query',
-  fieldName: 'pets',
-  arguments: [],
-  returnType: new OasString({})
-})
 
 type Insert = (context: GenerateContext, options: PetOptions) => { definition: unknown }
 
@@ -314,11 +301,6 @@ const inserts: [kind: string, insert: Insert][] = [
   [
     'webhook',
     (context, options) => context.insertWebhook({ projection: ForgetfulWebhook, webhook, options })
-  ],
-  [
-    'GraphQL operation',
-    (context, options) =>
-      context.insertOperation({ projection: ForgetfulQuery, operation: query, options })
   ]
 ]
 

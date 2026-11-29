@@ -38,7 +38,7 @@ export type DocumentFields = {
    * not client call).
    *
    * Optional in the type (the `webhooks` getter defaults to `[]` when
-   * unset): most construction sites — 3.0 documents, GQL, test fixtures —
+   * unset): most construction sites — 3.0 documents, test fixtures —
    * have none, and the OAS parser (`toDocumentFieldsV3`) always sets it.
    */
   webhooks?: OasWebhook[]
@@ -97,10 +97,8 @@ export type DocumentFields = {
  * parsed — but the components can't be parsed until the refs that point into
  * them are constructable. Chicken-and-egg.
  *
- * The same pattern recurs in `GqlRegistry.#refDocument`: an empty
- * `OasDocument` mirror that `createRef()` hands out refs against, populated
- * as types are registered. If you find yourself reaching for the same trick
- * elsewhere, that's the pattern.
+ * If you find yourself reaching for the same trick elsewhere, that's the
+ * pattern.
  *
  * Consequence for code touching `OasDocument`: accessors throw when `#fields`
  * is unset, on the assumption that no production code reads the document

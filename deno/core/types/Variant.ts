@@ -1,8 +1,7 @@
 /**
  * @fileoverview Operation Variant axis for SKMTC Core
  *
- * A **variant** is a named axis below `[path][method]` (OAS) or
- * `[rootKind][fieldName]` (GraphQL) inside
+ * A **variant** is a named axis below `[path][method]` inside
  * `skmtc.config.json#settings.enrichments`. It lets a single operation produce
  * N Definitions instead of one — e.g. a single broad `PATCH` endpoint
  * driving several section-edit forms, each scoped to a subset of fields.

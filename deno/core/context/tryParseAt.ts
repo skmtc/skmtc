@@ -2,28 +2,21 @@
  * Shared helper for "run a per-item parse inside a stack-trail trace,
  * isolate failures, log an error issue and continue."
  *
- * Both protocols use this pattern at the boundary where a single bad
- * input shouldn't abort the whole parse phase:
- *
- *   - OAS: `toSchemasV3`, `toOperationsV3`, `toResponseV3`,
- *     `toParameterV3` each iterate a record / map and call the
- *     per-item parser. A throw inside one item should isolate to that
- *     item, log an `INVALID_<KIND>` issue, and let the rest of the
- *     record continue.
- *
- *   - GQL: `parseGqlDocument` iterates the GraphQL type map and calls
- *     `toObjectType` / `toInputType` / etc. per type. Same isolation
- *     requirement.
+ * The parsers use this pattern at the boundary where a single bad input
+ * shouldn't abort the whole parse phase: `toSchemasV3`, `toOperationsV3`,
+ * `toResponseV3`, `toParameterV3` each iterate a record / map and call
+ * the per-item parser. A throw inside one item should isolate to that
+ * item, log an `INVALID_<KIND>` issue, and let the rest of the record
+ * continue.
  *
  * The helper threads the stack trail descent + try/catch + issue
- * logging into one call so both surfaces share the failure-handling
+ * logging into one call so every parser shares the failure-handling
  * shape verbatim.
  */
 
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { OasIssueType } from '@/context/generateTypes.ts'
-import type { GqlIssueType } from '@/context/ParseIssue.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 
 export type TryParseAtArgs<T> = {
@@ -34,12 +27,10 @@ export type TryParseAtArgs<T> = {
   /** Parse context. */
   context: ParseContextType
   /**
-   * Issue type to log when the per-item parser throws. Use a
-   * protocol-appropriate value from `OasIssueType` (e.g.
-   * `'INVALID_SCHEMA'`) or `GqlIssueType` (e.g.
-   * `'INVALID_TYPE_DEFINITION'`).
+   * Issue type to log when the per-item parser throws, from
+   * `OasIssueType` (e.g. `'INVALID_SCHEMA'`).
    */
-  type: OasIssueType | GqlIssueType
+  type: OasIssueType
   /**
    * Optional parent object — forwarded to the logger so log readers
    * see the surrounding context for the failing item.
@@ -48,10 +39,9 @@ export type TryParseAtArgs<T> = {
   /**
    * Optional ref key under which to register a `registerRefError` so
    * cross-references to this item can be pruned by
-   * `removeErroredItems`. OAS callers usually leave this undefined —
+   * `removeErroredItems`. Callers usually leave this undefined —
    * `logIssueNoKey` auto-registers via `stackTrail.toStackRef()` when
-   * the trail is at a components position. GQL callers pass the type
-   * name explicitly.
+   * the trail is at a components position.
    */
   refKey?: string
   /**

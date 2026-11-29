@@ -1,11 +1,9 @@
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import type { WebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
-import type { GqlOperationEntry } from '@/dsl/operation/gql/toGqlOperationEntry.ts'
 import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
-import type { GqlOperation } from '@/gql/operation/GqlOperation.ts'
 import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
 import type { Reach } from '@/parse/Reach.ts'
 import type { OperationPlace } from '@/oas/document/documentSource.ts'
@@ -19,7 +17,6 @@ import type {
   SkipPaths
 } from '@/types/Settings.ts'
 import type {
-  GqlOperationSource,
   ModelSource,
   OasOperationSource,
   PreviewModule,
@@ -69,8 +66,7 @@ export type PlannedSubject = {
 }
 
 /**
- * One subject of a run: an OpenAPI operation, a webhook, a GraphQL operation
- * or a model. For the run, it holds how its kind differs from the others:
+ * One subject of a run: an OpenAPI operation, a webhook or a model. For the run, it holds how its kind differs from the others:
  * where its results and its enrichments are, what a message calls it, which
  * filter names it, and how an entry of its kind is called with it. The run
  * asks every kind the same questions, in the same order.
@@ -89,7 +85,7 @@ export type Subject<Entry, Filter> = PlannedSubject & {
   matches(filter: Filter | undefined, variant: string): boolean
   transform: (args: AskArgs<Entry>) => void
   toPreviewModule: (args: AskArgs<Entry>) => PreviewModule | undefined
-  toSource(args: ToSourceArgs): OasOperationSource | WebhookSource | GqlOperationSource | ModelSource
+  toSource(args: ToSourceArgs): OasOperationSource | WebhookSource | ModelSource
 }
 
 /** What builds an operation again from its place, and lets it go. */
@@ -258,58 +254,6 @@ export class WebhookSubject implements Subject<WebhookEntry, IncludePaths | Skip
 
   toSource({ generatorId, variant }: ToSourceArgs): WebhookSource {
     return toWebhookSource({ webhook: this.webhook, generatorId, variant })
-  }
-}
-
-/**
- * A GraphQL operation as a subject. Its results and enrichments are at
- * `[rootKind][fieldName]`. `settings.include` and `settings.skip` have no
- * filter for a GraphQL operation, so no filter names it.
- */
-export class GqlOperationSubject implements Subject<GqlOperationEntry, never> {
-  readonly type = 'gqlOperation'
-  operation: GqlOperation
-  trail: string[]
-  enrichmentPath: string[]
-  label: string
-
-  constructor(operation: GqlOperation) {
-    this.operation = operation
-    this.trail = [operation.rootKind, operation.fieldName]
-    this.enrichmentPath = this.trail
-    this.label = `${operation.rootKind} ${operation.fieldName}`
-  }
-
-  isSupported({ entry, context, variant }: AskArgs<GqlOperationEntry>): boolean {
-    return (
-      typeof entry.isSupported !== 'function' ||
-      entry.isSupported({ operation: this.operation, context, variant })
-    )
-  }
-
-  matches(): boolean {
-    return false
-  }
-
-  transform({ entry, context, variant }: AskArgs<GqlOperationEntry>): void {
-    entry.transform({ context, operation: this.operation, variant })
-  }
-
-  toPreviewModule({ entry, context, variant }: AskArgs<GqlOperationEntry>): PreviewModule | undefined {
-    return entry.toPreviewModule?.({ context, operation: this.operation, variant })
-  }
-
-  // A GraphQL document has no `$ref`s to read a reach from, so its files are not planned.
-  toExportPath(): undefined {
-    return undefined
-  }
-
-  toNamedModels(): readonly string[] {
-    return []
-  }
-
-  toSource({ generatorId, variant }: ToSourceArgs): GqlOperationSource {
-    return toGqlOperationSource({ operation: this.operation, generatorId, variant })
   }
 }
 
@@ -505,31 +449,6 @@ export const toWebhookSource = ({
   generatorId,
   webhookName: webhook.name,
   webhookMethod: webhook.method,
-  variant
-})
-
-type ToGqlOperationSourceArgs = {
-  operation: GqlOperation
-  generatorId: string
-  /** Operation variant the artifact was emitted for (see {@link Variant}) */
-  variant: string
-}
-
-/**
- * Creates a GraphQL operation source descriptor.
- *
- * Sibling to {@link toOasOperationSource} for the GraphQL protocol — encodes
- * `rootKind` and `fieldName` instead of `path` / `method`.
- */
-export const toGqlOperationSource = ({
-  operation,
-  generatorId,
-  variant
-}: ToGqlOperationSourceArgs): GqlOperationSource => ({
-  type: 'gqlOperation',
-  generatorId,
-  rootKind: operation.rootKind,
-  fieldName: operation.fieldName,
   variant
 })
 

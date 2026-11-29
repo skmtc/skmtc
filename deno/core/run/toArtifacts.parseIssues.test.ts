@@ -2,8 +2,8 @@
  * Tests for the parseIssues plumbing in `toArtifacts`:
  *   - OAS run surfaces a `parseIssues` array on the manifest (empty
  *     for clean input, populated when the document is bad).
- *   - GQL run goes through the same `toArtifacts` entry — no separate
- *     toArtifactsFromGraphQL — and also surfaces `parseIssues`.
+ *   - A document that is not OpenAPI fails the run with a clear
+ *     `RUN_FAILED` issue, not a crash.
  *   - The manifest's `parseIssues` round-trips through the Valibot
  *     schema cleanly (the runtime schema matches the TS type).
  */
@@ -14,6 +14,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { manifestContent } from '@/types/Manifest.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import type { SkmtcDocumentInput } from '@/types/SkmtcDocument.ts'
 
 const emptyGenerators = <EnrichmentType = undefined>(): GeneratorsMapContainer<EnrichmentType> =>
   ({}) as GeneratorsMapContainer<EnrichmentType>
@@ -42,41 +43,42 @@ Deno.test('toArtifacts (oas) - returns parseIssues inside the manifest, empty fo
   assertEquals(result.manifest.parseIssues.length, 0)
 })
 
-Deno.test('toArtifacts (gql) - runs through the same entry as oas and surfaces parseIssues on the manifest', () => {
-  // A schema that triggers a known GQL parse issue (NESTED_LIST_LOSSY)
-  // so we can confirm the field flows end-to-end.
-  const sdl = /* GraphQL */ `
-    type Matrix {
-      cells: [[Int]]
-    }
-    type Query {
-      _: Boolean
-    }
-  `
+for (const [name, value] of [
+  ['SDL text', 'type User { id: String } type Query { getUser: User }'],
+  ['an object with no openapi field', { swagger: '2.0' }]
+]) {
+  Deno.test(`toArtifacts - ${name} gives a RUN_FAILED issue that names OpenAPI`, () => {
+    // A caller without types (the worker, a JSON body) can pass any value.
+    const document: SkmtcDocumentInput = JSON.parse(JSON.stringify({ type: 'oas', value }))
 
-  const result = toArtifacts({
-    traceId: 't',
-    spanId: 's',
-    document: { type: 'gql', value: sdl },
-    settings: undefined,
-    toGeneratorConfigMap: emptyGenerators,
-    startAt: Date.now(),
-    silent: true,
-    stackTrail: new StackTrail(['test'])
+    const result = toArtifacts({
+      traceId: 't',
+      spanId: 's',
+      document,
+      settings: undefined,
+      toGeneratorConfigMap: emptyGenerators,
+      startAt: Date.now(),
+      silent: true,
+      stackTrail: new StackTrail(['test'])
+    })
+
+    assertEquals(
+      result.manifest.parseIssues.map(({ type, location, message }) => ({
+        type,
+        location,
+        message
+      })),
+      [
+        {
+          type: 'RUN_FAILED',
+          location: 'toArtifacts:parse',
+          message:
+            'parse phase failed: The document is not an OpenAPI document: Skmtc reads only OpenAPI 3.0, 3.1 and 3.2'
+        }
+      ]
+    )
   })
-
-  const lossy = result.manifest.parseIssues.filter(i => i.type === 'NESTED_LIST_LOSSY')
-  assertEquals(lossy.length, 1)
-  assertEquals(lossy[0].protocol, 'gql')
-  assertEquals(lossy[0].level, 'warning')
-  // Location is the protocol-neutral `:`-joined stack trail. The
-  // outer trace context ('test', 'parse') is contributed by
-  // CoreContext.toArtifacts wrapping parseGqlDocument in
-  // `stackTrail.trace('parse', ...)`. Real-world locations carry that
-  // outer context too — agents reading the manifest will see the full
-  // path.
-  assertEquals(lossy[0].location.endsWith('Matrix:cells'), true)
-})
+}
 
 Deno.test('manifestContent schema - round-trips a manifest carrying mixed parseIssues', () => {
   const manifest = {
@@ -96,11 +98,11 @@ Deno.test('manifestContent schema - round-trips a manifest carrying mixed parseI
         cause: new Error('detail')
       },
       {
-        protocol: 'gql' as const,
+        protocol: 'oas' as const,
         level: 'warning' as const,
-        type: 'NESTED_LIST_LOSSY',
-        location: 'Matrix.cells',
-        message: 'nested lists collapsed'
+        type: 'UNEXPECTED_PROPERTY',
+        location: 'components.schemas.User.foo',
+        message: 'Unexpected property'
       }
     ],
     startAt: 0,
@@ -109,8 +111,10 @@ Deno.test('manifestContent schema - round-trips a manifest carrying mixed parseI
 
   const parsed = v.parse(manifestContent, manifest)
   assertEquals(parsed.parseIssues.length, 2)
-  assertEquals(parsed.parseIssues[0].protocol, 'oas')
-  assertEquals(parsed.parseIssues[1].protocol, 'gql')
+  assertEquals(
+    parsed.parseIssues.map(({ level }) => level),
+    ['error', 'warning']
+  )
 })
 
 Deno.test('toArtifacts (oas) - a parse error keeps its name, message and stack through JSON', () => {

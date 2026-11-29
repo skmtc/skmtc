@@ -26,8 +26,6 @@ import type { ReExportBase } from '@/dsl/ReExportBase.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { StackTrail } from './StackTrail.ts'
-import type { GqlOperationProjection } from '@/dsl/operation/gql/types.ts'
-import type { GqlOperation } from '@/gql/operation/GqlOperation.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
 import type { Logger } from '@/types/Logger.ts'
@@ -60,36 +58,13 @@ export type InsertOasOperationArgs<
   operation: OasOperation
 } & InsertOperationOptions<ProjectionOptions>
 
-/**
- * Arguments for `GenerateContext.insertOperation` (GraphQL subject).
- *
- * @template V - Generated value type
- * @template EnrichmentType - Optional enrichment data type
- * @template ProjectionOptions - The peer's caller options
- */
-export type InsertGqlOperationArgs<
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
-> = {
-  /** The operation projection to insert */
-  projection: GqlOperationProjection<V, EnrichmentType, ProjectionOptions>
-  /** The GraphQL operation to process */
-  operation: GqlOperation
-} & InsertOperationOptions<ProjectionOptions>
-
 export type InsertOperationArgs<
   V extends GeneratedValue,
   EnrichmentType = undefined,
   ProjectionOptions = undefined
-> =
-  | InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
-  | InsertGqlOperationArgs<V, EnrichmentType, ProjectionOptions>
+> = InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
 
-/**
- * Arguments for `GenerateContext.insertWebhook`. Webhooks are OAS-only (no
- * GraphQL counterpart), so this is a single shape rather than a union.
- */
+/** Arguments for `GenerateContext.insertWebhook`. */
 export type InsertWebhookArgs<
   V extends GeneratedValue,
   EnrichmentType = undefined,
@@ -519,54 +494,14 @@ export type ToOasOperationSettingsArgs<
 > = ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> &
   ProjectionOptionsArg<NoInfer<ProjectionOptions>>
 
-/**
- * Arguments for generating GraphQL operation content settings.
- *
- * @template V - The value type for the operation
- * @template EnrichmentType - Optional enrichment type for the operation
- */
-export type ToGqlOperationSettingsFields<
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
-> = {
-  operation: GqlOperation
-  projection: GqlOperationProjection<V, EnrichmentType, ProjectionOptions>
-  /**
-   * Operation variant whose enrichment / identifier / export path
-   * should be resolved (see {@link Variant}).
-   */
-  variant?: string
-}
-
-/** {@link ToGqlOperationSettingsFields} plus the caller's options. */
-export type ToGqlOperationSettingsArgs<
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
-> = ToGqlOperationSettingsFields<V, EnrichmentType, ProjectionOptions> &
-  ProjectionOptionsArg<NoInfer<ProjectionOptions>>
-
-/**
- * Arguments accepted by `GenerateContext.toOperationContentSettings`.
- *
- * Discriminated by the runtime shape of `operation` — OAS operations carry
- * an `oasType: 'operation'` discriminator; GraphQL operations carry
- * `oasType: 'gqlOperation'`. The dispatcher narrows on this discriminator
- * to look up the right enrichment path and identifier.
- */
+/** Arguments accepted by `GenerateContext.toOperationContentSettings`. */
 export type ToOperationSettingsArgs<
   V extends GeneratedValue,
   EnrichmentType = undefined,
   ProjectionOptions = undefined
-> =
-  | ToOasOperationSettingsArgs<V, EnrichmentType, ProjectionOptions>
-  | ToGqlOperationSettingsArgs<V, EnrichmentType, ProjectionOptions>
+> = ToOasOperationSettingsArgs<V, EnrichmentType, ProjectionOptions>
 
-/**
- * Arguments accepted by `GenerateContext.toWebhookContentSettings`.
- * Webhooks are OAS-only, so this is a single shape (no protocol union).
- */
+/** Arguments accepted by `GenerateContext.toWebhookContentSettings`. */
 export type ToWebhookSettingsArgs<
   V extends GeneratedValue,
   EnrichmentType = undefined,

@@ -424,31 +424,6 @@ Deno.test('include - isSupported runs first; unsupported ops emit notSupported e
   assertEquals(results[0].result, 'notSupported')
 })
 
-// ─── Bonus: include array with a GQL generator does not crash ─────
-
-Deno.test('include - an include array containing a GQL generator is handled cleanly', () => {
-  // `include` entries are protocol-neutral. With a GQL generator and
-  // an OAS document the generator simply isn't dispatched (its type
-  // doesn't match the document) — the point of this test is that
-  // `toArtifacts` handles the mixed config without crashing.
-  const { context } = buildContext({
-    document: makeOasDoc([]),
-    settings: { include: ['gql-gen'] },
-    generators: {
-      'gql-gen': {
-        id: 'gql-gen',
-        type: 'gqlOperation' as const,
-        transform: spy(() => undefined),
-        isSupported: () => true
-      }
-    }
-  })
-  // Should not throw.
-  const stackTrail = new StackTrail(['test'])
-  const result = context.toArtifacts(stackTrail)
-  assertExists(result)
-})
-
 // ─── skmtc#330: several entries for one generator merge ──────────
 
 const twoOperations = [

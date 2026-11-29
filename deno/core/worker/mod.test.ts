@@ -104,8 +104,8 @@ Deno.test('toWorker - a pipeline failure posts an ERROR with the message and sta
   withWorkerScope(({ posted, send }) => {
     toWorker(emptyGenerators)
 
-    // No document: toArtifacts throws, and the host must hear about it.
-    send({ type: 'GENERATE', payload: {} })
+    // No payload: the worker throws before the run, and the host must hear about it.
+    send({ type: 'GENERATE' })
 
     const result = posted.at(-1)
     assertEquals(result?.type, 'ERROR')

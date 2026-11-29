@@ -1,32 +1,20 @@
 /**
- * Unified parse context for both OAS and GraphQL inputs.
+ * Parse context for an OpenAPI document.
  *
- * One class, two protocol-specific states behind a discriminated union.
- * Universal capabilities (issue collection, logger mirroring,
- * dependency-ref tracking) live at the top of the class and apply to
- * both protocols. Protocol-specific state (`oasDocument` vs
- * `schema`/`registry`) sits on `this.protocol`, narrowed by
- * `this.protocol.type`. The OAS-flavored logging surface
- * (`logIssue`/`logIssueNoKey`/`logSkippedFields`) accepts a
- * {@link StackTrail} for location; the GQL-flavored surface (`log`,
- * `logSkippedFields` with a pre-computed `location` string) accepts a
- * raw string. Both funnel into the shared {@link ParseContext.logIssueAt}.
- *
- * `removeErroredItems` is universal; the removal it runs dispatches on
- * `protocol.type` because the cleanup step is document-shaped.
+ * Issue collection, logger mirroring and dependency-ref tracking live at
+ * the top of the class. The document state sits on `this.protocol`. The
+ * logging surface (`logIssue`/`logIssueNoKey`/`logSkippedFields`) accepts
+ * a {@link StackTrail} for location; `log` accepts a pre-computed
+ * `location` string. All of them funnel into {@link ParseContext.logIssueAt}.
  */
 
 import type { OpenAPIV3 } from 'openapi-types'
-import { buildSchema, type GraphQLSchema } from 'graphql'
 import { toDocumentFieldsV3 } from '@/parse/v3-0/document/toDocumentFieldsV3.ts'
 import { toDocumentFieldsV3 as toDocumentFieldsV31 } from '@/parse/v3-1/document/toDocumentFieldsV3.ts'
 import { toDocumentFieldsV3 as toDocumentFieldsV32 } from '@/parse/v3-2/document/toDocumentFieldsV3.ts'
 import { toOasDialect } from '@/parse/toOasDialect.ts'
 import type { SystemSettings } from '@/types/Settings.ts'
 import { OasDocument } from '@/oas/document/Document.ts'
-import { GqlRegistry } from '@/gql/registry/GqlRegistry.ts'
-import { GqlDocument } from '@/gql/document/GqlDocument.ts'
-import { parseGqlDocument } from '@/gql/document/parseGqlDocument.ts'
 import type { Logger } from '@/types/Logger.ts'
 export type { AttributionState } from '@/types/AttributionState.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -35,7 +23,6 @@ import { toKeptRefs, type KeptRefs } from '@/parse/keptRefs.ts'
 import { toApplyingBrokenParameter, toNameAndIn } from '@/parse/pathParameters.ts'
 import type { SkmtcDocumentInput, SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type {
-  GqlParseOptions,
   LogAtArgs,
   LogIssueArgs,
   LogIssueAtArgs,
@@ -81,9 +68,8 @@ import type { RefName } from '@/types/RefName.ts'
 // surface. New parser helpers should `import type` from
 // `./parseTypes.ts` (input/arg shapes) or `./ParseIssue.ts`
 // (issue / protocol enums); the class itself stays here.
-export type { ParseIssue, GqlIssueType } from '@/context/ParseIssue.ts'
+export type { ParseIssue } from '@/context/ParseIssue.ts'
 export type {
-  GqlParseOptions,
   LogAtArgs,
   LogIssueArgs,
   LogIssueAtArgs,
@@ -95,28 +81,11 @@ export type {
   ParseWarningInput
 } from '@/context/parseTypes.ts'
 
-type OasProtocolState = {
+type ProtocolState = {
   type: 'oas'
   documentObject: OpenAPIV3.Document
   oasDocument: OasDocument
 }
-
-type GqlProtocolState = {
-  type: 'gql'
-  schema: GraphQLSchema
-  registry: GqlRegistry
-  /**
-   * Empty-at-construction `GqlDocument` that refs resolve through.
-   * Populated by `parse()` at the end of the walk via
-   * `gqlDocument.fields = { registry, operations, rootTypes }`. See the
-   * forward-declared-refs section on `OasDocument` for why this is the
-   * shape.
-   */
-  gqlDocument: GqlDocument
-  options: GqlParseOptions
-}
-
-type ProtocolState = OasProtocolState | GqlProtocolState
 
 /** An error registered against a ref key, and the location it was logged at. */
 type RefError = {
@@ -224,28 +193,13 @@ const toParseIssue = (issue: LogIssueAtArgs): ParseIssue => {
   const { protocol, location, message } = issue
   const cause = issue.cause === undefined ? {} : { cause: toSerializedError(issue.cause) }
 
-  switch (protocol) {
-    case 'oas':
-      return { protocol, level: 'error', type: issue.type, location, message, ...cause }
-    case 'gql':
-      return { protocol, level: 'error', type: issue.type, location, message, ...cause }
-    default: {
-      const _exhaustive: never = protocol
-      throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
-    }
-  }
+  return { protocol, level: 'error', type: issue.type, location, message, ...cause }
 }
 
 type ConstructorArgs = {
   input: SkmtcDocumentInput
   logger: Logger
   silent?: boolean
-  /**
-   * Protocol-specific parse options. Only the matching protocol's
-   * entry is consulted; the rest are ignored. Today only GQL uses
-   * this; adding more is additive.
-   */
-  options?: { gql?: GqlParseOptions }
   /** `skmtc.config.json#settings.parse`: how the OpenAPI parsers treat what they cannot read faithfully. */
   system?: SystemSettings
 }
@@ -269,9 +223,8 @@ export class ParseContext {
    */
   system: SystemSettings
 
-  // Universal dependency-ref tracking. Populated by parsers as they
-  // encounter references. OAS uses `$ref` strings as keys; GQL would
-  // use type names. The maps don't care about the encoding.
+  // Dependency-ref tracking. Populated by parsers as they encounter
+  // references, keyed by `$ref` strings.
   #refConsumers: Map<string, RefConsumer[]> = new Map()
   #refErrors: Map<string, RefError[]> = new Map()
   /** Each OAS ref and the place it is written, which `#checkRefs` resolves once the document is parsed. */
@@ -297,59 +250,25 @@ export class ParseContext {
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
   #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
-  constructor({ input, logger, silent = true, options, system }: ConstructorArgs) {
+  constructor({ input, logger, silent = true, system }: ConstructorArgs) {
     this.logger = logger
     this.silent = silent
     this.system = system ?? {}
 
-    switch (input.type) {
-      case 'oas': {
-        this.protocol = {
-          type: 'oas',
-          documentObject: input.value,
-          oasDocument: new OasDocument()
-        }
-        break
-      }
-      case 'gql': {
-        const schema = typeof input.value === 'string' ? buildSchema(input.value) : input.value
-        this.protocol = {
-          type: 'gql',
-          schema,
-          registry: new GqlRegistry({ schemas: {} }),
-          // Empty `GqlDocument` issued up front so any `OasRef`
-          // constructed during the walk has a stable resolution target.
-          // `parse()` populates `gqlDocument.fields` once the walk
-          // produces operations / rootTypes.
-          gqlDocument: new GqlDocument(),
-          options: options?.gql ?? {}
-        }
-        break
-      }
-      default: {
-        const _exhaustive: never = input
-        throw new Error(`Unhandled document input type: ${JSON.stringify(_exhaustive)}`)
-      }
+    this.protocol = {
+      type: 'oas',
+      documentObject: input.value,
+      oasDocument: new OasDocument()
     }
   }
 
-  /**
-   * OAS-only accessor. Throws when called on a GQL-protocol context —
-   * deliberate, because OAS parser code uses this and a misroute is a
-   * real bug, not a recoverable situation.
-   */
+  /** The document the parse fills. */
   get oasDocument(): OasDocument {
-    if (this.protocol.type !== 'oas') {
-      throw new Error('oasDocument accessed on non-OAS ParseContext')
-    }
     return this.protocol.oasDocument
   }
 
-  /** OAS-only accessor; symmetric reason to {@link oasDocument}. */
+  /** The input document. */
   get documentObject(): OpenAPIV3.Document {
-    if (this.protocol.type !== 'oas') {
-      throw new Error('documentObject accessed on non-OAS ParseContext')
-    }
     return this.protocol.documentObject
   }
 
@@ -362,134 +281,80 @@ export class ParseContext {
     return this.#keptRefs.value
   }
 
-  /** GQL-only accessor; throws if called on an OAS context. */
-  get schema(): GraphQLSchema {
-    if (this.protocol.type !== 'gql') {
-      throw new Error('schema accessed on non-GQL ParseContext')
-    }
-    return this.protocol.schema
-  }
-
-  /** GQL-only accessor; throws if called on an OAS context. */
-  get registry(): GqlRegistry {
-    if (this.protocol.type !== 'gql') {
-      throw new Error('registry accessed on non-GQL ParseContext')
-    }
-    return this.protocol.registry
-  }
-
   /**
-   * GQL-only accessor returning the in-flight `GqlDocument` (empty
-   * during parse, populated at the end). Parsers use this when
-   * constructing `OasRef`s via `registry.createRef(refName, context)`
-   * so the resulting refs point at the right document instance.
-   */
-  get gqlDocument(): GqlDocument {
-    if (this.protocol.type !== 'gql') {
-      throw new Error('gqlDocument accessed on non-GQL ParseContext')
-    }
-    return this.protocol.gqlDocument
-  }
-
-  /**
-   * Convenience: returns the discriminated `SkmtcParsedDocument` for
-   * the active protocol. Useful for parser code that needs to hand a
-   * document to `OasRef` (or `registry.createRef`) without manually
-   * constructing the wrapper.
+   * Convenience: returns the `SkmtcParsedDocument` wrapper. Useful for
+   * parser code that needs to hand a document to `OasRef` without
+   * manually constructing the wrapper.
    */
   get parsedDocument(): SkmtcParsedDocument {
-    switch (this.protocol.type) {
-      case 'oas':
-        return { type: 'oas', value: this.protocol.oasDocument }
-      case 'gql':
-        return { type: 'gql', value: this.protocol.gqlDocument }
-      default: {
-        const _exhaustive: never = this.protocol
-        throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
-      }
-    }
+    return { type: 'oas', value: this.protocol.oasDocument }
   }
 
   /**
-   * Runs the protocol-appropriate parse step and returns the result
-   * wrapped in {@link SkmtcParsedDocument}. Both protocols walk under
-   * `stackTrail`, so issue locations start with its frames; pruning
-   * removes those frames before it reads a trail as a document address.
+   * Runs the parse step and returns the result wrapped in
+   * {@link SkmtcParsedDocument}. The walk runs under `stackTrail`, so
+   * issue locations start with its frames; pruning removes those frames
+   * before it reads a trail as a document address.
    */
   parse(stackTrail: StackTrail): SkmtcParsedDocument {
     this.#rootFrames = stackTrail.stackTrail
 
-    switch (this.protocol.type) {
-      case 'oas': {
-        const oasState = this.protocol
-        // The ONE place the OpenAPI version is examined: pick the dialect's
-        // parser tree. Everything downstream is version-specific code living
-        // in its own tree (v3-0 / v3-1 / v3-2) and never re-checks the version.
-        const dialect = toOasDialect(oasState.documentObject.openapi)
-        this.#dialect = dialect
-        switch (dialect) {
-          case '3.0':
-            oasState.oasDocument.fields = toDocumentFieldsV3({
-              documentObject: oasState.documentObject,
-              stackTrail,
-              context: this
-            })
-            this.#parseRefTargets(toRefTargetV3)
-            break
-          case '3.1':
-            oasState.oasDocument.fields = toDocumentFieldsV31({
-              documentObject: oasState.documentObject,
-              stackTrail,
-              context: this
-            })
-            this.#parseRefTargets(toRefTargetV31)
-            break
-          case '3.2':
-            oasState.oasDocument.fields = toDocumentFieldsV32({
-              documentObject: oasState.documentObject,
-              stackTrail,
-              context: this
-            })
-            this.#parseRefTargets(toRefTargetV32)
-            break
-          default: {
-            const _exhaustive: never = dialect
-            throw new Error(`Unhandled OAS dialect: ${JSON.stringify(_exhaustive)}`)
-          }
-        }
-        this.#checkRefs()
-        this.removeErroredItems()
+    const oasState = this.protocol
+    const documentObject: unknown = oasState.documentObject
 
-        // A run that gives files early builds its operations and component
-        // schemas again when a generator reads them (`BuiltOnRead`).
-        if (isPlannedParse(this)) {
-          setDocumentSource(oasState.oasDocument, {
-            toOperation: place => this.#rebuildOperation(place),
-            toSchema: name => this.#rebuildSchema(name)
-          })
-        }
+    // A caller without types can pass a string or another value.
+    if (!isPlainObject(documentObject) || typeof documentObject.openapi !== 'string') {
+      throw new Error('The document is not an OpenAPI document: Skmtc reads only OpenAPI 3.0, 3.1 and 3.2')
+    }
 
-        return { type: 'oas', value: oasState.oasDocument }
-      }
-      case 'gql': {
-        const gqlState = this.protocol
-        const { fields } = parseGqlDocument({
-          options: gqlState.options,
-          context: this,
-          stackTrail
+    // The ONE place the OpenAPI version is examined: pick the dialect's
+    // parser tree. Everything downstream is version-specific code living
+    // in its own tree (v3-0 / v3-1 / v3-2) and never re-checks the version.
+    const dialect = toOasDialect(oasState.documentObject.openapi)
+    this.#dialect = dialect
+    switch (dialect) {
+      case '3.0':
+        oasState.oasDocument.fields = toDocumentFieldsV3({
+          documentObject: oasState.documentObject,
+          stackTrail,
+          context: this
         })
-        // Populate the empty `GqlDocument` issued at construction time.
-        // Refs constructed during the walk hold a reference to this same
-        // instance and now resolve through its filled registry.
-        gqlState.gqlDocument.fields = fields
-        this.removeErroredItems()
-        return { type: 'gql', value: gqlState.gqlDocument }
-      }
+        this.#parseRefTargets(toRefTargetV3)
+        break
+      case '3.1':
+        oasState.oasDocument.fields = toDocumentFieldsV31({
+          documentObject: oasState.documentObject,
+          stackTrail,
+          context: this
+        })
+        this.#parseRefTargets(toRefTargetV31)
+        break
+      case '3.2':
+        oasState.oasDocument.fields = toDocumentFieldsV32({
+          documentObject: oasState.documentObject,
+          stackTrail,
+          context: this
+        })
+        this.#parseRefTargets(toRefTargetV32)
+        break
       default: {
-        const _exhaustive: never = this.protocol
-        throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
+        const _exhaustive: never = dialect
+        throw new Error(`Unhandled OAS dialect: ${JSON.stringify(_exhaustive)}`)
       }
     }
+    this.#checkRefs()
+    this.removeErroredItems()
+
+    // A run that gives files early builds its operations and component
+    // schemas again when a generator reads them (`BuiltOnRead`).
+    if (isPlannedParse(this)) {
+      setDocumentSource(oasState.oasDocument, {
+        toOperation: place => this.#rebuildOperation(place),
+        toSchema: name => this.#rebuildSchema(name)
+      })
+    }
+
+    return { type: 'oas', value: oasState.oasDocument }
   }
 
   /**
@@ -582,8 +447,7 @@ export class ParseContext {
    * one of its properties. Each consumer of a removed component is removed
    * too. A consumer that is itself a component (its trail starts
    * `components:<bucket>:<name>`) has its own consumers removed next, at any
-   * depth. GraphQL removes the consuming field, union member or operation,
-   * which leaves no ref to follow.
+   * depth.
    *
    * Each removed consumer yields one `INVALID_DEPENDENCY_REF` at its
    * location. The message names the ref it depends on and the error that
@@ -623,9 +487,7 @@ export class ParseContext {
         // A removed consumer that is a component has consumers of its own.
         // `removeItem` finds a component only once, so each is queued once and a cycle ends.
         const removedRefKey =
-          this.protocol.type === 'oas' && removedLocations.length > 0
-            ? documentTrail.toStackRef()
-            : undefined
+          removedLocations.length > 0 ? documentTrail.toStackRef() : undefined
 
         if (removedRefKey !== undefined) {
           pending.push({ refKey: removedRefKey, rootCause })
@@ -639,10 +501,6 @@ export class ParseContext {
    * or the ref target `#parseRefTargets` kept under the key.
    */
   #removeComponent(refKey: string): void {
-    if (this.protocol.type !== 'oas') {
-      return
-    }
-
     if (this.#refTargets.has(refKey)) {
       this.protocol.oasDocument.removeRefTarget(refKey)
       return
@@ -668,10 +526,6 @@ export class ParseContext {
    * it, as a component that fails does.
    */
   #parseRefTargets(toRefTarget: ToRefTarget): void {
-    if (this.protocol.type !== 'oas') {
-      return
-    }
-
     const { oasDocument, documentObject } = this.protocol
 
     for (const { ref } of this.#oasRefs) {
@@ -759,27 +613,15 @@ export class ParseContext {
    * each operation on that path that the parameter applies to.
    */
   #removeConsumer(consumer: StackTrail, documentTrail: StackTrail): string[] {
-    switch (this.protocol.type) {
-      case 'oas': {
-        const [first, , third] = documentTrail.stackTrail
+    const [first, , third] = documentTrail.stackTrail
 
-        if ((first === 'paths' || first === 'webhooks') && third === 'parameters') {
-          return this.#removePathParameterConsumer(consumer, documentTrail)
-        }
-
-        return this.protocol.oasDocument.removeItem(documentTrail) === undefined
-          ? []
-          : [consumer.toString()]
-      }
-      case 'gql':
-        return this.protocol.gqlDocument.removeItem(documentTrail) === undefined
-          ? []
-          : [consumer.toString()]
-      default: {
-        const _exhaustive: never = this.protocol
-        throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
-      }
+    if ((first === 'paths' || first === 'webhooks') && third === 'parameters') {
+      return this.#removePathParameterConsumer(consumer, documentTrail)
     }
+
+    return this.protocol.oasDocument.removeItem(documentTrail) === undefined
+      ? []
+      : [consumer.toString()]
   }
 
   /**
@@ -790,10 +632,6 @@ export class ParseContext {
    * so the operations that stay hold no ref to it.
    */
   #removePathParameterConsumer(consumer: StackTrail, documentTrail: StackTrail): string[] {
-    if (this.protocol.type !== 'oas') {
-      return []
-    }
-
     const { oasDocument, documentObject } = this.protocol
     const [first, second, , index] = documentTrail.stackTrail
     const prefix = consumer.stackTrail.slice(
@@ -855,49 +693,28 @@ export class ParseContext {
     const at = rootCause.location === undefined ? '' : ` at '${rootCause.location}'`
     const message = `Depends on '${refKey}', removed because of the error${at}: ${errorMessage}`
 
-    // `logIssueAt` serializes the cause and picks the issue's protocol shape.
-    switch (this.protocol.type) {
-      case 'oas':
-        this.logIssueAt({
-          protocol: 'oas',
-          level: 'error',
-          type: 'INVALID_DEPENDENCY_REF',
-          location,
-          message,
-          cause: error
-        })
-        break
-      case 'gql':
-        this.logIssueAt({
-          protocol: 'gql',
-          level: 'error',
-          type: 'INVALID_DEPENDENCY_REF',
-          location,
-          message,
-          cause: error
-        })
-        break
-      default: {
-        const _exhaustive: never = this.protocol
-        throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
-      }
-    }
+    // `logIssueAt` serializes the cause.
+    this.logIssueAt({
+      protocol: 'oas',
+      level: 'error',
+      type: 'INVALID_DEPENDENCY_REF',
+      location,
+      message,
+      cause: error
+    })
   }
 
   /**
-   * Where `issue` is in the input document, without the run's frames: a
-   * JSON Pointer for OAS (`#/paths/~1owners/get`), the dotted path for
-   * GraphQL (`Query.post.return`).
+   * Where `issue` is in the input document, without the run's frames, as a
+   * JSON Pointer (`#/paths/~1owners/get`).
    */
-  #toDocumentLocation({ protocol, location }: LogIssueAtArgs): string {
-    const documentTrail = this.#toDocumentTrail(StackTrail.fromString(location))
-
-    return protocol === 'oas' ? documentTrail.toJsonPointer() : documentTrail.stackTrail.join('.')
+  #toDocumentLocation({ location }: LogIssueAtArgs): string {
+    return this.#toDocumentTrail(StackTrail.fromString(location)).toJsonPointer()
   }
 
   /**
    * `stackTrail` without the frames `parse()` was called with, so it starts
-   * at a document key (`components`, `paths`, a GraphQL type name). A trail
+   * at a document key (`components`, `paths`). A trail
    * that does not start with those frames, such as one `log()` builds from a
    * location, is returned unchanged.
    */
@@ -954,9 +771,8 @@ export class ParseContext {
   }
 
   /**
-   * Register a `$ref`-style consumer site. The key encoding is up to
-   * the caller — OAS uses `#/components/schemas/User` strings, GQL
-   * would use type names or qualified field paths.
+   * Register a `$ref`-style consumer site, keyed by a ref string such as
+   * `#/components/schemas/User`.
    */
   registerRef(consumer: StackTrail, refKey: string): void {
     if (this.#rebuilding) {
@@ -1170,8 +986,7 @@ export class ParseContext {
 
   /**
    * Universal issue recorder. Pushes to `issues` and (when not silent)
-   * mirrors to the logger. Both protocols' surface methods funnel
-   * here.
+   * mirrors to the logger. The surface methods funnel here.
    *
    * The log line's message is `<TYPE> at <document location>: <message>`,
    * and its `issue` field holds the issue's fields.
@@ -1221,7 +1036,7 @@ export class ParseContext {
     }
   }
 
-  // -- OAS-flavored surface (StackTrail-based) ---------------------
+  // -- StackTrail-based surface ------------------------------------
 
   logIssue({ key, parent, type, stackTrail, ...issue }: LogIssueArgs): void {
     stackTrail.trace(key, st => this.logIssueNoKey({ parent, type, stackTrail: st, ...issue }))
@@ -1229,23 +1044,13 @@ export class ParseContext {
 
   logIssueNoKey({ parent, type, stackTrail, ...issue }: LogIssueNoKeyArgs): void {
     const location = stackTrail.toString()
-    // Protocol is set from the active context; callers don't have to
-    // pass it. `LogIssueAtArgs` discriminates `type` by protocol, so
-    // the type-system narrowing happens at the LogIssueAtArgs boundary —
-    // we widen here because LogIssueNoKey accepts either protocol's
-    // type enum.
     const protocol = this.protocol.type
-    // The casts below bridge LogIssueNoKeyArgs (widened type field,
-    // covers both protocols) to LogIssueAtArgs (narrowed per
-    // protocol). Callers are responsible for passing a `type` from
-    // the matching protocol's enum; the stored ParseIssue then
-    // carries the correct combination.
+
     switch (issue.level) {
       case 'error': {
         // Auto-register against the component-shaped ref the trail
-        // points at. No-op for non-component trails (and for GQL
-        // trails) because `toStackRef` returns `undefined` and
-        // `registerRefError` ignores undefined refs.
+        // points at. No-op for non-component trails because `toStackRef`
+        // returns `undefined` and `registerRefError` ignores undefined refs.
         this.registerRefError(
           issue.cause ?? issue.message,
           this.#refTarget ?? this.#toDocumentTrail(stackTrail).toStackRef(),
@@ -1259,7 +1064,7 @@ export class ParseContext {
             location,
             message: issue.message,
             cause: issue.cause
-          } as unknown as LogIssueAtArgs,
+          },
           parent
         )
         break
@@ -1272,7 +1077,7 @@ export class ParseContext {
             type,
             location,
             message: issue.message
-          } as unknown as LogIssueAtArgs,
+          },
           parent
         )
         break
@@ -1285,7 +1090,7 @@ export class ParseContext {
             type,
             location,
             message: issue.message
-          } as unknown as LogIssueAtArgs,
+          },
           parent
         )
         break
@@ -1300,12 +1105,9 @@ export class ParseContext {
   /**
    * Thin convenience for recording an issue at a pre-computed string
    * `location` rather than threading a {@link StackTrail}. Use this
-   * for issues whose natural address isn't a tree position:
-   *
-   *   - Schema-level directive definitions (`@auth`) — flat namespace,
-   *     no parent type.
-   *   - Catch-all error paths where the parsed entity doesn't exist
-   *     yet (the parse threw before producing one).
+   * for issues whose natural address isn't a tree position, such as
+   * catch-all error paths where the parsed entity doesn't exist yet (the
+   * parse threw before producing one).
    *
    * For tree-position issues, prefer {@link logIssueNoKey} so the
    * stack trail composes with the surrounding traces.
@@ -1327,8 +1129,7 @@ export class ParseContext {
    * resulting issue locations point at the offending property, not
    * the parent. `parentType` is used in the message text
    * (`Unexpected property 'foo' in 'SchemaObject'`); `type` defaults
-   * to `UNEXPECTED_PROPERTY` (the OAS convention) but GQL callers can
-   * pass a more specific category like `SKIPPED_FIELD_ARGUMENTS`.
+   * to `UNEXPECTED_PROPERTY`.
    */
   logSkippedFields({
     skipped,

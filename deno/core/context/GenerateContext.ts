@@ -34,7 +34,6 @@ import type {
   BuildModelSettingsArgs,
   GenerateContextType,
   GenerateResult,
-  InsertGqlOperationArgs,
   InsertModelOptions,
   InsertNormalizedModelArgs,
   InsertNormalizedModelOptions,
@@ -45,7 +44,6 @@ import type {
   ContextRegisterArgs,
   RegisterJsonArgs,
   RegisterMarkdownArgs,
-  ToGqlOperationSettingsFields,
   ToOasOperationSettingsFields,
   ToOperationSettingsArgs,
   ToWebhookSettingsArgs
@@ -61,7 +59,6 @@ import { isMethod, type Method } from '@/types/Method.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import { OasOperationDriver } from '@/dsl/operation/oas/OasOperationDriver.ts'
 import { WebhookDriver } from '@/dsl/webhook/WebhookDriver.ts'
-import { GqlOperationDriver } from '@/dsl/operation/gql/GqlOperationDriver.ts'
 import { ModelDriver } from '@/dsl/model/ModelDriver.ts'
 import { readProjectionOptions, type ProjectionOptionsRest } from '@/types/ProjectionOptions.ts'
 import { toInsertOptions, toPeerInsertOptions } from '@/types/InsertOptions.ts'
@@ -70,7 +67,6 @@ import { ContentSettings } from '@/dsl/ContentSettings.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { toVariantList } from '@/helpers/toVariantList.ts'
 import {
-  GqlOperationSubject,
   ModelSubject,
   OasOperationSubject,
   WebhookSubject,
@@ -82,7 +78,6 @@ import { BuiltOnRead } from '@/context/BuiltOnRead.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
 export {
-  toGqlOperationSource,
   toModelSource,
   toOasOperationSource,
   toWebhookSource
@@ -109,7 +104,6 @@ import { toCountPhrase } from '@/helpers/toCountPhrase.ts'
 import type {
   OasOperationSource,
   WebhookSource,
-  GqlOperationSource,
   ModelSource,
   Preview,
   PreviewModule
@@ -123,10 +117,8 @@ import { formatEnrichmentPath, type EnrichmentWarning } from '@/enrichments/Enri
 
 type ConstructorArgs = {
   /**
-   * Source document for generation, wrapped in the {@link SkmtcParsedDocument}
-   * discriminated union. Generators that target a specific protocol
-   * narrow on `document.type` to access the underlying `OasDocument` or
-   * `GqlDocument` via `document.value`.
+   * Source document for generation, wrapped in {@link SkmtcParsedDocument}.
+   * `document.value` is the `OasDocument`.
    */
   document: SkmtcParsedDocument
   settings: ClientSettings | undefined
@@ -204,7 +196,6 @@ const toKindRank = ({ type }: GeneratorConfig): number => {
     case 'model':
       return 0
     case 'oasOperation':
-    case 'gqlOperation':
       return 1
     case 'webhook':
       return 2
@@ -222,7 +213,6 @@ type ModelIdentity = { name: string; exportPath: WorkspacePath }
 const toSubjectNoun = ({ type }: GeneratorConfig): string => {
   switch (type) {
     case 'oasOperation':
-    case 'gqlOperation':
       return 'operation'
     case 'webhook':
       return 'webhook'
@@ -367,22 +357,6 @@ export type InsertReturn<V extends GeneratedValue, EnrichmentType> = Inserted<V,
  * }
  * ```
  */
-
-const isGqlInsertOperationArgs = <V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
-  args: InsertOperationArgs<V, EnrichmentType, ProjectionOptions>
-): args is InsertGqlOperationArgs<V, EnrichmentType, ProjectionOptions> =>
-  args.operation.oasType === 'gqlOperation'
-
-const isGqlToOperationSettingsFields = <
-  V extends GeneratedValue,
-  EnrichmentType,
-  ProjectionOptions
->(
-  args:
-    | ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions>
-    | ToGqlOperationSettingsFields<V, EnrichmentType, ProjectionOptions>
-): args is ToGqlOperationSettingsFields<V, EnrichmentType, ProjectionOptions> =>
-  args.operation.oasType === 'gqlOperation'
 
 /** A non-null object — the subject-scope leaf of an enrichment-defaults umbrella
  *  (`{ fields, title, … }`). Narrows `unknown` without an `as` cast. */
@@ -626,21 +600,16 @@ export class GenerateContext implements GenerateContextType {
    * The file plan of a run of this context: which of `subjects` hold each
    * file, from the projection classes that the entries of the run declared.
    * An entry that declared none adds no file to the plan, and a generator
-   * that `settings.skip` names whole adds none either, and a GraphQL
-   * document's plan knows no file. Building the plan
+   * that `settings.skip` names whole adds none either. Building the plan
    * leaves the run as it is: its reads of enrichments are not recorded.
    */
   toFilePlan({ subjects, reach }: ToFilePlanArgs): FilePlan {
     const skipped = this.settings?.skip ?? []
     const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
 
-    // A GraphQL document has no reach (`toReach` reads only OpenAPI refs), so
-    // no subject would hold the files of the models it reaches. Its plan
-    // knows no file, and each file stays to the end.
-    const projections =
-      this.document.type === 'gql'
-        ? []
-        : generators.filter(({ id }) => !skipped.includes(id)).flatMap(generator => generator.projections ?? [])
+    const projections = generators
+      .filter(({ id }) => !skipped.includes(id))
+      .flatMap(generator => generator.projections ?? [])
 
     return this.#enrichmentAudit.withoutRecording(
       () =>
@@ -783,7 +752,7 @@ export class GenerateContext implements GenerateContextType {
    * Each generator of the run that takes a subject of an OpenAPI document,
    * by the kind it takes, with its trail and its filters. A generator that
    * `settings.skip` names whole is left out, and logs that, as in
-   * {@link #runByGenerator}. A generator for GraphQL has no subject here.
+   * {@link #runByGenerator}.
    */
   #toGeneratorRuns(generators: GeneratorConfig[], stackTrail: StackTrail) {
     const toRun = <Entry extends GeneratorConfig, Filter>(
@@ -925,10 +894,6 @@ export class GenerateContext implements GenerateContextType {
 
     switch (generatorConfig.type) {
       case 'oasOperation':
-        if (this.document.type !== 'oas') {
-          // Generator targets OAS; current document is GraphQL — skip silently.
-          return
-        }
         this.#runSubjects(
           generatorConfig,
           this.document.value.operations.map(operation => new OasOperationSubject(operation)),
@@ -940,11 +905,6 @@ export class GenerateContext implements GenerateContextType {
         )
         break
       case 'webhook':
-        if (this.document.type !== 'oas') {
-          // Webhooks are an OAS 3.1 feature; current document is GraphQL —
-          // skip silently.
-          return
-        }
         this.#runSubjects(
           generatorConfig,
           this.document.value.webhooks.map(webhook => new WebhookSubject(webhook)),
@@ -952,26 +912,6 @@ export class GenerateContext implements GenerateContextType {
             include: toIncludePaths(include, generatorConfig.id),
             skip: toSkipPaths(skip, generatorConfig.id)
           },
-          st
-        )
-        break
-      case 'gqlOperation':
-        if (this.document.type !== 'gql') {
-          // Generator targets GraphQL; current document is OAS — skip silently.
-          return
-        }
-        // GraphQL operations don't yet have skip/include support
-        // at the per-operation level. Only a whole-generator `skip`
-        // acts on a GraphQL generator: `settings.include` and
-        // `settings.skip` have no per-operation filter for GraphQL
-        // operations. Per-(rootKind, fieldName) filtering is a
-        // follow-up that needs the same dispatch shape added for
-        // GqlOperation. Tracked alongside the existing GQL-skip
-        // gap.
-        this.#runSubjects(
-          generatorConfig,
-          this.document.value.operations.map(operation => new GqlOperationSubject(operation)),
-          { include: undefined, skip: undefined },
           st
         )
         break
@@ -1039,25 +979,6 @@ export class GenerateContext implements GenerateContextType {
           out[generatorConfig.id] = { type: 'webhook', webhooks }
           break
         }
-        case 'gqlOperation': {
-          const operations =
-            this.document.type === 'gql'
-              ? this.document.value.operations
-                  .filter(operation =>
-                    generatorConfig.isSupported({
-                      operation,
-                      context: this,
-                      variant: DEFAULT_VARIANT
-                    })
-                  )
-                  .map(operation => ({
-                    rootKind: operation.rootKind,
-                    fieldName: operation.fieldName
-                  }))
-              : []
-          out[generatorConfig.id] = { type: 'gqlOperation', operations }
-          break
-        }
         case 'model': {
           const models = this.#schemaRefNames().filter(refName =>
             generatorConfig.isSupported({
@@ -1079,22 +1000,9 @@ export class GenerateContext implements GenerateContextType {
     return out
   }
 
-  /**
-   * Every component / registry schema refName in the document, as a flat array.
-   * Exhaustive over the document protocol — a new schema type is a compile error
-   * here rather than silently falling into the wrong branch.
-   */
+  /** Every component schema refName in the document, as a flat array. */
   #schemaRefNames(): RefName[] {
-    switch (this.document.type) {
-      case 'oas':
-        return [...(this.document.value.components?.toSchemasRefNames() ?? [])]
-      case 'gql':
-        return [...this.document.value.registry.toSchemasRefNames()]
-      default: {
-        const _exhaustive: never = this.document
-        throw new Error(`Unhandled document type: ${JSON.stringify(_exhaustive)}`)
-      }
-    }
+    return [...(this.document.value.components?.toSchemasRefNames() ?? [])]
   }
 
   /**
@@ -1206,12 +1114,6 @@ export class GenerateContext implements GenerateContextType {
           }
           break
         }
-        case 'gqlOperation': {
-          // No `toEnrichmentDefaults` on the GraphQL projection base — seeding is
-          // OAS-operation / model only today, so a GQL generator contributes
-          // nothing.
-          break
-        }
         default: {
           const _exhaustive: never = generatorConfig
           throw new Error(`Invalid generator type: ${JSON.stringify(_exhaustive)}`)
@@ -1311,7 +1213,7 @@ export class GenerateContext implements GenerateContextType {
   }
 
   #addPreview(
-    source: OasOperationSource | WebhookSource | GqlOperationSource | ModelSource,
+    source: OasOperationSource | WebhookSource | ModelSource,
     module: PreviewModule | undefined
   ) {
     if (!module) {
@@ -1609,12 +1511,6 @@ export class GenerateContext implements GenerateContextType {
   >(args: InsertOperationArgs<V, EnrichmentType, ProjectionOptions>): Inserted<V, EnrichmentType> {
     // The Driver defaults `variant` and `noExport` and reads the caller's
     // options off the call.
-    if (isGqlInsertOperationArgs<V, EnrichmentType, ProjectionOptions>(args)) {
-      const { settings, definition } = new GqlOperationDriver({ ...args, context: this })
-
-      return new Inserted({ settings, definition })
-    }
-
     const { settings, definition } = new OasOperationDriver({ ...args, context: this })
 
     return new Inserted({ settings, definition })
@@ -1746,40 +1642,7 @@ export class GenerateContext implements GenerateContextType {
   ): ContentSettings<EnrichmentType> {
     const variant = settingsArgs.variant ?? DEFAULT_VARIANT
     const options = readProjectionOptions<ProjectionOptions>(settingsArgs)
-    // The subject is narrowed on the plain fields; the options slot is read once above.
-    const args:
-      | ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions>
-      | ToGqlOperationSettingsFields<V, EnrichmentType, ProjectionOptions> = settingsArgs
-
-    if (isGqlToOperationSettingsFields<V, EnrichmentType, ProjectionOptions>(args)) {
-      const enrichments = args.projection.toEnrichments({
-        operation: args.operation,
-        context: this,
-        variant
-      })
-      return new ContentSettings<EnrichmentType>({
-        identifier: args.projection.lang.toIdentifier({
-          name: args.projection.toIdentifierName({
-            operation: args.operation,
-            enrichments,
-            variant,
-            options
-          }),
-          ...args.projection.toIdentifierType(args.operation, this)
-        }),
-        exportPath: this.#toContentSettingsExportPath(
-          args.projection.toExportPath({
-            operation: args.operation,
-            enrichments,
-            variant,
-            options
-          }),
-          args.projection.id
-        ),
-        enrichments,
-        variant
-      })
-    }
+    const args: ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> = settingsArgs
 
     const enrichments = args.projection.toEnrichments({
       operation: args.operation,
@@ -1920,42 +1783,24 @@ export class GenerateContext implements GenerateContextType {
   resolveSchemaRefOnce(ref: RefParts): OasSchema | OasRef<'schema'> {
     const { refName, refPath } = ref
 
-    switch (this.document.type) {
-      case 'oas': {
-        const document = this.document.value
-        const component = isDefaultRefPath({ refPath, refType: 'schema' })
-          ? document.components?.schemas?.[refName]
-          : document.toRefTarget(toRefPointer({ refName, refPath }))
+    const document = this.document.value
+    const component = isDefaultRefPath({ refPath, refType: 'schema' })
+      ? document.components?.schemas?.[refName]
+      : document.toRefTarget(toRefPointer({ refName, refPath }))
 
-        // The parser keeps ref targets of every kind; a model is built only from a schema.
-        if (component === undefined || !isSchemaEntry(component)) {
-          throw new DanglingRefError(toModelKey(ref), { remote: isRemoteRefPath(refPath) })
-        }
-
-        const target = component.resolveOnce()
-
-        // One step, with what the component adds next to its reference
-        // (`{ allOf: [{ $ref: Name }], maxLength: 10, nullable: true }`)
-        // applied to a copy: the model is the target at this site. When the
-        // step is itself a reference, the copy is a reference, and the
-        // model's router decides whether it renders inline or by name.
-        return component.isRef() && component.hasSiblings() ? target.clone(component) : target
-      }
-      case 'gql': {
-        const schema = this.document.value.registry.schemas[refName]
-
-        if (!schema) {
-          throw new DanglingRefError(refName)
-        }
-
-        // GqlRegistry stores OasSchema | OasRef entries: one step, as for OAS.
-        return schema.resolveOnce()
-      }
-      default: {
-        const _exhaustive: never = this.document
-        throw new Error(`Unhandled document type: ${JSON.stringify(_exhaustive)}`)
-      }
+    // The parser keeps ref targets of every kind; a model is built only from a schema.
+    if (component === undefined || !isSchemaEntry(component)) {
+      throw new DanglingRefError(toModelKey(ref), { remote: isRemoteRefPath(refPath) })
     }
+
+    const target = component.resolveOnce()
+
+    // One step, with what the component adds next to its reference
+    // (`{ allOf: [{ $ref: Name }], maxLength: 10, nullable: true }`)
+    // applied to a copy: the model is the target at this site. When the
+    // step is itself a reference, the copy is a reference, and the
+    // model's router decides whether it renders inline or by name.
+    return component.isRef() && component.hasSiblings() ? target.clone(component) : target
   }
 
   /**

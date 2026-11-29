@@ -3,10 +3,6 @@ import type {
   ToOasOperationEnrichmentsArgs,
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
-import type {
-  ToGqlOperationEnrichmentsArgs,
-  ToGqlOperationExportPathArgs
-} from '@/dsl/operation/gql/types.ts'
 import type { ToWebhookEnrichmentsArgs, ToWebhookExportPathArgs } from '@/dsl/webhook/types.ts'
 
 /**
@@ -40,14 +36,6 @@ export type DeclaredWebhookProjection = {
   toExportPath(args: ToWebhookExportPathArgs<unknown, unknown>): string
 }
 
-/** A GraphQL operation projection class as an entry declares it. See {@link DeclaredModelProjection}. */
-export type DeclaredGqlOperationProjection = {
-  id: string
-  type: 'gqlOperation'
-  toEnrichments(args: ToGqlOperationEnrichmentsArgs): unknown
-  toExportPath(args: ToGqlOperationExportPathArgs<unknown, unknown>): string
-}
-
 /**
  * A projection class in an entry's `projections` list.
  *
@@ -65,4 +53,3 @@ export type DeclaredProjection =
   | DeclaredModelProjection
   | DeclaredOasOperationProjection
   | DeclaredWebhookProjection
-  | DeclaredGqlOperationProjection

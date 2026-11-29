@@ -1,17 +1,12 @@
 import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import type { WebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
-import type { GqlOperationEntry } from '@/dsl/operation/gql/toGqlOperationEntry.ts'
 import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
 
 /**
  * Discriminated union of every generator configuration the dispatcher
  * recognizes. The `type` field discriminates the variant — `'oasOperation'`
- * for HTTP-flavored operation generators, `'gqlOperation'` for GraphQL
- * operation generators, `'model'` for protocol-neutral model generators.
- *
- * Operation variants are routed only to the matching document protocol; a
- * `'oasOperation'` config is silently skipped on a GraphQL document and
- * vice versa. Model generators run against either protocol's registry.
+ * for operation generators, `'webhook'` for webhook generators, `'model'`
+ * for model generators.
  *
  * @template EnrichmentType - Optional type for custom enrichment data
  *
@@ -25,17 +20,6 @@ import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
  *   isSupported: ({ operation }) => operation.method === 'get'
  * });
  * // apiClientEntry.type === 'oasOperation'
- * ```
- *
- * @example GraphQL operation generator
- * ```typescript
- * import { toGqlOperationEntry } from '@skmtc/core';
- *
- * const gqlEntry = toGqlOperationEntry({
- *   id: 'gql-client',
- *   transform: ({ context, operation }) => {}
- * });
- * // gqlEntry.type === 'gqlOperation'
  * ```
  *
  * @example Model generator
@@ -52,7 +36,6 @@ import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
 export type GeneratorConfig<EnrichmentType = undefined> =
   | OasOperationEntry<EnrichmentType>
   | WebhookEntry<EnrichmentType>
-  | GqlOperationEntry<EnrichmentType>
   | ModelEntry<EnrichmentType>
 
 /**

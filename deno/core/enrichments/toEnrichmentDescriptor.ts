@@ -97,18 +97,18 @@ export type EnrichmentDescriptor = {
 
 /**
  * Structural view of the data the walker needs from a generator entry.
- * Every entry returned by `toOasOperationEntry`, `toGqlOperationEntry`,
+ * Every entry returned by `toOasOperationEntry`, `toWebhookEntry`
  * and `toModelEntry` satisfies this shape — the walker stays decoupled
  * from `GeneratorConfig` so callers can pass any entry-like object
  * (e.g. tests or programmatically authored generators).
  */
 export type EnrichmentSource = {
   readonly id: string
-  readonly type: 'oasOperation' | 'gqlOperation' | 'model' | 'webhook'
+  readonly type: 'oasOperation' | 'model' | 'webhook'
   readonly toEnrichmentSchema?: () => v.GenericSchema
   /**
    * Whether the entry supports the variant axis. Required: every entry built by
-   * `toOasOperationEntry` / `toGqlOperationEntry` / `toModelEntry` has it,
+   * `toOasOperationEntry` / `toWebhookEntry` / `toModelEntry` has it,
    * because the factory inserts a `() => false` default when the author omits
    * it — so by the time an entry reaches the descriptor the function always
    * exists.
@@ -250,7 +250,6 @@ const toSubjectType = (entryType: EnrichmentSource['type']): SubjectType => {
     case 'model':
       return 'model'
     case 'oasOperation':
-    case 'gqlOperation':
       return 'operation'
     // A webhook resembles an operation (a path-item keyed by HTTP method) but
     // is a DISTINCT subject: it is addressed by webhook name, not request path,
@@ -269,7 +268,7 @@ const toSubjectType = (entryType: EnrichmentSource['type']): SubjectType => {
  * Project a generator entry's enrichment schema into a serialisable
  * `EnrichmentDescriptor` the CMS can render as a form. The entry's
  * `id` becomes `descriptor.generator`; its `type` discriminator maps
- * to `subjectType` (`'oasOperation' | 'gqlOperation'` → `'operation'`;
+ * to `subjectType` (`'oasOperation'` → `'operation'`;
  * `'webhook'` → `'webhook'`; `'model'` → `'model'`). If the entry has no
  * `toEnrichmentSchema`, or
  * declares the empty umbrella, the descriptor has an empty `fields`

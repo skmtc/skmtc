@@ -6,7 +6,7 @@ The code-generation DSL. The vocabulary:
   interpolated into a Projection's body.
 - **`Projection`** — exportable named artifact. Three flavours, built by
   the projection-base factories (`toModelProjectionBase`,
-  `toOasOperationProjectionBase`, `toGqlOperationProjectionBase`) on a
+  `toOasOperationProjectionBase`, `toWebhookProjectionBase`) on a
   language package's snippet base (`base: LangSnippetConstructor`) —
   generators consume them through the lang package's veneers (e.g.
   `toModelProjectionBase` from `@skmtc/lang-typescript`). Each carries
@@ -37,7 +37,7 @@ The code-generation DSL. The vocabulary:
   `register` (on `TsSnippet`) takes an explicit `destinationPath` and is
   **keyless** — `generatorKey` is optional attribution input only.
 - **`GeneratorKey`** — branded pipe-delimited string. 4 segments for
-  operations (`id|path|method|variant` OAS, `id|rootKind|fieldName|variant` GQL),
+  operations (`id|path|method|variant`),
   3 for models (`id|modelKey|variant`: the `refName` for a component, the
   whole pointer, `|`-escaped, for a deep target), 1 for generator-only.
   Round-trip: `toOasOperationGeneratorKey` → `fromGeneratorKey`; a model
@@ -59,8 +59,7 @@ Subdirectories:
   `assertPeerVariantExists`.
 - `operation/oas/` — OAS operation flavour (Projection base,
   factory, entry, Driver). Variants-aware path.
-- `operation/gql/` — GraphQL operation flavour. Same shape; `acc`
-  threading is the only meaningful difference.
+- `webhook/` — OAS 3.1 webhook flavour. Same shape as operations.
 
 Concept doc: `docs/concepts/projections-and-snippets.md`. Variants
 concept: `docs/concepts/variants.md`. Skill:

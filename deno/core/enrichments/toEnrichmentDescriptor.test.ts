@@ -172,22 +172,6 @@ Deno.test('toEnrichmentDescriptor — surfaces the subject scope of the umbrella
   })
 })
 
-Deno.test('toEnrichmentDescriptor — collapses gqlOperation to operation', () => {
-  const entry: EnrichmentSource = {
-    id: '@skmtc/gen-reapit-form',
-    type: 'gqlOperation',
-    supportsVariant: () => false,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: v.optional(v.object({ title: v.optional(v.string()) })),
-        generator: v.undefined(),
-        stack: v.undefined()
-      })
-  }
-  const descriptor = toEnrichmentDescriptor(entry)
-  assertEquals(descriptor.subjectType, 'operation')
-})
-
 Deno.test('toEnrichmentDescriptor — maps webhook to its own subject type', () => {
   // A webhook generator (type 'webhook') resembles an operation but is a
   // distinct subject (addressed by webhook name, not request path), so its

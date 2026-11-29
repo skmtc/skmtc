@@ -18,8 +18,7 @@
  *   {@link defineAndRegister}) — convert locally, ensure the destination
  *   file, hand pure data to the neutral `context.register`.
  * - The projection-base veneers ({@link toModelProjectionBase},
- *   {@link toOasOperationProjectionBase},
- *   {@link toGqlOperationProjectionBase}) — pre-bind `base: TsSnippet` and
+ *   {@link toOasOperationProjectionBase}) — pre-bind `base: TsSnippet` and
  *   add the own-file `register` / cross-file `registerInto` ergonomics.
  * - The {@link typescript} `Lang` object — the engine-facing factories,
  *   read by Drivers off the projection class's inherited static.
@@ -52,7 +51,6 @@ export {
 export { toTsModelProjectionBase } from './src/toTsModelProjectionBase.ts'
 export { toTsOasOperationProjectionBase } from './src/toTsOasOperationProjectionBase.ts'
 export { toTsWebhookProjectionBase } from './src/toTsWebhookProjectionBase.ts'
-export { toTsGqlOperationProjectionBase } from './src/toTsGqlOperationProjectionBase.ts'
 export { ReactRouterPathParams } from './src/ReactRouterPathParams.ts'
 export { TsFile, type TsFileArgs } from './src/TsFile.ts'
 export { TsDefinition, type TsDefinitionArgs } from './src/TsDefinition.ts'

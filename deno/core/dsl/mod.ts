@@ -32,17 +32,6 @@ export type {
   ToOasOperationMappingArgs,
   OasOperationProjection
 } from './operation/oas/types.ts'
-export { GqlOperationDriver } from './operation/gql/GqlOperationDriver.ts'
-export { toGqlOperationProjectionBase } from './operation/gql/toGqlOperationProjectionBase.ts'
-export { toGqlOperationEntry, type GqlOperationEntry } from './operation/gql/toGqlOperationEntry.ts'
-export type {
-  GqlOperationProjectionConstructorArgs,
-  IsSupportedGqlOperationArgs,
-  TransformGqlOperationArgs,
-  ToGqlOperationPreviewModuleArgs,
-  ToGqlOperationMappingArgs,
-  GqlOperationProjection
-} from './operation/gql/types.ts'
 export { FileBase } from './FileBase.ts'
 export { GeneratedValueList } from './GeneratedValueList.ts'
 export { EMPTY } from './constants.ts'

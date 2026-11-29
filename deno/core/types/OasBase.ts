@@ -1,7 +1,7 @@
 /**
  * @fileoverview `OasBase` base class for parsed nodes.
  *
- * Shared base for OAS and GQL classes that carry a source-document
+ * Shared base for OAS classes that carry a source-document
  * position, stored as a `StackTrail`. The trail is **total**: a parsed
  * node snapshots the visitor position; a programmatically-constructed
  * (synthetic) node gets `StackTrail.empty()`. Callers convert to a JSON

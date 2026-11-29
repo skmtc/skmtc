@@ -2,8 +2,8 @@
  * @fileoverview The shared umbrella-parse seam for the projection-base
  * factories.
  *
- * Every `static toEnrichments` — OAS operation, webhook, GQL operation,
- * model — assembles the same `{ subject, generator, stack }` umbrella
+ * Every `static toEnrichments` — OAS operation, webhook, model —
+ * assembles the same `{ subject, generator, stack }` umbrella
  * from three storage spots and parses it through the generator's
  * composite schema. This helper centralizes that assembly so both
  * enrichment-validation mechanisms ride one seam:
@@ -48,7 +48,6 @@ type ParseEnrichmentUmbrellaArgs<EnrichmentType> = {
    * Subject routing segments under `[generatorId]`, including the
    * variant — `[path, method, variant]` for OAS operations,
    * `[name, method, variant]` for webhooks,
-   * `[rootKind, fieldName, variant]` for GQL operations,
    * `[refName, variant]` for models.
    */
   subjectSegments: readonly string[]

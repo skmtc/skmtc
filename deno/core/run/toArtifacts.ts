@@ -34,10 +34,8 @@ type TransformArgs = {
   /** Unique identifier for this transformation span */
   spanId: string
   /**
-   * Source document. Discriminated union: an OpenAPI v3 document
-   * (`{ type: 'oas', value }`) or a GraphQL SDL string / `GraphQLSchema`
-   * (`{ type: 'gql', value }`). Protocol-specific parsing runs inside
-   * the pipeline.
+   * Source document: an OpenAPI v3 document (`{ type: 'oas', value }`).
+   * Parsing runs inside the pipeline.
    */
   document: SkmtcDocumentInput
   /** Client settings for customizing generation behavior */
@@ -83,8 +81,7 @@ type TransformArgs = {
    * generators first, then the operation generators, then the webhook
    * generators, so the order of these kinds in the config changes no file.
    * A run with
-   * `attribution.postPass` or `inspect`, or of a GraphQL document, gives
-   * every file at the end.
+   * `attribution.postPass` or `inspect` gives every file at the end.
    *
    * A run that fails has no files. What it gave before it failed, the host
    * must drop. After the first subject that fails it gives no more.

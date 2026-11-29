@@ -1,7 +1,7 @@
 /**
- * One runner runs the four kinds of subject: an OpenAPI operation, a
- * webhook, a GraphQL operation and a model. Each test here asks the same
- * question of all four, through a real run, so a kind that answers the
+ * One runner runs the three kinds of subject: an OpenAPI operation, a
+ * webhook and a model. Each test here asks the same question of all
+ * three, through a real run, so a kind that answers the
  * runner differently from the others fails beside them.
  */
 import { assertEquals, assertThrows } from '@std/assert'
@@ -15,12 +15,8 @@ import { OasOperation } from '@/oas/operation/Operation.ts'
 import { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import { OasComponents } from '@/oas/components/Components.ts'
 import { OasString } from '@/oas/string/String.ts'
-import { GqlDocument } from '@/gql/document/GqlDocument.ts'
-import { GqlOperation } from '@/gql/operation/GqlOperation.ts'
-import { GqlRegistry } from '@/gql/registry/GqlRegistry.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
-import { toGqlOperationEntry } from '@/dsl/operation/gql/toGqlOperationEntry.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { emptyEnrichmentSchema, type Enrichments } from '@/types/Enrichments.ts'
 import type { GeneratorConfig } from '@/types/GeneratorType.ts'
@@ -66,7 +62,6 @@ type Kind = {
   toEnrichments: (name: string, block: unknown) => Record<string, unknown>
   /** A `settings.include` or `settings.skip` entry that names every variant of a subject. */
   toFilter: (name: string) => FilterEntry
-  hasFilters: boolean
   /** The source of a subject's preview, for the `main` variant. */
   toSource: (name: string) => Preview['source']
 }
@@ -83,15 +78,6 @@ const oasDocument = new OasDocument({
   components: new OasComponents({
     schemas: Object.fromEntries(['first', 'second'].map(name => [name, new OasString({})]))
   })
-})
-
-const gqlDocument = new GqlDocument({
-  registry: new GqlRegistry({ schemas: {} }),
-  operations: ['first', 'second'].map(
-    name =>
-      new GqlOperation({ rootKind: 'query', fieldName: name, arguments: [], returnType: new OasString({}) })
-  ),
-  rootTypes: {}
 })
 
 const kinds: Kind[] = [
@@ -111,7 +97,6 @@ const kinds: Kind[] = [
     toTrail: name => `/${name}:get`,
     toEnrichments: (name, block) => ({ [`/${name}`]: { get: block } }),
     toFilter: name => ({ [GENERATOR]: { [`/${name}`]: { get: [] } } }),
-    hasFilters: true,
     toSource: name => ({
       type: 'oasOperation',
       generatorId: GENERATOR,
@@ -134,36 +119,11 @@ const kinds: Kind[] = [
     toTrail: name => `webhook:${name}:post`,
     toEnrichments: (name, block) => ({ [name]: { post: block } }),
     toFilter: name => ({ [GENERATOR]: { [name]: { post: [] } } }),
-    hasFilters: true,
     toSource: name => ({
       type: 'webhook',
       generatorId: GENERATOR,
       webhookName: name,
       webhookMethod: 'post',
-      variant: 'main'
-    })
-  },
-  {
-    name: 'a GraphQL operation',
-    document: { type: 'gql', value: gqlDocument },
-    toEntry: ({ isSupported, transform, hasPreview }) =>
-      toGqlOperationEntry({
-        id: GENERATOR,
-        toEnrichmentSchema: () => emptyEnrichmentSchema,
-        isSupported: ({ operation }) => isSupported?.(operation.fieldName) ?? true,
-        transform: ({ operation, variant }) => transform?.(operation.fieldName, variant),
-        toPreviewModule: hasPreview ? ({ operation }) => toTestPreviewModule(operation.fieldName) : undefined
-      }),
-    toTrail: name => `query:${name}`,
-    toEnrichments: (name, block) => ({ query: { [name]: block } }),
-    // A filter of settings has no shape that names a GraphQL operation.
-    toFilter: () => ({ [GENERATOR]: { query: {} } }),
-    hasFilters: false,
-    toSource: name => ({
-      type: 'gqlOperation',
-      generatorId: GENERATOR,
-      rootKind: 'query',
-      fieldName: name,
       variant: 'main'
     })
   },
@@ -181,7 +141,6 @@ const kinds: Kind[] = [
     toTrail: name => name,
     toEnrichments: (name, block) => ({ [name]: block }),
     toFilter: name => ({ [GENERATOR]: { [name]: [] } }),
-    hasFilters: true,
     toSource: name => ({ type: 'model', generatorId: GENERATOR, refName: name, variant: 'main' })
   }
 ]
@@ -239,14 +198,13 @@ for (const kind of kinds) {
   Deno.test(`${kind.name} - a subject that settings.skip names is skipped`, () => {
     const results = run({ kind, settings: { skip: [kind.toFilter('second')] } })
 
-    // The trap: a GraphQL operation has no filter, so it runs.
-    assertEquals(results, { [first]: 'success', [second]: kind.hasFilters ? 'skipped' : 'success' })
+    assertEquals(results, { [first]: 'success', [second]: 'skipped' })
   })
 
   Deno.test(`${kind.name} - with settings.include, a subject it does not name is skipped`, () => {
     const results = run({ kind, settings: { include: [kind.toFilter('first')] } })
 
-    assertEquals(results, { [first]: 'success', [second]: kind.hasFilters ? 'skipped' : 'success' })
+    assertEquals(results, { [first]: 'success', [second]: 'skipped' })
   })
 
   Deno.test(`${kind.name} - isSupported is asked before a filter`, () => {

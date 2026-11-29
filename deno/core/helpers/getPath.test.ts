@@ -31,7 +31,6 @@ const settings = {
       '/files/a[0]': methods,
       _generator: generator
     },
-    '@scope/gen-gql': { query: { user: operation } },
     '@scope/gen-model': {
       User: operation,
       '#/components/schemas/User/properties/a~1b': operation
@@ -55,12 +54,6 @@ testCases('the paths GenerateContext passes', [
     'an operation path with brackets',
     settings,
     ['enrichments', '@scope/gen-operation', '/files/a[0]', 'get', 'main'],
-    main
-  ],
-  [
-    'a GraphQL operation',
-    settings,
-    ['enrichments', '@scope/gen-gql', 'query', 'user', 'main'],
     main
   ],
   ['a model', settings, ['enrichments', '@scope/gen-model', 'User', 'main'], main],

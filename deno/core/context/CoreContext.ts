@@ -44,8 +44,7 @@ import { markPlannedParse } from '@/oas/document/documentSource.ts'
 export type ParsePhase = {
   /** Identifies this as the parse phase */
   type: 'parse'
-  /** The unified parse context — handles both OAS and GQL via its
-   * internal protocol-discriminated state. */
+  /** The parse context. */
   context: ParseContext
 }
 
@@ -114,20 +113,15 @@ type RenderArgs = {
  * source document into code artifacts through the SKMTC parse +
  * generate + render phases.
  *
- * On the OAS side `document.value` is the *raw* OpenAPI v3 document —
- * `CoreContext.toArtifacts` runs the parse phase itself. On the GQL
- * side `document.value` is a pre-parsed {@link GqlDocument}, since SDL
- * parsing lives in the `parsers/graphql` sub-export to keep the
- * `graphql` npm dependency optional for consumers.
+ * `document.value` is the *raw* OpenAPI v3 document —
+ * `CoreContext.toArtifacts` runs the parse phase itself.
  */
 export type ToArtifactsArgs = {
   /** Stack trail for distributed tracing */
   stackTrail: StackTrail
   /**
-   * Source document. OAS variant carries the raw OpenAPI v3 JSON; GQL
-   * variant carries a pre-parsed {@link GqlDocument}. The generate
-   * phase reads the post-parse {@link SkmtcDocument}; both model and
-   * operation generators dispatch on `document.type`.
+   * Source document: the raw OpenAPI v3 JSON. The generate phase reads
+   * the post-parse {@link SkmtcParsedDocument}.
    */
   document: SkmtcDocumentInput
   /** Client settings for customization (optional) */
@@ -155,7 +149,7 @@ export type ToArtifactsArgs = {
    * a key of `artifacts`, and its text. The run then keeps no file's text,
    * and `artifacts` of the result is empty; `manifest.files` has every file.
    *
-   * For an OpenAPI document the run gives a file as soon as no subject left
+   * The run gives a file as soon as no subject left
    * to run can write to it or read from it, so that a host can write it and
    * the run can let it go. That run goes subject by subject, and writes the
    * same files. A file can have its definitions in another order when more
@@ -164,8 +158,7 @@ export type ToArtifactsArgs = {
    * generators first, then the operation generators, then the webhook
    * generators, so the order of these kinds in the config changes no file.
    * A run with
-   * `attribution.postPass` or `inspect`, or of a GraphQL document, gives
-   * every file at the end.
+   * `attribution.postPass` or `inspect` gives every file at the end.
    *
    * A run that fails has no files. What it gave before it failed, the host
    * must drop. After the first subject that fails it gives no more.
@@ -178,7 +171,6 @@ type RunPhaseName = 'parse' | 'generate' | 'render'
 type ToRunFailedIssueArgs = {
   /** The `CoreContext` method that failed. */
   entry: 'toArtifacts' | 'toSupportedSubjects' | 'toEnrichmentDefaults'
-  protocol: SkmtcDocumentInput['type']
   error: unknown
 }
 
@@ -418,9 +410,8 @@ export class CoreContext {
    * about the generation process, including file mappings, previews, and results.
    *
    * @param args - Configuration for the artifact generation
-   * @param args.document - The source document, discriminated by protocol
-   *   (`{ type: 'oas', value: OpenAPIV3.Document }` or
-   *   `{ type: 'gql', value: GqlDocument }`)
+   * @param args.document - The source document
+   *   (`{ type: 'oas', value: OpenAPIV3.Document }`)
    * @param args.settings - Client settings for customization
    * @param args.toGeneratorConfigMap - Function returning generator configuration
    * @param args.silent - Whether to suppress console output during generation
@@ -482,9 +473,8 @@ export class CoreContext {
     const runStartedAt = performance.now()
 
     try {
-      // Parse phase: one unified ParseContext handles both protocols
-      // via its internal protocol-discriminated state. `parse()` returns
-      // a SkmtcParsedDocument; we collect issues from `context.issues`.
+      // Parse phase: `parse()` returns a SkmtcParsedDocument; we collect
+      // issues from `context.issues`.
       // A throw while the parse context is set up counts as parse.
       this.#phaseName = 'parse'
       this.#parseIssues = []
@@ -644,7 +634,6 @@ export class CoreContext {
       const priorIssues = this.#parseIssues
       const fatalIssue = this.#toRunFailedIssue({
         entry: 'toArtifacts',
-        protocol: document.type,
         error
       })
 
@@ -719,7 +708,7 @@ export class CoreContext {
         subjects: {},
         parseIssues: [
           ...priorIssues,
-          this.#toRunFailedIssue({ entry: 'toSupportedSubjects', protocol: document.type, error })
+          this.#toRunFailedIssue({ entry: 'toSupportedSubjects', error })
         ]
       }
     } finally {
@@ -786,7 +775,7 @@ export class CoreContext {
         enrichmentDefaults: {},
         parseIssues: [
           ...priorIssues,
-          this.#toRunFailedIssue({ entry: 'toEnrichmentDefaults', protocol: document.type, error })
+          this.#toRunFailedIssue({ entry: 'toEnrichmentDefaults', error })
         ]
       }
     } finally {
@@ -810,33 +799,15 @@ export class CoreContext {
     const issueCounts = toIssueCounts(issues)
     const milliseconds = toElapsedMs(startedAt)
 
-    switch (document.type) {
-      case 'oas': {
-        const { openapi, operations, webhooks, components } = document.value
-        const webhookCount =
-          webhooks.length > 0 ? `${toCountPhrase(webhooks.length, 'webhook')}, ` : ''
-        const modelCount = components?.toSchemasRefNames().length ?? 0
+    const { openapi, operations, webhooks, components } = document.value
+    const webhookCount =
+      webhooks.length > 0 ? `${toCountPhrase(webhooks.length, 'webhook')}, ` : ''
+    const modelCount = components?.toSchemasRefNames().length ?? 0
 
-        this.#logInfo(
-          `parse: OpenAPI ${openapi}, ${toCountPhrase(operations.length, 'operation')}, ${webhookCount}` +
-            `${toCountPhrase(modelCount, 'model')}, ${issueCounts}, ${milliseconds} ms`
-        )
-        break
-      }
-      case 'gql': {
-        const { operations, registry } = document.value
-
-        this.#logInfo(
-          `parse: GraphQL, ${toCountPhrase(operations.length, 'operation')}, ` +
-            `${toCountPhrase(registry.toSchemasRefNames().length, 'model')}, ${issueCounts}, ${milliseconds} ms`
-        )
-        break
-      }
-      default: {
-        const _exhaustive: never = document
-        throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
-      }
-    }
+    this.#logInfo(
+      `parse: OpenAPI ${openapi}, ${toCountPhrase(operations.length, 'operation')}, ${webhookCount}` +
+        `${toCountPhrase(modelCount, 'model')}, ${issueCounts}, ${milliseconds} ms`
+    )
   }
 
   /** Writes and closes the log file, which the constructor opened when `logsPath` was set. */
@@ -853,22 +824,13 @@ export class CoreContext {
    * `location` names the entry and the phase, for example
    * `toArtifacts:render`.
    */
-  #toRunFailedIssue({ entry, protocol, error }: ToRunFailedIssueArgs): ParseIssue {
+  #toRunFailedIssue({ entry, error }: ToRunFailedIssueArgs): ParseIssue {
     const phaseName = this.#phaseName
     const cause = toSerializedError(error)
     const location = new StackTrail([entry, phaseName]).toString()
     const message = `${phaseName} phase failed: ${cause.message}`
 
-    switch (protocol) {
-      case 'oas':
-        return { protocol, level: 'error', type: 'RUN_FAILED', location, message, cause }
-      case 'gql':
-        return { protocol, level: 'error', type: 'RUN_FAILED', location, message, cause }
-      default: {
-        const _exhaustive: never = protocol
-        throw new Error(`Unhandled protocol type: ${JSON.stringify(_exhaustive)}`)
-      }
-    }
+    return { protocol: 'oas', level: 'error', type: 'RUN_FAILED', location, message, cause }
   }
 
   #setupParsePhase(input: SkmtcDocumentInput, settings?: ClientSettings, planned = false): ParsePhase {

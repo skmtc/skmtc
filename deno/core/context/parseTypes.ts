@@ -1,7 +1,7 @@
 /**
  * Type-only surface for {@link ParseContext}.
  *
- * Parser helpers (under `oas/...` and `parsers/graphql/...`) consume
+ * Parser helpers (under `parse/...` and `oas/...`) consume
  * `ParseContextType` as the shape of the context they receive. By
  * importing from this module — rather than from `ParseContext.ts`
  * directly — they avoid pulling the runtime class into their import
@@ -19,7 +19,6 @@
 import type { ParseContext } from '@/context/ParseContext.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { OasIssueType } from '@/context/generateTypes.ts'
-import type { GqlIssueType } from '@/context/ParseIssue.ts'
 
 /**
  * Public interface parsers write their function signatures against.
@@ -29,18 +28,15 @@ import type { GqlIssueType } from '@/context/ParseIssue.ts'
 export type ParseContextType = ParseContext
 
 /**
- * Unified input variants for `logIssue` / `logIssueNoKey`. Both
- * variants carry a synthesized `message: string`; the error variant
- * additionally carries an optional `cause: unknown` for the underlying
- * thrown value (preserves stack traces without forcing renderers to
- * know about Error objects). The unified context translates these into
- * the stored {@link ParseIssue} shape, setting `protocol` to whichever
- * protocol the current context is parsing.
+ * Input variants for `logIssue` / `logIssueNoKey`. Both variants carry a
+ * synthesized `message: string`; the error variant additionally carries
+ * an optional `cause: unknown` for the underlying thrown value (preserves
+ * stack traces without forcing renderers to know about Error objects).
+ * The context translates these into the stored {@link ParseIssue} shape.
  *
  * Replaces an earlier asymmetric design where the error variant
  * carried a raw `Error` instance; that shape didn't survive the worker
- * boundary cleanly (structured clone strips Error prototypes) and
- * forced GQL parsers to use a separate input shape.
+ * boundary cleanly (structured clone strips Error prototypes).
  */
 export type ParseErrorInput = {
   level: 'error'
@@ -70,22 +66,16 @@ export type ParseIssueInput = ParseErrorInput | ParseWarningInput | ParseDebugIn
  * Arguments accepted by `ParseContext.logIssue` (StackTrail-based
  * location, computed via `stackTrail.trace(key, ...)`).
  *
- * `type` accepts either an `OasIssueType` or a `GqlIssueType` — the
- * `protocol` tag on the stored {@link ParseIssue} is set from
- * `ParseContext.protocol.type` at log time, so callers don't have to
- * pass it. Callers are expected to pass a type from the matching
- * protocol's enum.
- *
- * `parent` is the surrounding object (e.g. the whole schema /
- * AST node) that contains the field at `key`. It is **not** stored on
- * the persisted `ParseIssue` — it's logged through the standard logger
- * so log readers see the broader context, not just the leaf address.
+ * `parent` is the surrounding object (e.g. the whole schema) that
+ * contains the field at `key`. It is **not** stored on the persisted
+ * `ParseIssue` — it's logged through the standard logger so log readers
+ * see the broader context, not just the leaf address.
  */
 export type LogIssueArgs = ParseIssueInput & {
   key: string
   stackTrail: StackTrail
   parent: unknown
-  type: OasIssueType | GqlIssueType
+  type: OasIssueType
 }
 
 /**
@@ -95,14 +85,13 @@ export type LogIssueArgs = ParseIssueInput & {
 export type LogIssueNoKeyArgs = ParseIssueInput & {
   stackTrail: StackTrail
   parent: unknown
-  type: OasIssueType | GqlIssueType
+  type: OasIssueType
 }
 
 /**
- * Arguments accepted by `ParseContext.logSkippedFields`. The same
- * shape works for both protocols — callers thread a `stackTrail`
- * representing the parent (e.g. `[components, schemas, User]` for OAS
- * or `[User]` for GQL); each skipped key is traced as a child.
+ * Arguments accepted by `ParseContext.logSkippedFields`. Callers thread
+ * a `stackTrail` representing the parent (e.g. `[components, schemas,
+ * User]`); each skipped key is traced as a child.
  *
  * `parent` follows the same role as on {@link LogIssueArgs}: passed
  * through to the logger so log readers see the surrounding object that
@@ -113,12 +102,8 @@ export type LogSkippedValuesArgs = {
   skipped: Record<string, unknown>
   parent: unknown
   parentType: string
-  /**
-   * Issue type to record. Defaults to `UNEXPECTED_PROPERTY` (OAS) at
-   * the call site convention, but GQL callers can pass a more
-   * specific category (e.g. `SKIPPED_FIELD_ARGUMENTS`).
-   */
-  type?: OasIssueType | GqlIssueType
+  /** Issue type to record. Defaults to `UNEXPECTED_PROPERTY`. */
+  type?: OasIssueType
 }
 
 /**
@@ -126,20 +111,14 @@ export type LogSkippedValuesArgs = {
  * recording an issue at a pre-computed `location` string rather than
  * threading a {@link StackTrail}.
  *
- * Use this for issues whose natural address isn't a tree position:
+ * Use this for issues whose natural address isn't a tree position, such
+ * as catch-all error paths where the parsed entity doesn't exist yet
+ * (the parse threw before producing one). For tree-position issues,
+ * prefer `logIssueNoKey` so the stack trail composes naturally with the
+ * surrounding traces.
  *
- *   - Schema-level directive definitions (`@auth`, `@cost`) — flat
- *     namespace, no parent type.
- *   - Catch-all error paths where the parsed entity doesn't exist
- *     yet (the parse threw before producing one).
- *
- * For tree-position issues (a field of a type, a parameter of an
- * operation), prefer `logIssueNoKey` so the stack trail composes
- * naturally with the surrounding traces.
- *
- * `location` is split on `:` to reconstruct a `StackTrail` for the
- * underlying call, matching the protocol-neutral separator used
- * elsewhere.
+ * `location` is read with `StackTrail.fromString` to reconstruct a
+ * `StackTrail` for the underlying call.
  */
 export type LogAtArgs = ParseIssueInput & {
   location: string
@@ -149,13 +128,13 @@ export type LogAtArgs = ParseIssueInput & {
    * the persisted issue.
    */
   parent?: unknown
-  type: OasIssueType | GqlIssueType
+  type: OasIssueType
 }
 
 /**
- * Internal "post-protocol" issue input — what `ParseContext.logIssueAt`
- * accepts. Both protocols funnel here after their surface-specific
- * adapters compute the location and inject the `protocol` tag.
+ * Internal issue input — what `ParseContext.logIssueAt` accepts. The
+ * surface methods funnel here after they compute the location and add
+ * the `protocol` tag.
  */
 export type LogIssueAtArgs =
   | {
@@ -180,34 +159,3 @@ export type LogIssueAtArgs =
       location: string
       message: string
     }
-  | {
-      protocol: 'gql'
-      level: 'error'
-      type: GqlIssueType
-      location: string
-      message: string
-      cause?: unknown
-    }
-  | {
-      protocol: 'gql'
-      level: 'warning'
-      type: GqlIssueType
-      location: string
-      message: string
-    }
-  | {
-      protocol: 'gql'
-      level: 'debug'
-      type: GqlIssueType
-      location: string
-      message: string
-    }
-
-/**
- * Options accepted by the GQL parse phase. Passed through the
- * `ParseContext` constructor's `options.gql` slot.
- */
-export type GqlParseOptions = {
-  interfaceUnionSuffix?: string
-  synthesizeInterfaceUnions?: boolean
-}

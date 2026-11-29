@@ -115,7 +115,7 @@ const runFailedIssues = (issues: ParseIssue[]) => issues.filter(({ type }) => ty
 
 const assertRunFailed = (
   issues: ParseIssue[],
-  expected: { protocol: 'oas' | 'gql'; location: string; message: string }
+  expected: { protocol: 'oas'; location: string; message: string }
 ) => {
   const failed = runFailedIssues(issues)
 
@@ -191,18 +191,6 @@ Deno.test('toArtifacts - a throw in Generate outside the per-item catches names 
 
   assertEquals(issue.location, 'toArtifacts:generate')
   assertEquals(issue.message.startsWith('generate phase failed: '), true)
-})
-
-Deno.test('toArtifacts - a GraphQL input gives a gql RUN_FAILED issue', () => {
-  const [issue] = runFailedIssues(
-    runToArtifacts({
-      document: { type: 'gql', value: 'type User { id: String } type Query { getUser: User }' },
-      toGeneratorConfigMap: renderFailingGenerators
-    })
-  )
-
-  assertEquals(issue.protocol, 'gql')
-  assertEquals(issue.location, 'toArtifacts:render')
 })
 
 const throwingOperationGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({

@@ -548,21 +548,6 @@ export type Include = IncludeOperations | IncludeModels | string
  *   ]
  * };
  * ```
- *
- * @example GraphQL enrichment hierarchy
- * ```typescript
- * // GraphQL enrichment hierarchy: generatorId → rootKind → fieldName → { table | form | input }
- * const settings: ClientSettings = {
- *   basePath: './generated',
- *   enrichments: {
- *     'react-forms': {
- *       mutation: {
- *         createUser: { form: { title: 'Create User', fields: [] } }
- *       }
- *     }
- *   }
- * };
- * ```
  */
 /**
  * Per-project gen-maps (`anchors`) configuration. Lives at

@@ -38,8 +38,8 @@
  * - {@link toArtifacts} - Primary transformation function
  * - {@link SnippetBase} - Abstract root for both Projections (named, exported
  *   artifacts) and Snippets (anonymous, embedded values)
- * - {@link toModelProjectionBase}, {@link toOasOperationProjectionBase}, and
- *   {@link toGqlOperationProjectionBase} - the projection-base factories
+ * - {@link toModelProjectionBase} and {@link toOasOperationProjectionBase} -
+ *   the projection-base factories
  *   language packages build their veneers on
  * - {@link List} - Powerful string manipulation and code generation utility
  *
@@ -104,10 +104,6 @@ export * from './dsl/webhook/WebhookDriver.ts'
 export * from './dsl/webhook/toWebhookProjectionBase.ts'
 export * from './dsl/webhook/toWebhookEntry.ts'
 export * from './dsl/webhook/types.ts'
-export * from './dsl/operation/gql/GqlOperationDriver.ts'
-export * from './dsl/operation/gql/toGqlOperationProjectionBase.ts'
-export * from './dsl/operation/gql/toGqlOperationEntry.ts'
-export * from './dsl/operation/gql/types.ts'
 export * from './dsl/Stringable.ts'
 export * from './helpers/collateExamples.ts'
 export * from './helpers/formatNumber.ts'
@@ -224,15 +220,4 @@ export * from './types/TypeSystem.ts'
 export * from './types/Variant.ts'
 export * from './types/ProjectionOptions.ts'
 export * from './types/InsertOptions.ts'
-export * from './gql/document/GqlDocument.ts'
-export * from './gql/registry/GqlRegistry.ts'
-export * from './gql/operation/GqlOperation.ts'
-export * from './gql/operation/synthesizeArgsObject.ts'
-export * from './gql/argument/GqlArgument.ts'
-export * from './gql/rootType/GqlRootTypes.ts'
 export * from './context/ParseIssue.ts'
-// GraphQL parser entry points are imported directly from their specific
-// files (e.g. `parsers/graphql/toGqlDocument.ts`) rather than through a
-// barrel — the unified `ParseContext` is the primary surface for GQL
-// parsing and lives in `context/ParseContext.ts`, already exported
-// above.
