@@ -45,12 +45,13 @@ const document = toDocument({
 
 /**
  * Runs `document`, and gives the parse context of the run with a weak
- * reference to each pass 1 ref to `Tag`. Each ref the context holds is read
- * after the run, once a garbage collection has run.
+ * reference to each pass 1 ref to `Tag` and to the consumer trail of each.
+ * What the context holds is read after the run, once a garbage collection
+ * has run.
  */
 const runHoldingParseContext = async (onArtifact: RunArgs['onArtifact']) => {
   const registerOasRef = ParseContext.prototype.registerOasRef
-  const tagRefs: WeakRef<object>[] = []
+  const watched: WeakRef<object>[] = []
   const contexts: ParseContext[] = []
 
   // A plain patch, not `stub`: a stub keeps the arguments of each call, so it would hold the refs.
@@ -63,8 +64,9 @@ const runHoldingParseContext = async (onArtifact: RunArgs['onArtifact']) => {
       contexts.push(this)
     }
 
+    // The ref is in `#oasRefs`; its consumer trail is in `#oasRefs` and `#refConsumers`.
     if (ref.$ref === '#/components/schemas/Tag') {
-      tagRefs.push(new WeakRef(ref))
+      watched.push(new WeakRef(ref), new WeakRef(consumer))
     }
 
     return registerOasRef.call<ParseContext, [StackTrail, OasRef<T>], void>(this, consumer, ref)
@@ -79,16 +81,16 @@ const runHoldingParseContext = async (onArtifact: RunArgs['onArtifact']) => {
   await nextJob()
   forceGc()
 
-  return { contexts, heldTagRefs: tagRefs.filter(tagRef => tagRef.deref() !== undefined).length, tagRefs }
+  return { contexts, held: watched.filter(weak => weak.deref() !== undefined).length, watched }
 }
 
-Deno.test('toArtifacts - a run with onArtifact lets go of a pass 1 ref once the reach is built', async () => {
-  const { contexts, heldTagRefs, tagRefs } = await runHoldingParseContext(() => {})
+Deno.test('toArtifacts - a run with onArtifact lets go of a pass 1 ref and its consumer trail once the reach is built', async () => {
+  const { contexts, held, watched } = await runHoldingParseContext(() => {})
 
   // The parse context is held, so only what it let go of is collected.
   assertEquals(contexts.length, 1)
-  assert(tagRefs.length > 0)
-  assertEquals(heldTagRefs, 0)
+  assert(watched.length > 0)
+  assertEquals(held, 0)
 })
 
 Deno.test('toArtifacts - a run without onArtifact reports every issue the ref checks find, as a run with it does', () => {
