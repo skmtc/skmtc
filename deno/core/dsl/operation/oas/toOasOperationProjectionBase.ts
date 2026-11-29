@@ -194,9 +194,8 @@ export const toOasOperationProjectionBase = <
      * check a cache hit without knowing whether it holds a subject's
      * projection or an Index.
      *
-     * A method rather than a field, and reading `id` through `this`: a
-     * subclass overriding the generator id must change the key its values are stored
-     * under, not just what callers are told.
+     * The generator id is the generator's `deno.json` name and is never
+     * overridden: a clone takes a new id by changing that name.
      */
     static toGeneratorKey({
       operation,
