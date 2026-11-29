@@ -90,7 +90,7 @@ change.
 Ask of each field: "Is this a thing in the output?" `summary`,
 `options` and `action` are. `chain`, `parts` and `calls` are not.
 
-## 2. The constructor builds the parts, and `toString()` arranges them
+## 2. The constructor builds the parts, and `toString()` outputs them
 
 **Wrong.** The constructor stores three names. `toString()` then builds
 the parameter list, the URL, three pipeline steps and the response read

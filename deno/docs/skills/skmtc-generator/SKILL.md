@@ -29,7 +29,7 @@ A **producer** is a class with a constructor and a `toString()`.
 - The constructor takes one part of the document and stores what that
   part is made of as fields: other producers, and plain facts such as a
   name, a method or a flag.
-- `toString()` arranges those fields into target code. It reads its own
+- `toString()` outputs those fields as target code. It reads its own
   fields and nothing else.
 
 A **projection** is a producer that owns one named definition in a file.
