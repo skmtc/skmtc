@@ -610,6 +610,9 @@ export class GenerateContext implements GenerateContextType {
       .filter(({ id }) => !skipped.includes(id))
       .flatMap(generator => generator.projections ?? [])
 
+    // The plan keeps `toFilePath`, so it is made where it closes over no subject.
+    const toFilePath = this.#toFilePlanPath()
+
     return this.#enrichmentAudit.withoutRecording(
       () =>
         new FilePlan({
@@ -617,10 +620,14 @@ export class GenerateContext implements GenerateContextType {
           subjects,
           projections: [...new Set(projections)],
           reach,
-          toFilePath: (exportPath, generatorId) =>
-            this.#toContentSettingsExportPath(exportPath, generatorId)
+          toFilePath
         })
     )
+  }
+
+  /** How the file plan finds the path of a definition's file. */
+  #toFilePlanPath(): (exportPath: string, generatorId: string) => WorkspacePath {
+    return (exportPath, generatorId) => this.#toContentSettingsExportPath(exportPath, generatorId)
   }
 
   /**
@@ -681,6 +688,45 @@ export class GenerateContext implements GenerateContextType {
     stackTrail: StackTrail,
     { reach, onFile }: FileRelease
   ): void {
+    const { runs, pending, builtOnRead, plan } = this.#toPlannedSteps(oasDocument, generators, stackTrail, reach)
+
+    // A step leaves `pending` before it runs, so the step and its subject go once it has finished.
+    while (pending.length > 0) {
+      const step = pending.pop()
+
+      if (step === undefined) {
+        break
+      }
+
+      builtOnRead?.start(step.subject)
+      step.run()
+
+      // A run that has failed gives no more files: it will write nothing.
+      const complete = plan.finish(step.subject)
+
+      builtOnRead?.finish(step.subject)
+
+      if (this.#failedItems.length === 0) {
+        complete.forEach(path => this.#release(path, onFile))
+      }
+    }
+
+    ;[...runs.models, ...runs.operations, ...runs.webhooks].forEach(run => {
+      this.#logGeneratorLine(
+        run.trail,
+        `${run.entry.id}: ${run.counts.transformed} of ${toCountPhrase(run.counts.offered, toSubjectNoun(run.entry))}, ` +
+          `${run.counts.failed} failed, ${toCountPhrase(run.files, 'file')}, ${Math.round(run.milliseconds)} ms`
+      )
+    })
+  }
+
+  /**
+   * The generator runs and the steps of {@link #runBySubject}, last step
+   * first, with the file plan and the schemas built on read. Nothing else
+   * holds the steps or their subjects: the lists they are ordered and
+   * planned with end here.
+   */
+  #toPlannedSteps(oasDocument: OasDocument, generators: GeneratorConfig[], stackTrail: StackTrail, reach: Reach) {
     const runs = this.#toGeneratorRuns(generators, stackTrail)
     const models = this.#schemaRefNames().map(refName => new ModelSubject(toSchemaComponentRef(refName)))
     const modelSteps = this.#toSteps(models, runs.models)
@@ -722,29 +768,9 @@ export class GenerateContext implements GenerateContextType {
     const plan = this.toFilePlan({ subjects, reach })
 
     // The plan asked the pass 1 operations. From here each step builds its operation again.
-    builtOnRead?.letOperationsGo()
+    builtOnRead?.letOperationsGo(subjects)
 
-    steps.forEach(step => {
-      builtOnRead?.start(step.subject)
-      step.run()
-
-      // A run that has failed gives no more files: it will write nothing.
-      const complete = plan.finish(step.subject)
-
-      builtOnRead?.finish(step.subject)
-
-      if (this.#failedItems.length === 0) {
-        complete.forEach(path => this.#release(path, onFile))
-      }
-    })
-
-    ;[...runs.models, ...runs.operations, ...runs.webhooks].forEach(run => {
-      this.#logGeneratorLine(
-        run.trail,
-        `${run.entry.id}: ${run.counts.transformed} of ${toCountPhrase(run.counts.offered, toSubjectNoun(run.entry))}, ` +
-          `${run.counts.failed} failed, ${toCountPhrase(run.files, 'file')}, ${Math.round(run.milliseconds)} ms`
-      )
-    })
+    return { runs, pending: steps.reverse(), builtOnRead, plan }
   }
 
   /**

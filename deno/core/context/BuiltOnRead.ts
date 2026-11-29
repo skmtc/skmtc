@@ -35,13 +35,11 @@ type BuiltOnReadArgs = {
 export class BuiltOnRead {
   #document: OasDocument
   #source: DocumentSource
-  #subjects: PlannedSubject[]
   #schemas: SchemasOnRead
 
   private constructor({ document, source, subjects, reach }: BuiltOnReadArgs & { source: DocumentSource }) {
     this.#document = document
     this.#source = source
-    this.#subjects = subjects
     this.#schemas = new SchemasOnRead({ document, source, subjects, reach })
   }
 
@@ -59,11 +57,15 @@ export class BuiltOnRead {
     return source === undefined ? undefined : new BuiltOnRead({ document, source, subjects, reach })
   }
 
-  /** Lets the parsed operations go. Call it once the file plan is built: the plan asks the pass 1 operations. */
-  letOperationsGo(): void {
+  /**
+   * Lets the parsed operations go, and has each operation subject of
+   * `subjects` build its operation on read. Call it once the file plan is
+   * built: the plan asks the pass 1 operations.
+   */
+  letOperationsGo(subjects: PlannedSubject[]): void {
     const operations = new OperationsOnRead({ document: this.#document, source: this.#source })
 
-    this.#subjects.forEach(subject => {
+    subjects.forEach(subject => {
       if (subject instanceof OasOperationSubject) {
         subject.buildOnRead(operations)
       }
