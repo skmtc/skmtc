@@ -302,8 +302,9 @@ export class ParseContext {
     const oasState = this.protocol
     const documentObject: unknown = oasState.documentObject
 
-    // A caller without types can pass a string or another value.
-    if (!isPlainObject(documentObject) || typeof documentObject.openapi !== 'string') {
+    // A caller without types can pass a string or another value. An object
+    // with no `openapi` version is left to `toOasDialect`, which names it.
+    if (!isPlainObject(documentObject)) {
       throw new Error('The document is not an OpenAPI document: Skmtc reads only OpenAPI 3.0, 3.1 and 3.2')
     }
 

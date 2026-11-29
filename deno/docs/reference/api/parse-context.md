@@ -1,7 +1,7 @@
 # ParseContext
 
-> The Parse-phase context. Owns the in-progress parsed document
-> (discriminated by protocol), accumulates parse issues, tracks
+> The Parse-phase context. Owns the in-progress parsed document,
+> accumulates parse issues, tracks
 > `$ref` consumers for cascade pruning, and exposes the issue-logging
 > surface that parser code uses.
 
@@ -16,7 +16,7 @@ class ParseContext {
   issues: ParseIssue[]
   logger: Logger
   silent: boolean
-  protocol: ProtocolState                    // discriminated union
+  protocol: ProtocolState                    // { type: 'oas', … }
 
   #refConsumers: Map<string, StackTrail[]>   // private
   #refErrors: Map<string, { error: unknown; location: string | undefined }[]> // private
@@ -53,14 +53,14 @@ class ParseContext {
 
 ```ts
 new ParseContext({
-  input: SkmtcDocumentInput,   // the discriminated document input
+  input: SkmtcDocumentInput,   // { type: 'oas', value: OpenAPIV3.Document }
   logger: Logger,
   silent?: boolean,            // suppress logger output; default true
 })
 ```
 
 For `{ type: 'oas', value: OpenAPIV3.Document }`, the constructor
-initializes `protocol` as `OasProtocolState` with an empty
+initializes `protocol` as `ProtocolState` with an empty
 `OasDocument` ready to be populated.
 
 Generators don't instantiate `ParseContext` — it's created
@@ -108,7 +108,7 @@ record).
 The OpenAPI protocol state:
 
 ```ts
-type OasProtocolState = {
+type ProtocolState = {
   type: 'oas'
   documentObject: OpenAPIV3.Document
   oasDocument: OasDocument
@@ -135,15 +135,17 @@ with `#refConsumers` during cascade pruning.
 ### `parse(stackTrail: StackTrail): SkmtcParsedDocument`
 
 The Parse-phase entry point. Walks the input document, builds the
-parsed model, runs cascade pruning. Returns the discriminated
+parsed model, runs cascade pruning. Returns the
 `SkmtcParsedDocument`.
 
 It calls `toDocumentFieldsV3` to populate
 `oasState.oasDocument.fields`, then `removeErroredItems`.
 
-**Does not throw.** All parse-time failures become issues in the
-`issues` array. Worst case: the returned document has fewer items
-than the input.
+**Throws only when the input is not an OpenAPI 3.0, 3.1 or 3.2
+document** (a string, `null`, or an object with no supported `openapi`
+version). `toArtifacts` turns that throw into a `RUN_FAILED` issue.
+Every other parse-time failure becomes an issue in the `issues` array.
+Worst case: the returned document has fewer items than the input.
 
 ### `removeErroredItems(): void`
 
@@ -292,7 +294,7 @@ get documentObject(): OpenAPIV3.Document
 get parsedDocument(): SkmtcParsedDocument
 ```
 
-Discriminated wrapper for the parsed document.
+The `{ type: 'oas', value }` wrapper for the parsed document.
 Used when constructing `OasRef`s (which need a document reference
 for resolution).
 

@@ -398,4 +398,4 @@ work; the engine accepts the resolved form.
 - [The three phases concept](../../concepts/the-three-phases.md) — where source resolution sits in the lifecycle (it's the step *before* Parse)
 - [Refs and resolution concept](../../concepts/refs-and-resolution.md) — internal `$ref` handling (distinct from external $ref bundling discussed here)
 - [How to debug a failing generation](../../using/how-to/debug-failing-generation.md) — diagnosing source failures
-- [Glossary: schema, OAS, SDL, structuredClone](../glossary.md)
+- [Glossary: schema, OAS, structuredClone](../glossary.md)

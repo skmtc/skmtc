@@ -373,9 +373,8 @@ export class GenerateContext implements GenerateContextType {
   #released = new Set<string>()
   #previews: Record<string, Preview>
   /**
-   * Parsed source document, wrapped in the {@link SkmtcParsedDocument}
-   * discriminated union. Canonical representation; both protocol-neutral
-   * (model) and protocol-specific (operation) dispatch reads through this.
+   * Parsed source document, wrapped in {@link SkmtcParsedDocument}.
+   * Canonical representation; model and operation dispatch read through this.
    */
   document: SkmtcParsedDocument
   /** Client settings for customization (optional) */
@@ -1148,7 +1147,7 @@ export class GenerateContext implements GenerateContextType {
   /**
    * Runs one generator over subjects of its kind. A subject has one result
    * for each of its variants: `notSupported`, `skipped`, `success` or
-   * `error`. The four kinds differ only in what a {@link Subject} answers.
+   * `error`. The three kinds differ only in what a {@link Subject} answers.
    */
   #runSubjects<Entry extends GeneratorConfig, Filter>(
     entry: Entry,

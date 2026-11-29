@@ -166,7 +166,7 @@ const parseScope = (
  * schema (`toEnrichmentSchema`) — composed across the supplied generator
  * `sources` — and returns the flat list of value errors. This is the same
  * Valibot that the engine parses at generate time; `validateConfig` exposes
- * it as a standalone, **documentless** check (no OpenAPI/SDL needed — only
+ * it as a standalone, **documentless** check (no OpenAPI document needed — only
  * the values and the schemas), usable wherever a verdict is needed:
  * pre-persist, CLI push, schema-drift migration, and the Publish gate.
  *

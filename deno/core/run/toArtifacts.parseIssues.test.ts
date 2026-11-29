@@ -43,9 +43,14 @@ Deno.test('toArtifacts (oas) - returns parseIssues inside the manifest, empty fo
   assertEquals(result.manifest.parseIssues.length, 0)
 })
 
-for (const [name, value] of [
-  ['SDL text', 'type User { id: String } type Query { getUser: User }'],
-  ['an object with no openapi field', { swagger: '2.0' }]
+const notOpenApi =
+  'The document is not an OpenAPI document: Skmtc reads only OpenAPI 3.0, 3.1 and 3.2'
+const missingVersion = 'Unsupported OpenAPI version: (missing) — expected 3.0.x, 3.1.x or 3.2.x'
+
+for (const [name, value, reason] of [
+  ['SDL text', 'type User { id: String } type Query { getUser: User }', notOpenApi],
+  ['null', null, notOpenApi],
+  ['an object with no openapi field', { swagger: '2.0' }, missingVersion]
 ]) {
   Deno.test(`toArtifacts - ${name} gives a RUN_FAILED issue that names OpenAPI`, () => {
     // A caller without types (the worker, a JSON body) can pass any value.
@@ -72,8 +77,7 @@ for (const [name, value] of [
         {
           type: 'RUN_FAILED',
           location: 'toArtifacts:parse',
-          message:
-            'parse phase failed: The document is not an OpenAPI document: Skmtc reads only OpenAPI 3.0, 3.1 and 3.2'
+          message: `parse phase failed: ${reason}`
         }
       ]
     )
