@@ -110,7 +110,7 @@ Deno.test('generateWithServer keeps a line whose issue type this core does not k
   }
 })
 
-Deno.test('generateWithServer maps graphql fileType to the gql protocol', async () => {
+Deno.test('generateWithServer maps yaml fileType to the oas protocol', async () => {
   let protocol = ''
   globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     protocol = JSON.parse(String(init?.body)).protocol
@@ -119,11 +119,11 @@ Deno.test('generateWithServer maps graphql fileType to the gql protocol', async 
   try {
     await generateWithServer({
       stackUrl: 'https://api.test/s',
-      schemaContents: 'type Query { a: Int }',
-      fileType: 'graphql',
+      schemaContents: 'openapi: 3.0.0',
+      fileType: 'yaml',
       clientSettings: undefined
     })
-    assertEquals(protocol, 'gql')
+    assertEquals(protocol, 'oas')
   } finally {
     globalThis.fetch = originalFetch
   }

@@ -36,7 +36,7 @@ export type ResolvedSource = {
 };
 
 export type ResolvedSchemaInput = {
-  protocol: "oas" | "gql";
+  protocol: "oas";
   /** The schema document text, inline from the request or fetched. */
   schema: string;
   /** Present when the input came from a `source` URL. */
@@ -46,50 +46,6 @@ export type ResolvedSchemaInput = {
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
-
-/** A GraphQL Name, as the spec defines it. */
-const NAME = "[_A-Za-z][_0-9A-Za-z]*";
-
-/**
- * Does this text carry a GraphQL SDL definition? Each alternative is a
- * definition keyword, its name, and the token that must follow — `{`, `@`,
- * `implements`, `=`. Keyword-plus-whitespace alone is not enough: YAML block
- * scalars carry ordinary prose, and a wrapped line reading `type of widget
- * is ...` or `schema defined in components.` opens with exactly that shape.
- *
- * This is a POSITIVE test, deliberately: gql is not the fallthrough for
- * "everything that isn't OpenAPI". An HTML error page and a JSON document
- * with no `openapi` key are neither protocol, and saying so beats handing
- * them to the GraphQL parser and reporting its syntax error.
- */
-const SDL_DEFINITION = new RegExp(
-  [
-    // `type Foo {`, `type Foo implements Bar`, `type Foo @dir`
-    `(?:type|interface|input)[ \\t]+${NAME}[ \\t]*(?:\\{|@|implements[ \\t])`,
-    // `enum Foo {`, `enum Foo @dir`
-    `enum[ \\t]+${NAME}[ \\t]*(?:\\{|@)`,
-    // `union Foo = A | B`
-    `union[ \\t]+${NAME}[ \\t]*(?:=|@)`,
-    // `scalar Foo` — nothing but a directive may follow on the line
-    `scalar[ \\t]+${NAME}[ \\t]*(?:@|$)`,
-    // `schema {`, `schema @dir {`
-    `schema[ \\t]*(?:\\{|@)`,
-    // `directive @foo on FIELD_DEFINITION`
-    `directive[ \\t]*@`,
-  ].map((definition) => `^[ \\t]*(?:extend[ \\t]+)?(?:${definition})`).join("|"),
-  "m",
-);
-
-const looksLikeSdl = (schema: string): boolean => SDL_DEFINITION.test(schema);
-
-/**
- * Does this text announce itself as an OpenAPI document? Anchored at column
- * 0, where an OAS document carries its version key. Indented, the same text
- * is a nested mapping key or an SDL field named `openapi` — neither of which
- * is the header.
- */
-const announcesOas = (schema: string): boolean =>
-  /^(?:openapi|swagger)[ \t]*:/m.test(schema);
 
 type ParseOutcome =
   /** Read as a JSON/YAML mapping — the shape an OAS document has. */
@@ -114,17 +70,11 @@ const toParseOutcome = (schema: string): ParseOutcome => {
 
 /**
  * Infer the protocol from document content: a JSON/YAML mapping carrying an
- * `openapi` or `swagger` key is OAS; a document carrying an SDL definition is
- * GraphQL. Anything else raises `SchemaReadError` (→ 422) rather than being
- * routed to a parser that will only be able to say the text is not its
- * language — an HTML error page from a `source` behind an SSO wall, a JSON
+ * `openapi` or `swagger` key is OAS. Anything else raises `SchemaReadError`
+ * (→ 422) — an HTML error page from a `source` behind an SSO wall, a JSON
  * document with no `openapi` key, a truncated document, an empty response.
- *
- * The two tests are independent, so neither ordering nor the parse succeeding
- * decides the answer alone: single-line SDL (`type Query { a: Int }`) reads as
- * a YAML mapping, and SDL with a field named `openapi` fails the YAML parse.
  */
-export const inferProtocol = (schema: string): "oas" | "gql" => {
+export const inferProtocol = (schema: string): "oas" => {
   if (schema.trim() === "") {
     throw new SchemaReadError("The schema document is empty.");
   }
@@ -135,42 +85,13 @@ export const inferProtocol = (schema: string): "oas" | "gql" => {
   ) {
     return "oas";
   }
-  // A document that announces itself as OAS on line 1 and then fails to parse
-  // is a broken OAS document, not SDL. Reporting the YAML failure names the
-  // problem; running it through the GraphQL parser reports the wrong language.
-  const brokenOas = outcome.kind === "unreadable" && announcesOas(schema);
-  if (!brokenOas && looksLikeSdl(schema)) return "gql";
   throw new SchemaReadError(
     outcome.kind === "unreadable"
       ? `Could not read the document as JSON or YAML: ${outcome.reason}. ` +
-        "Pass an OpenAPI document or GraphQL SDL."
-      : "The document is neither an OpenAPI document (no `openapi` or " +
-        "`swagger` key) nor GraphQL SDL.",
+        "Only OpenAPI is supported."
+      : "The document is not an OpenAPI document (no `openapi` or " +
+        "`swagger` key). Only OpenAPI is supported.",
   );
-};
-
-/**
- * Reject a document routed to the GraphQL parser that carries no SDL
- * definition at all — so an explicit `protocol: "gql"` gets the same 422 that
- * inferring the protocol would give. Without this, passing `protocol` is a
- * way around the readability contract: an HTML sign-in page comes back 200
- * with a GraphQL syntax error about `<`.
- *
- * A document that IS SDL but has syntax errors stays a 200 with
- * `manifest.parseIssues`. Unreadable and "readable but wrong" are different
- * answers, and only the first is a 422.
- */
-export const assertSdlReadable = (schema: string): void => {
-  if (schema.trim() === "") {
-    throw new SchemaReadError("The schema document is empty.");
-  }
-  if (!looksLikeSdl(schema)) {
-    throw new SchemaReadError(
-      "The document contains no GraphQL SDL definition (`type`, " +
-        "`interface`, `enum`, `union`, `input`, `scalar`, `schema` or " +
-        "`directive`).",
-    );
-  }
 };
 
 const toDigest = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> => {

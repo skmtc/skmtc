@@ -7,8 +7,7 @@
  * Two transforms applied in sequence:
  *
  *   1. **Enrichment wrap** — every operation-level enrichment block
- *      (under `settings.enrichments[generatorId][path][method]` for
- *      OAS or `[rootKind][fieldName]` for GraphQL) gets wrapped in
+ *      (under `settings.enrichments[generatorId][path][method]`) gets wrapped in
  *      `{ "main": <existing block> }` if not already shaped that way.
  *
  *   2. **Skip/include reshape** — every operation-shaped entry in
@@ -37,8 +36,6 @@ const HTTP_METHODS: ReadonlySet<string> = new Set([
   'trace'
 ])
 
-const GQL_ROOT_KINDS: ReadonlySet<string> = new Set(['query', 'mutation', 'subscription'])
-
 export type MigrateVariantsResult = {
   projectPath: string
   clientJsonPath: string
@@ -60,20 +57,13 @@ const wrapOperationEnrichments = (
     if (byPath === null || typeof byPath !== 'object' || Array.isArray(byPath)) continue
 
     for (const [routingKey, byInner] of Object.entries(byPath as Record<string, unknown>)) {
-      // Routing key shape decides whether this is an operation-keyed
-      // entry. OAS uses a path starting with `/`; GraphQL uses a
-      // root-type name (`query` / `mutation` / `subscription`).
-      const isOasPath = routingKey.startsWith('/')
-      const isGqlRoot = GQL_ROOT_KINDS.has(routingKey)
-      if (!isOasPath && !isGqlRoot) continue
+      // Only operation-keyed entries: an OpenAPI path starts with `/`.
+      if (!routingKey.startsWith('/')) continue
 
       if (byInner === null || typeof byInner !== 'object' || Array.isArray(byInner)) continue
 
-      const innerKey = isOasPath ? 'method' : 'fieldName'
-      const innerSet = isOasPath ? HTTP_METHODS : null
-
       for (const [innerName, leaf] of Object.entries(byInner as Record<string, unknown>)) {
-        if (innerSet && !innerSet.has(innerName.toLowerCase())) continue
+        if (!HTTP_METHODS.has(innerName.toLowerCase())) continue
         if (leaf === null || typeof leaf !== 'object' || Array.isArray(leaf)) continue
 
         const leafKeys = Object.keys(leaf as Record<string, unknown>)
@@ -84,7 +74,7 @@ const wrapOperationEnrichments = (
         ;(byInner as Record<string, unknown>)[innerName] = { main: leaf }
         wrapped.push({
           generatorId,
-          routingKey: `${routingKey} ${innerKey}=${innerName}`
+          routingKey: `${routingKey} method=${innerName}`
         })
       }
     }

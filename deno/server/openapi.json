@@ -3,7 +3,7 @@
   "info": {
     "title": "skmtc stack server",
     "version": "1.1.0",
-    "description": "The public API of a deployed @skmtc/server bundle: generate code from an OpenAPI/GraphQL schema against the bundled generator stack, plus schema, capability and enrichment introspection. Codegen is a pure function of (bundle, schema, client settings)."
+    "description": "The public API of a deployed @skmtc/server bundle: generate code from an OpenAPI schema against the bundled generator stack, plus schema, capability and enrichment introspection. Codegen is a pure function of (bundle, schema, client settings)."
   },
   "paths": {
     "/": {
@@ -520,11 +520,10 @@
         "properties": {
           "protocol": {
             "enum": [
-              "oas",
-              "gql"
+              "oas"
             ],
             "type": "string",
-            "description": "Schema protocol. Optional — inferred from the document content when omitted (a JSON/YAML document with an `openapi` or `swagger` key is `oas`; anything else is treated as GraphQL SDL)."
+            "description": "Schema protocol. Optional — `oas` is the only protocol. When omitted, the document must be JSON/YAML with an `openapi` or `swagger` key; anything else is refused with a 422."
           },
           "schema": {
             "type": "string",
@@ -574,19 +573,6 @@
                         "type": "string"
                       },
                       "additionalProperties": {}
-                    },
-                    {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      }
                     },
                     {
                       "type": "object",
@@ -977,19 +963,6 @@
                         "type": "string"
                       },
                       "additionalProperties": {}
-                    },
-                    {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string"
-                      },
-                      "additionalProperties": {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      }
                     },
                     {
                       "type": "object",
@@ -1469,38 +1442,6 @@
                         "generatorId",
                         "operationPath",
                         "operationMethod",
-                        "variant"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "const": "gqlOperation"
-                        },
-                        "generatorId": {
-                          "type": "string"
-                        },
-                        "rootKind": {
-                          "enum": [
-                            "query",
-                            "mutation",
-                            "subscription"
-                          ],
-                          "type": "string"
-                        },
-                        "fieldName": {
-                          "type": "string"
-                        },
-                        "variant": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "generatorId",
-                        "rootKind",
-                        "fieldName",
                         "variant"
                       ]
                     },
@@ -2029,185 +1970,6 @@
                       ]
                     }
                   ]
-                },
-                {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "protocol": {
-                          "const": "gql"
-                        },
-                        "level": {
-                          "const": "error"
-                        },
-                        "type": {
-                          "anyOf": [
-                            {
-                              "const": "NESTED_LIST_LOSSY"
-                            },
-                            {
-                              "const": "UNKNOWN_TYPE_KIND"
-                            },
-                            {
-                              "const": "DROPPED_DIRECTIVE"
-                            },
-                            {
-                              "const": "SKIPPED_FIELD_ARGUMENTS"
-                            },
-                            {
-                              "const": "SKIPPED_FEATURE"
-                            },
-                            {
-                              "const": "INVALID_TYPE_DEFINITION"
-                            },
-                            {
-                              "const": "INVALID_DEPENDENCY_REF"
-                            },
-                            {
-                              "const": "RUN_FAILED"
-                            }
-                          ]
-                        },
-                        "location": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "cause": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/components/schemas/ManifestDef1"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {},
-                                  "required": []
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "protocol",
-                        "level",
-                        "type",
-                        "location",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "protocol": {
-                          "const": "gql"
-                        },
-                        "level": {
-                          "const": "warning"
-                        },
-                        "type": {
-                          "anyOf": [
-                            {
-                              "const": "NESTED_LIST_LOSSY"
-                            },
-                            {
-                              "const": "UNKNOWN_TYPE_KIND"
-                            },
-                            {
-                              "const": "DROPPED_DIRECTIVE"
-                            },
-                            {
-                              "const": "SKIPPED_FIELD_ARGUMENTS"
-                            },
-                            {
-                              "const": "SKIPPED_FEATURE"
-                            },
-                            {
-                              "const": "INVALID_TYPE_DEFINITION"
-                            },
-                            {
-                              "const": "INVALID_DEPENDENCY_REF"
-                            },
-                            {
-                              "const": "RUN_FAILED"
-                            }
-                          ]
-                        },
-                        "location": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "protocol",
-                        "level",
-                        "type",
-                        "location",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "protocol": {
-                          "const": "gql"
-                        },
-                        "level": {
-                          "const": "debug"
-                        },
-                        "type": {
-                          "anyOf": [
-                            {
-                              "const": "NESTED_LIST_LOSSY"
-                            },
-                            {
-                              "const": "UNKNOWN_TYPE_KIND"
-                            },
-                            {
-                              "const": "DROPPED_DIRECTIVE"
-                            },
-                            {
-                              "const": "SKIPPED_FIELD_ARGUMENTS"
-                            },
-                            {
-                              "const": "SKIPPED_FEATURE"
-                            },
-                            {
-                              "const": "INVALID_TYPE_DEFINITION"
-                            },
-                            {
-                              "const": "INVALID_DEPENDENCY_REF"
-                            },
-                            {
-                              "const": "RUN_FAILED"
-                            }
-                          ]
-                        },
-                        "location": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "protocol",
-                        "level",
-                        "type",
-                        "location",
-                        "message"
-                      ]
-                    }
-                  ]
                 }
               ]
             }
@@ -2662,8 +2424,7 @@
           "protocol": {
             "type": "string",
             "enum": [
-              "oas",
-              "gql"
+              "oas"
             ]
           },
           "level": {
@@ -2752,39 +2513,6 @@
                       "type": "string"
                     },
                     "method": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "operations"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "gqlOperation"
-                ]
-              },
-              "operations": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "rootKind",
-                    "fieldName"
-                  ],
-                  "properties": {
-                    "rootKind": {
-                      "type": "string"
-                    },
-                    "fieldName": {
                       "type": "string"
                     }
                   }

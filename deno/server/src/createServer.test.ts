@@ -14,9 +14,8 @@ import { createServer } from "./createServer.ts";
  * Integration tests for `createServer`.
  *
  * Uses an empty generator map — the goal is to verify the request
- * routing and `protocol` dispatch, not the generator output. Both the
- * `'oas'` and `'gql'` branches should accept their respective input
- * shapes and return a 200 with `artifacts` + `manifest` in the body.
+ * routing and `protocol` handling, not the generator output. An OpenAPI
+ * input returns a 200 with `artifacts` + `manifest` in the body.
  */
 
 const minimalOas = {
@@ -25,7 +24,8 @@ const minimalOas = {
   paths: {},
 };
 
-const minimalSdl = /* GraphQL */ `
+/** Schema definition language text: not OpenAPI, so it is refused. */
+const minimalSdl = `
   type Query {
     ping: Boolean
   }
@@ -52,7 +52,8 @@ Deno.test("POST /artifacts - infers protocol=oas from an OpenAPI document", asyn
   assertExists(body.manifest);
 });
 
-Deno.test("POST /artifacts - infers protocol=gql from SDL", async () => {
+// GraphQL input was removed: SDL text is a 422 whose message names OpenAPI only.
+Deno.test("POST /artifacts - SDL text with no protocol is a 422 that names OpenAPI only", async () => {
   const app = mkApp();
   const res = await app.request("/artifacts", {
     method: "POST",
@@ -60,10 +61,12 @@ Deno.test("POST /artifacts - infers protocol=gql from SDL", async () => {
     body: JSON.stringify({ schema: minimalSdl }),
   });
 
-  assertEquals(res.status, 200);
+  assertEquals(res.status, 422);
   const body = await res.json();
-  assertExists(body.artifacts);
-  assertExists(body.manifest);
+  assertEquals(body.error, "invalid_schema");
+  // The YAML parser's reason, then the one protocol the server reads.
+  assertStringIncludes(body.message, "Could not read the document as JSON or YAML: ");
+  assertEquals(body.message.endsWith(". Only OpenAPI is supported."), true, body.message);
 });
 
 Deno.test("POST /artifacts - rejects body with neither schema nor source", async () => {
@@ -135,15 +138,13 @@ Deno.test("POST /artifacts - unreadable OAS document returns a structured 422", 
   assertExists(body.message);
 });
 
-Deno.test("POST /artifacts - a truncated OpenAPI document is a 422, not SDL", async () => {
+Deno.test("POST /artifacts - a truncated OpenAPI document is a 422", async () => {
   const app = mkApp();
   const res = await app.request("/artifacts", {
     method: "POST",
     headers: { "content-type": "application/json" },
     // No `protocol` — the home page and the agent prompt both tell callers
-    // to omit it. A document that announces itself as OAS and then fails to
-    // parse must not be reclassified as GraphQL SDL, which would return 200
-    // with a GraphQL syntax error naming the wrong problem.
+    // to omit it.
     body: JSON.stringify({ schema: '{"openapi": "3.0.0", "info": {' }),
   });
 
@@ -199,7 +200,8 @@ Deno.test("POST /artifacts - accepts protocol=oas with OpenAPI body", async () =
   assertExists(body.sidecars);
 });
 
-Deno.test("POST /artifacts - accepts protocol=gql with GraphQL SDL", async () => {
+// GraphQL input was removed: its protocol value is not a valid request.
+Deno.test("POST /artifacts - rejects protocol=gql in request validation", async () => {
   const app = mkApp();
   const res = await app.request("/artifacts", {
     method: "POST",
@@ -210,10 +212,9 @@ Deno.test("POST /artifacts - accepts protocol=gql with GraphQL SDL", async () =>
     }),
   });
 
-  assertEquals(res.status, 200);
+  assertEquals(res.status, 400);
   const body = await res.json();
-  assertExists(body.artifacts);
-  assertExists(body.manifest);
+  assertEquals(body.error, "invalid_request");
 });
 
 Deno.test("POST /artifacts - rejects body with invalid protocol", async () => {
@@ -654,15 +655,14 @@ Deno.test("POST /artifacts - an HTML page from a source is a 422", async () => {
       });
 
       // A source behind an SSO/CDN wall answers 200 text/html. YAML reads
-      // that as a plain scalar, so nothing throws — it must still be a 422
-      // rather than a GraphQL syntax error at 200.
+      // that as a plain scalar, so nothing throws — it must still be a 422.
       assertEquals(res.status, 422);
       assertEquals((await res.json()).error, "invalid_schema");
     },
   );
 });
 
-Deno.test("POST /artifacts - an HTML page with explicit protocol=gql is a 422", async () => {
+Deno.test("POST /artifacts - an HTML page with explicit protocol=oas is a 422", async () => {
   await withStubbedFetch(
     () =>
       new Response("<!doctype html><html><body>Sign in</body></html>", {
@@ -675,31 +675,17 @@ Deno.test("POST /artifacts - an HTML page with explicit protocol=gql is a 422", 
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          source: "https://example.com/schema.graphql",
-          protocol: "gql",
+          source: "https://example.com/openapi.json",
+          protocol: "oas",
         }),
       });
 
-      // The same page is a 422 with `protocol` omitted. Passing `protocol`
-      // used to skip the readability gate entirely and return 200 with a
-      // GraphQL syntax error about `<` — the home page invites callers to
-      // pass `protocol`, so that path has to hold the same contract.
+      // The same page is a 422 with `protocol` omitted; passing `protocol`
+      // holds the same contract.
       assertEquals(res.status, 422);
       assertEquals((await res.json()).error, "invalid_schema");
     },
   );
-});
-
-Deno.test("POST /artifacts - an inline non-SDL document with protocol=gql is a 422", async () => {
-  const app = mkApp();
-  const res = await app.request("/artifacts", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ schema: JSON.stringify(minimalOas), protocol: "gql" }),
-  });
-
-  assertEquals(res.status, 422);
-  assertEquals((await res.json()).error, "invalid_schema");
 });
 
 Deno.test("POST /artifacts - a whole-body validation issue omits `path`", async () => {

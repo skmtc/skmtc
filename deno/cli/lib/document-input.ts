@@ -11,9 +11,6 @@ import { fileTypeToProtocol, type FileType } from '@/lib/types.ts'
  *   unchanged). The resulting
  *   `OpenAPIV3.Document` is JSON-clone-safe so it crosses the worker
  *   boundary without surprises.
- * - For GraphQL we post the raw SDL string. A pre-parsed `GqlDocument`
- *   would carry class instances and `OasRef` back-refs that don't
- *   survive structured clone, so SDL parsing happens inside the worker.
  *
  * Switch is exhaustive over `Protocol`; adding a new protocol forces a
  * compile error here.
@@ -24,9 +21,6 @@ export const toDocumentInput = async (
 ): Promise<SkmtcDocumentInput> => {
   const protocol = fileTypeToProtocol(fileType)
   switch (protocol) {
-    case 'gql': {
-      return { type: 'gql', value: schemaContents }
-    }
     case 'oas': {
       const documentObject = await toV3Document(stringToSchema(schemaContents))
       return { type: 'oas', value: documentObject }

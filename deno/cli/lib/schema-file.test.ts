@@ -1,6 +1,8 @@
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { SchemaFile, toSchemaSource } from '@/lib/schema-file.ts'
 import { join } from '@std/path/join'
+import { ensureDir } from '@std/fs/ensure-dir'
+import { homedir } from 'node:os'
 
 Deno.test('toSchemaSource - identifies HTTP URLs as remote', () => {
   const source = toSchemaSource('http://example.com/schema.json')
@@ -267,14 +269,12 @@ Deno.test('SchemaFile.getFromSource - a remote 200 whose object has no openapi o
 Deno.test('SchemaFile.getFromSource - a remote 200 schema is read as before', async () => {
   const json = JSON.stringify({ openapi: '3.0.0', info: { title: 'A', version: '1' }, paths: {} })
   const yaml = 'swagger: "2.0"\ninfo:\n  title: A\n  version: "1"\npaths: {}\n'
-  const sdl = 'type Query { me: String }'
 
   await withSchemaServer(
     request => {
       const { pathname } = new URL(request.url)
       if (pathname === '/openapi.json') return new Response(json)
-      if (pathname === '/swagger.yaml') return new Response(yaml)
-      return new Response(sdl)
+      return new Response(yaml)
     },
     async origin => {
       const jsonResult = await SchemaFile.getFromSource({
@@ -290,14 +290,70 @@ Deno.test('SchemaFile.getFromSource - a remote 200 schema is read as before', as
       })
       assertEquals(yamlResult.contents, yaml)
       assertEquals(yamlResult.fileType, 'yaml')
-
-      // GraphQL SDL is not an OpenAPI document and is read unchecked.
-      const sdlResult = await SchemaFile.getFromSource({
-        type: 'remote',
-        url: `${origin}/schema.graphql`
-      })
-      assertEquals(sdlResult.contents, sdl)
-      assertEquals(sdlResult.fileType, 'graphql')
     }
   )
+})
+
+// GraphQL input was removed: its SDL files and media type are unsupported sources.
+Deno.test('SchemaFile.getFromSource - a local GraphQL SDL file fails: only OpenAPI is supported', async () => {
+  const tempDir = await Deno.makeTempDir()
+
+  try {
+    for (const name of ['schema.graphql', 'schema.gql', 'schema.graphqls']) {
+      const path = join(tempDir, name)
+      await Deno.writeTextFile(path, 'type Query { me: String }')
+
+      await assertRejects(
+        () => SchemaFile.getFromSource({ type: 'local', path }),
+        Error,
+        `Schema file extension not recognized (only OpenAPI is supported: expected .json, .yaml, or .yml): ${path}`
+      )
+    }
+  } finally {
+    await Deno.remove(tempDir, { recursive: true })
+  }
+})
+
+// GraphQL input was removed: an application/graphql answer is not read.
+Deno.test('SchemaFile.getFromSource - an application/graphql answer fails: only OpenAPI is supported', async () => {
+  await withSchemaServer(
+    () =>
+      new Response('type Query { me: String }', {
+        headers: { 'content-type': 'application/graphql' }
+      }),
+    async origin => {
+      const url = `${origin}/schema`
+
+      const error = await assertRejects(
+        () => SchemaFile.getFromSource({ type: 'remote', url }),
+        Error,
+        `for remote source ${url}:`
+      )
+      assertStringIncludes(error.message, 'Only OpenAPI is supported.')
+    }
+  )
+})
+
+// GraphQL input was removed: schema.graphql is no longer a default schema location.
+Deno.test('SchemaFile.openFromProject - a project whose only default schema file is schema.graphql has no schema file', async () => {
+  const tempRoot = await Deno.makeTempDir({ dir: homedir(), prefix: 'schema-file-' })
+  const previousCwd = Deno.cwd()
+
+  try {
+    await ensureDir(join(tempRoot, '.skmtc', 'my-api'))
+    await Deno.writeTextFile(
+      join(tempRoot, '.skmtc', 'my-api', 'schema.graphql'),
+      'type Query { me: String }'
+    )
+    Deno.chdir(tempRoot)
+
+    const schemaFile = await SchemaFile.openFromProject('my-api', undefined)
+
+    assertEquals(schemaFile.contents, null)
+    assertEquals(schemaFile.schemaSource, null)
+    assertEquals(schemaFile.fileType, null)
+  } finally {
+    Deno.chdir(previousCwd)
+    await Deno.remove(tempRoot, { recursive: true })
+  }
 })

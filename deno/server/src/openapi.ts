@@ -153,7 +153,7 @@ const parseIssue: Schema = {
   type: "object",
   required: ["protocol", "level", "type", "location", "message"],
   properties: {
-    protocol: { type: "string", enum: ["oas", "gql"] },
+    protocol: { type: "string", enum: ["oas"] },
     level: { type: "string", enum: ["error", "warning", "debug"] },
     type: { type: "string", description: "Protocol-specific issue category." },
     location: {
@@ -205,24 +205,6 @@ const generatorSupport: Schema = {
             properties: {
               name: { type: "string" },
               method: { type: "string" },
-            },
-          },
-        },
-      },
-    },
-    {
-      type: "object",
-      required: ["type", "operations"],
-      properties: {
-        type: { type: "string", enum: ["gqlOperation"] },
-        operations: {
-          type: "array",
-          items: {
-            type: "object",
-            required: ["rootKind", "fieldName"],
-            properties: {
-              rootKind: { type: "string" },
-              fieldName: { type: "string" },
             },
           },
         },
@@ -510,7 +492,7 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
     version: SERVER_API_VERSION,
     description:
       "The public API of a deployed @skmtc/server bundle: generate code from an " +
-      "OpenAPI/GraphQL schema against the bundled generator stack, plus schema, " +
+      "OpenAPI schema against the bundled generator stack, plus schema, " +
       "capability and enrichment introspection. Codegen is a pure function of " +
       "(bundle, schema, client settings).",
   },

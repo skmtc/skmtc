@@ -3,14 +3,10 @@ import type { SkmtcProtocol } from '@skmtc/core'
 /**
  * Supported source-file types for the schema input.
  *
- * `json` and `yaml` are OpenAPI variants; `graphql` is a GraphQL SDL
- * file (`.graphql`, `.gql`, or `.graphqls`). The CLI uses the file type
- * to route the parse step: OpenAPI inputs go through `@skmtc/convert`
- * to produce an `OpenAPIV3.Document`; GraphQL inputs are sent as raw
- * SDL to the worker, which parses them via the unified
- * `ParseContext` exported from `@skmtc/core`.
+ * Both are OpenAPI variants. The CLI runs them through `@skmtc/convert`
+ * to produce an `OpenAPIV3.Document` before posting it to the worker.
  */
-export type FileType = 'json' | 'yaml' | 'graphql'
+export type FileType = 'json' | 'yaml'
 
 /**
  * Discriminator for the source-document protocol.
@@ -36,8 +32,6 @@ export const fileTypeToProtocol = (fileType: FileType): Protocol => {
     case 'json':
     case 'yaml':
       return 'oas'
-    case 'graphql':
-      return 'gql'
     default: {
       const _exhaustive: never = fileType
       throw new Error(`Unhandled file type: ${_exhaustive}`)

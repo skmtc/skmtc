@@ -23,7 +23,7 @@ export type DescribeResponse = {
 
 type DescribeWithWorkerArgs = {
   schemaContents: string
-  /** File type of the schema source — drives OAS-vs-GQL document building. */
+  /** File type of the schema source: how the OpenAPI text is parsed. */
   fileType: FileType
   clientSettings: ClientSettings | undefined
   bundlePath: string

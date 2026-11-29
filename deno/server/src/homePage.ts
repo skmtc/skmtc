@@ -119,8 +119,7 @@ It is deterministic: the same schema always produces the same output.
 1. POST ${origin}/artifacts with JSON body, ONE of:
    {"source": "<URL of the schema document>"}  - the server fetches it
    {"schema": "<the document itself, JSON-stringified>"}
-   OpenAPI (JSON/YAML) and GraphQL SDL are auto-detected; pass
-   "protocol": "oas" | "gql" only to override.
+   The document must be OpenAPI (JSON/YAML); "protocol": "oas" is optional.
 2. Response: {"artifacts": {"<path>": "<content>", ...}, "manifest": {...}}.
    Write every artifacts entry to disk at its path. When "source" was used,
    the response echoes {"source": {"url", "resolvedUrl", "digest"}} - keep
@@ -168,8 +167,8 @@ export const homePageMd = (context: HomePageContext): string => {
 
 ${identity.description || FALLBACK_DESCRIPTION}
 
-This is a deployed SKMTC stack server. POST a schema — an OpenAPI document or
-GraphQL SDL, inline or by URL — to receive generated source files. The same
+This is a deployed SKMTC stack server. POST a schema — an OpenAPI document,
+inline or by URL — to receive generated source files. The same
 schema always produces the same output, and schemas are not stored.
 
 ## Use
@@ -335,8 +334,8 @@ export const homePageHtml = (context: HomePageContext): string => {
 
   <section>
     <h2>use</h2>
-    <p class="dim">Point <code>source</code> at any schema URL — OpenAPI or
-    GraphQL SDL, auto-detected:</p>
+    <p class="dim">Point <code>source</code> at any OpenAPI
+    schema URL:</p>
     <div class="block">
       <button class="copy" data-copy="curl-cmd">[copy]</button>
       <pre><code id="curl-cmd"><span class="p">$</span> ${

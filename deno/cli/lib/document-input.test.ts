@@ -1,20 +1,6 @@
 import { assertEquals, assertObjectMatch } from '@std/assert'
 import { toDocumentInput } from '@/lib/document-input.ts'
 
-Deno.test('toDocumentInput - graphql posts the raw SDL unparsed', async () => {
-  // The whole reason GQL is routed differently: a pre-parsed document
-  // would carry class instances / OasRef back-refs that don't survive
-  // structured clone, so the SDL must cross the worker boundary as the
-  // verbatim string and be parsed worker-side.
-  const sdl = 'type Query { hello: String }'
-  const result = await toDocumentInput(sdl, 'graphql')
-
-  assertEquals(result.type, 'gql')
-  if (result.type !== 'gql') throw new Error('expected gql document')
-  // Strictly the same string — no parse, no normalization.
-  assertEquals(result.value, sdl)
-})
-
 Deno.test('toDocumentInput - OAS 3.0 JSON passes through as an oas document', async () => {
   const result = await toDocumentInput(
     JSON.stringify({

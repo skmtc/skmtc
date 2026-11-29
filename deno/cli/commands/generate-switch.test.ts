@@ -161,6 +161,75 @@ const runGenerate = async (
   return captured
 }
 
+/** Stands in for the worker run, and counts the calls that reached it. */
+const toCountingGenerateLocal = () => {
+  const calls: string[] = []
+  const generateLocalFn: typeof generateLocal = ({ schemaContents }) => {
+    calls.push(schemaContents)
+    return Promise.reject(new Error('the run reached the worker'))
+  }
+  return { calls, generateLocalFn }
+}
+
+// GraphQL input was removed: a GraphQL SDL source is an unsupported source.
+Deno.test('generateSwitch - a schema.graphql source fails with "only OpenAPI is supported" before the worker', async () => {
+  await withConfigRoot({ 'my-api': { 'skmtc.config.json': { settings: {} } } }, async ({ tempRoot }) => {
+    const schemaPath = join(tempRoot, 'schema.graphql')
+    await Deno.writeTextFile(schemaPath, 'type Query { me: String }')
+    const { calls, generateLocalFn } = toCountingGenerateLocal()
+
+    const { errors, exitCode } = await runGenerate('my-api', generateLocalFn, schemaPath)
+
+    assertEquals(exitCode, 1)
+    assertStringIncludes(errors.join('\n'), 'only OpenAPI is supported')
+    assertStringIncludes(errors.join('\n'), schemaPath)
+    assertEquals(calls, [])
+  })
+})
+
+// GraphQL input was removed: an application/graphql answer is an unsupported source.
+Deno.test('generateSwitch - an application/graphql URL fails with "only OpenAPI is supported" before the worker', async () => {
+  const server = Deno.serve(
+    { port: 0, hostname: '127.0.0.1', onListen: () => {} },
+    () =>
+      new Response('type Query { me: String }', {
+        headers: { 'content-type': 'application/graphql' }
+      })
+  )
+  try {
+    await withConfigRoot({ 'my-api': { 'skmtc.config.json': { settings: {} } } }, async () => {
+      const url = `http://127.0.0.1:${server.addr.port}/schema`
+      const { calls, generateLocalFn } = toCountingGenerateLocal()
+
+      const { errors, exitCode } = await runGenerate('my-api', generateLocalFn, url)
+
+      assertEquals(exitCode, 1)
+      assertStringIncludes(errors.join('\n'), `remote source ${url}`)
+      assertStringIncludes(errors.join('\n'), 'Only OpenAPI is supported')
+      assertEquals(calls, [])
+    })
+  } finally {
+    await server.shutdown()
+  }
+})
+
+// GraphQL input was removed: schema.graphql is not a schema file to generate from.
+Deno.test('generateSwitch - a project whose only schema file is schema.graphql fails with the missing-schema recipe', async () => {
+  await withConfigRoot({ 'my-api': { 'skmtc.config.json': { settings: {} } } }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(
+      join(tempRoot, '.skmtc', 'my-api', 'schema.graphql'),
+      'type Query { me: String }'
+    )
+    const { calls, generateLocalFn } = toCountingGenerateLocal()
+
+    const { errors, exitCode } = await runGenerate('my-api', generateLocalFn)
+
+    assertEquals(exitCode, 2)
+    assertStringIncludes(errors.join('\n'), 'missing required argument: <schema>')
+    assertEquals(calls, [])
+  })
+})
+
 const setImport = async (projectPath: string, name: string, specifier: string) => {
   const denoJsonPath = join(projectPath, 'deno.json')
   const denoJson = JSON.parse(await Deno.readTextFile(denoJsonPath))

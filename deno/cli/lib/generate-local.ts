@@ -19,8 +19,7 @@ type GenerateLocalArgs = {
   bundlePath: string | undefined
   schemaContents: string
   /**
-   * File type of the schema source. Determines whether the worker
-   * receives an OpenAPI document object or raw GraphQL SDL.
+   * File type of the schema source: how the OpenAPI text is parsed.
    */
   fileType: FileType
   clientSettings: ClientSettings | undefined
