@@ -71,8 +71,6 @@ const MethodBase = toOasOperationProjectionBase(TsSnippet, {
   id: '@test/gen-service',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '')}`,
   toIdentifierType: () => ({ type: 'variable' }),
-  // Never consulted: the definition's file is its Index's.
-  toExportPath: () => '@/unused.ts',
   toIndex: () => ServiceIndex,
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })
@@ -124,8 +122,13 @@ Deno.test('every definition makes the same call; the first one creates the Index
     "export const UsersService = { export const getusers = () => 'get /users';\n, " +
       "export const postusers = () => 'post /users';\n };\n"
   )
-  // The definition's `toExportPath` was never consulted.
-  assertEquals(context.getFile('@/unused.ts'), undefined)
+  // The definition states no file: its file is its Index's.
+  const enrichments = ServiceMethod.toEnrichments({ operation: getUsers, context, variant: 'main' })
+
+  assertEquals(
+    ServiceMethod.toExportPath({ operation: getUsers, enrichments, variant: 'main' }),
+    '@/api/UsersApi.ts'
+  )
 })
 
 Deno.test('a definition is in its Index with a generated suffix that has a separator', () => {
@@ -194,7 +197,6 @@ Deno.test('two definitions deriving one name collide loudly', () => {
     id: '@test/gen-service',
     toIdentifierName: () => 'handler',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: () => '@/unused.ts',
     toIndex: () => ServiceIndex,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
@@ -298,7 +300,6 @@ Deno.test('an Index holds only the definitions of the generator that owns it', (
     id: '@test/gen-other',
     toIdentifierName: () => 'intruder',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: () => '@/unused.ts',
     toIndex: () => ServiceIndex,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
@@ -339,7 +340,6 @@ Deno.test('an Index rejects a declaration its language does not accept', () => {
     id: '@test/gen-service',
     toIdentifierName: () => 'member',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: () => '@/unused.ts',
     toIndex: () => Strict,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
@@ -366,7 +366,6 @@ Deno.test('an Index inside an Index is found and created the same way', () => {
     id: '@test/gen-service',
     toIdentifierName: () => 'Handlers',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: () => '@/unused.ts',
     toIndex: () => ServiceIndex,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
@@ -381,7 +380,6 @@ Deno.test('an Index inside an Index is found and created the same way', () => {
     id: '@test/gen-service',
     toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '')}`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: () => '@/unused.ts',
     toIndex: () => Inner,
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })

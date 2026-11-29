@@ -57,25 +57,6 @@ export type OasOperationProjectionBaseConfig<
    * default); the tightening rides the type argument.
    */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /**
-   * The Index this projection's definition is inserted into, rather than
-   * the file's Index. The engine finds the Index, or creates it from the
-   * same operation, so the generator never looks it up.
-   *
-   * Shaped like its identity siblings, and run on the same cache-check path,
-   * so it must be pure. It returns the Index class rather than naming one,
-   * which also defers the reference to call time — a module-level reference
-   * between a definition and its Index is one more way to build the
-   * load-order cycles a leaf module exists to break.
-   *
-   * The definition's file is its Index's, so `toExportPath` is not consulted
-   * when this is present. An Index takes no caller options: the options may
-   * select the Index class, never parameterise it.
-   */
-  toIndex?: (
-    args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>
-  ) => OasOperationIndexProjection
   /**
    * Required composite schema for the `{ subject, generator, stack }`
    * enrichment umbrella. Required (not optional) is load-bearing: it is what
@@ -100,6 +81,68 @@ export type OasOperationProjectionBaseConfig<
    * every operation.
    */
   isSupported?: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
+} & OasOperationPlacement<EnrichmentType, ProjectionOptions>
+
+type ToExportPath<EnrichmentType, ProjectionOptions> = (
+  args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
+) => string
+
+/**
+ * The Index this projection's definition is inserted into, rather than the
+ * file's Index. The engine finds the Index, or creates it from the same
+ * operation, so the generator never looks it up.
+ *
+ * Shaped like its identity siblings, and run on the same cache-check path,
+ * so it must be pure. It returns the Index class rather than naming one,
+ * which also defers the reference to call time — a module-level reference
+ * between a definition and its Index is one more way to build the load-order
+ * cycles a leaf module exists to break. An Index takes no caller options:
+ * the options may select the Index class, never parameterise it.
+ */
+type ToIndex<EnrichmentType, ProjectionOptions> = (
+  args: ToOasOperationIndexArgs<EnrichmentType, ProjectionOptions>
+) => OasOperationIndexProjection
+
+/**
+ * Where a projection's definition goes: a file of its own (`toExportPath`),
+ * or an Index (`toIndex`), whose file is then its file. A projection in an
+ * Index states no file, so the two cannot disagree.
+ */
+export type OasOperationPlacement<EnrichmentType = undefined, ProjectionOptions = undefined> =
+  | {
+    toExportPath: ToExportPath<EnrichmentType, ProjectionOptions>
+    toIndex?: ToIndex<EnrichmentType, ProjectionOptions>
+  }
+  | {
+    toIndex: ToIndex<EnrichmentType, ProjectionOptions>
+    toExportPath?: undefined
+  }
+
+/**
+ * The file a projection's definition is in: its own `toExportPath`, else its
+ * Index's. Outside the class because it narrows the placement once, when the
+ * class is built.
+ *
+ * The Index is asked with the projection's enrichments. That is sound
+ * because an Index holds only its own generator's definitions, so both read
+ * the same enrichment schema.
+ */
+export const toPlacedExportPath = <EnrichmentType, ProjectionOptions>(
+  placement: OasOperationPlacement<EnrichmentType, ProjectionOptions>
+): ToExportPath<EnrichmentType, ProjectionOptions> => {
+  if (placement.toExportPath) {
+    return placement.toExportPath.bind(placement)
+  }
+
+  const { toIndex } = placement
+
+  // An Index takes no caller options, so they are not passed on.
+  return args =>
+    toIndex(args).toExportPath({
+      operation: args.operation,
+      enrichments: args.enrichments,
+      variant: args.variant
+    })
 }
 
 type ToEnrichmentsArgs = {
@@ -163,7 +206,7 @@ export const toOasOperationProjectionBase = <
 
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = config.toExportPath.bind(config)
+    static toExportPath = toPlacedExportPath(config)
     static toIndex = config.toIndex?.bind(config)
 
     static isSupported = config.isSupported ?? (() => true)

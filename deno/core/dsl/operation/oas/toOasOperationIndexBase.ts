@@ -12,13 +12,14 @@ import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
+import {
+  type OasOperationPlacement,
+  toPlacedExportPath
+} from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import type {
   IsSupportedOasOperationArgs,
-  OasOperationIndexProjection,
   ToGeneratorKeyArgs,
-  ToOasOperationIndexArgs,
   ToOasOperationEnrichmentsArgs,
-  ToOasOperationExportPathArgs,
   ToOasOperationIdentifierNameArgs
 } from '@/dsl/operation/oas/types.ts'
 
@@ -45,8 +46,6 @@ export type OasOperationIndexBaseConfig<
   toIdentifierName: (args: ToOasOperationIdentifierNameArgs<EnrichmentType>) => string
   /** Runs only on cache-miss. Returns this language's identifier type. */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  /** Pure: the file the Index is declared in. */
-  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType>) => string
   /** The generator's composite `{ subject, generator, stack }` schema. */
   toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
   isSupported?: (args: IsSupportedOasOperationArgs) => boolean
@@ -56,9 +55,7 @@ export type OasOperationIndexBaseConfig<
    * any. A definition it does not accept throws when it is added.
    */
   accepts?: (identifier: IdentifierBase) => boolean
-  /** The Index this Index sits in, for an Index below another one. */
-  toIndex?: (args: ToOasOperationIndexArgs<EnrichmentType>) => OasOperationIndexProjection
-}
+} & OasOperationPlacement<EnrichmentType>
 
 /**
  * Arguments every Index projection's constructor receives — the same shape
@@ -113,7 +110,7 @@ export const toOasOperationIndexBase = <
 
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = config.toExportPath.bind(config)
+    static toExportPath = toPlacedExportPath(config)
     static toIndex = config.toIndex?.bind(config)
     static isSupported = config.isSupported ?? (() => true)
 

@@ -14,6 +14,12 @@ const acceptsMember = (identifier: IdentifierBase): boolean => {
 }
 
 /**
+ * The config minus `accepts`, which is Kotlin's to set. Distributes over the
+ * placement union, which a plain `Omit` would flatten.
+ */
+type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/**
  * The Kotlin veneer over core's Index projection base: an Index for a
  * class or interface body, with Kotlin's rule for what the body holds and
  * the same `register` / `registerInto` the operation veneer gives.
@@ -22,7 +28,7 @@ const acceptsMember = (identifier: IdentifierBase): boolean => {
  * where they sit in the declaration is the subclass's choice.
  */
 export const toKtOasOperationIndexBase = <EnrichmentType = undefined>(
-  config: Omit<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>, 'accepts'>
+  config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>
 ) => {
   return class extends toOasOperationIndexBase(KtSnippet, { ...config, accepts: acceptsMember }) {
     register(args: KtRegisterArgs): void {
