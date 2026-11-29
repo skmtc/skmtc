@@ -22,6 +22,11 @@
  *   --sets <a,b+c>      what runs: a generator alone, or a stack joined by `+` (default: each stock
  *                       generator alone and the stacks below)
  *   --repeat <n>        `time`: runs for each side, alternated (default 3)
+ *   --input <kind>      how the branch side gives the document to core: `parsed` (the parsed JSON or
+ *                       YAML, the default), `frozen` (deep-frozen) or `copies` (a new copy of each entry
+ *                       of `paths`, `webhooks` and `components.*` on each read, as a host that reads
+ *                       on demand)
+ *   --base-input <kind> the same for the base side (default `parsed`)
  *
  * `compare` writes, for each document and set, one line for each event of
  * the run in the order it happens: each parse issue (level, type, location,
@@ -33,9 +38,10 @@
  * branch, or are extra on it.
  *
  * `heap` finds the smallest `--max-old-space-size` (in MB, to 4 MB) that each
- * side completes the run in, with the document as parsed JSON and a sink
- * that keeps nothing, as skmtc/skmtc#477 measured it. `time` prints the
- * milliseconds of `toArtifacts` for each run in a fresh process.
+ * side completes the run in, with a sink that keeps nothing, as
+ * skmtc/skmtc#477 measured it. `time` prints the milliseconds of
+ * `toArtifacts` for each run in a fresh process. `--input` and `--base-input`
+ * apply in every mode, and both default to parsed JSON.
  *
  * How the stock generators run on a local core: the generators pin
  * `@skmtc/core` and the lang packages from JSR, so a plain copy compares JSR
@@ -88,10 +94,42 @@ import { parse as parseYaml } from 'jsr:@std/yaml@^1.0.0'
 import { StackTrail, toArtifacts } from '@skmtc/core'
 import { createHash } from 'node:crypto'
 
-const [mode, coreDirectory, documentPath, setList, outPath] = Deno.args
+const [mode, coreDirectory, documentPath, setList, outPath, input] = Deno.args
 const entries = await Promise.all(setList.split('+').map(async name => (await import(\`../\${name}/mod.ts\`)).default))
 const text = await Deno.readTextFile(documentPath)
-const value = documentPath.endsWith('.json') ? JSON.parse(text) : parseYaml(text)
+const parsed = documentPath.endsWith('.json') ? JSON.parse(text) : parseYaml(text)
+
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+const toDeepFrozen = value => {
+  if (typeof value === 'object' && value !== null) {
+    Object.values(value).forEach(toDeepFrozen)
+    Object.freeze(value)
+  }
+
+  return value
+}
+// A host that reads the document on demand: a new copy of an entry each time one is read.
+const toCopyOnRead = container =>
+  new Proxy(container, {
+    get: (target, key) => {
+      const value = Reflect.get(target, key)
+
+      return typeof key === 'string' && isObject(value) ? structuredClone(value) : value
+    }
+  })
+const toCopiesDocument = document => ({
+  ...document,
+  ...(isObject(document.paths) ? { paths: toCopyOnRead(document.paths) } : {}),
+  ...(isObject(document.webhooks) ? { webhooks: toCopyOnRead(document.webhooks) } : {}),
+  ...(isObject(document.components)
+    ? {
+        components: Object.fromEntries(
+          Object.entries(document.components).map(([key, bucket]) => [key, isObject(bucket) ? toCopyOnRead(bucket) : bucket])
+        )
+      }
+    : {})
+})
+const value = input === 'frozen' ? toDeepFrozen(parsed) : input === 'copies' ? toCopiesDocument(parsed) : parsed
 const lines = []
 const toHash = content => createHash('sha256').update(content).digest('hex')
 
@@ -154,7 +192,12 @@ if (mode === 'compare') {
 console.log(JSON.stringify({ milliseconds, files, failed }))
 `
 
-type Side = { name: 'base' | 'branch'; core: string; generators: string }
+/** How a side gives the document to core: as parsed, deep-frozen, or a new copy of each entry on each read. */
+type Input = 'parsed' | 'frozen' | 'copies'
+
+const isInput = (value: string): value is Input => value === 'parsed' || value === 'frozen' || value === 'copies'
+
+type Side = { name: 'base' | 'branch'; core: string; generators: string; input: Input }
 
 const run = async (command: string, args: string[], cwd?: string) => {
   const output = await new Deno.Command(command, { args, cwd, stdout: 'piped', stderr: 'piped' }).output()
@@ -254,7 +297,8 @@ const runSide = async (side: Side, mode: string, document: string, set: string, 
       side.core,
       document,
       set,
-      out
+      out,
+      side.input
     ],
     side.generators
   )
@@ -430,11 +474,17 @@ const main = async () => {
   const baseRef = args.base ?? 'origin/main'
   const baseRoot = join(work, 'base')
 
+  const [baseInput, branchInput] = [args['base-input'] ?? 'parsed', args.input ?? 'parsed']
+
+  if (!isInput(baseInput) || !isInput(branchInput)) {
+    throw new Error('Give --input and --base-input as parsed, frozen or copies')
+  }
+
   await archive(repository, baseRef, baseRoot, 'deno')
 
   const sides: [Side, Side] = [
-    { name: 'base', core: join(baseRoot, 'deno'), generators: join(work, 'generators-base') },
-    { name: 'branch', core: repositoryDeno, generators: join(work, 'generators-branch') }
+    { name: 'base', core: join(baseRoot, 'deno'), generators: join(work, 'generators-base'), input: baseInput },
+    { name: 'branch', core: repositoryDeno, generators: join(work, 'generators-branch'), input: branchInput }
   ]
 
   for (const side of sides) {
