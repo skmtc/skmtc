@@ -304,6 +304,11 @@ generators rarely call directly. `args` carries `options` on the same
 terms as the insert calls: required when the projection declares
 options, absent otherwise.
 
+`toModelContentSettings` calls `toEnrichments` and `toIdentifierType`
+each time. With no options, it calls `toIdentifierName` and
+`toExportPath` once in a run for each projection, ref and variant. With
+options, it calls them each time.
+
 ### `resolveSchemaRefOnce(ref): OasSchema | OasRef<'schema'>`
 
 One-step ref resolution. With `refPath` `#/components/schemas`, it

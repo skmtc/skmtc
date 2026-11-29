@@ -79,9 +79,11 @@ timestamps.
 
 This is the load-bearing property. If `toIdentifierName` were
 non-deterministic — say, by including a timestamp or a random
-ID — the cache would never hit. Each call would produce a fresh
-key; each entry would be unique; the file would accumulate
-duplicates.
+ID — each call to it would produce a fresh key. The cache would
+miss, and the file would accumulate duplicates. A model call with
+no projection options is different. `toModelContentSettings` keeps
+the first name and export path for the run, so the first call
+decides both.
 
 The purity invariant is enforced by convention, not by the type
 system. A generator author *could* write a non-pure
@@ -255,7 +257,8 @@ A generator's `toIdentifierName` could depend on context state
 (e.g., reading `this.context.someState`), accidentally violating
 purity. The cache would then miss inconsistently — sometimes
 hitting, sometimes missing, depending on what state had been
-mutated when.
+mutated when. (A model call with no projection options keeps its first
+answer, as described above.)
 
 This is an anti-pattern: generator authors should treat
 `toIdentifierName` and `toExportPath` as pure functions of their

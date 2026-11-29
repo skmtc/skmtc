@@ -460,8 +460,10 @@ disambiguate (e.g., by adding a prefix in its `toIdentifierName`).
 The system will still run, but you lose the order-independence
 guarantee. Cache lookups can be inconsistent, you may see duplicate
 definitions appear or "Registered definition mismatch" errors that
-are hard to debug. The purity invariant is enforced by convention,
-not by the type system.
+are hard to debug. A model call with no projection options keeps its
+first name and export path for the run, so the first call decides
+both. The purity invariant is enforced by convention, not by the type
+system.
 
 ### Is `transform` itself memoized?
 
