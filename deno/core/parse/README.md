@@ -118,11 +118,12 @@ All trees keep some refs out of a merge (`parse.intersections`).
 `ParseContext.keptRefs` says which: by default, the `$ref`s in a cycle of the
 document. `toCyclicRefs.ts` finds them once, by pointer: a `$ref` is in a
 cycle when its target is in the same strongly connected set as a schema that
-holds it. Each entry of `paths`, `webhooks` and a `components` bucket that the
-parse reads passes through `toTakingDocument.ts`, which marks the `$ref`
-objects in it at those pointers. So a host that gives a new copy of an entry
-on each read keeps the same refs as parsed JSON, and the order of the entries
-does not change them. A schema that is merged into another keeps the marks
+holds it. `keptRefs` marks the `$ref` objects at those pointers once in the
+document as the host gave it. Each entry of `paths`, `webhooks` and a
+`components` bucket that the parse reads also passes through
+`toTakingDocument.ts`, which marks the refs in it again. So a host that gives
+a new copy of an entry on each read keeps the same refs as parsed JSON, and
+the order of the entries does not change them. A schema that is merged into another keeps the marks
 of its own refs. Code that makes a new `$ref` object from one in the document
 must pass it through `keptRefs.copy`.
 Inside a merge, an intersection is an `allOf` of the kept refs and one other

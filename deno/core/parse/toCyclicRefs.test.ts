@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { toCyclicRefPlaces } from '@/parse/toCyclicRefs.ts'
+import { toCyclicRefPlaces, toCyclicRefs } from '@/parse/toCyclicRefs.ts'
 
 const toTree = () => ({ $ref: '#/components/schemas/Tree' })
 
@@ -87,6 +87,17 @@ Deno.test('toCyclicRefPlaces - the steps lead from each pointer above a ref in a
   assertEquals(steps.get(`${tree}/properties`), new Set(['children', 'either', 'example']))
   assertEquals(steps.get(`${tree}/properties/either/oneOf`), new Set(['0']))
   assertEquals(steps.has('#/paths'), false)
+})
+
+Deno.test('toCyclicRefs - the $ref objects at the places in a cycle, in one read of the document', () => {
+  const cyclic = toCyclicRefs(document)
+  const { Tree, Branch } = document.components.schemas
+
+  assertEquals(cyclic.has(Tree.properties.children.items), true)
+  assertEquals(cyclic.has(Tree.properties.either.oneOf[0]), true)
+  assertEquals(cyclic.has(Branch.properties.properties), true)
+  assertEquals(cyclic.has(Tree.properties.leaf), false)
+  assertEquals(cyclic.has(Tree.example), false)
 })
 
 Deno.test('toCyclicRefPlaces - a document with no components has no cyclic ref', () => {

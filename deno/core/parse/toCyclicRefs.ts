@@ -10,7 +10,7 @@ import {
   type RefParts
 } from '@/helpers/refFns.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { escapeSegment } from '@/types/JsonPointer.ts'
+import { escapeSegment, unescapeSegment } from '@/types/JsonPointer.ts'
 
 /** Keywords whose value is data, so a `$ref` inside it is not a reference. */
 const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
@@ -244,4 +244,40 @@ export const toCyclicRefPlaces = (document: unknown): CyclicRefPlaces => {
   refs.forEach(pointer => addSteps(steps, pointer))
 
   return { refs, steps }
+}
+
+/** The child of `value` under the escaped segment `segment`: objects by key and arrays by index, as `toRawRefTarget` reads them. */
+const toChild = (value: object, segment: string): unknown => {
+  const key = unescapeSegment(segment)
+
+  if (Array.isArray(value)) {
+    return /^\d+$/.test(key) ? value[Number(key)] : undefined
+  }
+
+  return isPlainObject(value) && Object.hasOwn(value, key) ? value[key] : undefined
+}
+
+/**
+ * Adds to `marked` each `$ref` object in `value`, the value at `pointer`, that
+ * is in a cycle. It reads only the keys on the way to one.
+ */
+export const markCyclicRefs = (places: CyclicRefPlaces, marked: WeakSet<object>, pointer: string, value: unknown): void => {
+  if (typeof value !== 'object' || value === null) {
+    return
+  }
+
+  if (places.refs.has(pointer) && isRef(value)) {
+    marked.add(value)
+  }
+
+  places.steps.get(pointer)?.forEach(segment => markCyclicRefs(places, marked, `${pointer}/${segment}`, toChild(value, segment)))
+}
+
+/** The `$ref` objects of a raw document that are in a cycle, in the objects one read of the document gives. */
+export const toCyclicRefs = (document: unknown): WeakSet<object> => {
+  const marked = new WeakSet<object>()
+
+  markCyclicRefs(toCyclicRefPlaces(document), marked, '#', document)
+
+  return marked
 }

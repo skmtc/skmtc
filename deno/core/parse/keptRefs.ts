@@ -2,9 +2,8 @@ import type { OpenAPIV3 } from 'openapi-types'
 import { isRef, toGetRef } from '@/helpers/refFns.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
-import { toCyclicRefPlaces, type CyclicRefPlaces } from '@/parse/toCyclicRefs.ts'
+import { markCyclicRefs, toCyclicRefPlaces } from '@/parse/toCyclicRefs.ts'
 import { haveNoCommonType, toDeclaredTypes } from '@/parse/toDeclaredTypes.ts'
-import { unescapeSegment } from '@/types/JsonPointer.ts'
 
 type SchemaObject = OpenAPIV3.SchemaObject
 type ReferenceObject = OpenAPIV3.ReferenceObject
@@ -33,37 +32,13 @@ type ToKeptRefsArgs = {
   setting: 'merge' | 'cycles' | 'all' | undefined
 }
 
-/** The child of `value` under the escaped segment `segment`. */
-const toChild = (value: object, segment: string): unknown => {
-  const key = unescapeSegment(segment)
-
-  if (Array.isArray(value)) {
-    return /^\d+$/.test(key) ? value[Number(key)] : undefined
-  }
-
-  return isPlainObject(value) && Object.hasOwn(value, key) ? value[key] : undefined
-}
-
-/** Adds to `marked` each `$ref` object in `value`, at `pointer`, that `places` names. */
-const mark = (places: CyclicRefPlaces, marked: WeakSet<object>, pointer: string, value: unknown): void => {
-  if (typeof value !== 'object' || value === null) {
-    return
-  }
-
-  if (places.refs.has(pointer) && isRef(value)) {
-    marked.add(value)
-  }
-
-  places.steps.get(pointer)?.forEach(segment => mark(places, marked, `${pointer}/${segment}`, toChild(value, segment)))
-}
-
 /**
  * The refs a merge of this document keeps, or `undefined` under `merge`.
  *
- * Under `cycles` a ref is kept by where it is written: core marks the refs in
- * a cycle in each entry it reads from the document, so a document that gives
- * a new copy of an entry on each read keeps the same refs as parsed JSON. The
- * places are found once, here.
+ * Under `cycles` a ref is kept by where it is written. The places are found
+ * once, here, and marked in the objects one read of `input` gives. Core marks
+ * them again in each entry it reads (`take`), so a document that gives a new
+ * copy of an entry on each read keeps the same refs as parsed JSON.
  */
 export const toKeptRefs = ({ input, documentObject, setting = 'cycles' }: ToKeptRefsArgs): KeptRefs | undefined => {
   if (setting === 'merge') {
@@ -73,9 +48,13 @@ export const toKeptRefs = ({ input, documentObject, setting = 'cycles' }: ToKept
   const marked = new WeakSet<object>()
   const places = setting === 'cycles' ? toCyclicRefPlaces(input) : undefined
 
+  if (places !== undefined) {
+    markCyclicRefs(places, marked, '#', input)
+  }
+
   const take = (pointer: string, value: unknown): void => {
     if (places !== undefined) {
-      mark(places, marked, pointer, value)
+      markCyclicRefs(places, marked, pointer, value)
     }
   }
 

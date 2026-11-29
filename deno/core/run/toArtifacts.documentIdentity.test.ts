@@ -37,16 +37,24 @@ const toFreshEntries = (container: Raw): Raw =>
     }
   })
 
-/** A document read on demand: each entry of `paths` and of each `components` bucket is a new copy on each read. */
+/** `value` when it is not a plain object, or a view of it that gives a new copy of an entry on each read. */
+const toFreshOrSame = (value: unknown): unknown => (isPlainObject(value) ? toFreshEntries(value) : value)
+
+/**
+ * A document read on demand: each entry of `paths`, `webhooks` and each
+ * `components` bucket is a new copy on each read.
+ */
 const toFreshDocument = (document: OpenAPIV3.Document): OpenAPIV3.Document => {
   const { paths, components } = document
   const buckets = isPlainObject(components)
-    ? Object.fromEntries(
-        Object.entries(components).map(([key, bucket]) => [key, isPlainObject(bucket) ? toFreshEntries(bucket) : bucket])
-      )
+    ? Object.fromEntries(Object.entries(components).map(([key, bucket]) => [key, toFreshOrSame(bucket)]))
     : components
+  const webhooks = 'webhooks' in document ? { webhooks: toFreshOrSame(document.webhooks) } : {}
 
-  return toDocumentObject({ ...document, paths: toFreshEntries(paths), components: buckets }, 'document read on demand')
+  return toDocumentObject(
+    { ...document, paths: toFreshOrSame(paths), ...webhooks, components: buckets },
+    'document read on demand'
+  )
 }
 
 type Form = { label: string; toForm: (document: OpenAPIV3.Document) => OpenAPIV3.Document }
@@ -133,12 +141,43 @@ const toFixtureDocument = (fixture: unknown, openapi: string, order?: (names: st
 
 const sourceFieldFile = 'models/SourceField.generated.txt'
 
+// The same cycle under a top-level key that holds no entries the parse reads
+// by name: a component reaches it by a deep `$ref`.
+const toOutsideCycleDocument = (openapi: string) => {
+  const modelRef = (name: string) => ({ $ref: `#/x-models/${name}` })
+
+  return toDocument({
+    openapi,
+    info: { title: 'cycle outside components', version: '1' },
+    paths: {},
+    components: { schemas: { Root: modelRef('SourceField') } },
+    'x-models': {
+      FieldType: { oneOf: [tagged('int'), { allOf: [modelRef('StructField'), tagged('struct')] }] },
+      StructField: {
+        type: 'object',
+        properties: { fields: { type: 'array', items: modelRef('SourceField') } },
+        required: ['fields']
+      },
+      SourceField: {
+        allOf: [modelRef('FieldType'), { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }]
+      }
+    }
+  })
+}
+
 for (const openapi of openapis) {
   Deno.test(`${openapi} a ref in an allOf cycle is kept as a ref in each form of the document`, () => {
     const files = assertSameInEachForm(toCycleDocument(openapi))
 
     // SourceField is an intersection of its kept ref and its own member, not one merged object.
     assert(files[sourceFieldFile].includes('"allOf":[{"$ref":"#/components/schemas/FieldType"}'), files[sourceFieldFile])
+  })
+
+  Deno.test(`${openapi} a ref in a cycle outside paths, webhooks and components is kept as a ref in each form of the document`, () => {
+    const files = assertSameInEachForm(toOutsideCycleDocument(openapi))
+    const root = files['models/Root.generated.txt']
+
+    assert(root.includes('"allOf":[{"$ref":"#/x-models/FieldType"}'), root)
   })
 }
 
