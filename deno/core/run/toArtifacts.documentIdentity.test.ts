@@ -193,19 +193,16 @@ for (const fileName of fixtures) {
   }
 }
 
-/** A permutation of `names` that a seed picks (a linear congruential shuffle), the same on each run. */
-const toShuffled = (seed: number) => (names: string[]): string[] => {
-  const shuffled = [...names]
-  let state = seed
+/** A 32-bit FNV-1a hash of `value`. */
+const toHash = (value: string): number =>
+  [...value].reduce((hash, char) => Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0, 0x811c9dc5)
 
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    state = (state * 1103515245 + 12345) % 2147483648
-    const other = state % (index + 1)
-    ;[shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]]
-  }
-
-  return shuffled
-}
+/** A permutation of `names` that a seed picks: sorted by a hash of the seed and the name, the same on each run. */
+const toShuffled = (seed: number) => (names: string[]): string[] =>
+  names
+    .map(name => ({ name, key: toHash(`${seed}:${name}`) }))
+    .sort((first, second) => first.key - second.key)
+    .map(({ name }) => name)
 
 const cyclePermutations = [
   ['FieldType', 'StructField', 'SourceField'],
