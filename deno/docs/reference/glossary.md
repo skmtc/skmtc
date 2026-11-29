@@ -281,6 +281,24 @@ allow-lists and deny-lists; filter order is `isSupported` → `include`
 → `skip`. See
 [skip or include operations](../using/how-to/skip-or-include-operations.md).
 
+### Index
+
+A Snippet that holds Definitions keyed by [`Identifier`](#identifier).
+A value is a Stringable or another Index, so a class is an Index inside
+the file's Index. Each language defines its Indexes and their rules: which
+entity types each one accepts, and which names may repeat. Replaces the
+earlier Container.
+
+A File holds one Index as its content. Every generator can reach a
+File's Index. An Index below it belongs to the generator that created
+it, so other generators import only the File's own Definitions.
+
+### Index path
+
+The list of keys that leads from a File's Index to one Definition, such
+as `[PetsController, getPet]`. A name matches the first Definition with
+that name; an [`Identifier`](#identifier) matches exactly one.
+
 ### `insertModel`
 
 The `GenerateContext` method that inserts a model Projection via
