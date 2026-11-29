@@ -1,6 +1,7 @@
 /**
- * In a run with `onArtifact`, the operations and the component schemas that
- * pass 1 parsed are let go once the file plan is built. Each is built again
+ * In a run with `onArtifact`, the operations that pass 1 parsed are let go
+ * once the file plan is built. Pass 1 lets each component schema go as soon
+ * as it is parsed, and keeps a mark in its place. Each is built again
  * from the input document when a generator reads it, and let go after the
  * last subject that can read it. Internal: `mod.ts` does not list this file.
  */
@@ -32,33 +33,41 @@ type BuiltOnReadArgs = {
  * `finish` go round each step, as `FilePlan.finish` does.
  */
 export class BuiltOnRead {
+  #document: OasDocument
+  #source: DocumentSource
+  #subjects: PlannedSubject[]
   #schemas: SchemasOnRead
 
-  private constructor(schemas: SchemasOnRead) {
-    this.#schemas = schemas
+  private constructor({ document, source, subjects, reach }: BuiltOnReadArgs & { source: DocumentSource }) {
+    this.#document = document
+    this.#source = source
+    this.#subjects = subjects
+    this.#schemas = new SchemasOnRead({ document, source, subjects, reach })
   }
 
   /**
-   * Lets the parsed operations and component schemas of `document` go, or
-   * returns `undefined` when its parse context builds nothing again (a run
-   * without `onArtifact`). Call it once the file plan is built.
+   * Replaces the entries pass 1 kept for the component schemas of
+   * `document` with schemas built on read, or returns `undefined` when its
+   * parse context builds nothing again (a run without `onArtifact`). Call it
+   * before the file plan is built, so the plan reads built schemas too. A
+   * schema the plan reads is kept while a subject reaches it, or until the
+   * first step has run.
    */
   static start({ document, subjects, reach }: BuiltOnReadArgs): BuiltOnRead | undefined {
     const source = toDocumentSource(document)
 
-    if (source === undefined) {
-      return undefined
-    }
+    return source === undefined ? undefined : new BuiltOnRead({ document, source, subjects, reach })
+  }
 
-    const operations = new OperationsOnRead({ document, source })
+  /** Lets the parsed operations go. Call it once the file plan is built: the plan asks the pass 1 operations. */
+  letOperationsGo(): void {
+    const operations = new OperationsOnRead({ document: this.#document, source: this.#source })
 
-    subjects.forEach(subject => {
+    this.#subjects.forEach(subject => {
       if (subject instanceof OasOperationSubject) {
         subject.buildOnRead(operations)
       }
     })
-
-    return new BuiltOnRead(new SchemasOnRead({ document, source, subjects, reach }))
   }
 
   /**
@@ -205,7 +214,7 @@ class SchemasOnRead {
     })
 
     // Each entry becomes a getter at its own position, so the names keep
-    // their order, and the parsed schema it held is let go.
+    // their order, and what it held goes: the mark, or a schema that is a `$ref`.
     names.forEach(name => {
       Object.defineProperty(record, name, {
         get: () => this.#read(name),

@@ -1,7 +1,8 @@
 import { toOptionalResponsesV3 } from '../response/toResponseV3.ts'
 import { toComponentHeadersV3 } from '@/parse/v3-1/header/toHeadersV3.ts'
 import { toLinksV3 } from '../link/toLinksV3.ts'
-import { toOptionalSchemasV3 } from '../schema/toSchemasV3.ts'
+import { toSchemaV3 } from '@/parse/v3-1/schema/toSchemasV3.ts'
+import { toComponentSchemas } from '@/parse/toComponentSchemas.ts'
 import { toOptionalParametersV3 } from '../parameter/toParameterV3.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -50,7 +51,7 @@ export const toComponentsV3 = ({
 
   const fields: ComponentsFields = {
     schemas: stackTrail.trace('schemas', st =>
-      toOptionalSchemasV3({ schemas, stackTrail: st, context })
+      toComponentSchemas({ schemas, stackTrail: st, context, toSchema: toSchemaV3 })
     ),
     responses: stackTrail.trace('responses', st =>
       toOptionalResponsesV3({ responses, stackTrail: st, context })

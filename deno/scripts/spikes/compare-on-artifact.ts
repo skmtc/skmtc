@@ -77,7 +77,8 @@ const stacks = [
   'gen-typescript+gen-zod+gen-msw',
   'gen-typescript+gen-zod+gen-tanstack-query-supabase-zod',
   'gen-typescript+gen-zod+gen-shadcn-form+gen-shadcn-table+gen-shadcn-select',
-  'gen-typescript+gen-valibot+gen-arktype',
+  // gen-valibot and gen-arktype register the same files, so the two in one stack give no file.
+  'gen-typescript+gen-valibot',
   'gen-kotlin-jackson+gen-kotlin-spring'
 ]
 
@@ -278,7 +279,8 @@ const runSide = async (side: Side, mode: string, document: string, set: string, 
  * are not compared. `bothRunsFailed` counts compared pairs whose run failed
  * (`RUN_FAILED`) on both sides: such a run gives no file after its first
  * failing subject, so only the files before it are compared. `failedSets`
- * names those pairs.
+ * names those pairs. `noFiles` counts compared pairs that gave no file on
+ * either side, which compare no file, and `noFileSets` names them.
  */
 type Counts = {
   pairs: number
@@ -289,6 +291,8 @@ type Counts = {
   oneThrew: number
   bothRunsFailed: number
   failedSets: string[]
+  noFiles: number
+  noFileSets: string[]
   files: number
   differing: number
   missing: number
@@ -315,6 +319,8 @@ const compare = async (sides: [Side, Side], documents: string[], sets: string[],
     oneThrew: 0,
     bothRunsFailed: 0,
     failedSets: [],
+    noFiles: 0,
+    noFileSets: [],
     files: 0,
     differing: 0,
     missing: 0,
@@ -365,8 +371,16 @@ const compare = async (sides: [Side, Side], documents: string[], sets: string[],
         counts.failedSets.push(name)
       }
 
+      const noFiles = baseFiles.size === 0 && branchFiles.size === 0
+
+      if (noFiles) {
+        counts.noFiles += 1
+        counts.noFileSets.push(name)
+      }
+
       console.log(
         `${same ? 'SAME' : 'DIFFERENT'} ${name} files=${baseFiles.size} failed=${baseResult.failed}/${branchResult.failed}` +
+          (noFiles ? ' NO-FILES' : '') +
           (same ? '' : ` first difference at line ${firstDifference + 1}: ${baseLines[firstDifference]} | ${branchLines[firstDifference]}`)
       )
     }

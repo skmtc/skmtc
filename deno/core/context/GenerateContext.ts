@@ -748,11 +748,13 @@ export class GenerateContext implements GenerateContextType {
     ]
 
     const subjects = steps.map(({ subject }) => subject)
+    // Each schema is built when it is read, by the plan too: pass 1 kept a
+    // mark in place of each one.
+    const builtOnRead = BuiltOnRead.start({ document: oasDocument, subjects, reach })
     const plan = this.toFilePlan({ subjects, reach })
 
-    // The plan asked the pass 1 operations. From here each step builds its
-    // operation again, and each schema is built when it is read.
-    const builtOnRead = BuiltOnRead.start({ document: oasDocument, subjects, reach })
+    // The plan asked the pass 1 operations. From here each step builds its operation again.
+    builtOnRead?.letOperationsGo()
 
     steps.forEach(step => {
       builtOnRead?.start(step.subject)
