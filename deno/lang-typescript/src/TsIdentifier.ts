@@ -1,6 +1,6 @@
 import { IdentifierBase } from '@skmtc/core'
 import type { IdentifierBaseArgs, IdentifierType } from '@skmtc/core'
-import { toTsKeyword, type TsEntityType } from './createIdentifier.ts'
+import { isMemberType, toTsKeyword, type TsEntityType } from './createIdentifier.ts'
 
 /**
  * The non-`name` parts of a TypeScript identifier — core's neutral
@@ -40,9 +40,12 @@ export class TsIdentifier extends IdentifierBase {
    * the declaration opens. A `class Foo` and a `declare namespace Foo` are
    * separate declarations the compiler merges, so the differing keyword keeps
    * their keys distinct while exact repeats still collapse.
+   *
+   * A class's members share one slot per name: a property and a method of
+   * one name are a TypeScript error, not a merge.
    */
   override declarationKey(): string {
-    return `${toTsKeyword(this.type)} ${this.name}`
+    return isMemberType(this.type) ? `member ${this.name}` : `${toTsKeyword(this.type)} ${this.name}`
   }
 }
 

@@ -21,11 +21,23 @@ import { TsIdentifier } from './TsIdentifier.ts'
  *   `Name.Member` access). The same-file type re-export block the
  *   Stainless-style SDK layout emits.
  *
+ * **Member** kinds render inside a class Index, with no keyword (see
+ * {@link isMemberType}):
+ * - `'property'` — `name: Type = value;`.
+ * - `'method'` — `name(…): Type { … }`.
+ *
  * (Formerly core's `EntityTypeValue` — moved here under F5/F6: each
  * language package owns its type vocabulary; core's `IdentifierBase` no
  * longer carries a `type` at all.)
  */
-export type TsEntityType = 'variable' | 'type' | 'class' | 'interface' | 'namespace'
+export type TsEntityType =
+  | 'variable'
+  | 'type'
+  | 'class'
+  | 'interface'
+  | 'namespace'
+  | 'property'
+  | 'method'
 
 /**
  * Options for {@link createVariable} — every field optional, so the
@@ -149,6 +161,37 @@ export const createNamespace = (name: string, args: CreateDeclarationArgs = {}):
   return new TsIdentifier({ name, exported, type: 'namespace' })
 }
 
+/** Options for {@link createProperty}. */
+export type CreatePropertyArgs = {
+  typeName?: string
+}
+
+/**
+ * Creates a class property identifier — a member of a class Index.
+ *
+ * @example
+ * ```typescript
+ * const baseUrl = createProperty('baseUrl', { typeName: 'string' });
+ * // TsDefinition renders: baseUrl: string = …;
+ * ```
+ */
+export const createProperty = (name: string, args: CreatePropertyArgs = {}): TsIdentifier => {
+  return new TsIdentifier({ name, typeName: args.typeName, type: 'property' })
+}
+
+/**
+ * Creates a class method identifier — a member of a class Index.
+ *
+ * @example
+ * ```typescript
+ * const getPet = createMethod('getPet');
+ * // TsDefinition renders: getPet(…): … { … }
+ * ```
+ */
+export const createMethod = (name: string): TsIdentifier => {
+  return new TsIdentifier({ name, type: 'method' })
+}
+
 /**
  * Single source of truth for the TypeScript declaration vocabulary — each
  * {@link TsEntityType} mapped to the keyword it renders with. `satisfies`
@@ -161,7 +204,9 @@ const tsDeclarationKeywords = {
   type: 'type',
   class: 'class',
   interface: 'interface',
-  namespace: 'declare namespace'
+  namespace: 'declare namespace',
+  property: '',
+  method: ''
 } as const satisfies Record<TsEntityType, string>
 
 /**
@@ -201,6 +246,13 @@ export const toTsKeyword = (type: string): string => tsDeclarationKeywords[toTsE
  */
 export const isBlockType = (type: TsEntityType): boolean =>
   type === 'class' || type === 'interface' || type === 'namespace'
+
+/**
+ * Whether a type is a class member — `property` or `method`. A member has no
+ * keyword and is never exported or imported on its own: it lives in its
+ * class's Index.
+ */
+export const isMemberType = (type: TsEntityType): boolean => type === 'property' || type === 'method'
 
 /**
  * Whether a type imports type-only under `verbatimModuleSyntax` — the
