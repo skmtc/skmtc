@@ -24,7 +24,8 @@
  *   --repeat <n>        `time`: runs for each side, alternated (default 3)
  *   --input <kind>      how the branch side gives the document to core: `parsed` (the parsed JSON or
  *                       YAML, the default), `frozen` (deep-frozen) or `copies` (a new copy of each entry
- *                       of `paths` and `components.*` on each read, as a host that reads on demand)
+ *                       of `paths`, `webhooks` and `components.*` on each read, as a host that reads
+ *                       on demand)
  *   --base-input <kind> the same for the base side (default `parsed`)
  *
  * `compare` writes, for each document and set, one line for each event of
@@ -37,9 +38,10 @@
  * branch, or are extra on it.
  *
  * `heap` finds the smallest `--max-old-space-size` (in MB, to 4 MB) that each
- * side completes the run in, with the document as parsed JSON and a sink
- * that keeps nothing, as skmtc/skmtc#477 measured it. `time` prints the
- * milliseconds of `toArtifacts` for each run in a fresh process.
+ * side completes the run in, with a sink that keeps nothing, as
+ * skmtc/skmtc#477 measured it. `time` prints the milliseconds of
+ * `toArtifacts` for each run in a fresh process. `--input` and `--base-input`
+ * apply in every mode, and both default to parsed JSON.
  *
  * How the stock generators run on a local core: the generators pin
  * `@skmtc/core` and the lang packages from JSR, so a plain copy compares JSR
@@ -118,6 +120,7 @@ const toCopyOnRead = container =>
 const toCopiesDocument = document => ({
   ...document,
   ...(isObject(document.paths) ? { paths: toCopyOnRead(document.paths) } : {}),
+  ...(isObject(document.webhooks) ? { webhooks: toCopyOnRead(document.webhooks) } : {}),
   ...(isObject(document.components)
     ? {
         components: Object.fromEntries(

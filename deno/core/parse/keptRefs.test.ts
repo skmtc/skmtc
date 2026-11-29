@@ -160,7 +160,7 @@ Deno.test('toKeptRefs - a ref is kept by where it is written, in each copy of an
   assertEquals([first, second, notTaken].map(each => kept?.has(each)), [true, true, false])
 })
 
-Deno.test('toKeptRefs - an entry taken at another pointer keeps the refs written there', () => {
+Deno.test('toKeptRefs - a copy taken at another pointer does not keep the refs of the entry it came from', () => {
   const { schemas } = toCycleSchemas()
   const kept = toKept(schemas)
   const copy = structuredClone(schemas.B)
