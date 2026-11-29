@@ -92,13 +92,15 @@ key (`zod`, `types/y.ts`) is a module specifier, written as it is.
 
 ## 3. Identifier kinds
 
-TypeScript output has five entity kinds — `TsEntityType = 'variable' |
-'type' | 'class' | 'interface' | 'namespace'` — factories
-`createVariable(name, { typeName? })`, `createType`, `createClass`,
-`createInterface`, `createNamespace`. No `'function'` kind: a generated
-function is a `variable` whose value renders as an arrow function. The
-engine's identifier `type` is an opaque string; `isTsEntityType` narrows
-it to the five above. `ContentSettings.identifier` is the neutral
+TypeScript output has seven entity kinds — `TsEntityType = 'variable' |
+'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'` —
+factories `createVariable(name, { typeName? })`, `createType`,
+`createClass`, `createInterface`, `createNamespace`, `createProperty`,
+`createMethod`. No `'function'` kind: a generated function is a
+`variable` whose value renders as an arrow function. `property` and
+`method` are members of a class Index (`toTsOasOperationIndexBase`); a
+method's value is a `TsMethodValue`. The engine's identifier `type` is
+an opaque string; `isTsEntityType` narrows it to the seven above. `ContentSettings.identifier` is the neutral
 `IdentifierBase`; `toTsIdentifier(identifier)` narrows it back to the
 `TsIdentifier` a `reExports` entry needs (a barrel:
 `registerInto(barrelPath, { reExports: { [exportPath]: [toTsIdentifier(settings.identifier)] } })`).

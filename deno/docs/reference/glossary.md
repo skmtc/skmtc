@@ -220,9 +220,9 @@ named `$ref`; passed to `insertNormalizedModel` for inline schemas. See
 
 ### File (DSL class)
 
-The in-memory representation of a generated file: three maps
-(`imports`, `reExports`, `definitions`), each with its own dedup rule;
-serialized by Render via `file.toString()`. See
+The in-memory representation of a generated file: its imports and
+re-exports, each with its own dedup rule, and its definitions in an
+[Index](#index). Render serializes it with `file.toString()`. See
 [files-and-dedup](../concepts/files-and-dedup.md).
 
 ## G

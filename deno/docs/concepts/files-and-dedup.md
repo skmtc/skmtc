@@ -52,7 +52,7 @@ merge.
 // lang-typescript/src/TsFile.ts
 class TsFile extends CodeFileBase {
   packages: ModulePackage[] | undefined
-  definitions: Map<string, TsDefinition> = new Map()
+  index = new FileIndex<TsDefinition>({ typeOf })
   imports: Map<string, TsImport> = new Map()
   reExports: Map<string, TsReExport> = new Map()
 }
@@ -62,7 +62,13 @@ class TsFile extends CodeFileBase {
 |---|---|---|---|
 | `imports` | `Map<module, TsImport>` | source module (`TsImport.mergeKey`) | `TsImport.merge` collapses repeated names |
 | `reExports` | `Map<module, TsReExport>` | source module (`TsReExport.mergeKey`) | `TsReExport.merge`; value/type groups split at render |
-| `definitions` | `Map<declarationKey, TsDefinition>` | the identifier's declaration slot (`(type, name)`) | none — `Map.has` gates writes |
+| `index.definitions` | `Map<declarationKey, TsDefinition>` | the identifier's declaration slot (`(type, name)`) | none — `Map.has` gates writes |
+
+The definitions are the file's Index (`FileIndex` in core). Every
+language file uses the same Index. The language gives only the reader of
+its declaration type. A definition whose value is an Index, such as a
+class body, holds its own members. See the
+[Index entry in the glossary](../reference/glossary.md#index).
 
 The three maps render in fixed order at file serialization time:
 re-exports → imports → definitions

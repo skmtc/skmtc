@@ -123,6 +123,17 @@ form of the declaration. When it is not what you want:
 
 - **Projection.** One definition for each subject. The entry calls
   `insertModel` or `insertOperation`.
+- **Index.** Many subjects add a named member to one declaration, such
+  as a method for each operation in one class. Make the declaration an
+  Index projection with your lang package's `toXxOasOperationIndexBase`.
+  Give each member projection `toIndex: () => TheIndex` and no
+  `toExportPath`: its file is the file of its Index. The entry calls
+  `insertOperation` for the member only. The engine creates the Index
+  for the first member and uses it again for the subsequent members.
+  An Index holds only the declaration types of its language rule. It
+  holds only the definitions of the generator that made it. Other
+  generators import only the definitions at the file level. Clone
+  `@skmtc/gen-kotlin-spring`.
 - **Accumulator.** Many subjects add to one definition. The entry does
   `context.findDefinition(…) ?? defineAndRegister(context, { … })` and
   then calls a method on the value that holds the items. That method is

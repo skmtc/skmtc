@@ -136,6 +136,7 @@ Four jobs are yours, and each has one place:
    | An operation generator that builds a function: a client call, a handler | `@skmtc/gen-effect-http`: `EffectEndpoint.ts` and the nine classes beside it |
    | An operation generator for a hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
    | A form or other UI for each operation | `@skmtc/gen-shadcn-form` |
+   | A member for each operation in one class or interface (an Index) | `@skmtc/gen-kotlin-spring` |
    | Many operations in one file (an accumulator) | `@skmtc/gen-msw`, `@skmtc/gen-express` |
    | A class for one schema type | The class for that type in `skeleton/src/` or `@skmtc/gen-effect-schema` |
 
