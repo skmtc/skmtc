@@ -100,6 +100,35 @@ Deno.test('toCyclicRefs - the $ref objects at the places in a cycle, in one read
   assertEquals(cyclic.has(Tree.example), false)
 })
 
+// A recursive YAML anchor gives an object inside itself: the walk stops there.
+Deno.test('toCyclicRefPlaces - an object that holds itself ends the walk, not the stack', () => {
+  const looped: Record<string, unknown> = { type: 'object' }
+  looped.properties = { next: toTree(), self: looped }
+  const loopedList: unknown[] = [toTree()]
+  loopedList.push(loopedList)
+
+  const { refs } = toCyclicRefPlaces({
+    openapi: '3.0.3',
+    paths: { '/a': { get: { 'x-list': loopedList } } },
+    components: { schemas: { Tree: looped } }
+  })
+
+  assertEquals([...refs], ['#/components/schemas/Tree/properties/next'])
+})
+
+// One object at three pointers, as a YAML alias gives it. Its ref is in a
+// cycle only inside B, and at both of B's places, so the walk reads it at each.
+Deno.test('toCyclicRefPlaces - an object shared by two places is walked at each', () => {
+  const shared = { type: 'array', items: { $ref: '#/components/schemas/B' } }
+  const { refs } = toCyclicRefPlaces({
+    openapi: '3.0.3',
+    paths: {},
+    components: { schemas: { A: shared, B: { type: 'object', properties: { p: shared, q: shared } } } }
+  })
+
+  assertEquals([...refs], ['#/components/schemas/B/properties/p/items', '#/components/schemas/B/properties/q/items'])
+})
+
 Deno.test('toCyclicRefPlaces - a document with no components has no cyclic ref', () => {
   assertEquals(toCyclicRefPlaces({ openapi: '3.0.3', paths: { '/a': { get: { schema: toTree() } } } }).refs.size, 0)
   assertEquals(toCyclicRefPlaces(undefined).refs.size, 0)

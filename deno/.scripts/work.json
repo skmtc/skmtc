@@ -63,6 +63,7 @@
     "core/parse/isPlainObject.ts isPlainObject": 59000,
     "core/parse/toCyclicRefs.ts addChildRefs": 13000,
     "core/parse/toCyclicRefs.ts toDocumentRefs": 54000,
+    "core/parse/toCyclicRefs.ts withinAncestors": 27000,
     "core/parse/toRefKey.ts toRefKey": 7400,
     "core/parse/v3-0/schema/toSchemasV3.ts toSchemaV3": 7100,
     "core/parse/v3-0/specificationExtensions/toSpecificationExtensionsV3.ts extractExtensions": 8800,

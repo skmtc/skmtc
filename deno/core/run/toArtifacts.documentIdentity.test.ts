@@ -181,6 +181,56 @@ for (const openapi of openapis) {
   })
 }
 
+// A recursive YAML anchor gives an object that holds itself.
+const toObjectCycleDocument = (openapi: string): OpenAPIV3.Document =>
+  toDocumentObject(
+    parseYaml(`
+openapi: ${openapi}
+info: {title: t, version: '1'}
+paths:
+  /a:
+    get:
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/B'}
+components:
+  schemas:
+    A: &a
+      type: object
+      properties:
+        self: *a
+    B:
+      type: object
+    C:
+      allOf: [{$ref: '#/components/schemas/B'}, {type: object}]
+`),
+    'object cycle document'
+  )
+
+for (const openapi of openapis) {
+  // The parser gives up on A deep inside it, at a depth the stack decides. The
+  // walk that finds the refs in a cycle stops at the object it is already in,
+  // so C, whose merge asks for those refs, still parses.
+  Deno.test(`${openapi} an object that holds itself costs its own schema, not the run`, () => {
+    const result = run({ document: toObjectCycleDocument(openapi) })
+    const issues = toIssues(result)
+
+    assertEquals(Object.keys(result.artifacts).sort(), [
+      'models/B.generated.txt',
+      'models/C.generated.txt',
+      'operations/a.get.generated.txt'
+    ])
+    assert(issues.length > 0)
+    assertEquals(
+      new Set(issues.map(({ type, location }) => `${type} ${location.slice(0, 'TEST:parse:components:schemas:A:'.length)}`)),
+      new Set(['INVALID_SCHEMA TEST:parse:components:schemas:A:'])
+    )
+  })
+}
+
 const fixtures = ['cf-cycle.json', 'cloudflare.json', 'deno.json', 'openrouter.yaml', 'petstore.json', 'remote-com.json', 'stripe.json']
 
 for (const fileName of fixtures) {

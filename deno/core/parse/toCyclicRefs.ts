@@ -29,17 +29,51 @@ type PlacedRef = { ref: RawRef; pointer: string }
 /** The pointer of the value under `key` of the value at `pointer`. */
 const toChildPointer = (pointer: string, key: string | number): string => `${pointer}/${escapeSegment(String(key))}`
 
+/**
+ * Runs `walk` inside `value` unless `value` is one of `ancestors`, the
+ * objects on the way down to it. A document parsed from YAML can hold an
+ * object inside itself (a recursive anchor): the walk stops there. An object
+ * shared by two places is not an ancestor of the second, so it is walked at
+ * each of its pointers.
+ */
+const withinAncestors = (ancestors: Set<object>, value: object, walk: () => void): void => {
+  if (ancestors.has(value)) {
+    return
+  }
+
+  ancestors.add(value)
+
+  try {
+    walk()
+  } finally {
+    ancestors.delete(value)
+  }
+}
+
 /** Adds the refs inside `child`, the value under `key` of the value at `pointer`. A value that is not an object holds none, so its pointer is not built. */
-const addChildRefs = (child: unknown, pointer: string, key: string | number, found: PlacedRef[]): void => {
+const addChildRefs = (
+  child: unknown,
+  pointer: string,
+  key: string | number,
+  found: PlacedRef[],
+  ancestors: Set<object>
+): void => {
   if (typeof child === 'object' && child !== null) {
-    toSchemaRefs(child, toChildPointer(pointer, key), found)
+    toSchemaRefs(child, toChildPointer(pointer, key), found, ancestors)
   }
 }
 
 /** Every `$ref` object anywhere inside a raw schema at `pointer`, with its pointer, added to `found` in document order. */
-const toSchemaRefs = (value: unknown, pointer: string, found: PlacedRef[] = []): PlacedRef[] => {
+const toSchemaRefs = (
+  value: unknown,
+  pointer: string,
+  found: PlacedRef[] = [],
+  ancestors: Set<object> = new Set()
+): PlacedRef[] => {
   if (Array.isArray(value)) {
-    value.forEach((item, index) => addChildRefs(item, pointer, index, found))
+    withinAncestors(ancestors, value, () =>
+      value.forEach((item, index) => addChildRefs(item, pointer, index, found, ancestors))
+    )
 
     return found
   }
@@ -48,31 +82,35 @@ const toSchemaRefs = (value: unknown, pointer: string, found: PlacedRef[] = []):
     return found
   }
 
-  if (isRef(value)) {
-    found.push({ ref: value, pointer })
-  }
-
-  Object.entries(value).forEach(([key, child]) => {
-    if (DATA_KEYWORDS.includes(key) || key.startsWith('x-')) {
-      return
+  withinAncestors(ancestors, value, () => {
+    if (isRef(value)) {
+      found.push({ ref: value, pointer })
     }
 
-    if (SCHEMA_MAP_KEYWORDS.includes(key) && isPlainObject(child)) {
-      const mapPointer = toChildPointer(pointer, key)
+    Object.entries(value).forEach(([key, child]) => {
+      if (DATA_KEYWORDS.includes(key) || key.startsWith('x-')) {
+        return
+      }
 
-      Object.entries(child).forEach(([name, member]) => addChildRefs(member, mapPointer, name, found))
-    } else {
-      addChildRefs(child, pointer, key, found)
-    }
+      if (SCHEMA_MAP_KEYWORDS.includes(key) && isPlainObject(child)) {
+        const mapPointer = toChildPointer(pointer, key)
+
+        withinAncestors(ancestors, child, () =>
+          Object.entries(child).forEach(([name, member]) => addChildRefs(member, mapPointer, name, found, ancestors))
+        )
+      } else {
+        addChildRefs(child, pointer, key, found, ancestors)
+      }
+    })
   })
 
   return found
 }
 
 /** Every `$ref` object anywhere in a raw document, added to `found` in document order. */
-const toDocumentRefs = (value: unknown, found: RawRef[] = []): RawRef[] => {
+const toDocumentRefs = (value: unknown, found: RawRef[] = [], ancestors: Set<object> = new Set()): RawRef[] => {
   if (Array.isArray(value)) {
-    value.forEach(item => toDocumentRefs(item, found))
+    withinAncestors(ancestors, value, () => value.forEach(item => toDocumentRefs(item, found, ancestors)))
 
     return found
   }
@@ -81,11 +119,13 @@ const toDocumentRefs = (value: unknown, found: RawRef[] = []): RawRef[] => {
     return found
   }
 
-  if (isRef(value)) {
-    found.push(value)
-  }
+  withinAncestors(ancestors, value, () => {
+    if (isRef(value)) {
+      found.push(value)
+    }
 
-  Object.values(value).forEach(child => toDocumentRefs(child, found))
+    Object.values(value).forEach(child => toDocumentRefs(child, found, ancestors))
+  })
 
   return found
 }
