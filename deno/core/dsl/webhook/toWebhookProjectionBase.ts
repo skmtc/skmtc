@@ -113,7 +113,7 @@ export interface WebhookProjectionBaseClass<
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdType
   /** The config's `toExportPath`. */
   toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
+  /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToWebhookEnrichmentsArgs) => EnrichmentType | undefined
 }
 

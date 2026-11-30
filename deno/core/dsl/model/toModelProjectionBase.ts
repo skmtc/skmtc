@@ -135,7 +135,7 @@ export interface ModelProjectionBaseClass<
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
   /** The config's `toExportPath`. */
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
+  /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToModelEnrichmentsArgs) => EnrichmentType | undefined
 }
 

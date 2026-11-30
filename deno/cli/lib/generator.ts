@@ -22,7 +22,7 @@ import { readCliCorePin } from '@/lib/doctor-headless.ts'
 
 /**
  * The `@skmtc/core` range that the scaffold of `skmtc create` is written
- * for: the core minor of this CLI, as a caret range (`^0.61.0`). Before
+ * for: the core minor of this CLI, as a caret range (`^0.<minor>.0`). Before
  * version 1 a minor of core is a breaking change, and a caret range of a 0.x
  * version stops at the next minor, so the range says exactly that. The
  * templates are released with the CLI, so they are written for its core.

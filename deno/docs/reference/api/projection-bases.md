@@ -236,10 +236,11 @@ optional when the peer declares no options (an `options` key is then a
 type error) and required when it does — the `ProjectionOptionsRest`
 type in `@skmtc/core` encodes that rule.
 
-`defineAndRegister(args)` is inherited from `TsSnippet` — it builds a
-`TsDefinition` and registers it, but takes an explicit
-`destinationPath` (`TsDefineAndRegisterArgs`,
-`lang-typescript/src/register.ts`).
+`defineAndRegister` is not a method of a projection. To build a
+`TsDefinition` and register it, call the function
+`defineAndRegister(context, args)` from `@skmtc/lang-typescript` with
+`this.context`. Its `args` must have a `destinationPath`
+(`TsDefineAndRegisterArgs`, `lang-typescript/src/register.ts`).
 
 ### `register` lives on the lang veneer — core defines none
 
@@ -499,14 +500,22 @@ this.context.insertOperation({
 Generators almost always use the projection-base form because it
 reads cleaner and gets the destination right by default.
 
-### Why is `defineAndRegister` available on projection instances?
+### How does a projection register a Definition directly?
 
-It's inherited from the language snippet base (`TsSnippet`), for the
-rare case of registering a Definition directly without going through
-a peer Projection. Useful for small inline values (a constants
-table, a default-values object) that need to be rendered as
-`export const X = ...` but don't justify a full Projection of their
-own. Note it takes an explicit `destinationPath`.
+Call the function `defineAndRegister` from `@skmtc/lang-typescript`:
+
+```ts
+defineAndRegister(this.context, {
+  identifier,
+  value,
+  destinationPath: this.settings.exportPath
+})
+```
+
+Use it in the rare case where you register a Definition without a peer
+Projection. Examples are a constants table and a default-values
+object. They must render as `export const X = ...`, but they do not
+need a Projection of their own. Always give a `destinationPath`.
 
 Direct `defineAndRegister` bypasses cross-generator coordination
 (the resulting Definition isn't discoverable via `insertOperation`

@@ -90,9 +90,10 @@ export interface OasOperationIndexInstance<EnrichmentType = undefined> extends S
    * The definitions that match, or `undefined` when none does. With no query,
    * every definition.
    *
-   * Core matches on `name` only. A declaration's `type` is the language's, in
-   * its own identifier class, which core cannot name. A language package that
-   * has such a class overrides this method to match both.
+   * Core can match on `name` only, so a query with a `type` matches nothing.
+   * A declaration's `type` is the language's, in its own identifier class,
+   * which core cannot name. A language package that has such a class
+   * overrides this method to match both.
    */
   findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined
 }

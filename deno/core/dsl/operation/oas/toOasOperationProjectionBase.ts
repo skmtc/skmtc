@@ -195,7 +195,11 @@ export interface OasOperationBaseStatics<
   toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /** The config's `toIndex`; `undefined` when it has none. */
   toIndex: ((args: ToOasOperationIndexArgs<EnrichmentType>) => OasOperationIndexProjection) | undefined
-  /** The key of the definition, which shows the generator and subject that made it. */
+  /**
+   * The key of the definition. An operation projection's key holds the
+   * generator and the subject. An Index's key holds the generator, the file
+   * and the path of the Index, and never the subject.
+   */
   toGeneratorKey(args: ToGeneratorKeyArgs<EnrichmentType>): GeneratorKey
 }
 
@@ -212,7 +216,7 @@ export interface OasOperationProjectionBaseClass<
     args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>
   ): OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
   prototype: OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
-  /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
+  /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
 }
 
