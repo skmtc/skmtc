@@ -235,9 +235,9 @@ isSupported({ context, ref }) {
 }
 ```
 
-For a ref into a `$defs` entry or a property, `insertModel` calls the
-predicate with that ref. Pass the whole `ref` to `resolveSchemaRefOnce`,
-so the lookup finds the deep target, not a component of the same name.
+The predicate gets the whole `ref` (`{ refName, refPath }`). Pass it
+whole to `resolveSchemaRefOnce`, so the lookup finds a deep target, not
+a component of the same name. An insert calls no predicate.
 
 ## What the factory returns
 
@@ -411,12 +411,23 @@ for the schema of the entry with the base's `id`, and parses with it.
 This gives two rules:
 
 - **Put each generator that another generator inserts in the stack.**
-  An insert of a generator that is not in the stack fails, and the
-  message names the generator to add.
+  An insert of a generator that is not in the stack fails. When an
+  entry declares its `projections`, the run names each generator that
+  the stack lacks before it starts. A peer in the stack takes every
+  subject. To stop that, name the peer in `settings.skip`. Its entry
+  stays in the stack, and the run writes only what another generator
+  inserts.
 - **Write the type argument on each base**
   (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). It is the type
   of the entry's schema. A base with no type argument has enrichments
-  of type `undefined`.
+  of type `undefined`. Core does not compare the type argument with the
+  schema. Take the type from the schema, in `enrichments.ts`
+  (`type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>`),
+  and do not write it by hand.
+
+A projection class has the `id` that its base states. If a class
+extends a base and sets another `id`, the first insert of it fails. For
+a projection of another generator, call the base factory with that id.
 
 See [projection-bases](projection-bases.md).
 

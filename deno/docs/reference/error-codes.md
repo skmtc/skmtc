@@ -15,6 +15,8 @@ This file is the lookup reference for specific codes.
 | `manifest.parseIssues[].type` (OAS source) | `INVALID_SCHEMA`, `INVALID_DEPENDENCY_REF`, `MISSING_*_TYPE`, `UNEXPECTED_PROPERTY`, `INVALID_OPERATION`, … | [OAS parse-issue types](#oas-parse-issue-types) |
 | Output of `skmtc generate` (`parseIssues` with `--json`); the manifest on disk keeps the last good run | `RUN_FAILED` | [RUN_FAILED](#run_failed--error) |
 | Thrown on stderr during generate | `Registered definition mismatch: '<X>' in file '<Y>' …` | [Registered definition mismatch](#registered-definition-mismatch) |
+| Thrown on stderr during generate | `No entry in the stack has the id '<X>'` / `… generator(s) that are not in the stack` | [No entry in the stack](#no-entry-in-the-stack-has-the-id-x) |
+| Thrown on stderr during generate | `Projection class '<C>' sets the id '<X>', and its base states '<Y>'` | [Projection class sets the id](#projection-class-c-sets-the-id-x-and-its-base-states-y) |
 | Thrown on stderr during generate | `Max lookups reached` | [Max lookups reached](#max-lookups-reached) |
 | Thrown on stderr during generate | `Ref "<$ref>" not found` / `Ref type mismatch for "<$ref>"` | [Ref not found](#ref-ref-not-found) · [Ref type mismatch](#ref-type-mismatch-for-ref) |
 | During `skmtc bundle` or the bundle step of generate | `No matching export … for import` | [Generate-time errors](#generate-time-errors) |
@@ -743,6 +745,48 @@ stray variant key beside `main` in the enrichments block (for
 example a misspelled variant name) fans out an extra variant, and on
 a generator whose naming ignores the variant this surfaces as a key
 mismatch. Check `skmtc.config.json` variant keys first.
+
+### `No entry in the stack has the id '<X>'`
+
+**Full message format:** `No entry in the stack has the id '<X>'. The
+engine reads the enrichments of a generator with the schema of its
+entry. … In the stack: <ids>.`
+
+**When:** A generator inserts a definition of generator `<X>`, and the
+stack has no entry with that id. The engine reads the enrichments of a
+generator with the schema of its entry, so it cannot build the
+definition.
+
+**Remediation:** Two causes are possible.
+
+- Generator `<X>` is not in the project. Add it:
+  `skmtc install <X> <project>`. A generator in the project takes
+  every subject that it supports. To stop that for one that you added
+  only for another generator, name it in `settings.skip`.
+- A projection base and its entry state different ids. Make the `id`
+  of each base the `id` of its generator's entry.
+
+### `A generator in the stack inserts definitions of <N> generator(s) that are not in the stack`
+
+**Full message format:** `A generator in the stack inserts definitions
+of <N> generator(s) that are not in the stack: '<X>' (inserted by
+'<Y>'), … Add each one to the stack.`
+
+**When:** Before the run starts. An entry declares the projections
+that it inserts (`projections`), and the stack lacks the generator of
+one or more of them. The message names them all.
+
+**Remediation:** Add each generator that the message names, as for the
+error above.
+
+### `Projection class '<C>' sets the id '<X>', and its base states '<Y>'`
+
+**When:** A class extends a projection base and sets a static `id`
+that is not the `id` of the base.
+
+**Remediation:** Remove the `id` from the class. A projection has the
+id of its generator. For a projection of another generator, call the
+base factory with that id.
 
 ### `Max lookups reached`
 

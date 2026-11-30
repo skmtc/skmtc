@@ -104,7 +104,12 @@ package exports.
 - A peer must be in the stack. The engine reads the enrichments of a
   generator with the schema of its entry, so an insert of a generator
   that is not in the stack fails. The message names the generator to
-  add.
+  add. List each projection you insert in the entry's `projections`:
+  the run then names every generator that the stack lacks before it
+  starts.
+- A peer in the stack takes every subject that it supports. A consumer
+  who wants only what you insert names the peer in `settings.skip`:
+  its entry stays in the stack.
 
 What the insert gives you is the convention: the name, the file, the
 form of the declaration. When it is not what you want:
@@ -191,7 +196,15 @@ consumer writes them in `skmtc.config.json`. Its old name,
   the schema as its type argument
   (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). Write that
   argument on each base: a base with none has enrichments of type
-  `undefined`.
+  `undefined`. Core does not compare the argument with the schema, so
+  take the type from the schema in `enrichments.ts`
+  (`v.InferOutput<typeof enrichmentSchema>`).
+- The skeleton of this skill pins core 0.59, where a base also takes
+  `toEnrichmentSchema`. Keep that key in the skeleton's `base.ts` while
+  your generator is on a core older than 0.61, and remove it when you
+  move to 0.61.
+- A projection class has the id that its base states. Do not set an
+  `id` on the class: the first insert of it fails.
 - A generator with none exports
   `toEnrichmentSchema = () => emptyEnrichmentSchema`, and its bases
   take `EmptyEnrichments`.

@@ -18,6 +18,7 @@
  *    the destination shares the peer's namespace.
  */
 import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type {
   GenerateContextType,
   ModelProjectionConstructorArgs,
@@ -35,9 +36,20 @@ import { csharp } from './csLang.ts'
 import { toCsModelProjectionBase } from './toCsModelProjectionBase.ts'
 import { createRecord } from './createIdentifier.ts'
 
-/** An entry that transforms nothing. It gives its generator a place in the stack. */
-const toStackEntry = (id: string) =>
-  toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
 
 const toGenerateContext = (): GenerateContextType => {
   return new GenerateContext({
@@ -45,11 +57,7 @@ const toGenerateContext = (): GenerateContextType => {
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    // The generator of an inserted projection is in the stack: the engine
-    // reads its enrichments with the schema of its entry.
-    toGeneratorConfigMap: () =>
-      // deno-lint-ignore no-explicit-any
-      ({ '@spike/gen-csharp-option2': toStackEntry('@spike/gen-csharp-option2') }) as any
+    toGeneratorConfigMap: toStackOf('@spike/gen-csharp-option2')
   })
 }
 

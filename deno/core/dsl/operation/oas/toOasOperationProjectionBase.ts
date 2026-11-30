@@ -30,6 +30,7 @@ import type {
 } from '@/dsl/operation/oas/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
+import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -190,7 +191,7 @@ export const toOasOperationProjectionBase = <
       settings
     }: ToGeneratorKeyArgs<EnrichmentType>): GeneratorKey {
       return toOasOperationGeneratorKey({
-        generatorId: this.id,
+        generatorId: config.id,
         operation,
         variant: settings.variant ?? DEFAULT_VARIANT
       })
@@ -208,8 +209,9 @@ export const toOasOperationProjectionBase = <
       // reads off `this.settings.enrichments`. Subject is per-item
       // (`[id][path][method][variant]`) — the variant axis is core-owned, and
       // the engine has already asserted `'main'` exists; generator and stack
-      // are run-constants (`[id][_generator]`, `[_stack]`). The required
-      // composite schema parses the raw umbrella once — typed, cast-free.
+      // are run-constants (`[id][_generator]`, `[_stack]`). The schema of the
+      // generator's entry parses the raw umbrella once. The return type is
+      // this base's type argument, which nothing checks against that schema.
       // The helper routes the reads through the recording accessor
       // (consumption audit) and reports schema-dropped keys.
       return parseEnrichmentUmbrella({
@@ -237,13 +239,15 @@ export const toOasOperationProjectionBase = <
     constructor(args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>) {
       super({
         context: args.context,
-        // `new.target` is the most-derived class, so a subclass override of
-        // `id` reaches the key the value actually carries.
+        // `new.target` is the most-derived class, so the key is the one that
+        // its `toGeneratorKey` gives.
         generatorKey: new.target.toGeneratorKey({
           operation: args.operation,
           settings: args.settings
         })
       })
+
+      assertProjectionId(new.target, config.id)
 
       this.operation = args.operation
       this.settings = args.settings

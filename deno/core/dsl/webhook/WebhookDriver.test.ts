@@ -2,9 +2,9 @@ import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
 /**
  * Driver-level coverage for the webhook insertion lifecycle — the webhook
- * analogue of `OasOperationDriver.test.ts`. Exercises the three invariants
- * §4 calls out (peer-support guard, peer-variant guard, generatorKey
- * collision) plus the surrounding lifecycle (content-settings call, cross-file
+ * analogue of `OasOperationDriver.test.ts`. Exercises the two guards of an
+ * insert (peer-variant, generatorKey collision), that an insert does not ask
+ * the projection if it supports the webhook, plus the surrounding lifecycle (content-settings call, cross-file
  * import registration, Definition caching) the operation Driver pins.
  *
  * The webhook key carries a literal `webhook` discriminator segment

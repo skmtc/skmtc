@@ -193,6 +193,23 @@ type SubjectFilters<Filter> = {
  * Where a generator's kind comes in a run: the model generators, then the
  * operation generators, then the webhook generators.
  */
+/** How to keep a generator in the stack and stop it from taking every subject. */
+const SKIP_HINT =
+  `To keep a generator from generating for every subject, name it in settings.skip: ` +
+  `its entry stays in the stack, and only what another generator inserts is generated.`
+
+/** What an insert says when no entry in the stack has the id of its projection. */
+const toMissingEntryMessage = (generatorId: string, stackIds: string[]): string =>
+  `No entry in the stack has the id '${generatorId}'. The engine reads the enrichments of a ` +
+  `generator with the schema of its entry. Either the generator is not in the stack: add it. Or a ` +
+  `projection base and its entry state different ids: make them the same. ` +
+  `In the stack: ${stackIds.length > 0 ? stackIds.join(', ') : 'no generator'}. ${SKIP_HINT}`
+
+/** What a run says, before it starts, when its entries declare generators that are not in the stack. */
+const toMissingGeneratorsMessage = (missing: string[]): string =>
+  `A generator in the stack inserts definitions of ${missing.length} generator(s) that are ` +
+  `not in the stack: ${missing.join(', ')}. Add each one to the stack. ${SKIP_HINT}`
+
 const toKindRank = ({ type }: GeneratorConfig): number => {
   switch (type) {
     case 'model':
@@ -404,6 +421,9 @@ export class GenerateContext implements GenerateContextType {
    */
   #enrichmentAudit: EnrichmentAudit
 
+  /** See {@link #toEntriesById}. Made on the first lookup. */
+  #entriesById: Map<string, GeneratorConfig<unknown>> | undefined
+
   /** See {@link currentSubjectTrail}. */
   #currentSubjectTrail: StackTrail | undefined
 
@@ -453,26 +473,65 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
+   * The entries of the stack by generator id, built once for the run. A host
+   * can key its map by any name (`{ models: modelEntry }`), so the id of each
+   * entry is the key here, never the key of the host's map.
+   */
+  #toEntriesById(): Map<string, GeneratorConfig<unknown>> {
+    this.#entriesById ??= new Map(
+      Object.values(this.toGeneratorConfigMap<unknown>()).map(entry => [entry.id, entry])
+    )
+
+    return this.#entriesById
+  }
+
+  /**
    * The enrichment schema of a generator, from its entry. Each projection
    * base's `toEnrichments` parses with it: the enrichments of a generator
    * are one umbrella under its id, and the entry states its schema.
    *
-   * @throws when the generator is not in the stack.
+   * @throws when no entry in the stack has this id.
    */
   toEnrichmentSchema<EnrichmentType = undefined>(
     generatorId: string
   ): v.GenericSchema<EnrichmentType> {
-    const entry = this.toGeneratorConfigMap<EnrichmentType>()[generatorId]
+    const entries = this.#toEntriesById()
+    const entry = entries.get(generatorId)
 
     if (entry === undefined) {
-      throw new Error(
-        `Generator '${generatorId}' is not in the stack, and a definition of it is inserted. ` +
-          `Add '${generatorId}' to the stack: the enrichments of a generator are read with ` +
-          `the schema of its entry.`
-      )
+      throw new Error(toMissingEntryMessage(generatorId, [...entries.keys()]))
     }
 
-    return entry.toEnrichmentSchema()
+    // The caller names the type of the enrichments, and the schema is the
+    // entry's. Nothing compares the two, so the type is a claim here: a base
+    // whose type argument is not the type of its entry's schema type-checks.
+    return entry.toEnrichmentSchema() as v.GenericSchema<EnrichmentType>
+  }
+
+  /**
+   * Each generator that an entry says it inserts is in the stack. One error
+   * names every one that is not, so a user finds them all in one run.
+   *
+   * It reads the `projections` that each entry declares. An entry that
+   * declares none is not checked here: its first insert of a generator that
+   * is not in the stack fails with the same cause. A generator that
+   * `settings.skip` names whole inserts nothing, so it is left out.
+   */
+  #assertDeclaredGeneratorsInStack(generators: GeneratorConfig[]): void {
+    const entries = this.#toEntriesById()
+    const skipped = this.settings?.skip ?? []
+
+    const missing = generators
+      .filter(({ id }) => !skipped.includes(id))
+      .flatMap(entry =>
+        (entry.projections ?? [])
+          .filter(projection => !entries.has(projection.id))
+          .map(projection => `'${projection.id}' (inserted by '${entry.id}')`)
+      )
+
+    if (missing.length > 0) {
+      throw new Error(toMissingGeneratorsMessage([...new Set(missing)]))
+    }
   }
 
   /** Add a warning to this run's enrichment audit (deduplicated). */
@@ -580,6 +639,8 @@ export class GenerateContext implements GenerateContextType {
    */
   toArtifacts(stackTrail: StackTrail, release?: FileRelease): GenerateResult {
     const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
+
+    this.#assertDeclaredGeneratorsInStack(generators)
 
     // A run that gives each file when it is complete goes subject by
     // subject. Any other run goes generator by generator, by kind: the

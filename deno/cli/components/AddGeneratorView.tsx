@@ -8,6 +8,7 @@ import { StringTask } from './StringTask.tsx'
 import invariant from 'tiny-invariant'
 import { TaskBox } from './TaskBox.tsx'
 import { Spinner } from '@/components/Spinner.tsx'
+import { CoreConflictError } from '@/lib/stack-core.ts'
 
 type AddGeneratorViewProps = {
   project: Project
@@ -82,7 +83,13 @@ const AddGeneratorTask = ({ project, language }: AddGeneratorTaskProps) => {
       .catch(error => {
         console.error(error)
 
-        dispatchMessage({ error: `Failed to add generator "${generatorName}"` })
+        // A core conflict says which generators need which core. No file was written.
+        dispatchMessage({
+          error:
+            error instanceof CoreConflictError
+              ? `Did not add generator "${generatorName}". ${error.message}`
+              : `Failed to add generator "${generatorName}"`
+        })
       })
       .finally(() => {
         dispatch({ type: 'set-view', payload: { page: 'project', projectName: project.name } })

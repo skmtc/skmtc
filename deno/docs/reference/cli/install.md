@@ -3,8 +3,16 @@
 > Add JSR-hosted generators to a Skmtc project.
 
 Adds JSR import entries to the project's `deno.json#imports` and
-writes default settings to `skmtc.config.json`. Transitive peer
-dependencies resolve automatically.
+writes default settings to `skmtc.config.json`.
+
+`install` adds only the generators that you name. A generator can
+insert the output of another generator, for example a form generator
+that inserts a hook. That other generator must be in the project too:
+name it in the same `install`. If one is not in the project,
+`skmtc generate` fails and names it. A generator in the project takes
+every operation or model that it supports. To stop that for one that
+you added only for another generator, name it in
+[`settings.skip`](../../using/how-to/skip-or-include-operations.md).
 
 ## Synopsis
 

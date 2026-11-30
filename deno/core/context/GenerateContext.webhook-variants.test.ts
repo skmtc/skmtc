@@ -201,9 +201,7 @@ Deno.test('webhook variants - inserted peer webhook is deduped and imported into
     captureCurrentResult: () => {},
     // The peer is in the stack too: its enrichments are read with the schema
     // of its entry.
-    toGeneratorConfigMap: () =>
-      // deno-lint-ignore no-explicit-any
-      ({ ...toStackOf(['@test/peer-webhook'])(), '@test/caller-webhook': callerEntry }) as any
+    toGeneratorConfigMap: toStackOf(['@test/peer-webhook'], {}, [callerEntry])
   })
 
   const { files } = context.toArtifacts(new StackTrail(['test']))

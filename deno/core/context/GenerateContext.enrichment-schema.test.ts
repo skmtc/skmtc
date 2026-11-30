@@ -2,9 +2,10 @@
  * The enrichment schema of a generator is on its entry, and only there.
  *
  * A projection base has no schema. Its `toEnrichments` asks the run for the
- * schema of its generator's entry, by the generator's id. So a generator
- * whose projection is inserted must be in the stack, and its projections are
- * parsed with the schema that its entry states.
+ * schema of the entry with its generator's id. So a generator whose
+ * projection is inserted must be in the stack, its projections are parsed
+ * with the schema that its entry states, and a projection class has the id
+ * that its base states.
  *
  * Uses neutral doubles only (MockFile / MockDefinition / MockImport /
  * IdentifierBase) — core tests stay language-agnostic.
@@ -15,19 +16,23 @@ import * as log from '@std/log'
 import * as v from 'valibot'
 import { GenerateContext } from '@/context/GenerateContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { OasComponents } from '@/oas/components/Components.ts'
 import { OasDocument } from '@/oas/document/Document.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
+import { OasString } from '@/oas/string/String.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
@@ -72,12 +77,14 @@ const modelEnrichmentSchema: v.GenericSchema<ModelEnrichments> = v.object({
 
 // The base states the TYPE of the enrichments. It has no schema: the name
 // below is right only when the run parsed with the schema of the entry.
-class PetModel extends toModelProjectionBase<ModelEnrichments>(NeutralSnippet, {
+const ModelBase = toModelProjectionBase<ModelEnrichments>(NeutralSnippet, {
   id: MODELS_ID,
   toIdentifierName: ({ ref, enrichments }) => `${enrichments.generator.prefix}${ref.refName}`,
   toIdentifierType: () => ({ type: 'entity' }),
   toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
-}) {
+})
+
+class Model extends ModelBase {
   override toString() {
     return '{}'
   }
@@ -89,14 +96,26 @@ class Handler extends toOasOperationProjectionBase<EmptyEnrichments>(NeutralSnip
   toIdentifierType: () => ({ type: 'entity' }),
   toExportPath: () => '@/handlers/handler.ts'
 }) {
-  model = this.insertModel(PetModel, pet)
+  model = this.insertModel(Model, pet)
 
   override toString() {
     return this.model.toName()
   }
 }
 
+// It says what it inserts, so a run can name each missing generator before it starts.
 const handlersEntry = toOasOperationEntry({
+  id: HANDLERS_ID,
+  toEnrichmentSchema: () => emptyEnrichmentSchema,
+  projections: [Handler, Model],
+  transform: ({ context, operation, variant }) => {
+    context.insertOperation({ projection: Handler, operation, variant })
+  }
+})
+
+// The same generator with no `projections`: a run learns what it inserts
+// only when it inserts.
+const silentHandlersEntry = toOasOperationEntry({
   id: HANDLERS_ID,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform: ({ context, operation, variant }) => {
@@ -104,22 +123,23 @@ const handlersEntry = toOasOperationEntry({
   }
 })
 
-// In the stack for its schema. It takes no model itself, so each model in a
-// file is one that the handler inserted.
+// It takes each model of the document: `Pet` and `Tag`.
 const modelsEntry = toModelEntry({
   id: MODELS_ID,
   toEnrichmentSchema: () => modelEnrichmentSchema,
-  isSupported: () => false,
-  transform: () => {}
+  transform: ({ context, ref }) => {
+    context.insertModel(Model, ref)
+  }
 })
 
-type BuildContextArgs = {
-  // deno-lint-ignore no-explicit-any
-  stack: Record<string, any>
-  settings: ClientSettings | undefined
+const prefixSettings: ClientSettings = {
+  basePath: './out',
+  enrichments: { [MODELS_ID]: { _generator: { prefix: 'Api' } } }
 }
 
-const buildContext = ({ stack, settings }: BuildContextArgs) =>
+type ToConfigMap = <EnrichmentType = undefined>() => GeneratorsMapContainer<EnrichmentType>
+
+const buildContext = (toGeneratorConfigMap: ToConfigMap, settings: ClientSettings | undefined) =>
   new GenerateContext({
     document: {
       type: 'oas',
@@ -128,41 +148,44 @@ const buildContext = ({ stack, settings }: BuildContextArgs) =>
         info: new OasInfo({ title: 'Test', version: '1.0.0' }),
         operations: [
           new OasOperation({ path: '/pets', method: 'post', pathItem: undefined, responses: {} })
-        ]
+        ],
+        components: new OasComponents({
+          schemas: Object.fromEntries(['Pet', 'Tag'].map(name => [name, new OasString({})]))
+        })
       })
     },
     settings,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => stack
+    toGeneratorConfigMap
   })
 
-Deno.test('enrichment schema - an inserted model is parsed with the schema of its generator\'s entry', () => {
-  const context = buildContext({
-    stack: { [HANDLERS_ID]: handlersEntry, [MODELS_ID]: modelsEntry },
-    settings: {
-      basePath: './out',
-      enrichments: { [MODELS_ID]: { _generator: { prefix: 'Api' } } }
-    }
-  })
-
+/** The names of the definitions in one generated file, or none when the file is absent. */
+const toDefinitionNames = (context: GenerateContext, path: string, name: string): number => {
   const { files } = context.toArtifacts(new StackTrail(['test']))
+  const file = files.get(path)
 
-  const file = files.get('@/models/Pet.generated.ts')
+  if (file === undefined) {
+    return 0
+  }
+
   assertInstanceOf(file, CodeFileBase)
+
+  return file.findDefinitions({ name })?.length ?? 0
+}
+
+Deno.test("enrichment schema - an inserted model is parsed with the schema of its generator's entry", () => {
+  const context = buildContext(toStackOf([], {}, [handlersEntry, modelsEntry]), prefixSettings)
 
   // The name comes from `enrichments.generator.prefix`, which only the
   // entry's schema lets through.
-  assertEquals(file.findDefinitions({ name: 'ApiPet' })?.length, 1)
+  assertEquals(toDefinitionNames(context, '@/models/Pet.generated.ts', 'ApiPet'), 1)
 })
 
-Deno.test('enrichment schema - a value that the entry\'s schema refuses fails the insert, and names its place', () => {
-  const context = buildContext({
-    stack: { [HANDLERS_ID]: handlersEntry, [MODELS_ID]: modelsEntry },
-    settings: {
-      basePath: './out',
-      enrichments: { [MODELS_ID]: { _generator: { prefix: 7 } } }
-    }
+Deno.test("enrichment schema - a value that the entry's schema refuses fails the insert, and names its place", () => {
+  const context = buildContext(toStackOf([], {}, [handlersEntry, modelsEntry]), {
+    basePath: './out',
+    enrichments: { [MODELS_ID]: { _generator: { prefix: 7 } } }
   })
 
   const error = assertThrows(() => context.toArtifacts(new StackTrail(['test'])), Error)
@@ -171,14 +194,77 @@ Deno.test('enrichment schema - a value that the entry\'s schema refuses fails th
   assertStringIncludes(error.message, 'prefix')
 })
 
-Deno.test('enrichment schema - an insert of a generator that is not in the stack fails, and names the generator', () => {
-  const context = buildContext({
-    stack: { [HANDLERS_ID]: handlersEntry },
-    settings: undefined
-  })
+Deno.test('enrichment schema - the entry is found by its id, whatever key the host gives it', () => {
+  // A host can key its map by any name. A lookup by that key would find no
+  // entry here, or the entry of another generator.
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    handlers: handlersEntry,
+    models: modelsEntry
+  }
+  // The run asks for the map once for each enrichment type its caller names.
+  const toNamedStack: ToConfigMap = <EnrichmentType = undefined>() =>
+    stack as GeneratorsMapContainer<EnrichmentType>
+
+  const context = buildContext(toNamedStack, prefixSettings)
+
+  assertEquals(toDefinitionNames(context, '@/models/Pet.generated.ts', 'ApiPet'), 1)
+})
+
+Deno.test('enrichment schema - a generator that settings.skip names whole keeps its entry, and generates only what is inserted', () => {
+  // The way to have a peer in the stack and not have it take every subject.
+  const settings: ClientSettings = { ...prefixSettings, skip: [MODELS_ID] }
+
+  const pets = buildContext(toStackOf([], {}, [handlersEntry, modelsEntry]), settings)
+  const tags = buildContext(toStackOf([], {}, [handlersEntry, modelsEntry]), settings)
+
+  // The handler inserts `Pet`. No generator inserts `Tag`.
+  assertEquals(toDefinitionNames(pets, '@/models/Pet.generated.ts', 'ApiPet'), 1)
+  assertEquals(toDefinitionNames(tags, '@/models/Tag.generated.ts', 'ApiTag'), 0)
+
+  // With no skip, the model generator takes `Tag` too.
+  const unskipped = buildContext(toStackOf([], {}, [handlersEntry, modelsEntry]), prefixSettings)
+  assertEquals(toDefinitionNames(unskipped, '@/models/Tag.generated.ts', 'ApiTag'), 1)
+})
+
+Deno.test('enrichment schema - a run names each generator that an entry declares and the stack lacks, before it starts', () => {
+  const context = buildContext(toStackOf([], {}, [handlersEntry]), undefined)
 
   const error = assertThrows(() => context.toArtifacts(new StackTrail(['test'])), Error)
 
-  assertStringIncludes(error.message, `Generator '${MODELS_ID}' is not in the stack`)
-  assertStringIncludes(error.message, `Add '${MODELS_ID}' to the stack`)
+  assertStringIncludes(error.message, `'${MODELS_ID}' (inserted by '${HANDLERS_ID}')`)
+  assertStringIncludes(error.message, 'Add each one to the stack')
+  assertStringIncludes(error.message, 'settings.skip')
+})
+
+Deno.test('enrichment schema - an insert with no entry for its generator fails, and says which ids the stack has', () => {
+  // This entry declares no projections, so the run learns of the insert
+  // when it happens.
+  const context = buildContext(toStackOf([], {}, [silentHandlersEntry]), undefined)
+
+  const error = assertThrows(() => context.toArtifacts(new StackTrail(['test'])), Error)
+
+  assertStringIncludes(error.message, `No entry in the stack has the id '${MODELS_ID}'`)
+  // Both causes: the generator is missing, or a base and its entry differ in id.
+  assertStringIncludes(error.message, 'add it')
+  assertStringIncludes(error.message, 'state different ids')
+  assertStringIncludes(error.message, `In the stack: ${HANDLERS_ID}`)
+})
+
+Deno.test('enrichment schema - a projection class that sets an id other than the id of its base is refused', () => {
+  // A projection has the id of its generator. With another id on the class,
+  // its key would have one id and its enrichments another.
+  class Renamed extends ModelBase {
+    static override id = '@test/renamed'
+
+    override toString() {
+      return '{}'
+    }
+  }
+
+  const context = buildContext(toStackOf(['@test/renamed'], {}, [modelsEntry]), prefixSettings)
+
+  const error = assertThrows(() => context.insertModel(Renamed, pet), Error)
+
+  assertStringIncludes(error.message, "sets the id '@test/renamed'")
+  assertStringIncludes(error.message, `its base states '${MODELS_ID}'`)
 })

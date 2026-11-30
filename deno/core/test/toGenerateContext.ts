@@ -1,6 +1,6 @@
 import { GenerateContext, OasDocument } from '@skmtc/core'
 import * as log from 'jsr:@std/log@0.224/logger'
-import { toStackOf } from './toStackOf.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 
 /**
  * A generate context over an empty document. `generatorIds` names the

@@ -16,7 +16,6 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { Method } from '@/types/Method.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
 import type { OasOperationIndexConstructorArgs } from '@/dsl/operation/oas/toOasOperationIndexBase.ts'
@@ -244,8 +243,7 @@ Deno.test('a projection whose value holds no definitions is not an Index', () =>
     toIdentifierType: () => ({ type: 'variable' }),
     toExportPath: () => '@/unused.ts',
     // @ts-expect-error - its value holds no definitions, which is the point
-    toIndex: () => NotAnIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => NotAnIndex
   })
 
   class Member extends MemberBase {

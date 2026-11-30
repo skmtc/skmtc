@@ -1,4 +1,5 @@
 import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema, toModelEntry } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type { EmptyEnrichments, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
@@ -7,9 +8,20 @@ import { toKtOasOperationIndexBase } from './toKtOasOperationIndexBase.ts'
 import { toKtOasOperationProjectionBase } from './toKtOasOperationProjectionBase.ts'
 import { KtFunctionValue } from './KtFunctionValue.ts'
 
-/** An entry that transforms nothing. It gives its generator a place in the stack. */
-const toStackEntry = (id: string) =>
-  toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
 
 const toOperation = (method: 'get' | 'post', path: string) =>
   new OasOperation({ path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
@@ -27,11 +39,7 @@ const toContext = (operations: OasOperation[]) =>
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    // The generator of an inserted projection is in the stack: the engine
-    // reads its enrichments with the schema of its entry.
-    toGeneratorConfigMap: () =>
-      // deno-lint-ignore no-explicit-any
-      ({ '@test/gen-kotlin': toStackEntry('@test/gen-kotlin') }) as any
+    toGeneratorConfigMap: toStackOf('@test/gen-kotlin')
   })
 
 const ServiceBase = toKtOasOperationIndexBase<EmptyEnrichments>({

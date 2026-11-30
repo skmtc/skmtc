@@ -176,9 +176,13 @@ class ForgetfulWebhook extends toWebhookProjectionBase<Enrichments, IdentifierTy
 /** A non-literal trailing argument carrying a key the helper must not forward. */
 const bag: InsertModelOptions = { destinationPath: '@/somewhere/else.ts' }
 
-class LeakyHandler extends HandlerBase {
-  static override id = '@test/leaky-handler'
-  static override toExportPath = () => '@/handlers/leaky.ts'
+// Its own base: a projection has the id that its base states.
+class LeakyHandler extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+  id: '@test/leaky-handler',
+  toIdentifierName: () => 'handler',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: () => '@/handlers/leaky.ts'
+}) {
   peer = this.insertModel(PlainModel, pet, bag)
 
   override toString() {
@@ -212,12 +216,8 @@ const buildContext = <V extends GeneratedValue>(
     captureCurrentResult: () => {},
     // The handler inserts the models of other generators. Each of them is in
     // the stack, because a generator's enrichments are read with the schema
-    // of its entry. `@test/handler` is there too: a class that extends the
-    // handler's base under another id still reads its enrichments under the
-    // id of that base.
-    toGeneratorConfigMap: () =>
-      // deno-lint-ignore no-explicit-any
-      ({ ...toStackOf([...PEER_IDS, '@test/handler'])(), [projection.id]: entry }) as any
+    // of its entry.
+    toGeneratorConfigMap: toStackOf(PEER_IDS, {}, [entry])
   })
 }
 

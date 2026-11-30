@@ -18,6 +18,7 @@
  * - head+value: `data-class` identifier head + parameter-list value
  */
 import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type {
   Enrichments,
   GenerateContextType,
@@ -34,9 +35,20 @@ import { createDataClass } from './createIdentifier.ts'
 import { sanitizePropertyName } from './sanitizePropertyName.ts'
 import { toKtModelProjectionBase } from './toKtModelProjectionBase.ts'
 
-/** An entry that transforms nothing. It gives its generator a place in the stack. */
-const toStackEntry = (id: string) =>
-  toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
 
 const toGenerateContext = (): GenerateContextType => {
   return new GenerateContext({
@@ -44,11 +56,7 @@ const toGenerateContext = (): GenerateContextType => {
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    // The generator of an inserted projection is in the stack: the engine
-    // reads its enrichments with the schema of its entry.
-    toGeneratorConfigMap: () =>
-      // deno-lint-ignore no-explicit-any
-      ({ '@skill/lang-kotlin-example': toStackEntry('@skill/lang-kotlin-example') }) as any
+    toGeneratorConfigMap: toStackOf('@skill/lang-kotlin-example')
   })
 }
 

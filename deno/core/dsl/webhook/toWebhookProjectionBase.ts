@@ -27,6 +27,7 @@ import type {
 } from '@/dsl/webhook/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
+import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 
 /**
  * Configuration for {@link toWebhookProjectionBase}.
@@ -101,8 +102,9 @@ export const toWebhookProjectionBase = <
       // reads off `this.settings.enrichments`. Subject is per-item
       // (`[id][name][method][variant]`) — the variant axis is core-owned, and
       // the engine has already asserted `'main'` exists; generator and stack
-      // are run-constants (`[id][_generator]`, `[_stack]`). The required
-      // composite schema parses the raw umbrella once — typed, cast-free.
+      // are run-constants (`[id][_generator]`, `[_stack]`). The schema of the
+      // generator's entry parses the raw umbrella once. The return type is
+      // this base's type argument, which nothing checks against that schema.
       // The helper routes the reads through the recording accessor
       // (consumption audit) and reports schema-dropped keys.
       return parseEnrichmentUmbrella({
@@ -136,6 +138,8 @@ export const toWebhookProjectionBase = <
           variant: args.settings.variant ?? DEFAULT_VARIANT
         })
       })
+
+      assertProjectionId(new.target, config.id)
 
       this.webhook = args.webhook
       this.settings = args.settings

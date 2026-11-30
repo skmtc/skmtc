@@ -333,39 +333,6 @@ Deno.test('ModelDriver - constructed without a variant defaults to main', () => 
   assertEquals(driver.settings.identifier.name, 'Customer')
 })
 
-Deno.test('ModelDriver - projection without isSupported is treated as supporting all', () => {
-  const ZodGen = class extends toTsModelProjectionBase({
-    id: '@scope/gen-zod',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
-  }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
-    static schemaToValueFn: any = () => ({ toString: () => '' })
-    static createIdentifier = createVariable
-    override toString() {
-      return `z.object({})`
-    }
-  }
-
-  // Shadow the factory-injected default with `undefined` to simulate a
-  // hand-rolled / pre-capability projection that never defined the static.
-  Object.defineProperty(ZodGen, 'isSupported', { value: undefined })
-
-  const context = makeContext({
-    document: makeDoc(['Customer']),
-    settings: {}
-  })
-
-  const driver = new ModelDriver({
-    context,
-    projection: ZodGen,
-    ref: toSchemaComponentRef('Customer' as RefName)
-  })
-
-  assertEquals(driver.settings.identifier.name, 'Customer')
-})
-
 Deno.test('toModelGeneratorKey - omitted variant defaults to main', () => {
   assertEquals(
     toModelGeneratorKey({ generatorId: '@scope/gen-zod', ref: toSchemaComponentRef('Customer' as RefName) }),

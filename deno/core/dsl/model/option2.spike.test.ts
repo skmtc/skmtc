@@ -99,7 +99,7 @@ Deno.test('option2 spike - static lang is inherited through the factory chain', 
   assertEquals(SpikeModel.lang, typescript)
 })
 
-Deno.test('option2 spike - insertModel end-to-end with an EMPTY config map; keyless snippet registers', () => {
+Deno.test('option2 spike - insertModel end-to-end with an entry that states no language; keyless snippet registers', () => {
   const context = toGenerateContext(['@spike/gen-option2'])
 
   const inserted = context.insertModel(SpikeModel, toSchemaComponentRef('User' as RefName))

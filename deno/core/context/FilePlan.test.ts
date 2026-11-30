@@ -15,6 +15,7 @@ import type { DeclaredOasOperationProjection, DeclaredProjection } from '@/dsl/D
 import type { ToOasOperationExportPathArgs } from '@/dsl/operation/oas/types.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
+import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { toModelKey, toSchemaComponentRef } from '@/helpers/refFns.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import * as v from 'valibot'
@@ -71,7 +72,18 @@ const toEntries = (operationProjections: DeclaredProjection[]) => ({
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     projections: operationProjections,
     transform: () => {}
-  })
+  }),
+  // A generator whose projection an entry declares must be in the stack.
+  // This one is a webhook generator and the document has no webhook, so it
+  // reads no enrichment in the run: only the plan reads for its projections.
+  ...Object.fromEntries(
+    operationProjections
+      .filter(({ id }) => id !== 'models' && id !== 'operations')
+      .map(({ id }) => [
+        id,
+        toWebhookEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+      ])
+  )
 })
 
 type Planned = {
@@ -553,8 +565,8 @@ Deno.test('FilePlan - a subject that has run, or that the plan was not given, ho
 
 // The trap: every read of an enrichment counts as a use in the run's audit.
 // The plan reads for a projection that the run may never insert. Here
-// `peer` is only in a list, and no generator of the run has that id: the
-// run must still say that its enrichments name no generator.
+// `peer` is only in a list, and its generator reads nothing in the run: the
+// run must still say that no subject used its enrichments.
 Deno.test('FilePlan - building the plan leaves the warnings of the run as they are', () => {
   const peer: DeclaredProjection = { ...modelFiles, id: 'peer' }
   const settings: ClientSettings = { enrichments: { peer: { Tag: { main: {} } } } }
@@ -571,7 +583,7 @@ Deno.test('FilePlan - building the plan leaves the warnings of the run as they a
     toGeneratorConfigMap: () => toEntries([operationFiles, peer])
   })
 
-  assertEquals(toWarnings(planned.context), [{ type: 'UNKNOWN_GENERATOR_ID', path: ['peer'] }])
+  assertEquals(toWarnings(planned.context), [{ type: 'UNCONSUMED_ENRICHMENT', path: ['peer'] }])
   assertEquals(toWarnings(planned.context), toWarnings(unplanned))
 })
 

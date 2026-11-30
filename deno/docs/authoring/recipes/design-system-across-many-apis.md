@@ -64,9 +64,10 @@ exports:
 import { capitalize } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
+import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
-export const ZodBase = toTsModelProjectionBase({
+export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
 
   // House style: PascalCase with "Schema" suffix

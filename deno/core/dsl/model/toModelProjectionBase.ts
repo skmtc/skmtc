@@ -28,6 +28,7 @@ import type {
 } from '@/dsl/model/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
+import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -133,8 +134,9 @@ export const toModelProjectionBase = <
       // `refName` for a ref that does not point at a component, `toModelKey`)
       // — the variant axis is core-owned, and the
       // engine has already asserted `'main'` exists; generator and stack are
-      // run-constants (`[id][_generator]`, `[_stack]`). The required composite
-      // schema parses the raw umbrella once — typed, cast-free.
+      // run-constants (`[id][_generator]`, `[_stack]`). The schema of the
+      // generator's entry parses the raw umbrella once. The return type is
+      // this base's type argument, which nothing checks against that schema.
       // The helper routes the reads through the recording accessor
       // (consumption audit) and reports schema-dropped keys.
       return parseEnrichmentUmbrella({
@@ -169,6 +171,8 @@ export const toModelProjectionBase = <
           variant: args.settings.variant ?? DEFAULT_VARIANT
         })
       })
+
+      assertProjectionId(new.target, config.id)
 
       this.ref = args.ref
       this.settings = args.settings
