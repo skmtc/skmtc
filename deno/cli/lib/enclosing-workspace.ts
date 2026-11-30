@@ -10,6 +10,7 @@ import { exists } from '@std/fs/exists'
 import { expandGlob } from '@std/fs/expand-glob'
 import { parse } from '@std/jsonc'
 import { dirname } from '@std/path/dirname'
+import { fromFileUrl } from '@std/path/from-file-url'
 import { isGlob } from '@std/path/is-glob'
 import { join } from '@std/path/join'
 import { resolve } from '@std/path/resolve'
@@ -27,13 +28,13 @@ const workspaceSchema = v.object({
 /** Deno accepts an import that is not a string, such as `null`, and does not use it. */
 const importsSchema = v.record(v.string(), v.unknown())
 
-/** The fields that decide what a member's imports resolve to. */
+/** The fields that decide what a member's imports resolve to. Deno reads `null` as no value. */
 const rootSchema = v.object({
   name: v.optional(v.unknown()),
   exports: v.optional(v.unknown()),
-  imports: v.optional(importsSchema),
-  scopes: v.optional(v.record(v.string(), importsSchema)),
-  links: v.optional(v.array(v.string()))
+  imports: v.nullish(importsSchema),
+  scopes: v.nullish(v.record(v.string(), importsSchema)),
+  links: v.nullish(v.array(v.string()))
 })
 
 type Imports = Record<string, unknown>
@@ -92,18 +93,20 @@ export const findEnclosingWorkspace = async ({
   if (!parsed.success) {
     throw new Error(`${root.configPath} is not valid: ${v.summarize(parsed.issues)}`)
   }
-  const { name, exports, imports: rootImports, scopes = {}, links = [] } = parsed.output
+  const { name, exports, imports: rootImports, scopes, links } = parsed.output
 
   // A link is how Deno takes a package from a folder, by the rules that it
   // has for a member: by its name, for each `jsr:` range that its version
   // fits, also in other packages, and with its own imports. The root cannot
-  // be a link, because its workspace would come with it.
-  const memberLinks = (
-    await Promise.all(
-      members
-        .filter(member => member !== project)
-        .map(async member => ((await hasConfig(member)) ? [member] : []))
-    )
+  // be a link, because its workspace would come with it. A folder with only
+  // a package.json is left out: Deno links an npm package only with a
+  // node_modules folder, which the read does not have.
+  const folders = [
+    ...(links ?? []).map(link => toLinkFolder(link, root.folder)),
+    ...members.filter(member => member !== project)
+  ]
+  const linkedFolders = (
+    await Promise.all(folders.map(async folder => ((await hasConfig(folder)) ? [folder] : [])))
   ).flat()
 
   return {
@@ -111,16 +114,16 @@ export const findEnclosingWorkspace = async ({
     toConfig: imports => ({
       imports: {
         ...toAbsoluteImports(toPackageImports(name, exports), root.folder),
-        ...toAbsoluteImports(rootImports, root.folder),
+        ...toAbsoluteImports(rootImports ?? {}, root.folder),
         ...toAbsoluteImports(imports, project)
       },
       scopes: Object.fromEntries(
-        Object.entries(scopes).map(([scope, scopeImports]) => [
+        Object.entries(scopes ?? {}).map(([scope, scopeImports]) => [
           toAbsolute(scope, root.folder),
           toAbsoluteImports(scopeImports, root.folder)
         ])
       ),
-      links: [...links.map(link => resolve(root.folder, link)), ...memberLinks]
+      links: linkedFolders
     })
   }
 }
@@ -155,6 +158,10 @@ const readConfig = async (path: string): Promise<unknown> => {
     return undefined
   }
 }
+
+/** Deno accepts a path or a `file:` URL. */
+const toLinkFolder = (link: string, root: string): string =>
+  link.startsWith('file:') ? fromFileUrl(link) : resolve(root, link)
 
 const hasConfig = async (folder: string): Promise<boolean> =>
   (await Promise.all(CONFIG_NAMES.map(name => exists(join(folder, name))))).includes(true)

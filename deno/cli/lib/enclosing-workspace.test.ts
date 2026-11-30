@@ -16,6 +16,10 @@ const findInApp = async ({ root, contents = {} }: AppArgs) => {
   try {
     await Deno.mkdir(projectPath, { recursive: true })
     await Deno.mkdir(join(directory, 'lib'))
+    await Deno.mkdir(join(directory, 'linked'))
+    await Deno.writeTextFile(join(directory, 'linked', 'deno.json'), '{}')
+    await Deno.mkdir(join(directory, 'npm-linked'))
+    await Deno.writeTextFile(join(directory, 'npm-linked', 'package.json'), '{}')
     await Deno.writeTextFile(join(directory, 'deno.json'), JSON.stringify(root))
     await Deno.writeTextFile(
       join(directory, 'lib', 'deno.json'),
@@ -62,7 +66,7 @@ Deno.test('findEnclosingWorkspace - the project wins over the root, and each pat
       exports: { '.': './root.ts', './sub': './sub.ts' },
       imports: { helper: './helper.ts', shared: 'jsr:@acme/shared@1', off: null },
       scopes: { './old/': { helper: './old.ts' } },
-      links: ['../linked']
+      links: ['./linked', './npm-linked']
     }
   })
 
@@ -78,7 +82,8 @@ Deno.test('findEnclosingWorkspace - the project wins over the root, and each pat
         '@acme/gen-a': `${url}.skmtc/api/gen-a/mod.ts`
       },
       scopes: { [`${url}old/`]: { helper: `${url}old.ts` } },
-      links: [join(directory, '..', 'linked'), join(directory, 'lib')]
+      // Not npm-linked, which has only a package.json.
+      links: [join(directory, 'linked'), join(directory, 'lib')]
     }
   )
 })

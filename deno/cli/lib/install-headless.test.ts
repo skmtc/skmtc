@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { join } from '@std/path/join'
+import { toFileUrl } from '@std/path/to-file-url'
 import { installHeadless, type InstallHeadlessResult } from '@/lib/install-headless.ts'
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
 import { spy, stub } from '@std/testing/mock'
@@ -950,6 +951,10 @@ const parentConfigs = [
     config:
       '{"workspace":["./.skmtc/api"],"name":"@x/y","version":"1.0.0",' +
       '"exports":{".":"./m.ts","./i":null},"imports":{"off":null},"scopes":{"./old/":{"off":null}}}'
+  },
+  {
+    name: 'a workspace root with null fields',
+    config: '{"workspace":["./.skmtc/api"],"imports":null,"scopes":null,"links":null}'
   }
 ]
 
@@ -969,6 +974,84 @@ parentConfigs.forEach(({ name, config }) => {
         )
       })
     })
+  })
+})
+
+Deno.test('install - works with a npm link and a URL link in the workspace root', async () => {
+  const files = {
+    '../../npm-linked/package.json': '{"name":"npm-linked","version":"1.0.0"}',
+    '../../linked/deno.json': '{"name":"@app/linked","version":"1.0.0","exports":"./mod.ts"}',
+    '../../linked/mod.ts': "export const id = '@acme/gen-l'\n",
+    'gen-l/mod.ts': "import { id } from 'jsr:@app/linked@1'\nexport default { id }\n"
+  }
+
+  await withJsrRegistryServer(toStackRegistry([needsB, genB]), async () => {
+    await withStackProject(
+      { imports: { '@acme/gen-l': './gen-l/mod.ts' }, files },
+      async ({ projectName, projectPath, openRoot }) => {
+        const app = join(projectPath, '..', '..')
+        await Deno.writeTextFile(
+          join(app, 'deno.json'),
+          JSON.stringify({
+            workspace: ['./.skmtc/api'],
+            links: ['./npm-linked', toFileUrl(join(app, 'linked')).href],
+            nodeModulesDir: 'auto'
+          })
+        )
+
+        const { added } = await installHeadless({
+          skmtcRoot: await openRoot(),
+          projectName,
+          generators: ['@acme/gen-a']
+        })
+        assertEquals(
+          added.map(({ moduleName }) => moduleName),
+          ['@acme/gen-b']
+        )
+      }
+    )
+  })
+})
+
+Deno.test('install - keeps the locked version of what another workspace member imports', async () => {
+  // Only the member imports gen-b. Its range is locked to 0.1.0.
+  const registry = toStackRegistry([{ id: '@acme/gen-x' }, genB, { id: '@acme/gen-d' }])
+  const files = {
+    ...workspaceMemberFiles,
+    '../../gens/gen-x/deno.json': JSON.stringify({
+      name: '@acme/gen-x',
+      version: '0.1.0',
+      exports: './mod.ts',
+      imports: { '@acme/gen-b': 'jsr:@acme/gen-b@^0.1.0' }
+    }),
+    '../../gens/gen-x/mod.ts': [
+      "import { Projection } from '@acme/gen-b'",
+      "export default { id: '@acme/gen-x', projections: [Projection] }",
+      ''
+    ].join('\n')
+  }
+
+  await withJsrRegistryServer(registry, async () => {
+    await withStackProject(
+      { imports: { '@acme/gen-x': 'jsr:@acme/gen-x@0.1.0' }, files },
+      async ({ projectName, projectPath, openRoot }) => {
+        await bundleHeadless({ skmtcRoot: await openRoot(), projectName })
+        registry['@acme/gen-b']['0.1.5'] = toFixtureGenerator({ ...genB, version: '0.1.5' })
+        await emptyDir(Deno.env.get('DENO_DIR') ?? '')
+
+        const { added } = await installHeadless({
+          skmtcRoot: await openRoot(),
+          projectName,
+          generators: ['@acme/gen-d']
+        })
+
+        assertEquals(
+          added.map(({ moduleName, version }) => `${moduleName}@${version}`),
+          ['@acme/gen-b@0.1.0']
+        )
+        assertEquals(await readBundledVersions(projectPath, '@acme/gen-b'), ['0.1.0'])
+      }
+    )
   })
 })
 

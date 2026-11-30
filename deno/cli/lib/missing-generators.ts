@@ -116,7 +116,9 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
     const lockPath = workspace?.lockPath ?? join(projectPath, 'deno.lock')
     const temporaryLockPath = join(directory, 'deno.lock')
     if (await exists(lockPath, { isFile: true })) {
-      await Deno.copyFile(lockPath, temporaryLockPath)
+      await (workspace === undefined
+        ? Deno.copyFile(lockPath, temporaryLockPath)
+        : copyWorkspaceLock(lockPath, temporaryLockPath))
     }
     const resolutionArgs = [
       '--config',
@@ -157,6 +159,29 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
     // A temporary folder that stays does no harm, and an error here would
     // replace the one that says what went wrong.
     await Deno.remove(directory, { recursive: true }).catch(() => undefined)
+  }
+}
+
+/**
+ * Copies a lock without its `workspace` part, which lists what each member
+ * imports. The read's config has no members, so Deno would take their
+ * imports as removed, and resolve them again to newer versions.
+ */
+const copyWorkspaceLock = async (lockPath: string, copyPath: string): Promise<void> => {
+  const text = await Deno.readTextFile(lockPath)
+  await Deno.writeTextFile(copyPath, toLockWithoutWorkspace(text))
+}
+
+const toLockWithoutWorkspace = (text: string): string => {
+  try {
+    const { workspace: _workspace, ...lock } = v.parse(
+      v.record(v.string(), v.unknown()),
+      JSON.parse(text)
+    )
+    return JSON.stringify(lock)
+  } catch {
+    // Deno says what is wrong with it.
+    return text
   }
 }
 
