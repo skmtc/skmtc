@@ -10,7 +10,8 @@ A "Projection" is a named, file-level generated artifact. The two
 projection flavors differ in their input — schema components (model)
 or OAS operations — but share the same instance API. There are no named base classes to
 extend directly: the factory *returns* the base class, configured
-with the generator's statics.
+with the generator's statics. Only the types of that class and of its
+instances have names (see [Types of the returned class](#types-of-the-returned-class)).
 
 ## Source
 
@@ -60,6 +61,31 @@ at its root. The veneer also parameterizes the config with
 `TsIdentifierType`, so `toIdentifierType`'s return type tightens to
 TypeScript's entity vocabulary, and adds the `register` /
 `registerInto` methods core deliberately doesn't define (see below).
+
+## Types of the returned class
+
+Each factory has two named types. One is the class, with its statics.
+The other is an instance, with the members that a projection reads on
+`this`. Do not extend these types. Extend the class that the factory
+returns.
+
+| Factory | Class | Instance |
+|---|---|---|
+| `toModelProjectionBase` | `ModelProjectionBaseClass` | `ModelProjectionInstance` |
+| `toOasOperationProjectionBase` | `OasOperationProjectionBaseClass` | `OasOperationProjectionInstance` |
+| `toOasOperationIndexBase` | `OasOperationIndexBaseClass` | `OasOperationIndexInstance` |
+| `toWebhookProjectionBase` | `WebhookProjectionBaseClass` | `WebhookProjectionInstance` |
+
+The TypeScript veneers use the same names with a `Ts` prefix, such as
+`TsModelProjectionInstance`. A veneer's instance also has the methods of
+`TsProjectionRegister`: `register` and `registerInto`.
+
+Three interfaces in core hold the members that these types share:
+
+- `ProjectionModelInserts`: `insertModel` and `insertNormalizedModel`.
+- `ProjectionOperationInserts`: `insertOperation`.
+- `OasOperationBaseStatics`: the statics of the operation class and the
+  Index class.
 
 ## Common shape
 
@@ -210,10 +236,11 @@ optional when the peer declares no options (an `options` key is then a
 type error) and required when it does — the `ProjectionOptionsRest`
 type in `@skmtc/core` encodes that rule.
 
-`defineAndRegister(args)` is inherited from `TsSnippet` — it builds a
-`TsDefinition` and registers it, but takes an explicit
-`destinationPath` (`TsDefineAndRegisterArgs`,
-`lang-typescript/src/register.ts`).
+`defineAndRegister` is not a method of a projection. To build a
+`TsDefinition` and register it, call the function
+`defineAndRegister(context, args)` from `@skmtc/lang-typescript` with
+`this.context`. Its `args` must have a `destinationPath`
+(`TsDefineAndRegisterArgs`, `lang-typescript/src/register.ts`).
 
 ### `register` lives on the lang veneer — core defines none
 
@@ -473,14 +500,22 @@ this.context.insertOperation({
 Generators almost always use the projection-base form because it
 reads cleaner and gets the destination right by default.
 
-### Why is `defineAndRegister` available on projection instances?
+### How does a projection register a Definition directly?
 
-It's inherited from the language snippet base (`TsSnippet`), for the
-rare case of registering a Definition directly without going through
-a peer Projection. Useful for small inline values (a constants
-table, a default-values object) that need to be rendered as
-`export const X = ...` but don't justify a full Projection of their
-own. Note it takes an explicit `destinationPath`.
+Call the function `defineAndRegister` from `@skmtc/lang-typescript`:
+
+```ts
+defineAndRegister(this.context, {
+  identifier,
+  value,
+  destinationPath: this.settings.exportPath
+})
+```
+
+Use it in the rare case where you register a Definition without a peer
+Projection. Examples are a constants table and a default-values
+object. They must render as `export const X = ...`, but they do not
+need a Projection of their own. Always give a `destinationPath`.
 
 Direct `defineAndRegister` bypasses cross-generator coordination
 (the resulting Definition isn't discoverable via `insertOperation`

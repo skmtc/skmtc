@@ -48,11 +48,28 @@ export {
   type TsRegisterArgs,
   type TsDefineAndRegisterArgs
 } from './src/register.ts'
-export { toTsModelProjectionBase } from './src/toTsModelProjectionBase.ts'
-export { toTsOasOperationProjectionBase } from './src/toTsOasOperationProjectionBase.ts'
-export { toTsOasOperationIndexBase } from './src/toTsOasOperationIndexBase.ts'
+export type { TsProjectionRegister } from './src/TsProjectionRegister.ts'
+export {
+  toTsModelProjectionBase,
+  type TsModelProjectionInstance,
+  type TsModelProjectionBaseClass
+} from './src/toTsModelProjectionBase.ts'
+export {
+  toTsOasOperationProjectionBase,
+  type TsOasOperationProjectionInstance,
+  type TsOasOperationProjectionBaseClass
+} from './src/toTsOasOperationProjectionBase.ts'
+export {
+  toTsOasOperationIndexBase,
+  type TsOasOperationIndexInstance,
+  type TsOasOperationIndexBaseClass
+} from './src/toTsOasOperationIndexBase.ts'
 export { TsMethodValue, type TsMethodValueArgs } from './src/TsMethodValue.ts'
-export { toTsWebhookProjectionBase } from './src/toTsWebhookProjectionBase.ts'
+export {
+  toTsWebhookProjectionBase,
+  type TsWebhookProjectionInstance,
+  type TsWebhookProjectionBaseClass
+} from './src/toTsWebhookProjectionBase.ts'
 export { ReactRouterPathParams } from './src/ReactRouterPathParams.ts'
 export { TsFile, type TsFileArgs } from './src/TsFile.ts'
 export { TsDefinition, type TsDefinitionArgs } from './src/TsDefinition.ts'

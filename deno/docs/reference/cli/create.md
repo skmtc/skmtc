@@ -150,9 +150,10 @@ that the scaffold and each generator in the project can use:
   file.
 
 When the project gets core from JSR, the new generator's `deno.json`
-has that range, for example `"@skmtc/core": "jsr:@skmtc/core@^0.61.0"`.
-`install` and `clone` read the range, so they cannot move the project
-to a core that the scaffold cannot use. When the project uses a local
+has a caret range for that minor version:
+`"@skmtc/core": "jsr:@skmtc/core@^0.<minor>.0"`. `install` and `clone`
+read the range, so they cannot move the project to a core that the
+scaffold cannot use. When the project uses a local
 core, `create` does not check the version and does not write the
 range. The range would add a second core to the bundle.
 

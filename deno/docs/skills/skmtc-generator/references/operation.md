@@ -208,5 +208,5 @@ identifier-derived); (3) unsupported operations absent, not errored.
   `typescript.md`.
 - How the model generator you insert into renders a schema:
   `model.md`.
-- Accumulators (many subjects in one definition): `engine.md`, "Two
-  shapes of generator".
+- Accumulators (many subjects in one definition): `engine.md`,
+  "Shapes of generator".
