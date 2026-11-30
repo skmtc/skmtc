@@ -223,7 +223,7 @@ warnings" block in CLI output):
 | `UNKNOWN_GENERATOR_ID` | warning | A top-level key matching no generator in the run |
 | `UNKNOWN_ENRICHMENT_KEY` | warning | A leaf key the generator's schema does not declare (with a nearest-key suggestion: `submitLabl` → did you mean `submitLabel`?) |
 | `SKIPPED_SUBJECT_ENRICHMENT` | info | Addressed correctly, but the subject is excluded by `skip`/`include` |
-| `SKIPPED_GENERATOR_ENRICHMENT` | info | The whole generator is skipped while enrichments for it exist |
+| `SKIPPED_GENERATOR_ENRICHMENT` | info | The whole generator is skipped while enrichments for it exist. The message says if a different generator inserted its definitions, because the enrichments apply to those |
 
 Warnings never affect output or fail the run. If a
 customization silently doesn't land, this is the first place to look:

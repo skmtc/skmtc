@@ -44,7 +44,8 @@ import * as v from 'valibot'
  *    are legitimate, so this is not treated as dead config.
  *  - `SKIPPED_GENERATOR_ENRICHMENT` — the whole generator is skipped
  *    (string entry in `settings.skip`) while enrichments for it exist.
- *    Info, for the same reason.
+ *    Info, for the same reason. The message says whether another
+ *    generator inserted its definitions: the enrichments apply to those.
  */
 export type EnrichmentWarningType =
   | 'UNCONSUMED_ENRICHMENT'

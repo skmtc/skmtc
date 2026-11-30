@@ -885,7 +885,18 @@ delete the entry if the skip is permanent.
 
 ### `SKIPPED_GENERATOR_ENRICHMENT` — info
 
-The whole generator is skipped while enrichments for it exist.
+`settings.skip` names the whole generator, and `settings.enrichments`
+has values for it. The message has one of two endings:
+
+```
+its enrichments were not applied
+its enrichments apply only to the definitions that other generators insert
+```
+
+- The first ending: no generator inserted a definition of the skipped
+  generator. The run read none of its enrichments.
+- The second ending: a different generator inserted a definition of the
+  skipped generator. Core read the enrichments for each such definition.
 
 ## CLI exit codes
 

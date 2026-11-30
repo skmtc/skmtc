@@ -52,7 +52,8 @@ type FinalizeArgs = {
   /**
    * Generator ids the consumer skipped wholesale (string entries in
    * `settings.skip`). Their slices are reported as info, not warnings —
-   * a temporary skip is legitimate, not dead config.
+   * a temporary skip is legitimate, not dead config. The info line says
+   * whether an insert by another generator read the slice.
    */
   skippedGeneratorIds: readonly string[]
 }
@@ -185,13 +186,19 @@ export class EnrichmentAudit {
       if (isReservedEnrichmentKey(generatorId)) continue
 
       if (skipped.has(generatorId)) {
+        // A skipped generator takes no subject of its own. Another generator
+        // can still insert its definitions, and each insert reads this slice.
+        const inserted = this.#isConsumed([generatorId])
+
         this.report({
           level: 'info',
           type: 'SKIPPED_GENERATOR_ENRICHMENT',
           path: [generatorId],
-          message:
-            `generator '${generatorId}' is skipped in this run — ` +
-            `its enrichments were not applied`
+          message: inserted
+            ? `generator '${generatorId}' is skipped in this run — its enrichments apply ` +
+              `only to the definitions that other generators insert`
+            : `generator '${generatorId}' is skipped in this run — ` +
+              `its enrichments were not applied`
         })
         continue
       }
