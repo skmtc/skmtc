@@ -883,20 +883,29 @@ The entry is addressed correctly, but its operation or model is
 excluded by `skip`/`include`. Legitimate during temporary skips;
 delete the entry if the skip is permanent.
 
+The audit also gives this line for an entry of a generator that
+`settings.skip` names whole. It does so when the run read other entries
+of that generator, and not this one. See `SKIPPED_GENERATOR_ENRICHMENT`.
+
 ### `SKIPPED_GENERATOR_ENRICHMENT` — info
 
 `settings.skip` names the whole generator, and `settings.enrichments`
-has values for it. The message has one of two endings:
+has values for it. The run read none of those values.
 
-```
-its enrichments were not applied
-its enrichments apply only to the definitions that other generators insert
-```
+A skipped generator takes no subject of its own. A different generator
+can insert its definitions, and core reads the enrichments of the
+skipped generator for each of them. Thus the lines for a skipped
+generator are as follows:
 
-- The first ending: no generator inserted a definition of the skipped
-  generator. The run read none of its enrichments.
-- The second ending: a different generator inserted a definition of the
-  skipped generator. Core read the enrichments for each such definition.
+| The run read | Lines |
+|---|---|
+| none of its entries | One `SKIPPED_GENERATOR_ENRICHMENT` line for the generator |
+| some of its entries | One `SKIPPED_SUBJECT_ENRICHMENT` line for each entry that no read used |
+| all its entries | None |
+
+An entry that no read used is the entry of a subject that no generator
+inserted, or a key with an error in it. The line gives the path of the
+entry, so make sure that each key is correct.
 
 ## CLI exit codes
 

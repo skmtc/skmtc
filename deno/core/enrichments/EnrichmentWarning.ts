@@ -42,10 +42,14 @@ import * as v from 'valibot'
  *  - `SKIPPED_SUBJECT_ENRICHMENT` — the entry is addressed correctly but
  *    its subject was excluded by `skip`/`include`. Info: temporary skips
  *    are legitimate, so this is not treated as dead config.
+ *    Also one entry of a wholly skipped generator that no read used,
+ *    when the run read other entries of that generator.
  *  - `SKIPPED_GENERATOR_ENRICHMENT` — the whole generator is skipped
- *    (string entry in `settings.skip`) while enrichments for it exist.
- *    Info, for the same reason. The message says whether another
- *    generator inserted its definitions: the enrichments apply to those.
+ *    (string entry in `settings.skip`) and the run read none of the
+ *    enrichments that exist for it. Info, for the same reason. Another
+ *    generator can insert the definitions of a skipped one, and those
+ *    inserts read its enrichments: when they read every entry, the
+ *    audit gives no line.
  */
 export type EnrichmentWarningType =
   | 'UNCONSUMED_ENRICHMENT'

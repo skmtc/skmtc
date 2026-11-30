@@ -28,6 +28,7 @@
  */
 
 import {
+  GENERATOR_ENRICHMENT_KEY,
   STACK_ENRICHMENT_KEY,
   isReservedEnrichmentKey,
   type GeneratorEnrichments
@@ -52,8 +53,9 @@ type FinalizeArgs = {
   /**
    * Generator ids the consumer skipped wholesale (string entries in
    * `settings.skip`). Their slices are reported as info, not warnings —
-   * a temporary skip is legitimate, not dead config. The info line says
-   * whether an insert by another generator read the slice.
+   * a temporary skip is legitimate, not dead config. Another generator
+   * can insert the definitions of a skipped one, and those inserts read
+   * its slice, so the audit reports only the entries that no read used.
    */
   skippedGeneratorIds: readonly string[]
 }
@@ -185,25 +187,12 @@ export class EnrichmentAudit {
       // `generatorEnrichments` schema flags those at config load.
       if (isReservedEnrichmentKey(generatorId)) continue
 
-      if (skipped.has(generatorId)) {
-        // A skipped generator takes no subject of its own. Another generator
-        // can still insert its definitions, and each insert reads this slice.
-        const inserted = this.#isConsumed([generatorId])
+      const generator = generatorsById.get(generatorId)
 
-        this.report({
-          level: 'info',
-          type: 'SKIPPED_GENERATOR_ENRICHMENT',
-          path: [generatorId],
-          message: inserted
-            ? `generator '${generatorId}' is skipped in this run — its enrichments apply ` +
-              `only to the definitions that other generators insert`
-            : `generator '${generatorId}' is skipped in this run — ` +
-              `its enrichments were not applied`
-        })
+      if (skipped.has(generatorId)) {
+        this.#reportSkippedGenerator(generatorId, slot, generator)
         continue
       }
-
-      const generator = generatorsById.get(generatorId)
 
       if (!generator) {
         // A slice that a read touched is live, and without an entry type
@@ -247,33 +236,88 @@ export class EnrichmentAudit {
         continue
       }
 
-      // Block depth per entry type: `[refName]` for models,
-      // `[path][method]` / `[name][method]` for the operation-shaped types.
-      const subjectDepth = generator.type === 'model' ? 1 : 2
-
-      for (const [subjectKey, subjectValue] of Object.entries(slot)) {
-        // `_generator` (and any other reserved key) is engine-owned — read
-        // through the dedicated helpers by known key, always consumed.
-        if (isReservedEnrichmentKey(subjectKey)) continue
-
-        if (
-          subjectDepth === 1 ||
-          !isRecord(subjectValue) ||
-          Object.keys(subjectValue).length === 0
-        ) {
-          this.#checkBlock([generatorId, subjectKey])
-          continue
-        }
-
-        for (const methodKey of Object.keys(subjectValue)) {
-          this.#checkBlock([generatorId, subjectKey, methodKey])
-        }
-      }
+      // `_generator` (and any other reserved key) is engine-owned — read
+      // through the dedicated helpers by known key, always consumed.
+      toSubjectBlocks(generator, slot).forEach(path => this.#checkBlock(path))
     }
 
     return [...this.#warnings]
   }
+
+  /**
+   * The slice of a generator that `settings.skip` names whole. The
+   * generator takes no subject of its own, but another generator can
+   * insert its definitions, and core reads this slice for each of those.
+   *
+   *  - No configured entry was read: one line for the generator.
+   *  - Some were read: one line for each entry that was not, which is the
+   *    entry of a subject that no generator inserted, or a mistyped key.
+   *  - All were read: no line.
+   *
+   * An entry counts as read only when a read named it. A read of a subject
+   * that the slice does not hold marks the generator's id, and no entry.
+   */
+  #reportSkippedGenerator(
+    generatorId: string,
+    slot: unknown,
+    generator: AuditGenerator | undefined
+  ): void {
+    // Without its entry, no generator can insert its definitions.
+    const entries = generator !== undefined && isRecord(slot) ? toSkippedEntries(generator, slot) : []
+    const unread = entries.filter(path => !this.#isConsumed(path))
+
+    if (unread.length === entries.length) {
+      this.report({
+        level: 'info',
+        type: 'SKIPPED_GENERATOR_ENRICHMENT',
+        path: [generatorId],
+        message:
+          `generator '${generatorId}' is skipped in this run — ` +
+          `its enrichments were not applied`
+      })
+
+      return
+    }
+
+    unread.forEach(path => {
+      this.report({
+        level: 'info',
+        type: 'SKIPPED_SUBJECT_ENRICHMENT',
+        path,
+        message:
+          `enrichment at '${formatEnrichmentPath(path)}' was not applied in this run — ` +
+          `generator '${generatorId}' is skipped, and no other generator read this entry`
+      })
+    })
+  }
 }
+
+/**
+ * The configured subject entries of a generator's slice, each as its path.
+ * Block depth per entry type: `[refName]` for models, `[path][method]` /
+ * `[name][method]` for the operation-shaped types. Reserved keys are left out.
+ */
+const toSubjectBlocks = (generator: AuditGenerator, slot: Record<string, unknown>): string[][] => {
+  const subjectDepth = generator.type === 'model' ? 1 : 2
+
+  return Object.entries(slot)
+    .filter(([subjectKey]) => !isReservedEnrichmentKey(subjectKey))
+    .flatMap(([subjectKey, subjectValue]) =>
+      subjectDepth === 1 || !isRecord(subjectValue) || Object.keys(subjectValue).length === 0
+        ? [[generator.id, subjectKey]]
+        : Object.keys(subjectValue).map(methodKey => [generator.id, subjectKey, methodKey])
+    )
+}
+
+/**
+ * What a skipped generator's slice holds: its subject entries, and its
+ * `_generator` scope when the slice has one. Each insert of the generator's
+ * definitions reads that scope.
+ */
+const toSkippedEntries = (generator: AuditGenerator, slot: Record<string, unknown>): string[][] => [
+  ...toSubjectBlocks(generator, slot),
+  ...(GENERATOR_ENRICHMENT_KEY in slot ? [[generator.id, GENERATOR_ENRICHMENT_KEY]] : [])
+]
 
 /**
  * Whether an enrichment block declares the given variant — the presence

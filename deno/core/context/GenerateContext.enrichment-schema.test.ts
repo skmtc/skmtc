@@ -228,16 +228,12 @@ Deno.test('enrichment schema - a generator that settings.skip names whole keeps 
 // The trap: the audit stops at a skipped generator, so it once said "its
 // enrichments were not applied" for every one of them. The handler's insert
 // of `Pet` uses the prefix, so for this run that line was false.
-Deno.test('enrichment schema - for a skipped generator the info line says if an insert used its enrichments', () => {
+Deno.test('enrichment schema - a skipped generator has no info line when an insert used its enrichments', () => {
   const settings: ClientSettings = { ...prefixSettings, skip: [MODELS_ID] }
 
   const inserted = buildContext(toStackOf([], {}, [handlersEntry, modelsEntry]), settings)
-  const [insertedLine, ...otherLines] = inserted.toArtifacts(new StackTrail(['test'])).enrichmentWarnings
 
-  assertEquals(otherLines, [])
-  assertEquals(insertedLine.type, 'SKIPPED_GENERATOR_ENRICHMENT')
-  assertEquals(insertedLine.level, 'info')
-  assertStringIncludes(insertedLine.message, 'apply only to the definitions that other generators insert')
+  assertEquals(inserted.toArtifacts(new StackTrail(['test'])).enrichmentWarnings, [])
 
   // No generator inserts a model here, so nothing read the prefix.
   const alone = buildContext(toStackOf([], {}, [modelsEntry]), settings)

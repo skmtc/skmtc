@@ -279,8 +279,8 @@ type EnrichmentWarning = {
     | 'UNCONSUMED_ENRICHMENT'        // routing path never consumed (typo'd path/method/model name, or orphaned by spec evolution)
     | 'UNKNOWN_GENERATOR_ID'         // top-level key matches no generator in the run
     | 'UNKNOWN_ENRICHMENT_KEY'       // leaf key the generator's schema doesn't declare (silently dropped)
-    | 'SKIPPED_SUBJECT_ENRICHMENT'   // info: enrichment targets a skip/include-excluded item
-    | 'SKIPPED_GENERATOR_ENRICHMENT' // info: whole generator skipped while enrichments exist
+    | 'SKIPPED_SUBJECT_ENRICHMENT'   // info: enrichment targets a skip/include-excluded item, or one entry of a skipped generator that no read used
+    | 'SKIPPED_GENERATOR_ENRICHMENT' // info: whole generator skipped, and the run read none of its enrichments
   /** Routing key sequence under skmtc.config.json#settings.enrichments */
   path: string[]
   message: string
