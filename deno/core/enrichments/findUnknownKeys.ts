@@ -5,7 +5,7 @@
  * misspelled optional key (`submitLabl` for `submitLabel`) parses cleanly
  * and the generator silently sees the default. `findUnknownKeys` walks a
  * value against its schema and reports every key the schema would drop,
- * so `parseEnrichmentUmbrella` can surface them as
+ * so `GenerateContext.parseEnrichments` can surface them as
  * `UNKNOWN_ENRICHMENT_KEY` warnings.
  *
  * Comparing against the *schema* (not the parsed output) keeps the check

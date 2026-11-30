@@ -97,12 +97,15 @@ export default toModelEntry({
 
   toModelProjectionBase() {
     return `import { toModelName } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toKtModelProjectionBase } from '@skmtc/lang-kotlin'
 import type { KtIdentifierType } from '@skmtc/lang-kotlin'
 import denoJson from '../deno.json' with { type: 'json' }
-import { toEnrichmentSchema } from './enrichments.ts'
 
-export const KtModelBase = toKtModelProjectionBase({
+// The type argument is the type of the entry's enrichment schema
+// (src/enrichments.ts, wired in src/mod.ts). The entry states the schema;
+// the base states its type.
+export const KtModelBase = toKtModelProjectionBase<EmptyEnrichments>({
   id: denoJson.name,
 
   // A component's refName IS the Kotlin class name for DTO generators.
@@ -127,9 +130,7 @@ export const KtModelBase = toKtModelProjectionBase({
   // keep it: Kotlin resolves by package, not filename, so a suffixed
   // file replaces a hand-written one as-is. Set it to "" only when
   // something outside Kotlin keys on the exact filename.
-  toExportPath: ({ ref }) => \`@/models/\${toModelName(ref)}.kt\`,
-
-  toEnrichmentSchema
+  toExportPath: ({ ref }) => \`@/models/\${toModelName(ref)}.kt\`
 })
 `
   }
@@ -138,8 +139,9 @@ export const KtModelBase = toKtModelProjectionBase({
     return `import { emptyEnrichmentSchema } from '@skmtc/core'
 
 // No user-configurable options yet. Declare Valibot fields here when the
-// generator grows enrichment seams — and keep toEnrichmentSchema wired on
-// BOTH the entry (src/mod.ts) and the projection base (src/base.ts).
+// generator grows enrichment seams. The entry (src/mod.ts) takes this
+// schema. The projection base (src/base.ts) takes only its type, as a type
+// argument: change that type when you change the schema.
 export const toEnrichmentSchema = () => emptyEnrichmentSchema
 `
   }
@@ -647,8 +649,8 @@ export class ${mainModule}Projection extends KtModelBase {
   // different arrays).
   annotations: KtAnnotation[]
 
-  // The enrichment generic must match the base: wiring
-  // \`toEnrichmentSchema: () => emptyEnrichmentSchema\` makes the base
+  // The enrichment generic must match the base: its type argument
+  // \`EmptyEnrichments\` makes the base
   // expect ModelProjectionArgs<EmptyEnrichments> — the bare
   // ModelProjectionArgs default (undefined) fails \`deno check\`, and
   // bundle/generate won't catch it (esbuild does not typecheck).

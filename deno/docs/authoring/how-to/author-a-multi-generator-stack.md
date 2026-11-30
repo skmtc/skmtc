@@ -39,8 +39,8 @@ Two options:
   `gen-typescript`, `gen-zod`, etc.
 
 Your `base.ts` declares `id`, `toIdentifierName`,
-`toIdentifierType`, `toExportPath`, `toEnrichmentSchema` and
-exports the resulting base class.
+`toIdentifierType` and `toExportPath`, takes the type of your
+enrichments as its type argument, and exports the resulting base class.
 
 ### 3. Author the Projection class
 
@@ -112,14 +112,17 @@ sets it via `toXxxGeneratorKey({ generatorId, operation/ref })`
 on construction. Errors print it: a "Registered definition
 mismatch" tells you both the cached and the proposed generators.
 
-### What if a peer fails to apply (its `isSupported` returns false for my operation)?
+### What if a peer cannot render my operation?
 
-Your `insertOperation` call still returns an `Inserted` — but
-the peer's Projection wasn't constructed and isn't in the file
-map. This typically surfaces later as "Cannot find module" or
-"X is not exported" when the consumer compiles the generated
-output. Defensive code on your side: check the operation against
-the peer's `isSupported` before calling.
+An insert does not ask the peer. `isSupported` is a key of an
+entry. It says which operations that generator takes in a run. An
+insert from your generator does not read it. Your
+`insertOperation` call builds the peer's Projection for the
+operation you give it. If the peer cannot render that operation,
+its constructor throws and your item fails, or the output is wrong.
+
+Make sure that the `isSupported` of your own entry takes only the
+operations that each of your peers can render.
 
 In practice, multi-generator stacks declare their peer
 dependencies tightly enough that this doesn't fire — the form

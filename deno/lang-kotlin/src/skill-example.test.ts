@@ -17,7 +17,8 @@
  *   projection wrapper (the Driver wraps the PROJECTION as the value)
  * - head+value: `data-class` identifier head + parameter-list value
  */
-import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toSchemaComponentRef } from '@skmtc/core'
+import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type {
   Enrichments,
   GenerateContextType,
@@ -34,13 +35,28 @@ import { createDataClass } from './createIdentifier.ts'
 import { sanitizePropertyName } from './sanitizePropertyName.ts'
 import { toKtModelProjectionBase } from './toKtModelProjectionBase.ts'
 
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
+
 const toGenerateContext = (): GenerateContextType => {
   return new GenerateContext({
     document: { type: 'oas', value: new OasDocument() },
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf('@skill/lang-kotlin-example')
   })
 }
 
@@ -106,13 +122,12 @@ class ExampleDataClassValue extends KtSnippet {
   }
 }
 
-const ExampleBase = toKtModelProjectionBase({
+const ExampleBase = toKtModelProjectionBase<Enrichments>({
   id: '@skill/lang-kotlin-example',
   toIdentifierName: ({ ref }) => capitalize(camelCase(ref.refName)),
   toIdentifierType: () => ({ type: 'data-class' }),
   toExportPath: ({ ref }) =>
-    `@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+    `@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`
 })
 
 class ExampleProjection extends ExampleBase {

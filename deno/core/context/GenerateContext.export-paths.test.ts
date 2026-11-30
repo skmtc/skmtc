@@ -72,8 +72,7 @@ const buildContext = ({
     id: GENERATOR_ID,
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => toExportPath(ref.refName),
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => toExportPath(ref.refName)
   })
 
   class Model extends ModelBase {

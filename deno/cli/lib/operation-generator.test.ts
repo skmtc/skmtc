@@ -41,14 +41,17 @@ Deno.test('OperationGenerator - toOasOperationProjectionBase generates correct b
   const operationGenerator = new OperationGenerator(generator)
   const result = operationGenerator.toOasOperationProjectionBase('ProductOps')
 
-  assertStringIncludes(result, 'export const ProductOpsBase = toTsOasOperationProjectionBase({')
+  assertStringIncludes(
+    result,
+    'export const ProductOpsBase = toTsOasOperationProjectionBase<EmptyEnrichments>({'
+  )
   assertStringIncludes(result, "id: '@skmtc/product-ops'")
   assertStringIncludes(result, 'toIdentifierName({ operation }): string')
   assertStringIncludes(result, 'toIdentifierType(): TsIdentifierType')
   assertStringIncludes(result, 'toExportPath({ operation, enrichments, variant }): string')
   assertStringIncludes(
     result,
-    "import { camelCase, capitalize, emptyEnrichmentSchema, toMethodVerb } from '@skmtc/core'"
+    "import { camelCase, capitalize, toMethodVerb } from '@skmtc/core'"
   )
   assertStringIncludes(
     result,
@@ -57,7 +60,8 @@ Deno.test('OperationGenerator - toOasOperationProjectionBase generates correct b
   // The export path is a template literal; the scaffold pulls in no path library.
   assertStringIncludes(result, 'return `@/${name}.tsx`')
   assertEquals(result.includes('@std/path'), false)
-  assertStringIncludes(result, 'toEnrichmentSchema: () => emptyEnrichmentSchema')
+  // The base states the type of the enrichments. Only the entry has the schema.
+  assertEquals(result.includes('toEnrichmentSchema:'), false)
 })
 
 Deno.test('OperationGenerator - toOperationMainModule generates correct main module content', () => {

@@ -1,4 +1,5 @@
-import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema } from '@skmtc/core'
+import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type { EmptyEnrichments, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
@@ -6,6 +7,21 @@ import { assertThrows } from '@std/assert/throws'
 import { toKtOasOperationIndexBase } from './toKtOasOperationIndexBase.ts'
 import { toKtOasOperationProjectionBase } from './toKtOasOperationProjectionBase.ts'
 import { KtFunctionValue } from './KtFunctionValue.ts'
+
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toOasOperationEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
 
 const toOperation = (method: 'get' | 'post', path: string) =>
   new OasOperation({ path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
@@ -23,15 +39,14 @@ const toContext = (operations: OasOperation[]) =>
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf('@test/gen-kotlin')
   })
 
-const ServiceBase = toKtOasOperationIndexBase({
+const ServiceBase = toKtOasOperationIndexBase<EmptyEnrichments>({
   id: '@test/gen-kotlin',
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'interface' }),
-  toExportPath: () => '@/com/example/api/PetsApi.kt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/com/example/api/PetsApi.kt'
 })
 
 class PetsService extends ServiceBase {
@@ -40,12 +55,11 @@ class PetsService extends ServiceBase {
   }
 }
 
-const MethodBase = toKtOasOperationProjectionBase({
+const MethodBase = toKtOasOperationProjectionBase<EmptyEnrichments>({
   id: '@test/gen-kotlin',
   toIdentifierName: ({ operation }) => `${operation.method}Pets`,
   toIdentifierType: () => ({ type: 'fun' }),
-  toIndex: () => PetsService,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toIndex: () => PetsService
 })
 
 class ServiceMethod extends MethodBase {
@@ -101,12 +115,11 @@ Deno.test('a Kotlin class body holds no declaration other than fun and val', () 
   const getPets = toOperation('get', '/pets')
   const context = toContext([getPets])
 
-  const AliasBase = toKtOasOperationProjectionBase({
+  const AliasBase = toKtOasOperationProjectionBase<EmptyEnrichments>({
     id: '@test/gen-kotlin',
     toIdentifierName: () => 'PetId',
     toIdentifierType: () => ({ type: 'typealias' }),
-    toIndex: () => PetsService,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => PetsService
   })
 
   class Alias extends AliasBase {

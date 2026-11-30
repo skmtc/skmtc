@@ -42,11 +42,14 @@ export const ${camelCase(this.generator.packageName)}Entry = toModelEntry({
   }
 
   toModelProjectionBase(mainModule: string) {
-    return `import { decapitalize, camelCase, emptyEnrichmentSchema, toModelName } from '@skmtc/core'
+    return `import { decapitalize, camelCase, toModelName } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
-export const ${mainModule}Base = toTsModelProjectionBase({
+// The type argument is the type of the entry's enrichment schema
+// (src/mod.ts). The entry states the schema; the base states its type.
+export const ${mainModule}Base = toTsModelProjectionBase<EmptyEnrichments>({
   id: '${this.generator.toModuleName()}',
 
   // \`ref.refName\` repeats across positions (\`…/properties/disk\` under two
@@ -66,9 +69,7 @@ export const ${mainModule}Base = toTsModelProjectionBase({
     // The engine injects the generated-file suffix (settings.generatedSuffix,
     // default '.generated') when this result is stored into ContentSettings.
     return \`@/types/\${decapitalize(name)}.tsx\`
-  },
-
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 `
   }
@@ -82,7 +83,7 @@ type ConstructorArgs = {
   context: GenerateContext
   destinationPath: string
   ref: RefParts
-  // Matches the base's \`toEnrichmentSchema: () => emptyEnrichmentSchema\`.
+  // Matches the base's type argument.
   settings: ContentSettings<EmptyEnrichments>
 }
 

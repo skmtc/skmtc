@@ -199,11 +199,10 @@ export class EnrichmentAudit {
       const generator = generatorsById.get(generatorId)
 
       if (!generator) {
-        // An insert-only peer (reached via insertOperation / insertModel
-        // without an entry of its own) still consumes its slice through
-        // the projection statics — a consumed prefix means the slice is
-        // live, and without an entry type its depth is unknowable, so the
-        // audit leaves it alone.
+        // A slice that a read touched is live, and without an entry type
+        // its depth is unknowable, so the audit leaves it alone. (An insert
+        // needs an entry for its generator, so a run's own inserts do not
+        // reach this line: a hand-written projection's reads can.)
         if (this.#isConsumed([generatorId])) continue
 
         const suggestion = nearestKey(generatorId, generatorsById.keys())

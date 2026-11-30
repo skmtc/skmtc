@@ -12,7 +12,7 @@
  *      invariant (inverted webhook semantics must never reach a client
  *      generator).
  *
- * Driver-level guards (peer-variant / peer-support / generatorKey
+ * Driver-level guards (peer-variant / generatorKey
  * collision) mirror OasOperationDriver's and are covered there + in
  * GeneratorKeys.test.ts.
  */

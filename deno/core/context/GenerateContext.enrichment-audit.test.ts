@@ -20,7 +20,7 @@
  *   6. Reserved keys (`_stack`, `_generator`) are never flagged.
  *
  * Unknown-key detection (the schema-dropped-key half of the surface)
- * lives in `enrichments/parseEnrichmentUmbrella.test.ts`.
+ * lives in `GenerateContext.parseEnrichments.test.ts`.
  */
 
 import { assertEquals } from '@std/assert'

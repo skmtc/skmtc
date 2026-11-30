@@ -27,6 +27,7 @@ import { withVariant } from '@/helpers/withVariant.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { toTsWebhookProjectionBase } from '@skmtc/lang-typescript'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 
@@ -70,8 +71,7 @@ const FanoutBase = toTsWebhookProjectionBase({
   toIdentifierName: ({ webhook, variant }) => withVariant(`${cap(webhook.name)}Handler`, variant),
   toIdentifierType: () => ({ type: 'type' }),
   toExportPath: ({ webhook, variant }) =>
-    `@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`,
-  toEnrichmentSchema: () => variantEnrichmentSchema
+    `@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`
 })
 
 class FanoutHandler extends FanoutBase {
@@ -132,8 +132,7 @@ const PeerBase = toTsWebhookProjectionBase({
   id: '@test/peer-webhook',
   toIdentifierName: ({ webhook }) => `${cap(webhook.name)}Ack`,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ webhook }) => `@/webhooks/shared/${cap(webhook.name)}Ack.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ webhook }) => `@/webhooks/shared/${cap(webhook.name)}Ack.ts`
 })
 
 class PeerHandler extends PeerBase {
@@ -149,8 +148,7 @@ const CallerBase = toTsWebhookProjectionBase({
   toIdentifierName: ({ webhook, variant }) => withVariant(`${cap(webhook.name)}Handler`, variant),
   toIdentifierType: () => ({ type: 'type' }),
   toExportPath: ({ webhook, variant }) =>
-    `@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`,
-  toEnrichmentSchema: () => variantEnrichmentSchema
+    `@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`
 })
 
 class CallerHandler extends CallerBase {
@@ -182,6 +180,12 @@ class CallerHandler extends CallerBase {
 }
 
 Deno.test('webhook variants - inserted peer webhook is deduped and imported into each caller file', () => {
+  const peerEntry = toWebhookEntry({
+    id: '@test/peer-webhook',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    transform: () => {}
+  })
+
   const callerEntry = toWebhookEntry({
     id: '@test/caller-webhook',
     toEnrichmentSchema: () => variantEnrichmentSchema,
@@ -202,8 +206,9 @@ Deno.test('webhook variants - inserted peer webhook is deduped and imported into
     },
     logger: mockLogger,
     captureCurrentResult: () => {},
-    // deno-lint-ignore no-explicit-any
-    toGeneratorConfigMap: () => ({ '@test/caller-webhook': callerEntry }) as any
+    // The peer is in the stack too: its enrichments are read with the schema
+    // of its entry.
+    toGeneratorConfigMap: toStackOf([], {}, [peerEntry, callerEntry])
   })
 
   const { files } = context.toArtifacts(new StackTrail(['test']))

@@ -1,4 +1,3 @@
-import type * as v from 'valibot'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
@@ -9,16 +8,13 @@ import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
 import { toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import {
   type OasOperationFileOrIndex,
   toExportPathOf
 } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import type {
-  IsSupportedOasOperationArgs,
   ToGeneratorKeyArgs,
-  ToOasOperationEnrichmentsArgs,
   ToOasOperationIdentifierNameArgs
 } from '@/dsl/operation/oas/types.ts'
 
@@ -45,9 +41,6 @@ export type OasOperationIndexBaseConfig<
   toIdentifierName: (args: ToOasOperationIdentifierNameArgs<EnrichmentType>) => string
   /** Runs only on cache-miss. Returns this language's identifier type. */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  /** The generator's composite `{ subject, generator, stack }` schema. */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
-  isSupported?: (args: IsSupportedOasOperationArgs) => boolean
   /**
    * The language's rule for which identifiers this Index holds — a Kotlin
    * class body takes `fun` and `val`, never a `typealias`. Absent, it holds
@@ -110,20 +103,6 @@ export const toOasOperationIndexBase = <
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
-    static isSupported = config.isSupported ?? (() => true)
-
-    static toEnrichments = ({
-      operation,
-      context,
-      variant
-    }: ToOasOperationEnrichmentsArgs): EnrichmentType => {
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [operation.path, operation.method, variant],
-        schema: config.toEnrichmentSchema()
-      })
-    }
 
     settings: ContentSettings<EnrichmentType>
     /**

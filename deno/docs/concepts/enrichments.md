@@ -92,7 +92,7 @@ path (`[id][path][method][variant]` or `[id][refName][variant]`), under
 customer-named keys. A generator writes `v.object({ subject, generator, stack })` in
 `enrichments.ts` and reads `this.settings.enrichments.stack` — never the
 underscore form. Core reads the reserved keys by their literal spelling in
-`parseEnrichmentUmbrella`.
+`GenerateContext.parseEnrichments`.
 
 A generator opts into a scope by declaring it. A scope declared
 `v.undefined()` rejects any value at its key, and every generator in the run
@@ -117,8 +117,8 @@ so they can't trip over the reserved keys.
 ### Where enrichments live
 
 User-supplied enrichments go in `skmtc.config.json`. Key depth selects the scope. The
-subject scope's routing keys under each generator depend on the generator's
-projection-base kind; the payload shape _under_ the leaf-locating keys is
+subject scope's routing keys under each generator depend on the kind of
+subject; the payload shape _under_ the leaf-locating keys is
 defined by the generator's Valibot schema (see
 [routing structure](#the-routing-structure) below):
 
@@ -173,20 +173,14 @@ therefore valid only for a form generator that declares both scopes.
 
 Routing applies to the **subject** scope only — the per-item leaf. (The
 `generator` and `stack` scopes are run-constants at fixed reserved keys; they
-aren't routed by item.) Each projection-base factory reads the subject leaf
-through `context.readEnrichment` at its own key path. There are three shapes:
+aren't routed by item.) Core reads the subject leaf from the generator's id, the
+subject and the variant. Each kind of subject has its own key path:
 
-| Factory                        | Subject path read                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------ |
-| `toOasOperationProjectionBase` | `enrichments.${generatorId}.${operation.path}.${operation.method}.${variant}`        |
-| `toModelProjectionBase`        | `enrichments.${generatorId}.${modelKey}.${variant}`                                  |
-| `toWebhookProjectionBase`      | `enrichments.${generatorId}.${webhook.name}.${webhook.method}.${variant}`            |
-
-(These are core's own factory names. Generators don't call them directly — they
-wire up through their language package's veneer: `toTsModelProjectionBase` /
-`toTsOasOperationProjectionBase` from
-`@skmtc/lang-typescript`, and the `toKt*` / `toCs*` equivalents in the Kotlin
-and C# lang packages.)
+| Subject   | Subject path read                                                             |
+| --------- | ----------------------------------------------------------------------------- |
+| Operation | `enrichments.${generatorId}.${operation.path}.${operation.method}.${variant}` |
+| Model     | `enrichments.${generatorId}.${modelKey}.${variant}`                           |
+| Webhook   | `enrichments.${generatorId}.${webhook.name}.${webhook.method}.${variant}`     |
 
 Specifically:
 
@@ -329,6 +323,48 @@ clone-then-published fork is fine for project- local needs.
 
 ## For authors
 
+### From the config to a Projection
+
+The enrichments of a generator are its settings: one block under its id. They
+describe the generator, and not one definition. So the schema is on the
+[Entry](../reference/glossary.md#entry), the object that represents the
+generator to core. All its Projections use that one schema, also when they have
+different bases.
+
+When core makes the settings of a Projection, it does these steps:
+
+```
+Projection's id
+  ──▶  the generator's Entry:  entry.toEnrichments({ context, operation, variant })
+  ──▶  context.parseEnrichments({ generatorId, subjectPath, schema })
+  ──▶  typed enrichments
+  ──▶  name and export path  ──▶  ContentSettings  ──▶  Projection
+```
+
+1. Core finds the Entry that has the Projection's `id`. It must also have the
+   Projection's type.
+2. Core calls `toEnrichments` on the Entry, with the subject and the variant.
+   The factory makes this method. It knows the id and the schema of the
+   generator, and where its kind of subject has its values (`subjectPath`).
+3. `toEnrichments` calls `context.parseEnrichments`, which does the same work
+   for each kind. It reads the three scopes and records each read. It reports
+   each key that the schema does not have, and it parses the values. A value of
+   the wrong type fails the run.
+4. Core gives the typed result to `toIdentifierName` and `toExportPath`. Then it
+   makes the `ContentSettings`.
+5. The Projection reads the result from `this.settings.enrichments`.
+
+This has three results:
+
+- **The stack must have the Entry of each generator whose Projection is
+  inserted.** Without the Entry, core cannot read its enrichments.
+- **The Projections of a generator have the type of its Entry.** The Entry of
+  an operation generator knows only where the values of operations are.
+- **A projection base states only the type of the enrichments**, as its type
+  argument. TypeScript does not compare that type with the Entry's schema. Take
+  the type from the schema with `v.InferOutput`, and use it for the Entry and
+  for each base.
+
 ### Core owns the hierarchy; the generator owns the leaf
 
 The design fact that explains everything else on this page: core's top-level
@@ -347,10 +383,10 @@ reserved top-level `_stack` key holds the stack leaf. Core's Valibot schema
 types every leaf as `v.unknown()`. **There is no canonical enrichment leaf shape
 in core** — at any of the three scopes.
 
-The leaf shapes live entirely in the generator's `toEnrichmentSchema()`. The
-engine hands a generator the unparsed leaf at each scope's key; the generator's
-own composite Valibot schema decides what shape is acceptable for `subject`,
-`generator`, and `stack`.
+The leaf shapes are only in the schema of the generator's Entry
+(`toEnrichmentSchema`). That schema sets the shape of `subject`, `generator` and
+`stack`. Core parses each leaf with it, and the generator gets only the parsed
+result.
 
 Two consequences worth knowing:
 

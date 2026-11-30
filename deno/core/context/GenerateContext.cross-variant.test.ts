@@ -68,8 +68,7 @@ const PeerBase = toTsOasOperationProjectionBase({
   id: '@test/peer-gen',
   toIdentifierName: () => 'usePatchQuote',
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/services/usePatchQuote.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/services/usePatchQuote.ts'
 })
 
 class PeerProjection extends PeerBase {
@@ -85,8 +84,7 @@ const FormBase = toTsOasOperationProjectionBase({
   id: '@test/form-gen',
   toIdentifierName: ({ variant }) => withVariant('EditQuotesForm', variant),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ variant }) => `@/forms/${withVariant('EditQuotesForm', variant)}.tsx`,
-  toEnrichmentSchema: () => variantEnrichmentSchema
+  toExportPath: ({ variant }) => `@/forms/${withVariant('EditQuotesForm', variant)}.tsx`
 })
 
 class FormProjection extends FormBase {

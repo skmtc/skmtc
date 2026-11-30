@@ -81,7 +81,7 @@ The unchecked boxes reflect docs not yet *systematically swept* for novel discre
 
 **Verification command:**
 ```bash
-grep -n "subjectSegments" core/dsl/operation/oas/toOasOperationProjectionBase.ts core/dsl/model/toModelProjectionBase.ts core/enrichments/parseEnrichmentUmbrella.ts
+grep -n "subjectPath" core/dsl/operation/oas/toOasOperationEntry.ts core/dsl/model/toModelEntry.ts core/dsl/webhook/toWebhookEntry.ts core/context/GenerateContext.ts
 ```
 
 **Actual (verbatim from source):**
@@ -110,6 +110,8 @@ get(context.settings, `enrichments.${config.id}.${operation.rootKind}.${operatio
 **Source note (2026-06-18):** the enrichment-defaults refactor changed subject access in these three files from a dotted template string to a key-path array — e.g. `['enrichments', config.id, operation.path, operation.method, variant]` (OAS), `['enrichments', config.id, refName, variant]` (model), `['enrichments', config.id, operation.rootKind, operation.fieldName, variant]` (GQL) — and added the core-owned `variant` level. The routing key path is otherwise unchanged, so DISC-001 stays verified-fixed; the verification command now greps the `'enrichments'` array literal in the same three files (the "Actual (verbatim)" snapshot above is the 2026-05-12 form, kept as the historical record).
 
 **Source note (2026-07-12):** the enrichment-validation work centralized the umbrella assembly into `core/enrichments/parseEnrichmentUmbrella.ts` — each factory's `toEnrichments` now passes its routing tail as `subjectSegments` (`[operation.path, operation.method, variant]` OAS, `[refName, variant]` model, `[operation.rootKind, operation.fieldName, variant]` GQL) and the helper prepends `[generatorId, ...]` and reads through the recording accessor (`context.readEnrichment`). The routing key path is unchanged, so DISC-001 stays verified-fixed; the verification command now greps `subjectSegments` across the three factories plus the helper.
+
+**Source note (2026-11-30):** core 0.61 moved this code from the projection bases to the entries. The `toEnrichments` of each entry gives `context.parseEnrichments` a `subjectPath`: `[operation.path, operation.method, variant]` (operation), `[toModelKey(ref), variant]` (model) or `[webhook.name, webhook.method, variant]` (webhook). `parseEnrichments` puts the generator id before it, and reads the value with `readEnrichment`. The routing key path is the same, so DISC-001 stays verified-fixed. The verification command now looks for `subjectPath` in the three entry factories and in `GenerateContext.ts`.
 
 ---
 

@@ -109,7 +109,7 @@ export type ToModelExportPathArgs<EnrichmentType = undefined, ProjectionOptions 
  *
  * Captures both the instance side (`new(...) => V`) and the static side
  * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`,
- * `toEnrichments`, `schemaToValueFn`). Passed as a type parameter to
+ * `schemaToValueFn`). Passed as a type parameter to
  * `context.insertModel(...)`. `ProjectionOptions` is the caller options the
  * class declares; the Drivers infer it from the constructor and statics.
  */
@@ -146,15 +146,6 @@ export type ModelProjection<
    */
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdentifierType
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  toEnrichments: ({ ref, context, variant }: ToModelEnrichmentsArgs) => EnrichmentType
-  /**
-   * Family-level capability predicate, surfaced as a static by
-   * `toModelProjectionBase` (default `() => true`). The Driver probes it on
-   * every `insertModel` so a peer is never handed a model it has declared
-   * unsupported. Optional: a hand-rolled projection may omit it, in which
-   * case it is treated as supporting every model.
-   */
-  isSupported?: (args: IsSupportedModelArgs) => boolean
   // deno-lint-ignore ban-types
 } & Function
 

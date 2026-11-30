@@ -347,7 +347,7 @@ test("zod generator produces userBody for User schema", async () => {
     document: { type: "oas", value: minimalSpec },
     settings: undefined,
     stackTrail: new StackTrail(),
-    toGeneratorConfigMap: () => ({ generators: { zod: ZodEntry } }),
+    toGeneratorConfigMap: () => ({ zod: ZodEntry }),
     startAt: 0,
     silent: true,
   });
@@ -360,14 +360,15 @@ test("zod generator produces userBody for User schema", async () => {
 
 ### Why does `toArtifacts` need a `toGeneratorConfigMap` _function_ rather than just a map?
 
-Deferred construction. The map factory is called once, at the top of the engine
-run, after Parse has produced the document. This lets generator initialization
-happen lazily — useful when generator construction is expensive, when generator
-selection depends on runtime state, or when the engine needs to control the
-timing of side effects in generator entry code.
+Deferred construction. The engine first calls the map factory after Parse has
+produced the document, and it can call it more than once in a run. This lets
+generator initialization happen lazily — useful when generator construction is
+expensive, or when generator selection depends on runtime state. Return the
+same entries on each call.
 
-In practice, most callers' factories are `() => ({ generators: {...} })` with a
-static map. The function indirection has minimal cost.
+The map is `{ <name>: <entry> }`. The names are yours: the engine reads the
+values, and finds an entry by its `id`. In practice, most callers' factories
+return a static map, such as `() => ({ zod: ZodEntry, forms: FormsEntry })`.
 
 ### Does `toArtifacts` write to disk?
 

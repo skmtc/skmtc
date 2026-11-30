@@ -1,4 +1,4 @@
-import { emptyEnrichmentSchema } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toTsWebhookProjectionBase } from '@skmtc/lang-typescript'
 import { toPascalCase } from './toPascalCase.ts'
 import denoJson from '../deno.json' with { type: 'json' }
@@ -8,9 +8,10 @@ import denoJson from '../deno.json' with { type: 'json' }
  *
  * Identifier: `<PascalName>WebhookHandler`, emitted as `export type` (type
  * `'type'`). Export path: `@/webhooks/<PascalName>.generated.ts`. No
- * enrichments (emptyEnrichmentSchema).
+ * enrichments: the entry states `emptyEnrichmentSchema`, and the base takes
+ * its type.
  */
-export const WebhookHandlerBase = toTsWebhookProjectionBase({
+export const WebhookHandlerBase = toTsWebhookProjectionBase<EmptyEnrichments>({
   id: denoJson.name,
   toIdentifierName({ webhook }) {
     return `${toPascalCase(webhook.name)}WebhookHandler`
@@ -18,6 +19,5 @@ export const WebhookHandlerBase = toTsWebhookProjectionBase({
   toIdentifierType: () => ({ type: 'type' }),
   toExportPath({ webhook }) {
     return `@/webhooks/${toPascalCase(webhook.name)}.generated.ts`
-  },
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })

@@ -44,7 +44,8 @@ The full-citizen class for unit-of-output:
   (`toModelProjectionBase(base, config)` and siblings) do the assembly.
 - Has a class-level `id` (the generator package name)
 - Has static methods on the class: `toIdentifierName`, `toIdentifierType`,
-  `toExportPath`, `toEnrichments`, `toEnrichmentSchema`
+  `toExportPath`. It has no enrichment schema. Core parses the enrichments with
+  the schema of the generator's entry, and the Projection gets the result
 - Has instance properties: `settings: ContentSettings` (= identifier +
   exportPath + enrichments), plus `context` and `generatorKey`
 - Has instance methods inherited from the base: `insertOperation`,
@@ -69,6 +70,27 @@ Each is a class that extends an operation or model projection base. Each has the
 static `toIdentifierName` / `toExportPath` pair that makes it addressable in the
 cache.
 
+### The Entry, the bases and the Projections of a generator
+
+A generator has one Entry, which represents it to core. It can have
+many projection bases, and many Projections can extend one base.
+
+| Generator | Entry | Bases and Projections |
+| --- | --- | --- |
+| `gen-kotlin-spring` | Its default export | Six bases, with one Projection on each. `SpringControllerMethod` is a method in the controller of its tag. `SpringControllerClass` is that controller, an Index |
+| `gen-shadcn-select` | `ShadcnSelectApiEntry` | One base, `ShadcnSelectApiBase`, with three Projections: `ShadcnSelectInput`, `ShadcnSelectField` and `PathParams` |
+
+A name does not show if a class is an Entry. `TopEntry` in `gen-md-docs` is
+a Projection: it is an entry on a contents page.
+
+The `id` of each base is the `id` of the Entry, and the `type` of each base
+is the `type` of the Entry. In the two examples, the Entry and all the bases
+are for operations. A generator that needs models inserts them from a model
+generator, such as `gen-zod`. Core refuses a Projection that has a different
+type from the Entry of its generator. This is because an Entry knows where to
+find the enrichments of its own kind of subject only. See
+[enrichments](enrichments.md#from-the-config-to-a-projection).
+
 ### The two projection-base factories
 
 | Factory (lang veneer)              | Source unit                           | When                                             |
@@ -77,7 +99,7 @@ cache.
 | `toTsOasOperationProjectionBase`   | An OAS operation (path + method)      | Generators that produce one file per endpoint    |
 
 Each factory takes the generator's config (`id`, `toIdentifierName`,
-`toIdentifierType`, `toExportPath`, `toEnrichmentSchema`, …) and returns the
+`toIdentifierType`, `toExportPath`, …) and returns the
 class to extend — there is no subclassable `ModelProjectionBase` class to
 import.
 

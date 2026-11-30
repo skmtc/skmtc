@@ -16,10 +16,12 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { Method } from '@/types/Method.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
 import type { OasOperationIndexConstructorArgs } from '@/dsl/operation/oas/toOasOperationIndexBase.ts'
+import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
+import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -28,6 +30,12 @@ const mockLogger: log.Logger = {
   error: () => {},
   critical: () => {}
 } as unknown as log.Logger
+
+const toEmptyEntry = (id: string) =>
+  toOasOperationEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+
+const serviceEntry = toEmptyEntry('@test/gen-service')
+const otherEntry = toEmptyEntry('@test/gen-other')
 
 const toOperation = (method: Method, path: string, tag: string) =>
   new OasOperation({ path, method, pathItem: undefined, tags: [tag], responses: {} })
@@ -45,17 +53,16 @@ const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
     settings,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf([], {}, [serviceEntry, otherEntry])
   })
 
 const toTag = (operation: OasOperation) => operation.tags?.[0] ?? 'Default'
 
-const ServiceBase = toOasOperationIndexBase(TsSnippet, {
+const ServiceBase = toOasOperationIndexBase<EmptyEnrichments>(TsSnippet, {
   id: '@test/gen-service',
   toIdentifierName: ({ operation }) => `${toTag(operation)}Service`,
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ operation }) => `@/api/${toTag(operation)}Api.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ operation }) => `@/api/${toTag(operation)}Api.ts`
 })
 
 class ServiceIndex extends ServiceBase {
@@ -67,12 +74,11 @@ class ServiceIndex extends ServiceBase {
   }
 }
 
-const MethodBase = toOasOperationProjectionBase(TsSnippet, {
+const MethodBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
   id: '@test/gen-service',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '')}`,
   toIdentifierType: () => ({ type: 'variable' }),
-  toIndex: () => ServiceIndex,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toIndex: () => ServiceIndex
 })
 
 class ServiceMethod extends MethodBase {
@@ -123,7 +129,7 @@ Deno.test('every definition makes the same call; the first one creates the Index
       "export const postusers = () => 'post /users';\n };\n"
   )
   // The definition states no file: its file is its Index's.
-  const enrichments = ServiceMethod.toEnrichments({ operation: getUsers, context, variant: 'main' })
+  const enrichments = serviceEntry.toEnrichments({ context, operation: getUsers, variant: 'main' })
 
   assertEquals(
     ServiceMethod.toExportPath({ operation: getUsers, enrichments, variant: 'main' }),
@@ -193,12 +199,11 @@ Deno.test('two definitions deriving one name collide loudly', () => {
   const getUsersAgain = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers, getUsersAgain])
 
-  const SameNameBase = toOasOperationProjectionBase(TsSnippet, {
+  const SameNameBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: () => 'handler',
     toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => ServiceIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => ServiceIndex
   })
 
   class SameName extends SameNameBase {
@@ -226,12 +231,11 @@ Deno.test('a projection whose value holds no definitions is not an Index', () =>
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
-  const NotAnIndexBase = toOasOperationProjectionBase(TsSnippet, {
+  const NotAnIndexBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: ({ operation }) => `${toTag(operation)}Service`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `@/api/${toTag(operation)}Api.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `@/api/${toTag(operation)}Api.ts`
   })
 
   // No addDefinition / findDefinitions: nothing to insert into.
@@ -241,14 +245,13 @@ Deno.test('a projection whose value holds no definitions is not an Index', () =>
     }
   }
 
-  const MemberBase = toOasOperationProjectionBase(TsSnippet, {
+  const MemberBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: () => 'handler',
     toIdentifierType: () => ({ type: 'variable' }),
     toExportPath: () => '@/unused.ts',
     // @ts-expect-error - its value holds no definitions, which is the point
-    toIndex: () => NotAnIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => NotAnIndex
   })
 
   class Member extends MemberBase {
@@ -296,12 +299,11 @@ Deno.test('an Index holds only the definitions of the generator that owns it', (
 
   context.insertOperation({ projection: ServiceMethod, operation: getUsers })
 
-  const OtherBase = toOasOperationProjectionBase(TsSnippet, {
+  const OtherBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-other',
     toIdentifierName: () => 'intruder',
     toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => ServiceIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => ServiceIndex
   })
 
   class Other extends OtherBase {
@@ -321,12 +323,11 @@ Deno.test('an Index rejects a declaration its language does not accept', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
-  const StrictBase = toOasOperationIndexBase(TsSnippet, {
+  const StrictBase = toOasOperationIndexBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: () => 'Strict',
     toIdentifierType: () => ({ type: 'class' }),
     toExportPath: () => '@/api/Strict.ts',
-    toEnrichmentSchema: () => emptyEnrichmentSchema,
     accepts: () => false
   })
 
@@ -336,12 +337,11 @@ Deno.test('an Index rejects a declaration its language does not accept', () => {
     }
   }
 
-  const MemberBase = toOasOperationProjectionBase(TsSnippet, {
+  const MemberBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: () => 'member',
     toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => Strict,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => Strict
   })
 
   class Member extends MemberBase {
@@ -362,12 +362,11 @@ Deno.test('an Index inside an Index is found and created the same way', () => {
   const postUsers = toOperation('post', '/users', 'Users')
   const context = createContext([getUsers, postUsers])
 
-  const InnerBase = toOasOperationIndexBase(TsSnippet, {
+  const InnerBase = toOasOperationIndexBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: () => 'Handlers',
     toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => ServiceIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => ServiceIndex
   })
 
   class Inner extends InnerBase {
@@ -376,12 +375,11 @@ Deno.test('an Index inside an Index is found and created the same way', () => {
     }
   }
 
-  const LeafBase = toOasOperationProjectionBase(TsSnippet, {
+  const LeafBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '')}`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => Inner,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => Inner
   })
 
   class Leaf extends LeafBase {
@@ -456,13 +454,12 @@ Deno.test('a projection that states a file and an Index is placed in the Index f
   const getUsers = toOperation('get', '/users', 'Users')
   const context = createContext([getUsers])
 
-  const BothBase = toOasOperationProjectionBase(TsSnippet, {
+  const BothBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',
     toIdentifierName: () => 'both',
     toIdentifierType: () => ({ type: 'variable' }),
     toExportPath: () => '@/elsewhere.ts',
-    toIndex: () => ServiceIndex,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => ServiceIndex
   })
 
   class Both extends BothBase {
@@ -472,7 +469,7 @@ Deno.test('a projection that states a file and an Index is placed in the Index f
   }
 
   const inserted = context.insertOperation({ projection: Both, operation: getUsers })
-  const enrichments = Both.toEnrichments({ operation: getUsers, context, variant: 'main' })
+  const enrichments = serviceEntry.toEnrichments({ context, operation: getUsers, variant: 'main' })
 
   // The file plan asks the static; it must name the file the definition is in.
   assertEquals(Both.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
@@ -502,17 +499,16 @@ Deno.test('the file plan asks toIndex bound to its config, as the Driver does', 
     // Reads `this`: it must be the config in both callers.
     toIndex(this: { indexClass: typeof ServiceIndex }) {
       return this.indexClass
-    },
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    }
   }
 
-  class Bound extends toOasOperationProjectionBase(TsSnippet, config) {
+  class Bound extends toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, config) {
     override toString(): string {
       return 'null'
     }
   }
 
-  const enrichments = Bound.toEnrichments({ operation: getUsers, context, variant: 'main' })
+  const enrichments = serviceEntry.toEnrichments({ context, operation: getUsers, variant: 'main' })
 
   assertEquals(Bound.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
   assertEquals(

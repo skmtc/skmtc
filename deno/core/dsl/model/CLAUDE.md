@@ -10,8 +10,10 @@ The model half of the projection machinery, symmetric with
   projection machinery (`settings`, `ref`, `generatorKey`
   injection, `insertModel` / `insertNormalizedModel` with optional
   `variant`) plus the statics `toIdentifier` / `toExportPath` /
-  `toEnrichments` / `isSupported` / `id` / `type` / the inherited
-  `lang`. Defines NO register — that's the veneer's. The constructor
+  `id` / `type` / the inherited
+  `lang`. It has no `isSupported` and no enrichment schema: only an
+  entry has them. The entry's `toEnrichments` gives the enrichments.
+  Defines NO register — that's the veneer's. The constructor
   reads `args.settings.variant` and threads it into the
   `toModelGeneratorKey` call so the resulting Definition's
   `generatorKey` carries the variant. Enrichment lookup walks
@@ -19,8 +21,9 @@ The model half of the projection machinery, symmetric with
   component, the whole pointer for a deep target). Every model API takes
   the model's `ref` (`RefParts`, `{ refName, refPath }`), never a bare
   `refName`.
-- `toModelEntry.ts` — pipeline-side factory; pure pipeline config (no
-  `lang` — the import graph declares the language). `transform`
+- `toModelEntry.ts` — makes the entry, the object that represents the
+  generator to core (no `lang` — the import graph declares the
+  language). `transform`
   (`({ context, ref, variant }) => void` — no accumulator),
   `toPreviewModule`, and `toMappingModule` all receive `variant`.
   Optional `isSupported` (symmetric with the operation entries),
@@ -38,11 +41,9 @@ The model half of the projection machinery, symmetric with
   - `assertPeerVariantExists` runs before `toModelContentSettings`
     — throws if the caller asked for a non-`'main'` variant the peer
     doesn't declare.
-  - `assertPeerSupported` runs next — probes the peer projection's
-    static `isSupported({ ref, context })` and throws if it
-    returns `false` (the model counterpart of the OAS-operation
-    peer-capability guard; a peer with no static is treated as
-    supporting everything).
+  - The Driver does not ask the projection if it supports the model.
+    A generator that inserts a peer takes only the models that the
+    peer can render.
   - `affirmDefinition` builds the call's `generatorKey` with variant
     in the 3rd segment; the cache-key uniqueness invariant is
     enforced here.
@@ -80,8 +81,9 @@ Tests pinning model-variant invariants:
 - `ModelDriver.variants.test.ts` — Driver-level peer-variant guard
   and the `generatorKey` collision check for variants-aware model
   Projections.
-- `ModelDriver.test.ts` → "Peer support validation" — Driver probes
-  the peer's `isSupported` on `insertModel`.
+- `ModelDriver.test.ts` → "an insert does not ask the projection if
+  it supports the model" — the Driver does not read a static
+  `isSupported`.
 
 Concept doc: `docs/concepts/variants.md`. Skill:
 `docs/skills/skmtc-generator/SKILL.md`.

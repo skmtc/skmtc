@@ -190,8 +190,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => `${ref.refName}Model`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
 })
 
 class ModelDump extends ModelBase {
@@ -237,8 +236,7 @@ const OperationBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, 
     readParameterSchemas(operation)
 
     return `@/operations${operation.path}.${operation.method}.txt`
-  },
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 
 class OperationDump extends OperationBase {

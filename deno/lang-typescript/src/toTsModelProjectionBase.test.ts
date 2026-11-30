@@ -5,7 +5,7 @@
  * check — a veneer that dropped the parameter would fail `deno check` here.
  */
 import { assertEquals } from '@std/assert'
-import { emptyEnrichmentSchema, toSchemaComponentRef, type RefName } from '@skmtc/core'
+import { toSchemaComponentRef, type RefName } from '@skmtc/core'
 import type { Enrichments } from '@skmtc/core'
 import { toTsModelProjectionBase } from './toTsModelProjectionBase.ts'
 
@@ -15,8 +15,7 @@ const PetBase = toTsModelProjectionBase<Enrichments, PetOptions>({
   id: '@test/pet',
   toIdentifierName: ({ ref, options }) => `${ref.refName}${options.suffix}`,
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`
 })
 
 class PetModel extends PetBase {

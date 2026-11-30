@@ -48,9 +48,10 @@ stock `gen-zod/src/base.ts`:
 ```ts
 import { camelCase, decapitalize } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
+import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
-export const ZodBase = toTsModelProjectionBase({
+export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
 
   toIdentifierName({ ref }): string {

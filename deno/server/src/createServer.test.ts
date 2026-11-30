@@ -4,10 +4,9 @@ import type {
   Enrichments,
   GeneratorsMapContainer,
   LogLine,
-  ModelEntry,
   TransformModelArgs,
 } from "@skmtc/core";
-import { emptyEnrichmentSchema } from "@skmtc/core";
+import { emptyEnrichmentSchema, toModelEntry } from "@skmtc/core";
 import { createServer } from "./createServer.ts";
 
 /**
@@ -232,16 +231,13 @@ Deno.test("POST /artifacts - rejects body with invalid protocol", async () => {
 });
 
 Deno.test("POST /artifacts - returns the run's log lines beside the manifest", async () => {
-  const modelGen: ModelEntry<Enrichments> = {
+  const modelGen = toModelEntry<Enrichments>({
     id: "modelGen",
-    type: "model",
     toEnrichmentSchema: () => emptyEnrichmentSchema,
-    isSupported: () => true,
-    supportsVariant: () => false,
     transform(_args: TransformModelArgs): void {
       throw new Error("modelGen failed");
     },
-  };
+  });
   const app = createServer({
     toGeneratorConfigMap: (() => ({ modelGen })) as <
       EnrichmentType = undefined,
@@ -270,17 +266,14 @@ Deno.test("POST /artifacts - returns the run's log lines beside the manifest", a
 });
 
 Deno.test("POST /artifacts - returns a generator's INFO lines but not its DEBUG lines", async () => {
-  const modelGen: ModelEntry<Enrichments> = {
+  const modelGen = toModelEntry<Enrichments>({
     id: "modelGen",
-    type: "model",
     toEnrichmentSchema: () => emptyEnrichmentSchema,
-    isSupported: () => true,
-    supportsVariant: () => false,
     transform({ context, ref }: TransformModelArgs): void {
       context.logger.debug(`debug ${ref.refName}`);
       context.logger.info(`info ${ref.refName}`);
     },
-  };
+  });
   const app = createServer({
     toGeneratorConfigMap: (() => ({ modelGen })) as <
       EnrichmentType = undefined,
@@ -372,14 +365,11 @@ Deno.test("POST /artifacts - returns parse issues at their own level, without de
 });
 
 Deno.test("GET /generators - lists configured generator IDs", async () => {
-  const modelGen: ModelEntry<Enrichments> = {
+  const modelGen = toModelEntry<Enrichments>({
     id: "modelGen",
-    type: "model",
     toEnrichmentSchema: () => emptyEnrichmentSchema,
-    isSupported: () => true,
-    supportsVariant: () => false,
     transform(_args: TransformModelArgs): void {},
-  };
+  });
   const app = createServer({
     toGeneratorConfigMap: (() => ({ modelGen })) as <
       EnrichmentType = undefined,
@@ -394,14 +384,11 @@ Deno.test("GET /generators - lists configured generator IDs", async () => {
 
 Deno.test("POST /descriptors - returns one descriptor per generator", async () => {
   type Enrichment = { coerce?: boolean };
-  const modelGen: ModelEntry<Enrichment> = {
+  const modelGen = toModelEntry<Enrichment>({
     id: "modelGen",
-    type: "model",
-    isSupported: () => true,
-    supportsVariant: () => false,
     toEnrichmentSchema: () => v.object({ coerce: v.optional(v.boolean()) }),
     transform(_args: TransformModelArgs): void {},
-  };
+  });
   const app = createServer({
     toGeneratorConfigMap: (() => ({ modelGen })) as <
       EnrichmentType = undefined,
@@ -442,11 +429,8 @@ Deno.test("POST /enrichment-defaults - returns seeded defaults per supported sub
     generator?: undefined;
     stack?: undefined;
   };
-  const modelGen: ModelEntry<Enrichment> = {
+  const modelGen = toModelEntry<Enrichment>({
     id: "modelGen",
-    type: "model",
-    isSupported: () => true,
-    supportsVariant: () => false,
     toEnrichmentSchema: () =>
       v.object({
         subject: v.optional(v.object({ note: v.optional(v.string()) })),
@@ -459,7 +443,7 @@ Deno.test("POST /enrichment-defaults - returns seeded defaults per supported sub
       generator: undefined,
       stack: undefined,
     }),
-  };
+  });
   const app = createServer({
     toGeneratorConfigMap: (() => ({ modelGen })) as <
       EnrichmentType = undefined,

@@ -59,10 +59,8 @@ import { toStringLiteral, toTsOasOperationProjectionBase } from '@skmtc/lang-typ
 
 const ID = '@acme/gen-fetch'
 
-// This generator takes no settings from its consumer.
-const toEnrichmentSchema = () => emptyEnrichmentSchema
-
 // The name and the export path of each definition are decided here, once.
+// The type argument is the type of the entry's enrichment schema.
 const FetchBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
 
@@ -73,9 +71,7 @@ const FetchBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
 
   toExportPath({ operation, enrichments, variant }) {
     return `@/api/${this.toIdentifierName({ operation, enrichments, variant })}.generated.ts`
-  },
-
-  toEnrichmentSchema
+  }
 })
 
 // A producer: the constructor stores the parts, and toString() arranges them.
@@ -98,7 +94,8 @@ class FetchEndpoint extends FetchBase {
 // The engine runs the entry once for each operation of the document.
 export default toOasOperationEntry<EmptyEnrichments>({
   id: ID,
-  toEnrichmentSchema,
+  // This generator takes no settings from its consumer.
+  toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform({ context, operation, variant }) {
     context.insertOperation({ projection: FetchEndpoint, operation, variant })
   }
