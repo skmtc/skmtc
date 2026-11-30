@@ -6,9 +6,9 @@ writes Python.
 
 Renders: `'.py'`. Generated code targets Python 3.12 or later.
 
-**Status:** private (`"private": true`). The release cascade bumps it and
-does not publish it. Two generators in `skmtc-generators` use it:
-`@skmtc/gen-pydantic` and `@skmtc/gen-httpx-pydantic`.
+**Status:** published on JSR from 0.1.0. Two generators in
+`skmtc-generators` use it: `@skmtc/gen-pydantic` and
+`@skmtc/gen-httpx-pydantic`.
 
 ## What is in it
 
