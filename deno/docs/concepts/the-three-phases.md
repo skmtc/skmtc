@@ -218,14 +218,14 @@ run in the order of the config. For each generator, it applies the
 whole-generator `skip` check, then dispatches by generator type:
 
 ```ts
-generators.forEach(generatorConfig => {
-  stackTrail.trace(generatorConfig.id, st => {
-    if (this.settings?.skip?.includes(generatorConfig.id)) return
+generators.forEach(entry => {
+  stackTrail.trace(entry.id, st => {
+    if (this.settings?.skip?.includes(entry.id)) return
 
-    switch (generatorConfig.type) {
-      case 'oasOperation': this.#runSubjects(generatorConfig, operationSubjects, filters, st)
-      case 'webhook':      this.#runSubjects(generatorConfig, webhookSubjects, filters, st)
-      case 'model':        this.#runSubjects(generatorConfig, modelSubjects, filters, st)
+    switch (entry.type) {
+      case 'oasOperation': this.#runSubjects(entry, operationSubjects, filters, st); break
+      case 'webhook':      this.#runSubjects(entry, webhookSubjects, filters, st); break
+      case 'model':        this.#runSubjects(entry, modelSubjects, filters, st); break
     }
   })
 })
@@ -234,7 +234,7 @@ generators.forEach(generatorConfig => {
 `#runSubjects` iterates the subjects and the variants of each. A subject is an
 OpenAPI operation, a webhook or a refName. For each
 variant, it calls the generator's `isSupported` capability gate, applies
-item-level filters, then calls `generatorConfig.transform`. Both get the
+item-level filters, then calls `entry.transform`. Both get the
 subject (`operation`, `webhook` or `ref`). The transform is
 where the generator produces its output — but not by returning strings (it
 returns `void`). Instead, the transform calls

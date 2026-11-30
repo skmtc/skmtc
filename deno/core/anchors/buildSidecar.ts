@@ -17,7 +17,7 @@
  */
 
 import type { Span, Attribution } from './types.ts'
-import { emptySidecar, type Sidecar, type RegistryEntry, type GeneratorEntry } from './sidecar.ts'
+import { emptySidecar, type Sidecar, type RegistryEntry, type SidecarGenerator } from './sidecar.ts'
 
 /**
  * One (span, attribution, landmark) triple — the input unit for
@@ -90,7 +90,7 @@ export const buildSidecar = ({
   })()
   const internGenerator = (() => {
     const cache = new Map<string, number>()
-    return (entry: GeneratorEntry): number => {
+    return (entry: SidecarGenerator): number => {
       const key = `${entry.name}|${entry.version}|${entry.r}`
       const hit = cache.get(key)
       if (hit !== undefined) return hit

@@ -24,9 +24,9 @@ export const registryEntry = v.object({
 /**
  * Generator pool entry. `r` indexes into the registry pool so the
  * viewer can build a URL without baking the registry host into every
- * generator entry.
+ * item of the pool.
  */
-export const generatorEntry = v.object({
+export const sidecarGenerator = v.object({
   name: v.string(),
   version: v.string(),
   r: v.number()
@@ -73,7 +73,7 @@ export const sidecarSchema = v.object({
   src: v.string(),
   parser: v.string(),
   R: v.array(registryEntry),
-  G: v.array(generatorEntry),
+  G: v.array(sidecarGenerator),
   S: v.array(v.string()),
   V: v.array(v.string()),
   L: v.array(v.string()),
@@ -85,7 +85,7 @@ export const sidecarSchema = v.object({
 
 export type Sidecar = v.InferOutput<typeof sidecarSchema>
 export type RegistryEntry = v.InferOutput<typeof registryEntry>
-export type GeneratorEntry = v.InferOutput<typeof generatorEntry>
+export type SidecarGenerator = v.InferOutput<typeof sidecarGenerator>
 export type AnchorRow = v.InferOutput<typeof anchorRow>
 
 /**
