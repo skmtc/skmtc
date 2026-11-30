@@ -129,7 +129,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   },
   {
     name: 'clone',
-    description: 'Clone JSR generator(s) into a project as local source',
+    description: 'Copy the source of published generator(s) into a project, to edit it',
     args: ['[project]'],
     flags: [
       ...AGENT_MODE_FLAGS,

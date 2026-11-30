@@ -123,7 +123,7 @@
     "group": "tasks",
     "title": "Customizing a published generator",
     "summary": "Clone a published generator into the project and edit it",
-    "body": "## Customizing a published generator\n\n```bash\nskmtc clone <project> -g @skmtc/gen-<name> --json\n# Inspect: ls .skmtc/<project>/<gen-name>/src/\n# Edit src/base.ts (paths, identifiers) or src/<Main>.ts (output shape)\nskmtc dev <project>                           # rebundle + regenerate on save\n```\n\nFor the editing work, follow the `skmtc-generator` skill."
+    "body": "## Customizing a published generator\n\n```bash\nskmtc clone <project> -g @skmtc/gen-<name> --json\n# Inspect: ls .skmtc/<project>/<gen-name>/src/\n# Edit src/base.ts (paths, identifiers) or src/<Main>.ts (output shape)\nskmtc dev <project>                           # rebundle + regenerate on save\n```\n\nClone when the output of a generator must change and no enrichment\nchanges it. The clone is yours: `generate` runs your copy, and a new\npublished version does not reach it.\n\n- **The files.** The source is in `.skmtc/<project>/<gen-name>/`. The\n  project's `deno.json` points the generator at that folder, and has\n  each package that the clone imports.\n- **A new published version.** `skmtc clone <project> -g <id> --force`\n  deletes the folder and your edits, and clones again. Keep your edits\n  in git first.\n- **Exit 2.** The generator is already cloned (add `--force`), or no\n  one version of `@skmtc/core` or of a package fits every generator in\n  the project. The message names each generator and the version it\n  needs. No file changes.\n\nFor the editing work, follow the `skmtc-generator` skill."
   },
   {
     "id": "local-generator",
