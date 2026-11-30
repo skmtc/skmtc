@@ -18,6 +18,12 @@ import { HUB_ENVS } from '@/lib/hub-env.ts'
 const envSchema = v.object({
   /** JSR registry the CLI resolves generators against. */
   JSR_URL: v.optional(v.pipe(v.string(), v.url()), 'https://jsr.io/'),
+  /**
+   * Where `skmtc clone` reads generator source: a URL with `{name}` where
+   * the item name goes. No default here: the default depends on `JSR_URL`.
+   * See `lib/registry.ts`.
+   */
+  SKMTC_REGISTRY_URL: v.optional(v.pipe(v.string(), v.url())),
   /** skmtc-hub environment. No default here: the default ends a precedence chain. */
   SKMTC_ENV: v.optional(v.picklist(HUB_ENVS)),
   /**

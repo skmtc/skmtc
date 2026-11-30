@@ -83,6 +83,12 @@ User-edited via `skmtc install`, `skmtc clone`, or `skmtc remove`.
 Hand-editing is supported but the CLI commands also do validation
 (peer-pin checks) that hand-editing skips.
 
+After `skmtc clone`, this file also has each package that the cloned
+generator imports, such as `@skmtc/lang-typescript` and `valibot`. A
+clone has no package pins of its own, so the project has one version
+of each package. `skmtc remove` leaves these entries. An entry that
+no generator imports has no effect.
+
 ### `deno.lock`
 
 Auto-managed by Deno. Pins exact versions and content hashes. Ensures
@@ -170,6 +176,12 @@ code — `deno.json`, `mod.ts`, `src/`. The directory is what
 After cloning, the `deno.json#imports` entry points to this local
 directory (e.g., `"@skmtc/gen-zod": "./gen-zod/mod.ts"`) instead of a
 JSR specifier.
+
+The clone's own `deno.json` has its name, version, exports and lint
+settings. Its `imports` is empty, or has only what the project's
+`deno.json` cannot hold for it. Its `skmtc.imports` is a record of the
+pins that the clone needs, which Deno does not read: see
+[the clone reference](../reference/cli/clone.md#the-projects-denojson-holds-every-package).
 
 ## basePath alignment with the consuming app
 

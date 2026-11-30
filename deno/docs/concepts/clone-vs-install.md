@@ -235,6 +235,35 @@ file. It names each generator, the core it needs, and which ones are
 local generators. `--force` does not change this: it replaces clones,
 and it never skips the check.
 
+### Where do the packages of a clone go?
+
+Into the project's `deno.json`. A generator imports packages such as
+`@skmtc/lang-typescript` and `valibot`. A clone keeps no pins of them
+in its own `deno.json`. Thus one project has one version of each
+package, and you change a version in one file.
+
+The clone's own `deno.json` has a record of the pins that it needs,
+in `skmtc.imports`. Deno does not read the record. A later
+`skmtc clone` reads it, so that command cannot move a package to a
+version that a clone in the project does not accept.
+
+`skmtc clone` plans each package that the cloned generators import.
+The root gets the highest version that every generator accepts. If no
+one version fits, it stops with exit code 2 before it writes a file,
+as the core check does. The rules are in the
+[clone reference](../reference/cli/clone.md#the-projects-denojson-holds-every-package).
+
+### Where does the source of a clone come from?
+
+`skmtc clone` finds the version on JSR, as `install` does. For an
+`@skmtc` generator it then reads the source of that version from the
+generator registry, which has one file for each published version.
+When the registry does not have the version, or gives no answer, it
+reads the source from JSR. Both have the same source for a version:
+the release that publishes a version to JSR also writes its registry
+file. See
+[Where the source comes from](../reference/cli/clone.md#where-the-source-comes-from).
+
 ### What does "customization seam" actually mean in source?
 
 A seam is a place where the generator's behavior is parameterised

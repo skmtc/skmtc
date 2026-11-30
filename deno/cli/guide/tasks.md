@@ -177,6 +177,21 @@ skmtc clone <project> -g @skmtc/gen-<name> --json
 skmtc dev <project>                           # rebundle + regenerate on save
 ```
 
+Clone when the output of a generator must change and no enrichment
+changes it. The clone is yours: `generate` runs your copy, and a new
+published version does not reach it.
+
+- **The files.** The source is in `.skmtc/<project>/<gen-name>/`. The
+  project's `deno.json` points the generator at that folder, and has
+  each package that the clone imports.
+- **A new published version.** `skmtc clone <project> -g <id> --force`
+  deletes the folder and your edits, and clones again. Keep your edits
+  in git first.
+- **Exit 2.** The generator is already cloned (add `--force`), or no
+  one version of `@skmtc/core` or of a package fits every generator in
+  the project. The message names each generator and the version it
+  needs. No file changes.
+
 For the editing work, follow the `skmtc-generator` skill.
 
 <!-- topic local-generator: Register generator source that is already on disk -->
