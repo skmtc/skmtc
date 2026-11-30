@@ -190,7 +190,7 @@ The run then fails, and the error names the file.
 
 `@skmtc/server` uses `onArtifact` for a `POST /artifacts` request with
 `attribution: false`. See
-[generate without attribution](../cli/deploy.md#generate-without-attribution).
+[what changes in the response](../cli/deploy.md#generate-without-attribution).
 
 The plan that tells the run when a file is complete costs time: about 0.6 s
 for a document of 18,000 operations. A run without `onArtifact` does not
