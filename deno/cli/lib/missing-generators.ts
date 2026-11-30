@@ -103,7 +103,9 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
     )
 
     // The imports of a workspace member do not apply to the entry here.
-    const workspace = await findEnclosingWorkspace({ projectPath, contents })
+    const workspace = await findEnclosingWorkspace({ projectPath, contents }).catch(error => {
+      throw new StackReadError(error instanceof Error ? error.message : String(error))
+    })
     const workspaceConfigPath = join(directory, 'deno.json')
     if (workspace !== undefined) {
       await Deno.writeTextFile(workspaceConfigPath, JSON.stringify(workspace.toConfig(imports)))

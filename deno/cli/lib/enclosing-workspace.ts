@@ -6,6 +6,7 @@
  * needs {@link EnclosingWorkspace.toConfig}.
  */
 
+import { exists } from '@std/fs/exists'
 import { expandGlob } from '@std/fs/expand-glob'
 import { parse } from '@std/jsonc'
 import { dirname } from '@std/path/dirname'
@@ -17,26 +18,39 @@ import { toFileUrl } from '@std/path/to-file-url'
 import type { RootDenoJson } from '@skmtc/core/DenoJson'
 import * as v from 'valibot'
 
-const importsSchema = v.record(v.string(), v.string())
+const CONFIG_NAMES = ['deno.json', 'deno.jsonc']
 
-const configSchema = v.object({
-  name: v.optional(v.string()),
-  exports: v.optional(v.union([v.string(), importsSchema])),
-  imports: v.optional(importsSchema),
-  scopes: v.optional(v.record(v.string(), importsSchema)),
-  workspace: v.optional(
-    v.union([v.array(v.string()), v.object({ members: v.optional(v.array(v.string())) })])
-  )
+const workspaceSchema = v.object({
+  workspace: v.union([v.array(v.string()), v.object({ members: v.array(v.string()) })])
 })
 
-type Config = v.InferOutput<typeof configSchema>
+/** Deno accepts an import that is not a string, such as `null`, and does not use it. */
+const importsSchema = v.record(v.string(), v.unknown())
 
-type ConfigFolder = {
+/** The fields that decide what a member's imports resolve to. */
+const rootSchema = v.object({
+  name: v.optional(v.unknown()),
+  exports: v.optional(v.unknown()),
+  imports: v.optional(importsSchema),
+  scopes: v.optional(v.record(v.string(), importsSchema)),
+  links: v.optional(v.array(v.string()))
+})
+
+type Imports = Record<string, unknown>
+
+type WorkspaceRoot = {
   folder: string
-  config: Config
+  configPath: string
+  config: unknown
+  /** The paths and patterns of the members. */
+  patterns: string[]
 }
 
-type Imports = Record<string, string>
+type WorkspaceConfig = {
+  imports: Imports
+  scopes: Record<string, Imports>
+  links: string[]
+}
 
 export type EnclosingWorkspace = {
   /** The lock that a build of the project reads and writes. */
@@ -45,7 +59,7 @@ export type EnclosingWorkspace = {
    * A config for any folder that resolves as the project's `deno.json` does
    * in the workspace, with `imports` as the project's own.
    */
-  toConfig: (imports: Imports) => { imports: Imports; scopes: Record<string, Imports> }
+  toConfig: (imports: Imports) => WorkspaceConfig
 }
 
 type FindEnclosingWorkspaceArgs = {
@@ -57,6 +71,9 @@ type FindEnclosingWorkspaceArgs = {
  * The workspace that has the project as a member. A project with its own
  * `workspace` is a root, and Deno then ignores the one around it. Deno also
  * ignores one that does not list the project.
+ *
+ * Throws only when the project is a member and the root's config is not
+ * valid. Any other config above the project is not the read's to check.
  */
 export const findEnclosingWorkspace = async ({
   projectPath,
@@ -68,68 +85,81 @@ export const findEnclosingWorkspace = async ({
   const root = await findRoot(dirname(project))
   if (root === undefined) return undefined
 
-  const folders = await toMemberFolders(root)
-  if (!folders.includes(project)) return undefined
+  const members = await toMemberFolders(root)
+  if (!members.includes(project)) return undefined
 
-  const others = (
-    await Promise.all(folders.filter(folder => folder !== project).map(readConfigFolder))
-  ).flatMap(member => (member === undefined ? [] : [member]))
+  const parsed = v.safeParse(rootSchema, root.config)
+  if (!parsed.success) {
+    throw new Error(`${root.configPath} is not valid: ${v.summarize(parsed.issues)}`)
+  }
+  const { name, exports, imports: rootImports, scopes = {}, links = [] } = parsed.output
+
+  // A link is how Deno takes a package from a folder, by the rules that it
+  // has for a member: by its name, for each `jsr:` range that its version
+  // fits, also in other packages, and with its own imports. The root cannot
+  // be a link, because its workspace would come with it.
+  const memberLinks = (
+    await Promise.all(
+      members
+        .filter(member => member !== project)
+        .map(async member => ((await hasConfig(member)) ? [member] : []))
+    )
+  ).flat()
 
   return {
     lockPath: join(root.folder, 'deno.lock'),
     toConfig: imports => ({
       imports: {
-        ...Object.assign({}, ...[root, ...others].map(toPackageImports)),
-        ...toAbsoluteImports(root.config.imports, root.folder),
+        ...toAbsoluteImports(toPackageImports(name, exports), root.folder),
+        ...toAbsoluteImports(rootImports, root.folder),
         ...toAbsoluteImports(imports, project)
       },
-      scopes: Object.fromEntries([
-        ...Object.entries(root.config.scopes ?? {}).map(([scope, scopeImports]) => [
+      scopes: Object.fromEntries(
+        Object.entries(scopes).map(([scope, scopeImports]) => [
           toAbsolute(scope, root.folder),
           toAbsoluteImports(scopeImports, root.folder)
-        ]),
-        ...others.map(({ folder, config }) => [
-          toFolderUrl(folder).href,
-          toAbsoluteImports(config.imports, folder)
         ])
-      ])
+      ),
+      links: [...links.map(link => resolve(root.folder, link)), ...memberLinks]
     })
   }
 }
 
-/** The nearest config at or above `folder` that has a `workspace`. */
-const findRoot = async (folder: string): Promise<ConfigFolder | undefined> => {
-  const found = await readConfigFolder(folder)
-  if (found?.config.workspace !== undefined) return found
+/**
+ * The nearest folder at or above `folder` whose config has a `workspace`. A
+ * config that is empty, broken or unreadable has none. If Deno does not
+ * accept it either, the build says so.
+ */
+const findRoot = async (folder: string): Promise<WorkspaceRoot | undefined> => {
+  for (const name of CONFIG_NAMES) {
+    const configPath = join(folder, name)
+    const config = await readConfig(configPath)
+
+    if (v.is(workspaceSchema, config)) {
+      const { workspace } = config
+      const patterns = Array.isArray(workspace) ? workspace : workspace.members
+      return { folder, configPath, config, patterns }
+    }
+    // Deno reads the first of the two files that exists.
+    if (await exists(configPath)) break
+  }
 
   const parent = dirname(folder)
   return parent === folder ? undefined : await findRoot(parent)
 }
 
-const readConfigFolder = async (folder: string): Promise<ConfigFolder | undefined> => {
-  const text =
-    (await readOptional(join(folder, 'deno.json'))) ??
-    (await readOptional(join(folder, 'deno.jsonc')))
-  if (text === undefined) return undefined
-
-  return { folder, config: v.parse(configSchema, parse(text)) }
-}
-
-const readOptional = async (path: string): Promise<string | undefined> => {
+const readConfig = async (path: string): Promise<unknown> => {
   try {
-    return await Deno.readTextFile(path)
-  } catch (error) {
-    // A parent folder that cannot be read has no config to find.
-    if (error instanceof Deno.errors.NotFound || error instanceof Deno.errors.PermissionDenied) {
-      return undefined
-    }
-    throw error
+    return parse(await Deno.readTextFile(path))
+  } catch {
+    return undefined
   }
 }
 
-const toMemberFolders = async ({ folder, config }: ConfigFolder): Promise<string[]> => {
-  const { workspace = [] } = config
-  const patterns = Array.isArray(workspace) ? workspace : (workspace.members ?? [])
+const hasConfig = async (folder: string): Promise<boolean> =>
+  (await Promise.all(CONFIG_NAMES.map(name => exists(join(folder, name))))).includes(true)
+
+const toMemberFolders = async ({ folder, patterns }: WorkspaceRoot): Promise<string[]> => {
   const included = patterns.filter(pattern => !pattern.startsWith('!'))
   const excluded = patterns.flatMap(pattern => (pattern.startsWith('!') ? [pattern.slice(1)] : []))
 
@@ -147,27 +177,26 @@ const expandMember = async (root: string, pattern: string): Promise<string[]> =>
   return entries.flatMap(({ path, isDirectory }) => (isDirectory ? [resolve(path)] : []))
 }
 
-/** A package of the workspace, by the names that its members import it by. */
-const toPackageImports = ({ folder, config }: ConfigFolder): Imports => {
-  const { name, exports } = config
-  if (name === undefined || exports === undefined) return {}
+/** The names that a member imports the root's own package by. */
+const toPackageImports = (name: unknown, exports: unknown): Imports => {
+  if (typeof name !== 'string') return {}
 
-  const entries = Object.entries(typeof exports === 'string' ? { '.': exports } : exports)
-  return Object.fromEntries(
-    entries.map(([key, path]) => [`${name}${key.slice(1)}`, toAbsolute(path, folder)])
-  )
+  const entries = typeof exports === 'string' ? { '.': exports } : exports
+  return v.is(importsSchema, entries)
+    ? Object.fromEntries(
+        Object.entries(entries).map(([key, path]) => [`${name}${key.slice(1)}`, path])
+      )
+    : {}
 }
 
 const toAbsoluteImports = (imports: Imports = {}, folder: string): Imports =>
   Object.fromEntries(
     Object.entries(imports).map(([key, value]) => [
       toAbsolute(key, folder),
-      toAbsolute(value, folder)
+      typeof value === 'string' ? toAbsolute(value, folder) : value
     ])
   )
 
 /** A path as a URL, which means the same in any folder. Other values stay as they are. */
 const toAbsolute = (value: string, folder: string): string =>
-  /^\.{0,2}\//.test(value) ? new URL(value, toFolderUrl(folder)).href : value
-
-const toFolderUrl = (folder: string): URL => toFileUrl(`${folder}${SEPARATOR}`)
+  /^\.{0,2}\//.test(value) ? new URL(value, toFileUrl(`${folder}${SEPARATOR}`)).href : value

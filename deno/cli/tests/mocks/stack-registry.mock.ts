@@ -138,6 +138,28 @@ export const toRealCore = async (): Promise<PublishedVersion> => {
   }
 }
 
+/**
+ * Files of a project for {@link withStackProject}, in an app whose workspace
+ * has the project and `@acme/gen-x` 0.1.0, which declares `@acme/gen-b`.
+ */
+export const workspaceMemberFiles = {
+  '../../deno.json': JSON.stringify({ workspace: ['./.skmtc/api', './gens/gen-x'] }),
+  '../../gens/gen-x/deno.json': JSON.stringify({
+    name: '@acme/gen-x',
+    version: '0.1.0',
+    exports: './mod.ts'
+  }),
+  '../../gens/gen-x/mod.ts': [
+    "export class Projection { static id = '@acme/gen-x'; static type = 'model' }",
+    'export default {',
+    "  id: '@acme/gen-x',",
+    "  label: 'member-entry',",
+    "  projections: [Projection, { id: '@acme/gen-b', type: 'model' }]",
+    '}',
+    ''
+  ].join('\n')
+}
+
 export type StackProject = {
   projectName: string
   projectPath: string

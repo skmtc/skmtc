@@ -23,6 +23,7 @@ const findInApp = async ({ root, contents = {} }: AppArgs) => {
     )
 
     return {
+      directory,
       url: toFileUrl(`${directory}/`).href,
       lockPath: join(directory, 'deno.lock'),
       workspace: await findEnclosingWorkspace({ projectPath, contents })
@@ -54,11 +55,14 @@ Deno.test('findEnclosingWorkspace - none when Deno ignores the one around the pr
 })
 
 Deno.test('findEnclosingWorkspace - the project wins over the root, and each path is a URL', async () => {
-  const { workspace, url } = await findInApp({
+  const { workspace, url, directory } = await findInApp({
     root: {
       workspace: ['./.skmtc/api', './lib'],
-      imports: { helper: './helper.ts', shared: 'jsr:@acme/shared@1' },
-      scopes: { './old/': { helper: './old.ts' } }
+      name: '@app/root',
+      exports: { '.': './root.ts', './sub': './sub.ts' },
+      imports: { helper: './helper.ts', shared: 'jsr:@acme/shared@1', off: null },
+      scopes: { './old/': { helper: './old.ts' } },
+      links: ['../linked']
     }
   })
 
@@ -66,15 +70,15 @@ Deno.test('findEnclosingWorkspace - the project wins over the root, and each pat
     workspace?.toConfig({ shared: 'jsr:@acme/shared@2', '@acme/gen-a': './gen-a/mod.ts' }),
     {
       imports: {
-        '@app/lib': `${url}lib/mod.ts`,
+        '@app/root': `${url}root.ts`,
+        '@app/root/sub': `${url}sub.ts`,
         helper: `${url}helper.ts`,
         shared: 'jsr:@acme/shared@2',
+        off: null,
         '@acme/gen-a': `${url}.skmtc/api/gen-a/mod.ts`
       },
-      scopes: {
-        [`${url}old/`]: { helper: `${url}old.ts` },
-        [`${url}lib/`]: { own: `${url}lib/own.ts` }
-      }
+      scopes: { [`${url}old/`]: { helper: `${url}old.ts` } },
+      links: [join(directory, '..', 'linked'), join(directory, 'lib')]
     }
   )
 })

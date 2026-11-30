@@ -144,8 +144,9 @@ type PlanArgs = {
  * that only an earlier plan needed is not in it.
  *
  * One version changes at a time, because the change can remove the reason
- * for another. A plan that comes back would go on without an end, so it
- * fails.
+ * for another, or for a new generator. So a read looks at new generators
+ * only when no version changes. A plan that comes back would go on without
+ * an end, so it fails.
  *
  * @throws MissingGeneratorError when a generator cannot be added.
  * @throws UnsettledStackError when the versions decide each other in a circle.
@@ -156,6 +157,18 @@ export const completeStack = async ({
   named,
   replacedFolders = []
 }: CompleteStackArgs): Promise<StackPlan> => {
+  // One lookup for each generator, so its newest version cannot change
+  // between two reads.
+  const newestVersions = new Map<string, Promise<string>>()
+  const toVersion = async (missing: MissingGenerator): Promise<string> => {
+    const resolved = toHighestVersion(toRegistryVersions(missing.neededBy))
+    if (resolved !== undefined) return resolved
+
+    const newest = newestVersions.get(missing.generatorId) ?? readNewestVersion(missing)
+    newestVersions.set(missing.generatorId, newest)
+    return await newest
+  }
+
   const plan = async ({ added, earlierPlans }: PlanArgs): Promise<StackPlan> => {
     // This core is only for the read. A later read can drop an added
     // generator, and a published one loads the core that its range gives.
@@ -165,36 +178,29 @@ export const completeStack = async ({
       missing: await readMissing({ denoJson: planned, added: addedIds, replacedFolders }),
       addedIds
     })
-    const addedVersions = new Map(added.map(({ moduleName, version }) => [moduleName, version]))
-    const found = await Promise.all(
-      missing.map(each =>
-        toAddedForStack({
-          missing: each,
-          addedVersion: addedVersions.get(each.generatorId),
-          planned
-        })
-      )
-    )
+    const kept = added.flatMap(({ moduleName, version }) => {
+      const still = missing.find(({ generatorId }) => generatorId === moduleName)
+      return still === undefined ? [] : [{ missing: still, version }]
+    })
+    const changed = await findChangedVersion({ kept, toVersion })
 
-    if (toPlanKey(found) === toPlanKey(added)) {
+    const next =
+      changed === undefined
+        ? await toPlanWithNew({ missing, kept, toVersion, imports: planned.contents.imports })
+        : kept.map(each =>
+            toAddedForStack(each.missing === changed.missing ? changed : each)
+          )
+
+    if (toPlanKey(next) === toPlanKey(added)) {
       // One check for all of them, so the core cannot move to a version that
       // one of them cannot use.
-      const inCoreCheck = [...named, ...(await toCoreRanges(found))]
+      const inCoreCheck = [...named, ...(await toCoreRanges(next))]
       return {
-        denoJson: await toPlannedDenoJson({ denoJson, named, added: found, inCoreCheck }),
-        added: found
+        denoJson: await toPlannedDenoJson({ denoJson, named, added: next, inCoreCheck }),
+        added: next
       }
     }
 
-    const changed = found.find(({ moduleName, version }) => {
-      const addedVersion = addedVersions.get(moduleName)
-      return addedVersion !== undefined && addedVersion !== version
-    })
-    const next = found.map(each =>
-      each === changed
-        ? each
-        : { ...each, version: addedVersions.get(each.moduleName) ?? each.version }
-    )
     const plans = [...earlierPlans, toPlanKey(added)]
     if (plans.includes(toPlanKey(next))) {
       throw new UnsettledStackError(plans.slice(plans.indexOf(toPlanKey(next))))
@@ -204,6 +210,70 @@ export const completeStack = async ({
   }
 
   return await plan({ added: [], earlierPlans: [] })
+}
+
+/** A missing generator, with a version of it. */
+type MissingVersion = {
+  missing: MissingGenerator
+  version: string
+}
+
+type ToVersionFn = (missing: MissingGenerator) => Promise<string>
+
+type FindChangedVersionArgs = {
+  /** The generators of the plan that the project still needs, with their versions in it. */
+  kept: MissingVersion[]
+  toVersion: ToVersionFn
+}
+
+/**
+ * The first generator of the plan that has another version now. One that a
+ * generator resolves comes first: the change can drop one whose newest
+ * version would need a lookup.
+ */
+const findChangedVersion = async ({
+  kept,
+  toVersion
+}: FindChangedVersionArgs): Promise<MissingVersion | undefined> => {
+  const isResolved = ({ missing }: MissingVersion) =>
+    toRegistryVersions(missing.neededBy).length > 0
+
+  for (const { missing, version } of [
+    ...kept.filter(isResolved),
+    ...kept.filter(each => !isResolved(each))
+  ]) {
+    const current = await toVersion(missing)
+    if (current !== version) return { missing, version: current }
+  }
+
+  return undefined
+}
+
+type ToPlanWithNewArgs = {
+  missing: MissingGenerator[]
+  kept: MissingVersion[]
+  toVersion: ToVersionFn
+  imports: Record<string, string> | undefined
+}
+
+/** The generators of the plan, and the new ones, each of which must be one that can be added. */
+const toPlanWithNew = async ({
+  missing,
+  kept,
+  toVersion,
+  imports
+}: ToPlanWithNewArgs): Promise<AddedForStack[]> => {
+  // This also sees an added package whose entry has another id.
+  missing.filter(({ hasEntry }) => !hasEntry).forEach(each => {
+    assertCanAdd({ missing: each, imports })
+  })
+
+  return await Promise.all(
+    missing.map(async each => {
+      const version = kept.find(({ missing }) => missing === each)?.version
+      return toAddedForStack({ missing: each, version: version ?? (await toVersion(each)) })
+    })
+  )
 }
 
 /** The same for plans that add the same versions. */
@@ -338,38 +408,15 @@ const readMissing = async ({
   }
 }
 
-type ToAddedForStackArgs = {
-  missing: MissingGenerator
-  /** Its version in the plan that was read, when it was in the plan. */
-  addedVersion: string | undefined
-  planned: RootDenoJson
-}
-
-/** The missing generator, at the highest version that a generator that needs it resolves. */
-const toAddedForStack = async ({
-  missing,
-  addedVersion,
-  planned
-}: ToAddedForStackArgs): Promise<AddedForStack> => {
-  const { generatorId, neededBy } = missing
-
-  if (!missing.hasEntry) {
-    assertCanAdd({ missing, imports: planned.contents.imports })
-  }
-
-  return {
+const toAddedForStack = ({ missing, version }: MissingVersion): AddedForStack => ({
+  moduleName: missing.generatorId,
+  version,
+  neededBy: missing.neededBy.map(({ generatorId, resolved }) => ({
     moduleName: generatorId,
-    version:
-      toHighestVersion(toRegistryVersions(neededBy)) ??
-      addedVersion ??
-      (await readNewestVersion(missing)),
-    neededBy: neededBy.map(({ generatorId, resolved }) => ({
-      moduleName: generatorId,
-      resolved: resolved.map(({ version }) => version)
-    })),
-    skipped: true
-  }
-}
+    resolved: resolved.map(({ version }) => version)
+  })),
+  skipped: true
+})
 
 type AssertCanAddArgs = {
   missing: MissingGenerator

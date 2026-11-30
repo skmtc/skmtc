@@ -31,7 +31,8 @@ import { findMissingGenerators } from '@/lib/missing-generators.ts'
 import {
   toProjectSnapshot,
   toStackRegistry,
-  withStackProject
+  withStackProject,
+  workspaceMemberFiles
 } from '@/tests/mocks/stack-registry.mock.ts'
 import { checkModuleGraph, type PackageCopiesCheck } from '@/lib/duplicate-packages.ts'
 import { Manager } from '@/lib/manager.ts'
@@ -1197,6 +1198,21 @@ Deno.test('runDoctor - required-generators for local generators names the highes
 
     const check = checks.find(({ id }) => id === 'project-required-generators/api')
     assertStringIncludes(check?.hint ?? '', '`skmtc install @acme/gen-b@0.10.0 api`')
+  })
+})
+
+Deno.test('runDoctor - required-generators reads the workspace member that the build uses', async () => {
+  // The published gen-x declares nothing. The member declares gen-b.
+  await withJsrRegistryServer(toStackRegistry([{ id: '@acme/gen-x' }, genB]), async () => {
+    await withStackProject(
+      { imports: { '@acme/gen-x': 'jsr:@acme/gen-x@^0.1.0' }, files: workspaceMemberFiles },
+      async ({ projectPath }) => {
+        const check = await runRequiredGeneratorsCheck(projectPath)
+
+        assertEquals(check?.status, 'error')
+        assertStringIncludes(check?.message ?? '', '@acme/gen-b ← @acme/gen-x')
+      }
+    )
   })
 })
 
