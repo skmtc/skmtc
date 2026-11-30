@@ -52,6 +52,8 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
  *   boolean schemas have it in `default`.
  * - When the document gives no `items`, they are an {@link OasUnknown}.
  * - The parser does not read `prefixItems`, so a tuple has only its `items`.
+ *   When `items` is `false`, the parser logs `INVALID_SCHEMA` and leaves out
+ *   the schema.
  */
 export class OasArray<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
