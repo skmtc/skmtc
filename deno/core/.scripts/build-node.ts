@@ -58,6 +58,9 @@ await build({
     { name: './Stringable', path: './dsl/Stringable.ts' },
     { name: './strings', path: './helpers/strings.ts' },
     { name: './toResolvedArtifactPath', path: './helpers/toResolvedArtifactPath.ts' },
+    { name: './normalizeWorkspacePath', path: './helpers/normalizeWorkspacePath.ts' },
+    { name: './toWorkspacePath', path: './helpers/toWorkspacePath.ts' },
+    { name: './applyGeneratedSuffix', path: './helpers/applyGeneratedSuffix.ts' },
     { name: './TypeSystem', path: './types/TypeSystem.ts' },
     { name: './validate', path: './app/validate.ts' }
   ],
