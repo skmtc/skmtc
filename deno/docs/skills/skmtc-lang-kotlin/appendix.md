@@ -143,6 +143,14 @@ function register(context: GenerateContextType, args: KtRegisterArgs & { destina
   another language — a cross-language collision is a misconfiguration,
   refused loudly rather than mixing Kotlin content into a foreign file.
 
+Defined in deno/lang-kotlin/src/sanitize.ts:49:14
+
+function sanitize(name: string, {onFail}: KtSanitizeArgs): KtSanitizedName
+  Makes a name valid in Kotlin code.
+
+  It does not select the case of a name, and it does not look for two names
+  that become the same.
+
 Defined in deno/lang-kotlin/src/sanitizePropertyName.ts:27:14
 
 function sanitizePropertyName(propertyName: string): string
@@ -921,6 +929,13 @@ type KtImportSpecifier
   name: string
   alias?: string
 
+Defined in deno/lang-kotlin/src/sanitize.ts:7:1
+
+type KtNameType = "identifier"
+  The positions of a name that have different rules in Kotlin. There is one:
+  classes, functions, properties and parameters have the same rules. For a
+  package, use {@link import('./toPackageName.ts').toPackageName}.
+
 Defined in deno/lang-kotlin/src/KtParameterList.ts:4:1
 
 type KtParameterArgs
@@ -983,6 +998,28 @@ type KtRegisterArgs
     generated-file attribution banner (only comments may precede
     `package`). The same placement `TsFile` gives the slot; the same
     neutral semantics too — last non-`undefined` write wins.
+
+Defined in deno/lang-kotlin/src/sanitize.ts:10:1
+
+type KtSanitizeArgs
+  Arguments for {@link sanitize}.
+
+  type: KtNameType
+    The position of the name.
+  onFail?: "clean" | "throw"
+    What to do when Kotlin cannot have this name, even in backticks: `clean`
+    changes the name, and `throw` throws an error. Defaults to `clean`.
+
+Defined in deno/lang-kotlin/src/sanitize.ts:21:1
+
+type KtSanitizedName
+  The result of {@link sanitize}. In a template, it gives the code for the name.
+
+  name: string
+    The name without backticks. If it is not the name in the document, the
+    code needs an annotation such as `@JsonProperty`.
+  toString: () => string
+    The name as code, in backticks if it needs them.
 
 Defined in deno/lang-kotlin/src/withDescription.ts:5:1
 

@@ -9,7 +9,7 @@
  * Call shapes under test (skill §6/§8):
  * - `KtAnnotation` object-args, self-registering its import via
  *   `packageName` + `destinationPath`
- * - `sanitizePropertyName(camelCase(key))` + the unescaped-name vs
+ * - `sanitize(camelCase(key), { type: 'identifier' })` + the `name` vs
  *   wire-key comparison deciding `@SerialName`
  * - `KtParameterList` entries with `defaultValue: 'null'` for optionals,
  *   the type expression owning the single `?`
@@ -32,7 +32,7 @@ import { KtParameterList } from './KtParameterList.ts'
 import type { KtParameterArgs } from './KtParameterList.ts'
 import { KtSnippet } from './KtSnippet.ts'
 import { createDataClass } from './createIdentifier.ts'
-import { sanitizePropertyName } from './sanitizePropertyName.ts'
+import { sanitize } from './sanitize.ts'
 import { toKtModelProjectionBase } from './toKtModelProjectionBase.ts'
 
 /**
@@ -91,10 +91,10 @@ class ExampleDataClassValue extends KtSnippet {
     ]
 
     const parameters: KtParameterArgs[] = WIRE_PROPERTIES.map(({ key, type, required }) => {
-      const propertyName = sanitizePropertyName(camelCase(key))
+      const propertyName = sanitize(camelCase(key), { type: 'identifier' })
       const annotations: KtAnnotation[] = []
 
-      if (propertyName.replaceAll('`', '') !== key) {
+      if (propertyName.name !== key) {
         annotations.push(
           new KtAnnotation({
             context,
@@ -107,7 +107,7 @@ class ExampleDataClassValue extends KtSnippet {
       }
 
       return {
-        name: propertyName,
+        name: propertyName.toString(),
         type,
         defaultValue: required ? undefined : 'null',
         annotations

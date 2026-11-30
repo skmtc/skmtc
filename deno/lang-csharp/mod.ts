@@ -66,6 +66,12 @@ export {
 } from './src/CsMethodSignature.ts'
 export { csHardKeywords, isCsIdentifierName } from './src/hardKeywords.ts'
 export { sanitizePropertyName } from './src/sanitizePropertyName.ts'
+export {
+  sanitize,
+  type CsNameType,
+  type CsSanitizeArgs,
+  type CsSanitizedName
+} from './src/sanitize.ts'
 export { toNamespaceName } from './src/toNamespaceName.ts'
 export {
   toCsEnumMemberName,
