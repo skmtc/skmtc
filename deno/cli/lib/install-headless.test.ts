@@ -5,6 +5,7 @@ import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless
 import { stub } from '@std/testing/mock'
 import { Jsr } from '@/lib/jsr.ts'
 import { StackReadError } from '@/lib/missing-generators.ts'
+import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 import {
   MissingGeneratorError,
   StackBuildError,
@@ -1007,6 +1008,32 @@ Deno.test('install - a failure to clean up does not replace the cause', async ()
         removeStub.restore()
         await Promise.all(left.map(path => Deno.remove(path, { recursive: true })))
       }
+    })
+  })
+})
+
+Deno.test('install - a temporary config that is already gone does not fail the command', async () => {
+  await withJsrRegistryServer(toStackRegistry([needsB, genB]), async () => {
+    await withStackProject({}, async project => {
+      const remove = Deno.remove
+      const removedPaths: string[] = []
+      // Something else removes the config first, so the command's own removal finds nothing.
+      const removeTwice = async (path: string | URL, options?: Deno.RemoveOptions) => {
+        if (String(path).startsWith(join(project.projectPath, STACK_CONFIG_PREFIX))) {
+          removedPaths.push(String(path))
+          await remove(path, options)
+        }
+        await remove(path, options)
+      }
+
+      using _remove = stub(Deno, 'remove', removeTwice)
+      const { added } = await install(project, ['@acme/gen-a'])
+
+      assertEquals(
+        added.map(({ moduleName }) => moduleName),
+        ['@acme/gen-b']
+      )
+      assertEquals(removedPaths.length > 0, true)
     })
   })
 })

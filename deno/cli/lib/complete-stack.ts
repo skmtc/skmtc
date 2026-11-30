@@ -311,7 +311,10 @@ const readMissing = async ({
   const isNewFolder = !(await exists(projectPath))
   await Deno.mkdir(projectPath, { recursive: true })
   const removeConfig = () =>
-    Deno.remove(isNewFolder ? projectPath : configPath, { recursive: isNewFolder })
+    Deno.remove(isNewFolder ? projectPath : configPath, { recursive: isNewFolder }).catch(error => {
+      // It is already gone, which is what the removal is for.
+      if (!(error instanceof Deno.errors.NotFound)) throw error
+    })
 
   try {
     await Deno.writeTextFile(configPath, JSON.stringify(written))

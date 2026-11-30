@@ -62,8 +62,9 @@ const DEFAULT_IGNORE = [
   '.settings/logs.ndjson',
   // The local bundle's record of its inputs: it describes this machine's bundle.js.
   '.settings/bundle-inputs.json',
-  // A temporary config, which stays when `install` or `clone` is stopped.
-  `/${STACK_CONFIG_PREFIX}*.json`,
+  // Temporary files and folders, which stay when `install` or `clone` is
+  // stopped. A restore puts its copy beside its target, at any depth.
+  `${STACK_CONFIG_PREFIX}*`,
   '.git/',
   'node_modules/',
   '.DS_Store',

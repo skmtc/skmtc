@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert/equals'
 import { join } from 'jsr:@std/path@^1'
-import { toStackConfigName } from '@/lib/stack-config-name.ts'
+import { STACK_CONFIG_PREFIX, toStackConfigName } from '@/lib/stack-config-name.ts'
 import { collectBaseFiles, collectSourceFiles } from './source-upload.ts'
 
 /** Write a file at `root/rel`, creating parent dirs. */
@@ -28,6 +28,9 @@ Deno.test('collectSourceFiles - keeps authored source, drops derived/secret/bina
     await write(root, 'bundle.js')
     // dropped — what a stopped install leaves
     await write(root, toStackConfigName(), '{}')
+    // dropped — what a stopped restore leaves: a copied clone, and a copied config
+    await write(root, `${STACK_CONFIG_PREFIX}restore-1/mod.ts`)
+    await write(root, `.settings/${STACK_CONFIG_PREFIX}restore-2`, '{}')
     // dropped — the run's log lines, whose stacks hold local paths
     await write(root, '.settings/logs.ndjson', '{}\n')
     await write(root, '.settings/manifest.json', '{}')

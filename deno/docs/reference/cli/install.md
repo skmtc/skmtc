@@ -127,6 +127,8 @@ fails and gives the cause. An example is an entry with a top-level
 In rare cases, the versions of the added generators decide each other
 in a circle. The command then fails and gives those versions. To
 continue, name one of the generators in the command, with its version.
+`install` does not put a generator that you name in `settings.skip`. If
+you want only what other generators insert from it, add it to `skip`.
 
 ### Post-install rebundle
 
