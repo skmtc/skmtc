@@ -379,7 +379,11 @@ them hold local paths.
 `POST /artifacts` response. The server keeps the lines at `'INFO'`
 and above. Thus the array holds the `error` and `warning` issues of
 the parse phase and the phase lines of the run, but not the `debug`
-issues.
+issues. With
+[`attribution: false`](cli/deploy.md#generate-without-attribution), the
+generator lines come after the last subject. The render line counts only
+the files that the run did not give before the render phase. The totals
+line counts every file.
 
 The `trail` of a subject's line is its key in `results`. Read it back with
 `StackTrail.fromString`, and use the frames in sequence as keys into
