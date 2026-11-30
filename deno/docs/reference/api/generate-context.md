@@ -288,9 +288,9 @@ findDefinition({ name: string, exportPath: string }): DefinitionBase | undefined
 
 (There is no `defineAndRegister` on `GenerateContext` — the
 define-and-register combinator lives in the language package:
-`defineAndRegister(context, args)` from `@skmtc/lang-typescript`,
-also surfaced as an instance method on `TsSnippet` and its
-projection subclasses.)
+`defineAndRegister(context, args)` from `@skmtc/lang-typescript`.
+A `TsSnippet` also has it as a method. A projection does not, so it
+calls the function.)
 
 Used by Drivers as the first step of insert flows. Generators may
 call directly when implementing custom coordination.

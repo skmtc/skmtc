@@ -184,7 +184,7 @@ const instance = new projection({
 Inside the Projection, the settings are available as `this.settings`:
 
 ```ts
-// ShadcnFormBase = toOasOperationProjectionBase({...}) in base.ts
+// ShadcnFormBase = toTsOasOperationProjectionBase({...}) in base.ts
 
 class ShadcnForm extends ShadcnFormBase {
   override toString(): string {
@@ -263,7 +263,7 @@ const settings = ContentSettings.empty({
 })
 
 // In the Projection
-// UserBodyBase = toModelProjectionBase({...}) in base.ts
+// UserBodyBase = toTsModelProjectionBase({...}) in base.ts
 
 class UserBody extends UserBodyBase {
   override toString(): string {
@@ -287,7 +287,7 @@ const settings = new ContentSettings<EnrichmentSchema>({
   enrichments: { title: 'Create User', submitLabel: 'Create' }
 })
 
-// ShadcnFormBase = toOasOperationProjectionBase<EnrichmentSchema>({...}) in base.ts
+// ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({...}) in base.ts
 
 class ShadcnForm extends ShadcnFormBase {
   override toString(): string {
@@ -340,7 +340,7 @@ the existing object.
 Pass it via the Projection's constructor `args` object:
 
 ```ts
-// MyBase = toOasOperationProjectionBase({...}) in base.ts
+// MyBase = toTsOasOperationProjectionBase({...}) in base.ts
 
 class MyProjection extends MyBase {
   constructor(args: {

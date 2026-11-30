@@ -52,15 +52,17 @@ Skmtc-native definition below; the analogues lose detail.
 
 ## Skmtc vocabulary — load-bearing terms
 
-Every term in this list maps to a specific construct in `@skmtc/core`'s
-exported surface. When writing about Skmtc, prefer these terms. Terms
-that don't appear here (and aren't in the alphabetized entries below)
-likely don't have a referent in the code.
+Every term in this list maps to a specific construct in the exported
+surface of `@skmtc/core` or of a language package. When writing about
+Skmtc, prefer these terms. Terms that don't appear here (and aren't in
+the alphabetized entries below) likely don't have a referent in the
+code.
 
 | Category | Terms |
 |---|---|
 | **Pipeline phases** | Parse, Generate, Render — the three phases `CoreContext` runs in order |
-| **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` |
+| **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `findDefinition` |
+| **Functions of a language package** | `register`, `defineAndRegister` (for example, from `@skmtc/lang-typescript`) |
 | **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
 | **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath` |
 | **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
@@ -532,9 +534,14 @@ invalidated, used during cascade pruning. See
 
 ### `register`
 
-The lowest-level registration method on `GenerateContext`, mutating the
-file map at `destinationPath`; the only legitimate way to add imports.
-See
+How generator code adds imports, re-exports and definitions to a file.
+Use the `register` function of the language package, or `register` and
+`registerInto` on a projection. They make the file when it does not
+exist, then call `context.register`.
+
+`context.register` is the lowest level, a method of `GenerateContext`.
+It takes the language's import objects, and throws when the file does
+not exist. Generator code does not call it directly. See
 [how-generators-produce-output §register](../concepts/how-generators-produce-output.md#contextregister-destinationpath-imports-definitions-reexports-).
 
 ### "Registered definition mismatch"

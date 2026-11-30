@@ -24,6 +24,11 @@ export interface ProjectionModelInserts {
    * Pass `{ variant }` for a variant of the model other than `'main'`.
    * `{ options }` is required when the peer declares options and refused
    * when it does not.
+   *
+   * `{ noExport: true }` makes a definition that is not exported. Use it only
+   * when the peer's export path is this projection's file and no other file
+   * uses the definition: imports are added without a check for it. It has no
+   * effect on a definition that exists already.
    */
   insertModel<
     V extends GeneratedValue,
@@ -41,6 +46,12 @@ export interface ProjectionModelInserts {
    *
    * `{ variant }` and `{ options }` reach the `$ref` branch only. For an inline
    * schema, put what distinguishes it into `fallbackName`.
+   *
+   * `{ noExport: true }` reaches both branches, and makes a definition that is
+   * not exported. Use it only when no other file uses the definition. For a
+   * `$ref`, the peer's export path must also be this projection's file:
+   * imports are added without a check for `noExport`. It has no effect on a
+   * definition that exists already.
    */
   insertNormalizedModel<
     V extends GeneratedValue,
@@ -67,6 +78,11 @@ export interface ProjectionOperationInserts {
    * Pass `{ variant }` for a variant of the operation other than `'main'`.
    * `{ options }` is required when the peer declares options and refused
    * when it does not.
+   *
+   * `{ noExport: true }` makes a definition that is not exported. Use it only
+   * when the peer's export path is this projection's file and no other file
+   * uses the definition: imports are added without a check for it. It has no
+   * effect on a definition that exists already.
    */
   insertOperation<
     V extends GeneratedValue,

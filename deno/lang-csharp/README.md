@@ -15,7 +15,7 @@ pair, `CsImport` with symbol-level registration and namespace-level
 `CsAttribute`), the value protocols (`CsAttributed`, `CsDocumented`,
 `CsBased` — declared now, rendered at CS-B), and the write path (the
 `csharp` Lang object, `CsSnippet`, the register functions, the
-`toModelProjectionBase` veneer).
+`toCsModelProjectionBase` veneer).
 
 Rendering lives on each object's own `toString()` — there is no
 central renderer object, and `@skmtc/core` never imports from here.

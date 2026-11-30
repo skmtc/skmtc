@@ -428,16 +428,17 @@ does not contain `packages/sdk-legacy`.
 
 A package usually wants one entry point that re-exports everything it generated.
 A barrel does **not** need an accumulator class — it is a `File` populated only
-with re-exports:
+with re-exports. Use the `register` function from `@skmtc/lang-typescript`,
+which makes the file when it does not exist:
 
 ```ts
-context.register({
+register(context, {
   reExports: { [modelExportPath]: [settings.identifier] },
   destinationPath: barrelPath,
 });
 ```
 
-`reExports` is `Record<string, Identifier[]>` (module → identifiers); each
+`reExports` is `Record<string, TsIdentifier[]>` (module → identifiers); each
 identifier's entity type selects `export { x }` vs `export type { x }`. Multiple
 generators may `register` re-exports into the same `destinationPath` — the
 `File.reExports` map merges them. A `File` with only `reExports` (no

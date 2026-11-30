@@ -244,10 +244,10 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 
 **Code path** (for `ShadcnForm.constructor` calling `this.insertOperation(TanstackQuery, operation)`):
 
-1. The projection base's `insertOperation` (built by the factory — `core/dsl/operation/oas/toOasOperationProjectionBase.ts:144`) auto-fills `destinationPath`, delegates to `context.insertOperation`.
-2. `GenerateContext.insertOperation` (`core/context/GenerateContext.ts:1188`) instantiates `new OasOperationDriver(...)`.
+1. The projection base's `insertOperation` (built by the factory — `core/dsl/operation/oas/toOasOperationProjectionBase.ts`) auto-fills `destinationPath`, delegates to `context.insertOperation`.
+2. `GenerateContext.insertOperation` (`core/context/GenerateContext.ts`) instantiates `new OasOperationDriver(...)`.
 3. Driver computes `settings = context.toOperationContentSettings({ projection, operation, variant, options })`.
-4. Driver calls `getDefinition({ identifier, exportPath })` (`OasOperationDriver.ts:133-163`):
+4. Driver calls `getDefinition({ identifier, exportPath })` (`OasOperationDriver.ts`):
    - Cache hit + `affirmDefinition` passes: return cached.
    - Cache hit + generatorKey mismatch: throw `"Registered definition mismatch"`.
    - Cache hit + the cached value's `options` differ from the call's: the same throw — the peer's name must fold its options.

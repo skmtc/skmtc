@@ -5,7 +5,7 @@ The model half of the projection machinery, symmetric with
 
 - `toModelProjectionBase.ts` — factory. Takes a
   `base: LangSnippetConstructor` (a language package's snippet base,
-  pre-bound by the lang veneer — e.g. `toModelProjectionBase` from
+  pre-bound by the lang veneer — e.g. `toTsModelProjectionBase` from
   `@skmtc/lang-typescript`) and builds a class on it carrying the
   projection machinery (`settings`, `ref`, `generatorKey`
   injection, `insertModel` / `insertNormalizedModel` with optional

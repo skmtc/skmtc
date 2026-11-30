@@ -58,7 +58,7 @@ heavily.
 | `RenderContext` | Render | [RenderContext](render-context.md) |
 
 `GenerateContext` is the one generator code touches most — via
-`this.context.register(...)`, `insertOperation(...)`, `insertModel(...)`, etc.
+`insertOperation(...)`, `insertModel(...)`, `findDefinition(...)`, etc.
 
 ## DSL classes
 

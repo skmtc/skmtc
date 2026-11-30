@@ -255,10 +255,11 @@ override toString(): string {
 Imports written inline in a template literal end up in the file
 body, after the imports header that `File.toString()` produces.
 They also bypass the dedup pass on `currentFile.imports` so the
-same import can repeat. The fix is to register imports via
-`context.register({ imports, destinationPath })` or, for projection
-bases, via the constructor: the `Snippet` registers its own
-dependencies in its constructor.
+same import can repeat. The fix is to register the imports in the
+constructor: `this.register({ imports })` in a projection, or
+`this.register({ imports, destinationPath })` in a snippet. Outside a
+class, call the language package's `register(context, { imports,
+destinationPath })`.
 
 ### "Definition appears twice in the same file"
 
@@ -335,13 +336,13 @@ The exported Entry is what populates the map.
 
 ### Can I produce output without a Projection?
 
-Yes. A generator whose `transform` calls `context.register({
-definitions: [new TsDefinition({...})], destinationPath })` directly
-produces output without ever defining a Projection class.
-Projections give you (a) cross-generator coordination via the
+Yes. A generator whose `transform` calls the language package's
+`register(context, { definitions: [new TsDefinition({...})],
+destinationPath })` produces output without ever defining a Projection
+class. Projections give you (a) cross-generator coordination via the
 `(name, exportPath)` cache and (b) the `insertOperation` /
-`insertModel` convenience for peers. If you need neither, raw
-`register` is enough.
+`insertModel` convenience for peers. If you need neither, that
+function is enough.
 
 ### What if I throw from `transform`?
 

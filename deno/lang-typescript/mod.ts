@@ -17,8 +17,8 @@
  *   {@link ImportNameArg}) and the register family ({@link register},
  *   {@link defineAndRegister}) — convert locally, ensure the destination
  *   file, hand pure data to the neutral `context.register`.
- * - The projection-base veneers ({@link toModelProjectionBase},
- *   {@link toOasOperationProjectionBase}) — pre-bind `base: TsSnippet` and
+ * - The projection-base veneers ({@link toTsModelProjectionBase},
+ *   {@link toTsOasOperationProjectionBase}) — pre-bind `base: TsSnippet` and
  *   add the own-file `register` / cross-file `registerInto` ergonomics.
  * - The {@link typescript} `Lang` object — the engine-facing factories,
  *   read by Drivers off the projection class's inherited static.

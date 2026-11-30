@@ -93,8 +93,8 @@ Three interfaces in core hold the members that these types share:
 
 You hand this object to the veneer (e.g.
 `toTsOasOperationProjectionBase(config)`). Required vs optional
-matches the source type (`OasOperationProjectionBaseConfig`,
-`toOasOperationProjectionBase.ts–76`):
+matches the source type (`OasOperationProjectionBaseConfig` in
+`toOasOperationProjectionBase.ts`):
 
 ```ts
 {
@@ -159,8 +159,8 @@ on the generator's entry.
 ### Class statics produced by the factory
 
 The factory returns a class with the following statics
-(`toOasOperationProjectionBase.ts–151`,
-`toModelProjectionBase.ts–154`):
+(`OasOperationProjectionBaseClass` in `toOasOperationProjectionBase.ts`,
+`ModelProjectionBaseClass` in `toModelProjectionBase.ts`):
 
 | Static | Source |
 |---|---|
@@ -247,8 +247,8 @@ type in `@skmtc/core` encodes that rule.
 Core's factories deliberately define **no** `register` — register
 ergonomics are typed by each language's concise vocabulary, which
 core can't name. The override lives in the language package's
-projection-base veneer (`toTsModelProjectionBase.ts–49` and
-siblings), which adds two methods:
+projection-base veneer (`toTsModelProjectionBase` and its siblings),
+which adds two methods:
 
 ```ts
 // Own-file: destinationPath is always this projection's settings.exportPath

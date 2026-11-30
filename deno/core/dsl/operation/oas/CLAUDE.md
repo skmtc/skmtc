@@ -5,7 +5,7 @@ machinery. Files:
 
 - `toOasOperationProjectionBase.ts` — factory. Takes a
   `base: LangSnippetConstructor` (pre-bound by the lang veneer — e.g.
-  `toOasOperationProjectionBase` from `@skmtc/lang-typescript`) and
+  `toTsOasOperationProjectionBase` from `@skmtc/lang-typescript`) and
   builds a class on it carrying the projection machinery (`settings`,
   `operation`, `generatorKey` injection, `insertOperation` /
   `insertModel` / `insertNormalizedModel`) plus the statics

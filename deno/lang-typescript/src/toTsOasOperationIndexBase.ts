@@ -26,7 +26,12 @@ const acceptsMember = (identifier: IdentifierBase): boolean => {
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
 
-/** What an Index projection gets from its TypeScript base class, on `this`. */
+/**
+ * What an Index projection gets from its TypeScript base class, on `this`.
+ *
+ * Here, `findDefinitions` matches on `name` and on `type`. In core it can
+ * match on `name` only.
+ */
 export interface TsOasOperationIndexInstance<EnrichmentType = undefined>
   extends OasOperationIndexInstance<EnrichmentType>, TsProjectionRegister {}
 

@@ -353,7 +353,10 @@ const isEnrichmentLeaf = (value: unknown): value is EnrichmentDefaultsLeaf =>
  *   {@link insertWebhook} and {@link insertNormalizedModel}. Each one makes the
  *   definition on the first call, uses that definition again after it, and adds
  *   the import to the file that needs it
- * - register imports and definitions in a file: {@link register}
+ * - register imports and definitions in a file, with the `register` function
+ *   of its language package. That function makes the file when it does not
+ *   exist, then calls {@link register}, which takes only the language's import
+ *   objects and throws when the file does not exist
  * - look up a model's schema: {@link resolveSchemaRefOnce}
  *
  * @example Insert a projection for each model
