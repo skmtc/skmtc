@@ -7,7 +7,12 @@ import { ConfigValidationError, parseOrExplain } from '@/lib/parse-or-explain.ts
 import { writeFileSafeDir } from '@/lib/file.ts'
 import type { ProjectKey } from '@/lib/project.ts'
 import { validateBasePath } from '@/lib/validate-base-path.ts'
-import { reportConfigDeprecations, toConfigFileText, toConfigLocation } from '@/lib/project-config.ts'
+import {
+  reportConfigDeprecations,
+  toConfigFileText,
+  toConfigLocation,
+  toConfigWithSkipped
+} from '@/lib/project-config.ts'
 
 type CreateArgs = {
   path: string
@@ -99,6 +104,49 @@ export class ClientJson {
     manager.cleanupActions.push(async () => await clientJson.writeIfChanged())
 
     return clientJson
+  }
+
+  /** Whether `settings.skip` names the whole generator. */
+  isSkipped(generatorId: string): boolean {
+    return this.contents?.settings.skip?.includes(generatorId) ?? false
+  }
+
+  /**
+   * Adds each generator to `settings.skip` and writes the file.
+   *
+   * It adds them to the JSON in the file, not to `contents`. `contents` came
+   * through the settings schema, which reads the `[]` in an entry for a model
+   * as `{}`. To write that back would change the user's other entries.
+   */
+  async addSkipped(generatorIds: string[]) {
+    const hasUnsavedContents = JSON.stringify(this.contents) !== this.#readContents
+    const config: unknown = (await exists(this.path, { isFile: true }))
+      ? JSON.parse(await Deno.readTextFile(this.path))
+      : this.contents
+
+    await writeFileSafeDir(
+      this.path,
+      toConfigFileText(toConfigWithSkipped(config, generatorIds))
+    )
+
+    const settings = this.contents?.settings ?? {}
+    const added = generatorIds.filter(id => !this.isSkipped(id))
+    this.updateContents({ settings: { ...settings, skip: [...(settings.skip ?? []), ...added] } })
+
+    if (!hasUnsavedContents) {
+      this.#readContents = JSON.stringify(this.contents)
+    }
+  }
+
+  /** Returns a function that undoes later changes to the config in memory. */
+  toUndo(): () => void {
+    const contents = this.contents
+    const readContents = this.#readContents
+
+    return () => {
+      this.contents = contents
+      this.#readContents = readContents
+    }
   }
 
   /** Writes the config when the command changed it since it was read. */

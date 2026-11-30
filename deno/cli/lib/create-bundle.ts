@@ -211,35 +211,54 @@ export const createReadOnlyBundle = async ({
       throw new Error(refusal)
     }
 
-    const signal = AbortSignal.timeout(timeoutMs)
-    const { success, stderr } = await new Deno.Command('deno', {
-      args: [
-        'bundle',
-        '--frozen',
-        '--config',
-        denoJsonPath,
-        ...toDependencyAgeArgs(),
-        '-o',
-        'bundle.js',
-        'worker.ts'
-      ],
-      cwd: directory,
-      stdout: 'null',
-      stderr: 'piped',
-      signal
-    }).output()
-
-    if (signal.aborted) {
-      throw new Error(`\`deno bundle\` took longer than ${timeoutMs}ms.`)
-    }
-    if (!success) {
-      throw new Error(toBundleFailureMessage({ projectPath, stderr }))
-    }
+    await bundleOutsideProject({
+      directory,
+      entryName: 'worker.ts',
+      resolutionArgs: ['--frozen', '--config', denoJsonPath],
+      projectPath,
+      timeoutMs
+    })
 
     return bundle
   } catch (error) {
     await bundle[Symbol.asyncDispose]()
     throw error
+  }
+}
+
+type BundleOutsideProjectArgs = {
+  /** A temporary directory that holds the entry, and gets `bundle.js`. */
+  directory: string
+  entryName: string
+  /** The options of `deno bundle` that decide what the imports resolve to. */
+  resolutionArgs: string[]
+  /** The project, for the error message. */
+  projectPath: string
+  timeoutMs?: number
+}
+
+/** Bundles an entry in a temporary directory to `bundle.js` beside it. */
+export const bundleOutsideProject = async ({
+  directory,
+  entryName,
+  resolutionArgs,
+  projectPath,
+  timeoutMs
+}: BundleOutsideProjectArgs): Promise<void> => {
+  const signal = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs)
+  const { success, stderr } = await new Deno.Command('deno', {
+    args: ['bundle', ...resolutionArgs, ...toDependencyAgeArgs(), '-o', 'bundle.js', entryName],
+    cwd: directory,
+    stdout: 'null',
+    stderr: 'piped',
+    signal
+  }).output()
+
+  if (signal?.aborted) {
+    throw new Error(`\`deno bundle\` took longer than ${timeoutMs}ms.`)
+  }
+  if (!success) {
+    throw new Error(toBundleFailureMessage({ projectPath, stderr }))
   }
 }
 

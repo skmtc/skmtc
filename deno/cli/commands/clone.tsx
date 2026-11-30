@@ -7,6 +7,7 @@ import type { SkmtcState } from '@/components/SkmtcContext.tsx'
 import type { InkRenderFn } from '@/commands/types.ts'
 import { failWithRecipe, resolveInputMode, resolveOutputFormat } from '@/lib/strict-mode.ts'
 import { cloneHeadless, type CloneHeadlessResult, toCloneConflictText } from '@/lib/clone-headless.ts'
+import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import { AlreadyClonedError, FolderInUseError } from '@/lib/generator.ts'
 import { renderApp } from '@/commands/render-app.tsx'
@@ -87,6 +88,10 @@ export const renderClone = async ({
         )
         Deno.exit(2)
       }
+      if (isStackError(error)) {
+        console.error(`Error: ${error.message}`)
+        Deno.exit(1)
+      }
       throw error
     }
   }
@@ -124,6 +129,8 @@ export const printCloneResult = (
       const payload = {
         projectName: result.projectName,
         cloned: result.cloned,
+        added: result.added,
+        stillSkipped: result.stillSkipped,
         bundle: result.bundle,
         verifyWith: `ls .skmtc/${result.projectName}/`
       }
@@ -135,6 +142,7 @@ export const printCloneResult = (
       for (const { moduleName, version } of result.cloned) {
         console.log(`  - ${moduleName}@${version}`)
       }
+      toCompletedStackLines(result).forEach(line => console.log(line))
       // Surface the post-clone bundle so the operator knows the next
       // `skmtc generate` will pick up the new generator. Without this,
       // friction #4 reappears as "I cloned it but generate produces

@@ -39,6 +39,11 @@ export class RootDenoJson {
     return new RootDenoJson({ projectName, contents: {} })
   }
 
+  /** A copy to plan changes in. The manager does not write it. */
+  toCopy(): RootDenoJson {
+    return new RootDenoJson({ projectName: this.projectName, contents: this.contents })
+  }
+
   toGeneratorIds() {
     return toGeneratorIds(this.contents.imports)
   }

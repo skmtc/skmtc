@@ -1,0 +1,275 @@
+/**
+ * Finds the generators that a project needs and does not have: each one
+ * whose projection an entry of the stack declares in `projections`. Core
+ * fails a run when one is missing. `install`, `clone` and `doctor` all ask
+ * {@link findMissingGenerators}.
+ *
+ * It reads the entries themselves, also those that `settings.skip` names
+ * whole: another generator can insert the projection of a skipped one,
+ * which then inserts its own. It does not read package imports, because a
+ * generator can import a package and insert nothing from it.
+ */
+
+import { exists } from '@std/fs/exists'
+import { join } from '@std/path/join'
+import { toFileUrl } from '@std/path/to-file-url'
+import * as v from 'valibot'
+import { bundleOutsideProject } from '@/lib/create-bundle.ts'
+import {
+  type ImportResolver,
+  readModuleGraph,
+  type ResolvedCopy,
+  toImportResolver
+} from '@/lib/duplicate-packages.ts'
+import { toGeneratorIds } from '@/lib/root-deno-json.ts'
+
+/** A generator whose entry declares a projection of a missing generator. */
+export type NeedingGenerator = {
+  generatorId: string
+  /** Its own version, when a registry serves it. */
+  version?: string
+  /** The copies of the missing generator that it resolves. */
+  resolved: ResolvedCopy[]
+}
+
+/** A generator that the stack needs and does not have. */
+export type MissingGenerator = {
+  generatorId: string
+  neededBy: NeedingGenerator[]
+  /** Whether an entry has its id. Only true for a generator that counts as missing. */
+  hasEntry: boolean
+}
+
+type FindMissingGeneratorsArgs = {
+  projectPath: string
+  /** The `deno.json` to read the stack with: the project's, or one beside it that a command plans to write. */
+  configPath: string
+  /** The imports in that `deno.json`. */
+  imports: Record<string, string> | undefined
+  /**
+   * Generators in the imports that count as missing: the ones that the
+   * command adds because another generator needs them.
+   */
+  countAsMissing?: string[]
+  /** Bound on each step, for a command that must not wait on the network. */
+  timeoutMs?: number
+}
+
+export type FindMissingGeneratorsFn = (
+  args: FindMissingGeneratorsArgs
+) => Promise<MissingGenerator[]>
+
+const ENTRY_NAME = 'stack.ts'
+
+/**
+ * Every missing generator, with the generators that need it. It builds and
+ * runs the entries in a temporary directory, with a copy of `deno.lock`, so
+ * it writes nothing to the project. Throws when the entries do not load.
+ */
+export const findMissingGenerators: FindMissingGeneratorsFn = async ({
+  projectPath,
+  configPath,
+  imports,
+  countAsMissing = [],
+  timeoutMs
+}) => {
+  const importNames = toGeneratorIds(imports)
+  if (importNames.length === 0) return []
+
+  const directory = await Deno.makeTempDir({ prefix: 'skmtc-stack-' })
+
+  try {
+    const entryPath = join(directory, ENTRY_NAME)
+    await Deno.writeTextFile(
+      entryPath,
+      toStackEntry({ importNames, hasCore: imports?.['@skmtc/core'] !== undefined })
+    )
+
+    // The versions come from the project's lock, as they do in its own
+    // build. The copy takes what the lock does not hold yet.
+    const lockPath = join(projectPath, 'deno.lock')
+    const temporaryLockPath = join(directory, 'deno.lock')
+    if (await exists(lockPath, { isFile: true })) {
+      await Deno.copyFile(lockPath, temporaryLockPath)
+    }
+    const resolutionArgs = [
+      '--config',
+      configPath,
+      '--lock',
+      temporaryLockPath,
+      '--frozen=false',
+      '--node-modules-dir=none'
+    ]
+
+    const read = await readModuleGraph({ entryPath, resolutionArgs, timeoutMs })
+    if (read.type === 'unavailable') {
+      throw new StackReadError(read.reason)
+    }
+    const resolver = toImportResolver({ graph: read.graph, projectPath, entryPath })
+    if (resolver.failure !== undefined) {
+      throw new StackReadError(toFailureText(resolver.failure))
+    }
+
+    await bundleOutsideProject({
+      directory,
+      entryName: ENTRY_NAME,
+      resolutionArgs,
+      projectPath,
+      timeoutMs
+    }).catch(error => {
+      throw new StackReadError(error instanceof Error ? error.message : String(error))
+    })
+    const runnerPath = join(directory, 'run.js')
+    await Deno.writeTextFile(runnerPath, STACK_RUNNER)
+    const entries = await runStackEntry({ runnerUrl: toFileUrl(runnerPath).href, timeoutMs })
+
+    return toMissingGenerators({ entries, resolver, countAsMissing })
+  } finally {
+    await Deno.remove(directory, { recursive: true })
+  }
+}
+
+/** The generators of a project could not be loaded to read their `projections`. */
+export class StackReadError extends Error {
+  constructor(reason: string) {
+    super(`Could not load the project's generators: ${reason}`)
+    this.name = 'StackReadError'
+  }
+}
+
+const toFailureText = ({ message, importedBy }: NonNullable<ImportResolver['failure']>): string =>
+  importedBy.length === 0 ? message : `${message} (imported by ${importedBy.join(', ')})`
+
+type ToStackEntryArgs = {
+  importNames: string[]
+  hasCore: boolean
+}
+
+/**
+ * The module that posts what each entry declares. Like the project's
+ * `worker.ts`, it imports core first, so that core ranges settle on the
+ * project's pin. It asks nothing of core's own worker, so it reads a
+ * project on any core.
+ */
+const toStackEntry = ({ importNames, hasCore }: ToStackEntryArgs): string =>
+  [
+    ...(hasCore ? [`import '@skmtc/core'`] : []),
+    ...importNames.map((name, index) => `import entry${index} from '${name}'`),
+    '',
+    'self.postMessage([',
+    ...importNames.map(
+      (name, index) =>
+        `  { importName: '${name}', id: entry${index}.id, ` +
+        `declaredIds: (entry${index}.projections ?? []).map(({ id }) => id) },`
+    ),
+    '])',
+    ''
+  ].join('\n')
+
+/**
+ * Loads the bundle and posts an error that it throws. Deno prints the stack
+ * trace of an error that a worker does not catch.
+ */
+const STACK_RUNNER = `
+try {
+  await import('./bundle.js')
+} catch (error) {
+  self.postMessage({ error: error instanceof Error ? error.message : String(error) })
+}
+`
+
+const stackFailureSchema = v.object({ error: v.string() })
+
+const stackEntriesSchema = v.array(
+  v.object({
+    /** The generator's name in `deno.json#imports`. */
+    importName: v.string(),
+    id: v.string(),
+    /** The id of each projection in the entry's `projections`. */
+    declaredIds: v.array(v.string())
+  })
+)
+
+type StackEntry = v.InferOutput<typeof stackEntriesSchema>[number]
+
+type RunStackEntryArgs = {
+  /** The {@link STACK_RUNNER}, beside the bundle. */
+  runnerUrl: string
+  timeoutMs?: number
+}
+
+/** Runs the bundle with the permissions that `describe` gives a worker. */
+const runStackEntry = async ({
+  runnerUrl,
+  timeoutMs
+}: RunStackEntryArgs): Promise<StackEntry[]> => {
+  const worker = new Worker(runnerUrl, {
+    type: 'module',
+    deno: { permissions: { read: true, net: false, write: false, env: true, run: false } }
+  })
+  const { promise, resolve, reject } = Promise.withResolvers<StackEntry[]>()
+  const timer =
+    timeoutMs === undefined
+      ? undefined
+      : setTimeout(
+          () => reject(new StackReadError(`running them took longer than ${timeoutMs}ms.`)),
+          timeoutMs
+        )
+
+  worker.onmessage = ({ data }: MessageEvent) => {
+    if (v.is(stackEntriesSchema, data)) {
+      resolve(data)
+    } else if (v.is(stackFailureSchema, data)) {
+      reject(new StackReadError(data.error))
+    } else {
+      reject(new StackReadError('an entry or one of its projections has no id.'))
+    }
+  }
+  worker.onerror = event => {
+    // Without this, the error in the worker also ends this process.
+    event.preventDefault()
+    reject(new StackReadError(event.message))
+  }
+
+  try {
+    return await promise
+  } finally {
+    clearTimeout(timer)
+    worker.terminate()
+  }
+}
+
+type ToMissingGeneratorsArgs = {
+  entries: StackEntry[]
+  resolver: ImportResolver
+  countAsMissing: string[]
+}
+
+const toMissingGenerators = ({
+  entries,
+  resolver,
+  countAsMissing
+}: ToMissingGeneratorsArgs): MissingGenerator[] => {
+  const stackIds = entries.map(({ id }) => id).filter(id => !countAsMissing.includes(id))
+  const missingIds = new Set(
+    entries.flatMap(({ declaredIds }) => declaredIds).filter(id => !stackIds.includes(id))
+  )
+
+  return Array.from(missingIds).flatMap(generatorId => {
+    // An added generator declares its own projections. It does not need itself.
+    const neededBy = entries
+      .filter(
+        ({ importName, declaredIds }) =>
+          importName !== generatorId && declaredIds.includes(generatorId)
+      )
+      .map(({ importName }) => ({
+        generatorId: importName,
+        version: resolver.toImportedCopy(importName)?.registryVersion,
+        resolved: resolver.toResolvedCopies(importName, generatorId)
+      }))
+
+    const hasEntry = entries.some(({ id }) => id === generatorId)
+
+    return neededBy.length === 0 ? [] : [{ generatorId, neededBy, hasEntry }]
+  })
+}

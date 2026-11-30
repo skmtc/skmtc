@@ -13,6 +13,11 @@ type MockProjectOptions = {
   hasProjectKey?: boolean
 }
 
+type ChangeStackCall = {
+  moduleNames: string[]
+  build: () => Promise<unknown>
+}
+
 export function createMockProject(manager: Manager, options: MockProjectOptions = {}): Project {
   const {
     name = 'test-project',
@@ -67,11 +72,18 @@ export function createMockProject(manager: Manager, options: MockProjectOptions 
     schemaFile,
     toGeneratorIds: () => generators,
     addGenerator: async () => {},
-    installGenerator: async () =>
-      await Promise.resolve({ name: 'test-gen', version: '0.0.1', exports: {} }),
+    installGenerators: async ({ build }: ChangeStackCall) => ({
+      added: [],
+      stillSkipped: [],
+      built: await build()
+    }),
     removeGenerator: async () => {},
-    cloneGenerators: async ({ moduleNames }: { moduleNames: string[] }) =>
-      await Promise.resolve(moduleNames.map(moduleName => ({ moduleName, version: '0.0.0' }))),
+    cloneGenerators: async ({ moduleNames, build }: ChangeStackCall) => ({
+      cloned: moduleNames.map(moduleName => ({ moduleName, version: '0.0.0' })),
+      added: [],
+      stillSkipped: [],
+      built: await build()
+    }),
     deploy: async () => {},
     createServer: async () => await Promise.resolve(`/mock/projects/${name}/server.ts`),
     createWorker: async () => await Promise.resolve(`/mock/projects/${name}/worker.ts`),

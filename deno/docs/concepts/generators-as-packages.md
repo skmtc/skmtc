@@ -302,9 +302,10 @@ Yes — many stock generators do. `gen-shadcn-form` depends on
 dependency is declared in `gen-shadcn-form/deno.json#imports` and
 imported in `gen-shadcn-form/src/ShadcnForm.ts`.
 
-When you install `gen-shadcn-form`, you need to install the
-dependent generator too. The CLI doesn't auto-install transitive
-deps — you list them explicitly.
+The project must have each generator whose projections another
+generator's entry declares. `skmtc install` and `skmtc clone` add each
+one that the project does not have, and put it in `settings.skip`. They
+do not add a package that a generator only imports.
 
 ### How does the package version get embedded in the bundle?
 

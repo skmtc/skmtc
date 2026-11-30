@@ -23,7 +23,15 @@ import { printDoctorResult } from '@/commands/doctor.ts'
 import { captureStdout } from '@/tests/strict-mode-helpers.test.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 import { assertRejects } from '@std/assert/rejects'
+import { assertMatch } from '@std/assert/match'
 import { bundleHeadless } from '@/lib/bundle-headless.ts'
+import { installHeadless } from '@/lib/install-headless.ts'
+import { findMissingGenerators } from '@/lib/missing-generators.ts'
+import {
+  toProjectSnapshot,
+  toStackRegistry,
+  withStackProject
+} from '@/tests/mocks/stack-registry.mock.ts'
 import { checkModuleGraph, type PackageCopiesCheck } from '@/lib/duplicate-packages.ts'
 import { Manager } from '@/lib/manager.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
@@ -46,6 +54,7 @@ const runDoctor = (
     getLatestCliMeta: () => Promise.resolve(undefined),
     checkModuleGraph: () =>
       Promise.resolve({ type: 'unavailable', reason: 'not resolved in tests' }),
+    findMissing: () => Promise.resolve([]),
     ...args
   })
 
@@ -1041,6 +1050,186 @@ Deno.test('runDoctor - skips the package-copies check when the module graph can 
     const check = result.checks.find(c => c.id === 'project-package-copies/api')
     assertEquals(check?.status, 'skipped')
     assertStringIncludes(check?.message ?? '', 'not resolved in tests')
+  })
+})
+
+const needsB = { id: '@acme/gen-a', inserts: { '@acme/gen-b': '0.1.0' } }
+const genB = { id: '@acme/gen-b' }
+
+/** The `project-required-generators` check, read from the real project. It must write no file there. */
+const runRequiredGeneratorsCheck = async (projectPath: string): Promise<Check | undefined> => {
+  const before = await toProjectSnapshot(projectPath)
+  const { checks } = await runDoctor({
+    cliVersion: '0.1.5',
+    findMissing: findMissingGenerators
+  })
+
+  assertEquals(await toProjectSnapshot(projectPath), before)
+  return checks.find(({ id }) => id === 'project-required-generators/api')
+}
+
+Deno.test('runDoctor - required-generators fails for a published generator, and its fix works', async () => {
+  // A newer gen-a is out: the fix must not update the project to it.
+  const registry = toStackRegistry([needsB, genB, { id: '@acme/gen-a', version: '0.2.0' }])
+
+  await withJsrRegistryServer(registry, async () => {
+    await withStackProject(
+      { imports: { '@acme/gen-a': 'jsr:@acme/gen-a@0.1.0' } },
+      async ({ projectPath, projectName, openRoot, readJson }) => {
+        const check = await runRequiredGeneratorsCheck(projectPath)
+
+        assertEquals(check?.status, 'error')
+        assertStringIncludes(check?.message ?? '', '@acme/gen-b ← @acme/gen-a')
+        const command = check?.hint?.match(/`skmtc install (\S+) api`/)
+        assertEquals(command?.[1], '@acme/gen-a@0.1.0')
+
+        await installHeadless({
+          skmtcRoot: await openRoot(),
+          projectName,
+          generators: [command?.[1] ?? ''],
+          bundleFn: () => Promise.resolve({ type: 'bundled', projectName, bundlePath: '' })
+        })
+        assertEquals(await readJson('.settings/skmtc.config.json'), {
+          settings: { basePath: 'src', skip: ['@acme/gen-b'] }
+        })
+        assertEquals((await runRequiredGeneratorsCheck(projectPath))?.status, 'ok')
+      }
+    )
+  })
+})
+
+Deno.test('runDoctor - required-generators names the resolved version for a range a shell would change', async () => {
+  await withJsrRegistryServer(toStackRegistry([needsB, genB]), async () => {
+    await withStackProject(
+      { imports: { '@acme/gen-a': 'jsr:@acme/gen-a@*' } },
+      async ({ projectPath }) => {
+        const check = await runRequiredGeneratorsCheck(projectPath)
+        assertStringIncludes(check?.hint ?? '', '`skmtc install @acme/gen-a@0.1.0 api`')
+      }
+    )
+  })
+})
+
+Deno.test('runDoctor - required-generators for a local generator names the missing one and the skip entry', async () => {
+  const registry = toStackRegistry([genB, { ...genB, version: '0.2.0' }])
+
+  await withJsrRegistryServer(registry, async () => {
+    await withStackProject(
+      {
+        imports: { '@acme/gen-a': './gen-a/mod.ts' },
+        workspace: ['./gen-a'],
+        files: {
+          'gen-a/deno.json': JSON.stringify({
+            name: '@acme/gen-a',
+            version: '0.1.0',
+            exports: './mod.ts',
+            imports: { '@acme/gen-b': 'jsr:@acme/gen-b@0.1.0' }
+          }),
+          'gen-a/mod.ts': [
+            "import { Projection } from '@acme/gen-b'",
+            "export default { id: '@acme/gen-a', projections: [Projection] }",
+            ''
+          ].join('\n')
+        }
+      },
+      async ({ projectPath }) => {
+        const check = await runRequiredGeneratorsCheck(projectPath)
+
+        assertEquals(check?.status, 'error')
+        assertStringIncludes(check?.message ?? '', '@acme/gen-b ← @acme/gen-a')
+        assertStringIncludes(check?.hint ?? '', '`skmtc install @acme/gen-b@0.1.0 api`')
+        assertStringIncludes(check?.hint ?? '', 'add "@acme/gen-b" to settings.skip')
+        assertStringIncludes(check?.hint ?? '', 'skmtc.config.json')
+        assertEquals(check?.hint?.includes('install @acme/gen-a'), false)
+      }
+    )
+  })
+})
+
+type UnreadableProject = {
+  name: string
+  imports: Record<string, string>
+  files: Record<string, string>
+  reason: RegExp
+}
+
+const unreadableProjects: UnreadableProject[] = [
+  {
+    name: 'an import that does not resolve',
+    imports: { '@acme/gen-a': './gen-a/mod.ts' },
+    files: { 'gen-a/mod.ts': "import '@acme/gen-b'\nexport default { id: '@acme/gen-a' }\n" },
+    // Without a package name, a local generator is named by its folder.
+    reason: /could not resolve "@acme\/gen-b".*imported by gen-a/s
+  },
+  {
+    name: 'a package that is not published',
+    imports: { '@acme/gen-a': 'jsr:@acme/gen-a@0.1.0' },
+    files: {},
+    reason: /could not load jsr:@acme\/gen-a@0\.1\.0/
+  },
+  {
+    name: 'an entry that throws',
+    imports: { '@acme/gen-a': './gen-a/mod.ts' },
+    files: { 'gen-a/mod.ts': "throw new Error('broken entry')\nexport default {}\n" },
+    reason: /broken entry/
+  },
+  {
+    name: 'an entry with no id',
+    imports: { '@acme/gen-a': './gen-a/mod.ts' },
+    files: { 'gen-a/mod.ts': 'export default {}\n' },
+    reason: /has no id/
+  },
+  {
+    name: 'a deno.json that is not JSON',
+    imports: {},
+    files: { 'deno.json': '{' },
+    reason: /JSON/
+  }
+]
+
+unreadableProjects.forEach(({ name, imports, files, reason }) => {
+  Deno.test(`runDoctor - required-generators has a clear result for ${name}`, async () => {
+    await withJsrRegistryServer(toStackRegistry([]), async () => {
+      await withStackProject({ imports, files }, async ({ projectPath }) => {
+        const check = await runRequiredGeneratorsCheck(projectPath)
+
+        assertEquals(check?.status, 'skipped')
+        assertStringIncludes(check?.message ?? '', 'Could not tell which generators project "api" needs.')
+        assertMatch(check?.message ?? '', reason)
+        assertEquals(check?.message.includes('    at '), false)
+      })
+    })
+  })
+})
+
+Deno.test('runDoctor - required-generators is ok for a project with no generators', async () => {
+  await withTempSkmtcRoot(async tempRoot => {
+    await writePackageCopiesProject(tempRoot, {})
+
+    const result = await runDoctor({ cliVersion: '0.1.5', findMissing: findMissingGenerators })
+
+    const check = result.checks.find(c => c.id === 'project-required-generators/api')
+    assertEquals(check?.status, 'ok')
+  })
+})
+
+Deno.test('runDoctor - required-generators is skipped by --offline and by serverUrl', async () => {
+  await withTempSkmtcRoot(async tempRoot => {
+    const findMissing = () => Promise.reject(new Error('must not be called'))
+
+    await writePackageCopiesProject(tempRoot, {})
+    const offline = await runDoctor({ cliVersion: '0.1.5', offline: true, findMissing })
+    const offlineCheck = offline.checks.find(c => c.id === 'project-required-generators/api')
+    assertEquals(offlineCheck?.status, 'skipped')
+    assertStringIncludes(offlineCheck?.message ?? '', '--offline')
+
+    await writePackageCopiesProject(tempRoot, {
+      clientJson: { serverUrl: 'https://stack.example', settings: { basePath: 'src' } }
+    })
+    const remote = await runDoctor({ cliVersion: '0.1.5', findMissing })
+    const remoteCheck = remote.checks.find(c => c.id === 'project-required-generators/api')
+    assertEquals(remoteCheck?.status, 'skipped')
+    assertStringIncludes(remoteCheck?.message ?? '', 'serverUrl')
   })
 })
 

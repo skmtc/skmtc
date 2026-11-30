@@ -17,6 +17,7 @@
 
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
+import type { CompletedStack } from '@/lib/complete-stack.ts'
 import type { CoreConflictError } from '@/lib/stack-core.ts'
 
 type ToCloneConflictTextArgs = {
@@ -67,6 +68,8 @@ type CloneHeadlessArgs = {
    * runs, and a conflict still refuses.
    */
   force?: boolean
+  /** Override for the post-clone rebundle, for tests. */
+  bundleFn?: typeof bundleHeadless
 }
 
 export type ClonedGenerator = {
@@ -76,7 +79,7 @@ export type ClonedGenerator = {
   version: string
 }
 
-export type CloneHeadlessResult = {
+export type CloneHeadlessResult = CompletedStack & {
   projectName: string
   cloned: ClonedGenerator[]
   /**
@@ -97,19 +100,25 @@ export const cloneHeadless = async ({
   skmtcRoot,
   projectName,
   generators,
-  force
+  force,
+  bundleFn = bundleHeadless
 }: CloneHeadlessArgs): Promise<CloneHeadlessResult> => {
   const project = skmtcRoot.findProject(projectName)
 
-  const cloned: ClonedGenerator[] = await project.cloneGenerators({ moduleNames: generators, force })
-
-  // Confirm the cloned generator bundles, and refuse a clone that puts
-  // two copies of `@skmtc/core` in the graph.
-  const bundle = await bundleHeadless({ skmtcRoot, projectName })
+  // The build confirms that the cloned generator bundles, and refuses a
+  // clone that puts two copies of `@skmtc/core` in the graph. A failed
+  // build puts every file back.
+  const { cloned, added, stillSkipped, built } = await project.cloneGenerators({
+    moduleNames: generators,
+    force,
+    build: () => bundleFn({ skmtcRoot, projectName })
+  })
 
   return {
     projectName,
     cloned,
-    bundle
+    added,
+    stillSkipped,
+    bundle: built
   }
 }

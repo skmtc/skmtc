@@ -2,17 +2,13 @@
 
 > Add JSR-hosted generators to a Skmtc project.
 
-Adds JSR import entries to the project's `deno.json#imports` and
-writes default settings to `skmtc.config.json`.
+Adds JSR import entries to the project's `deno.json#imports`.
 
-`install` adds only the generators that you name. A generator can
-insert the output of another generator, for example a form generator
-that inserts a hook. That other generator must be in the project too:
-name it in the same `install`. If one is not in the project,
-`skmtc generate` fails and names it. A generator in the project takes
-every operation or model that it supports. To stop that for one that
-you added only for another generator, name it in
+A generator can insert the output of another generator, for example a
+form generator that inserts a hook. That other generator must be in
+the project too. `install` adds it for you and puts it in
 [`settings.skip`](../../using/how-to/skip-or-include-operations.md).
+See [Generators that other generators need](#generators-that-other-generators-need).
 
 ## Synopsis
 
@@ -76,17 +72,50 @@ For each generator argument, the CLI:
    ```
 3. Updates the Deno lockfile to pin the exact resolved version
 
-### `skmtc.config.json` is not modified
+### Generators that other generators need
 
-Install does **not** modify `skmtc.config.json`. The generator's
-`install({ denoJson })` method
-(`cli/lib/generator.ts`) is a single call —
-`denoJson.addImport(moduleName, fullName)` — and touches the
-project's `deno.json` only. Enrichments are user-added on demand:
-read the generator's `src/enrichments.ts` Valibot schema to learn
-the shape, then type the keys into
-`skmtc.config.json#settings.enrichments` yourself. See
+A generator's entry declares the projections that it can insert, in
+[`projections`](../api/entry-factories.md). A projection can belong to
+another generator. `install` reads the `projections` of every entry in
+the project, and it finds each generator that is not in the project.
+It adds these generators, and then reads the entries again. It stops
+when the project has each generator that its entries declare.
+
+- **The source is `projections`.** `install` does not add a package
+  that a generator imports but does not declare. It also reads the
+  entries of the generators that `settings.skip` names.
+- **The version** is the one that the generator that needs it
+  resolves. If two generators resolve different versions, `install`
+  adds the highest version and names each version. The bundle can then
+  have more than one version of that generator.
+- **The core check** includes the generators that `install` adds. See
+  [clone vs install](../../concepts/clone-vs-install.md#why-is-there-a-core-check-on-clone).
+
+### What changes in `skmtc.config.json`
+
+`install` changes one key. It adds each generator from the section
+above to `settings.skip`. The run then writes only what another
+generator inserts from it.
+
+- `install` does not add a generator that you name to `skip`. It does
+  not add one that was in the project before.
+- `install` keeps every entry that `skip` has, and it never removes
+  one. If you name a generator that `skip` names whole, the result
+  says that `skip` still applies to it. To get its output for every
+  subject, remove it from `skip`.
+
+`install` does not write enrichments. Read the generator's
+`src/enrichments.ts` schema, then add the keys to
+`skmtc.config.json#settings.enrichments`. See
 [How to configure enrichments](../../using/how-to/configure-enrichments.md).
+
+### A failed install
+
+`install` finds all the generators before it writes to a project file.
+If it cannot add one of them, the command fails, and it names that
+generator and the generator that needs it. If the build fails after
+the write, `install` puts each file back. The build logs in
+`.settings/` stay, so that you can read the error.
 
 ### Post-install rebundle
 
@@ -109,6 +138,15 @@ error.
 {
   "projectName": "my-api",
   "installed": ["@skmtc/gen-zod"],
+  "added": [
+    {
+      "moduleName": "@skmtc/gen-typescript",
+      "version": "0.2.37",
+      "neededBy": [{ "moduleName": "@skmtc/gen-zod", "resolved": ["0.2.37"] }],
+      "skipped": true
+    }
+  ],
+  "stillSkipped": [],
   "bundle": {
     "type": "bundled",
     "projectName": "my-api",
@@ -121,7 +159,13 @@ error.
 ### Field reference
 
 - **`projectName`**: echoed from the argument.
-- **`installed`**: array of generator IDs added in this invocation.
+- **`installed`**: the generators that you named, as you wrote them.
+- **`added`**: the generators that `install` added because another
+  generator needs them. `neededBy` names each generator that needs it.
+  `resolved` gives the versions that this generator resolves. `skipped`
+  is always `true`: the generator is in `settings.skip`.
+- **`stillSkipped`**: the generators that you named and that
+  `settings.skip` still names whole.
 - **`bundle.type`**: always `"bundled"` — the post-install rebundle
   runs for every project. (The former `"noop"` remote-only outcome
   was removed along with the remote-only special case.)
@@ -155,9 +199,13 @@ Generators have peer dependencies (`@skmtc/core`, `@skmtc/worker`,
 should already be in the project's `deno.json` from `init` (or from
 earlier `install` runs).
 
-The CLI does **not** add transitive peer deps automatically — it
-relies on them already being present. If a peer is missing, the
-next `bundle` or `generate` will surface a clear error.
+These packages are not generators, and `install` does not add them to
+`deno.json`. The exceptions are `@skmtc/core` and `@skmtc/worker`,
+which the build pins. `install` does add the generators that other
+generators need. See
+[Generators that other generators need](#generators-that-other-generators-need).
+If a generator that is already in the project needs one,
+`skmtc doctor` reports it as `project-required-generators/<project>`.
 
 The `skmtc doctor` `project-core-pin/<project>` check verifies the
 project's `@skmtc/core` pin matches the CLI's. Run after `install`
@@ -168,8 +216,8 @@ if you suspect peer-dep drift.
 | Code | Meaning |
 |---|---|
 | `0` | Success — at least one generator installed |
-| `1` | Registry unreachable, version not found, write failure |
-| `2` | Required argument missing, unknown project, or more than one non-specifier argument |
+| `1` | Registry unreachable, version not found, a generator that another one needs cannot be added, or bundle failure |
+| `2` | Required argument missing, unknown project, more than one non-specifier argument, or a `@skmtc/core` conflict |
 
 ## Common failure modes
 

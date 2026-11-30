@@ -67,7 +67,12 @@ move to the new name, run `skmtc migrate config <project>`.
 skmtc install @skmtc/gen-zod petstore
 ```
 
-The generator is added to `.skmtc/petstore/deno.json#imports`. See
+The generator is added to `.skmtc/petstore/deno.json#imports`.
+
+`gen-zod` can insert TypeScript types from `gen-typescript`, so the
+project needs that generator too. The command adds it and names it in
+its result. It also puts `gen-typescript` in `settings.skip`, so you
+get only the types that `gen-zod` inserts. See the
 [install reference](../../reference/cli/install.md) for what the
 command does in detail.
 
@@ -132,10 +137,13 @@ config, which now reads:
 {
   "source": "https://petstore3.swagger.io/api/v3/openapi.json",
   "settings": {
-    "basePath": "src/generated"
+    "basePath": "src/generated",
+    "skip": ["@skmtc/gen-typescript"]
   }
 }
 ```
+
+`install` wrote the `skip` entry in step 3.
 
 ## What just happened
 

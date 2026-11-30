@@ -7,6 +7,7 @@ import { Spinner } from '@/components/Spinner.tsx'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
 import { useShortcut } from './useShortcut.tsx'
 import { toCloneConflictText } from '@/lib/clone-headless.ts'
+import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import { AlreadyClonedError, FolderInUseError } from '@/lib/generator.ts'
 
@@ -62,19 +63,26 @@ export const CloneGeneratorView = ({ project, view }: CloneGeneratorViewProps) =
     setCloning(true)
 
     project
-      .cloneGenerators({ moduleNames: selectedValues, force: view.force })
-      .then(results => {
-        const summary =
-          results.length > 0 ? results.map(r => `${r.moduleName}@${r.version}`).join(', ') : ''
+      .cloneGenerators({
+        moduleNames: selectedValues,
+        force: view.force,
+        build: () => Promise.resolve()
+      })
+      .then(({ cloned, added, stillSkipped }) => {
+        const summary = cloned.map(r => `${r.moduleName}@${r.version}`).join(', ')
         dispatchMessage({
-          success:
-            results.length === 0
-              ? `Cloned ${selectedValues.length} generator(s) successfully`
-              : `Cloned ${results.length} generator(s) successfully: ${summary}`
+          success: `Cloned ${cloned.length} generator(s) successfully: ${summary}`,
+          sub: toCompletedStackLines({ added, stillSkipped, projectName: project.name }).join(
+            '\n  '
+          )
         })
       })
       .catch(error => {
-        if (error instanceof AlreadyClonedError || error instanceof FolderInUseError) {
+        if (
+          error instanceof AlreadyClonedError ||
+          error instanceof FolderInUseError ||
+          isStackError(error)
+        ) {
           dispatchMessage({ error: error.message })
           return
         }

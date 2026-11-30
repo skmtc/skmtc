@@ -34,15 +34,23 @@ The mechanism:
 skmtc install @skmtc/gen-zod my-project
 ```
 
-This adds a JSR import to `.skmtc/my-project/deno.json`:
+This adds JSR imports to `.skmtc/my-project/deno.json`:
 
 ```json
 {
   "imports": {
-    "@skmtc/gen-zod": "jsr:@skmtc/gen-zod@^0.0.55"
+    "@skmtc/gen-zod": "jsr:@skmtc/gen-zod@0.6.10",
+    "@skmtc/gen-typescript": "jsr:@skmtc/gen-typescript@0.2.37"
   }
 }
 ```
+
+The entry of `gen-zod` declares a projection of `gen-typescript`, so
+the project must have both. Both `install` and `clone` add each
+generator that the project needs and does not have. They add it as an
+installed package and put it in `settings.skip`. It then writes only what another generator
+inserts from it. See
+[the install reference](../reference/cli/install.md#generators-that-other-generators-need).
 
 No local source — `skmtc generate` compiles the JSR-resolved
 generator code into the project-local `bundle.js` before it runs,

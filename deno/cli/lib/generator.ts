@@ -17,6 +17,7 @@ import type { Project } from '@/lib/project.ts'
 import invariant from 'tiny-invariant'
 import { toBareSpecifiers, type SourceFile } from '@/lib/to-bare-specifiers.ts'
 import { Jsr } from '@/lib/jsr.ts'
+import type { NamedGenerator } from '@/lib/complete-stack.ts'
 import { readCoreRange, reconcileCorePin, toCorePin } from '@/lib/stack-core.ts'
 import { readCliCorePin } from '@/lib/doctor-headless.ts'
 
@@ -97,6 +98,12 @@ type CloneArgs = {
 
 type CloneGeneratorsArgs = CloneArgs & {
   generators: Generator[]
+  /**
+   * Plans `denoJson` for the downloaded versions, before any file is
+   * written. The default plans their core only. `Project.cloneGenerators`
+   * also adds the generators that the stack then needs.
+   */
+  planStack?: (named: NamedGenerator[]) => Promise<void>
 }
 
 type CloneResult = {
@@ -188,10 +195,6 @@ export class AlreadyClonedError extends Error {
   }
 }
 
-type InstallArgs = {
-  denoJson: RootDenoJson
-}
-
 type AddArgs = {
   project: Project
   generatorType: 'operation' | 'model'
@@ -222,10 +225,6 @@ export class Generator {
 
   static create({ projectName, scopeName, packageName, version }: CreateArgs) {
     return new Generator({ projectName, scopeName, packageName, version })
-  }
-
-  install({ denoJson }: InstallArgs) {
-    denoJson.addImport(this.toModuleName(), this.toFullName())
   }
 
   async add({ project, generatorType, language = 'typescript' }: AddArgs) {
@@ -367,7 +366,15 @@ export class Generator {
       await Deno.writeTextFile(toClonePath(path), content)
     }
 
-    await Promise.all([...download.otherFiles, ...download.sourceFiles].map(writeFile))
+    // Every write ends before a failure is thrown, so that no write is still
+    // adding files while the command puts the folder back.
+    const writes = await Promise.allSettled(
+      [...download.otherFiles, ...download.sourceFiles].map(writeFile)
+    )
+    const failedWrite = writes.find(write => write.status === 'rejected')
+    if (failedWrite !== undefined) {
+      throw failedWrite.reason
+    }
 
     // The root decides every name it pins, and every generator this command
     // clones resolves to its local copy through the root, whatever the order.
@@ -438,14 +445,15 @@ const isSourceFile = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path)
  * them plus the generators that stay. The old copies of the generators
  * being cloned do not count, so one command moves a set of clones to a new
  * core together (#375). No file is written until all of that passes; then
- * the clones are written one at a time, and a failed write leaves the ones
- * before it complete.
+ * the clones are written one at a time. A failed write leaves the ones
+ * before it: `Project.cloneGenerators` puts every file back.
  */
 export const cloneGenerators = async ({
   generators,
   denoJson,
   manager,
-  force
+  force,
+  planStack = named => reconcileCorePin({ denoJson, adding: named })
 }: CloneGeneratorsArgs): Promise<CloneResult[]> => {
   // A folder counts as this generator's clone only when its deno.json names
   // it: the folder is `./<package>`, with no scope, so another generator
@@ -484,13 +492,13 @@ export const cloneGenerators = async ({
 
   // --force replaces clones; it never skips this check, so a refused
   // command deletes no clone and writes no file.
-  await reconcileCorePin({
-    denoJson,
-    adding: downloads.map(({ generator, download }) => ({
+  await planStack(
+    downloads.map(({ generator, download }) => ({
       generatorId: generator.toModuleName(),
+      version: download.version,
       range: download.range
     }))
-  })
+  )
 
   // One at a time, so a failed write leaves the clones before it complete.
   const cloning = generators.map(generator => generator.toModuleName())

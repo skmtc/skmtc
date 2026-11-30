@@ -49,8 +49,16 @@ skmtc install @skmtc/gen-zod@^0.0.55 my-project
 ```
 
 The CLI adds the import to `.skmtc/<project>/deno.json#imports`
-and updates the Deno lockfile. See [install reference](../../reference/cli/install.md)
-for the full command surface.
+and updates the Deno lockfile.
+
+The CLI also adds each generator that the new one needs, and puts it
+in `settings.skip`. For example, `gen-zod` needs `gen-typescript`. A
+skipped generator writes only what another generator inserts from it.
+To get its output for every schema or operation, remove it from
+`settings.skip` in `.skmtc/<project>/.settings/skmtc.config.json`.
+
+See the [install reference](../../reference/cli/install.md) for the
+full command.
 
 ### Verify the install
 

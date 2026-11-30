@@ -3,11 +3,9 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { InstallGeneratorView } from '@/components/InstallGeneratorView.tsx'
 import { SkmtcProvider, type SkmtcState } from '@/components/SkmtcContext.tsx'
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
-import { assertSpyCall, stub } from '@std/testing/mock'
 import { stubRegistryGenerators } from '@/tests/mocks/registry.mock.ts'
 import type { Generator } from '@/types/generator.ts'
 import type { Project } from '@/lib/project.ts'
-import type { Generator as GeneratorClass } from '@/lib/generator.ts'
 import { pointer, tick } from '@/test/pointer.ts'
 import { waitFor } from '@/test/wait-for.ts'
 
@@ -25,20 +23,22 @@ const mockGenerators: Generator[] = [
   }
 ]
 
-// Mock generator instance
-const mockGeneratorInstance = {
-  projectName: 'test-project',
-  scopeName: 'skmtc',
-  packageName: 'gen-test',
-  version: '1.0.0'
-} as unknown as GeneratorClass
+/**
+ * Makes the project's installs work, and returns the list that gets the
+ * names in each call. The first call is the one to check: with no `App` to
+ * leave the view, the task stays and runs again.
+ */
+const recordInstalls = (project: Project): string[][] => {
+  const installCalls: string[][] = []
+  project.installGenerators = async ({ moduleNames, build }) => {
+    installCalls.push(moduleNames)
+    return { added: [], stillSkipped: [], built: await build() }
+  }
+  return installCalls
+}
 
 // Helper to create a fresh mock project for each test
-const createMockProject = () =>
-  ({
-    name: 'test-project',
-    installGenerator: () => Promise.resolve(mockGeneratorInstance)
-  }) as unknown as Project
+const createMockProject = () => ({ name: 'test-project' }) as unknown as Project
 
 // Mock setup helpers
 const createMockSkmtcRoot = (
@@ -105,9 +105,7 @@ Deno.test('InstallGenerator - requests project selection and generators', async 
   using fetchStub = stubRegistryGenerators(mockGenerators)
 
   const mockProject = createMockProject()
-  const installStub = stub(mockProject, 'installGenerator', () =>
-    Promise.resolve(mockGeneratorInstance)
-  )
+  const installCalls = recordInstalls(mockProject)
 
   const initialState = createInitialState({}, mockProject)
 
@@ -174,7 +172,7 @@ Deno.test('InstallGenerator - requests project selection and generators', async 
 
   stdin.write('\r')
 
-  // Should show installing spinner, then call installGenerator
+  // Should show installing spinner, then call installGenerators
   await waitFor(() => {
     const installingFrame = lastFrame() ?? ''
     assertStringIncludes(installingFrame, 'Select project')
@@ -184,14 +182,9 @@ Deno.test('InstallGenerator - requests project selection and generators', async 
     assertStringIncludes(installingFrame, 'Installing generators...')
   })
 
-  await waitFor(() =>
-    assertSpyCall(installStub, 0, {
-      args: [{ moduleName: 'jsr:@skmtc/gen-zod' }]
-    })
-  )
+  await waitFor(() => assertEquals(installCalls[0], ['jsr:@skmtc/gen-zod']))
 
   unmount()
-  installStub.restore()
 })
 
 // Test 2: Project provided, select generators
@@ -202,9 +195,7 @@ Deno.test(
     using fetchStub = stubRegistryGenerators(mockGenerators)
 
     const mockProject = createMockProject()
-    const installStub = stub(mockProject, 'installGenerator', () =>
-      Promise.resolve(mockGeneratorInstance)
-    )
+    const installCalls = recordInstalls(mockProject)
 
     const initialState = createInitialState({}, mockProject)
 
@@ -238,7 +229,7 @@ Deno.test(
 
     stdin.write('\r')
 
-    // Should show installing spinner, then call installGenerator
+    // Should show installing spinner, then call installGenerators
     await waitFor(() => {
       const installingFrame = lastFrame() ?? ''
       assertStringIncludes(installingFrame, 'Select generators to install')
@@ -246,14 +237,9 @@ Deno.test(
       assertStringIncludes(installingFrame, 'Installing generators...')
     })
 
-    await waitFor(() =>
-      assertSpyCall(installStub, 0, {
-        args: [{ moduleName: 'jsr:@skmtc/gen-typescript' }]
-      })
-    )
+    await waitFor(() => assertEquals(installCalls[0], ['jsr:@skmtc/gen-typescript']))
 
     unmount()
-    installStub.restore()
   }
 )
 
@@ -265,9 +251,7 @@ Deno.test(
     using fetchStub = stubRegistryGenerators(mockGenerators)
 
     const mockProject = createMockProject()
-    const installStub = stub(mockProject, 'installGenerator', () =>
-      Promise.resolve(mockGeneratorInstance)
-    )
+    const installCalls = recordInstalls(mockProject)
 
     const initialState = createInitialState({}, mockProject)
 
@@ -280,18 +264,12 @@ Deno.test(
     // Should go directly to installing
     await waitFor(() => assertStringIncludes(lastFrame() ?? '', 'Installing generators...'))
 
-    // Verify both generators were installed
-    await waitFor(() => {
-      assertSpyCall(installStub, 0, {
-        args: [{ moduleName: 'jsr:@skmtc/gen-typescript' }]
-      })
-      assertSpyCall(installStub, 1, {
-        args: [{ moduleName: 'jsr:@skmtc/gen-zod' }]
-      })
-    })
+    // Both in one call: in two, the first could add the second one to settings.skip.
+    await waitFor(() =>
+      assertEquals(installCalls[0], ['jsr:@skmtc/gen-typescript', 'jsr:@skmtc/gen-zod'])
+    )
 
     unmount()
-    installStub.restore()
   }
 )
 
@@ -356,9 +334,7 @@ Deno.test(
     using fetchStub = stubRegistryGenerators(mockGenerators)
 
     const mockProject = createMockProject()
-    const installStub = stub(mockProject, 'installGenerator', () =>
-      Promise.resolve(mockGeneratorInstance)
-    )
+    const installCalls = recordInstalls(mockProject)
 
     const initialState = createInitialState({}, mockProject)
 
@@ -379,13 +355,8 @@ Deno.test(
 
     stdin.write('\r')
 
-    await waitFor(() =>
-      assertSpyCall(installStub, 0, {
-        args: [{ moduleName: 'jsr:@skmtc/gen-zod' }]
-      })
-    )
+    await waitFor(() => assertEquals(installCalls[0], ['jsr:@skmtc/gen-zod']))
 
     unmount()
-    installStub.restore()
   }
 )

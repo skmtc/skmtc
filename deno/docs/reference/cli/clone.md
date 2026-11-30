@@ -193,10 +193,28 @@ source instead of JSR.
 
 ### Peer imports
 
-The clone's peers resolve through its own `deno.json` (or the
-project's, for names the project pins), so nothing else is written
-to the project's root `deno.json`. A peer generator the cloned
-generator imports is not installed as a generator of the project.
+The clone's peers resolve through its own `deno.json`, or through the
+project's `deno.json` for the names that it pins.
+
+### Generators that other generators need
+
+As `install` does, `clone` adds each generator that an entry declares
+in `projections` and that is not in the project. It adds them as
+installed packages, not as clones, and puts each one in
+`settings.skip`. The clone then uses the version in the project's
+`deno.json`. The rules are in
+[the install reference](install.md#generators-that-other-generators-need).
+
+To find these generators, `clone` reads the published version of each
+generator that you name. It finds all of them before it writes a file.
+
+### A failed clone
+
+If `clone` cannot add a generator, it fails before it writes to a
+project file. If a write or the build fails later, `clone` puts each
+file back. It restores a folder that `--force` replaced, with your
+edits, and it deletes a new clone folder. The build logs in
+`.settings/` stay, so that you can read the error.
 
 ### Post-clone rebundle
 
@@ -224,9 +242,17 @@ so your edits to the cloned source apply on the next
 {
   "projectName": "my-api",
   "cloned": [
-    { "moduleName": "@skmtc/gen-typescript", "version": "0.0.55" },
-    { "moduleName": "@skmtc/gen-zod", "version": "0.0.55" }
+    { "moduleName": "@skmtc/gen-zod", "version": "0.6.10" }
   ],
+  "added": [
+    {
+      "moduleName": "@skmtc/gen-typescript",
+      "version": "0.2.37",
+      "neededBy": [{ "moduleName": "@skmtc/gen-zod", "resolved": ["0.2.37"] }],
+      "skipped": true
+    }
+  ],
+  "stillSkipped": [],
   "bundle": {
     "type": "bundled",
     "projectName": "my-api",
@@ -241,6 +267,8 @@ so your edits to the cloned source apply on the next
 - **`projectName`**: echoed from the argument.
 - **`cloned`**: array of cloned generators, each with `moduleName`
   (the JSR package ID) and `version` (the resolved version).
+- **`added`** and **`stillSkipped`**: as in the
+  [install reference](install.md#field-reference).
 - **`bundle`**: the post-clone rebundle result.
 - **`verifyWith`**: a follow-up command to confirm the clone landed.
 
@@ -309,7 +337,7 @@ for what you are editing.
 | Code | Meaning |
 |---|---|
 | `0` | Success — at least one generator cloned and bundled |
-| `1` | Registry unreachable, version not found, bundle failure |
+| `1` | Registry unreachable, version not found, a generator that another one needs cannot be added, or bundle failure |
 | `2` | Required argument missing, a generator already cloned, or a `@skmtc/core` conflict (each without `--force`) |
 
 ## See also

@@ -38,9 +38,9 @@ Deno.test('CloneGeneratorView - escape key should cancel without cloning', async
   })
 
   let cloneCalled = false
-  mockProject.cloneGenerators = async ({ moduleNames }) => {
+  mockProject.cloneGenerators = async ({ build }) => {
     cloneCalled = true
-    return await Promise.resolve(moduleNames.map(moduleName => ({ moduleName, version: '0.0.0' })))
+    return { cloned: [], added: [], stillSkipped: [], built: await build() }
   }
 
   // Simulate escape press behavior - should not trigger cloning
@@ -50,7 +50,8 @@ Deno.test('CloneGeneratorView - escape key should cancel without cloning', async
   if (!escapePressedBeforeConfirm) {
     // Cloning would happen here
     await mockProject.cloneGenerators({
-      moduleNames: ['@skmtc/gen-typescript']
+      moduleNames: ['@skmtc/gen-typescript'],
+      build: () => Promise.resolve()
     })
   }
 
@@ -66,9 +67,9 @@ Deno.test('CloneGeneratorView - multiple generators can be selected and cloned',
   })
 
   const clonedGenerators: string[] = []
-  mockProject.cloneGenerators = async ({ moduleNames }) => {
+  mockProject.cloneGenerators = async ({ moduleNames, build }) => {
     clonedGenerators.push(...moduleNames)
-    return await Promise.resolve(moduleNames.map(moduleName => ({ moduleName, version: '0.0.0' })))
+    return { cloned: [], added: [], stillSkipped: [], built: await build() }
   }
 
   // Simulate selecting multiple generators
@@ -80,7 +81,8 @@ Deno.test('CloneGeneratorView - multiple generators can be selected and cloned',
 
   // Simulate cloning of all selected
   await mockProject.cloneGenerators({
-    moduleNames: Array.from(selectedGenerators)
+    moduleNames: Array.from(selectedGenerators),
+    build: () => Promise.resolve()
   })
 
   assertEquals(clonedGenerators.length, 2)

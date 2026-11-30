@@ -23,13 +23,25 @@ const createMockProject = (generators: string[] = []): Project => {
         )
       }
     },
-    cloneGenerators: ({ moduleNames }: CloneGeneratorsCall) =>
-      Promise.resolve(moduleNames.map(moduleName => ({ moduleName, version: '0.0.55' })))
+    cloneGenerators: recordClones([])
   })
   return mockProject
 }
 
 type CloneGeneratorsCall = { moduleNames: string[]; force?: boolean }
+
+/** A `cloneGenerators` that works, and adds what it was asked to `cloneCalls`. */
+const recordClones =
+  (cloneCalls: CloneGeneratorsCall[]): Project['cloneGenerators'] =>
+  async ({ moduleNames, force, build }) => {
+    cloneCalls.push({ moduleNames, force })
+    return {
+      cloned: moduleNames.map(moduleName => ({ moduleName, version: '0.0.55' })),
+      added: [],
+      stillSkipped: [],
+      built: await build()
+    }
+  }
 
 // Mock SkmtcRoot
 const createMockSkmtcRoot = (project: Project): SkmtcRoot =>
@@ -144,18 +156,10 @@ Deno.test(
   'CloneGeneratorView - selects and clones generator successfully',
   { sanitizeResources: false, sanitizeOps: false },
   async () => {
-    const cloneCalls: unknown[] = []
+    const cloneCalls: CloneGeneratorsCall[] = []
 
     const mockProject = createMockProject(['@skmtc/gen-typescript', '@skmtc/gen-zod'])
-    mockProject.cloneGenerators = (args: CloneGeneratorsCall) => {
-      cloneCalls.push(args)
-      return Promise.resolve(
-        args.moduleNames.map(moduleName => ({
-          moduleName,
-          version: '0.0.55'
-        }))
-      )
-    }
+    mockProject.cloneGenerators = recordClones(cloneCalls)
 
     const initialState = createInitialState(mockProject)
 
@@ -314,8 +318,7 @@ Deno.test(
           }
         }
       },
-      cloneGenerators: ({ moduleNames }: CloneGeneratorsCall) =>
-        Promise.resolve(moduleNames.map(moduleName => ({ moduleName, version: '0.0.55' })))
+      cloneGenerators: recordClones([])
     })
 
     const initialState = createInitialState(mockProject)
@@ -346,22 +349,14 @@ Deno.test(
   'CloneGeneratorView - clones multiple selected generators',
   { sanitizeResources: false, sanitizeOps: false },
   async () => {
-    const cloneCalls: unknown[] = []
+    const cloneCalls: CloneGeneratorsCall[] = []
 
     const mockProject = createMockProject([
       '@skmtc/gen-typescript',
       '@skmtc/gen-zod',
       '@skmtc/gen-tanstack-query'
     ])
-    mockProject.cloneGenerators = (args: CloneGeneratorsCall) => {
-      cloneCalls.push(args)
-      return Promise.resolve(
-        args.moduleNames.map(moduleName => ({
-          moduleName,
-          version: '0.0.55'
-        }))
-      )
-    }
+    mockProject.cloneGenerators = recordClones(cloneCalls)
 
     const initialState = createInitialState(mockProject)
 
@@ -421,15 +416,10 @@ Deno.test(
   'CloneGeneratorView - `skmtc clone <project> --force` passes force to the clone',
   { sanitizeResources: false, sanitizeOps: false },
   async () => {
-    const cloneCalls: unknown[] = []
+    const cloneCalls: CloneGeneratorsCall[] = []
 
     const mockProject = createMockProject(['@skmtc/gen-typescript'])
-    mockProject.cloneGenerators = (args: CloneGeneratorsCall) => {
-      cloneCalls.push(args)
-      return Promise.resolve(
-        args.moduleNames.map(moduleName => ({ moduleName, version: '0.0.55' }))
-      )
-    }
+    mockProject.cloneGenerators = recordClones(cloneCalls)
 
     const { unmount, stdin } = renderCloneGeneratorView({
       initialState: createInitialState(mockProject),

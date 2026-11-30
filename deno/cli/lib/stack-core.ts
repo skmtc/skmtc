@@ -120,6 +120,8 @@ export type CoreRequirement = {
   range: string
   /** The folder of a local copy (cloned or created), as the root `deno.json` names it. */
   localPath?: string
+  /** The generators that need this one, when the command adds it for them. */
+  neededBy?: string[]
 }
 
 type DenoJsonDeps = {
@@ -338,11 +340,12 @@ export class CoreConflictError extends Error {
   readonly requirements: CoreRequirement[]
 
   constructor(requirements: CoreRequirement[]) {
-    const lines = requirements.map(({ generatorId, range, localPath }) =>
-      localPath === undefined
-        ? `  ${generatorId} needs @skmtc/core ${range}`
-        : `  ${generatorId} needs @skmtc/core ${range} (local generator in ${localPath})`
-    )
+    const lines = requirements.map(({ generatorId, range, localPath, neededBy }) => {
+      const line = `  ${generatorId} needs @skmtc/core ${range}`
+      if (localPath !== undefined) return `${line} (local generator in ${localPath})`
+      if (neededBy !== undefined) return `${line} (added because ${neededBy.join(', ')} needs it)`
+      return line
+    })
     super(
       [
         'No one @skmtc/core version satisfies every generator in this project, and one project runs one core:',
@@ -383,6 +386,8 @@ export const applyCorePlan = ({ denoJson, plan }: ApplyCorePlanArgs) => {
 export type AddedGenerator = {
   generatorId: string
   range: string | null
+  /** See {@link CoreRequirement.neededBy}. */
+  neededBy?: string[]
 }
 
 type ReconcileCorePinArgs = {
@@ -400,7 +405,9 @@ export const reconcileCorePin = async ({ denoJson, adding }: ReconcileCorePinArg
     denoJson,
     except: adding.map(({ generatorId }) => generatorId)
   })
-  const added = adding.flatMap(({ generatorId, range }) => (range === null ? [] : [{ generatorId, range }]))
+  const added = adding.flatMap(({ generatorId, range, neededBy }) =>
+    range === null ? [] : [{ generatorId, range, ...(neededBy === undefined ? {} : { neededBy }) }]
+  )
 
   applyCorePlan({
     denoJson,
