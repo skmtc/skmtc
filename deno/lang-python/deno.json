@@ -1,13 +1,17 @@
 {
   "name": "@skmtc/lang-python",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
   "license": "Apache-2.0",
   "exports": {
     ".": "./mod.ts"
   },
   "tasks": {
-    "publish": "deno publish --allow-slow-types --allow-dirty"
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
   },
-  "imports": {}
+  "imports": {
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.63.4"
+  }
 }
