@@ -6,17 +6,17 @@
 
 import { exists } from '@std/fs/exists'
 import { join } from '@std/path/join'
-import { compare } from '@std/semver/compare'
-import { parse } from '@std/semver/parse'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
-import type { ResolvedCopy } from '@/lib/duplicate-packages.ts'
 import { ensureCorePin } from '@/lib/ensure-worker-deps.ts'
 import { Jsr } from '@/lib/jsr.ts'
 import {
   findMissingGenerators,
   type MissingGenerator,
-  StackReadError
+  StackReadError,
+  toHighestVersion,
+  toRegistryVersions
 } from '@/lib/missing-generators.ts'
+import { toStackConfigName } from '@/lib/stack-config-name.ts'
 import { RootDenoJson, toGeneratorIds } from '@/lib/root-deno-json.ts'
 import { type AddedGenerator, readPublishedCoreRange, reconcileCorePin } from '@/lib/stack-core.ts'
 import { toProjectPath } from '@/lib/to-project-path.ts'
@@ -58,13 +58,35 @@ export class MissingGeneratorError extends Error {
 }
 
 /**
- * Whether the error says why a stack could not be completed. Its message is
- * for the user, so a command prints it without a stack trace.
+ * The planned stack was written and did not build. The command then puts
+ * the project's files back, so a fix that the build's own message gives,
+ * such as a change to the pins, has nothing to change.
+ */
+export class StackBuildError extends Error {
+  constructor(cause: unknown) {
+    super(
+      [
+        cause instanceof Error ? cause.message : String(cause),
+        '',
+        "The project's files are as they were before this command, so nothing was added to the project.",
+        'Run this command again when the cause is fixed. If the versions do not agree, name versions that do.'
+      ].join('\n'),
+      { cause }
+    )
+    this.name = 'StackBuildError'
+  }
+}
+
+/**
+ * Whether the error says why a stack could not be completed or built. Its
+ * message is for the user, so a command prints it without a stack trace.
  */
 export const isStackError = (
   error: unknown
-): error is MissingGeneratorError | StackReadError =>
-  error instanceof MissingGeneratorError || error instanceof StackReadError
+): error is MissingGeneratorError | StackReadError | StackBuildError =>
+  error instanceof MissingGeneratorError ||
+  error instanceof StackReadError ||
+  error instanceof StackBuildError
 
 type CompleteStackArgs = {
   /** The project's `deno.json`. It is not changed. */
@@ -84,10 +106,20 @@ type StackPlan = {
   added: AddedForStack[]
 }
 
+type PlanArgs = {
+  added: AddedForStack[]
+  /** Module name → the lowest version to add, when an earlier read found a higher one. */
+  minimumVersions: Map<string, string>
+}
+
 /**
  * Reads the stack with what the command adds so far, until a read finds
  * nothing to add. Each read is of the whole stack, so the result has the
  * generators that only an added generator needs.
+ *
+ * When a read finds a higher version of an added generator, the plan starts
+ * again with that version: the lower one can need generators that the
+ * higher one does not. A version only goes up, so this comes to an end.
  *
  * @throws MissingGeneratorError when a generator cannot be added.
  * @throws CoreConflictError when no core fits all of them.
@@ -97,65 +129,97 @@ export const completeStack = async ({
   named,
   replacedFolders = []
 }: CompleteStackArgs): Promise<StackPlan> => {
-  const plan = async (added: AddedForStack[]): Promise<StackPlan> => {
-    const planned = await toPlannedDenoJson({ denoJson, named, added })
+  const plan = async ({ added, minimumVersions }: PlanArgs): Promise<StackPlan> => {
+    // This core is only for the read. A later read can drop an added
+    // generator, and a published one loads the core that its range gives.
+    const planned = await toPlannedDenoJson({ denoJson, named, added, inCoreCheck: named })
     const missing = await readMissing({
       denoJson: planned,
       added: added.map(({ moduleName }) => moduleName),
       replacedFolders
     })
-    const next = mergeAdded(
-      added,
-      await Promise.all(missing.map(each => toAddedForStack({ missing: each, added, planned })))
+    const addedVersions = new Map(added.map(({ moduleName, version }) => [moduleName, version]))
+    const found = await Promise.all(
+      missing.map(each =>
+        toAddedForStack({
+          missing: each,
+          minimumVersion:
+            addedVersions.get(each.generatorId) ?? minimumVersions.get(each.generatorId),
+          planned
+        })
+      )
     )
 
-    return toVersionList(next) === toVersionList(added)
-      ? { denoJson: planned, added: next }
-      : await plan(next)
+    const raised = found.filter(({ moduleName, version }) => {
+      const addedVersion = addedVersions.get(moduleName)
+      return addedVersion !== undefined && addedVersion !== version
+    })
+    if (raised.length > 0) {
+      return await plan({
+        added: [],
+        minimumVersions: new Map([
+          ...minimumVersions,
+          ...raised.map(({ moduleName, version }): [string, string] => [moduleName, version])
+        ])
+      })
+    }
+
+    const next = Array.from(
+      new Map([...added, ...found].map(each => [each.moduleName, each])).values()
+    )
+    if (next.length > added.length) {
+      return await plan({ added: next, minimumVersions })
+    }
+
+    // One check for all of them, so the core cannot move to a version that
+    // one of them cannot use.
+    const inCoreCheck = [...named, ...(await toCoreRanges(next))]
+    return {
+      denoJson: await toPlannedDenoJson({ denoJson, named, added: next, inCoreCheck }),
+      added: next
+    }
   }
 
-  return await plan([])
+  return await plan({ added: [], minimumVersions: new Map() })
 }
 
-/** The plans differ when this does. A version only goes up, so the reads come to an end. */
-const toVersionList = (added: AddedForStack[]): string =>
-  added.map(({ moduleName, version }) => `${moduleName}@${version}`).join(' ')
-
-const mergeAdded = (added: AddedForStack[], found: AddedForStack[]): AddedForStack[] =>
-  Array.from(new Map([...added, ...found].map(each => [each.moduleName, each])).values())
-
 type ToPlannedDenoJsonArgs = {
+  /** The project's `deno.json`. The core check starts from its pin each time. */
   denoJson: RootDenoJson
   named: NamedGenerator[]
   added: AddedForStack[]
+  /** The generators in the core check, with the ones that stay. */
+  inCoreCheck: AddedGenerator[]
 }
 
 const toPlannedDenoJson = async ({
   denoJson,
   named,
-  added
+  added,
+  inCoreCheck
 }: ToPlannedDenoJsonArgs): Promise<RootDenoJson> => {
   const planned = denoJson.toCopy()
-  const addedWithRanges = await Promise.all(
-    added.map(async ({ moduleName, version, neededBy }) => ({
-      generatorId: moduleName,
-      version,
-      range: await readPublishedCoreRange(`jsr:${moduleName}@${version}`),
-      neededBy: neededBy.map(({ moduleName }) => moduleName)
-    }))
-  )
+  await reconcileCorePin({ denoJson: planned, adding: inCoreCheck })
 
-  // One check for all of them, from the project's own pin each time, so the
-  // core cannot move to a version that one of them cannot use.
-  await reconcileCorePin({ denoJson: planned, adding: [...named, ...addedWithRanges] })
-
-  const pins = [...named, ...addedWithRanges]
-  pins.forEach(({ generatorId, version }) =>
+  const versions = [
+    ...named.map(({ generatorId, version }) => ({ generatorId, version })),
+    ...added.map(({ moduleName, version }) => ({ generatorId: moduleName, version }))
+  ]
+  versions.forEach(({ generatorId, version }) =>
     planned.addImport(generatorId, `jsr:${generatorId}@${version}`)
   )
 
   return planned
 }
+
+const toCoreRanges = (added: AddedForStack[]): Promise<AddedGenerator[]> =>
+  Promise.all(
+    added.map(async ({ moduleName, version, neededBy }) => ({
+      generatorId: moduleName,
+      range: await readPublishedCoreRange(`jsr:${moduleName}@${version}`),
+      neededBy: neededBy.map(({ moduleName }) => moduleName)
+    }))
+  )
 
 type ReadMissingArgs = {
   denoJson: RootDenoJson
@@ -174,7 +238,7 @@ const readMissing = async ({
   replacedFolders
 }: ReadMissingArgs): Promise<MissingGenerator[]> => {
   const projectPath = toProjectPath(denoJson.projectName)
-  const configPath = join(projectPath, `.skmtc-stack-${crypto.randomUUID()}.json`)
+  const configPath = join(projectPath, toStackConfigName())
 
   // The build adds a core pin when there is none, so the read has it too.
   const read = denoJson.toCopy()
@@ -198,37 +262,41 @@ const readMissing = async ({
       countAsMissing: added
     })
   } finally {
-    await Deno.remove(isNewFolder ? projectPath : configPath, { recursive: isNewFolder })
+    // When the write failed there is no file, and its error is the one to throw.
+    await Deno.remove(isNewFolder ? projectPath : configPath, { recursive: isNewFolder }).catch(
+      error => {
+        if (!(error instanceof Deno.errors.NotFound)) throw error
+      }
+    )
   }
 }
 
 type ToAddedForStackArgs = {
   missing: MissingGenerator
-  added: AddedForStack[]
+  minimumVersion: string | undefined
   planned: RootDenoJson
 }
 
 /** The missing generator, at the highest version that a generator that needs it resolves. */
 const toAddedForStack = async ({
   missing,
-  added,
+  minimumVersion,
   planned
 }: ToAddedForStackArgs): Promise<AddedForStack> => {
   const { generatorId, neededBy } = missing
-  const earlier = added.find(({ moduleName }) => moduleName === generatorId)
 
   if (!missing.hasEntry) {
     assertCanAdd({ missing, imports: planned.contents.imports })
   }
 
-  const versions = [
-    ...(earlier === undefined ? [] : [earlier.version]),
-    ...toRegistryVersions(neededBy.flatMap(({ resolved }) => resolved))
-  ]
+  const version = toHighestVersion([
+    ...(minimumVersion === undefined ? [] : [minimumVersion]),
+    ...toRegistryVersions(neededBy)
+  ])
 
   return {
     moduleName: generatorId,
-    version: toHighest(versions) ?? (await readNewestVersion(missing)),
+    version: version ?? (await readNewestVersion(missing)),
     neededBy: neededBy.map(({ generatorId, resolved }) => ({
       moduleName: generatorId,
       resolved: resolved.map(({ version }) => version)
@@ -236,12 +304,6 @@ const toAddedForStack = async ({
     skipped: true
   }
 }
-
-const toRegistryVersions = (copies: ResolvedCopy[]): string[] =>
-  copies.flatMap(({ registryVersion }) => (registryVersion === undefined ? [] : [registryVersion]))
-
-const toHighest = (versions: string[]): string | undefined =>
-  versions.toSorted((left, right) => compare(parse(right), parse(left)))[0]
 
 type AssertCanAddArgs = {
   missing: MissingGenerator
@@ -274,7 +336,7 @@ const assertCanAdd = ({ missing, imports = {} }: AssertCanAddArgs) => {
     )
   }
 
-  if (copies.length > 0 && toRegistryVersions(copies).length === 0) {
+  if (copies.length > 0 && toRegistryVersions(neededBy).length === 0) {
     throw new MissingGeneratorError(
       missing,
       `it is not loaded from the registry: ${copies.map(({ version }) => version).join(', ')}. ` +

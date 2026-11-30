@@ -1,5 +1,6 @@
 import { assertEquals } from '@std/assert/equals'
 import { join } from 'jsr:@std/path@^1'
+import { toStackConfigName } from '@/lib/stack-config-name.ts'
 import { collectBaseFiles, collectSourceFiles } from './source-upload.ts'
 
 /** Write a file at `root/rel`, creating parent dirs. */
@@ -25,6 +26,8 @@ Deno.test('collectSourceFiles - keeps authored source, drops derived/secret/bina
     await write(root, 'server.ts')
     await write(root, 'server.js')
     await write(root, 'bundle.js')
+    // dropped — what a stopped install leaves
+    await write(root, toStackConfigName(), '{}')
     // dropped — the run's log lines, whose stacks hold local paths
     await write(root, '.settings/logs.ndjson', '{}\n')
     await write(root, '.settings/manifest.json', '{}')

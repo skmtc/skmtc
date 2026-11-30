@@ -2,9 +2,11 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { join } from '@std/path/join'
 import { installHeadless, type InstallHeadlessResult } from '@/lib/install-headless.ts'
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
-import { toCompletedStackLines } from '@/lib/complete-stack.ts'
+import { StackBuildError, toCompletedStackLines } from '@/lib/complete-stack.ts'
+import { Project } from '@/lib/project.ts'
 import { generateWithWorker } from '@/lib/generate-worker.ts'
 import type { InstallGeneratorsResult } from '@/lib/project.ts'
+import { exists } from '@std/fs/exists'
 import { renderInstall } from '@/commands/install.tsx'
 import { withCapturedExit } from '@/tests/strict-mode-helpers.test.ts'
 import {
@@ -535,8 +537,9 @@ Deno.test('install - a failed build puts back every file, and what the process h
                 throw new Error('build failed')
               }
             }),
-          Error,
-          'build failed'
+          StackBuildError,
+          // The message of a build can say to change the pins that were put back.
+          "build failed\n\nThe project's files are as they were before this command"
         )
         assertEquals(await toProjectSnapshot(projectPath), before)
 
@@ -634,6 +637,112 @@ Deno.test('install - different versions: adds the highest one and names the vers
         toCompletedStackLines(result).join('\n'),
         '@acme/gen-d resolves 0.9.0; @acme/gen-a resolves 0.10.0'
       )
+    })
+  })
+})
+
+Deno.test('install - does not add what only a lower version of an added generator needs', async () => {
+  // gen-b 0.1.0 needs gen-d. A later read finds that gen-e resolves gen-b
+  // 0.2.0, which does not. gen-d is on another core, so the core check must
+  // not count it.
+  const registry = toStackRegistry([
+    { id: '@acme/gen-a', inserts: { '@acme/gen-b': '0.1.0', '@acme/gen-c': '0.1.0' } },
+    { ...genB, inserts: { '@acme/gen-d': '0.1.0' } },
+    { ...genB, version: '0.2.0' },
+    { id: '@acme/gen-c', inserts: { '@acme/gen-e': '0.1.0' } },
+    { id: '@acme/gen-d', core: '^0.2.0' },
+    { id: '@acme/gen-e', inserts: { '@acme/gen-b': '0.2.0' } }
+  ])
+
+  await withJsrRegistryServer(registry, async () => {
+    await withStackProject({}, async project => {
+      const { added } = await install(project, ['@acme/gen-a'])
+
+      assertEquals(
+        added.map(({ moduleName, version }) => `${moduleName}@${version}`).sort(),
+        ['@acme/gen-b@0.2.0', '@acme/gen-c@0.1.0', '@acme/gen-e@0.1.0']
+      )
+      assertEquals('@acme/gen-d' in (await readState(project)).imports, false)
+    })
+  })
+})
+
+Deno.test({
+  name: 'install - a config that cannot be written: fails and changes no file',
+  // `chmod` does not make a file read-only there.
+  ignore: Deno.build.os === 'windows',
+  fn: () =>
+    withJsrRegistryServer(toStackRegistry([needsB, genB]), () =>
+      withStackProject({}, async project => {
+        const { projectPath } = project
+        const before = await toProjectSnapshot(projectPath)
+        await Deno.chmod(join(projectPath, '.settings', 'skmtc.config.json'), 0o444)
+
+        await assertRejects(() => install(project, ['@acme/gen-a']), Deno.errors.PermissionDenied)
+
+        assertEquals(await toProjectSnapshot(projectPath), before)
+      })
+    )
+})
+
+Deno.test({
+  name: 'install - a project folder that cannot be written: the error says so',
+  ignore: Deno.build.os === 'windows',
+  fn: () =>
+    withJsrRegistryServer(toStackRegistry([needsB, genB]), () =>
+      withStackProject({}, async project => {
+        await Deno.chmod(project.projectPath, 0o555)
+        try {
+          await assertRejects(
+            () => install(project, ['@acme/gen-a']),
+            Deno.errors.PermissionDenied
+          )
+        } finally {
+          await Deno.chmod(project.projectPath, 0o755)
+        }
+      })
+    )
+})
+
+Deno.test('Project.create - skips only what its generators need, and a failure leaves no folder', async () => {
+  // gen-a needs both, and comes first. gen-c is in the list, gen-b is not.
+  const registry = toStackRegistry([
+    { id: '@acme/gen-a', inserts: { '@acme/gen-b': '0.1.0', '@acme/gen-c': '0.1.0' } },
+    genB,
+    { id: '@acme/gen-c' },
+    { id: '@acme/gen-broken', declares: ['@acme/gen-missing'] }
+  ])
+
+  await withJsrRegistryServer(registry, async () => {
+    await withStackProject({}, async ({ projectPath, openRoot }) => {
+      const create = async (name: string, generators: string[]) =>
+        await Project.create({
+          name,
+          basePath: 'src',
+          generators,
+          skmtcRoot: await openRoot(),
+          availableGenerators: []
+        })
+
+      const { added } = await create('new-project', ['@acme/gen-a', '@acme/gen-c'])
+      assertEquals(
+        added.map(({ moduleName }) => moduleName),
+        ['@acme/gen-b']
+      )
+      const newProjectPath = join(projectPath, '..', 'new-project')
+      assertEquals(
+        JSON.parse(
+          await Deno.readTextFile(join(newProjectPath, '.settings', 'skmtc.config.json'))
+        ),
+        { settings: { basePath: 'src', skip: ['@acme/gen-b'] } }
+      )
+
+      await assertRejects(
+        () => create('broken-project', ['@acme/gen-broken']),
+        Error,
+        'Could not add @acme/gen-missing'
+      )
+      assertEquals(await exists(join(projectPath, '..', 'broken-project')), false)
     })
   })
 })

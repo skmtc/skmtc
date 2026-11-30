@@ -13,6 +13,8 @@
 import { exists } from '@std/fs/exists'
 import { join } from '@std/path/join'
 import { toFileUrl } from '@std/path/to-file-url'
+import { compare } from '@std/semver/compare'
+import { parse } from '@std/semver/parse'
 import * as v from 'valibot'
 import { bundleOutsideProject } from '@/lib/create-bundle.ts'
 import {
@@ -39,6 +41,15 @@ export type MissingGenerator = {
   /** Whether an entry has its id. Only true for a generator that counts as missing. */
   hasEntry: boolean
 }
+
+/** The versions of a missing generator that a project can pin. */
+export const toRegistryVersions = (neededBy: NeedingGenerator[]): string[] =>
+  neededBy
+    .flatMap(({ resolved }) => resolved)
+    .flatMap(({ registryVersion }) => (registryVersion === undefined ? [] : [registryVersion]))
+
+export const toHighestVersion = (versions: string[]): string | undefined =>
+  versions.toSorted((left, right) => compare(parse(right), parse(left)))[0]
 
 type FindMissingGeneratorsArgs = {
   projectPath: string

@@ -42,7 +42,9 @@ import { parseModuleName } from '@skmtc/core/parseModuleName'
 import {
   findMissingGenerators,
   type FindMissingGeneratorsFn,
-  type MissingGenerator
+  type MissingGenerator,
+  toHighestVersion,
+  toRegistryVersions
 } from '@/lib/missing-generators.ts'
 import { toWorkerModule } from '@/lib/stack-core.ts'
 import { greaterThan } from '@std/semver/greater-than'
@@ -876,9 +878,7 @@ const toRequiredGeneratorsHint = ({
   const local = needs
     .filter(({ published }) => published.length === 0)
     .map(({ generatorId, neededBy }) => {
-      const version = neededBy.flatMap(({ resolved }) => resolved).find(
-        ({ registryVersion }) => registryVersion !== undefined
-      )?.registryVersion
+      const version = toHighestVersion(toRegistryVersions(neededBy))
       return { generatorId, specifier: toVersionSpecifier(generatorId, version) }
     })
 

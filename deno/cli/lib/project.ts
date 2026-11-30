@@ -14,7 +14,12 @@ import type { Generator as GeneratorType } from '@/types/generator.ts'
 import { toServer } from './to-server.ts'
 import { writeWorker } from '@/lib/bundle-project.ts'
 import { toBundleRecordPath } from '@/lib/bundle-inputs.ts'
-import { type AddedForStack, type CompletedStack, completeStack } from '@/lib/complete-stack.ts'
+import {
+  type AddedForStack,
+  type CompletedStack,
+  completeStack,
+  StackBuildError
+} from '@/lib/complete-stack.ts'
 import { FileBackup } from '@/lib/file-backup.ts'
 import { CoreConflictError, readPublishedCoreRange } from '@/lib/stack-core.ts'
 import { toBundleFsPath } from '@/lib/to-bundle-path.ts'
@@ -142,12 +147,13 @@ export class Project {
 
     // One call, so a generator in the list is never added to `settings.skip`
     // because another one in the list needs it.
-    if (generatorIdSet.size > 0) {
-      await project.installGenerators({
-        moduleNames: Array.from(generatorIdSet, generatorId => `jsr:${generatorId}`),
-        build: () => Promise.resolve()
-      })
-    }
+    const { added, stillSkipped }: CompletedStack =
+      generatorIdSet.size === 0
+        ? { added: [], stillSkipped: [] }
+        : await project.installGenerators({
+            moduleNames: Array.from(generatorIdSet, generatorId => `jsr:${generatorId}`),
+            build: () => Promise.resolve()
+          })
 
     await project.clientJson.write()
 
@@ -159,7 +165,7 @@ export class Project {
 
     skmtcRoot.projects.push(project)
 
-    return project
+    return { project, added, stillSkipped }
   }
 
   /**
@@ -321,7 +327,7 @@ export class Project {
       this.rootDenoJson.contents = denoJsonContents
       undoClientJson()
       this.manager.cleanupActions = cleanupActions
-      await backup.restore()
+      await backup.restore(error)
 
       throw error
     } finally {
@@ -349,7 +355,9 @@ export class Project {
       stillSkipped: generators
         .map(generator => generator.toModuleName())
         .filter(generatorId => this.clientJson.isSkipped(generatorId)),
-      built: await build()
+      built: await build().catch(error => {
+        throw new StackBuildError(error)
+      })
     }
   }
 

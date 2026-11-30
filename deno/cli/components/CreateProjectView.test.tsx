@@ -64,7 +64,11 @@ Deno.test('CreateProject - requests project name and loads generators', async ()
   using fetchStub = stubRegistryGenerators(mockGenerators)
 
   using projectCreateStub = stub(Project, 'create', ({ name }: CreateProjectArgs) =>
-    Promise.resolve({ name } as unknown as Project)
+    Promise.resolve({
+      project: { name } as unknown as Project,
+      added: [],
+      stillSkipped: []
+    })
   )
 
   const initialState = createInitialState()
@@ -180,7 +184,11 @@ Deno.test('CreateProject - requests project name and loads generators', async ()
 Deno.test('CreateProject - the basePath prompt names the "@/" folder and has it as the default', async () => {
   using _fetchStub = stubRegistryGenerators(mockGenerators)
   using projectCreateStub = stub(Project, 'create', ({ name }: CreateProjectArgs) =>
-    Promise.resolve({ name } as unknown as Project)
+    Promise.resolve({
+      project: { name } as unknown as Project,
+      added: [],
+      stillSkipped: []
+    })
   )
 
   const initialState = createInitialState({ interactive: false })

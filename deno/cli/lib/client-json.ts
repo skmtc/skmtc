@@ -1,3 +1,4 @@
+import { ensureDir } from '@std/fs/ensure-dir'
 import { exists } from '@std/fs/exists'
 import { basename } from '@std/path/basename'
 import { dirname } from '@std/path/dirname'
@@ -124,7 +125,10 @@ export class ClientJson {
       ? JSON.parse(await Deno.readTextFile(this.path))
       : this.contents
 
-    await writeFileSafeDir(
+    // Not `writeFileSafeDir`, which only logs a failure. The command must
+    // not say that it skips a generator when it does not.
+    await ensureDir(dirname(this.path))
+    await Deno.writeTextFile(
       this.path,
       toConfigFileText(toConfigWithSkipped(config, generatorIds))
     )

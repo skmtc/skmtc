@@ -75,13 +75,19 @@ skmtc install @skmtc/gen-msw myapp
 skmtc install @skmtc/gen-shadcn-form myapp
 ```
 
-Edit `.skmtc/myapp/.settings/skmtc.config.json`:
+`gen-shadcn-form` needs `gen-tanstack-query-supabase-zod`. The last
+`install` adds it and puts it in `settings.skip`, so you get only the
+hooks that the forms use.
+
+Add the `source` to `.skmtc/myapp/.settings/skmtc.config.json`. Keep
+the `skip` entry:
 
 ```jsonc
 {
   "source": "https://api.example.com/openapi.json",
   "settings": {
-    "basePath": "src/generated"
+    "basePath": "src/generated",
+    "skip": ["@skmtc/gen-tanstack-query-supabase-zod"]
   }
 }
 ```

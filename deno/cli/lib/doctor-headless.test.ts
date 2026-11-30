@@ -1146,6 +1146,35 @@ Deno.test('runDoctor - required-generators for a local generator names the missi
   })
 })
 
+Deno.test('runDoctor - required-generators for local generators names the highest version', async () => {
+  await withTempSkmtcRoot(async tempRoot => {
+    const projectPath = await writePackageCopiesProject(tempRoot, {})
+    await Deno.writeTextFile(
+      join(projectPath, 'deno.json'),
+      JSON.stringify({ imports: { '@acme/gen-a': './gen-a/mod.ts', '@acme/gen-d': './gen-d/mod.ts' } })
+    )
+    const toNeeding = (generatorId: string, version: string) => ({
+      generatorId,
+      resolved: [{ version, registryVersion: version }]
+    })
+
+    const { checks } = await runDoctor({
+      cliVersion: '0.1.5',
+      findMissing: () =>
+        Promise.resolve([
+          {
+            generatorId: '@acme/gen-b',
+            neededBy: [toNeeding('@acme/gen-a', '0.9.0'), toNeeding('@acme/gen-d', '0.10.0')],
+            hasEntry: false
+          }
+        ])
+    })
+
+    const check = checks.find(({ id }) => id === 'project-required-generators/api')
+    assertStringIncludes(check?.hint ?? '', '`skmtc install @acme/gen-b@0.10.0 api`')
+  })
+})
+
 type UnreadableProject = {
   name: string
   imports: Record<string, string>
