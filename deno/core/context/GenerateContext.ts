@@ -101,7 +101,7 @@ import type { FileBase } from '@/dsl/FileBase.ts'
 import { JsonFile } from '@/dsl/JsonFile.ts'
 import { MarkdownFile } from '@/dsl/MarkdownFile.ts'
 import invariant from 'tiny-invariant'
-import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import { GENERATOR_ENRICHMENT_KEY, STACK_ENRICHMENT_KEY } from '@/types/Enrichments.ts'
 import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toCountPhrase } from '@/helpers/toCountPhrase.ts'
@@ -166,8 +166,8 @@ type FileRelease = {
 }
 
 /** One generator in a run that goes subject by subject: what a run generator by generator keeps in its loop. */
-type GeneratorRun<Entry, Filter> = {
-  entry: Entry
+type GeneratorRun<EntryType, Filter> = {
+  entry: EntryType
   trail: StackTrail
   filters: SubjectFilters<Filter>
   counts: SubjectCounts
@@ -215,7 +215,7 @@ const toMissingGeneratorsMessage = (missing: string[]): string =>
  * Where a generator's kind comes in a run: the model generators, then the
  * operation generators, then the webhook generators.
  */
-const toKindRank = ({ type }: GeneratorConfig): number => {
+const toKindRank = ({ type }: GeneratorEntry): number => {
   switch (type) {
     case 'model':
       return 0
@@ -234,7 +234,7 @@ const toKindRank = ({ type }: GeneratorConfig): number => {
 type ModelIdentity = { name: string; exportPath: WorkspacePath }
 
 /** What one of a generator's subjects is called on its log line. */
-const toSubjectNoun = ({ type }: GeneratorConfig): string => {
+const toSubjectNoun = ({ type }: GeneratorEntry): string => {
   switch (type) {
     case 'oasOperation':
       return 'operation'
@@ -520,7 +520,7 @@ export class GenerateContext implements GenerateContextType {
    * Another generator can still insert its projection, which can insert its
    * own peers: one of those that is not in the stack fails at its insert.
    */
-  #assertDeclaredGeneratorsInStack(generators: GeneratorConfig[]): void {
+  #assertDeclaredGeneratorsInStack(generators: GeneratorEntry[]): void {
     const stackIds = generators.map(({ id }) => id)
     const skipped = this.settings?.skip ?? []
 
@@ -641,7 +641,7 @@ export class GenerateContext implements GenerateContextType {
    * @internal
    */
   toArtifacts(stackTrail: StackTrail, release?: FileRelease): GenerateResult {
-    const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
+    const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
 
     this.#assertDeclaredGeneratorsInStack(generators)
 
@@ -693,7 +693,7 @@ export class GenerateContext implements GenerateContextType {
    */
   toFilePlan({ subjects, reach }: ToFilePlanArgs): FilePlan {
     const skipped = this.settings?.skip ?? []
-    const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
+    const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
 
     const projections = generators
       .filter(({ id }) => !skipped.includes(id))
@@ -701,7 +701,7 @@ export class GenerateContext implements GenerateContextType {
 
     // The plan keeps both functions, so they are made where they close over no subject.
     const toFilePath = this.#toFilePlanPath()
-    const toEntry = this.#toFilePlanEntry()
+    const findEntry = this.#toFindEntry()
 
     return this.#enrichmentAudit.withoutRecording(
       () =>
@@ -711,13 +711,13 @@ export class GenerateContext implements GenerateContextType {
           projections: [...new Set(projections)],
           reach,
           toFilePath,
-          toEntry
+          findEntry
         })
     )
   }
 
   /** How the file plan finds the entry of a projection's generator. */
-  #toFilePlanEntry(): (generatorId: string) => GeneratorConfig<unknown> {
+  #toFindEntry(): (generatorId: string) => GeneratorEntry<unknown> {
     return generatorId => this.#findEntry<unknown>(generatorId)
   }
 
@@ -733,15 +733,15 @@ export class GenerateContext implements GenerateContextType {
    * order of the config. A model's file thus starts from the model, as in
    * {@link #runBySubject}, and not from the first operation that gets to it.
    */
-  #runByGenerator(listed: GeneratorConfig[], stackTrail: StackTrail): void {
+  #runByGenerator(listed: GeneratorEntry[], stackTrail: StackTrail): void {
     const generators = listed.toSorted((first, second) => toKindRank(first) - toKindRank(second))
 
-    generators.forEach(generatorConfig => {
-      stackTrail.trace(generatorConfig.id, st => {
+    generators.forEach(entry => {
+      stackTrail.trace(entry.id, st => {
         // Whole-generator skip (string entry in `skip`). No per-operation
         // `skipped` results emitted.
-        if (this.settings?.skip?.includes(generatorConfig.id)) {
-          this.#logGeneratorLine(st, `${generatorConfig.id}: skipped by settings.skip`)
+        if (this.settings?.skip?.includes(entry.id)) {
+          this.#logGeneratorLine(st, `${entry.id}: skipped by settings.skip`)
           return
         }
 
@@ -749,7 +749,7 @@ export class GenerateContext implements GenerateContextType {
         const fileCountBefore = this.#files.size
         this.#subjectCounts = { offered: 0, transformed: 0, failed: 0 }
 
-        this.#runGenerator(generatorConfig, st)
+        this.#runGenerator(entry, st)
 
         const { offered, transformed, failed } = this.#subjectCounts
         const fileCount = this.#files.size - fileCountBefore
@@ -757,7 +757,7 @@ export class GenerateContext implements GenerateContextType {
 
         this.#logGeneratorLine(
           st,
-          `${generatorConfig.id}: ${transformed} of ${toCountPhrase(offered, toSubjectNoun(generatorConfig))}, ` +
+          `${entry.id}: ${transformed} of ${toCountPhrase(offered, toSubjectNoun(entry))}, ` +
             `${failed} failed, ${toCountPhrase(fileCount, 'file')}, ${milliseconds} ms`
         )
       })
@@ -780,7 +780,7 @@ export class GenerateContext implements GenerateContextType {
    */
   #runBySubject(
     oasDocument: OasDocument,
-    generators: GeneratorConfig[],
+    generators: GeneratorEntry[],
     stackTrail: StackTrail,
     { reach, onFile }: FileRelease
   ): void {
@@ -822,7 +822,7 @@ export class GenerateContext implements GenerateContextType {
    * holds the steps or their subjects: the lists they are ordered and
    * planned with end here.
    */
-  #toPlannedSteps(oasDocument: OasDocument, generators: GeneratorConfig[], stackTrail: StackTrail, reach: Reach) {
+  #toPlannedSteps(oasDocument: OasDocument, generators: GeneratorEntry[], stackTrail: StackTrail, reach: Reach) {
     const runs = this.#toGeneratorRuns(generators, stackTrail)
     const models = this.#schemaRefNames().map(refName => new ModelSubject(toSchemaComponentRef(refName)))
     const modelSteps = this.#toSteps(models, runs.models)
@@ -877,11 +877,11 @@ export class GenerateContext implements GenerateContextType {
    * `settings.skip` names whole is left out, and logs that, as in
    * {@link #runByGenerator}.
    */
-  #toGeneratorRuns(generators: GeneratorConfig[], stackTrail: StackTrail) {
-    const toRun = <Entry extends GeneratorConfig, Filter>(
-      entry: Entry,
+  #toGeneratorRuns(generators: GeneratorEntry[], stackTrail: StackTrail) {
+    const toRun = <EntryType extends GeneratorEntry, Filter>(
+      entry: EntryType,
       filters: SubjectFilters<Filter>
-    ): GeneratorRun<Entry, Filter> => ({
+    ): GeneratorRun<EntryType, Filter> => ({
       entry,
       trail: stackTrail.clone().append(entry.id),
       filters,
@@ -926,9 +926,9 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** One step for each subject: every generator of its kind runs it, with its own counts and time. */
-  #toSteps<Entry extends GeneratorConfig, Filter>(
-    subjects: Subject<Entry, Filter>[],
-    runs: GeneratorRun<Entry, Filter>[]
+  #toSteps<EntryType extends GeneratorEntry, Filter>(
+    subjects: Subject<EntryType, Filter>[],
+    runs: GeneratorRun<EntryType, Filter>[]
   ): Step[] {
     return subjects.map(subject => ({
       subject,
@@ -994,7 +994,7 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** Runs one generator over its subjects, which `settings.include` and `settings.skip` filter. */
-  #runGenerator(generatorConfig: GeneratorConfig, st: StackTrail): void {
+  #runGenerator(entry: GeneratorEntry, st: StackTrail): void {
     // `include` is per-generator, not document-global. A generator
     // with a per-operation include slice runs in allow-list mode
     // (only the listed operations); a generator absent from
@@ -1005,7 +1005,7 @@ export class GenerateContext implements GenerateContextType {
     // entry carries no per-operation filter and is a no-op.)
 
     // skmtc#330: every object entry for this generator, merged, not only the first one.
-    const skip = toGeneratorFilter(this.settings?.skip, generatorConfig.id)
+    const skip = toGeneratorFilter(this.settings?.skip, entry.id)
 
     // Extract the per-generator include slice (if any). Same
     // dispatch shape as skip: object entries get matched by key,
@@ -1013,44 +1013,44 @@ export class GenerateContext implements GenerateContextType {
     // "everything from this generator is included", which is
     // semantically equivalent to "no per-op filter" once the
     // whole-generator gate above has admitted us).
-    const include = toGeneratorFilter(this.settings?.include, generatorConfig.id)
+    const include = toGeneratorFilter(this.settings?.include, entry.id)
 
-    switch (generatorConfig.type) {
+    switch (entry.type) {
       case 'oasOperation':
         this.#runSubjects(
-          generatorConfig,
+          entry,
           this.document.value.operations.map(operation => new OasOperationSubject(operation)),
           {
-            include: toIncludePaths(include, generatorConfig.id),
-            skip: toSkipPaths(skip, generatorConfig.id)
+            include: toIncludePaths(include, entry.id),
+            skip: toSkipPaths(skip, entry.id)
           },
           st
         )
         break
       case 'webhook':
         this.#runSubjects(
-          generatorConfig,
+          entry,
           this.document.value.webhooks.map(webhook => new WebhookSubject(webhook)),
           {
-            include: toIncludePaths(include, generatorConfig.id),
-            skip: toSkipPaths(skip, generatorConfig.id)
+            include: toIncludePaths(include, entry.id),
+            skip: toSkipPaths(skip, entry.id)
           },
           st
         )
         break
       case 'model':
         this.#runSubjects(
-          generatorConfig,
+          entry,
           this.#schemaRefNames().map(refName => new ModelSubject(toSchemaComponentRef(refName))),
           {
-            include: toIncludeModels(include, generatorConfig.id),
-            skip: toSkipModels(skip, generatorConfig.id)
+            include: toIncludeModels(include, entry.id),
+            skip: toSkipModels(skip, entry.id)
           },
           st
         )
         break
       default: {
-        const _exhaustive: never = generatorConfig
+        const _exhaustive: never = entry
         throw new Error(`Invalid generator type: ${JSON.stringify(_exhaustive)}`)
       }
     }
@@ -1064,50 +1064,50 @@ export class GenerateContext implements GenerateContextType {
    * (a generator that declares no `isSupported` defaults to every subject).
    */
   toSupportedSubjects(): SupportedSubjects {
-    const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
+    const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
     const out: SupportedSubjects = {}
 
-    generators.forEach(generatorConfig => {
-      switch (generatorConfig.type) {
+    generators.forEach(entry => {
+      switch (entry.type) {
         case 'oasOperation': {
           const operations = this.document.value.operations
             .filter(operation =>
-              generatorConfig.isSupported({
-                operation,
+              entry.isSupported({
                 context: this,
+                operation,
                 variant: DEFAULT_VARIANT
               })
             )
             .map(operation => ({ path: operation.path, method: operation.method }))
-          out[generatorConfig.id] = { type: 'oasOperation', operations }
+          out[entry.id] = { type: 'oasOperation', operations }
           break
         }
         case 'webhook': {
           const webhooks = this.document.value.webhooks
             .filter(webhook =>
-              generatorConfig.isSupported({
-                webhook,
+              entry.isSupported({
                 context: this,
+                webhook,
                 variant: DEFAULT_VARIANT
               })
             )
             .map(webhook => ({ name: webhook.name, method: webhook.method }))
-          out[generatorConfig.id] = { type: 'webhook', webhooks }
+          out[entry.id] = { type: 'webhook', webhooks }
           break
         }
         case 'model': {
           const models = this.#schemaRefNames().filter(refName =>
-            generatorConfig.isSupported({
-              ref: toSchemaComponentRef(refName),
+            entry.isSupported({
               context: this,
+              ref: toSchemaComponentRef(refName),
               variant: DEFAULT_VARIANT
             })
           )
-          out[generatorConfig.id] = { type: 'model', models }
+          out[entry.id] = { type: 'model', models }
           break
         }
         default: {
-          const _exhaustive: never = generatorConfig
+          const _exhaustive: never = entry
           throw new Error(`Invalid generator type: ${JSON.stringify(_exhaustive)}`)
         }
       }
@@ -1136,19 +1136,19 @@ export class GenerateContext implements GenerateContextType {
    * failing the whole pass.
    */
   toEnrichmentDefaults(): EnrichmentDefaults {
-    const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
+    const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
     const out: EnrichmentDefaults = {}
 
-    generators.forEach(generatorConfig => {
-      switch (generatorConfig.type) {
+    generators.forEach(entry => {
+      switch (entry.type) {
         case 'oasOperation': {
-          const toDefaults = generatorConfig.toEnrichmentDefaults
+          const toDefaults = entry.toEnrichmentDefaults
           if (!toDefaults) break
 
           const operations: OperationEnrichmentDefaults = {}
           this.document.value.operations.forEach(operation => {
             if (
-              !generatorConfig.isSupported({ operation, context: this, variant: DEFAULT_VARIANT })
+              !entry.isSupported({ context: this, operation, variant: DEFAULT_VARIANT })
             ) {
               return
             }
@@ -1163,18 +1163,18 @@ export class GenerateContext implements GenerateContextType {
           })
 
           if (Object.keys(operations).length > 0) {
-            out[generatorConfig.id] = operations
+            out[entry.id] = operations
           }
           break
         }
         case 'webhook': {
-          const toDefaults = generatorConfig.toEnrichmentDefaults
+          const toDefaults = entry.toEnrichmentDefaults
           if (!toDefaults) break
 
           const webhooks: WebhookEnrichmentDefaults = {}
           this.document.value.webhooks.forEach(webhook => {
             if (
-              !generatorConfig.isSupported({ webhook, context: this, variant: DEFAULT_VARIANT })
+              !entry.isSupported({ context: this, webhook, variant: DEFAULT_VARIANT })
             ) {
               return
             }
@@ -1189,12 +1189,12 @@ export class GenerateContext implements GenerateContextType {
           })
 
           if (Object.keys(webhooks).length > 0) {
-            out[generatorConfig.id] = webhooks
+            out[entry.id] = webhooks
           }
           break
         }
         case 'model': {
-          const toDefaults = generatorConfig.toEnrichmentDefaults
+          const toDefaults = entry.toEnrichmentDefaults
           if (!toDefaults) break
 
           // Seed only the models the generator supports — mirrors the
@@ -1204,9 +1204,9 @@ export class GenerateContext implements GenerateContextType {
           const models: ModelEnrichmentDefaults = {}
           for (const refName of this.#schemaRefNames()) {
             if (
-              !generatorConfig.isSupported({
-                ref: toSchemaComponentRef(refName),
+              !entry.isSupported({
                 context: this,
+                ref: toSchemaComponentRef(refName),
                 variant: DEFAULT_VARIANT
               })
             ) {
@@ -1226,12 +1226,12 @@ export class GenerateContext implements GenerateContextType {
           }
 
           if (Object.keys(models).length > 0) {
-            out[generatorConfig.id] = models
+            out[entry.id] = models
           }
           break
         }
         default: {
-          const _exhaustive: never = generatorConfig
+          const _exhaustive: never = entry
           throw new Error(`Invalid generator type: ${JSON.stringify(_exhaustive)}`)
         }
       }
@@ -1266,9 +1266,9 @@ export class GenerateContext implements GenerateContextType {
    * for each of its variants: `notSupported`, `skipped`, `success` or
    * `error`. The three kinds differ only in what a {@link Subject} answers.
    */
-  #runSubjects<Entry extends GeneratorConfig, Filter>(
-    entry: Entry,
-    subjects: Subject<Entry, Filter>[],
+  #runSubjects<EntryType extends GeneratorEntry, Filter>(
+    entry: EntryType,
+    subjects: Subject<EntryType, Filter>[],
     filters: SubjectFilters<Filter>,
     stackTrail: StackTrail
   ) {
@@ -1753,7 +1753,7 @@ export class GenerateContext implements GenerateContextType {
    *
    * @throws when no entry in the stack has this id.
    */
-  #findEntry<EnrichmentType>(generatorId: string): GeneratorConfig<EnrichmentType> {
+  #findEntry<EnrichmentType>(generatorId: string): GeneratorEntry<EnrichmentType> {
     const entries = Object.values(this.toGeneratorConfigMap<EnrichmentType>())
     const entry = entries.find(({ id }) => id === generatorId)
 

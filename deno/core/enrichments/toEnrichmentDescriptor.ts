@@ -99,7 +99,7 @@ export type EnrichmentDescriptor = {
  * Structural view of the data the walker needs from a generator entry.
  * Every entry returned by `toOasOperationEntry`, `toWebhookEntry`
  * and `toModelEntry` satisfies this shape — the walker stays decoupled
- * from `GeneratorConfig` so callers can pass any entry-like object
+ * from `GeneratorEntry` so callers can pass any entry-like object
  * (e.g. tests or programmatically authored generators).
  */
 export type EnrichmentSource = {

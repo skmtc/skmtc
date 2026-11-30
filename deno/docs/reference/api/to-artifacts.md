@@ -96,9 +96,7 @@ A **factory function** that returns the generator map. Called by `toArtifacts`
 to obtain the current set of installed generators:
 
 ```ts
-type GeneratorsMapContainer<E> = {
-  generators: Record<string, GeneratorConfigInput<E>>;
-};
+type GeneratorsMapContainer<E> = Record<string, GeneratorEntry<E>>;
 
 toGeneratorConfigMap: (() => GeneratorsMapContainer<E>);
 ```
@@ -107,9 +105,9 @@ toGeneratorConfigMap: (() => GeneratorsMapContainer<E>);
 until the engine is ready to consume it. This lets the generator-bundling step
 (which may run lazily) happen at the right point in the pipeline.
 
-Each generator config carries its `Entry` (the `toOasOperationEntry` /
-`toModelEntry` result) and its enrichment schema. The engine iterates the map to
-dispatch work.
+Each value of the map is an Entry (the result of `toOasOperationEntry`,
+`toWebhookEntry` or `toModelEntry`). The Entry has the enrichment schema. The
+engine iterates the map to dispatch work.
 
 ### `stackTrail`
 
@@ -420,9 +418,7 @@ type SkmtcDocumentInput = {
   value: OpenAPIV3.Document<Record<string, never>>;
 };
 
-type GeneratorsMapContainer<E> = {
-  generators: Record<string, GeneratorConfigInput<E>>;
-};
+type GeneratorsMapContainer<E> = Record<string, GeneratorEntry<E>>;
 
 type ManifestContent = {
   files: Record<string, ManifestFileEntry>;

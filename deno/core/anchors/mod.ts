@@ -10,8 +10,8 @@
  */
 
 export type { Attribution, Span } from './types.ts'
-export type { AnchorRow, GeneratorEntry, RegistryEntry, Sidecar } from './sidecar.ts'
-export { anchorRow, emptySidecar, generatorEntry, registryEntry, sidecarSchema } from './sidecar.ts'
+export type { AnchorRow, RegistryEntry, Sidecar, SidecarGenerator } from './sidecar.ts'
+export { anchorRow, emptySidecar, registryEntry, sidecarGenerator, sidecarSchema } from './sidecar.ts'
 export type { GenerationMapEntry } from './generationMap.ts'
 export { entriesForSidecar, generationMapEntry, parseNdjson, toNdjson } from './generationMap.ts'
 export type { LandmarkLocation, NodeHandle, ParsedFile, ParserAdapter } from './ParserAdapter.ts'

@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.62",
+    "minor": "0.63",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "6922b41f66aabe95",
@@ -70,13 +70,13 @@
       "GeneratedDefinition": "393d9141b2c3dd50",
       "GeneratedValue": "e1204a063f4084e5",
       "GeneratedValueList": "a7648936a2b0523c",
-      "GeneratorConfig": "f91110a8643860f3",
       "GeneratorEnrichments": "45db8a1f940483c4",
+      "GeneratorEntry": "8cf29381b029c813",
       "GeneratorKey": "43950862ba4b68dd",
       "GeneratorKeyObject": "c4d1306c7b754cc5",
       "GeneratorOnlyKey": "1774b1dd41fb1a54",
       "GeneratorSupport": "d5c6ddea08a81160",
-      "GeneratorsMapContainer": "aa0b7d5bf0be51d8",
+      "GeneratorsMapContainer": "5761ebc5b6af937c",
       "GetFileOptions": "c46596801f985529",
       "GetOperationSettingsArgs": "e99fb30603597396",
       "HeaderFields": "c802616781244363",

@@ -1,5 +1,5 @@
 import { toWrongEntryTypeMessage } from '@/context/toWrongEntryTypeMessage.ts'
-import type { GeneratorConfig } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import type { WebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
@@ -26,8 +26,8 @@ import type {
 } from '@/types/Preview.ts'
 
 /** A generator entry, the run's context and one variant: what a subject is asked with. */
-type AskArgs<Entry> = {
-  entry: Entry
+type AskArgs<EntryType> = {
+  entry: EntryType
   context: GenerateContextType
   variant: string
 }
@@ -40,7 +40,7 @@ type ToSourceArgs = {
 type ToExportPathArgs = {
   projection: DeclaredProjection
   /** The entry of the projection's generator. */
-  entry: GeneratorConfig<unknown>
+  entry: GeneratorEntry<unknown>
   context: GenerateContextType
   variant: string
 }
@@ -75,20 +75,20 @@ export type PlannedSubject = {
  * filter names it, and how an entry of its kind is called with it. The run
  * asks every kind the same questions, in the same order.
  *
- * @template Entry - The generator entry of the subject's kind
+ * @template EntryType - The generator entry of the subject's kind
  * @template Filter - One generator's `settings.include` or `settings.skip`
  *   filter for the kind; `never` for a kind that has none
  */
-export type Subject<Entry, Filter> = PlannedSubject & {
+export type Subject<EntryType, Filter> = PlannedSubject & {
   /** Its frame or frames below the generator's in a trail, and so its place in `manifest.results`. */
   readonly trail: string | string[]
   // Function-typed properties, not methods: method parameters are checked
   // bivariantly, which would let an entry of one kind run subjects of another.
-  isSupported: (args: AskArgs<Entry>) => boolean
+  isSupported: (args: AskArgs<EntryType>) => boolean
   /** Whether a filter of `settings.include` or `settings.skip` names this variant of it. */
   matches(filter: Filter | undefined, variant: string): boolean
-  transform: (args: AskArgs<Entry>) => void
-  toPreviewModule: (args: AskArgs<Entry>) => PreviewModule | undefined
+  transform: (args: AskArgs<EntryType>) => void
+  toPreviewModule: (args: AskArgs<EntryType>) => PreviewModule | undefined
   toSource(args: ToSourceArgs): OasOperationSource | WebhookSource | ModelSource
 }
 

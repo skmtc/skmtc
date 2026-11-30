@@ -27,7 +27,7 @@ The model half of the projection machinery, symmetric with
   (`({ context, ref, variant }) => void` — no accumulator),
   `toPreviewModule`, and `toMappingModule` all receive `variant`.
   Optional `isSupported` (symmetric with the operation entries),
-  exposed on the built config as given (defaulted to `() => true`).
+  exposed on the Entry as given (defaulted to `() => true`).
   The predicate gets `{ context, ref, variant }` — no schema and no
   enrichments; resolve the schema via `context.resolveSchemaRefOnce(ref)`
   when the gate needs it. The engine evaluates it per (refName, variant)

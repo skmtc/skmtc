@@ -1,7 +1,7 @@
 import type * as v from 'valibot'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
-import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 
 /**
  * The stack of a test: the map that a run takes, with each entry under its id.
@@ -24,7 +24,7 @@ import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorT
 export const toStackOf = (
   ids: readonly string[],
   schemas: Record<string, v.GenericSchema> = {},
-  entries: readonly GeneratorConfig<unknown>[] = []
+  entries: readonly GeneratorEntry<unknown>[] = []
 ) => {
   const placeholders = ids.map(id =>
     toModelEntry({
@@ -34,7 +34,7 @@ export const toStackOf = (
     })
   )
 
-  const stack: Record<string, GeneratorConfig<unknown>> = Object.fromEntries(
+  const stack: Record<string, GeneratorEntry<unknown>> = Object.fromEntries(
     [...placeholders, ...entries].map(entry => [entry.id, entry])
   )
 

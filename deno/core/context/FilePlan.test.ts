@@ -59,14 +59,14 @@ const operationFiles: DeclaredProjection = {
 /** Takes any enrichments: the plan parses them, and most of these tests are not about their values. */
 const anyEnrichmentSchema = v.object({ subject: v.unknown(), generator: v.unknown(), stack: v.unknown() })
 
-type ToPeerEntryArgs = {
+type ToPlaceholderEntryArgs = {
   id: string
   type: DeclaredProjection['type']
   schema: v.GenericSchema
 }
 
 /** An entry that inserts nothing, for a projection of this type. */
-const toPeerEntry = ({ id, type, schema }: ToPeerEntryArgs) => {
+const toPlaceholderEntry = ({ id, type, schema }: ToPlaceholderEntryArgs) => {
   const config = { id, toEnrichmentSchema: () => schema, transform: () => {} }
 
   switch (type) {
@@ -105,7 +105,7 @@ const toEntries = (
   ...Object.fromEntries(
     operationProjections
       .filter(({ id }) => id !== 'models' && id !== 'operations')
-      .map(({ id, type }) => [id, toPeerEntry({ id, type, schema: peerSchema })])
+      .map(({ id, type }) => [id, toPlaceholderEntry({ id, type, schema: peerSchema })])
   )
 })
 

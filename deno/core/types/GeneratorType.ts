@@ -3,19 +3,20 @@ import type { WebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
 
 /**
- * Discriminated union of every generator configuration the dispatcher
- * recognizes. The `type` field discriminates the variant — `'oasOperation'`
- * for operation generators, `'webhook'` for webhook generators, `'model'`
- * for model generators.
+ * An Entry of any kind: the object that represents a generator to core. The
+ * `type` field tells the kinds apart — `'oasOperation'` for operation
+ * generators, `'webhook'` for webhook generators, `'model'` for model
+ * generators.
  *
  * @template EnrichmentType - Optional type for custom enrichment data
  *
  * @example OAS operation generator
  * ```typescript
- * import { toOasOperationEntry } from '@skmtc/core';
+ * import { emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core';
  *
  * const apiClientEntry = toOasOperationEntry({
  *   id: 'api-client',
+ *   toEnrichmentSchema: () => emptyEnrichmentSchema,
  *   transform: ({ context, operation }) => {},
  *   isSupported: ({ operation }) => operation.method === 'get'
  * });
@@ -24,33 +25,34 @@ import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
  *
  * @example Model generator
  * ```typescript
- * import { toModelEntry } from '@skmtc/core';
+ * import { emptyEnrichmentSchema, toModelEntry } from '@skmtc/core';
  *
  * const modelEntry = toModelEntry({
  *   id: 'typescript-models',
+ *   toEnrichmentSchema: () => emptyEnrichmentSchema,
  *   transform: ({ context, ref }) => {}
  * });
  * // modelEntry.type === 'model'
  * ```
  */
-export type GeneratorConfig<EnrichmentType = undefined> =
+export type GeneratorEntry<EnrichmentType = undefined> =
   | OasOperationEntry<EnrichmentType>
   | WebhookEntry<EnrichmentType>
   | ModelEntry<EnrichmentType>
 
 /**
- * A name → generator-config map. Keys are arbitrary generator
- * identifiers (the same string a caller might pass to `--skip` etc.);
- * each value is a `GeneratorConfig` variant.
+ * A map of Entries. Its keys can be any string: core finds an Entry, and
+ * applies `settings.skip` and `settings.include`, by the Entry's `id`. Each
+ * value is a `GeneratorEntry`.
  *
- * The runtime treats this as a plain `Record<string, GeneratorConfig>`
+ * The runtime treats this as a plain `Record<string, GeneratorEntry>`
  * — it iterates with `Object.values` and `Object.keys` — so the type
  * mirrors that shape. There is no per-key type narrowing: callers who
- * want type-level distinctions between specific entries can keep the
+ * want type-level distinctions between specific Entries can keep the
  * literal map well-typed at its definition site and only widen here at
  * the boundary.
  */
 export type GeneratorsMapContainer<EnrichmentType = undefined> = Record<
   string,
-  GeneratorConfig<EnrichmentType>
+  GeneratorEntry<EnrichmentType>
 >
