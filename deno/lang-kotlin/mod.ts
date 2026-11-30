@@ -82,6 +82,12 @@ export {
   type CreateFunctionArgs
 } from './src/createIdentifier.ts'
 export { sanitizePropertyName } from './src/sanitizePropertyName.ts'
+export {
+  sanitize,
+  type KtNameType,
+  type KtSanitizeArgs,
+  type KtSanitizedName
+} from './src/sanitize.ts'
 export { toPackageName } from './src/toPackageName.ts'
 export { ktHardKeywords, isKtIdentifierName } from './src/hardKeywords.ts'
 export { kotlin } from './src/KtLang.ts'

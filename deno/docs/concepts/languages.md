@@ -41,8 +41,8 @@ For TypeScript, the package supplies:
   `TsImport`, `TsReExport`, `TsDefinition`.
 - **Identifier factories and the kind vocabulary** — `createVariable` /
   `createType`.
-- **Name sanitization and syntax helpers** — `sanitizePropertyName`,
-  `List`, `FunctionParameter`, `toPathTemplate`, …
+- **Name sanitization and syntax helpers** — `sanitize`, `List`,
+  `FunctionParameter`, `toPathTemplate`, …
 
 Generators never construct the file/import/definition classes
 directly — the register functions and the engine's Drivers build them.
@@ -68,6 +68,35 @@ symbol is type-only is the generator's (or Driver's) call. Choices
 like which validation library an output uses never belong in a lang
 package — swapping that flavor means a sibling generator, not a lang
 change.
+
+## Names
+
+A document can have a name that the target language cannot use, such as
+`class` or `1st`. TypeScript, Kotlin and C# use the same three steps:
+
+1. **Choose.** The generator selects the words and their case.
+2. **Sanitize.** The `sanitize(name, { type, onFail })` of the language
+   package makes the name valid. It keeps the name if it can, with quotes
+   or an escape if necessary. If it cannot, `onFail` applies: `clean` (the
+   default) changes the name, and `throw` throws.
+3. **Link.** If `name` in the result is different from the document name,
+   the generated code connects them. For example, it can use an annotation.
+
+The result has the `name` without quotes or an escape. In a template, the
+result is the code for the name.
+
+Each package has its own `sanitize` and its own types. A package adds a
+type only for a position that has different rules:
+
+| Language | Types | `class` |
+|---|---|---|
+| TypeScript | `property`, `variable`, `type` | `class` as a property, `classValue` as a variable or a type |
+| Kotlin | `identifier` | `` `class` `` |
+| C# | `identifier`, `type` | `@class` |
+
+`sanitize` reads one name, so it does not find two names that become the
+same. For definitions, the engine does:
+`Registered definition mismatch`.
 
 ## See also
 

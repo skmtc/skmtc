@@ -169,16 +169,25 @@ hand-roll keyword lists yourself:
 
 | Where the string lands | Helper |
 |---|---|
-| a binding name (`export const <name>`, a type, a class) | `sanitizeIdentifier(name)` inside `toIdentifierName`, and on a `fallbackName` built from schema text (`default` → `defaultValue`, `2fa` → `_2fa`). A `TsIdentifier` stores the name as given, so the name you return is the name peers insert and `findDefinition` finds. |
+| the name of a type or a class | `sanitize(name, { type: 'type' }).name` inside `toIdentifierName`, and on a `fallbackName` for a type (`string` → `stringValue`) |
+| the name of a variable or a function (`export const <name>`) | `sanitizeIdentifier(name)` inside `toIdentifierName`, and on a `fallbackName` built from schema text (`default` → `defaultValue`, `2fa` → `_2fa`). A `TsIdentifier` stores the name as given, so the name you return is the name peers insert and `findDefinition` finds. |
 | the variable of an operation parameter | `toParameterVariable(name)` (`user-id` → `userId`, `export` → `exportValue`): the name `FunctionParameter` and `toPathTemplate` use. |
-| an object key | `handleKey(key)`: quotes it only when needed |
+| an object key | `handleKey(key)`: quotes it only when needed. In an object literal that can have the key `__proto__`, use `sanitize(key, { type: 'property' })`, which keeps its value. |
 | a property access | `handlePropertyName(name, parent)` |
-| a destructured property that is not a parameter | `sanitizePropertyName(name)`: a rename pair when needed |
+| a destructured property that is not a parameter | `sanitize` for the key (`type: 'property'`) and for the variable (`type: 'variable'`): `class: classValue`. Choose the case of the variable first. |
 | a string literal | `toStringLiteral(value)`, never `'${value}'` or `"${value}"` |
 | a JSDoc comment | `withDescription(value, { description })`: escapes `*/` |
 | a regex that matches exact text | `escapeRegExpText(text)` |
 | a regex for any string except some names | `toAnyStringExceptPattern({ names })` |
 | a regex literal in code | `toRegExpLiteral(source, flags?)` |
+
+`sanitize(name, { type, onFail })` makes one name valid for its position. It
+needs `@skmtc/lang-typescript` 0.19 or later, so check the version in the
+generator's `deno.json`. `type` is `property`, `variable` or `type`. In a
+template, the result is the code for the name, and its `name` has no quotes.
+When the position cannot have the name, even in quotes, `clean` (the default)
+changes it and `throw` throws. `sanitizeIdentifier` does not change a name
+that only a type cannot have, such as `string` or `readonly`.
 
 `toRegExpLiteral` throws a `SyntaxError` on a pattern or flags that are not
 valid JavaScript (`(?i)`, a trailing `\`, `'gg'`). A throw fails the whole
