@@ -1,9 +1,9 @@
 ---
 name: skmtc-cli
-version: 0.6.2
+version: 0.6.3
 description: |
-  Run the Skmtc CLI: create a project, install or clone generators
-  from JSR, set the schema source and enrichments, and generate code
+  Run the Skmtc CLI: create a project, install or clone published
+  generators, set the schema source and enrichments, and generate code
   from an OpenAPI document. Use when the user asks
   to run skmtc, to generate code from an OpenAPI document, to install
   or customize a generator, to configure enrichments, to use Skmtc in
@@ -19,7 +19,7 @@ allowed-tools:
   - Edit
 metadata:
   describes:
-    '@skmtc/cli': '0.16'
+    '@skmtc/cli': '0.17'
 ---
 
 # Skmtc CLI
