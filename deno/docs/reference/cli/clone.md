@@ -148,7 +148,8 @@ JSON file for each version, in the format of a
 [shadcn registry item](https://ui.shadcn.com/schema/registry-item.json).
 The file has the generator's source, the packages it imports and the
 generators it imports. It has no test file. The `skmtc-generators`
-repository builds the registry on each merge.
+repository builds the file of a version when it publishes that
+version to JSR, from the same source.
 
 `clone` first finds the version on JSR, then asks the registry for
 that version. It reads the version from JSR when the registry does
