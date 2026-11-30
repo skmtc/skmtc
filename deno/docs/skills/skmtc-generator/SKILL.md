@@ -22,7 +22,24 @@ by its `ref`) and every **operation** (`path` + `method`) of the
 document. The engine writes every generated file again on each run, so
 you change the generator and never its output.
 
-## A generator is a tree of producers
+## Entry, base, projection
+
+- The **entry** is the object that represents your generator to core. It
+  holds what core must know about the generator as a whole: its id, the
+  subjects it takes (`isSupported`), its enrichment schema, and
+  `transform`. A generator has one.
+- A **projection base** is the foundation of projections in your
+  generator. It holds what they share: how to name a definition, its
+  kind, its file, and the types of their enrichments and options. A
+  generator can have several, and several projections can extend one.
+- A **projection** builds one definition for a subject.
+
+To place something, ask what it describes. The whole generator: the
+entry. The name, kind or file of definitions: the base. The code of one
+definition: the projection. The class name does not tell you which you
+have: `TopEntry` in `@skmtc/gen-md-docs` is a projection.
+
+## A projection is a tree of producers
 
 A **producer** is a class with a constructor and a `toString()`.
 
@@ -112,7 +129,7 @@ this table.** If the job is here, use what does it.
 | Join a list and leave out absent items | `List`, built in the constructor | Separators and brackets in one place |
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
 | Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
-| Take a setting from the consumer | Enrichments, declared as a schema | A wrong value fails the run and names its place in `skmtc.config.json` |
+| Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A wrong value fails the run and names its place in `skmtc.config.json` |
 | Catch two definitions that claim one name | The engine: `Registered definition mismatch` | Nothing to write |
 | Report a fault in the document | The parser: issues in the manifest | Nothing to write |
 

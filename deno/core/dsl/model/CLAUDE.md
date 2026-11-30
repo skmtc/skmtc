@@ -21,8 +21,9 @@ The model half of the projection machinery, symmetric with
   component, the whole pointer for a deep target). Every model API takes
   the model's `ref` (`RefParts`, `{ refName, refPath }`), never a bare
   `refName`.
-- `toModelEntry.ts` — pipeline-side factory; pure pipeline config (no
-  `lang` — the import graph declares the language). `transform`
+- `toModelEntry.ts` — makes the entry, the object that represents the
+  generator to core (no `lang` — the import graph declares the
+  language). `transform`
   (`({ context, ref, variant }) => void` — no accumulator),
   `toPreviewModule`, and `toMappingModule` all receive `variant`.
   Optional `isSupported` (symmetric with the operation entries),

@@ -70,6 +70,23 @@ Each is a class that extends an operation or model projection base. Each has the
 static `toIdentifierName` / `toExportPath` pair that makes it addressable in the
 cache.
 
+### The Entry, the bases and the Projections of a generator
+
+A generator has one Entry, which represents it to core. It can have
+many projection bases, and many Projections can extend one base.
+
+| Generator | Entry | Bases and Projections |
+| --- | --- | --- |
+| `gen-md-docs` | `mdDocsEntry` | Eight bases, with one Projection on each. `OperationDoc` is the page of an operation. `TopEntry` is a line on the contents page. `TopContents` is that page, an Index |
+| `gen-shadcn-select` | `ShadcnSelectApiEntry` | One base, `ShadcnSelectApiBase`, with three Projections: `ShadcnSelectInput`, `ShadcnSelectField` and `PathParams` |
+
+`TopEntry` and `TagEntry` in `gen-md-docs` are Projections. They are
+entries on a contents page, and not the Entry of the generator.
+
+The `id` of each base is the `id` of the Entry. Thus all Projections of a
+generator use the enrichment schema of its one Entry. See
+[enrichments](enrichments.md#from-the-config-to-a-projection).
+
 ### The two projection-base factories
 
 | Factory (lang veneer)              | Source unit                           | When                                             |

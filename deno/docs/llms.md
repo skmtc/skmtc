@@ -646,7 +646,9 @@ read the guide topic for the job with `skmtc guide <topic>`.
 - **Identifier** — neutral naming data: a name + opaque per-language `kind` (TypeScript's vocabulary: `'variable'` → `const`, `'type'` → `type`) + `exported` + opaque `typeName`. Created via the lang package's `createVariable` / `createType` factories.
 - **ContentSettings** — `{ identifier, exportPath, enrichments }`. Computed by Drivers from the Projection's static methods.
 - **Enrichment** — user-supplied config attached to a generator, declared per-generator via Valibot in `enrichments.ts`.
-- **Generator** — a JSR package (or local TypeScript file) exporting an entry function.
+- **Generator** — a JSR package (or local TypeScript directory) with an Entry as its default export.
+- **Entry** — the object that represents a generator to core: its id, the subjects it takes, its enrichment schema and `transform`. A generator has one.
+- **Projection base** — the foundation of Projections in a generator: their names, kinds, files, and enrichment and option types. A generator can have many.
 - **Worker** — the sandboxed Deno Worker thread that runs the engine.
 - **Bundle** — `bundle.js` produced by `deno bundle worker.ts -o bundle.js`.
 - **Manifest** — `manifest.json` written after each generate run.

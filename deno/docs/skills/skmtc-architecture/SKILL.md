@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.1
+version: 0.1.2
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
@@ -274,12 +274,22 @@ You do not need to author generators to build infrastructure, but
 you should recognize the vocabulary (defer authoring to
 `skmtc-generator`):
 
-- A **generator** is a JSR package exporting an *entry* built with
-  `toOasOperationEntry` / `toModelEntry`.
-  Entries are pure pipeline config — no `lang` field; the generator
-  declares its target language by importing its projection bases
-  from a `@skmtc/lang-*` package, and the engine's Drivers read it
-  off the projection class's inherited static.
+- A **generator** is a JSR package. Its default export is its
+  **entry**, the object that represents the generator to core. The
+  entry holds what core must know about the generator as a whole: its
+  id, the subjects it takes, its enrichment schema, and `transform`. It
+  is built with `toOasOperationEntry` / `toModelEntry`.
+- A **projection base** is the foundation of Projections in a
+  generator: their names, kinds, files, and enrichment and option
+  types. One generator can have several. A base comes from a
+  `@skmtc/lang-*` package, which gives the generator its language. The
+  Drivers read the language from the Projection class.
+- **Core parses enrichments with the schema of the entry**, beside where
+  it makes a Projection's settings. So the stack must have the entry of
+  each generator whose Projection is inserted. This lookup by id finds
+  data about a generator. It does not set an order, and Projections
+  still coordinate through the cache (§6). The steps are in
+  [`concepts/enrichments.md`](../../concepts/enrichments.md#from-the-config-to-a-projection).
 - The entry's `transform` hook runs once per matched operation/model
   and produces output by calling `register` / `insert*` — its return
   value is discarded.

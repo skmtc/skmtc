@@ -101,10 +101,9 @@ package exports.
   entry has `isSupported`, and it says which subjects that generator
   takes in a run. In the `isSupported` of your entry, take only the
   subjects that your peers can render.
-- A peer must be in the stack. The engine reads the enrichments of a
-  generator with the schema of its entry, so an insert of a generator
-  that is not in the stack fails. The message names the generator to
-  add. List each projection you insert in the entry's `projections`:
+- A peer must be in the stack, because its entry tells core how to parse
+  its enrichments. An insert of a generator that is not in the stack
+  fails, and the message names the generator to add. List each projection you insert in the entry's `projections`:
   before the run starts, it then names each of their generators that
   the stack lacks. This check does not read the list of an entry that
   `settings.skip` names.
@@ -191,11 +190,23 @@ declares in enrichments. `'main'` is always present.
 consumer writes them in `skmtc.config.json`. Its old name,
 `client.json`, still works, and the CLI reports it as deprecated.
 
+Enrichments are the settings of the generator, in one block under its
+id. So there is one schema, on the entry. For each projection, core:
+
+1. finds the entry that has the projection's id;
+2. reads the values for the subject and the variant, and the values of
+   the `generator` and `stack` scopes;
+3. parses them with the entry's schema;
+4. gives the typed result to `toIdentifierName` and `toExportPath`, and
+   to the projection as `this.settings.enrichments`.
+
+Your part:
+
 - Declare them in `enrichments.ts` as a valibot schema with three
   scopes: `subject`, `generator` and `stack`. That schema is all a
   consumer can set.
 - Give the schema to the entry config as `toEnrichmentSchema`, a
-  function. Only the entry has it. Each base factory takes the type of
+  function. Each base factory takes the type of
   the schema as its type argument
   (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). Write that
   argument on each base: a base with none has enrichments of type
@@ -212,10 +223,15 @@ consumer writes them in `skmtc.config.json`. Its old name,
 - A generator with none exports
   `toEnrichmentSchema = () => emptyEnrichmentSchema`, and its bases
   take `EmptyEnrichments`.
-- Read the subject scope as `this.settings.enrichments.subject`. Read
-  the other two outside a projection with `toGeneratorEnrichment` and
-  `toStackEnrichment`. Their `skmtc.config.json` keys are `[id]._generator`
-  and `[id]._stack`.
+- In a projection, read each scope from `this.settings.enrichments`. In
+  `transform`, `isSupported` or `toPreviewModule`, call
+  `context.toOperationEnrichments({ operation, projection, variant })`,
+  `toModelEnrichments` (with `ref`) or `toWebhookEnrichments` (with
+  `webhook`), with a projection of your own generator. With no subject,
+  read one scope with `toGeneratorEnrichment` or `toStackEnrichment`.
+- The `skmtc.config.json` keys of the last two scopes are
+  `[id]._generator` and `_stack`. `_stack` is beside the generator ids,
+  because all generators share it.
 - Declare each scope you read. A scope left as `v.undefined()` rejects
   any value at its key, so `_stack` needs every generator of the run to
   declare `stack`. Most stock generators declare `subject` only.

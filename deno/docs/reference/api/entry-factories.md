@@ -1,10 +1,20 @@
 # Entry factories
 
-> The two factories that produce a generator's pipeline entry —
-> `toOasOperationEntry` and `toModelEntry`.
-> Each takes a config object and returns a `*Entry` value whose
-> `type` discriminator routes it through the dispatcher's matching
-> per-kind loop.
+> An Entry is the object that represents a generator to core.
+> `toOasOperationEntry` and `toModelEntry` make it from a config
+> object. The `type` of the Entry says which subjects core gives to
+> the generator: operations or models.
+
+An Entry holds what core must know about the generator as a whole:
+
+- which generator it is (`id`);
+- which subjects the generator takes (`type`, `isSupported`);
+- which settings a consumer can give it (`toEnrichmentSchema`);
+- what to do with each subject (`transform`).
+
+A generator has one Entry. The names, kinds and files of its
+definitions are in its [projection bases](projection-bases.md), and it
+can have many of those.
 
 A generator's `src/mod.ts` calls one of these factories and exports
 the result as the package default. The pipeline iterates over the
@@ -392,8 +402,12 @@ maps would step on each other. Run such pipelines sequentially.
 
 ## Relationship to the projection-base factory
 
-`src/mod.ts` (the Entry) and `src/base.ts` (the projection base)
-are two different factory calls with overlapping config:
+The Entry (`src/mod.ts`) represents the generator. A projection base
+(`src/base.ts`) is the foundation of Projections in the generator. A
+field is on the Entry when it describes the generator, and on the base
+when it describes definitions. Two fields are on both: `id`, which
+connects the base to its generator, and `toEnrichmentDefaults`, which
+the Entry usually takes from the base.
 
 | Config field | Entry (`src/mod.ts`) | Projection base (`src/base.ts`) |
 |---|---|---|
@@ -444,10 +458,15 @@ See [projection-bases](projection-bases.md).
 
 ### Can the same generator produce both model and operation output?
 
-No, not from a single Entry. Each Entry has one `type` discriminator
-and only sees one per-kind loop. If you need both, export two
-Entries — one for each — and list both in the project's
-`worker.ts` generator map.
+Yes. The `type` of an Entry sets only the subjects that core gives to
+its `transform`. From there, the generator can insert Projections of
+any kind. The Entry of `gen-md-docs` takes operations, and the
+generator also inserts model Projections (`TypeDefinition` and
+`ObjectPage`).
+
+To take each operation and also each model as a subject, write two
+generators. A package has one Entry as its default export, and core
+finds an Entry by its `id`.
 
 ### Can I have multiple Projections for one Entry?
 
