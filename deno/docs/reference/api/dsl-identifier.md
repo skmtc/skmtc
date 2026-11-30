@@ -148,5 +148,5 @@ path for operations (via `camelCase` / `capitalize` / `toMethodVerb`
 from `@skmtc/core`), `refName` for models — and role-suffix them
 (`Form`, `Hook`, `Table`) for cache-key uniqueness — a bare noun
 collides as soon as a second generator names the same item. See
-`sanitizePropertyName` (from `@skmtc/lang-typescript`) for
-schema-supplied object keys.
+`handleKey` (from `@skmtc/lang-typescript`) for object keys that come
+from a schema.

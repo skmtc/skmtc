@@ -28,8 +28,9 @@
  * carry no `lang`. The TypeScript syntax helpers (`List`, `NextList`,
  * `FunctionParameter`, `PathParams`, `toPathParams`, `toPathTemplate`,
  * `identifiers`, `keyValues`, `withDescription`) and the naming layer
- * (`sanitizePropertyName` for property keys, `sanitizeIdentifier` for
- * binding names, `toParameterVariable` for the variable of a parameter) live
+ * (`handleKey` for property keys, `sanitizePropertyName` for destructured
+ * properties, `sanitizeIdentifier` for binding names, `toParameterVariable`
+ * for the variable of a parameter) live
  * HERE (moved from core under F5/F6 —
  * see ../../notes/lang/17-naming-layer-and-helpers-move.md).
  */

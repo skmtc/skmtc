@@ -5,6 +5,13 @@ export type DiscriminatorFields = {
   defaultMapping?: string
 }
 
+/**
+ * The discriminator of an {@link OasUnion}. The value of its `propertyName`
+ * property shows which member of the union a value is.
+ *
+ * `mapping` and `defaultMapping` name schemas as the document does: with a
+ * pointer (`#/components/schemas/Cat`) or only a name (`Cat`).
+ */
 export class OasDiscriminator {
   oasType: 'discriminator' = 'discriminator'
   propertyName: string

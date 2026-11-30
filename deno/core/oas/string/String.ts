@@ -44,6 +44,13 @@ export type StringFields<Nullable extends boolean | undefined> = {
   deprecated?: boolean
 }
 
+/**
+ * A string schema: the {@link OasSchema} whose `type` is `'string'`. A string
+ * enum is also one, with its values in `enums`.
+ *
+ * `format` can be any text, because the parser keeps what the document has.
+ * `nullable` does not add `null` to `enums`.
+ */
 export class OasString<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
    * Object is part the 'schema' set which is used

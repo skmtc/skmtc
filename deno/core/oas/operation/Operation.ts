@@ -75,6 +75,15 @@ export type ToRequestBodyMapArgs = {
   contentType: string
 }
 
+/**
+ * An operation of the document: one method on one path, with its parameters,
+ * request body and responses. It is the subject of an operation generator.
+ *
+ * - `parameters` has only the operation's own parameters. {@link toParams}
+ *   adds those of its path item and resolves the references.
+ * - When `security` is `undefined`, the security of the document applies. An
+ *   empty array means that the operation needs none.
+ */
 export class OasOperation extends OasBase {
   /** Type identifier for OAS operation objects */
   oasType: 'operation' = 'operation'

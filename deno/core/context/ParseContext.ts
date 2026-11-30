@@ -221,6 +221,17 @@ type ConstructorArgs = {
   system?: SystemSettings
 }
 
+/**
+ * The context of the parse phase, the first of the three phases. It turns an
+ * OpenAPI 3.0, 3.1 or 3.2 document into the objects that generators read.
+ *
+ * The engine makes it for each run. A generator needs one only in its tests,
+ * for {@link parse} or {@link toSchemaV3}.
+ *
+ * Problems that the parser finds in the document are in `issues`.
+ * {@link parse} throws when the input is not an OpenAPI document of one of
+ * these versions.
+ */
 export class ParseContext {
   issues: ParseIssue[] = []
   logger: Logger
