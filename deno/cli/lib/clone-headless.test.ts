@@ -206,6 +206,87 @@ Deno.test('clone - reads the source from the generator registry, and puts its pa
   )
 })
 
+Deno.test('clone - in a project that is a member of the app workspace, the project has the package, not the root', async () => {
+  // Deno gives a member the imports of the workspace root, and the member's
+  // own entry wins. The root has helper 1.0.0 for the app; the clone needs
+  // 1.1.0, so the project gets its own entry and the app keeps its version.
+  const core = await toRealCore()
+  const registry: RegistryPackages = {
+    '@skmtc/core': { '0.99.0': core },
+    '@skmtc/gen-a': { '0.1.0': toFixtureGenerator({ id: '@skmtc/gen-a', core: '^0.99.0' }) },
+    '@acme/helper': {
+      '1.0.0': "export const helper = '1.0.0'\n",
+      '1.1.0': "export const helper = '1.1.0'\n"
+    }
+  }
+  const source = [
+    "import { toModelEntry } from '@skmtc/core'",
+    "import { helper } from '@acme/helper'",
+    "export class Projection { static id = '@skmtc/gen-a'; static type = 'model'; static toExportPath() { return '' } }",
+    // A side effect, so that the bundle keeps the import.
+    "Reflect.set(globalThis, 'helperVersion', helper)",
+    "export default toModelEntry({ id: '@skmtc/gen-a', projections: [Projection], transform() {} })",
+    ''
+  ].join('\n')
+  const items = {
+    'gen-a@0.1.0': {
+      name: 'gen-a',
+      meta: {
+        skmtc: {
+          id: '@skmtc/gen-a',
+          version: '0.1.0',
+          imports: { '@skmtc/core': 'jsr:@skmtc/core@^0.99.0', '@acme/helper': 'jsr:@acme/helper@1.1.0' }
+        }
+      },
+      files: [
+        {
+          target: '~/gen-a/deno.json',
+          content: JSON.stringify({ name: '@skmtc/gen-a', version: '0.1.0', exports: './mod.ts' })
+        },
+        { target: '~/gen-a/mod.ts', content: source }
+      ]
+    }
+  }
+  const appConfig = {
+    workspace: ['./.skmtc/*'],
+    imports: { '@acme/helper': 'jsr:@acme/helper@1.0.0' }
+  }
+
+  await withJsrRegistryServer(
+    registry,
+    async () => {
+      await withStackProject(
+        { files: { '../../deno.json': JSON.stringify(appConfig) } },
+        async ({ projectPath, projectName, openRoot, readJson }) => {
+          const result = await cloneHeadless({
+            skmtcRoot: await openRoot(),
+            projectName,
+            generators: ['@skmtc/gen-a']
+          })
+
+          assertEquals(result.cloned, [{ moduleName: '@skmtc/gen-a', version: '0.1.0' }])
+          assertEquals(await readJson('deno.json'), {
+            imports: {
+              '@skmtc/core': 'jsr:@skmtc/core@0.99.0',
+              '@skmtc/gen-a': './gen-a/mod.ts',
+              '@acme/helper': 'jsr:@acme/helper@1.1.0'
+            },
+            workspace: ['./gen-a']
+          })
+          // The app's own config is not the project's to change.
+          assertEquals(JSON.parse(await Deno.readTextFile(join(projectPath, '..', '..', 'deno.json'))), appConfig)
+
+          // The bundle has the version that the project names.
+          const bundle = await Deno.readTextFile(join(projectPath, 'bundle.js'))
+          assertStringIncludes(bundle, 'helper = "1.1.0"')
+          assertEquals(bundle.includes('helper = "1.0.0"'), false)
+        }
+      )
+    },
+    items
+  )
+})
+
 Deno.test('clone - a package that the project has at another version stops the command, and no file changes', async () => {
   const registry = toStackRegistry([{ id: '@skmtc/gen-a' }])
   const items = {

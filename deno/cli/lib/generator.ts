@@ -425,19 +425,17 @@ export class Generator {
 
     // The root holds every package the clone imports (`planRootImports`), so
     // the clone keeps only what `isRootImport` leaves, when the root does
-    // not have that name. Every
-    // generator this command clones resolves to its local copy through the
-    // root, whatever the order.
+    // not have that name. Every generator this command clones resolves to
+    // its local copy through the root, whatever the order.
     const rootImports = denoJson.contents.imports ?? {}
-    const { packageDenoJson } = download
-    const generatorImports = Object.entries(download.imports).filter(
+    const ownImports = Object.entries(download.imports).filter(
       ([key, value]) => !isRootImport(key, value) && !(key in rootImports) && !cloning.includes(key)
     )
 
     const packageDenoJson = PackageDenoJson.create(
       {
         path: toClonePath('deno.json'),
-        contents: { ...packageDenoJson, imports: Object.fromEntries(generatorImports) }
+        contents: { ...download.packageDenoJson, imports: Object.fromEntries(ownImports) }
       },
       manager
     )
