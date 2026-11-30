@@ -5,7 +5,7 @@
 # surface locally instead of in CI.
 #
 # Enabled per-clone with:  git config core.hooksPath .githooks
-# Skip a single push with:  git push --no-verify
+# It takes several minutes. Let it finish, and do not skip it.
 #
 set -e
 
