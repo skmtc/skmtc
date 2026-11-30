@@ -9,7 +9,7 @@ The code-generation DSL. The vocabulary:
   `toOasOperationProjectionBase`, `toWebhookProjectionBase`) on a
   language package's snippet base (`base: LangSnippetConstructor`) —
   generators consume them through the lang package's veneers (e.g.
-  `toModelProjectionBase` from `@skmtc/lang-typescript`). Each carries
+  `toTsModelProjectionBase` from `@skmtc/lang-typescript`). Each carries
   `settings: ContentSettings<E>` (which includes `settings.variant`) and
   a `generatorKey`.
 - **`Definition`** — the Driver-built wrapper around a Projection's

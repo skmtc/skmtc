@@ -52,15 +52,17 @@ Skmtc-native definition below; the analogues lose detail.
 
 ## Skmtc vocabulary — load-bearing terms
 
-Every term in this list maps to a specific construct in `@skmtc/core`'s
-exported surface. When writing about Skmtc, prefer these terms. Terms
-that don't appear here (and aren't in the alphabetized entries below)
-likely don't have a referent in the code.
+Every term in this list maps to a specific construct in the exported
+surface of `@skmtc/core` or of a language package. When writing about
+Skmtc, prefer these terms. Terms that don't appear here (and aren't in
+the alphabetized entries below) likely don't have a referent in the
+code.
 
 | Category | Terms |
 |---|---|
 | **Pipeline phases** | Parse, Generate, Render — the three phases `CoreContext` runs in order |
-| **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` |
+| **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `findDefinition` |
+| **Functions of a language package** | `register`, `defineAndRegister` (for example, from `@skmtc/lang-typescript`) |
 | **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
 | **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath` |
 | **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
