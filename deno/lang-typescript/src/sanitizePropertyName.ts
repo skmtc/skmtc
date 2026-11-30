@@ -1,16 +1,18 @@
+import { isIdentifierName } from '@/src/isIdentifierName.ts'
+import { List } from './List.ts'
+import { camelCase } from '@skmtc/core'
+import { protectedKeywords } from './protectedKeywords.ts'
 import { handleKey } from '@/src/identifiers.ts'
-import { List } from '@/src/List.ts'
-import { toParameterVariable } from '@/src/toParameterVariable.ts'
 import type { Stringable } from '@skmtc/core'
 
 /**
- * Makes a property name into one item of an object destructuring pattern. A
- * name that cannot be a variable gets the variable of
- * {@link toParameterVariable}: `default` gives `default: defaultValue`.
+ * Makes a property name into one item of an object destructuring pattern. It
+ * adds a variable name for a name that is not an identifier, and for some
+ * keywords. To make a name for a declaration, use {@link sanitizeIdentifier}.
  *
- * Two names can give one variable (`a-b` and `aB`), and a pattern with both
- * does not parse. To make a name for a declaration, use
- * {@link sanitizeIdentifier}.
+ * Some names give a pattern that does not parse. It does not rename some
+ * reserved words, such as `class` and `import`. For a name that starts with a
+ * digit, the variable name does too: `1st` gives `'1st': 1st`.
  *
  * @example Destructure the properties of an object
  * ```typescript
@@ -23,9 +25,15 @@ import type { Stringable } from '@skmtc/core'
  * ```
  */
 export const sanitizePropertyName = (propertyName: string): string | Stringable => {
-  const variable = toParameterVariable(propertyName)
+  const sanitizedKeyword = protectedKeywords[propertyName]
 
-  return variable === propertyName
-    ? propertyName
-    : List.toKeyValue(handleKey(propertyName), variable)
+  if (sanitizedKeyword) {
+    return List.toKeyValue(propertyName, sanitizedKeyword)
+  }
+
+  if (!isIdentifierName(propertyName)) {
+    return List.toKeyValue(handleKey(propertyName), camelCase(propertyName))
+  }
+
+  return propertyName
 }
