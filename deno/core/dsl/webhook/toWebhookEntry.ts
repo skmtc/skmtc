@@ -51,8 +51,8 @@ export type ToWebhookConfigArgs<EnrichmentType = undefined> = {
  * The entry of a webhook generator, which {@link toWebhookEntry} makes. It
  * represents the generator to core, and a generator has one.
  *
- * When `isSupported` calls `toEnrichments` on its own entry, declare the type
- * of the entry:
+ * When `isSupported` or `toPreviewModule` uses the result of `toEnrichments`
+ * on its own entry, declare the type of the entry:
  * `const entry: WebhookEntry<EnrichmentSchema> = toWebhookEntry(...)`.
  * Without it, TypeScript reports TS7022.
  *

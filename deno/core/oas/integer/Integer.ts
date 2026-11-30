@@ -31,11 +31,11 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   example?: Nullable extends true ? number | null | undefined : number | undefined
   /** Number must be a multiple of this value */
   multipleOf?: number
-  /** Maximum value (inclusive) */
+  /** Maximum value (inclusive by default) */
   maximum?: number
   /** Whether maximum is exclusive */
   exclusiveMaximum?: boolean
-  /** Minimum value (inclusive) */
+  /** Minimum value (inclusive by default) */
   minimum?: number
   /** Whether minimum is exclusive */
   exclusiveMinimum?: boolean

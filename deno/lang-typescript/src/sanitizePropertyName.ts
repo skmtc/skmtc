@@ -10,9 +10,13 @@ import type { Stringable } from '@skmtc/core'
  * adds a variable name for a name that is not an identifier, and for some
  * keywords. To make a name for a declaration, use {@link sanitizeIdentifier}.
  *
- * Some names give a pattern that does not parse. It does not rename some
- * reserved words, such as `class` and `import`. For a name that starts with a
- * digit, the variable name does too: `1st` gives `'1st': 1st`.
+ * Some names give a pattern that does not parse:
+ *
+ * - Some reserved words, such as `class` and `import`, get no new name.
+ * - The properties of `Object.prototype`, such as `constructor` and
+ *   `toString`, get the source of a function as their variable.
+ * - For other names, the variable is not valid: `1st` gives `'1st': 1st`,
+ *   `-default` gives `'-default': default`, and `-` gives no variable.
  *
  * @example Destructure the properties of an object
  * ```typescript

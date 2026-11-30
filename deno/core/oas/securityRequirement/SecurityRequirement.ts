@@ -25,6 +25,9 @@ export class OasSecurityRequirement {
    * The schemes that `requirement` names, without their names and scopes. It
    * leaves out `mutualTLS` schemes, which core does not parse, so it can give
    * fewer schemes than a request needs.
+   *
+   * @throws {DanglingRefError} when a scheme is a reference that names nothing
+   * and `parse.danglingRefs` keeps it
    */
   toSecurityScheme(): OasSecurityScheme[] {
     return Object.keys(this.requirement)

@@ -346,7 +346,7 @@ export class StackTrail {
    * @example Multiple frame removal
    * ```typescript
    * const trail = new StackTrail(['components', 'schemas', 'User', 'properties', 'name']);
-   * trail.remove(['name', 'properties']);
+   * trail.remove(['properties', 'name']);
    * console.log(trail.toString()); // 'components:schemas:User'
    * ```
    */

@@ -148,10 +148,10 @@ const collapseSingleMember = (
  * an {@link OasRef}. In a run, the schemas are already parsed.
  *
  * Give it only OpenAPI 3.0 schemas. It does not read a `type` that is an
- * array, such as the OpenAPI 3.1 `type: ['string', 'null']`, and does not
- * throw. The result is an {@link OasUnknown}. If another keyword, such as
- * `format`, `enum` or `properties`, shows the type, the result has that type
- * and loses `null`.
+ * array, such as the OpenAPI 3.1 `type: ['string', 'null']`. The result is
+ * usually an {@link OasUnknown}. If another keyword, such as `format`, `enum`
+ * or `properties`, shows the type, the result has that type and loses `null`.
+ * With `allOf`, `oneOf` or `anyOf`, it can throw.
  *
  * @throws {Error} When it cannot parse the schema. For example, a schema has
  * `not`, and `parse.not` is `strict`, which is the default.
