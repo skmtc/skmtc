@@ -16,11 +16,27 @@ export type PyImportSpecifier = {
 }
 
 /**
- * Where an import goes in the file's header. PEP 8 puts imports in groups
- * with a blank line between: `__future__` first, then modules from outside
- * the project, then the project's own modules.
+ * Where an import goes in the file. PEP 8 puts the imports of the header in
+ * groups with a blank line between: `__future__` first, then modules from
+ * outside the project, then the project's own modules. A `deferred` import
+ * goes below the definitions.
  */
-export type PyImportGroup = 'future' | 'absolute' | 'relative'
+export type PyImportGroup = 'future' | 'absolute' | 'relative' | 'deferred'
+
+/** Constructor options for {@link PyImport}. */
+export type PyImportOptions = {
+  /**
+   * Whether the statement goes below the definitions of the file.
+   *
+   * Two modules that import each other in their headers cannot both load:
+   * the second one asks the first for a name that the first has not defined
+   * yet. With the import below its definitions, each module defines its
+   * names before it loads the other. The names are for annotations only,
+   * which `from __future__ import annotations` keeps as text until they are
+   * read.
+   */
+  deferred?: boolean
+}
 
 const toSpecifier = (argument: PyImportNameArg): PyImportSpecifier =>
   typeof argument === 'string' ? { name: argument } : argument
@@ -46,16 +62,26 @@ const toSpecifierText = ({ name, alias }: PyImportSpecifier): string =>
 export class PyImport extends ImportBase {
   module: string
   specifiers: PyImportSpecifier[]
+  deferred: boolean
 
-  constructor(module: string, specifiers: PyImportSpecifier[]) {
+  constructor(
+    module: string,
+    specifiers: PyImportSpecifier[],
+    { deferred = false }: PyImportOptions = {}
+  ) {
     super()
     this.module = module
     this.specifiers = specifiers
+    this.deferred = deferred
   }
 
   /** Build from the concise `{ module: PyImportNameArg[] }` form a generator passes. */
-  static fromConcise(module: string, names: PyImportNameArg[]): PyImport {
-    return new PyImport(module, names.map(toSpecifier))
+  static fromConcise(
+    module: string,
+    names: PyImportNameArg[],
+    options: PyImportOptions = {}
+  ): PyImport {
+    return new PyImport(module, names.map(toSpecifier), options)
   }
 
   /**
@@ -69,6 +95,10 @@ export class PyImport extends ImportBase {
   }
 
   get group(): PyImportGroup {
+    if (this.deferred) {
+      return 'deferred'
+    }
+
     if (this.module === '__future__') {
       return 'future'
     }
@@ -92,7 +122,10 @@ export class PyImport extends ImportBase {
       ])
     )
 
-    return new PyImport(this.module, [...byText.values()])
+    // One reference that must wait makes the statement wait for all.
+    return new PyImport(this.module, [...byText.values()], {
+      deferred: this.deferred || other.deferred
+    })
   }
 
   /**
@@ -102,11 +135,16 @@ export class PyImport extends ImportBase {
   toStatement(destinationPath: string): string {
     const module = toModuleName({ destinationPath, module: this.module })
 
+    // Linters report an import below other code (E402). This one is there on purpose.
+    const marker = this.deferred ? '  # noqa: E402' : ''
+
     if (this.specifiers.length === 0) {
-      return `import ${module}`
+      return `import ${module}${marker}`
     }
 
-    return `from ${module} import ${this.specifiers.map(toSpecifierText).sort().join(', ')}`
+    const names = this.specifiers.map(toSpecifierText).sort().join(', ')
+
+    return `from ${module} import ${names}${marker}`
   }
 
   /**

@@ -22,6 +22,8 @@ export type PyFileArgs = {
  * 4. The imports of the project's own modules, written as relative
  *    imports from this file's package.
  * 5. The definitions, with two blank lines between them (PEP 8).
+ * 6. The deferred imports: the ones that close a cycle between two modules
+ *    (see {@link import('@/src/PyImport.ts').PyImportOptions}).
  *
  * Imports are sorted in each group, so the bytes do not depend on the
  * order of registration. The standard library and third-party modules are
@@ -77,7 +79,9 @@ export class PyFile extends CodeFileBase {
 
     const header = sections.join('\n\n')
 
-    return `${[header, definitions].filter(part => part !== '').join('\n\n\n')}\n`
+    const parts = [header, definitions, this.#toImportGroup('deferred')]
+
+    return `${parts.filter(part => part !== '').join('\n\n\n')}\n`
   }
 
   /** The sorted statements of one group. An import of this file from itself is left out. */

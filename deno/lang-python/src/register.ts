@@ -19,6 +19,12 @@ export type PyRegisterArgs = {
    * A module with an empty list of names renders `import module`.
    */
   imports?: Record<string, PyImportNameArg[]>
+  /**
+   * Imports that render below the definitions of the file. Register one for
+   * a reference that closes a cycle between two modules, beside the import
+   * that the engine writes for it: the statement then moves down.
+   */
+  deferredImports?: Record<string, PyImportNameArg[]>
   /** Definitions to add to the file. */
   definitions?: (DefinitionBase | undefined)[]
   /**
@@ -55,9 +61,14 @@ export const register = (
   )
 
   context.register({
-    imports: Object.entries(args.imports ?? {}).map(([module, names]) =>
-      PyImport.fromConcise(module, names)
-    ),
+    imports: [
+      ...Object.entries(args.imports ?? {}).map(([module, names]) =>
+        PyImport.fromConcise(module, names)
+      ),
+      ...Object.entries(args.deferredImports ?? {}).map(([module, names]) =>
+        PyImport.fromConcise(module, names, { deferred: true })
+      )
+    ],
     definitions: args.definitions,
     custom: args.custom,
     destinationPath: file.path

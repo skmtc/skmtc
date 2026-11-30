@@ -34,6 +34,7 @@ export {
   PyImport,
   type PyImportGroup,
   type PyImportNameArg,
+  type PyImportOptions,
   type PyImportSpecifier
 } from '@/src/PyImport.ts'
 export {

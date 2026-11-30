@@ -31,6 +31,7 @@ import { PyParameters } from '@/src/PyParameters.ts'
 import { toPyModelProjectionBase } from '@/src/toPyModelProjectionBase.ts'
 import { toPyOasOperationIndexBase } from '@/src/toPyOasOperationIndexBase.ts'
 import { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjectionBase.ts'
+import { register } from '@/src/register.ts'
 import { snakeCase } from '@/src/snakeCase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -151,6 +152,31 @@ Deno.test('a type alias renders as a type statement', () => {
   assertEquals(
     `${context.getFile('@/petstore/types/pet_status.py')}`,
     'from typing import Literal\n\n\ntype PetStatus = Literal["available", "sold"]\n'
+  )
+})
+
+Deno.test('a deferred import renders below the definitions, with the names of its plain twin', () => {
+  // The trap: the engine registers a plain import for the same module. The
+  // two must merge into one statement, below the class, or the cycle
+  // between the two modules stays.
+  const context = toContext()
+
+  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
+
+  register(context, {
+    deferredImports: { '@/petstore/types/pet_status.py': ['PetStatus'] },
+    destinationPath: '@/petstore/types/pet.py'
+  })
+
+  assertEquals(
+    `${context.getFile('@/petstore/types/pet.py')}`,
+    'from __future__ import annotations\n\n' +
+      'from pydantic import BaseModel\n\n\n' +
+      'class Pet(BaseModel):\n' +
+      '    """A pet."""\n' +
+      '    id: int\n' +
+      '    status: PetStatus\n\n\n' +
+      'from .pet_status import PetStatus  # noqa: E402\n'
   )
 })
 
