@@ -56,6 +56,8 @@ Ignored:
   they're picked up at the next generate
 - `<project>/bundle.js` — derived; can't trigger itself
 - `<project>/worker.ts` — derived
+- `<project>/.skmtc-stack-*` — temporary files of `install` and
+  `clone`, such as the config they read the planned stack with
 - `<project>/**/node_modules/`
 - `<project>/**/.git/`
 

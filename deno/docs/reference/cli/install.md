@@ -113,9 +113,14 @@ generator inserts from it.
 
 `install` finds all the generators before it writes to a project file.
 If it cannot add one of them, the command fails, and it names that
-generator and the generator that needs it. If the build fails after
-the write, `install` puts each file back. The build logs in
-`.settings/` stay, so that you can read the error.
+generator and the generator that needs it. If a write or the build
+fails later, `install` puts each file back. If it cannot put a file
+back, the error names that file and the folder that has the copies.
+The build logs in `.settings/` stay, so that you can read the error.
+
+In rare cases, the versions of the added generators decide each other
+in a circle. The command then fails and gives those versions. To
+continue, name one of the generators in the command, with its version.
 
 ### Post-install rebundle
 
@@ -127,10 +132,9 @@ always includes the new generator.
 
 ### Verification
 
-After write, the CLI reads back `deno.json` to confirm the import
-actually landed. Closes a historical failure mode where install
-silently no-op'd; now if the write fails, the CLI surfaces an
-error.
+If the CLI cannot write `deno.json` or `skmtc.config.json`, the
+command fails. To see the imports after an install, use the
+`verifyWith` command from the result.
 
 ## JSON output
 
@@ -241,14 +245,14 @@ the constraint to get JSR-latest, or specify a version that exists.
 
 ### Write failure
 
-The CLI silently no-op'd in older versions. With the read-back
-verification, write failures now surface explicitly. Rare in
-practice; usually filesystem-permission related.
+If the CLI cannot write a project file, the command fails with the
+error from the file system, and it puts the other files back. The
+usual cause is a file permission.
 
 ## See also
 
 - [`skmtc init`](init.md) — typically preceded by init
 - [`skmtc clone`](clone.md) — for source-level customization
-- [`skmtc remove`](remove.md) — undoes an install
+- [`skmtc remove`](remove.md) — removes one generator
 - [`skmtc doctor`](doctor.md) — verifies peer-dep alignment
 - [clone-vs-install concept](../../concepts/clone-vs-install.md) — when to install vs clone
