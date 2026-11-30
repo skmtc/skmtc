@@ -222,8 +222,8 @@ warnings" block in CLI output):
 | `UNCONSUMED_ENRICHMENT` | warning | A configured routing path no lookup consumed — typo'd path/method/model name, or an entry orphaned by spec evolution |
 | `UNKNOWN_GENERATOR_ID` | warning | A top-level key matching no generator in the run |
 | `UNKNOWN_ENRICHMENT_KEY` | warning | A leaf key the generator's schema does not declare (with a nearest-key suggestion: `submitLabl` → did you mean `submitLabel`?) |
-| `SKIPPED_SUBJECT_ENRICHMENT` | info | Addressed correctly, but the subject is excluded by `skip`/`include` |
-| `SKIPPED_GENERATOR_ENRICHMENT` | info | The whole generator is skipped while enrichments for it exist |
+| `SKIPPED_SUBJECT_ENRICHMENT` | info | Addressed correctly, but the subject is excluded by `skip`/`include`. Also one entry of a skipped generator that no read used, when the run read other entries of it |
+| `SKIPPED_GENERATOR_ENRICHMENT` | info | The whole generator is skipped, and the run read none of the enrichments that exist for it. A different generator can insert the definitions of a skipped generator, and those inserts read its enrichments |
 
 Warnings never affect output or fail the run. If a
 customization silently doesn't land, this is the first place to look:
