@@ -9,8 +9,9 @@ machinery. Files:
   builds a class on it carrying the projection machinery (`settings`,
   `operation`, `generatorKey` injection, `insertOperation` /
   `insertModel` / `insertNormalizedModel`) plus the statics
-  `toIdentifier` / `toExportPath` / `toEnrichments` / `isSupported` /
-  `id` / `type` / the inherited `lang`. Defines NO register — that's
+  `toIdentifier` / `toExportPath` / `toEnrichments` /
+  `id` / `type` / the inherited `lang`. It has no `isSupported`: only
+  an entry has it. Defines NO register — that's
   the veneer's. The constructor reads `args.settings.variant` and
   threads it into the `toOasOperationGeneratorKey` call so the
   resulting Definition's `generatorKey` carries the variant.

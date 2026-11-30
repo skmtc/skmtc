@@ -81,7 +81,6 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   toIndex?: (args) => IndexProjection         // optional — the Index the definition goes in; its file is then the definition's file
   toEnrichmentSchema: () => v.GenericSchema<E>  // required — declare accepted enrichment shape
   toEnrichmentDefaults?: (args) => E | undefined  // optional — seed values
-  isSupported?: (args) => boolean             // optional — defaults to `() => true`
 }
 ```
 
@@ -110,8 +109,9 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   `core/types/Enrichments.ts`) — every member is `v.undefined()`, so
   an unexpected payload fails loud rather than being silently
   swallowed.
-- **`isSupported`** is the family-level applicability predicate.
-  Omit to advertise support for every item.
+- **`isSupported` is not a key of a base.** Only an entry has it
+  (see [entry factories](entry-factories.md)). An insert builds the
+  definition for the subject it gets and asks nothing first.
 - **Caller options.** The veneers take a second type parameter,
   `ProjectionOptions` — `toTsModelProjectionBase<E, Options>(config)`
   and the operation siblings — forwarded to core's third
@@ -144,7 +144,6 @@ The factory returns a class with the following statics
 | `toIdentifierType` | `config.toIdentifierType` |
 | `toExportPath` | the Index's file when `config.toIndex` is given, else `config.toExportPath` |
 | `toIndex` | `config.toIndex` |
-| `isSupported` | `config.isSupported ?? (() => true)` |
 | `toEnrichments` | factory-built; assembles the `{ subject, generator, stack }` umbrella from `context.settings.enrichments` and parses it against `config.toEnrichmentSchema()` |
 | `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted |
 | `lang` | inherited from the language snippet base (`TsSnippet.lang`) — the Drivers read it off the class, pre-construction |

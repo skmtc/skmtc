@@ -47,8 +47,8 @@ other Definition) and returns an `Inserted`.
 
 The static surface of a webhook projection matches the other flavors:
 `toIdentifierName` (pure, the cache-key half), `toIdentifierType`,
-`toExportPath`, `toEnrichments`, and an optional `isSupported`
-capability predicate the Driver probes on every insert.
+`toExportPath` and `toEnrichments`. `isSupported` is a key of the
+entry only.
 
 ## Enrichments and variants
 

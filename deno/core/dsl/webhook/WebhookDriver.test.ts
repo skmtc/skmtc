@@ -119,7 +119,9 @@ const createMockProjection = (options?: {
     static id = options?.id ?? 'MockWebhookGen'
     static type = 'webhook' as const
     static lang = typescript
-    static isSupported = options?.isSupported ?? (() => true)
+    // Not part of the contract. Only the test of the Driver sets it, to show
+    // that the Driver does not read it.
+    static isSupported = options?.isSupported
 
     static toIdentifierName({ webhook, variant }: ToWebhookIdentifierNameArgs): string {
       return options?.variantAware && variant !== 'main'
@@ -373,7 +375,6 @@ Deno.test('WebhookDriver', async t => {
         static toExportPath = (_args: ToWebhookExportPathArgs) => './test.ts'
         static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
-        static isSupported = () => true
 
         constructor(args: {
           context: GenerateContextType
@@ -448,7 +449,6 @@ Deno.test('WebhookDriver', async t => {
         static toIdentifierType = (): IdentifierType => ({ type: 'type' })
         static toExportPath = (_args: ToWebhookExportPathArgs) => './test.ts'
         static toEnrichments = () => undefined
-        static isSupported = () => true
 
         constructor(args: {
           context: GenerateContextType
@@ -699,40 +699,19 @@ Deno.test('WebhookDriver', async t => {
     )
   })
 
-  await t.step('Peer support validation', async t => {
-    await t.step('insertion succeeds when the peer supports the webhook', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection({ isSupported: () => true })
-      const webhook = createMockWebhook()
-
-      const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
-
-      assertExists(driver.definition)
+  await t.step('an insert does not ask the projection if it supports the webhook', () => {
+    // Only an entry has `isSupported`: it says which webhooks its generator
+    // takes. A static of that name on a projection is not part of the
+    // contract, so the Driver builds the definition and does not read it.
+    const { context } = createMockContext()
+    const projection = createMockProjection({
+      id: 'peer-with-own-predicate',
+      isSupported: () => false
     })
+    const webhook = createMockWebhook({ name: 'newPet', method: 'post' })
 
-    await t.step('insertion throws when the peer does not support the webhook', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection({
-        id: 'unsupporting-peer',
-        isSupported: () => false
-      })
-      const webhook = createMockWebhook({ name: 'newPet', method: 'post' })
+    const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
 
-      assertThrows(
-        () => new WebhookDriver({ context, projection, webhook, variant: 'main' }),
-        Error,
-        'does not support this webhook'
-      )
-    })
-
-    await t.step('a peer with no isSupported static supports every webhook', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection()
-      const webhook = createMockWebhook()
-
-      const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
-
-      assertExists(driver.definition)
-    })
+    assertExists(driver.definition)
   })
 })

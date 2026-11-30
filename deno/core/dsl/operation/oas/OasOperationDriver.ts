@@ -98,8 +98,6 @@ export class OasOperationDriver<
       variant
     })
 
-    assertPeerSupported({ context, projection, operation, variant })
-
     // A definition's Index is declared on the projection, like its name and
     // its file are. The Index is inserted the same way anything else is —
     // its own run of this Driver, with its own identity, cache probe and
@@ -335,55 +333,3 @@ const assertPeerVariantExists = ({
   }
 }
 
-type AssertPeerSupportedArgs<
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
-> = {
-  context: GenerateContextType
-  projection: OasOperationProjection<V, EnrichmentType, ProjectionOptions>
-  operation: OasOperation
-  variant: string
-}
-
-/**
- * Guard the peer-capability invariant.
- *
- * `insertOperation` materialises a peer's Definition regardless of the
- * peer's `skip` / `include` configuration — dependency edges are
- * intentionally filter-blind. Capability is different: a peer's
- * `isSupported` declares which operations it can serve *at all* (a
- * table generator cannot render an operation with no list response,
- * for example). Handing a peer an operation it has declared
- * unsupported would build a broken Definition or crash inside the
- * peer's constructor.
- *
- * The Driver throws here instead. The throw unwinds into
- * `GenerateContext`'s per-item `try/catch`, so the *calling*
- * generator's item is recorded as `error` and the run continues —
- * loud, isolated failure rather than silent broken output.
- *
- * A peer that exposes no static `isSupported` is treated as
- * supporting every operation: `toOasOperationProjectionBase` defaults
- * it to `() => true`, and a hand-rolled projection may omit it.
- */
-const assertPeerSupported = <
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
->({
-  context,
-  projection,
-  operation,
-  variant
-}: AssertPeerSupportedArgs<V, EnrichmentType, ProjectionOptions>): void => {
-  const isSupported = projection.isSupported ?? (() => true)
-
-  if (!isSupported({ operation, context, variant })) {
-    const operationLabel = `${operation.method.toUpperCase()} ${operation.path}`
-    throw new Error(
-      `[${projection.id}] Cannot insert '${operationLabel}' — peer generator ` +
-        `does not support this operation (isSupported returned false).`
-    )
-  }
-}

@@ -72,9 +72,8 @@ isSupported({ operation }) {
 ```
 
 `isSupported` returning false → operation is skipped silently.
-The flag is also available as a static on the projection-base
-class (`CurlCmdBase.isSupported`), so other generators can probe
-it through the operation-reference protocol.
+Only the entry has `isSupported`. The projection base has no such
+key.
 
 ## Step 3: Implement `toIdentifierName`, `toIdentifierType`, and `toExportPath` in `base.ts`
 

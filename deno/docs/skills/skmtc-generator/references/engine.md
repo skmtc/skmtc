@@ -97,6 +97,10 @@ package exports.
   (`@skmtc/gen-zod`), never through a relative path.
 - The engine writes the import for what you insert. You write no import
   for a peer.
+- An insert does not ask the peer if it can render the subject. Only an
+  entry has `isSupported`, and it says which subjects that generator
+  takes in a run. In the `isSupported` of your entry, take only the
+  subjects that your peers can render.
 
 What the insert gives you is the convention: the name, the file, the
 form of the declaration. When it is not what you want:

@@ -98,19 +98,6 @@ export type ModelProjectionBaseConfig<
    * static returns `undefined`.
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-  /**
-   * Family-level applicability predicate. Becomes a static `isSupported`
-   * on the returned base class so other projections can probe it before
-   * `insertModel` (the model counterpart of the operation-reference
-   * protocol). When omitted, advertises support for every model.
-   */
-  isSupported?: (args: IsSupportedArgs) => boolean
-}
-
-/** What a model projection's `isSupported` receives. */
-type IsSupportedArgs = {
-  ref: RefParts
-  context: GenerateContextType
 }
 
 /**
@@ -121,7 +108,7 @@ type IsSupportedArgs = {
  * while core stays language-blind (the base arrives as an opaque
  * constructor; core never names a concrete language class). The class
  * exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath`, `toEnrichments`, and `isSupported` statics, inherits the
+ * `toExportPath` and `toEnrichments` statics, inherits the
  * static `lang` from the base, and
  * injects `generatorKey` so subclasses don't have to.
  *
@@ -173,8 +160,6 @@ export const toModelProjectionBase = <
      */
     static toEnrichmentDefaults = (args: ToEnrichmentsArgs): EnrichmentType | undefined =>
       config.toEnrichmentDefaults?.call(config, args)
-
-    static isSupported = config.isSupported ?? (() => true)
 
     settings: ContentSettings<EnrichmentType>
     /** The ref this model is built for (see {@link RefParts}). */

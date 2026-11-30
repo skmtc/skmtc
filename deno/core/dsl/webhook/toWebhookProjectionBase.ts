@@ -66,13 +66,6 @@ export type WebhookProjectionBaseConfig<
    * {@link toEnrichments}, which READS already-authored values).
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-  /**
-   * Family-level applicability predicate. Becomes a static `isSupported`
-   * on the returned base class so other projections can probe it via the
-   * webhook-reference protocol. When omitted, advertises support for every
-   * webhook.
-   */
-  isSupported?: (args: { webhook: OasWebhook; context: GenerateContextType }) => boolean
 }
 
 type ToEnrichmentsArgs = {
@@ -89,7 +82,7 @@ type ToEnrichmentsArgs = {
  * `base` — the generator's language snippet base — so the projection
  * hierarchy is language-bound at its root while core stays language-blind.
  * It exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath`, `toEnrichments`, and `isSupported` statics, inherits the
+ * `toExportPath` and `toEnrichments` statics, inherits the
  * static `lang` from the base, and injects the webhook `generatorKey`.
  *
  * Defines NO `register` / `registerInto` — those live in the language
@@ -110,8 +103,6 @@ export const toWebhookProjectionBase = <
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
-
-    static isSupported = config.isSupported ?? (() => true)
 
     static toEnrichments = ({ webhook, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
       // The three enrichment scopes assembled into the umbrella a generator

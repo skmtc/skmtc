@@ -128,13 +128,5 @@ export type WebhookProjection<
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdentifierType
   toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   toEnrichments: ({ webhook, context }: ToWebhookEnrichmentsArgs) => EnrichmentType
-  /**
-   * Family-level capability predicate, surfaced as a static by
-   * `toWebhookProjectionBase` (default `() => true`). The Driver probes it
-   * on every `insertWebhook` so a peer is never handed a webhook it has
-   * declared unsupported. Optional: a hand-rolled projection may omit it,
-   * in which case it is treated as supporting every webhook.
-   */
-  isSupported?: (args: IsSupportedWebhookArgs) => boolean
   // deno-lint-ignore ban-types
 } & Function

@@ -215,21 +215,18 @@ Three rules:
    `{ context, ref, variant }`) — a gate that needs
    already-authored enrichment values reads them via the projection
    base's `toEnrichments({ operation, context, variant })`.
-3. **Other generators can probe it.** The generator's `isSupported`
-   is also declared on the projection-base config and re-exposed as
-   a static on the projection-base class
-   (`MyProjection.isSupported`), so peers can ask "would *that*
-   generator handle this operation?" — the foundation of the
-   [operation-reference protocol](../../concepts/cross-generator-coordination.md#pattern-operation-reference-consumer-chosen-peer).
+3. **Only the entry has it.** A projection base has no
+   `isSupported`, and an insert does not ask a peer. A generator that
+   inserts a peer takes only the subjects that the peer can render.
+   To share a predicate with other generators, export the function
+   from your package.
 
 **Model entries have an optional `isSupported`, symmetric with
 operations.** The three rules above all apply, with one shape
 difference: the model predicate receives `{ context, ref,
 variant }` (no `operation`) — resolve the schema yourself when the
 gate needs it. When omitted it defaults to `() => true`, so every
-model is dispatched. The projection-base static
-`MyProjection.isSupported` is probed by `insertModel` (peer
-capability), exactly as the operation static is by `insertOperation`.
+model is dispatched.
 
 ```ts
 isSupported({ context, ref }) {

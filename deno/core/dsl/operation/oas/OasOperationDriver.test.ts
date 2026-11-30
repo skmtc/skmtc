@@ -105,7 +105,9 @@ const createMockProjection = (options?: {
     // The static the Driver reads (`this.projection.lang`) — stands in for
     // the static a real projection inherits from its lang snippet base.
     static lang = typescript
-    static isSupported = options?.isSupported ?? (() => true)
+    // Not part of the contract. Only the test of the Driver sets it, to show
+    // that the Driver does not read it.
+    static isSupported = options?.isSupported
 
     static toIdentifierName({ operation }: ToOasOperationIdentifierNameArgs): string {
       return operation.operationId ?? 'operation'
@@ -546,7 +548,6 @@ Deno.test('OasOperationDriver', async t => {
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
         static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
-        static isSupported = () => true
 
         constructor(args: {
           context: GenerateContextType
@@ -702,7 +703,6 @@ Deno.test('OasOperationDriver', async t => {
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
         static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
-        static isSupported = () => true
 
         constructor(args: {
           context: GenerateContextType
@@ -1673,54 +1673,19 @@ Deno.test('OasOperationDriver', async t => {
     })
   })
 
-  await t.step('Peer support validation', async t => {
-    await t.step('insertion succeeds when the peer supports the operation', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection({ isSupported: () => true })
-      const operation = createMockOperation()
-
-      const driver = new OasOperationDriver({ context, projection, operation, variant: 'main' })
-
-      assertExists(driver.definition)
+  await t.step('an insert does not ask the projection if it supports the operation', () => {
+    // Only an entry has `isSupported`: it says which operations its
+    // generator takes. A static of that name on a projection is not part of
+    // the contract, so the Driver builds the definition and does not read it.
+    const { context } = createMockContext()
+    const projection = createMockProjection({
+      id: 'peer-with-own-predicate',
+      isSupported: () => false
     })
+    const operation = createMockOperation({ path: '/reports', method: 'get' })
 
-    await t.step('insertion throws when the peer does not support the operation', () => {
-      // `insertOperation` against a peer whose `isSupported` returns
-      // false must throw. Capability is not a filter — unlike skip /
-      // include, which the dependency path intentionally bypasses, a
-      // peer that has declared an operation unsupported cannot produce
-      // a valid Definition for it. The throw unwinds into
-      // GenerateContext's per-item try/catch, so the *calling*
-      // generator is recorded as `error` and the run continues.
-      const { context } = createMockContext()
-      const projection = createMockProjection({
-        id: 'unsupporting-peer',
-        isSupported: () => false
-      })
-      const operation = createMockOperation({ path: '/reports', method: 'get' })
+    const driver = new OasOperationDriver({ context, projection, operation, variant: 'main' })
 
-      assertThrows(
-        () => new OasOperationDriver({ context, projection, operation, variant: 'main' }),
-        Error,
-        'does not support this operation'
-      )
-    })
-
-    await t.step(
-      'a peer with no isSupported static is treated as supporting every operation',
-      () => {
-        // A hand-rolled projection may omit the static entirely. Absence
-        // must not false-negative — the Driver treats "no isSupported"
-        // as "supports everything" (the projection-base factory default
-        // is `() => true` anyway).
-        const { context } = createMockContext()
-        const projection = createMockProjection()
-        const operation = createMockOperation()
-
-        const driver = new OasOperationDriver({ context, projection, operation, variant: 'main' })
-
-        assertExists(driver.definition)
-      }
-    )
+    assertExists(driver.definition)
   })
 })

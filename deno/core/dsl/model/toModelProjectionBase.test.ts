@@ -148,7 +148,7 @@ Deno.test('toModelProjectionBase - toEnrichments returns the empty umbrella when
   assertEquals(enrichments, { subject: undefined, generator: undefined, stack: undefined })
 })
 
-Deno.test('toModelProjectionBase - static isSupported defaults to true when not configured', () => {
+Deno.test('toModelProjectionBase - the base has no isSupported: only an entry has it', () => {
   const ModelClass = toModelProjectionBase<Enrichments>(TsSnippet, {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
@@ -157,29 +157,7 @@ Deno.test('toModelProjectionBase - static isSupported defaults to true when not 
     toEnrichmentSchema: () => emptyEnrichmentSchema
   })
 
-  assertEquals(
-    ModelClass.isSupported({
-      ref: toSchemaComponentRef('User' as RefName),
-      context: { settings: {} } as GenerateContextType
-    }),
-    true
-  )
-})
-
-Deno.test('toModelProjectionBase - static isSupported reflects the configured predicate', () => {
-  const ModelClass = toModelProjectionBase<Enrichments>(TsSnippet, {
-    id: 'test-model',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema,
-    // Only object-named models supported in this fixture.
-    isSupported: ({ ref }) => ref.refName === 'User'
-  })
-
-  const context = { settings: {} } as GenerateContextType
-  assertEquals(ModelClass.isSupported({ ref: toSchemaComponentRef('User' as RefName), context }), true)
-  assertEquals(ModelClass.isSupported({ ref: toSchemaComponentRef('Order' as RefName), context }), false)
+  assertEquals('isSupported' in ModelClass, false)
 })
 
 Deno.test('toModelProjectionBase - toIdentifierName works with different refNames', () => {

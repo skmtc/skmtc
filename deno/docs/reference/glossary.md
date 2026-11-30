@@ -62,7 +62,7 @@ likely don't have a referent in the code.
 | **Pipeline phases** | Parse, Generate, Render — the three phases `CoreContext` runs in order |
 | **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` |
 | **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
-| **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath`, `toEnrichments`, `isSupported` |
+| **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath`, `toEnrichments` |
 | **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
 
 ---

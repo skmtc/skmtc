@@ -178,7 +178,7 @@ export type OasOperationProjection<
    * its subject; an Index keys on its file and path. The Driver
    * reads it rather than branching on which kind it holds.
    *
-   * Optional, like {@link isSupported}: a hand-rolled projection may omit it
+   * Optional: a hand-rolled projection may omit it
    * and is keyed on its subject, which is what every projection did before
    * Indexes existed.
    */
@@ -198,14 +198,5 @@ export type OasOperationProjection<
     args: ToOasOperationIndexArgs<EnrichmentType>
   ) => OasOperationIndexProjection
   toEnrichments: ({ operation, context }: ToOasOperationEnrichmentsArgs) => EnrichmentType
-  /**
-   * Family-level capability predicate, surfaced as a static by
-   * `toOasOperationProjectionBase` (default `() => true`). The Driver
-   * probes it on every `insertOperation` so a peer is never handed an
-   * operation it has declared unsupported. Optional: a hand-rolled
-   * projection may omit it, in which case it is treated as supporting
-   * every operation.
-   */
-  isSupported?: (args: IsSupportedOasOperationArgs) => boolean
   // deno-lint-ignore ban-types
 } & Function

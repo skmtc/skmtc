@@ -16,7 +16,6 @@ import {
   toExportPathOf
 } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import type {
-  IsSupportedOasOperationArgs,
   ToGeneratorKeyArgs,
   ToOasOperationEnrichmentsArgs,
   ToOasOperationIdentifierNameArgs
@@ -47,7 +46,6 @@ export type OasOperationIndexBaseConfig<
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
   /** The generator's composite `{ subject, generator, stack }` schema. */
   toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
-  isSupported?: (args: IsSupportedOasOperationArgs) => boolean
   /**
    * The language's rule for which identifiers this Index holds — a Kotlin
    * class body takes `fun` and `val`, never a `typealias`. Absent, it holds
@@ -110,7 +108,6 @@ export const toOasOperationIndexBase = <
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
-    static isSupported = config.isSupported ?? (() => true)
 
     static toEnrichments = ({
       operation,

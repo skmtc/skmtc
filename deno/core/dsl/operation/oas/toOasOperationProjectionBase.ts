@@ -74,13 +74,6 @@ export type OasOperationProjectionBaseConfig<
    * `undefined` (the generator advertises no defaults).
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-  /**
-   * Family-level applicability predicate. Becomes a static `isSupported`
-   * on the returned base class so other projections can probe it via the
-   * operation-reference protocol. When omitted, advertises support for
-   * every operation.
-   */
-  isSupported?: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
 } & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
 
 type ToExportPath<EnrichmentType, ProjectionOptions> = (
@@ -170,7 +163,7 @@ type ToEnrichmentsArgs = {
  * while core stays language-blind (the base arrives as an opaque
  * constructor; core never names a concrete language class). The class
  * exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath`, `toEnrichments`, and `isSupported` statics, inherits the
+ * `toExportPath` and `toEnrichments` statics, inherits the
  * static `lang`
  * from the base, and injects `generatorKey` so subclasses don't have to.
  *
@@ -217,8 +210,6 @@ export const toOasOperationProjectionBase = <
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
-
-    static isSupported = config.isSupported ?? (() => true)
 
     static toEnrichments = ({ operation, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
       // The three enrichment scopes assembled into the umbrella a generator

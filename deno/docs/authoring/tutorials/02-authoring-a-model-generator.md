@@ -216,8 +216,8 @@ isSupported({ context, ref }) {
 This is now symmetric with operation entries (tutorial 03's Step 2
 implements `isSupported` on the Entry config too). You can equally
 filter inside `transform` — but `isSupported` makes the capability
-explicit, surfaces the model as `notSupported` rather than a silent
-no-op, and lets peers probe it via `insertModel`.
+explicit and surfaces the model as `notSupported` rather than a silent
+no-op.
 
 `toEnrichmentSchema` is **required** — the scaffold wires it to core's
 `emptyEnrichmentSchema` (no user options). When you need user-facing
