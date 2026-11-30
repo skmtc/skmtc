@@ -19,13 +19,13 @@
  * skill that describes the package, and then `deno task
  * record-api-surface`.
  *
- * Blind spot, stated so a green check is not read as more than it is: a
- * factory that returns an anonymous class (`toModelProjectionBase` and
- * its siblings, the lang veneers) has no return type in `deno doc`, so
- * the class it returns — `insertModel`, `insertOperation`, `register`,
- * `this.options` — never enters the digest. Those exports are listed in
- * the record as `unresolved`; a change to what they return is caught by
- * the declared-version gate only when someone bumps the minor.
+ * Blind spot, stated so a green check is not read as more than it is:
+ * `deno doc` gives no type for some exports with an inferred type, such
+ * as the function `toGetRef` and the schema `oasStringData`. What the
+ * function returns, or the type of the schema, never enters the digest.
+ * Those exports are listed in the record as `unresolved`; a change to
+ * that type is caught by the declared-version gate only when someone
+ * bumps the minor.
  *
  * Run from `deno/`: `deno task record-api-surface`.
  */

@@ -1,8 +1,31 @@
 import { toOasOperationProjectionBase } from '@skmtc/core'
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
+import type {
+  OasOperationProjectionInstance,
+  OasOperationProjectionBaseClass,
+  OasOperationProjectionBaseConfig,
+  OasOperationProjectionConstructorArgs
+} from '@skmtc/core'
+import type { TsProjectionRegister } from '@/src/TsProjectionRegister.ts'
 import { TsSnippet } from './TsSnippet.ts'
 import { register, type TsRegisterArgs } from './register.ts'
 import type { TsIdentifierType } from './TsIdentifier.ts'
+
+/** What an OAS operation projection gets from its TypeScript base class, on `this`. */
+export interface TsOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, TsProjectionRegister {}
+
+/**
+ * The class that {@link toTsOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link TsOasOperationProjectionInstance}.
+ */
+export interface TsOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends
+    Omit<OasOperationProjectionBaseClass<EnrichmentType, TsIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (
+    args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>
+  ): TsOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: TsOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Build a TypeScript OAS operation projection base class.
@@ -34,22 +57,12 @@ export const toTsOasOperationProjectionBase = <
   ProjectionOptions = undefined
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, TsIdentifierType, ProjectionOptions>
-) => {
+): TsOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(TsSnippet, config) {
-    /**
-     * Register imports/definitions in this projection's **own** export file
-     * (`this.settings.exportPath`). For a different file use
-     * {@link registerInto}.
-     */
     register(args: TsRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    /**
-     * Register imports/definitions into an explicitly named file —
-     * distinct from {@link register}, which always targets this
-     * projection's own export file.
-     */
     registerInto(destinationPath: string, args: TsRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }

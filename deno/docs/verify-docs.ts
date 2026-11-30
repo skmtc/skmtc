@@ -1608,13 +1608,12 @@ if (!marketplaceEntry) {
 //     it is the minor bump, which hands the reread to check 16, and
 //     then re-recording.
 //
-//     Blind spot: a factory that returns an anonymous class
-//     (`toModelProjectionBase` and siblings, the lang veneers) has no
-//     return type in `deno doc`, so the class it returns — the insert
-//     wrappers, `register`, `this.options` — is outside the digest.
-//     Those exports are listed as `unresolved` in the record and counted
-//     in the pass line; a change to what they return still needs the
-//     minor bump by hand.
+//     Blind spot: `deno doc` gives no type for some exports with an
+//     inferred type, such as the function `toGetRef` and the schema
+//     `oasStringData`. What the function returns, or the type of the
+//     schema, is outside the digest. Those exports are listed as
+//     `unresolved` in the record and counted in the pass line; a change
+//     to that type still needs the minor bump by hand.
 //
 //     The digests come from `deno doc --json`, whose shape can move
 //     between deno versions. The record carries the deno that wrote it;

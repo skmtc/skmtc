@@ -10,7 +10,12 @@ import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptio
 import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
-import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type {
+  ProjectionModelInserts,
+  ProjectionOperationInserts
+} from '@/dsl/ProjectionInserts.ts'
+import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
@@ -22,6 +27,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
   WebhookProjectionConstructorArgs,
+  ToWebhookEnrichmentsArgs,
   ToWebhookIdentifierNameArgs,
   ToWebhookExportPathArgs
 } from '@/dsl/webhook/types.ts'
@@ -67,6 +73,51 @@ type ToEnrichmentsArgs = {
 }
 
 /**
+ * What a webhook projection gets from its base class, on `this`.
+ *
+ * {@link toWebhookProjectionBase} returns the class. The types are named
+ * because `deno doc` and JSR cannot show the members of a class that a
+ * function returns.
+ */
+export interface WebhookProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends SnippetBase, ProjectionModelInserts, ProjectionOperationInserts {
+  /** The projection's identifier, export path, variant and enrichments. */
+  settings: ContentSettings<EnrichmentType>
+  /** The webhook this projection is built for. */
+  webhook: OasWebhook
+  /** The caller's options. */
+  options: ProjectionOptions
+}
+
+/**
+ * The class that {@link toWebhookProjectionBase} returns: its statics, and a
+ * constructor that gives a {@link WebhookProjectionInstance}.
+ */
+export interface WebhookProjectionBaseClass<
+  EnrichmentType = undefined,
+  IdType extends IdentifierType = IdentifierType,
+  ProjectionOptions = undefined
+> {
+  new (
+    args: WebhookProjectionConstructorArgs<EnrichmentType, ProjectionOptions>
+  ): WebhookProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: WebhookProjectionInstance<EnrichmentType, ProjectionOptions>
+  /** The language of the base class. See {@link LangSnippetConstructor}. */
+  lang: Lang
+  /** The generator's id. */
+  id: string
+  type: 'webhook'
+  /** The config's `toIdentifierName`. */
+  toIdentifierName: (args: ToWebhookIdentifierNameArgs<EnrichmentType, ProjectionOptions>) => string
+  /** The config's `toIdentifierType`. */
+  toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdType
+  /** The config's `toExportPath`. */
+  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
+  toEnrichmentDefaults: (args: ToWebhookEnrichmentsArgs) => EnrichmentType | undefined
+}
+
+/**
  * Build a webhook projection base class from a per-generator config.
  *
  * Sibling of `toOasOperationProjectionBase`. The returned class extends
@@ -86,7 +137,7 @@ export const toWebhookProjectionBase = <
 >(
   base: LangSnippetConstructor,
   config: WebhookProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
-) => {
+): WebhookProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
   return class extends base {
     static id = config.id
     static type = 'webhook' as const
@@ -105,7 +156,6 @@ export const toWebhookProjectionBase = <
 
     settings: ContentSettings<EnrichmentType>
     webhook: OasWebhook
-    /** The caller's options. */
     options: ProjectionOptions
 
     constructor(args: WebhookProjectionConstructorArgs<EnrichmentType, ProjectionOptions>) {
@@ -123,12 +173,6 @@ export const toWebhookProjectionBase = <
       this.options = readProjectionOptions<ProjectionOptions>(args)
     }
 
-    /**
-     * Insert a related operation (the operation-reference protocol — e.g. a
-     * webhook handler that references a list endpoint). Exported to this
-     * projection's own `exportPath` unless `noExport` is set. `{ options }`
-     * is required when the peer declares options and refused when it does not.
-     */
     insertOperation<
       V extends GeneratedValue,
       PeerEnrichmentType = undefined,
@@ -149,11 +193,6 @@ export const toWebhookProjectionBase = <
       })
     }
 
-    /**
-     * Insert a related model into this projection's export file (e.g. the
-     * webhook's payload type). `{ options }` is required when the peer
-     * declares options and refused when it does not.
-     */
     insertModel<
       V extends GeneratedValue,
       PeerEnrichmentType = undefined,
@@ -172,11 +211,6 @@ export const toWebhookProjectionBase = <
       })
     }
 
-    /**
-     * Insert a related model with reference normalization. Useful for inline
-     * payload schemas where the schema may be either a `$ref` or a concrete
-     * object.
-     */
     insertNormalizedModel<
       V extends GeneratedValue,
       Schema extends OasSchema | OasRef<'schema'> | OasVoid,
