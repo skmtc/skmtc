@@ -10,8 +10,8 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.60'
-    '@skmtc/lang-typescript': '0.17'
+    '@skmtc/core': '0.61'
+    '@skmtc/lang-typescript': '0.18'
 ---
 
 # Write a Skmtc generator
