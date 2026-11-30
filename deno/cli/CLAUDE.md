@@ -167,6 +167,7 @@ below is fine — it's ephemeral, not a distributed binary.)
 
 - Do not use `any` types
 - Avoid casting with `as` unless absoloutely necessary. Use `as const` is fine
+- Import nothing from `@skmtc/core` itself, types included. Import each name from the entry point of its own file, such as `@skmtc/core/ParseIssue`. If the file has none, add it to `exports` in `core/deno.json` and to `core/.scripts/build-node.ts`, and point it at the file, not at a barrel. `lib/startup-imports.test.ts` checks this in every module that `mod.ts` reaches. Generator source that the CLI writes as text still imports from `@skmtc/core`.
 
 <claude-mem-context>
 # Recent Activity

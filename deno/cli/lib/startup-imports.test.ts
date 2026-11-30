@@ -3,6 +3,12 @@
  * the first line runs, also behind an `import()` with a literal specifier
  * that the command never calls. So one import of `@skmtc/core`'s `mod.ts`
  * anywhere makes every command load the whole engine.
+ *
+ * The rule for the CLI is simpler than that: it imports nothing from
+ * `@skmtc/core` itself, types included. Each name comes from the entry point
+ * of its own file, such as `@skmtc/core/ParseIssue`. Generator source that the
+ * CLI writes as text is not an import of the CLI, and `deno info` does not
+ * list it.
  */
 
 import { assert, assertEquals } from '@std/assert'
@@ -20,6 +26,8 @@ const denoInfo = v.object({
       dependencies: v.optional(
         v.array(
           v.object({
+            /** The specifier as the source has it. */
+            specifier: v.string(),
             // Absent when only a type import names the module.
             code: v.optional(v.object({ specifier: v.optional(v.string()) })),
             isDynamic: v.optional(v.boolean(), false)
@@ -38,15 +46,20 @@ type ToReachedArgs = {
   followDynamic: boolean
 }
 
-/** Each module the entry reaches by code imports, with the path of imports to it. */
-const toReached = async ({ entry, followDynamic }: ToReachedArgs): Promise<Map<string, string[]>> => {
+const toDenoInfo = async (entry: string): Promise<v.InferOutput<typeof denoInfo>> => {
   const output = await new Deno.Command(Deno.execPath(), {
     args: ['info', '--json', entry],
     cwd: cliDirectory,
     stdout: 'piped',
     stderr: 'null'
   }).output()
-  const info = v.parse(denoInfo, JSON.parse(new TextDecoder().decode(output.stdout)))
+
+  return v.parse(denoInfo, JSON.parse(new TextDecoder().decode(output.stdout)))
+}
+
+/** Each module the entry reaches by code imports, with the path of imports to it. */
+const toReached = async ({ entry, followDynamic }: ToReachedArgs): Promise<Map<string, string[]>> => {
+  const info = await toDenoInfo(entry)
 
   const modules = new Map(info.modules.map(module => [module.specifier, module.dependencies]))
   const toTarget = (specifier: string): string => {
@@ -72,6 +85,26 @@ const toReached = async ({ entry, followDynamic }: ToReachedArgs): Promise<Map<s
 
 const toPaths = (reached: Map<string, string[]>, isMatch: (specifier: string) => boolean): string[] =>
   [...reached].filter(([specifier]) => isMatch(specifier)).map(([, path]) => path.join('\n  -> '))
+
+Deno.test('no module of the CLI imports from @skmtc/core itself, types included', async () => {
+  const { modules } = await toDenoInfo('mod.ts')
+  const imports = modules
+    .filter(({ specifier }) => specifier.startsWith('file:') && specifier.includes('/cli/'))
+    .flatMap(module => module.dependencies.map(({ specifier }) => ({ from: module.specifier, specifier })))
+
+  // The list has the CLI's type imports, so the check below can fail on one.
+  assert(
+    imports.some(
+      ({ from, specifier }) =>
+        from.endsWith('/cli/lib/describe-worker.ts') && specifier === '@skmtc/core/ParseIssue'
+    )
+  )
+
+  assertEquals(
+    imports.filter(({ specifier }) => /^(jsr:\/?)?@skmtc\/core(@[^/]*)?$/.test(specifier)),
+    []
+  )
+})
 
 Deno.test('mod.ts - no command reaches the mod.ts of @skmtc/core, also through import()', async () => {
   const reached = await toReached({ entry: 'mod.ts', followDynamic: true })

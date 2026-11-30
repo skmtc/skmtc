@@ -1,5 +1,6 @@
 import type { GenerationStats } from '@/lib/generationStats.ts'
-import type { EnrichmentWarning, ParseIssue } from '@skmtc/core'
+import type { EnrichmentWarning } from '@skmtc/core/EnrichmentWarning'
+import type { ParseIssue } from '@skmtc/core/ParseIssue'
 
 const formatNumber = (value: number, locales: Intl.LocalesArgument = 'en-US'): string => {
   return value.toLocaleString(locales, {
