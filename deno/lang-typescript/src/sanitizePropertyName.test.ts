@@ -1,5 +1,41 @@
 import { assertEquals } from '@std/assert/equals'
-import { sanitizePropertyName } from './sanitizePropertyName.ts'
+import { List } from '@/src/List.ts'
+import { sanitizePropertyName } from '@/src/sanitizePropertyName.ts'
+import { toParameterVariable } from '@/src/toParameterVariable.ts'
+
+// Every word that a module cannot use as a variable name.
+const reservedWords =
+  'arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield'.split(
+    ' '
+  )
+
+// Each has a property of `Object.prototype`, which a lookup in an object finds.
+const inheritedNames = ['constructor', 'toString', 'valueOf', 'hasOwnProperty']
+
+// `-default` gives a reserved word when it is in camel case.
+const otherNames = ['id', '1st', '123', '-', '', ' ', '-default', 'class *', "it's", 'X-Request-ID']
+
+Deno.test('sanitizePropertyName gives a pattern that a module can run, for any name', async () => {
+  for (const name of [...reservedWords, ...inheritedNames, ...otherNames]) {
+    const pattern = List.fromKeys({ [name]: true }).toObject(sanitizePropertyName).toString()
+    // A module, because only a module reserves `await`.
+    const code = `export const read = object => {
+      const ${pattern} = object
+      return ${toParameterVariable(name)}
+    }`
+    const { read } = await import(`data:application/javascript,${encodeURIComponent(code)}`)
+
+    assertEquals(read({ [name]: 'value' }), 'value', pattern)
+  }
+})
+
+// `FunctionParameter` and `toPathTemplate` use this variable for the property.
+Deno.test('sanitizePropertyName does not rename words that JavaScript does not reserve', () => {
+  for (const name of ['int', 'boolean', 'native', 'abstract', 'async', 'using']) {
+    assertEquals(sanitizePropertyName(name), name)
+    assertEquals(toParameterVariable(name), name)
+  }
+})
 
 Deno.test('sanitizePropertyName escapes a quoted name so the destructuring pattern parses', () => {
   for (const name of ["it's", 'a\\b', 'line\nbreak']) {
@@ -16,8 +52,7 @@ Deno.test('sanitizePropertyName escapes a quoted name so the destructuring patte
   assertEquals(sanitizePropertyName("it's").toString(), "'it\\'s': itS")
 })
 
-// Protected Keywords Tests
-// Note: These keywords are in the protectedKeywords map and get converted to key-value format
+// Reserved words
 Deno.test('sanitizePropertyName converts "return" protected keyword to key-value format', () => {
   const sanitized = sanitizePropertyName('return')
   assertEquals(sanitized.toString(), 'return: returnValue')
@@ -56,22 +91,6 @@ Deno.test('sanitizePropertyName converts "true" protected keyword to key-value f
 Deno.test('sanitizePropertyName converts "false" protected keyword to key-value format', () => {
   const sanitized = sanitizePropertyName('false')
   assertEquals(sanitized.toString(), 'false: falseValue')
-})
-
-// Protected keywords with asterisk patterns
-Deno.test('sanitizePropertyName converts "enum *" protected keyword to key-value format', () => {
-  const sanitized = sanitizePropertyName('enum *')
-  assertEquals(sanitized.toString(), 'enum *: enumStarValue')
-})
-
-Deno.test('sanitizePropertyName converts "class *" protected keyword to key-value format', () => {
-  const sanitized = sanitizePropertyName('class *')
-  assertEquals(sanitized.toString(), 'class *: classStarValue')
-})
-
-Deno.test('sanitizePropertyName converts "const *" protected keyword to key-value format', () => {
-  const sanitized = sanitizePropertyName('const *')
-  assertEquals(sanitized.toString(), 'const *: constStarValue')
 })
 
 // Invalid Identifiers Tests - Spaces
@@ -152,12 +171,12 @@ Deno.test('sanitizePropertyName converts "with&ampersand" to key-value format', 
 // Invalid Identifiers Tests - Starts with Number
 Deno.test('sanitizePropertyName converts "123numeric" to key-value format', () => {
   const sanitized = sanitizePropertyName('123numeric')
-  assertEquals(sanitized.toString(), "'123numeric': 123numeric")
+  assertEquals(sanitized.toString(), "'123numeric': _123numeric")
 })
 
 Deno.test('sanitizePropertyName converts "1stPlace" to key-value format', () => {
   const sanitized = sanitizePropertyName('1stPlace')
-  assertEquals(sanitized.toString(), "'1stPlace': 1stPlace")
+  assertEquals(sanitized.toString(), "'1stPlace': _1stPlace")
 })
 
 // Invalid Identifiers Tests - Mixed Special Characters
@@ -279,55 +298,3 @@ Deno.test('sanitizePropertyName returns "HTTP" as-is', () => {
   const sanitized = sanitizePropertyName('HTTP')
   assertEquals(sanitized, 'HTTP')
 })
-
-// Edge Cases Tests
-// Deno.test('sanitizePropertyName handles empty string', () => {
-//   const sanitized = sanitizePropertyName('')
-//   assertEquals(sanitized.toString(), ': ')
-// })
-
-// Deno.test('sanitizePropertyName handles numbers only "123"', () => {
-//   const sanitized = sanitizePropertyName('123')
-//   assertEquals(sanitized.toString(), '123: 123')
-// })
-
-// Deno.test('sanitizePropertyName handles special chars only "!!!"', () => {
-//   const sanitized = sanitizePropertyName('!!!')
-//   assertEquals(sanitized.toString(), '!!!: ')
-// })
-
-// Deno.test('sanitizePropertyName handles single space " "', () => {
-//   const sanitized = sanitizePropertyName(' ')
-//   assertEquals(sanitized.toString(), ' : ')
-// })
-
-// Deno.test('sanitizePropertyName handles parentheses "(value)"', () => {
-//   const sanitized = sanitizePropertyName('(value)')
-//   assertEquals(sanitized.toString(), '(value): value')
-// })
-
-// Deno.test('sanitizePropertyName handles brackets "[value]"', () => {
-//   const sanitized = sanitizePropertyName('[value]')
-//   assertEquals(sanitized.toString(), '[value]: value')
-// })
-
-// Deno.test('sanitizePropertyName handles braces "{value}"', () => {
-//   const sanitized = sanitizePropertyName('{value}')
-//   assertEquals(sanitized.toString(), '{value}: value')
-// })
-
-// Deno.test('sanitizePropertyName handles question mark "optional?"', () => {
-//   const sanitized = sanitizePropertyName('optional?')
-//   assertEquals(sanitized.toString(), 'optional?: optional')
-// })
-
-// Deno.test('sanitizePropertyName handles asterisk pattern "status *"', () => {
-//   const sanitized = sanitizePropertyName('status *')
-//   // The asterisk is removed by camelCase, not converted to "Star"
-//   assertEquals(sanitized.toString(), 'status *: status')
-// })
-
-// Deno.test('sanitizePropertyName handles plus sign "counter+"', () => {
-//   const sanitized = sanitizePropertyName('counter+')
-//   assertEquals(sanitized.toString(), 'counter+: counter')
-// })

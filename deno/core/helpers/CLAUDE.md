@@ -35,8 +35,6 @@ artifact paths goes through these — never re-implement the strip):
 - `strings.ts` — `capitalize`, `decapitalize`.
 - `naming.ts` — `toEndpointName`, `toMethodVerb` (used in
   generator `toIdentifier` bodies).
-- `sanitizePropertyName`, `protectedKeywords` — JS-keyword
-  conflict avoidance.
 - `parseModuleName`, `refFns`, `isImported`, `formatNumber`,
   `isEmpty`, `isGeneratorName`, `collateExamples`,
   `toResolvedArtifactPath` — narrower-purpose utilities.

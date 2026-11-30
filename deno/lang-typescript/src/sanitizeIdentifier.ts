@@ -5,21 +5,19 @@ import { isReservedBindingName } from '@/src/isReservedBindingName.ts'
  * Makes a name safe to emit as a **JavaScript binding** — `export const
  * <name>`, `class <name>`, `function <name>`.
  *
- * This is a different question from {@link handleKey} / {@link
- * sanitizePropertyName}, which ask whether a name is safe as an object
- * *property*. `export` is a perfectly good property key, so
- * `isIdentifierName('export')` is `true` — but `export const export = …` is a
- * syntax error. Reserved words therefore have to be checked separately, and
- * against the module rules, where `await`, `yield`, `let`, `static`, `eval`
- * and `arguments` are reserved too.
+ * This is a different question from {@link handleKey}, which asks whether a
+ * name is safe as an object *property*. `export` is a perfectly good property
+ * key, so `isIdentifierName('export')` is `true`, but
+ * `export const export = ...` is a syntax error. Reserved words therefore have
+ * to be checked separately, and against the module rules, where `await`,
+ * `yield`, `let`, `static`, `eval` and `arguments` are reserved too.
  *
  * Two repairs, in order:
  *
  * 1. Anything that is not a valid identifier name loses the offending
  *    characters, and gains a `_` prefix if what remains still cannot start an
  *    identifier (a leading digit, a combining mark, or nothing at all).
- * 2. A reserved word gains a `Value` suffix — the convention already used by
- *    {@link protectedKeywords} for property names (`export` → `exportValue`).
+ * 2. A reserved word gains a `Value` suffix: `export` becomes `exportValue`.
  *
  * A name that is already safe is returned unchanged, so this is safe to apply
  * unconditionally in a projection's `toIdentifierName`.
