@@ -43,7 +43,12 @@ export const renderClone = async ({
   renderFn = render,
   AppComponent = App
 }: RenderCloneArgs) => {
-  const mode = resolveInputMode({ noInputFlag, jsonFlag })
+  // `-g` names what to clone, so the picker has nothing to ask. At a
+  // terminal the picker used to open and not read `-g`: it lists only the
+  // generators that the project imports from JSR, so a named generator that
+  // is a clone already, as with `--force`, could not be selected.
+  const isNamed = generators !== undefined && generators.length > 0
+  const mode = isNamed ? 'strict' : resolveInputMode({ noInputFlag, jsonFlag })
 
   if (projectName === undefined) {
     return failWithRecipe({

@@ -32,6 +32,9 @@ skmtc clone my-api -g @skmtc/gen-zod -g @skmtc/gen-typescript --json
 
 Required in strict mode — at least one `-g` must be provided.
 
+With `-g`, the command clones the generators that you name and opens
+no picker, also at a terminal.
+
 ### `--force`
 
 Replace each named generator that the project already has a clone of.
