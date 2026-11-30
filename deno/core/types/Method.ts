@@ -63,6 +63,10 @@ export const method: v.UnionSchema<
   v.literal('query')
 ])
 
+/**
+ * The HTTP method of an operation, in lowercase as in an OpenAPI document.
+ * `query` is a method of OpenAPI 3.2.
+ */
 export type Method =
   | 'get'
   | 'put'
@@ -76,6 +80,10 @@ export type Method =
 
 export const methods: v.ArraySchema<typeof method, undefined> = v.array(method)
 
+/**
+ * Whether a value is a {@link Method}. Only lowercase names are methods: the
+ * result is `true` for `'get'` and `false` for `'GET'`.
+ */
 export const isMethod = (arg: unknown): arg is Method => {
   return v.is(method, arg)
 }

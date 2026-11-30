@@ -555,6 +555,13 @@ export type InsertNormalizedModelReturn<
     ? DefinitionBase<V>
     : DefinitionBase<TypeSystemOutput<SchemaToNonRef<Schema>['type']>>
 
+/**
+ * The type of the `context` that `transform`, projections and snippets
+ * receive. Use it as the type of a `context` argument in a generator.
+ *
+ * {@link GenerateContext} implements it. See that class for what a generator
+ * does with the context.
+ */
 export type GenerateContextType = {
   settings: ClientSettings | undefined
   /**

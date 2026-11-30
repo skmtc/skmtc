@@ -307,6 +307,13 @@ export class OasOpenIdSecurityScheme {
   }
 }
 
+/**
+ * A security scheme of the document. Its `type` shows which one it is:
+ * `'http'`, `'apiKey'`, `'oauth2'` or `'openIdConnect'`.
+ *
+ * Core does not parse `mutualTLS` schemes. The parser logs an
+ * `INVALID_SECURITY_SCHEME` issue for each one and leaves it out.
+ */
 export type OasSecurityScheme =
   | OasHttpSecurityScheme
   | OasApiKeySecurityScheme

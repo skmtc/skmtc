@@ -39,6 +39,14 @@ export type WithTransformOasOperation = {
   transformOperation: (operation: OasOperation) => void
 }
 
+/**
+ * The argument of `isSupported` on the entry of an operation generator: one
+ * operation and one of its variants.
+ *
+ * In a run, the engine calls `isSupported` for each variant, before it applies
+ * `include` and `skip` from the settings. When the result is `false`, the
+ * engine records `notSupported` and does not call `transform`.
+ */
 export type IsSupportedOasOperationArgs = {
   context: GenerateContextType
   operation: OasOperation

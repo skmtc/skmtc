@@ -5,9 +5,8 @@ import { isReservedBindingName } from '@/src/isReservedBindingName.ts'
  * Makes a name safe to emit as a **JavaScript binding** — `export const
  * <name>`, `class <name>`, `function <name>`.
  *
- * This is a different question from {@link handleKey} / {@link
- * sanitizePropertyName}, which ask whether a name is safe as an object
- * *property*. `export` is a perfectly good property key, so
+ * This is a different question from {@link handleKey}, which asks whether a
+ * name is safe as an object *property*. `export` is a perfectly good property key, so
  * `isIdentifierName('export')` is `true` — but `export const export = …` is a
  * syntax error. Reserved words therefore have to be checked separately, and
  * against the module rules, where `await`, `yield`, `let`, `static`, `eval`

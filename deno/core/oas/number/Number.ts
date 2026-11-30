@@ -48,6 +48,15 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   deprecated?: boolean
 }
 
+/**
+ * A number schema: the {@link OasSchema} whose `type` is `'number'`. A schema
+ * of `type: integer` is an {@link OasInteger}.
+ *
+ * - The parser keeps only the formats `float` and `double`. For another one,
+ *   such as `decimal`, `format` is `undefined`.
+ * - In each OpenAPI version, an exclusive limit is in `maximum` or `minimum`,
+ *   and `exclusiveMaximum` or `exclusiveMinimum` is `true`.
+ */
 export class OasNumber<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
    * Object is part the 'schema' set which is used

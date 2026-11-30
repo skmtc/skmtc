@@ -31,11 +31,11 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   example?: Nullable extends true ? number | null | undefined : number | undefined
   /** Number must be a multiple of this value */
   multipleOf?: number
-  /** Maximum value (inclusive) */
+  /** Maximum value (inclusive by default) */
   maximum?: number
   /** Whether maximum is exclusive */
   exclusiveMaximum?: boolean
-  /** Minimum value (inclusive) */
+  /** Minimum value (inclusive by default) */
   minimum?: number
   /** Whether minimum is exclusive */
   exclusiveMinimum?: boolean
@@ -47,6 +47,15 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   deprecated?: boolean
 }
 
+/**
+ * An integer schema: the {@link OasSchema} whose `type` is `'integer'`. A
+ * schema of `type: number` is an {@link OasNumber}.
+ *
+ * - The parser keeps only the formats `int32` and `int64`. For another one,
+ *   such as `uint32`, `format` is `undefined`.
+ * - In each OpenAPI version, an exclusive limit is in `maximum` or `minimum`,
+ *   and `exclusiveMaximum` or `exclusiveMinimum` is `true`.
+ */
 export class OasInteger<
   Nullable extends boolean | undefined = boolean | undefined
 > extends OasBase {
