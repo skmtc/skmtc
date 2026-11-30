@@ -6,11 +6,14 @@ import {
   type WriteGeneratedFilesResult
 } from '@/lib/write-generated-files.ts'
 import type { ClientSettings } from '@skmtc/core/Settings'
-import { reanchorSidecar, upgradeSidecar, writeSidecars } from '@skmtc/core/Anchors'
-import { isValidWorkspacePath, toResolvedArtifactPath } from '@skmtc/core'
+import { reanchorSidecar, upgradeSidecar } from '@skmtc/core/Anchors/upgradeSidecar'
+import { writeSidecars } from '@skmtc/core/Anchors/writeSidecars'
+import { isValidWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { toResolvedArtifactPath } from '@skmtc/core/toResolvedArtifactPath'
 import { type GenerationStats, toGenerationStats } from '@/lib/generationStats.ts'
 import type { FileType } from '@/lib/types.ts'
-import type { EnrichmentWarning, ParseIssue } from '@skmtc/core'
+import type { EnrichmentWarning } from '@skmtc/core/EnrichmentWarning'
+import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { toAttributionPayload } from '@/lib/to-attribution-payload.ts'
 import { writeLogLines } from '@/lib/write-log-lines.ts'
 

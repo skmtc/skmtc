@@ -1,6 +1,7 @@
 import type { ClientSettings } from '@skmtc/core/Settings'
 import type { ManifestContent } from '@skmtc/core/Manifest'
-import type { GenerationMapEntry, Sidecar } from '@skmtc/core/Anchors'
+import type { GenerationMapEntry } from '@skmtc/core/Anchors/generationMap'
+import type { Sidecar } from '@skmtc/core/Anchors/sidecar'
 import { logLine, type LogLine } from '@skmtc/core/LogLine'
 import * as v from 'valibot'
 import { type FileType, fileTypeToProtocol } from '@/lib/types.ts'

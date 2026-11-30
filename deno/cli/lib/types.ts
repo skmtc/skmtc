@@ -1,4 +1,4 @@
-import type { SkmtcProtocol } from '@skmtc/core'
+import type { SkmtcProtocol } from '@skmtc/core/SkmtcDocument'
 
 /**
  * Supported source-file types for the schema input.

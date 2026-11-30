@@ -25,16 +25,17 @@
 import { toConfigFileText, toConfigPath } from '@/lib/project-config.ts'
 import { join } from '@std/path/join'
 import { dirname } from '@std/path/dirname'
-import { isValidWorkspacePath, toWorkspacePath } from '@skmtc/core'
+import { isValidWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 import { existsSync } from '@std/fs/exists'
 import { ensureDirSync } from '@std/fs/ensure-dir'
 import * as v from 'valibot'
 import {
   applyGeneratedSuffix,
   removeGeneratedSuffix,
-  DEFAULT_GENERATED_SUFFIX,
-  toResolvedArtifactPath
-} from '@skmtc/core'
+  DEFAULT_GENERATED_SUFFIX
+} from '@skmtc/core/applyGeneratedSuffix'
+import { toResolvedArtifactPath } from '@skmtc/core/toResolvedArtifactPath'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { Manifest } from '@/lib/manifest.ts'
 import { toRootPath } from '@/lib/to-root-path.ts'

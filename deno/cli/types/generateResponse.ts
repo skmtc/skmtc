@@ -1,5 +1,6 @@
 import type { ManifestContent } from '@skmtc/core/Manifest'
-import type { Sidecar, GenerationMapEntry } from '@skmtc/core/Anchors'
+import type { GenerationMapEntry } from '@skmtc/core/Anchors/generationMap'
+import type { Sidecar } from '@skmtc/core/Anchors/sidecar'
 import type { LogLine } from '@skmtc/core/LogLine'
 
 /**
@@ -10,7 +11,7 @@ import type { LogLine } from '@skmtc/core/LogLine'
  *
  * `sidecars` + `generationMap` are present only when the request
  * payload's `attribution.postPass` was set. Caller writes them to
- * disk via `writeSidecars` (`@skmtc/core/Anchors`).
+ * disk via `writeSidecars` (`@skmtc/core/Anchors/writeSidecars`).
  */
 export type GenerateResponse = {
   artifacts: Record<string, string>
