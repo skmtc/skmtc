@@ -1,13 +1,30 @@
 import { CodeFileBase, FileIndex } from '@skmtc/core'
 import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
-import { PyImport, type PyImportGroup } from '@/src/PyImport.ts'
+import { PyImport, type PyImportGroup, type PyImportSpecifier } from '@/src/PyImport.ts'
 import { PyIdentifier } from '@/src/PyIdentifier.ts'
+import { toModuleParts } from '@/src/toModuleName.ts'
 
 /** Constructor arguments for {@link PyFile}: the `Lang.createFile` shape. */
 export type PyFileArgs = {
   path: string
   settings: ClientSettings | undefined
 }
+
+/**
+ * The fields of a {@link PyImport}, as an import from another copy of this
+ * package has them. A bundle can hold two versions of the package, and an
+ * `instanceof` test is then false for an import that is a Python import.
+ */
+type PyImportFields = {
+  module: string
+  specifiers: PyImportSpecifier[]
+  deferred: boolean
+}
+
+const hasPyImportFields = (entry: object): entry is PyImportFields =>
+  'module' in entry && typeof entry.module === 'string' &&
+  'specifiers' in entry && Array.isArray(entry.specifiers) &&
+  'deferred' in entry && typeof entry.deferred === 'boolean'
 
 /**
  * Python's code file: one module.
@@ -32,6 +49,13 @@ export type PyFileArgs = {
  * A definition renders in the order it was added. The engine adds a model
  * when its constructor returns, after the definitions its constructor
  * added, so a class is defined before the class that uses it.
+ *
+ * Two faults stop the run, because Python would accept the file and do
+ * the wrong thing:
+ *
+ * - a path that Python cannot import, such as `pet.generated.py`;
+ * - one name that the file binds twice, from two imports or from an import
+ *   and a definition. Python keeps the last one, and the other is lost.
  */
 export class PyFile extends CodeFileBase {
   settings: ClientSettings | undefined
@@ -41,16 +65,27 @@ export class PyFile extends CodeFileBase {
     typeOf: identifier => (identifier instanceof PyIdentifier ? identifier.type : undefined)
   })
 
-  /** Imports by {@link ImportBase.mergeKey}. */
-  imports: Map<string, ImportBase> = new Map()
+  /** Imports by {@link PyImport.mergeKey}. */
+  imports: Map<string, PyImport> = new Map()
 
   constructor({ path, settings }: PyFileArgs) {
     super({ path })
+
+    // Each file is a module, also one that no other file imports.
+    toModuleParts(path)
+
     this.settings = settings
   }
 
   override addImports(incoming: ImportBase[]): void {
-    for (const importEntry of incoming) {
+    for (const entry of incoming) {
+      if (!hasPyImportFields(entry)) {
+        throw new Error(
+          `Cannot add a ${entry.constructor.name} to '${this.path}': it is not a Python import`
+        )
+      }
+
+      const importEntry = new PyImport(entry.module, entry.specifiers, { deferred: entry.deferred })
       const key = importEntry.mergeKey()
       const existing = this.imports.get(key)
 
@@ -66,6 +101,8 @@ export class PyFile extends CodeFileBase {
   }
 
   override toString(): string {
+    this.#assertOneBindingForEachName()
+
     const definitions = Array.from(this.index.definitions.values())
       .map(definition => definition.toString())
       .join('\n\n\n')
@@ -84,13 +121,44 @@ export class PyFile extends CodeFileBase {
     return `${parts.filter(part => part !== '').join('\n\n\n')}\n`
   }
 
-  /** The sorted statements of one group. An import of this file from itself is left out. */
+  /** The imports that render: every one but an import of this file from itself. */
+  #toRenderedImports(): PyImport[] {
+    return Array.from(this.imports.values()).filter(importEntry => importEntry.module !== this.path)
+  }
+
+  /** The sorted statements of one group. */
   #toImportGroup(group: PyImportGroup): string {
-    return Array.from(this.imports.values())
-      .filter((importEntry): importEntry is PyImport => importEntry instanceof PyImport)
-      .filter(importEntry => importEntry.group === group && importEntry.module !== this.path)
+    return this.#toRenderedImports()
+      .filter(importEntry => importEntry.group === group)
       .map(importEntry => importEntry.toStatement(this.path))
       .sort()
       .join('\n')
+  }
+
+  /** Throws when two imports, or an import and a definition, give the file one name. */
+  #assertOneBindingForEachName(): void {
+    const sources = new Map<string, string>(
+      Array.from(this.index.definitions.values()).map(definition => [
+        definition.identifier.name,
+        'a definition of this file'
+      ])
+    )
+
+    for (const importEntry of this.#toRenderedImports()) {
+      for (const { name, alias } of importEntry.specifiers) {
+        const bound = alias ?? name
+        const source = `the import from '${importEntry.module}'`
+        const existing = sources.get(bound)
+
+        if (existing !== undefined && existing !== source) {
+          throw new Error(
+            `'${this.path}' binds the name '${bound}' twice: ${existing} and ${source}. ` +
+              `Python keeps the last one. Import one of them with an alias, or give one another name.`
+          )
+        }
+
+        sources.set(bound, source)
+      }
+    }
   }
 }

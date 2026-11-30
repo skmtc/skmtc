@@ -47,7 +47,7 @@ const toPackageParts = (path: string): string[] => toWorkspacePath(path).split('
  * The parts of the module that the file at `path` is: its folders and its
  * name with no `.py`. An `__init__.py` is the module of its folder.
  */
-const toModuleParts = (path: string): string[] => {
+export const toModuleParts = (path: string): string[] => {
   const parts = toWorkspacePath(path).replace(/\.py$/, '').split('/')
 
   const named = parts.at(-1) === '__init__' ? parts.slice(0, -1) : parts
@@ -56,14 +56,20 @@ const toModuleParts = (path: string): string[] => {
     if (!isPyIdentifierName(part) || pyKeywords.has(part)) {
       throw new Error(
         `Export path '${path}' cannot be a Python module: '${part}' is not a valid module name. ` +
-          `A file such as 'pet.generated.py' has this fault: set settings.generatedSuffix to "" ` +
-          `in skmtc.config.json, because Python reads each dot in a file name as a package.`
+          toRepair(part)
       )
     }
   })
 
   return named
 }
+
+/** What to change for a part that cannot be a module name. */
+const toRepair = (part: string): string =>
+  part.includes('.')
+    ? `Python reads each dot in a file name as a package. A file such as 'pet.generated.py' ` +
+      `has this fault: set settings.generatedSuffix to "" in skmtc.config.json.`
+    : `Make each part of the path with sanitizeIdentifier(snakeCase(name)) in toExportPath.`
 
 /** How many leading parts two module paths have in common. */
 const toSharedLength = (first: string[], second: string[]): number => {

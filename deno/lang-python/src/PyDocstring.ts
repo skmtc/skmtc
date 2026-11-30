@@ -5,8 +5,8 @@
  * template has one place for it. The line that an absent docstring leaves
  * is empty, which Python accepts.
  *
- * A backslash and a `"""` in the text are escaped, so text from the
- * document cannot end the literal.
+ * A backslash, a `"""` and a last `"` in the text are escaped, so text from
+ * the document cannot end the literal.
  */
 export class PyDocstring {
   text: string | undefined
@@ -20,10 +20,12 @@ export class PyDocstring {
       return ''
     }
 
+    // The last quote first: after it, no `"""` can stand at the end, so
+    // the two rules never escape one quote twice.
     const escaped = this.text
       .replaceAll('\\', '\\\\')
-      .replaceAll('"""', '\\"\\"\\"')
       .replace(/"$/, '\\"')
+      .replaceAll('"""', '\\"\\"\\"')
 
     return `"""${escaped}"""`
   }

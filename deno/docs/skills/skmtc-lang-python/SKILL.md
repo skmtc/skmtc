@@ -58,7 +58,8 @@ Each folder and file name of an export path is a part of a module name.
 
 - **Set `settings.generatedSuffix` to `""` in `skmtc.config.json`.** The
   default gives `pet.generated.py`, and Python reads that dot as a
-  package. `toModuleName` throws on such a path and names the setting.
+  package. `PyFile` throws when a file gets such a path, and the message
+  names the setting.
 - A part must be a Python identifier and not a keyword. Write
   `sanitizeIdentifier(snakeCase(name))` in `toExportPath`.
 - `'@/'` is the project's `basePath`: point it at the folder of the
@@ -182,6 +183,28 @@ the `*` marker only when a keyword-only parameter follows it.
 - `toStringLiteral(value)` writes a string from the document as a Python
   literal. Use it for each key, path and enum member.
 
+Three name faults are the generator's to prevent. The language package
+changes one name at a time and cannot see them:
+
+- **Two names of the document that give one Python name.** `user-id` and
+  `user_id` both give `user_id`. The producer that holds a list of names
+  (the fields of a class, the parameters of a function) makes them
+  unique.
+- **A name that is also a type in the same class.** With
+  `from __future__ import annotations`, an annotation is read in the
+  class's own names first. In `date: date | None = None` the annotation
+  `date` is then the default, `None`. Give a field or a parameter that
+  is named as a type you write (`date`, `datetime`, `object`, `list`,
+  `dict`, `str`, `int`, `float`, `bool`) another name and the key as
+  alias.
+- **A name that the base class has.** A field named `schema` replaces
+  pydantic's method. A member named `request` replaces the method that
+  every generated method calls.
+
+`PyFile` stops the run for two faults that Python would accept: a path
+that cannot be imported, and one name that a file binds twice (two
+imports, or an import and a definition).
+
 ## 9. A declaration and a type position differ
 
 An object with properties is a class where it is declared, and only a
@@ -205,6 +228,9 @@ the position. `gen-pydantic` solves this as follows:
 | Symptom | Fix |
 |---|---|
 | `cannot be a Python module: 'pet.generated' …` | Set `settings.generatedSuffix` to `""` |
+| `binds the name 'Field' twice` | A model has the name of a library import. Import the library name with an alias (`{ name: 'Field', alias: '_Field' }`) |
+| `The import of '@/…' … has no names` | An import of a project file names what it takes: `{ '@/pkg/_client.py': ['Client'] }` |
+| `TypeError: Unable to evaluate type annotation 'date \| None'` | A field has the name of its own type (section 8) |
 | `ImportError: cannot import name … (most likely due to a circular import)` | Register a deferred import for a reference inside a cycle (section 3) |
 | `IndentationError` in the output | A template wrote leading spaces. Put the part in a `PyBody` |
 | A class of an Index renders `pass` | The body got a copy of `definitions`. Give it the array itself |

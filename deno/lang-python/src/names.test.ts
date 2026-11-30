@@ -11,6 +11,12 @@ Deno.test('snakeCase keeps an acronym as one word', () => {
   assertEquals(snakeCase('getApiPetsPetId'), 'get_api_pets_pet_id')
   assertEquals(snakeCase('first-name'), 'first_name')
   assertEquals(snakeCase('already_snake'), 'already_snake')
+  // The trap: `IDs` is not `I` and `Ds`.
+  assertEquals(snakeCase('userIDs'), 'user_ids')
+  assertEquals(snakeCase('imageURLs'), 'image_urls')
+  assertEquals(snakeCase('APIs'), 'apis')
+  // A leading underscore keeps `_id` apart from `id`.
+  assertEquals(snakeCase('_id'), '_id')
 })
 
 Deno.test('sanitizeIdentifier repairs a keyword, a leading digit and a bad character', () => {
@@ -47,4 +53,15 @@ Deno.test('toModuleName refuses a file name that Python reads as a package', () 
     Error,
     'settings.generatedSuffix'
   )
+})
+
+Deno.test('toModuleName names the repair for a part that is a keyword', () => {
+  // The suffix is not the cause here, so the message must not name it.
+  const error = assertThrows(
+    () => toModuleName({ destinationPath: '@/a/b.py', module: '@/a/class.py' }),
+    Error,
+    'sanitizeIdentifier(snakeCase(name))'
+  )
+
+  assertEquals(error.message.includes('generatedSuffix'), false)
 })

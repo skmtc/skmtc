@@ -44,6 +44,10 @@ Deno.test('PyDocstring renders nothing with no text and escapes a closing quote'
   assertEquals(`${new PyDocstring(undefined)}`, '')
   assertEquals(`${new PyDocstring('A pet.')}`, '"""A pet."""')
   assertEquals(`${new PyDocstring('ends """ here"')}`, '"""ends \\"\\"\\" here\\""""')
+  // The trap: a text that ends with three quotes. Each rule alone escapes
+  // the last quote, and two escapes leave it open.
+  assertEquals(`${new PyDocstring('See """')}`, '"""See ""\\""""')
+  assertEquals(`${new PyDocstring('"""')}`, '"""""\\""""')
 })
 
 Deno.test('PyParameters adds the * marker only before a keyword-only parameter', () => {

@@ -1,5 +1,5 @@
 import invariant from 'npm:tiny-invariant@1.3.3'
-import { normalizeWorkspacePath } from '@skmtc/core'
+import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core'
 import type { DefinitionBase, GenerateContextType, GeneratedValue, Stringable } from '@skmtc/core'
 import { PyFile } from '@/src/PyFile.ts'
 import { PyImport, type PyImportNameArg } from '@/src/PyImport.ts'
@@ -63,10 +63,10 @@ export const register = (
   context.register({
     imports: [
       ...Object.entries(args.imports ?? {}).map(([module, names]) =>
-        PyImport.fromConcise(module, names)
+        PyImport.fromConcise(toModuleKey(module), names)
       ),
       ...Object.entries(args.deferredImports ?? {}).map(([module, names]) =>
-        PyImport.fromConcise(module, names, { deferred: true })
+        PyImport.fromConcise(toModuleKey(module), names, { deferred: true })
       )
     ],
     definitions: args.definitions,
@@ -74,6 +74,15 @@ export const register = (
     destinationPath: file.path
   })
 }
+
+/**
+ * A module as the file keys it. An export path has more than one spelling
+ * (`@/a/b.py`, `./a/b.py`), and the engine registers the normalized one.
+ * With one spelling, a deferred import merges with its plain twin, and the
+ * file knows an import of itself.
+ */
+const toModuleKey = (module: string): string =>
+  hasWorkspaceAnchor(module) ? normalizeWorkspacePath(module) : module
 
 /** Arguments for {@link defineAndRegister}. */
 export type PyDefineAndRegisterArgs<Value extends GeneratedValue> = {

@@ -110,7 +110,7 @@ export class PyImport extends ImportBase {
     return this.specifiers.length === 0 ? `import ${this.module}` : `from ${this.module}`
   }
 
-  override merge(other: ImportBase): ImportBase {
+  override merge(other: ImportBase): PyImport {
     if (!(other instanceof PyImport)) {
       throw new Error(`Cannot merge a PyImport with a ${other.constructor.name}`)
     }
@@ -139,6 +139,14 @@ export class PyImport extends ImportBase {
     const marker = this.deferred ? '  # noqa: E402' : ''
 
     if (this.specifiers.length === 0) {
+      // Python has no `import .module`: a relative import names what it takes.
+      if (hasWorkspaceAnchor(this.module)) {
+        throw new Error(
+          `The import of '${this.module}' into '${destinationPath}' has no names. ` +
+            `An import of a project file is relative, and Python writes it as 'from … import name'.`
+        )
+      }
+
       return `import ${module}${marker}`
     }
 

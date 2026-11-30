@@ -295,3 +295,62 @@ Deno.test('a class Index holds no declaration that is not a member', () => {
     'this Index does not hold that kind of declaration'
   )
 })
+
+Deno.test('an export path in another spelling merges with its plain twin', () => {
+  // The trap: the engine registers `@/…`. A deferred import spelled `./…`
+  // must move that statement, not add a second one.
+  const context = toContext()
+
+  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
+
+  register(context, {
+    deferredImports: { './petstore/types/pet_status.py': ['PetStatus'] },
+    destinationPath: '@/petstore/types/pet.py'
+  })
+
+  const file = `${context.getFile('@/petstore/types/pet.py')}`
+
+  assertEquals(file.match(/import PetStatus/g)?.length, 1)
+  assertEquals(file.endsWith('from .pet_status import PetStatus  # noqa: E402\n'), true)
+})
+
+Deno.test('a file whose name Python cannot import stops the run', () => {
+  // The default generated suffix. No other file imports this one, so only
+  // the file itself can report it.
+  assertThrows(
+    () =>
+      register(toContext(), {
+        imports: { typing: ['Literal'] },
+        destinationPath: '@/petstore/types/pet.generated.py'
+      }),
+    Error,
+    'settings.generatedSuffix'
+  )
+})
+
+Deno.test('an import of a project file with no names stops the run', () => {
+  const context = toContext()
+
+  register(context, {
+    imports: { '@/petstore/_client.py': [] },
+    destinationPath: '@/petstore/resources/pets.py'
+  })
+
+  assertThrows(() => `${context.getFile('@/petstore/resources/pets.py')}`, Error, 'has no names')
+})
+
+Deno.test('a name that a file binds twice stops the run', () => {
+  // The trap: Python accepts both imports and keeps the last one.
+  const context = toContext()
+
+  register(context, {
+    imports: { pydantic: ['Field'], '@/petstore/types/field.py': ['Field'] },
+    destinationPath: '@/petstore/types/form.py'
+  })
+
+  assertThrows(
+    () => `${context.getFile('@/petstore/types/form.py')}`,
+    Error,
+    "binds the name 'Field' twice"
+  )
+})

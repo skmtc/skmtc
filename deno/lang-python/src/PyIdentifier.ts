@@ -46,7 +46,9 @@ export class PyIdentifier extends IdentifierBase {
   }
 
   override toString(): string {
-    const annotation = this.typeName === undefined ? '' : `: ${this.typeName}`
+    // Only a variable has an annotation after its name: `class Pet: T` is not Python.
+    const annotation =
+      this.type === 'variable' && this.typeName !== undefined ? `: ${this.typeName}` : ''
 
     return `${pyDeclarationKeywords[this.type]}${this.name}${annotation}`
   }
