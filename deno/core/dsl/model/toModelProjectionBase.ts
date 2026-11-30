@@ -13,7 +13,9 @@ import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptio
 import { toModelGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
-import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type { ProjectionModelInserts } from '@/dsl/ProjectionInserts.ts'
+import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
@@ -23,6 +25,7 @@ import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
   ModelProjection,
   NormalizedModelProjection,
+  ToModelEnrichmentsArgs,
   ToModelIdentifierNameArgs,
   ToModelExportPathArgs
 } from '@/dsl/model/types.ts'
@@ -114,6 +117,55 @@ type IsSupportedArgs = {
 }
 
 /**
+ * What a model projection gets from its base class, on `this`.
+ *
+ * {@link toModelProjectionBase} returns the class. The types are named because
+ * `deno doc` and JSR cannot show the members of a class that a function
+ * returns.
+ */
+export interface ModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends SnippetBase, ProjectionModelInserts {
+  /** The projection's identifier, export path, variant and enrichments. */
+  settings: ContentSettings<EnrichmentType>
+  /** The ref this model is built for (see {@link RefParts}). */
+  ref: RefParts
+  /** The caller's options. */
+  options: ProjectionOptions
+}
+
+/**
+ * The class that {@link toModelProjectionBase} returns: its statics, and a
+ * constructor that gives a {@link ModelProjectionInstance}.
+ */
+export interface ModelProjectionBaseClass<
+  EnrichmentType = undefined,
+  IdType extends IdentifierType = IdentifierType,
+  ProjectionOptions = undefined
+> {
+  new (
+    args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>
+  ): ModelProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: ModelProjectionInstance<EnrichmentType, ProjectionOptions>
+  /** The language of the base class. See {@link LangSnippetConstructor}. */
+  lang: Lang
+  /** The generator's id. */
+  id: string
+  type: 'model'
+  /** The config's `toIdentifierName`. */
+  toIdentifierName: (args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>) => string
+  /** The config's `toIdentifierType`. */
+  toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
+  /** The config's `toExportPath`. */
+  toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  /** The model's enrichments, parsed with the config's `toEnrichmentSchema`. */
+  toEnrichments: (args: ToModelEnrichmentsArgs) => EnrichmentType
+  /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
+  toEnrichmentDefaults: (args: ToModelEnrichmentsArgs) => EnrichmentType | undefined
+  /** The config's `isSupported`; `true` for every model when it has none. */
+  isSupported: (args: { ref: RefParts; context: GenerateContextType }) => boolean
+}
+
+/**
  * Build a model projection base class from a per-generator config.
  *
  * The returned class extends `base` — the generator's language
@@ -139,7 +191,7 @@ export const toModelProjectionBase = <
 >(
   base: LangSnippetConstructor,
   config: ModelProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
-) => {
+): ModelProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
   return class extends base {
     static id = config.id
     static type = 'model' as const
@@ -177,9 +229,7 @@ export const toModelProjectionBase = <
     static isSupported = config.isSupported ?? (() => true)
 
     settings: ContentSettings<EnrichmentType>
-    /** The ref this model is built for (see {@link RefParts}). */
     ref: RefParts
-    /** The caller's options. */
     options: ProjectionOptions
 
     constructor(args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>) {
@@ -197,12 +247,6 @@ export const toModelProjectionBase = <
       this.options = readProjectionOptions<ProjectionOptions>(args)
     }
 
-    /**
-     * Insert a related model and return its `Inserted` reference. The
-     * inserted model is exported to this projection's own `exportPath`
-     * unless `noExport` is set. `{ options }` is required when the peer
-     * declares options and refused when it does not.
-     */
     insertModel<
       V extends GeneratedValue,
       PeerEnrichmentType = undefined,
@@ -221,10 +265,6 @@ export const toModelProjectionBase = <
       })
     }
 
-    /**
-     * Insert a related model with reference normalization. If `schema` is a
-     * `$ref`, the referenced name is used; otherwise `fallbackName` applies.
-     */
     insertNormalizedModel<
       V extends GeneratedValue,
       Schema extends OasSchema | OasRef<'schema'> | OasVoid,

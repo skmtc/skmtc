@@ -10,7 +10,8 @@ A "Projection" is a named, file-level generated artifact. The two
 projection flavors differ in their input — schema components (model)
 or OAS operations — but share the same instance API. There are no named base classes to
 extend directly: the factory *returns* the base class, configured
-with the generator's statics.
+with the generator's statics. Only the types of that class and of its
+instances have names (see [Types of the returned class](#types-of-the-returned-class)).
 
 ## Source
 
@@ -60,6 +61,31 @@ at its root. The veneer also parameterizes the config with
 `TsIdentifierType`, so `toIdentifierType`'s return type tightens to
 TypeScript's entity vocabulary, and adds the `register` /
 `registerInto` methods core deliberately doesn't define (see below).
+
+## Types of the returned class
+
+Each factory has two named types. One is the class, with its statics.
+The other is an instance, with the members that a projection reads on
+`this`. Do not extend these types. Extend the class that the factory
+returns.
+
+| Factory | Class | Instance |
+|---|---|---|
+| `toModelProjectionBase` | `ModelProjectionBaseClass` | `ModelProjectionInstance` |
+| `toOasOperationProjectionBase` | `OasOperationProjectionBaseClass` | `OasOperationProjectionInstance` |
+| `toOasOperationIndexBase` | `OasOperationIndexBaseClass` | `OasOperationIndexInstance` |
+| `toWebhookProjectionBase` | `WebhookProjectionBaseClass` | `WebhookProjectionInstance` |
+
+The TypeScript veneers use the same names with a `Ts` prefix, such as
+`TsModelProjectionInstance`. A veneer's instance also has the methods of
+`TsProjectionRegister`: `register` and `registerInto`.
+
+Three interfaces in core hold the members that these types share:
+
+- `ProjectionModelInserts`: `insertModel` and `insertNormalizedModel`.
+- `ProjectionOperationInserts`: `insertOperation`.
+- `OasOperationBaseStatics`: the statics of the operation class and the
+  Index class.
 
 ## Common shape
 

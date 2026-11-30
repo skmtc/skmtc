@@ -1,8 +1,31 @@
 import { toModelProjectionBase } from '@skmtc/core'
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
+import type {
+  ModelProjectionInstance,
+  ModelProjectionBaseClass,
+  ModelProjectionBaseConfig,
+  ModelProjectionArgs
+} from '@skmtc/core'
+import type { TsProjectionRegister } from '@/src/TsProjectionRegister.ts'
 import { TsSnippet } from './TsSnippet.ts'
 import { register, type TsRegisterArgs } from './register.ts'
 import type { TsIdentifierType } from './TsIdentifier.ts'
+
+/** What a model projection gets from its TypeScript base class, on `this`. */
+export interface TsModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends ModelProjectionInstance<EnrichmentType, ProjectionOptions>, TsProjectionRegister {}
+
+/**
+ * The class that {@link toTsModelProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link TsModelProjectionInstance}.
+ */
+export interface TsModelProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends
+    Omit<ModelProjectionBaseClass<EnrichmentType, TsIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (
+    args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>
+  ): TsModelProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: TsModelProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Build a TypeScript model projection base class.
@@ -31,22 +54,12 @@ import type { TsIdentifierType } from './TsIdentifier.ts'
  */
 export const toTsModelProjectionBase = <EnrichmentType = undefined, ProjectionOptions = undefined>(
   config: ModelProjectionBaseConfig<EnrichmentType, TsIdentifierType, ProjectionOptions>
-) => {
+): TsModelProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toModelProjectionBase(TsSnippet, config) {
-    /**
-     * Register imports/definitions in this projection's **own** export file
-     * (`this.settings.exportPath`). For a different file use
-     * {@link registerInto}.
-     */
     register(args: TsRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    /**
-     * Register imports/definitions into an explicitly named file —
-     * distinct from {@link register}, which always targets this
-     * projection's own export file.
-     */
     registerInto(destinationPath: string, args: TsRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }

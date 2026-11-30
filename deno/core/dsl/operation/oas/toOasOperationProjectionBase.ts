@@ -10,7 +10,12 @@ import { readProjectionOptions, type ProjectionOptionsRest } from '@/types/Proje
 import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptions.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
-import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type {
+  ProjectionModelInserts,
+  ProjectionOperationInserts
+} from '@/dsl/ProjectionInserts.ts'
+import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
@@ -24,6 +29,7 @@ import type {
   ToGeneratorKeyArgs,
   OasOperationProjection,
   OasOperationProjectionConstructorArgs,
+  ToOasOperationEnrichmentsArgs,
   ToOasOperationIndexArgs,
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs
@@ -163,6 +169,74 @@ type ToEnrichmentsArgs = {
 }
 
 /**
+ * What an operation projection gets from its base class, on `this`.
+ *
+ * {@link toOasOperationProjectionBase} returns the class. The types are named
+ * because `deno doc` and JSR cannot show the members of a class that a
+ * function returns.
+ */
+export interface OasOperationProjectionInstance<
+  EnrichmentType = undefined,
+  ProjectionOptions = undefined
+> extends SnippetBase, ProjectionModelInserts, ProjectionOperationInserts {
+  /** The projection's identifier, export path, variant and enrichments. */
+  settings: ContentSettings<EnrichmentType>
+  /** The operation this projection is built for. */
+  operation: OasOperation
+  /** The caller's options. */
+  options: ProjectionOptions
+}
+
+/**
+ * The statics that the class of an operation projection and the class of an
+ * Index share.
+ */
+export interface OasOperationBaseStatics<
+  EnrichmentType = undefined,
+  IdType extends IdentifierType = IdentifierType,
+  ProjectionOptions = undefined
+> {
+  /** The language of the base class. See {@link LangSnippetConstructor}. */
+  lang: Lang
+  /** The generator's id. */
+  id: string
+  type: 'oasOperation'
+  /** The config's `toIdentifierName`. */
+  toIdentifierName: (
+    args: ToOasOperationIdentifierNameArgs<EnrichmentType, ProjectionOptions>
+  ) => string
+  /** The config's `toIdentifierType`. */
+  toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
+  /** The export path of the config's Index, or else the config's `toExportPath`. */
+  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  /** The config's `toIndex`; `undefined` when it has none. */
+  toIndex: ((args: ToOasOperationIndexArgs<EnrichmentType>) => OasOperationIndexProjection) | undefined
+  /** The operation's enrichments, parsed with the config's `toEnrichmentSchema`. */
+  toEnrichments: (args: ToOasOperationEnrichmentsArgs) => EnrichmentType
+  /** The key of the definition, which shows the generator and subject that made it. */
+  toGeneratorKey(args: ToGeneratorKeyArgs<EnrichmentType>): GeneratorKey
+}
+
+/**
+ * The class that {@link toOasOperationProjectionBase} returns: its statics, and
+ * a constructor that gives an {@link OasOperationProjectionInstance}.
+ */
+export interface OasOperationProjectionBaseClass<
+  EnrichmentType = undefined,
+  IdType extends IdentifierType = IdentifierType,
+  ProjectionOptions = undefined
+> extends OasOperationBaseStatics<EnrichmentType, IdType, ProjectionOptions> {
+  new (
+    args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>
+  ): OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
+  toEnrichmentDefaults: (args: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
+  /** The config's `isSupported`; `true` for every operation when it has none. */
+  isSupported: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
+}
+
+/**
  * Build an OAS operation projection base class from a per-generator config.
  *
  * The returned class extends `base` — the generator's language
@@ -189,7 +263,7 @@ export const toOasOperationProjectionBase = <
 >(
   base: LangSnippetConstructor,
   config: OasOperationProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
-) => {
+): OasOperationProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
   return class extends base {
     static id = config.id
     /**
@@ -247,7 +321,6 @@ export const toOasOperationProjectionBase = <
 
     settings: ContentSettings<EnrichmentType>
     operation: OasOperation
-    /** The caller's options. */
     options: ProjectionOptions
 
     constructor(args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>) {
@@ -266,14 +339,6 @@ export const toOasOperationProjectionBase = <
       this.options = readProjectionOptions<ProjectionOptions>(args)
     }
 
-    /**
-     * Insert a related operation. The inserted operation is exported to this
-     * projection's own `exportPath` unless `noExport` is set.
-     *
-     * Pass `{ variant }` to target a specific variant on the peer; omitting
-     * it defaults to the peer's `'main'` variant. `{ options }` is required
-     * when the peer declares options and refused when it does not.
-     */
     insertOperation<
       V extends GeneratedValue,
       PeerEnrichmentType = undefined,
@@ -294,14 +359,6 @@ export const toOasOperationProjectionBase = <
       })
     }
 
-    /**
-     * Insert a related model into this projection's export file.
-     *
-     * Pass `{ variant }` to target a specific variant on the peer model
-     * projection; omitting it defaults to the peer's `'main'` variant.
-     * `{ options }` is required when the peer declares options and refused
-     * when it does not.
-     */
     insertModel<
       V extends GeneratedValue,
       PeerEnrichmentType = undefined,
@@ -320,14 +377,6 @@ export const toOasOperationProjectionBase = <
       })
     }
 
-    /**
-     * Insert a related model with reference normalization. Useful for inline
-     * request/response schemas where the schema may be either a `$ref` or a
-     * concrete object.
-     *
-     * `{ variant }` and `{ options }` flow through the `$ref` branch only;
-     * for inline schemas, bake what distinguishes them into `fallbackName`.
-     */
     insertNormalizedModel<
       V extends GeneratedValue,
       Schema extends OasSchema | OasRef<'schema'> | OasVoid,

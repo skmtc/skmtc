@@ -1,5 +1,14 @@
 import { toOasOperationIndexBase } from '@skmtc/core'
-import type { DefinitionBase, FindDefinitionsQuery, IdentifierBase, OasOperationIndexBaseConfig } from '@skmtc/core'
+import type {
+  DefinitionBase,
+  FindDefinitionsQuery,
+  IdentifierBase,
+  OasOperationIndexInstance,
+  OasOperationIndexBaseClass,
+  OasOperationIndexBaseConfig,
+  OasOperationIndexConstructorArgs
+} from '@skmtc/core'
+import type { TsProjectionRegister } from '@/src/TsProjectionRegister.ts'
 import { matchDefinitions } from '@skmtc/core'
 import { TsSnippet } from '@/src/TsSnippet.ts'
 import { register, type TsRegisterArgs } from '@/src/register.ts'
@@ -17,6 +26,22 @@ const acceptsMember = (identifier: IdentifierBase): boolean => {
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
 
+/** What an Index projection gets from its TypeScript base class, on `this`. */
+export interface TsOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, TsProjectionRegister {}
+
+/**
+ * The class that {@link toTsOasOperationIndexBase} returns: core's statics, and
+ * a constructor that gives a {@link TsOasOperationIndexInstance}.
+ */
+export interface TsOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, TsIdentifierType>, 'prototype'> {
+  new (
+    args: OasOperationIndexConstructorArgs<EnrichmentType>
+  ): TsOasOperationIndexInstance<EnrichmentType>
+  prototype: TsOasOperationIndexInstance<EnrichmentType>
+}
+
 /**
  * The TypeScript veneer over core's Index projection base: an Index for a
  * class body, with TypeScript's rule for what the body holds, a `type`
@@ -27,7 +52,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toTsOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, TsIdentifierType>>
-) => {
+): TsOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(TsSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, identifier =>

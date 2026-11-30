@@ -6,12 +6,15 @@ import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
+import type { Index } from '@/dsl/Index.ts'
 import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
+import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import {
+  type OasOperationBaseStatics,
   type OasOperationFileOrIndex,
   toExportPathOf
 } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
@@ -68,6 +71,56 @@ export type OasOperationIndexConstructorArgs<EnrichmentType = undefined> = {
 }
 
 /**
+ * What an Index projection gets from its base class, on `this`.
+ *
+ * {@link toOasOperationIndexBase} returns the class. The types are named
+ * because `deno doc` and JSR cannot show the members of a class that a
+ * function returns.
+ */
+export interface OasOperationIndexInstance<EnrichmentType = undefined> extends SnippetBase, Index {
+  /** The projection's identifier, export path, variant and enrichments. */
+  settings: ContentSettings<EnrichmentType>
+  /**
+   * The definitions inserted into this Index, in arrival order, which is
+   * the order the engine runs the operations in. It is the same in each run.
+   */
+  definitions: DefinitionBase[]
+  /**
+   * Add a definition. It throws when the definition breaks one of three rules:
+   * the Index holds only identifiers its language accepts, only definitions of
+   * the generator that owns it, and one definition per declaration key. Adding
+   * a definition again with the same generator key does nothing, so every
+   * subject may add what it needs without looking first.
+   */
+  addDefinition(definition: DefinitionBase): void
+  /**
+   * The definitions that match, or `undefined` when none does. With no query,
+   * every definition.
+   *
+   * Core matches on `name` only. A declaration's `type` is the language's, in
+   * its own identifier class, which core cannot name. A language package that
+   * has such a class overrides this method to match both.
+   */
+  findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined
+}
+
+/**
+ * The class that {@link toOasOperationIndexBase} returns: its statics, and a
+ * constructor that gives an {@link OasOperationIndexInstance}.
+ */
+export interface OasOperationIndexBaseClass<
+  EnrichmentType = undefined,
+  IdType extends IdentifierType = IdentifierType
+> extends OasOperationBaseStatics<EnrichmentType, IdType> {
+  new (
+    args: OasOperationIndexConstructorArgs<EnrichmentType>
+  ): OasOperationIndexInstance<EnrichmentType>
+  prototype: OasOperationIndexInstance<EnrichmentType>
+  /** The config's `isSupported`; `true` for every operation when it has none. */
+  isSupported: (args: IsSupportedOasOperationArgs) => boolean
+}
+
+/**
  * Build a base class for a declaration whose value is an {@link Index} — a
  * Kotlin class body, a C# class body — rather than one that is a subject's
  * artifact.
@@ -92,7 +145,7 @@ export const toOasOperationIndexBase = <
 >(
   base: LangSnippetConstructor,
   config: OasOperationIndexBaseConfig<EnrichmentType, IdType>
-) => {
+): OasOperationIndexBaseClass<EnrichmentType, IdType> => {
   return class extends base {
     static id = config.id
     static type = 'oasOperation' as const
@@ -126,10 +179,6 @@ export const toOasOperationIndexBase = <
     }
 
     settings: ContentSettings<EnrichmentType>
-    /**
-     * The definitions inserted into this Index, in arrival order — which is
-     * the engine's sweep order, so it is stable across runs.
-     */
     definitions: DefinitionBase[] = []
 
     constructor(args: OasOperationIndexConstructorArgs<EnrichmentType>) {
@@ -147,15 +196,6 @@ export const toOasOperationIndexBase = <
       this.settings = args.settings
     }
 
-    /**
-     * {@link import('@/dsl/Index.ts').Index}
-     *
-     * Three rules, each a throw on a break: the Index holds only identifiers
-     * its language accepts, only definitions of the generator that owns it,
-     * and one definition per declaration key. Adding a definition again with
-     * the same generator key does nothing, so every subject may add what it
-     * needs without looking first.
-     */
     addDefinition(definition: DefinitionBase): void {
       const { identifier, generatorKey } = definition
       const place = `'${identifier.name}' in '${this.settings.identifier.name}'`
@@ -190,15 +230,6 @@ export const toOasOperationIndexBase = <
       }
     }
 
-    /**
-     * {@link import('@/dsl/Index.ts').Index}
-     *
-     * `name` only. A declaration's `type` is the language's, readable just
-     * from its own identifier subclass, which core cannot name — so the
-     * extractor here always answers `undefined` and a `type` filter would
-     * silently match nothing. A language veneer that narrows the identifier
-     * should override this to answer both, the way its file class does.
-     */
     findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, () => undefined)
     }
