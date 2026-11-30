@@ -64,8 +64,8 @@ type FindMissingGeneratorsArgs = {
    * command adds because another generator needs them.
    */
   countAsMissing?: string[]
-  /** Bound on each step, for a command that must not wait on the network. */
-  timeoutMs?: number
+  /** Bound on each step that can download: `deno info`, then `deno bundle`. */
+  timeoutMs: number
 }
 
 export type FindMissingGeneratorsFn = (
@@ -73,6 +73,9 @@ export type FindMissingGeneratorsFn = (
 ) => Promise<MissingGenerator[]>
 
 const ENTRY_NAME = 'stack.ts'
+
+/** Bound on running the entries. They are built by then, and the worker has no network. */
+const RUN_TIMEOUT_MS = 10_000
 
 /**
  * Every missing generator, with the generators that need it. It builds and
@@ -142,11 +145,16 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
     })
     const runnerPath = join(directory, 'run.js')
     await Deno.writeTextFile(runnerPath, STACK_RUNNER)
-    const entries = await runStackEntry({ runnerUrl: toFileUrl(runnerPath).href, timeoutMs })
+    const entries = await runStackEntry({
+      runnerUrl: toFileUrl(runnerPath).href,
+      importNames
+    })
 
     return toMissingGenerators({ entries, resolver, countAsMissing })
   } finally {
-    await Deno.remove(directory, { recursive: true })
+    // A temporary folder that stays does no harm, and an error here would
+    // replace the one that says what went wrong.
+    await Deno.remove(directory, { recursive: true }).catch(() => undefined)
   }
 }
 
@@ -216,26 +224,31 @@ type StackEntry = v.InferOutput<typeof stackEntriesSchema>[number]
 type RunStackEntryArgs = {
   /** The {@link STACK_RUNNER}, beside the bundle. */
   runnerUrl: string
-  timeoutMs?: number
+  /** The generators that it loads, for the error message. */
+  importNames: string[]
 }
 
 /** Runs the bundle with the permissions that `describe` gives a worker. */
 const runStackEntry = async ({
   runnerUrl,
-  timeoutMs
+  importNames
 }: RunStackEntryArgs): Promise<StackEntry[]> => {
   const worker = new Worker(runnerUrl, {
     type: 'module',
     deno: { permissions: { read: true, net: false, write: false, env: true, run: false } }
   })
   const { promise, resolve, reject } = Promise.withResolvers<StackEntry[]>()
-  const timer =
-    timeoutMs === undefined
-      ? undefined
-      : setTimeout(
-          () => reject(new StackReadError(`running them took longer than ${timeoutMs}ms.`)),
-          timeoutMs
+  const timer = setTimeout(
+    () =>
+      reject(
+        new StackReadError(
+          `an entry did not finish loading in ${RUN_TIMEOUT_MS / 1000} seconds. It can have a ` +
+            `top-level \`await\` that never settles, or a loop that does not end. ` +
+            `The entries are of ${importNames.join(', ')}.`
         )
+      ),
+    RUN_TIMEOUT_MS
+  )
 
   worker.onmessage = ({ data }: MessageEvent) => {
     if (v.is(stackEntriesSchema, data)) {

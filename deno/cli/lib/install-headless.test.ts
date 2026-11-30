@@ -4,6 +4,7 @@ import { installHeadless, type InstallHeadlessResult } from '@/lib/install-headl
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
 import { stub } from '@std/testing/mock'
 import { Jsr } from '@/lib/jsr.ts'
+import { StackReadError } from '@/lib/missing-generators.ts'
 import {
   MissingGeneratorError,
   StackBuildError,
@@ -936,6 +937,78 @@ Deno.test({
         }
       })
     )
+})
+
+const endlessEntries = [
+  // The timer keeps the worker alive, so Deno does not end the wait itself.
+  { name: 'never settles', code: 'setInterval(() => {}, 1000)\nawait new Promise(() => {})' },
+  { name: 'has a loop without an end', code: 'while (true) {}' }
+]
+
+endlessEntries.forEach(({ name, code }) => {
+  Deno.test(`install - an entry that ${name}: fails with the cause, and changes no file`, async () => {
+    await withJsrRegistryServer(toStackRegistry([{ id: '@acme/gen-d' }]), async () => {
+      await withStackProject(
+        {
+          imports: { '@acme/gen-a': './gen-a/mod.ts' },
+          files: { 'gen-a/mod.ts': `${code}\nexport default { id: '@acme/gen-a' }\n` }
+        },
+        async project => {
+          const before = await toProjectSnapshot(project.projectPath)
+
+          const captured = await withCapturedExit(async () => {
+            await renderInstall({
+              skmtcRoot: await project.openRoot(),
+              projectName: project.projectName,
+              generators: ['@acme/gen-d'],
+              noInputFlag: true
+            })
+          })
+
+          assertEquals(captured.exitCode, 1)
+          assertStringIncludes(captured.errors[0], 'did not finish loading in 10 seconds')
+          assertStringIncludes(captured.errors[0], '@acme/gen-a')
+          assertEquals(await toProjectSnapshot(project.projectPath), before)
+        }
+      )
+    })
+  })
+})
+
+Deno.test('install - a failure to clean up does not replace the cause', async () => {
+  await withJsrRegistryServer(toStackRegistry([needsB]), async () => {
+    await withStackProject({}, async project => {
+      const remove = Deno.remove
+      const cannotRemove = (path: string | URL, options?: Deno.RemoveOptions) =>
+        String(path).includes('skmtc-stack-')
+          ? Promise.reject(new Deno.errors.PermissionDenied('cannot remove'))
+          : remove(path, options)
+
+      const removeStub = stub(Deno, 'remove', cannotRemove)
+      try {
+        // gen-b is not published, so the read fails, and then both removals do.
+        await assertRejects(
+          () => install(project, ['@acme/gen-a']),
+          StackReadError,
+          'jsr:@acme/gen-b@0.1.0'
+        )
+        const attempted = removeStub.calls.map(({ args }) => String(args[0]))
+        assertEquals(attempted.filter(path => path.startsWith(project.projectPath)).length, 1)
+        assertEquals(
+          attempted.filter(
+            path => path.includes('skmtc-stack-') && !path.startsWith(project.projectPath)
+          ).length,
+          1
+        )
+      } finally {
+        const left = removeStub.calls
+          .map(({ args }) => String(args[0]))
+          .filter(path => path.includes('skmtc-stack-'))
+        removeStub.restore()
+        await Promise.all(left.map(path => Deno.remove(path, { recursive: true })))
+      }
+    })
+  })
 })
 
 Deno.test('install - a registry that does not answer is not a generator that is not published', async () => {

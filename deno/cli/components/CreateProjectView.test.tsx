@@ -4,6 +4,7 @@ import { CreateProjectView } from './CreateProjectView.tsx'
 import { SkmtcProvider, type SkmtcState } from '@/components/SkmtcContext.tsx'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { createMockManager } from '@/tests/mocks/manager.mock.ts'
+import { createMockProject } from '@/tests/mocks/project.mock.ts'
 import { assertSpyCall, stub } from '@std/testing/mock'
 import { stubRegistryGenerators } from '@/tests/mocks/registry.mock.ts'
 import type { Generator } from '@/types/generator.ts'
@@ -65,7 +66,7 @@ Deno.test('CreateProject - requests project name and loads generators', async ()
 
   using projectCreateStub = stub(Project, 'create', ({ name }: CreateProjectArgs) =>
     Promise.resolve({
-      project: { name } as unknown as Project,
+      project: createMockProject(createMockManager(), { name }),
       added: [],
       stillSkipped: []
     })
@@ -185,7 +186,7 @@ Deno.test('CreateProject - the basePath prompt names the "@/" folder and has it 
   using _fetchStub = stubRegistryGenerators(mockGenerators)
   using projectCreateStub = stub(Project, 'create', ({ name }: CreateProjectArgs) =>
     Promise.resolve({
-      project: { name } as unknown as Project,
+      project: createMockProject(createMockManager(), { name }),
       added: [],
       stillSkipped: []
     })

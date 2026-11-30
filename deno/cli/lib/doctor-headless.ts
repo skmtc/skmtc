@@ -165,11 +165,14 @@ export const runDoctor = async ({
       checkProjectPackageCopies({ projectName: project, checkModuleGraph, offline })
     )
   )
-  const requiredGeneratorsChecks = await Promise.all(
-    projects.map(project =>
-      checkProjectRequiredGenerators({ projectName: project, findMissing, offline })
+  // One at a time: with a cold cache, some of many builds at once fail, and
+  // their projects would be `skipped`.
+  const requiredGeneratorsChecks: Check[] = []
+  for (const project of projects) {
+    requiredGeneratorsChecks.push(
+      await checkProjectRequiredGenerators({ projectName: project, findMissing, offline })
     )
-  )
+  }
   projects.forEach((project, index) => {
     checks.push(...checkProject(project, projectCtx))
     checks.push(packageCopiesChecks[index])

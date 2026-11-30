@@ -118,6 +118,12 @@ fails later, `install` puts each file back. If it cannot put a file
 back, the error names that file and the folder that has the copies.
 The build logs in `.settings/` stay, so that you can read the error.
 
+To read the entries, `install` builds them and runs them. The graph
+read and the build can download packages, and each has a limit of 5
+minutes. The run has a limit of 10 seconds. At a limit, the command
+fails and gives the cause. An example is an entry with a top-level
+`await` that never settles.
+
 In rare cases, the versions of the added generators decide each other
 in a circle. The command then fails and gives those versions. To
 continue, name one of the generators in the command, with its version.

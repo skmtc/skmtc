@@ -277,6 +277,9 @@ const toCoreRanges = (added: AddedForStack[]): Promise<AddedGenerator[]> =>
     }))
   )
 
+/** Bound on each step of a read that can download. A first download can be slow. */
+const DOWNLOAD_TIMEOUT_MS = 5 * 60_000
+
 type ReadMissingArgs = {
   denoJson: RootDenoJson
   added: string[]
@@ -307,24 +310,28 @@ const readMissing = async ({
   // The terminal UI adds generators to a project before it writes the folder.
   const isNewFolder = !(await exists(projectPath))
   await Deno.mkdir(projectPath, { recursive: true })
+  const removeConfig = () =>
+    Deno.remove(isNewFolder ? projectPath : configPath, { recursive: isNewFolder })
+
   try {
     await Deno.writeTextFile(configPath, JSON.stringify(written))
 
-    return await findMissingGenerators({
+    const missing = await findMissingGenerators({
       projectPath,
       configPath,
       // With its workspace, also when the read leaves every folder out: that
       // decides whether the project is a member of another one.
       contents: read.contents,
-      countAsMissing: added
+      countAsMissing: added,
+      timeoutMs: DOWNLOAD_TIMEOUT_MS
     })
-  } finally {
-    // When the write failed there is no file, and its error is the one to throw.
-    await Deno.remove(isNewFolder ? projectPath : configPath, { recursive: isNewFolder }).catch(
-      error => {
-        if (!(error instanceof Deno.errors.NotFound)) throw error
-      }
-    )
+    await removeConfig()
+
+    return missing
+  } catch (error) {
+    // This error says what went wrong, so one from the removal must not replace it.
+    await removeConfig().catch(() => undefined)
+    throw error
   }
 }
 

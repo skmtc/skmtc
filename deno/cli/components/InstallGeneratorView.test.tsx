@@ -3,6 +3,8 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { InstallGeneratorView } from '@/components/InstallGeneratorView.tsx'
 import { SkmtcProvider, type SkmtcState } from '@/components/SkmtcContext.tsx'
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
+import { createMockManager } from '@/tests/mocks/manager.mock.ts'
+import { createMockProject as createProject } from '@/tests/mocks/project.mock.ts'
 import { stubRegistryGenerators } from '@/tests/mocks/registry.mock.ts'
 import type { Generator } from '@/types/generator.ts'
 import type { Project } from '@/lib/project.ts'
@@ -38,7 +40,7 @@ const recordInstalls = (project: Project): string[][] => {
 }
 
 // Helper to create a fresh mock project for each test
-const createMockProject = () => ({ name: 'test-project' }) as unknown as Project
+const createMockProject = () => createProject(createMockManager(), { name: 'test-project' })
 
 // Mock setup helpers
 const createMockSkmtcRoot = (

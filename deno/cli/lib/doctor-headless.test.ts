@@ -1256,6 +1256,30 @@ unreadableProjects.forEach(({ name, imports, files, reason }) => {
   })
 })
 
+Deno.test('runDoctor - required-generators reads one project at a time', async () => {
+  await withTempSkmtcRoot(async tempRoot => {
+    for (const name of ['api', 'shop', 'admin']) {
+      await ensureDir(join(tempRoot, '.skmtc', name))
+      await Deno.writeTextFile(join(tempRoot, '.skmtc', name, 'deno.json'), '{}')
+    }
+    const running = new Set<string>()
+    const runningCounts: number[] = []
+
+    await runDoctor({
+      cliVersion: '0.1.5',
+      findMissing: async ({ projectPath }) => {
+        running.add(projectPath)
+        runningCounts.push(running.size)
+        await new Promise(resolve => setTimeout(resolve, 5))
+        running.delete(projectPath)
+        return []
+      }
+    })
+
+    assertEquals(runningCounts, [1, 1, 1])
+  })
+})
+
 Deno.test('runDoctor - required-generators is ok for a project with no generators', async () => {
   await withTempSkmtcRoot(async tempRoot => {
     await writePackageCopiesProject(tempRoot, {})
