@@ -49,6 +49,25 @@ skmtc install @skmtc/gen-zod petstore
 skmtc generate petstore https://petstore3.swagger.io/api/v3/openapi.json --save
 ```
 
+### Changing the generated code
+
+Do not edit a generated file: the next `skmtc generate` writes it again. To
+change what a generator writes, clone the generator into the project and edit
+its source:
+
+```bash
+# Copy the source of the generator into .skmtc/petstore/gen-zod/
+skmtc clone petstore -g @skmtc/gen-zod
+
+# Edit a file in .skmtc/petstore/gen-zod/src/, then generate again
+skmtc generate petstore
+```
+
+`generate` then runs your copy and not the published generator.
+[Clone a generator to change the code it writes](https://docs.skmtc.dev/docs/clone-a-generator)
+has each step. `skmtc guide customize` prints the same steps for the CLI
+version that you have.
+
 ### Example generator code
 
 A whole generator, in one file. It writes one `fetch` function for each
@@ -144,8 +163,9 @@ and on JSR at https://jsr.io/@skmtc.
 Skmtc supports OpenAPI v3.0, v3.1 and v3.2. Swagger 2.0 is automatically converted to OpenAPI v3.0.
 
 ### **Can I customize the generated code?**
-Yes! Each Transformer specifies its output using plain string templates, which means you can
-edit them as would you edit any other code.
+Yes. Run `skmtc clone <project> -g <generator>` to copy the source of a generator into your
+project. The source is TypeScript classes with plain string templates, so you edit it as you
+edit any other code. See [Changing the generated code](#changing-the-generated-code).
 
 ### **Can I use this with my existing React app?**
 Yes! Skmtc generates standalone code that integrates with any React application. The generated components work with your existing setup.
