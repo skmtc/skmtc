@@ -18,10 +18,15 @@
 
 import { assert, assertEquals } from '@std/assert'
 import { fromFileUrl } from '@std/path/from-file-url'
+import { toFileUrl } from '@std/path/to-file-url'
 import * as v from 'valibot'
 
-const cliUrl = new URL('..', import.meta.url).href
-const coreUrl = new URL('../../core/', import.meta.url).href
+/** A directory beside this file as `deno info` names it: the real path, ending in a slash. */
+const toDirectoryUrl = (relative: string): string =>
+  `${toFileUrl(Deno.realPathSync(new URL(relative, import.meta.url))).href}/`
+
+const cliUrl = toDirectoryUrl('..')
+const coreUrl = toDirectoryUrl('../../core')
 
 const resolved = v.optional(v.object({ specifier: v.optional(v.string()) }))
 
@@ -76,10 +81,24 @@ const toDenoInfo = async (entry: string) => {
   return { roots, modules, toTarget }
 }
 
-/** A `mod.ts` of core: the workspace's own, or one of a published version. */
+/**
+ * A `mod.ts` of core: the workspace's own, or one of a published version. An
+ * `npm:` package has no files in the list, so each import of core from npm
+ * counts as one.
+ */
 const isCoreBarrel = (target: string): boolean =>
-  (target.startsWith(coreUrl) || /^https?:\/\/[^/]+\/@skmtc\/core\//.test(target)) &&
-  target.endsWith('/mod.ts')
+  /^npm:\/?@skmtc\/core(@|\/|$)/.test(target) ||
+  ((target.startsWith(coreUrl) || /^https?:\/\/[^/]+\/@skmtc\/core\//.test(target)) &&
+    target.endsWith('/mod.ts'))
+
+/** Each kind of terminal UI module. */
+const terminalUi: Record<string, (target: string) => boolean> = {
+  'an Ink or React package': target =>
+    /^npm:\/?(ink|ink-[a-z-]+|@inkjs\/[a-z-]+|react|react-[a-z-]+)@/.test(target),
+  'a file in components/': target => target.startsWith(`${cliUrl}components/`),
+  'a file in prompt/': target => target.startsWith(`${cliUrl}prompt/`),
+  'a .tsx file': target => target.endsWith('.tsx')
+}
 
 type ToReachedArgs = {
   /** The module to start from, relative to the CLI's directory. */
@@ -135,13 +154,10 @@ Deno.test('no module of the CLI imports from a barrel of @skmtc/core, types incl
     )
   )
 
-  // The target is what counts: a relative path or a URL reaches a barrel too.
-  // An `npm:` package has no files in the list, so its specifier counts.
+  // The target is what counts: a relative path, a URL or an alias in the import
+  // map reaches a barrel too.
   assertEquals(
-    imports.filter(
-      ({ specifier, targets }) =>
-        targets.some(isCoreBarrel) || /^npm:\/?@skmtc\/core(@|\/|$)/.test(specifier)
-    ),
+    imports.filter(({ specifier, targets }) => [specifier, ...targets].some(isCoreBarrel)),
     []
   )
 })
@@ -165,20 +181,24 @@ Deno.test('mod.ts - no command reaches the mod.ts of @skmtc/core, also through i
   )
 })
 
+Deno.test('mod.ts - reaches each kind of terminal UI module, so the checks below can find one', async () => {
+  const targets = [...(await toReached({ entry: 'mod.ts', followDynamic: true })).keys()]
+
+  assertEquals(
+    Object.entries(terminalUi)
+      .filter(([, isMatch]) => !targets.some(isMatch))
+      .map(([kind]) => kind),
+    []
+  )
+})
+
 for (const entry of ['commands/generate-switch.ts', 'lib/generate-local.ts']) {
   Deno.test(`${entry} - its static imports reach no terminal UI code`, async () => {
     const reached = await toReached({ entry, followDynamic: false })
 
     assert(reached.size > 1)
     assertEquals(
-      toPaths(
-        reached,
-        target =>
-          /^npm:\/?(ink|ink-[a-z-]+|@inkjs\/[a-z-]+|react|react-[a-z-]+)@/.test(target) ||
-          target.startsWith(`${cliUrl}components/`) ||
-          target.startsWith(`${cliUrl}prompt/`) ||
-          target.endsWith('.tsx')
-      ),
+      toPaths(reached, target => Object.values(terminalUi).some(isMatch => isMatch(target))),
       []
     )
   })
