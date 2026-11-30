@@ -22,6 +22,8 @@ Deno.test('PyIndented indents each line and leaves an empty line empty', () => {
 
 Deno.test('PyBody renders pass for an empty block', () => {
   assertEquals(`${new PyBody([])}`, '    pass')
+  assertEquals(`${new PyBody([undefined])}`, '    pass')
+  assertEquals(`${new PyBody([], { description: 'Doc.' })}`, '    """Doc."""')
 })
 
 Deno.test('PyBody reads its statements when it renders', () => {
@@ -90,7 +92,7 @@ Deno.test('PyFunctionValue renders a signature and an indented body', () => {
 
   assertEquals(
     `def list${value}`,
-    'def list(self) -> Pet:\n\n' +
+    'def list(self) -> Pet:\n' +
       '    return self._client.request("get", query={"page-size": page_size}, cast_to=list[Pet])'
   )
 })

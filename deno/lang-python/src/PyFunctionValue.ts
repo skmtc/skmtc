@@ -1,7 +1,6 @@
 import type { Stringable } from '@skmtc/core'
 import { PyBody } from '@/src/PyBody.ts'
-import { PyDocstring } from '@/src/PyDocstring.ts'
-import { PyIndented } from '@/src/PyIndented.ts'
+import type { PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PyFunctionValue}. */
 export type PyFunctionValueArgs = {
@@ -11,13 +10,13 @@ export type PyFunctionValueArgs = {
   returnType: Stringable
   /** The text of the docstring. */
   description?: string
-  /** The statements of the body. */
-  statements: Stringable[]
+  /** The statements of the body. One that is `undefined` or `null` is absent. */
+  statements: PyListItem<Stringable>[]
 }
 
 /**
  * What a `def` renders after its name: the parameters, the return
- * annotation, the docstring and the body.
+ * annotation and the body.
  *
  * ```python
  * def retrieve(self, pet_id: str) -> Pet:    # `def retrieve` is the head
@@ -31,19 +30,16 @@ export type PyFunctionValueArgs = {
 export class PyFunctionValue {
   parameters: Stringable
   returnType: Stringable
-  docstring: PyIndented
   body: PyBody
 
   constructor({ parameters, returnType, description, statements }: PyFunctionValueArgs) {
     this.parameters = parameters
     this.returnType = returnType
-    this.docstring = new PyIndented(new PyDocstring(description))
-    this.body = new PyBody(statements)
+    this.body = new PyBody(statements, { description })
   }
 
   toString(): string {
     return `(${this.parameters}) -> ${this.returnType}:
-${this.docstring}
 ${this.body}`
   }
 }

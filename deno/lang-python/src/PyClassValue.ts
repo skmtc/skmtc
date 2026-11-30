@@ -1,8 +1,6 @@
 import type { Stringable } from '@skmtc/core'
 import { PyBody } from '@/src/PyBody.ts'
-import { PyDocstring } from '@/src/PyDocstring.ts'
-import { PyIndented } from '@/src/PyIndented.ts'
-import { PyList } from '@/src/PyList.ts'
+import { PyList, type PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PyClassValue}. */
 export type PyClassValueArgs = {
@@ -10,15 +8,17 @@ export type PyClassValueArgs = {
   bases: Stringable[]
   /** The text of the class docstring. */
   description?: string
-  /** The statements of the body. The array is read when the class renders. */
-  members: Stringable[]
+  /**
+   * The statements of the body. The array is read when the class renders,
+   * and a member that is `undefined` or `null` is absent.
+   */
+  members: PyListItem<Stringable>[]
   /** The text between two members: `'\n'` for fields, `'\n\n'` for methods. */
   separator?: string
 }
 
 /**
- * What a `class` renders after its name: the bases, the docstring and the
- * body.
+ * What a `class` renders after its name: the bases and the body.
  *
  * ```python
  * class Pet(BaseModel):          # `class Pet` is the identifier's head
@@ -31,18 +31,15 @@ export type PyClassValueArgs = {
  */
 export class PyClassValue {
   bases: PyList
-  docstring: PyIndented
   body: PyBody
 
   constructor({ bases, description, members, separator }: PyClassValueArgs) {
     this.bases = PyList.toArguments(bases)
-    this.docstring = new PyIndented(new PyDocstring(description))
-    this.body = new PyBody(members, { separator })
+    this.body = new PyBody(members, { description, separator })
   }
 
   toString(): string {
     return `(${this.bases}):
-${this.docstring}
 ${this.body}`
   }
 }

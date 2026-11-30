@@ -259,7 +259,7 @@ Deno.test('each operation adds an indented method to one class', () => {
   assertEquals(
     `${context.getFile('@/petstore/resources/pets.py')}`,
     'from .._resource import SyncAPIResource\n\n\n' +
-      'class Pets(SyncAPIResource):\n\n' +
+      'class Pets(SyncAPIResource):\n' +
       '    def get_pets(self) -> object:\n' +
       '        """get /pets"""\n' +
       '        return self._client.request("get", "/pets")\n\n' +
