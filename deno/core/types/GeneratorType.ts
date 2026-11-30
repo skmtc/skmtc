@@ -41,9 +41,9 @@ export type GeneratorEntry<EnrichmentType = undefined> =
   | ModelEntry<EnrichmentType>
 
 /**
- * A name → Entry map. Keys are arbitrary generator
- * identifiers (the same string a caller might pass to `--skip` etc.);
- * each value is a `GeneratorEntry`.
+ * A map of Entries. Its keys can be any string: core finds an Entry, and
+ * applies `settings.skip` and `settings.include`, by the Entry's `id`. Each
+ * value is a `GeneratorEntry`.
  *
  * The runtime treats this as a plain `Record<string, GeneratorEntry>`
  * — it iterates with `Object.values` and `Object.keys` — so the type
