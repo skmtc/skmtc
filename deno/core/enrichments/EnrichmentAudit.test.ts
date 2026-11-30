@@ -107,6 +107,88 @@ Deno.test('EnrichmentAudit - malformed (non-record) generator slice is left to s
   assertEquals(warnings, [])
 })
 
+// A skipped generator takes no subject of its own. Another generator can
+// insert its definitions, and each insert reads `[id, subject, variant]` and
+// `[id, _generator]`, whether the slice holds a value there or not.
+const insertPet = (audit: EnrichmentAudit): void => {
+  audit.consume(['model-gen', 'Pet', 'main'])
+  audit.consume(['model-gen', '_generator'])
+}
+
+Deno.test('EnrichmentAudit - a skipped generator whose every entry was read gives no line', () => {
+  const audit = new EnrichmentAudit()
+  insertPet(audit)
+
+  const warnings = audit.finalize({
+    enrichments: { 'model-gen': { Pet: { main: { name: 'Animal' } }, _generator: { prefix: 'Api' } } },
+    generators: [MODEL_GEN],
+    skippedGeneratorIds: ['model-gen']
+  })
+
+  assertEquals(warnings, [])
+})
+
+// The trap: the insert of `Pet` marks the generator's id as read. The slice
+// holds only `Tag`, which no generator inserted, so no value of it was used.
+Deno.test('EnrichmentAudit - a read of a subject that the slice does not hold applies none of a skipped generator’s enrichments', () => {
+  const audit = new EnrichmentAudit()
+  insertPet(audit)
+
+  const warnings = audit.finalize({
+    enrichments: { 'model-gen': { Tag: { main: { name: 'Label' } } } },
+    generators: [MODEL_GEN],
+    skippedGeneratorIds: ['model-gen']
+  })
+
+  assertEquals(
+    warnings.map(({ type, level, path }) => ({ type, level, path })),
+    [{ type: 'SKIPPED_GENERATOR_ENRICHMENT', level: 'info', path: ['model-gen'] }]
+  )
+})
+
+// The trap: `Pte` is a mistyped `Pet`. The audit cannot tell it from the
+// entry of a model that no generator inserted, so it names the entry.
+Deno.test('EnrichmentAudit - a skipped generator in use gets one line for each entry that no read used', () => {
+  const audit = new EnrichmentAudit()
+  insertPet(audit)
+
+  const warnings = audit.finalize({
+    enrichments: {
+      'model-gen': {
+        Pet: { main: { name: 'Animal' } },
+        Pte: { main: { name: 'Animal' } },
+        _generator: { prefix: 'Api' }
+      }
+    },
+    generators: [MODEL_GEN],
+    skippedGeneratorIds: ['model-gen']
+  })
+
+  assertEquals(
+    warnings.map(({ type, level, path }) => ({ type, level, path })),
+    [{ type: 'SKIPPED_SUBJECT_ENRICHMENT', level: 'info', path: ['model-gen', 'Pte'] }]
+  )
+})
+
+Deno.test('EnrichmentAudit - an operation entry of a skipped generator is read by its path and method', () => {
+  const audit = new EnrichmentAudit()
+  audit.consume(['form-gen', '/pets', 'post', 'main'])
+  audit.consume(['form-gen', '_generator'])
+
+  const warnings = audit.finalize({
+    enrichments: {
+      'form-gen': { '/pets': { post: { main: { title: 'New pet' } }, get: { main: { title: 'Pets' } } } }
+    },
+    generators: [OPERATION_GEN],
+    skippedGeneratorIds: ['form-gen']
+  })
+
+  assertEquals(
+    warnings.map(({ type, path }) => ({ type, path })),
+    [{ type: 'SKIPPED_SUBJECT_ENRICHMENT', path: ['form-gen', '/pets', 'get'] }]
+  )
+})
+
 Deno.test('hasVariantEnrichment - detects declared variants on record blocks only', () => {
   assertEquals(hasVariantEnrichment({ main: {} }, 'main'), true)
   assertEquals(hasVariantEnrichment({ main: {} }, 'customer'), false)
