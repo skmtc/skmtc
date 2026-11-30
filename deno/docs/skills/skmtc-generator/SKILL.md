@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.17.2
+version: 0.17.3
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -10,7 +10,7 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.62'
+    '@skmtc/core': '0.63'
     '@skmtc/lang-typescript': '0.18'
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.2
+version: 0.1.3
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
