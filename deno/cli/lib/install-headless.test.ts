@@ -6,6 +6,7 @@ import { StackBuildError, toCompletedStackLines } from '@/lib/complete-stack.ts'
 import { Project } from '@/lib/project.ts'
 import { generateWithWorker } from '@/lib/generate-worker.ts'
 import type { InstallGeneratorsResult } from '@/lib/project.ts'
+import { emptyDir } from '@std/fs/empty-dir'
 import { exists } from '@std/fs/exists'
 import { renderInstall } from '@/commands/install.tsx'
 import { withCapturedExit } from '@/tests/strict-mode-helpers.test.ts'
@@ -580,6 +581,8 @@ Deno.test('install - adds the version that the lock resolves, and the bundle has
           projectName: project.projectName
         })
         registry['@acme/gen-b']['0.1.5'] = toFixtureGenerator({ ...genB, version: '0.1.5' })
+        // Deno caches the list of versions. Without it, only the lock keeps 0.1.0.
+        await emptyDir(Deno.env.get('DENO_DIR') ?? '')
 
         const { added } = await installHeadless({
           skmtcRoot: await project.openRoot(),
@@ -610,6 +613,25 @@ Deno.test('install - adds the version its importer resolves, not the newest one'
 
       assertEquals((await readState(project)).imports['@acme/gen-b'], 'jsr:@acme/gen-b@0.1.0')
       assertEquals(await readBundledVersions(project.projectPath, '@acme/gen-b'), ['0.1.0'])
+    })
+  })
+})
+
+Deno.test('install - the version a generator imports itself wins over one that its imports bring', async () => {
+  // gen-c is not in the stack, so the gen-b that it imports is not the one gen-a inserts.
+  const registry = toStackRegistry([
+    { ...needsB, imports: { '@acme/gen-c': '0.1.0' } },
+    { id: '@acme/gen-c', inserts: { '@acme/gen-b': '0.9.0' } },
+    genB,
+    { ...genB, version: '0.9.0' }
+  ])
+
+  await withJsrRegistryServer(registry, async () => {
+    await withStackProject({}, async project => {
+      const { added } = await install(project, ['@acme/gen-a'])
+
+      assertEquals(added[0].version, '0.1.0')
+      assertEquals(added[0].neededBy, [{ moduleName: '@acme/gen-a', resolved: ['0.1.0'] }])
     })
   })
 })

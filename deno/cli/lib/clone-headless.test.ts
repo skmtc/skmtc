@@ -192,6 +192,32 @@ Deno.test('clone - a missing generator that cannot be added: fails and changes n
   }
 })
 
+Deno.test('clone - a failed write puts back the clone before it too', async () => {
+  const registry = toStackRegistry([needsB, genB, { id: '@acme/gen-d' }])
+
+  await withJsrRegistryServer(registry, async () => {
+    // A file where the folder of the second clone would go.
+    await withStackProject(
+      { files: { 'gen-d': 'not a folder' } },
+      async ({ projectPath, projectName, openRoot }) => {
+        const before = await toProjectSnapshot(projectPath)
+
+        await assertRejects(async () =>
+          cloneHeadless({
+            skmtcRoot: await openRoot(),
+            projectName,
+            generators: ['@acme/gen-a', '@acme/gen-d'],
+            bundleFn: stubBundleFn
+          })
+        )
+
+        assertEquals(await toProjectSnapshot(projectPath), before)
+        assertEquals(await exists(join(projectPath, 'gen-a')), false)
+      }
+    )
+  })
+})
+
 Deno.test('clone - a failed build puts back the folder that --force replaced, and deletes a new one', async () => {
   await withJsrRegistryServer(
     toStackRegistry([needsB, genB, { id: '@acme/gen-d' }]),
