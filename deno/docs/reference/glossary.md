@@ -26,7 +26,7 @@ Skmtc-native definition below; the analogues lose detail.
 | `transform` | A `useEffect` body per `(operation, variant)` | Returns `void`; output happens via `register` / `insert*` calls |
 | `isSupported` | A feature-flag check | Capability gate, not user intent — user intent is `include` / `skip` |
 | `toIdentifierName` / `toExportPath` | Pure `(name, file)` functions | Must be pure — the cross-generator cache depends on it |
-| `toEnrichments` | A `useSelector` keyed to this operation + variant | Walks the enrichment routing hierarchy for its protocol |
+| `entry.toEnrichments` | A `useSelector` keyed to this subject + variant | The factory makes it. It gives the place of the values to `context.parseEnrichments`, which parses them with the schema of the entry |
 | `Inserted` | A `useQuery` result handle | `.toName()` for the identifier; `.settings` and `.definition` for the rest |
 | `GeneratorKey` | A composite primary key | Pipe-delimited; compared in `affirmDefinition` to detect collisions |
 | `findDefinition` | A cache `.get(key)` | Looks up by `(name, exportPath)`; `undefined` on miss |
@@ -62,7 +62,7 @@ likely don't have a referent in the code.
 | **Pipeline phases** | Parse, Generate, Render — the three phases `CoreContext` runs in order |
 | **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` |
 | **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
-| **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath`, `toEnrichments`, `isSupported` |
+| **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath` |
 | **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
 
 ---
@@ -182,8 +182,9 @@ writing it) and returning it to generation (`adopt`). See
 
 ### Enrichment
 
-User-supplied configuration in `skmtc.config.json`, validated against the
-generator's Valibot schema from `toEnrichmentSchema`. Three scopes by
+User-supplied configuration in `skmtc.config.json`. Core parses it with
+the Valibot schema of the generator's [Entry](#entry)
+(`toEnrichmentSchema`), and gives the result to the Projection. Three scopes by
 key depth: `subject` (per operation or model, under a variant key),
 `generator` (`[id]._generator`, one generator) and `stack` (`._stack`,
 every generator). Misaddressed entries are reported on
@@ -202,6 +203,17 @@ The per-language declaration discriminant on a language package's
 identifier subclass — TypeScript's vocabulary is
 `'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'`. See
 [stringable-composition](../concepts/stringable-composition.md#identifier-and-entity-kinds).
+
+### Entry
+
+The object that represents a [generator](#generator) to core. It holds
+what core must know about the generator as a whole: its `id`, the
+subjects it takes, its enrichment schema, and `transform`. A generator
+has one Entry, and can have many
+[projection bases](#projection-base), all of the Entry's type.
+`toOasOperationEntry`,
+`toModelEntry` or `toWebhookEntry` makes it. See
+[entry factories](api/entry-factories.md).
 
 ### `exportPath`
 
@@ -237,9 +249,8 @@ location, and variant that produced them. Toggled by
 
 ### Generator
 
-A JSR package (or local TypeScript directory) implementing the
-generator protocol: exports an entry function via `toOasOperationEntry`
-or `toModelEntry`. See
+A JSR package (or local TypeScript directory) that has an
+[Entry](#entry) as its default export. See
 [generators-as-packages](../concepts/generators-as-packages.md).
 
 ### Generator key
@@ -489,6 +500,15 @@ A named, file-level generated artifact, wrapped in `Definition` and
 cached by `(identifier.name, exportPath)`; pull-based — instantiated
 only when an `insert*` call asks for it. See
 [projections-and-snippets](../concepts/projections-and-snippets.md).
+
+### Projection base
+
+The class that Projections in a generator extend. It holds what they
+share: how to name a definition, its kind, its file, and the types of
+their enrichments and options. Its `id` says which generator the
+Projections are part of. A generator can have many bases, and many
+Projections can extend one base. See
+[projection bases](api/projection-bases.md).
 
 ## R
 

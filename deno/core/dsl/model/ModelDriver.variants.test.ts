@@ -25,7 +25,7 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import { OasComponents } from '@/oas/components/Components.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { withVariant } from '@/helpers/withVariant.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import * as v from 'valibot'
@@ -59,16 +59,28 @@ const makeDoc = (refNames: string[]) =>
   })
 
 const makeContext = (args: { document: OasDocument; settings: unknown }) => {
-  // The config map stays EMPTY: the Driver reads the peer's `Lang` off the
-  // projection class's static (inherited from `TsSnippet` through the lang
-  // veneer), so inserted generators need no config-map entry.
+  // Each inserted generator has an entry: the engine reads a generator's
+  // enrichments with the schema of its entry. (The Driver still reads the
+  // peer's `Lang` off the projection class's static, not off the entry.)
   return new GenerateContext({
     document: { type: 'oas', value: args.document },
     // deno-lint-ignore no-explicit-any
     settings: args.settings as any,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf(
+      [
+        '@scope/gen-zod-variants',
+        '@scope/gen-zod',
+        '@scope/gen-cache-zod',
+        '@scope/gen-broken-zod',
+        '@scope/gen-correct-zod'
+      ],
+      {
+        '@scope/gen-broken-zod': variantPlaceholderEnrichmentSchema,
+        '@scope/gen-correct-zod': variantPlaceholderEnrichmentSchema
+      }
+    )
   })
 }
 
@@ -79,8 +91,7 @@ Deno.test('ModelDriver - insertModel with non-main variant for unconfigured peer
     id: '@scope/gen-zod-variants',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -107,8 +118,7 @@ Deno.test('ModelDriver - insertModel with non-main variant absent from peer enri
     id: '@scope/gen-zod-variants',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -145,8 +155,7 @@ Deno.test('ModelDriver - insertModel with main variant on a peer with no enrichm
     id: '@scope/gen-zod',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -179,8 +188,7 @@ Deno.test('ModelDriver - variants-aware Projection that forgets to vary toIdenti
     id: '@scope/gen-broken-zod',
     toIdentifierName: ({ ref }) => ref.refName, // ← ignores variant
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`, // ← ignores variant
-    toEnrichmentSchema: () => variantPlaceholderEnrichmentSchema
+    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts` // ← ignores variant
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -226,8 +234,7 @@ Deno.test('ModelDriver - variants-aware Projection that varies toIdentifier prod
     id: '@scope/gen-correct-zod',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`,
-    toEnrichmentSchema: () => variantPlaceholderEnrichmentSchema
+    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -269,8 +276,7 @@ Deno.test('ModelDriver - same variant twice on a correct Projection hits the cac
     id: '@scope/gen-cache-zod',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -301,8 +307,7 @@ Deno.test('ModelDriver - constructed without a variant defaults to main', () => 
     id: '@scope/gen-zod',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
   }) {
     // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
     static schemaToValueFn: any = () => ({ toString: () => '' })
@@ -325,40 +330,6 @@ Deno.test('ModelDriver - constructed without a variant defaults to main', () => 
 
   assertEquals(driver.variant, 'main')
   assertEquals(driver.settings.variant, 'main')
-  assertEquals(driver.settings.identifier.name, 'Customer')
-})
-
-Deno.test('ModelDriver - projection without isSupported is treated as supporting all', () => {
-  const ZodGen = class extends toTsModelProjectionBase({
-    id: '@scope/gen-zod',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
-  }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
-    static schemaToValueFn: any = () => ({ toString: () => '' })
-    static createIdentifier = createVariable
-    override toString() {
-      return `z.object({})`
-    }
-  }
-
-  // Shadow the factory-injected default with `undefined` to simulate a
-  // hand-rolled / pre-capability projection that never defined the static.
-  Object.defineProperty(ZodGen, 'isSupported', { value: undefined })
-
-  const context = makeContext({
-    document: makeDoc(['Customer']),
-    settings: {}
-  })
-
-  const driver = new ModelDriver({
-    context,
-    projection: ZodGen,
-    ref: toSchemaComponentRef('Customer' as RefName)
-  })
-
   assertEquals(driver.settings.identifier.name, 'Customer')
 })
 

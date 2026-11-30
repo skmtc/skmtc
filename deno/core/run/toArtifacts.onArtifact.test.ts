@@ -102,8 +102,7 @@ const ShapeBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'shapes',
   toIdentifierName: ({ ref }) => `${ref.refName}Shape`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
 })
 
 /** The models whose shape throws when it is rendered. A test adds to it and clears it. */
@@ -144,8 +143,7 @@ const CheckBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'checks',
   toIdentifierName: ({ ref }) => `${ref.refName}Check`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
 })
 
 class Check extends CheckBase {
@@ -174,8 +172,7 @@ const CallBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'calls',
   toIdentifierName: ({ operation }) => `call${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => `@/calls${operation.path}.txt`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ operation }) => `@/calls${operation.path}.txt`
 })
 
 class Call extends CallBase {
@@ -203,8 +200,7 @@ const ListedBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'calls',
   toIdentifierName: ({ operation }) => `listed${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/calls/all.txt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/calls/all.txt'
 })
 
 class Listed extends ListedBase {
@@ -552,8 +548,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
     id: 'every',
     toIdentifierName: ({ ref }) => `${ref.refName}Every`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/models/all.txt',
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: () => '@/models/all.txt'
   })
 
   class Every extends EveryBase {
@@ -623,8 +618,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
     id: 'routes',
     toIdentifierName: ({ operation }) => `route${operation.path.replaceAll('/', '_')}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/handlers/all.txt',
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: () => '@/handlers/all.txt'
   })
 
   class Route extends RouteBase {
@@ -637,8 +631,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
     id: 'hooks',
     toIdentifierName: ({ webhook }) => `hook_${webhook.name}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/handlers/all.txt',
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: () => '@/handlers/all.txt'
   })
 
   class Hook extends HookBase {

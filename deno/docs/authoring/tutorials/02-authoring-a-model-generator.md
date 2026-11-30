@@ -67,11 +67,12 @@ on that call — not free-standing exports:
 
 ```ts
 // src/base.ts
-import { camelCase, decapitalize, emptyEnrichmentSchema } from '@skmtc/core'
+import { camelCase, decapitalize } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
-export const SchemaMetaBase = toTsModelProjectionBase({
+export const SchemaMetaBase = toTsModelProjectionBase<EmptyEnrichments>({
   id: '@local/schema-meta',
 
   toIdentifierName({ ref }): string {
@@ -82,15 +83,14 @@ export const SchemaMetaBase = toTsModelProjectionBase({
 
   toExportPath({ ref }): string {
     return `@/meta/${ref.refName}.meta.ts`
-  },
-
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 ```
 
-`toEnrichmentSchema` is required. This generator takes no user
-configuration, so it passes core's `emptyEnrichmentSchema`; a
-generator with enrichment options declares its own schema here —
+The base has no enrichment schema: the entry in `src/mod.ts` states
+it (Step 4). The base takes the type of the enrichments as its type
+argument. This generator takes no user configuration, so that type is
+`EmptyEnrichments`. For a generator with enrichment options,
 see [how to add enrichment options](../how-to/add-enrichment-options.md).
 
 `toIdentifierName` returns the name string. `toIdentifierType`
@@ -216,8 +216,8 @@ isSupported({ context, ref }) {
 This is now symmetric with operation entries (tutorial 03's Step 2
 implements `isSupported` on the Entry config too). You can equally
 filter inside `transform` — but `isSupported` makes the capability
-explicit, surfaces the model as `notSupported` rather than a silent
-no-op, and lets peers probe it via `insertModel`.
+explicit and surfaces the model as `notSupported` rather than a silent
+no-op.
 
 `toEnrichmentSchema` is **required** — the scaffold wires it to core's
 `emptyEnrichmentSchema` (no user options). When you need user-facing

@@ -404,14 +404,13 @@ type IsReferencedBackArgs = {
   settings: { identifier: { name: string }; exportPath: WorkspacePath }
 }
 
-/** A model's content settings, once the peer is known to have the variant and to support the model. */
+/** A model's content settings, once the peer is known to have the variant. */
 const toModelSettings = <V extends GeneratedValue, EnrichmentType, ProjectionOptions = undefined>(
   args: CreateModelArgs<V, EnrichmentType, ProjectionOptions>
 ): ContentSettings<EnrichmentType> => {
   const { context, projection, ref, variant = DEFAULT_VARIANT } = args
 
   assertPeerVariantExists({ context, generatorId: projection.id, ref, variant })
-  assertPeerSupported({ context, projection, ref, variant })
 
   return context.toModelContentSettings({
     ref,
@@ -565,44 +564,3 @@ const assertPeerVariantExists = ({
   }
 }
 
-type AssertPeerSupportedArgs<V extends GeneratedValue, EnrichmentType, ProjectionOptions> = {
-  context: GenerateContextType
-  projection: ModelProjection<V, EnrichmentType, ProjectionOptions>
-  ref: RefParts
-  variant: string
-}
-
-/**
- * Guard the peer-capability invariant for model insertions.
- *
- * `insertModel` materialises a peer's Definition regardless of the peer's
- * `skip` / `include` configuration — dependency edges are intentionally
- * filter-blind. Capability is different: a peer's `isSupported` declares
- * which models it can serve *at all*. Handing a peer a model it has declared
- * unsupported would build a broken Definition or crash inside the peer's
- * constructor.
- *
- * The Driver throws here instead. The throw unwinds into `GenerateContext`'s
- * per-item `try/catch`, so the *calling* generator's item is recorded as
- * `error` and the run continues — loud, isolated failure rather than silent
- * broken output.
- *
- * A peer that exposes no static `isSupported` is treated as supporting every
- * model: `toModelProjectionBase` defaults it to `() => true`, and a
- * hand-rolled projection may omit it.
- */
-const assertPeerSupported = <V extends GeneratedValue, EnrichmentType, ProjectionOptions>({
-  context,
-  projection,
-  ref,
-  variant
-}: AssertPeerSupportedArgs<V, EnrichmentType, ProjectionOptions>): void => {
-  const isSupported = projection.isSupported ?? (() => true)
-
-  if (!isSupported({ ref, context, variant })) {
-    throw new Error(
-      `[${projection.id}] Cannot insert '${toModelKey(ref)}' — peer generator ` +
-        `does not support this model (isSupported returned false).`
-    )
-  }
-}

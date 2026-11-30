@@ -500,6 +500,19 @@ export type ToOasOperationSettingsArgs<
 > = ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> &
   ProjectionOptionsArg<NoInfer<ProjectionOptions>>
 
+/** Arguments accepted by `GenerateContext.parseEnrichments`. */
+export type ParseEnrichmentsArgs<EnrichmentType> = {
+  generatorId: string
+  /**
+   * Where the subject's own values are under `[generatorId]`, the variant
+   * included: `[path, method, variant]` for an operation,
+   * `[name, method, variant]` for a webhook, `[modelKey, variant]` for a model.
+   */
+  subjectPath: readonly string[]
+  /** The schema of the generator's entry, for `{ subject, generator, stack }`. */
+  schema: v.GenericSchema<EnrichmentType>
+}
+
 /** Arguments accepted by `GenerateContext.toOperationContentSettings`. */
 export type ToOperationSettingsArgs<
   V extends GeneratedValue,
@@ -645,8 +658,19 @@ export type GenerateContextType = {
    */
   readEnrichment: (segments: readonly string[]) => unknown
   /**
+   * Read the `{ subject, generator, stack }` enrichments of a generator and
+   * parse them with `schema`. An entry's `toEnrichments` calls it with the
+   * place of its kind of subject. Each read is recorded for the audit
+   * ({@link GenerateContextType.readEnrichment}), and each key that the
+   * schema drops is reported.
+   *
+   * @throws when a value does not fit the schema, and names its place in
+   *   `skmtc.config.json`.
+   */
+  parseEnrichments: <EnrichmentType>(args: ParseEnrichmentsArgs<EnrichmentType>) => EnrichmentType
+  /**
    * Add an enrichment warning to this run's audit, deduplicated on
-   * `(type, path)`. Used by `parseEnrichmentUmbrella` for
+   * `(type, path)`. Used by `parseEnrichments` for
    * `UNKNOWN_ENRICHMENT_KEY` reports; the warnings surface on
    * `GenerateResult.enrichmentWarnings` and ride the manifest.
    */

@@ -58,8 +58,7 @@ const HookBase = toTsOasOperationProjectionBase({
   id: '@test/hook-gen',
   toIdentifierName: () => 'usePatchQuote',
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/hooks/usePatchQuote.generated.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/hooks/usePatchQuote.generated.ts'
 })
 
 class HookProjection extends HookBase {
@@ -76,8 +75,7 @@ const FormBase = toTsOasOperationProjectionBase({
   id: '@test/form-gen',
   toIdentifierName: ({ variant }) => withVariant('PatchQuoteForm', variant),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ variant }) => `@/forms/${withVariant('PatchQuoteForm', variant)}.generated.tsx`,
-  toEnrichmentSchema: () => variantEnrichmentSchema
+  toExportPath: ({ variant }) => `@/forms/${withVariant('PatchQuoteForm', variant)}.generated.tsx`
 })
 
 class FormProjection extends FormBase {

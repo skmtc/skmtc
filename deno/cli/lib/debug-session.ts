@@ -5,6 +5,7 @@ import { toDependencyAgeArgs } from '@/lib/dependency-age.ts'
 import { toGraphRefusal } from '@/lib/duplicate-packages.ts'
 import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { toEngineSettings } from '@/lib/project-config.ts'
+import { toGeneratorIds } from '@/lib/root-deno-json.ts'
 
 type RunDebugSessionArgs = {
   /** Absolute path to the project dir (`.skmtc/<project>`). */
@@ -42,14 +43,13 @@ import { StackTrail, toArtifacts } from '@skmtc/core'
 
 const [payloadPath, inspectionPath] = Deno.args
 const payload = JSON.parse(Deno.readTextFileSync(payloadPath))
-const { document, clientSettings, projectPath } = payload
+const { document, clientSettings, generatorIds } = payload
 
-// Reconstruct the generator set from the project's import map (same set worker.ts
-// builds). Running them in THIS isolate is what makes breakpoints bind directly.
-const denoJson = JSON.parse(Deno.readTextFileSync(projectPath + '/deno.json'))
-const genKeys = Object.keys(denoJson.imports ?? {}).filter(key => /^@skmtc\\/gen-/.test(key))
+// The generators of the project, as the CLI read them from its import map: the
+// set that worker.ts builds. Running them in THIS isolate is what makes
+// breakpoints bind directly.
 const gens = []
-for (const key of genKeys) {
+for (const key of generatorIds) {
   const mod = await import(key)
   if (mod.default) gens.push(mod.default)
 }
@@ -87,6 +87,23 @@ if (inspectionPath) {
 }
 `
 
+/**
+ * The generators of a project, by the rule that `skmtc generate` uses
+ * (`toGeneratorIds`): each import whose package name starts with `gen-`, in
+ * any scope. A debug run needs the same set, because an insert fails when the
+ * generator it names has no entry in the stack.
+ */
+const readGeneratorIds = async (projectPath: string): Promise<string[]> => {
+  const denoJsonPath = join(projectPath, 'deno.json')
+  const { imports } = parseOrExplain(
+    rootDenoJson,
+    JSON.parse(await Deno.readTextFile(denoJsonPath)),
+    `deno.json at ${denoJsonPath}`
+  )
+
+  return toGeneratorIds(imports)
+}
+
 type ToDebugGraphRefusalArgs = {
   projectName: string
   /** Absolute path to the project dir (`.skmtc/<project>`). */
@@ -98,20 +115,14 @@ type ToDebugGraphRefusalArgs = {
  * `undefined` when it holds one. The harness imports its generators
  * dynamically, which `deno info` can't follow, so the check resolves a
  * temporary `worker.ts` that imports the same modules statically:
- * `@skmtc/core` and each `@skmtc/gen-*` key. The project's own
+ * `@skmtc/core` and each generator of the project. The project's own
  * `worker.ts` is not needed.
  */
 export const toDebugGraphRefusal = async ({
   projectName,
   projectPath
 }: ToDebugGraphRefusalArgs): Promise<string | undefined> => {
-  const denoJsonPath = join(projectPath, 'deno.json')
-  const { imports } = parseOrExplain(
-    rootDenoJson,
-    JSON.parse(await Deno.readTextFile(denoJsonPath)),
-    `deno.json at ${denoJsonPath}`
-  )
-  const generatorKeys = Object.keys(imports ?? {}).filter(key => key.startsWith('@skmtc/gen-'))
+  const generatorKeys = await readGeneratorIds(projectPath)
 
   const directory = await Deno.makeTempDir({ prefix: 'skmtc-debug-' })
   try {
@@ -147,7 +158,11 @@ export const runDebugSession = async ({
   const payloadPath = await Deno.makeTempFile({ prefix: 'skmtc-payload-', suffix: '.json' })
   await Deno.writeTextFile(
     payloadPath,
-    JSON.stringify({ document, clientSettings: toEngineSettings(clientSettings), projectPath })
+    JSON.stringify({
+      document,
+      clientSettings: toEngineSettings(clientSettings),
+      generatorIds: await readGeneratorIds(projectPath)
+    })
   )
 
   const inspectionPath = await Deno.makeTempFile({ prefix: 'skmtc-inspection-', suffix: '.json' })

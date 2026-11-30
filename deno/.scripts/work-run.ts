@@ -437,8 +437,7 @@ const WorkModelBase = toTsModelProjectionBase<EmptyEnrichments>({
   toIdentifierType: () => ({ type: 'type' }),
   toExportPath({ ref, enrichments, variant }) {
     return `@/models/${this.toIdentifierName({ ref, enrichments, variant })}.generated.ts`
-  },
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 
 type WorkModelArgs = {
@@ -477,8 +476,7 @@ const WorkOperationBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   toIdentifierType: () => ({ type: 'variable' }),
   toExportPath({ operation, enrichments, variant }) {
     return `@/operations/${this.toIdentifierName({ operation, enrichments, variant })}.generated.ts`
-  },
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 
 type WorkOperationArgs = {

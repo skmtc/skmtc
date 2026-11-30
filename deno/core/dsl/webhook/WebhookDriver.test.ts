@@ -2,9 +2,9 @@ import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
 /**
  * Driver-level coverage for the webhook insertion lifecycle — the webhook
- * analogue of `OasOperationDriver.test.ts`. Exercises the three invariants
- * §4 calls out (peer-support guard, peer-variant guard, generatorKey
- * collision) plus the surrounding lifecycle (content-settings call, cross-file
+ * analogue of `OasOperationDriver.test.ts`. Exercises the two guards of an
+ * insert (peer-variant, generatorKey collision), that an insert does not ask
+ * the projection if it supports the webhook, plus the surrounding lifecycle (content-settings call, cross-file
  * import registration, Definition caching) the operation Driver pins.
  *
  * The webhook key carries a literal `webhook` discriminator segment
@@ -43,15 +43,13 @@ const createMockContext = (options?: {
   findDefinition?: DefinitionBase<any> | undefined
   // deno-lint-ignore no-explicit-any
   settings?: any
+  /** What the context reads for the projection: core parses enrichments, not the projection. */
+  enrichments?: unknown
 }) => {
   // deno-lint-ignore no-explicit-any
   const toWebhookContentSettingsSpy = spy((args: any) => {
     const variant: string = args.variant ?? 'main'
-    const enrichments = args.projection.toEnrichments({
-      webhook: args.webhook,
-      context: mockContext,
-      variant
-    })
+    const enrichments = options?.enrichments
     return new ContentSettings({
       identifier: args.projection.lang.toIdentifier({
         name: args.projection.toIdentifierName({ webhook: args.webhook, enrichments, variant }),
@@ -107,8 +105,6 @@ const createMockWebhook = (options?: { name?: string; method?: Method }): OasWeb
 const createMockProjection = (options?: {
   id?: string
   exportPath?: string
-  // deno-lint-ignore no-explicit-any
-  enrichments?: any
   isSupported?: () => boolean
   // Variants-aware: fold `variant` into the name. Off by default — the
   // common variants-unaware projection ignores `variant` and so collides
@@ -119,7 +115,9 @@ const createMockProjection = (options?: {
     static id = options?.id ?? 'MockWebhookGen'
     static type = 'webhook' as const
     static lang = typescript
-    static isSupported = options?.isSupported ?? (() => true)
+    // Not part of the contract. Only the test of the Driver sets it, to show
+    // that the Driver does not read it.
+    static isSupported = options?.isSupported
 
     static toIdentifierName({ webhook, variant }: ToWebhookIdentifierNameArgs): string {
       return options?.variantAware && variant !== 'main'
@@ -133,10 +131,6 @@ const createMockProjection = (options?: {
 
     static toExportPath({ webhook }: ToWebhookExportPathArgs): string {
       return options?.exportPath ?? `./webhooks/${webhook.name}.ts`
-    }
-
-    static toEnrichments(): undefined {
-      return options?.enrichments
     }
 
     settings: ContentSettings<undefined>
@@ -246,9 +240,9 @@ Deno.test('WebhookDriver', async t => {
     })
 
     await t.step('should preserve enrichment type information', () => {
-      const { context } = createMockContext()
       const enrichments = { customData: 'test' }
-      const projection = createMockProjection({ enrichments })
+      const { context } = createMockContext({ enrichments })
+      const projection = createMockProjection()
       const webhook = createMockWebhook()
 
       const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
@@ -371,9 +365,7 @@ Deno.test('WebhookDriver', async t => {
         static toIdentifierName = ({ webhook }: ToWebhookIdentifierNameArgs) => webhook.name
         static toIdentifierType = (): IdentifierType => ({ type: 'type' })
         static toExportPath = (_args: ToWebhookExportPathArgs) => './test.ts'
-        static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
-        static isSupported = () => true
 
         constructor(args: {
           context: GenerateContextType
@@ -447,8 +439,6 @@ Deno.test('WebhookDriver', async t => {
         static toIdentifierName = ({ webhook }: ToWebhookIdentifierNameArgs) => webhook.name
         static toIdentifierType = (): IdentifierType => ({ type: 'type' })
         static toExportPath = (_args: ToWebhookExportPathArgs) => './test.ts'
-        static toEnrichments = () => undefined
-        static isSupported = () => true
 
         constructor(args: {
           context: GenerateContextType
@@ -699,40 +689,19 @@ Deno.test('WebhookDriver', async t => {
     )
   })
 
-  await t.step('Peer support validation', async t => {
-    await t.step('insertion succeeds when the peer supports the webhook', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection({ isSupported: () => true })
-      const webhook = createMockWebhook()
-
-      const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
-
-      assertExists(driver.definition)
+  await t.step('an insert does not ask the projection if it supports the webhook', () => {
+    // Only an entry has `isSupported`: it says which webhooks its generator
+    // takes. A static of that name on a projection is not part of the
+    // contract, so the Driver builds the definition and does not read it.
+    const { context } = createMockContext()
+    const projection = createMockProjection({
+      id: 'peer-with-own-predicate',
+      isSupported: () => false
     })
+    const webhook = createMockWebhook({ name: 'newPet', method: 'post' })
 
-    await t.step('insertion throws when the peer does not support the webhook', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection({
-        id: 'unsupporting-peer',
-        isSupported: () => false
-      })
-      const webhook = createMockWebhook({ name: 'newPet', method: 'post' })
+    const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
 
-      assertThrows(
-        () => new WebhookDriver({ context, projection, webhook, variant: 'main' }),
-        Error,
-        'does not support this webhook'
-      )
-    })
-
-    await t.step('a peer with no isSupported static supports every webhook', () => {
-      const { context } = createMockContext()
-      const projection = createMockProjection()
-      const webhook = createMockWebhook()
-
-      const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
-
-      assertExists(driver.definition)
-    })
+    assertExists(driver.definition)
   })
 })

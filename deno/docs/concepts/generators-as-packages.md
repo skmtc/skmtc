@@ -10,15 +10,16 @@ through a registry. It's a self-contained TypeScript package
 published to JSR. Skmtc's CLI knows how to install, clone, and run
 these packages, but the packages themselves are ordinary Deno code.
 
-## The one-paragraph essence
+## Summary
 
 A Skmtc generator is a JSR package (or a local directory mirroring
-the same layout). It has a `deno.json` declaring its identity and
-peer dependencies, a `mod.ts` that re-exports the entry default, and
-a `src/` directory with the actual generator code: an entry function
-in `src/mod.ts`, identifier/path conventions in `src/base.ts`,
-enrichment schema in `src/enrichments.ts`, the main Projection class,
-and any supporting Snippet classes. The CLI's `install` adds the
+the same layout). Its `deno.json` gives its identity and its peer
+dependencies. Its `mod.ts` exports the Entry again as the default.
+
+The generator code is in `src/`. The Entry, which represents the
+generator to core, is in `src/mod.ts`. The projection bases are in
+`src/base.ts`, and the enrichment schema is in `src/enrichments.ts`.
+The Projection and Snippet classes have their own files. The CLI's `install` adds the
 JSR specifier; `clone` copies the source locally; both write to the
 project's `deno.json#imports` and the project's `worker.ts` bundles
 all listed generators into a single `bundle.js`.
@@ -32,8 +33,8 @@ The canonical layout for `gen-x`:
 ├── deno.json                 ← package manifest
 ├── mod.ts                    ← top-level re-export
 └── src/
-    ├── mod.ts                ← entry function (toOasOperationEntry, etc.)
-    ├── base.ts               ← toIdentifierName, toExportPath (the customization seams)
+    ├── mod.ts                ← the Entry (toOasOperationEntry, etc.)
+    ├── base.ts               ← projection bases: names and files (the customization seams)
     ├── enrichments.ts        ← Valibot schema for user options
     ├── <MainProjection>.ts   ← the Projection class
     └── <Snippet>.ts          ← supporting Snippet classes (optional, multiple)
@@ -74,17 +75,19 @@ export { default } from './src/mod.ts'
 export * from './src/mod.ts'
 ```
 
-The package's default export is the generator's entry function. The
+The package's default export is the generator's Entry. The
 re-export shape is so that consumers can `import gen from
-'@skmtc/gen-x'` and get the entry function directly.
+'@skmtc/gen-x'` and get the Entry directly.
 
-### `src/mod.ts` (entry)
+### `src/mod.ts` (the Entry)
 
-The function the engine calls to register the generator. Pick the
-factory matching what the generator operates on:
+The Entry is an object that represents the generator to core. It holds
+what core must know about the generator as a whole: its `id`, the
+subjects it takes, its enrichment schema, and `transform`. A generator
+has one Entry. Use the factory for the subjects the generator takes:
 
-- `toOasOperationEntry` — one file per OAS operation
-- `toModelEntry` — one file per schema component (refName)
+- `toOasOperationEntry` — each OAS operation
+- `toModelEntry` — each schema component (refName)
 
 The two share a config skeleton; differences are documented in
 [entry-factories reference](../reference/api/entry-factories.md).
@@ -145,19 +148,21 @@ enrichment routing paths — is in the
 
 ### `src/base.ts` (projection base)
 
-The `toIdentifierName` / `toExportPath` factory — these are the
+A projection base is the foundation of Projections in the generator. A
+generator can have many bases. Each one sets the names, kinds and files
+of the definitions that its Projections make. These are the
 customization seams when the generator is cloned:
 
 ```ts
 // gen-x/src/base.ts
 import { capitalize, camelCase } from '@skmtc/core'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
-import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
+// The entry states the enrichment schema. The base takes its type only.
 export const MyGenBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-  toEnrichmentSchema,
 
   toIdentifierName({ operation }): string {
     // The generator's identifier-naming convention.
@@ -322,8 +327,8 @@ projects — see [clone vs install](clone-vs-install.md#can-two-projects-share-a
 - `mod.ts` (at package root) is the public API — it's what JSR
   treats as `exports`, and what consumers import via `import x from
   '@skmtc/gen-x'`.
-- `src/mod.ts` (inside `src/`) is the actual implementation — the
-  entry function call (`toOasOperationEntry({ ... })`).
+- `src/mod.ts` (inside `src/`) is the actual implementation. It makes
+  the Entry (`toOasOperationEntry({ ... })`).
 
 The split keeps the public API thin (it's just a re-export) and the
 implementation focused.

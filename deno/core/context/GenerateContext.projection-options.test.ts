@@ -37,6 +37,8 @@ import { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
+import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { OasOperationProjection } from '@/dsl/operation/oas/types.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
@@ -66,14 +68,34 @@ class NeutralSnippet extends SnippetBase {
 
 const pet = toSchemaComponentRef('Pet' as RefName)
 
+/** The generators whose models the handler inserts. */
+const PEER_IDS = [
+  '@test/pet',
+  '@test/forgetful',
+  '@test/plain',
+  '@test/maybe'
+]
+
+const PEER_ENTRIES = [
+  toOasOperationEntry({
+    id: '@test/forgetful-operation',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    transform: () => {}
+  }),
+  toWebhookEntry({
+    id: '@test/forgetful-webhook',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    transform: () => {}
+  })
+]
+
 type PetOptions = { suffix: string }
 
 const PetBase = toModelProjectionBase<Enrichments, IdentifierType, PetOptions>(NeutralSnippet, {
   id: '@test/pet',
   toIdentifierName: ({ ref, options }) => `${ref.refName}${options.suffix}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`
 })
 
 class PetModel extends PetBase {
@@ -89,8 +111,7 @@ const ForgetfulBase = toModelProjectionBase<Enrichments, IdentifierType, PetOpti
     id: '@test/forgetful',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
   }
 )
 
@@ -100,12 +121,11 @@ class ForgetfulModel extends ForgetfulBase {
   }
 }
 
-const PlainBase = toModelProjectionBase(NeutralSnippet, {
+const PlainBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/plain',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
 })
 
 class PlainModel extends PlainBase {
@@ -120,8 +140,7 @@ const MaybeBase = toModelProjectionBase<Enrichments, IdentifierType, PetOptions 
     id: '@test/maybe',
     toIdentifierName: ({ ref, options }) => `${ref.refName}${options?.suffix ?? ''}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
   }
 )
 
@@ -131,12 +150,11 @@ class MaybeModel extends MaybeBase {
   }
 }
 
-const HandlerBase = toOasOperationProjectionBase(NeutralSnippet, {
+const HandlerBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/handler',
   toIdentifierName: () => 'handler',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/handlers/handler.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/handlers/handler.ts'
 })
 
 class HandlerProjection extends HandlerBase {
@@ -170,9 +188,13 @@ class ForgetfulWebhook extends toWebhookProjectionBase<Enrichments, IdentifierTy
 /** A non-literal trailing argument carrying a key the helper must not forward. */
 const bag: InsertModelOptions = { destinationPath: '@/somewhere/else.ts' }
 
-class LeakyHandler extends HandlerBase {
-  static override id = '@test/leaky-handler'
-  static override toExportPath = () => '@/handlers/leaky.ts'
+// Its own base: a projection has the id that its base states.
+class LeakyHandler extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+  id: '@test/leaky-handler',
+  toIdentifierName: () => 'handler',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: () => '@/handlers/leaky.ts'
+}) {
   peer = this.insertModel(PlainModel, pet, bag)
 
   override toString() {
@@ -204,8 +226,10 @@ const buildContext = <V extends GeneratedValue>(
     settings: undefined,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    // deno-lint-ignore no-explicit-any
-    toGeneratorConfigMap: () => ({ [projection.id]: entry }) as any
+    // The handler inserts the models of other generators. Each of them is in
+    // the stack, because a generator's enrichments are read with the schema
+    // of its entry.
+    toGeneratorConfigMap: toStackOf(PEER_IDS, {}, [...PEER_ENTRIES, entry])
   })
 }
 

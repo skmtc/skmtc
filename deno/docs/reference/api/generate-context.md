@@ -303,10 +303,33 @@ generators rarely call directly. `args` carries `options` on the same
 terms as the insert calls: required when the projection declares
 options, absent otherwise.
 
+Each method finds the entry with the projection's `id` and calls its
+[`toEnrichments`](entry-factories.md#toenrichments-made-by-the-factory)
+first. Then it calls the projection's statics with the result. It
+throws when the stack has no entry with the `id`, or when the entry
+and the projection have different types.
+
 `toModelContentSettings` calls `toEnrichments` and `toIdentifierType`
 each time. With no options, it calls `toIdentifierName` and
 `toExportPath` once in a run for each projection, ref and variant. With
 options, it calls them each time.
+
+### `parseEnrichments<E>({ generatorId, subjectPath, schema }): E`
+
+Read the `{ subject, generator, stack }` enrichments of a generator and
+parse them with `schema`. The `toEnrichments` of an entry calls it. A
+generator calls `toEnrichments` on its entry.
+
+- `subjectPath` is the place of the subject's values under
+  `[generatorId]`, with the variant. An example is
+  `['/pets', 'get', 'main']`.
+- It records each read. After the run, core uses the record to report
+  the enrichments that nothing read.
+- It reports each key that the schema does not have as
+  `UNKNOWN_ENRICHMENT_KEY`. It does not check the `stack` scope, because
+  all generators share that scope.
+- It throws when a value does not agree with the schema. The message
+  gives the place of each wrong value in `skmtc.config.json`.
 
 ### `resolveSchemaRefOnce(ref): OasSchema | OasRef<'schema'>`
 
@@ -329,7 +352,7 @@ schemas usually use `OasRef.resolve()` instead.
 ### Inside a Projection constructor
 
 ```ts
-// MyBase = toTsOasOperationProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath, toEnrichmentSchema }) in base.ts
+// MyBase = toTsOasOperationProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath }) in base.ts
 
 class MyProjection extends MyBase {
   bodyTypeName: string

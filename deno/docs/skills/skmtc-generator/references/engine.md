@@ -97,13 +97,28 @@ package exports.
   (`@skmtc/gen-zod`), never through a relative path.
 - The engine writes the import for what you insert. You write no import
   for a peer.
+- An insert does not ask the peer if it can render the subject. Only an
+  entry has `isSupported`, and it says which subjects that generator
+  takes in a run. In the `isSupported` of your entry, take only the
+  subjects that your peers can render.
+- A peer must be in the stack, because its entry tells core how to parse
+  its enrichments. An insert of a generator that is not in the stack
+  fails, and the message names the generator to add. List each projection you insert in the entry's `projections`:
+  before the run starts, it then names each of their generators that
+  the stack lacks. This check does not read the list of an entry that
+  `settings.skip` names.
+- A peer in the stack takes every subject that it supports. A consumer
+  who wants only what you insert names the peer in `settings.skip`:
+  its entry stays in the stack. The peer's own peers must be in the
+  stack too, because your insert of the peer can insert them.
 
 What the insert gives you is the convention: the name, the file, the
 form of the declaration. When it is not what you want:
 
-1. Do not call the peer's `toIdentifierName`, `toExportPath` or
-   `toEnrichments`, and do not build a `ref` from a string of your own.
-   Attribution, enrichment routing and recursion all key on real refs.
+1. Do not call the peer's `toIdentifierName` or `toExportPath`, do not
+   read the peer's enrichments, and do not build a `ref` from a string
+   of your own. Attribution, enrichment routing and recursion all key
+   on real refs.
 2. Do not render a wider type for a shape you know
    (`Map<String, Any?>` for a known object).
 3. Find how other code generators solve the same case. The usual
@@ -175,16 +190,51 @@ declares in enrichments. `'main'` is always present.
 consumer writes them in `skmtc.config.json`. Its old name,
 `client.json`, still works, and the CLI reports it as deprecated.
 
+Enrichments are the settings of the generator, in one block under its
+id. So there is one schema, on the entry. For each projection, core:
+
+1. finds the entry that has the projection's id and type;
+2. calls the entry's `toEnrichments`, which the factory makes. It knows
+   where its kind of subject has its values, and gives that place to
+   `context.parseEnrichments`;
+3. reads the three scopes and parses them with the entry's schema;
+4. gives the typed result to `toIdentifierName` and `toExportPath`, and
+   to the projection as `this.settings.enrichments`.
+
+Your part:
+
 - Declare them in `enrichments.ts` as a valibot schema with three
   scopes: `subject`, `generator` and `stack`. That schema is all a
   consumer can set.
+- Give the schema to the entry config as `toEnrichmentSchema`, a
+  function. Each base factory takes the type of
+  the schema as its type argument
+  (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). Write that
+  argument on each base: a base with none has enrichments of type
+  `undefined`. Core does not compare the argument with the schema, so
+  take the type from the schema in `enrichments.ts`
+  (`v.InferOutput<typeof enrichmentSchema>`).
+- The skeleton of this skill pins core 0.59, where a base also takes
+  `toEnrichmentSchema`. Keep that key in the skeleton's `base.ts` while
+  your generator is on a core older than 0.61, and remove it when you
+  move to 0.61.
+- The id of a generator is the `name` in its `deno.json`. Do not set an
+  `id` on a projection class. To give a clone another id, change that
+  `name`.
 - A generator with none exports
-  `toEnrichmentSchema = () => emptyEnrichmentSchema`: a function, in
-  the entry config and in the base factory config.
-- Read the subject scope as `this.settings.enrichments.subject`. Read
-  the other two outside a projection with `toGeneratorEnrichment` and
-  `toStackEnrichment`. Their `skmtc.config.json` keys are `[id]._generator`
-  and `[id]._stack`.
+  `toEnrichmentSchema = () => emptyEnrichmentSchema`, and its bases
+  take `EmptyEnrichments`.
+- In a projection, read each scope from `this.settings.enrichments`. In
+  `transform`, `isSupported` or `toPreviewModule`, call
+  `toEnrichments({ context, operation, variant })` on your own entry (a
+  model entry takes `ref`, a webhook entry takes `webhook`). Give that
+  entry its type, or TypeScript reports TS7022:
+  `const entry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry({ … })`.
+  With no subject, read one scope with `toGeneratorEnrichment` or
+  `toStackEnrichment`.
+- The `skmtc.config.json` keys of the last two scopes are
+  `[id]._generator` and `_stack`. `_stack` is beside the generator ids,
+  because all generators share it.
 - Declare each scope you read. A scope left as `v.undefined()` rejects
   any value at its key, so `_stack` needs every generator of the run to
   declare `stack`. Most stock generators declare `subject` only.

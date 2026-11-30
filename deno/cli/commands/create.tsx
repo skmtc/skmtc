@@ -6,6 +6,8 @@ import type { SkmtcState } from '../components/SkmtcContext.tsx'
 import type { InkRenderFn } from '@/commands/types.ts'
 import { resolveInputMode } from '@/lib/strict-mode.ts'
 import { renderApp } from '@/commands/render-app.tsx'
+import { toScaffoldCoreRange } from '@/lib/generator.ts'
+import { CoreConflictError } from '@/lib/stack-core.ts'
 
 export const description = 'Create new generator'
 
@@ -37,7 +39,19 @@ export const renderCreate = async ({
   if (resolveInputMode() === 'strict') {
     const project = skmtcRoot.findProject(projectName)
 
-    await project.addGenerator({ moduleName: generator, type, language })
+    try {
+      await project.addGenerator({ moduleName: generator, type, language })
+    } catch (error) {
+      if (error instanceof CoreConflictError) {
+        console.error(
+          `Error: @skmtc/core conflict\n\n${error.message}\n\n` +
+            `skmtc create writes a generator for @skmtc/core ${toScaffoldCoreRange()}, the core of this CLI. ` +
+            `No file was written.\n`
+        )
+        Deno.exit(2)
+      }
+      throw error
+    }
 
     console.log(`"${generator}" (${type}, ${language ?? 'typescript'}) generator added to ${projectName}`)
 

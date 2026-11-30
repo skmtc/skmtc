@@ -21,8 +21,7 @@ export const MyBase = toTsModelProjectionBase<EnrichmentSchema>({
   toExportPath({ ref, enrichments, variant }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
     return `@/types/${name}.generated.ts`   // '@/' is basePath; always forward slashes
-  },
-  toEnrichmentSchema
+  }
 })
 ```
 
@@ -59,8 +58,7 @@ export const MyBase = toTsModelProjectionBase<EnrichmentSchema, ShapeOptions>({
   toExportPath({ ref, enrichments, variant, options }) {
     const name = this.toIdentifierName({ ref, enrichments, variant, options })
     return `@/types/${name}.generated.ts`
-  },
-  toEnrichmentSchema
+  }
 })
 ```
 

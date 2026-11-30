@@ -25,9 +25,7 @@ import type {
   ToWebhookIdentifierNameArgs,
   ToWebhookExportPathArgs
 } from '@/dsl/webhook/types.ts'
-import type * as v from 'valibot'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
 /**
  * Configuration for {@link toWebhookProjectionBase}.
@@ -54,25 +52,11 @@ export type WebhookProjectionBaseConfig<
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdType
   toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /**
-   * Required composite schema for the `{ subject, generator, stack }`
-   * enrichment umbrella. Required (not optional) is load-bearing: it is what
-   * lets `static toEnrichments` parse cast-free. A no-enrichment generator
-   * passes `emptyEnrichmentSchema`.
-   */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
-  /**
    * Optional: compute the DEFAULT enrichment values for a webhook from its
    * schema — the seed the CMS persists and the user then edits (vs
-   * {@link toEnrichments}, which READS already-authored values).
+   * the entry's `toEnrichments`, which READS already-authored values).
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-  /**
-   * Family-level applicability predicate. Becomes a static `isSupported`
-   * on the returned base class so other projections can probe it via the
-   * webhook-reference protocol. When omitted, advertises support for every
-   * webhook.
-   */
-  isSupported?: (args: { webhook: OasWebhook; context: GenerateContextType }) => boolean
 }
 
 type ToEnrichmentsArgs = {
@@ -89,7 +73,7 @@ type ToEnrichmentsArgs = {
  * `base` — the generator's language snippet base — so the projection
  * hierarchy is language-bound at its root while core stays language-blind.
  * It exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath`, `toEnrichments`, and `isSupported` statics, inherits the
+ * and `toExportPath` statics, inherits the
  * static `lang` from the base, and injects the webhook `generatorKey`.
  *
  * Defines NO `register` / `registerInto` — those live in the language
@@ -110,25 +94,6 @@ export const toWebhookProjectionBase = <
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
-
-    static isSupported = config.isSupported ?? (() => true)
-
-    static toEnrichments = ({ webhook, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
-      // The three enrichment scopes assembled into the umbrella a generator
-      // reads off `this.settings.enrichments`. Subject is per-item
-      // (`[id][name][method][variant]`) — the variant axis is core-owned, and
-      // the engine has already asserted `'main'` exists; generator and stack
-      // are run-constants (`[id][_generator]`, `[_stack]`). The required
-      // composite schema parses the raw umbrella once — typed, cast-free.
-      // The helper routes the reads through the recording accessor
-      // (consumption audit) and reports schema-dropped keys.
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [webhook.name, webhook.method, variant],
-        schema: config.toEnrichmentSchema()
-      })
-    }
 
     /**
      * Derive the seed enrichment values for a webhook from its schema.

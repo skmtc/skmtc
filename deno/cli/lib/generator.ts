@@ -17,7 +17,59 @@ import type { Project } from '@/lib/project.ts'
 import invariant from 'tiny-invariant'
 import { toBareSpecifiers, type SourceFile } from '@/lib/to-bare-specifiers.ts'
 import { Jsr } from '@/lib/jsr.ts'
-import { readCoreRange, reconcileCorePin } from '@/lib/stack-core.ts'
+import { readCoreRange, reconcileCorePin, toCorePin } from '@/lib/stack-core.ts'
+import { readCliCorePin } from '@/lib/doctor-headless.ts'
+
+/**
+ * The `@skmtc/core` range that the scaffold of `skmtc create` is written
+ * for: the core minor of this CLI, as a caret range (`^0.61.0`). Before
+ * version 1 a minor of core is a breaking change, and a caret range of a 0.x
+ * version stops at the next minor, so the range says exactly that. The
+ * templates are released with the CLI, so they are written for its core.
+ *
+ * `null` when the CLI's own core range cannot be read: then nothing is checked.
+ */
+export const toScaffoldCoreRange = (): string | null => {
+  const [major, minor] = (readCliCorePin() ?? '').split('.')
+
+  return major === undefined || minor === undefined ? null : `^${major}.${minor}.0`
+}
+
+type ReconcileScaffoldCoreArgs = {
+  denoJson: RootDenoJson
+  generatorId: string
+}
+
+/**
+ * Makes sure that the project can run the scaffold, before `skmtc create`
+ * writes a file. The project has one core for all its generators. So this
+ * plans that one pin for the generators the project has plus the scaffold's
+ * range, and moves the pin when one core fits them all.
+ *
+ * @throws CoreConflictError when a generator of the project needs another core minor.
+ */
+export const reconcileScaffoldCore = ({ denoJson, generatorId }: ReconcileScaffoldCoreArgs) =>
+  reconcileCorePin({ denoJson, adding: [{ generatorId, range: toScaffoldCoreRange() }] })
+
+/**
+ * The imports of the scaffold's own `deno.json`: the core range it is
+ * written for. A later command reads the range there when it plans the
+ * project's core, so it cannot move the project to a core that the scaffold
+ * does not run on.
+ *
+ * Call it after {@link reconcileScaffoldCore}, which leaves a JSR core as an
+ * exact pin that the range accepts. `undefined` when the project's core is a
+ * local path or another specifier: a JSR range in the scaffold would put a
+ * second core in the bundle.
+ */
+const toScaffoldImports = (denoJson: RootDenoJson): Record<string, string> | undefined => {
+  const range = toScaffoldCoreRange()
+  const core = denoJson.contents.imports?.['@skmtc/core']
+
+  return range !== null && core !== undefined && toCorePin(core).type === 'exact'
+    ? { '@skmtc/core': `jsr:@skmtc/core@${range}` }
+    : undefined
+}
 
 type GeneratorArgs = {
   projectName: string
@@ -146,6 +198,11 @@ type AddArgs = {
   language?: 'typescript' | 'kotlin'
 }
 
+type CreateFilesArgs = {
+  generatorPath: string
+  project: Project
+}
+
 type PathOptions = {
   relative?: boolean
 }
@@ -172,8 +229,11 @@ export class Generator {
   }
 
   async add({ project, generatorType, language = 'typescript' }: AddArgs) {
+    // Before any file: a project on another core minor cannot run the scaffold.
+    await reconcileScaffoldCore({ denoJson: project.rootDenoJson, generatorId: this.toModuleName() })
+
     const generatorPath = join(toProjectPath(project.name), this.packageName)
-    await this.createFiles(generatorPath, project.manager)
+    await this.createFiles({ generatorPath, project })
 
     switch (generatorType) {
       case 'operation': {
@@ -203,7 +263,7 @@ export class Generator {
     project.rootDenoJson.addWorkspace(this.toPath({ relative: true }))
   }
 
-  async createFiles(generatorPath: string, manager: Manager) {
+  async createFiles({ generatorPath, project }: CreateFilesArgs) {
     await Deno.mkdir(generatorPath, { recursive: true })
 
     await ensureFile(join(generatorPath, 'mod.ts'))
@@ -215,13 +275,14 @@ export class Generator {
           name: this.toModuleName(),
           version: this.version,
           exports: './mod.ts',
+          imports: toScaffoldImports(project.rootDenoJson),
           // Generator doctrine as live diagnostics: deno lint (and the
           // Deno LSP) picks the plugin up from here, so violations
           // surface at edit time with the rule text in the hint.
           lint: { plugins: ['jsr:@skmtc/lint-plugin@^0.1.0'] }
         }
       },
-      manager
+      project.manager
     )
 
     await packageDenoJson.write()

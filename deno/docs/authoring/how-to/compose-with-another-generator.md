@@ -165,9 +165,9 @@ See [how idempotency works](../../explanation/how-idempotency-works.md).
 
 ## Troubleshooting
 
-- **`identifier.name` is undefined** — The peer Projection wasn't
-  created. Check the peer's `isSupported` filter — your call may
-  have been gated out.
+- **`identifier.name` is undefined** — You hold an `Inserted`
+  handle from `insertModel`, not a definition. Use `.toName()` or
+  `.definition`.
 - **Import line not in output** — Confirm the
   `insertNormalizedModel` (or `insertModel`) call actually runs.
   It must be reachable from the Projection's constructor.

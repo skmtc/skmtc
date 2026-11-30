@@ -39,7 +39,6 @@ snippets extend `KtSnippet`.
 ```ts
 export const KtModelBase = toKtModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-  toEnrichmentSchema,
   toIdentifierName({ ref, enrichments }) {
     return enrichments?.subject?.name ?? capitalize(camelCase(ref.refName))
   },

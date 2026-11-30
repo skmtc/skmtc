@@ -14,6 +14,11 @@ renders a placeholder syntax (`m.object({...})`). It is a tree of
 producers as `producers.md` describes: one router, one class for each
 schema type, names in `base.ts`.
 
+The skeleton pins core 0.59. On that core a base also takes
+`toEnrichmentSchema`, so the skeleton's `base.ts` passes it. From core
+0.61 only the entry has it (`engine.md`, "Enrichments and options"):
+remove the key from `base.ts` when you move your generator to 0.61.
+
 1. **Copy** `skeleton/` to your package location; run
    `deno test --allow-env --allow-sys --allow-read` — 9 green tests
    prove the machinery before you touch anything.

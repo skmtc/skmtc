@@ -1,4 +1,5 @@
-import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema } from '@skmtc/core'
+import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type { OasOperationProjectionConstructorArgs, EmptyEnrichments } from '@skmtc/core'
 import { Logger } from '@std/log'
 import { assertEquals, assertThrows } from '@std/assert'
@@ -6,6 +7,21 @@ import { toTsOasOperationIndexBase } from '@/src/toTsOasOperationIndexBase.ts'
 import { toTsOasOperationProjectionBase } from '@/src/toTsOasOperationProjectionBase.ts'
 import { TsMethodValue } from '@/src/TsMethodValue.ts'
 import { toStringLiteral } from '@/src/identifiers.ts'
+
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toOasOperationEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
 
 const toOperation = (method: 'get' | 'post', path: string) =>
   new OasOperation({ path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
@@ -23,15 +39,14 @@ const toContext = (operations: OasOperation[]) =>
     settings: undefined,
     logger: new Logger('test', 'CRITICAL'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf('@test/gen-client')
   })
 
-const ClientBase = toTsOasOperationIndexBase({
+const ClientBase = toTsOasOperationIndexBase<EmptyEnrichments>({
   id: '@test/gen-client',
   toIdentifierName: () => 'PetsClient',
   toIdentifierType: () => ({ type: 'class' }),
-  toExportPath: () => '@/client/PetsClient.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/client/PetsClient.ts'
 })
 
 class PetsClient extends ClientBase {
@@ -40,12 +55,11 @@ class PetsClient extends ClientBase {
   }
 }
 
-const MethodBase = toTsOasOperationProjectionBase({
+const MethodBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: '@test/gen-client',
   toIdentifierName: ({ operation }) => `${operation.method}Pets`,
   toIdentifierType: () => ({ type: 'method' }),
-  toIndex: () => PetsClient,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toIndex: () => PetsClient
 })
 
 /** The method body: a fetch of the operation's path with its method. */
@@ -111,12 +125,11 @@ Deno.test('a class Index holds no declaration that is not a member', () => {
   const getPets = toOperation('get', '/pets')
   const context = toContext([getPets])
 
-  const ConstBase = toTsOasOperationProjectionBase({
+  const ConstBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
     id: '@test/gen-client',
     toIdentifierName: () => 'notAMember',
     toIdentifierType: () => ({ type: 'variable' }),
-    toIndex: () => PetsClient,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toIndex: () => PetsClient
   })
 
   class NotAMember extends ConstBase {

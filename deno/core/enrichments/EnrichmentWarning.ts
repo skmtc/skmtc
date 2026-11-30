@@ -17,7 +17,7 @@
  *    enrichment lookup the engine performs during the generate walk and,
  *    post-walk, flags configured entries no lookup ever touched;
  *  - **unknown-key detection** (`findUnknownKeys`, run inside
- *    `parseEnrichmentUmbrella`) — flags leaf keys the generator's schema
+ *    `GenerateContext.parseEnrichments`) — flags leaf keys the generator's schema
  *    does not declare.
  *
  * Both are warn-level and fail-open: generation output is never affected.

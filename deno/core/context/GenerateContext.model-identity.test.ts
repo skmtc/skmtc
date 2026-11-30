@@ -16,7 +16,7 @@ import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
 import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import { toRefParts } from '@/helpers/refFns.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
@@ -52,8 +52,7 @@ const toProjection = (prefix: string) =>
       `${prefix}:${ref.refPath}:${ref.refName}:${variant}:${options?.suffix ?? ''}`,
     toIdentifierType: () => ({ type: 'entity' }),
     toExportPath: ({ ref, variant, options }) =>
-      `@/${prefix}/${encodeURIComponent(ref.refPath)}/${ref.refName}-${variant}${options?.suffix ?? ''}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+      `@/${prefix}/${encodeURIComponent(ref.refPath)}/${ref.refName}-${variant}${options?.suffix ?? ''}.ts`
   })
 
 const toContext = (settings?: ClientSettings) =>
@@ -62,7 +61,7 @@ const toContext = (settings?: ClientSettings) =>
     settings,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf(['@test/model', '@test/first', '@test/second'])
   })
 
 const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
@@ -187,16 +186,16 @@ Deno.test('two projection classes of one model each get their own name and path'
   )
 })
 
-Deno.test('toEnrichments is asked on every call', () => {
+Deno.test('the enrichments are read on every call', () => {
   const context = toContext()
   const projection = toProjection('model')
-  using toEnrichments = spy(projection, 'toEnrichments')
+  using parseEnrichments = spy(context, 'parseEnrichments')
 
   context.toModelContentSettings({ ref: pet, projection })
   context.toModelContentSettings({ ref: pet, projection })
   context.toModelContentSettings({ ref: pet, projection, options: { suffix: 'Input' } })
 
-  assertSpyCalls(toEnrichments, 3)
+  assertSpyCalls(parseEnrichments, 3)
 })
 
 Deno.test('a second run works out its own name and path', () => {
