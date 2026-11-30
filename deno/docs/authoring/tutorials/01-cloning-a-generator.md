@@ -30,7 +30,10 @@ generators in one invocation.
 
 The CLI copies the published source into
 `.skmtc/my-project/gen-zod/` and updates `.skmtc/my-project/deno.json#imports`
-to point at the local path instead of the JSR specifier. See
+to point at the local path instead of the JSR specifier. It also adds
+each package that gen-zod imports, such as `@skmtc/lang-typescript`
+and `valibot`, to that same file. The clone has no package pins of
+its own, so you change a version in one place. See
 [`skmtc clone` reference](../../reference/cli/clone.md) for the
 command surface.
 
@@ -51,7 +54,7 @@ Typical model-generator layout:
 
 ```
 .skmtc/my-project/gen-zod/
-├── deno.json                   # generator's own package metadata
+├── deno.json                   # name, version, exports and lint; no package pins
 ├── mod.ts                      # exports the Entry (`zodEntry`)
 └── src/
     ├── mod.ts                  # the Entry function
