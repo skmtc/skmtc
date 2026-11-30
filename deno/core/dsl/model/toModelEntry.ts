@@ -12,6 +12,7 @@ import type { PreviewModule } from '@/types/Preview.ts'
 import type * as v from 'valibot'
 
 type ToModelEntryArgs<EnrichmentType = undefined> = {
+  /** The generator's id: the `name` in its `deno.json`. */
   id: string
   /**
    * Every projection class this generator can insert: its own, and each one
@@ -19,18 +20,32 @@ type ToModelEntryArgs<EnrichmentType = undefined> = {
    * {@link DeclaredProjection}. Optional.
    */
   projections?: readonly DeclaredProjection[]
+  /** Inserts the generator's projection for one variant of one model. */
   transform: ({ context, ref, variant }: TransformModelArgs) => void
+  /**
+   * The schema of the generator's enrichments. A generator with none gives
+   * {@link emptyEnrichmentSchema}.
+   */
   toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  /**
+   * Whether the generator supports a model. One that it does not is recorded
+   * as `notSupported`, and `transform` is not called for it. Resolve the schema
+   * here when the answer depends on it (`context.resolveSchemaRefOnce(ref)`).
+   * Defaults to supporting every model.
+   */
   isSupported?: (args: IsSupportedModelArgs) => boolean
   /**
    * Optional: whether this generator entry supports variants. Defaults to a
    * function returning `false` when omitted.
    */
   supportsVariant?: () => boolean
+  /** Optional: the preview module of a model. */
   toPreviewModule?: ({ context, ref, variant }: ToModelPreviewModuleArgs) => PreviewModule
+  /** Optional: asks for a model's enrichments. See {@link EnrichmentRequest}. */
   toEnrichmentRequest?: <RequestedEnrichment extends EnrichmentType>(
     ref: RefParts
   ) => EnrichmentRequest<RequestedEnrichment> | undefined
+  /** Optional: the enrichments a model starts with, derived from the document. */
   toEnrichmentDefaults?: ({
     ref,
     context,
@@ -59,61 +74,31 @@ export type ModelEntry<EnrichmentType = undefined> = {
 }
 
 /**
- * Creates a model transformation entry for the SKMTC pipeline.
+ * Creates the entry of a model generator: what the generator's `mod.ts`
+ * exports, and what the engine runs.
  *
- * This function creates a standardized model entry that defines how to transform
- * OpenAPI schema objects into model artifacts. Model entries are used by the
- * generation pipeline to process schemas and create output files.
+ * The engine calls `transform` for each model of the document that the
+ * generator supports and the settings do not leave out, once for each variant.
+ * `transform` inserts the generator's projection into its file.
  *
- * The resulting entry includes transformation logic, preview generation,
- * mapping generation, enrichment handling, and schema validation.
- *
- * @template EnrichmentType - Type of enrichments that can be applied to models
+ * @template EnrichmentType - The enrichments that `toEnrichmentSchema` parses
  * @param args - Configuration for the model entry
- * @param args.id - Unique identifier for this model entry
- * @param args.transform - Function to transform schemas into artifacts
- * @param args.isSupported - Optional capability gate; a model whose predicate
- *   returns `false` is recorded `notSupported` and its `transform` is skipped.
- *   Resolve the schema inside the predicate when needed
- *   (`context.resolveSchemaRefOnce(ref)`). Defaults to supporting every model.
- * @param args.toPreviewModule - Optional function to generate preview modules
- * @param args.toEnrichmentSchema - Optional function to provide enrichment validation
- * @param args.toEnrichmentRequest - Optional function to request enrichments
- * @returns Model entry object for use in the generation pipeline
+ * @returns The entry, for the generator to export
  *
- * @example Basic model entry
+ * @example A generator with no enrichments
  * ```typescript
- * import { toModelEntry } from '@skmtc/core';
+ * import { emptyEnrichmentSchema, toModelEntry, type EmptyEnrichments } from '@skmtc/core'
+ * import { MyProjection } from './MyProjection.ts'
+ * import denoJson from '../deno.json' with { type: 'json' }
  *
- * const typeScriptModelEntry = toModelEntry({
- *   id: 'typescript-models',
- *   transform: ({ context, ref }) => {
- *     context.insertModel(TsModel, ref);
- *   },
- *   toPreviewModule: ({ context, ref }) => ({
- *     group: 'forms',
- *     title: `${ref.refName} Model`,
- *     description: 'Generated TypeScript interface'
- *   })
- * });
- * ```
- *
- * @example Model entry with enrichments
- * ```typescript
- * const validationModelEntry = toModelEntry({
- *   id: 'validation-schemas',
- *   transform: ({ context, ref }) => {
- *     context.insertModel(ValidationModel, ref);
- *   },
- *   toEnrichmentSchema: () => v.object({
- *     strict: v.optional(v.boolean()),
- *     nullable: v.optional(v.boolean())
- *   }),
- *   toEnrichmentRequest: (ref) => ({
- *     path: `models.${ref.refName}`,
- *     schema: enrichmentSchema
- *   })
- * });
+ * export const myEntry = toModelEntry<EmptyEnrichments>({
+ *   id: denoJson.name,
+ *   projections: [MyProjection],
+ *   toEnrichmentSchema: () => emptyEnrichmentSchema,
+ *   transform({ context, ref, variant }) {
+ *     context.insertModel(MyProjection, ref, { variant })
+ *   }
+ * })
  * ```
  */
 export const toModelEntry = <EnrichmentType = undefined>({

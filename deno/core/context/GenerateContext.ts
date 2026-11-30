@@ -315,55 +315,31 @@ export type ToModelSettingsArgs = {
  */
 export type InsertReturn<V extends GeneratedValue, EnrichmentType> = Inserted<V, EnrichmentType>
 
-/**
- * The generation context for the second phase of the SKMTC transformation pipeline.
- *
- * `GenerateContext` manages the transformation of parsed OAS (OpenAPI Schema) objects
- * into code artifacts using pluggable generators. It provides APIs for model and operation
- * generation, file management, dependency tracking, and artifact registration.
- *
- * ## Key Responsibilities
- *
- * - **Generator Orchestration**: Executes pluggable model and operation generators
- * - **Schema Processing**: Provides utilities for working with OAS schemas and references
- * - **File Management**: Handles file creation, imports, exports, and dependencies
- * - **Artifact Registration**: Collects generated definitions and files for rendering
- * - **Type System Integration**: Bridges OAS types with generator-specific type systems
- * - **Settings Management**: Handles skipping logic and client customizations
- *
- * ## Generator Integration
- *
- * The context works with two main types of generators:
- * - **Model Generators**: Transform schema definitions into type definitions
- * - **Operation Generators**: Transform API operations into client functions
- *
- * @example Basic usage in a model generator
- * ```typescript
- * import { ModelProjectionBase } from '@skmtc/core';
- *
- * class TypeScriptInterface extends ModelProjectionBase {
- *   generate(): Definition {
- *     const schema = this.context.resolveSchemaRefOnce(this.ref);
- *
- *     return new Definition({
- *       context: this.context,
- *       identifier: createType(this.ref.refName),
- *       description: schema.description,
- *       value: {
- *         generatorKey: this.generatorKey,
- *         content: this.generateInterfaceBody(schema)
- *       }
- *     });
- *   }
- * }
- * ```
- */
-
 /** A non-null object — the subject-scope leaf of an enrichment-defaults umbrella
  *  (`{ fields, title, … }`). Narrows `unknown` without an `as` cast. */
 const isEnrichmentLeaf = (value: unknown): value is EnrichmentDefaultsLeaf =>
   typeof value === 'object' && value !== null
 
+/**
+ * The context of the generate phase, the second of the three phases.
+ *
+ * The engine runs each generator over the parsed document and passes this
+ * context to its `transform`. A generator uses it to:
+ *
+ * - insert a projection: {@link insertModel}, {@link insertOperation},
+ *   {@link insertWebhook} and {@link insertNormalizedModel}. Each one makes the
+ *   definition on the first call, uses that definition again after it, and adds
+ *   the import to the file that needs it
+ * - register imports and definitions in a file: {@link register}
+ * - look up a model's schema: {@link resolveSchemaRefOnce}
+ *
+ * @example Insert a projection for each model
+ * ```typescript
+ * transform({ context, ref, variant }) {
+ *   context.insertModel(MyProjection, ref, { variant })
+ * }
+ * ```
+ */
 export class GenerateContext implements GenerateContextType {
   #files: Map<string, FileBase>
   /** Each subject whose generation threw: its trail and the error message. */
