@@ -1,0 +1,96 @@
+import { assertEquals } from '@std/assert'
+import { PyBody } from '@/src/PyBody.ts'
+import { PyCall, PyKeywordArgument } from '@/src/PyCall.ts'
+import { PyClassValue } from '@/src/PyClassValue.ts'
+import { PyDict, PyDictEntry } from '@/src/PyDict.ts'
+import { PyDocstring } from '@/src/PyDocstring.ts'
+import { PyFunctionValue } from '@/src/PyFunctionValue.ts'
+import { PyIndented } from '@/src/PyIndented.ts'
+import { PyList } from '@/src/PyList.ts'
+import { PyParameter } from '@/src/PyParameter.ts'
+import { PyParameters } from '@/src/PyParameters.ts'
+import { PySubscript } from '@/src/PySubscript.ts'
+
+Deno.test('PyList leaves out an absent item and keeps a falsy value', () => {
+  assertEquals(`${PyList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
+  assertEquals(`${PyList.toUnion(['Cat', 'Dog'])}`, 'Cat | Dog')
+})
+
+Deno.test('PyIndented indents each line and leaves an empty line empty', () => {
+  assertEquals(`${new PyIndented('a\n\nb')}`, '    a\n\n    b')
+})
+
+Deno.test('PyBody renders pass for an empty block', () => {
+  assertEquals(`${new PyBody([])}`, '    pass')
+})
+
+Deno.test('PyBody reads its statements when it renders', () => {
+  // The trap: an Index gets its members after its constructor ran. A body
+  // that copied the array in its constructor would render `pass`.
+  const members: string[] = []
+  const body = new PyBody(members, { separator: '\n\n' })
+
+  members.push('def a(self) -> None:\n    pass', 'def b(self) -> None:\n    pass')
+
+  assertEquals(
+    `${body}`,
+    '    def a(self) -> None:\n        pass\n\n    def b(self) -> None:\n        pass'
+  )
+})
+
+Deno.test('PyDocstring renders nothing with no text and escapes a closing quote', () => {
+  assertEquals(`${new PyDocstring(undefined)}`, '')
+  assertEquals(`${new PyDocstring('A pet.')}`, '"""A pet."""')
+  assertEquals(`${new PyDocstring('ends """ here"')}`, '"""ends \\"\\"\\" here\\""""')
+})
+
+Deno.test('PyParameters adds the * marker only before a keyword-only parameter', () => {
+  const self = new PyParameter({ name: 'self' })
+  const petId = new PyParameter({ name: 'pet_id', type: 'str' })
+  const limit = new PyParameter({ name: 'limit', type: 'int | None', defaultValue: 'None' })
+
+  assertEquals(`${new PyParameters({ positional: [self, petId] })}`, 'self, pet_id: str')
+  assertEquals(
+    `${new PyParameters({ positional: [self], keywordOnly: [limit] })}`,
+    'self, *, limit: int | None = None'
+  )
+})
+
+Deno.test('PyClassValue renders bases, docstring and indented members', () => {
+  const value = new PyClassValue({
+    bases: ['BaseModel'],
+    description: 'A pet.',
+    members: ['id: int', 'name: str']
+  })
+
+  assertEquals(`class Pet${value}`, 'class Pet(BaseModel):\n    """A pet."""\n    id: int\n    name: str')
+})
+
+Deno.test('PyFunctionValue renders a signature and an indented body', () => {
+  const value = new PyFunctionValue({
+    parameters: new PyParameters({ positional: [new PyParameter({ name: 'self' })] }),
+    returnType: 'Pet',
+    statements: [
+      new PyCall({
+        callee: 'return self._client.request',
+        args: [
+          '"get"',
+          new PyKeywordArgument({
+            name: 'query',
+            value: new PyDict([new PyDictEntry({ key: 'page-size', value: 'page_size' })])
+          }),
+          new PyKeywordArgument({
+            name: 'cast_to',
+            value: new PySubscript({ value: 'list', items: ['Pet'] })
+          })
+        ]
+      })
+    ]
+  })
+
+  assertEquals(
+    `def list${value}`,
+    'def list(self) -> Pet:\n\n' +
+      '    return self._client.request("get", query={"page-size": page_size}, cast_to=list[Pet])'
+  )
+})
