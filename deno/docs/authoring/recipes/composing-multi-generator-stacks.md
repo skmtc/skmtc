@@ -212,9 +212,8 @@ peer artifacts.
 **(i) Demo-stitch: register an import in `@/demo.tsx`.**
 
 ```ts
-context.register({
-  imports: { [this.settings.exportPath]: [this.settings.identifier.name] },
-  destinationPath: '@/demo.tsx'
+this.registerInto('@/demo.tsx', {
+  imports: { [this.settings.exportPath]: [this.settings.identifier.name] }
 })
 ```
 

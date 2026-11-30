@@ -534,9 +534,14 @@ invalidated, used during cascade pruning. See
 
 ### `register`
 
-The lowest-level registration method on `GenerateContext`, mutating the
-file map at `destinationPath`; the only legitimate way to add imports.
-See
+How generator code adds imports, re-exports and definitions to a file.
+Use the `register` function of the language package, or `register` and
+`registerInto` on a projection. They make the file when it does not
+exist, then call `context.register`.
+
+`context.register` is the lowest level, a method of `GenerateContext`.
+It takes the language's import objects, and throws when the file does
+not exist. Generator code does not call it directly. See
 [how-generators-produce-output §register](../concepts/how-generators-produce-output.md#contextregister-destinationpath-imports-definitions-reexports-).
 
 ### "Registered definition mismatch"

@@ -289,8 +289,9 @@ register their own imports against it.
 
 The composition model handles file *bodies* — declarations and
 the snippets inside them. It does **not** handle imports. Imports
-travel through a separate channel: `context.register({ imports,
-destinationPath })`.
+travel through a separate channel: the language package's
+`register(context, { imports, destinationPath })`, or `this.register`
+in a projection or a snippet.
 
 Why the split:
 

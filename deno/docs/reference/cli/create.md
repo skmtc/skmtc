@@ -55,8 +55,8 @@ scaffold:
 
 | `<type>` | Factory used | Constructor args |
 |---|---|---|
-| `operation` | `toOasOperationProjectionBase` | `{ context, operation, settings }` |
-| `model` | `toModelProjectionBase` | `{ context, ref, settings }` |
+| `operation` | `toTsOasOperationProjectionBase` | `{ context, operation, settings }` |
+| `model` | `toTsModelProjectionBase` | `{ context, ref, settings }` |
 
 For models the constructor receives the model's `ref`
 (`{ refName, refPath }`), not a schema. The Projection constructor
@@ -82,7 +82,7 @@ For `<type> = model` (example: generator name `my-zod-schema` →
 ├── mod.ts                          # top-level entry stub
 └── src/
     ├── mod.ts                      # the Entry function (toModelEntry)
-    ├── base.ts                     # toModelProjectionBase({...}) — the Projection base
+    ├── base.ts                     # toTsModelProjectionBase({...}) — the Projection base
     └── <MainModule>Projection.ts   # the Projection class extending the base
 ```
 
@@ -95,7 +95,7 @@ For `<type> = operation` (example: `internal-fetch` →
 ├── mod.ts
 └── src/
     ├── mod.ts                      # the Entry function (toOasOperationEntry)
-    ├── base.ts                     # toOasOperationProjectionBase({...})
+    ├── base.ts                     # toTsOasOperationProjectionBase({...})
     └── <MainModule>.ts             # the Projection class
 ```
 
@@ -123,7 +123,7 @@ from the CLI's auth state, not hard-coded:
 ```
 
 The scope falls back through `Project.addGenerator` in
-`cli/lib/project.ts–349`:
+`cli/lib/project.ts`:
 
 1. **Explicit scope from the input.** If you ran
    `skmtc create my-api @myorg/my-zod-schema model`, the scope is

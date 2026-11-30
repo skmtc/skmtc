@@ -45,8 +45,8 @@ file, branch-specific schema) without mutating the project's
 The project's pinned source — read from
 `.skmtc/<project>/.settings/skmtc.config.json`. The `source` field lives
 at the **top level** of `skmtc.config.json`, **not** inside `settings`.
-The CLI reads it as `parsed.source` (see
-`cli/lib/agent-context-headless.ts–158`).
+The CLI reads it as `parsed.source` (see `readClientJson` in
+`cli/lib/agent-context-headless.ts`).
 
 This is the typical configured state. See the [`source` field
 reference in client-json-schema.md](client-json-schema.md#source-top-level-optional)
