@@ -26,8 +26,8 @@ and calls `entry.transform({ context, operation | webhook | ref,
 variant })` on each. **`transform` returns `void` — the engine does
 nothing with a return value.** All artifact production happens through
 side effects on `context` — `register`, `insertOperation`,
-`insertModel`, `insertNormalizedModel`. A Projection class is
-instantiated only when one of the `insert*` calls reaches its Driver;
+`insertWebhook`, `insertModel`, `insertNormalizedModel`. A Projection
+class is instantiated only when one of the `insert*` calls reaches its Driver;
 a Projection that nobody asks for is never constructed.
 
 ## What `GenerateContext.toArtifacts` actually does

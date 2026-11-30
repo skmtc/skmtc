@@ -17,7 +17,7 @@ machinery. Files:
   threads it into the `toOasOperationGeneratorKey` call so the
   resulting Definition's `generatorKey` carries the variant.
 - `toOasOperationEntry.ts` — pipeline-side factory. Wraps user's
-  `isSupported` / `transform` etc. in a config object. `isSupported`
+  `isSupported` / `transform` etc. in an Entry. `isSupported`
   defaults to `() => true`.
 - `OasOperationDriver.ts` — the insertion lifecycle (compose
   `ContentSettings`, look up via `findDefinition`, integrity-check
