@@ -12,7 +12,8 @@ import type { Range, SemVer } from '@std/semver/types'
  * version of each. This module plans those entries before any file is
  * written.
  *
- * The rule is the one `planCorePin` has for core. For each name:
+ * The rule is the one `planCorePin` has for core. For each package that a
+ * generator of the command imports:
  * - the pins that count are the ones of the generators the command clones,
  *   and the ones a local generator that stays has in its own `deno.json`.
  *   An exact pin (`1.5.0`) accepts what `^1.5.0` accepts;
@@ -22,6 +23,9 @@ import type { Range, SemVer } from '@std/semver/types'
  * - the root gets the highest version that satisfies them all, as an exact
  *   pin unless every pin has the same text. When there is none, the command
  *   stops.
+ *
+ * A package that only a generator that stays imports is not planned: the
+ * command does not change what it found there.
  *
  * `@skmtc/core` is not planned here: `planCorePin` in `stack-core.ts` owns it.
  */
@@ -35,30 +39,42 @@ const CLI_OWNED = ['@skmtc/core', '@skmtc/worker', '@skmtc/server']
 /** `jsr:@scope/name@<version or range>` or `npm:name@<version or range>`, with no subpath. */
 const versionedPin = /^(jsr|npm):(@[^/@]+\/[^/@]+|[^/@]+)@([^/]+)$/
 
+/** The lowest version of one part of a range. */
+type Lower = {
+  version: SemVer
+  /** From `*` or `1.x`: a part of it was not a number, so no pin names this version. */
+  isWildcard: boolean
+}
+
 type Pin = {
   raw: string
   /** `jsr:@scope/name`: two pins of one name must agree on it. */
   source: string
   /** `@scope/name`, with no scheme. */
   packageName: string
-  /** The lowest version of each part of the range (`^1 || ^3` has two). */
-  lowers: SemVer[]
+  /** One for each part of the range that has a lower bound (`^1 || ^3` has two, `<2` has none). */
+  lowers: Lower[]
   range: Range
   /** One version, and not a range. */
   isExact: boolean
 }
 
-/** `*` and `1.x` give a part that is not a number: the lowest version is then 0. */
-const toNumber = (part: number): number => (Number.isNaN(part) ? 0 : part)
-
-const toLowers = (range: Range): SemVer[] =>
+const toLowers = (range: Range): Lower[] =>
   range.flatMap(comparators =>
     comparators
-      .flatMap(({ operator, major, minor, patch, prerelease = [] }) =>
-        operator === undefined || operator === '>=' || operator === '='
-          ? [{ major: toNumber(major), minor: toNumber(minor), patch: toNumber(patch), prerelease, build: [] }]
+      .flatMap(({ operator, major, minor, patch, prerelease = [] }) => {
+        const parts = [major, minor, patch]
+        const [lowMajor, lowMinor, lowPatch] = parts.map(part => (Number.isNaN(part) ? 0 : part))
+
+        return operator === undefined || operator === '>=' || operator === '='
+          ? [
+              {
+                version: { major: lowMajor, minor: lowMinor, patch: lowPatch, prerelease, build: [] },
+                isWildcard: parts.some(Number.isNaN)
+              }
+            ]
           : []
-      )
+      })
       .slice(0, 1)
   )
 
@@ -73,11 +89,10 @@ const toPin = (raw: string): Pin | undefined => {
   const [, scheme, packageName, version] = match
   const isExact = tryParse(version) !== undefined
   const range = tryParseRange(isExact ? `^${version}` : version)
-  const lowers = range === undefined ? [] : toLowers(range)
 
-  return range === undefined || lowers.length === 0
+  return range === undefined
     ? undefined
-    : { raw, source: `${scheme}:${packageName}`, packageName, lowers, range, isExact }
+    : { raw, source: `${scheme}:${packageName}`, packageName, lowers: toLowers(range), range, isExact }
 }
 
 /**
@@ -117,15 +132,17 @@ export type GeneratorImports = {
 type PlanRootImportsArgs = {
   /** The `imports` of the project's root `deno.json`. */
   current: Record<string, string>
+  /** The generators the command clones. Each package they import is planned. */
+  cloning: GeneratorImports[]
   /**
-   * The pins that the root must satisfy: of each generator the command
-   * clones, and of each local generator that stays and has pins of its own.
-   * An entry that {@link isRootPackage} refuses is not planned.
+   * The local generators that stay, with the pins of their own `deno.json`.
+   * A pin of a package that is planned counts. Their other pins do not: the
+   * command does not plan a package that none of its generators imports.
    */
-  needed: GeneratorImports[]
+  staying: GeneratorImports[]
 }
 
-type Needed = { from: string; pin: Pin }
+type Needed = { name: string; from: string; pin: Pin }
 
 type PlanNameArgs = {
   name: string
@@ -143,51 +160,65 @@ const planName = ({ name, rootRaw, needed }: PlanNameArgs): { value?: string; co
   }
 
   const pins = needed.map(({ pin }) => pin)
+  const [first] = pins
   const toConflict = (): ImportConflict => ({ name, pins: needed.map(({ from, pin }) => ({ from, pin: pin.raw })) })
 
-  if (pins.some(({ source }) => source !== pins[0].source)) {
+  if (pins.some(({ source }) => source !== first.source)) {
     return { conflict: toConflict() }
   }
 
-  // The root's pin is first, so it wins a tie.
-  const rootLowers = rootPin?.source === pins[0].source ? rootPin.lowers : []
-  const chosen = [...rootLowers, ...pins.flatMap(({ lowers }) => lowers)]
-    .filter(version => pins.every(({ range }) => satisfies(version, range)))
-    .reduce<SemVer | undefined>(
-      (best, version) => (best === undefined || compare(version, best) > 0 ? version : best),
+  // A root pin of another registry is another package: it is replaced. The
+  // root's bounds are first, so the root wins a tie.
+  const sameSourceRoot = rootPin?.source === first.source ? rootPin : undefined
+  const chosen = [...(sameSourceRoot?.lowers ?? []), ...pins.flatMap(({ lowers }) => lowers)]
+    .filter(({ version }) => pins.every(({ range }) => satisfies(version, range)))
+    .reduce<Lower | undefined>(
+      (best, lower) => (best === undefined || compare(lower.version, best.version) > 0 ? lower : best),
       undefined
     )
+  const isOneText = pins.every(({ raw }) => raw === first.raw)
 
+  // No bound to choose from, as for `<2`: the one text that every pin has is
+  // all there is to write. With more than one text, nothing is known to fit.
   if (chosen === undefined) {
-    return { conflict: toConflict() }
+    return isOneText ? { value: first.raw } : { conflict: toConflict() }
   }
 
   // A text is kept only when it cannot resolve outside what the pins accept:
   // the root's own exact pin, or the one text that every pin has. Any other
   // range can resolve above the version that was checked.
-  if (rootPin?.isExact === true && equals(rootPin.lowers[0], chosen)) {
-    return { value: rootPin.raw }
+  if (sameSourceRoot?.isExact === true && equals(sameSourceRoot.lowers[0].version, chosen.version)) {
+    return { value: sameSourceRoot.raw }
   }
 
-  const [first] = pins
-  const isOnlyText = pins.every(({ raw }) => raw === first.raw) && first.lowers.some(lower => equals(lower, chosen))
+  if (isOneText && first.lowers.some(({ version }) => equals(version, chosen.version))) {
+    return { value: first.raw }
+  }
 
-  return { value: isOnlyText ? first.raw : `${first.source}@${format(chosen)}` }
+  // Every pin is a wildcard, so each accepts any version, and no pin names
+  // one that exists: a pin's own text, not `0.0.0`.
+  return { value: chosen.isWildcard ? first.raw : `${first.source}@${format(chosen.version)}` }
 }
 
-/** The root entries for the packages that a set of generators needs. Writes nothing. */
-export const planRootImports = ({ current, needed }: PlanRootImportsArgs): RootImportsPlan => {
-  const entries = needed.flatMap(({ generatorId, imports }) =>
+/** The root entries for the packages that the cloned generators import. Writes nothing. */
+export const planRootImports = ({ current, cloning, staying }: PlanRootImportsArgs): RootImportsPlan => {
+  const toNeeded = ({ generatorId, imports }: GeneratorImports): Needed[] =>
     Object.entries(imports).flatMap(([name, raw]) => {
       const pin = isRootPackage(name, raw) ? toPin(raw) : undefined
       return pin === undefined ? [] : [{ name, from: generatorId, pin }]
     })
-  )
-  const names = Array.from(new Set(entries.map(({ name }) => name))).sort()
+
+  const fromCloning = cloning.flatMap(toNeeded)
+  const fromStaying = staying.flatMap(toNeeded)
+  const names = Array.from(new Set(fromCloning.map(({ name }) => name))).sort()
 
   const planned = names.map(name => ({
     name,
-    ...planName({ name, rootRaw: current[name], needed: entries.filter(entry => entry.name === name) })
+    ...planName({
+      name,
+      rootRaw: current[name],
+      needed: [...fromStaying, ...fromCloning].filter(entry => entry.name === name)
+    })
   }))
 
   const conflicts = planned.flatMap(({ conflict }) => (conflict === undefined ? [] : [conflict]))

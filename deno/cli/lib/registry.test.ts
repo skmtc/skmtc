@@ -201,6 +201,16 @@ Deno.test('toRegistryGenerator - refuses an item whose deno.json names another p
     RegistryItemError,
     'it has no deno.json.'
   )
+
+  // The package schema needs exports. Without this check, its error is not
+  // one that the command reads.
+  const { exports: _exports, ...withoutExports } = denoJson
+  const noExports = { target: '~/gen-zod/deno.json', content: JSON.stringify(withoutExports) }
+  assertThrows(
+    () => toRegistryGenerator({ item: { ...item, files: [noExports, source] }, ...asked }),
+    RegistryItemError,
+    'its deno.json has no exports.'
+  )
 })
 
 Deno.test('toRegistryGenerator - refuses JSON that is not a registry item', () => {
@@ -320,12 +330,26 @@ Deno.test('fetchRegistryItem - a refused net permission is an error, not a read 
     async () => {
       await assertRejects(
         () => fetchRegistryItem({ scopeName: '@skmtc', packageName: 'gen-zod', version: '0.6.10' }),
-        Error,
+        RegistryItemError,
         '--allow-net=example.com'
       )
     },
     { JSR_URL: undefined, SKMTC_REGISTRY_URL: 'https://example.com/r/{name}.json' }
   )
+})
+
+Deno.test('fetchRegistryItem - a refused net permission for the default registry reads JSR', async () => {
+  // A CLI that may reach only jsr.io cloned from JSR before the registry.
+  const { errors } = await withFetch(
+    () => {
+      throw new Deno.errors.NotCapable('Requires net access to "raw.githubusercontent.com:443"')
+    },
+    async () => {
+      assertEquals(await fetchRegistryItem({ scopeName: '@skmtc', packageName: 'gen-zod', version: '0.6.10' }), null)
+    }
+  )
+
+  assertStringIncludes(errors[0], 'Reading @skmtc/gen-zod@0.6.10 from JSR.')
 })
 
 Deno.test('toRegistryItemUrl - the JSR host is compared without its case', async () => {

@@ -24,10 +24,9 @@ import {
   isRootPackage,
   planRootImports
 } from '@/lib/root-imports.ts'
-import { dirname } from '@std/path/dirname'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
 import type { NamedGenerator } from '@/lib/complete-stack.ts'
-import { readCoreRange, reconcileCorePin, toCorePin } from '@/lib/stack-core.ts'
+import { readCoreRange, reconcileCorePin, toCorePin, toLocalDenoJsonPath } from '@/lib/stack-core.ts'
 import { readCliCorePin } from '@/lib/doctor-headless.ts'
 
 /**
@@ -510,9 +509,9 @@ const isRootImport = (name: string, value: string): boolean => !isGeneratorName(
 
 /** Whether source has the import name as a quoted specifier, alone or with a subpath. */
 const hasSpecifier = (content: string, name: string): boolean =>
-  (name.endsWith('/') ? [`'${name}`, `"${name}`] : [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`]).some(text =>
-    content.includes(text)
-  )
+  ["'", '"', '`']
+    .flatMap(quote => (name.endsWith('/') ? [`${quote}${name}`] : [`${quote}${name}${quote}`, `${quote}${name}/`]))
+    .some(text => content.includes(text))
 
 type ReadLocalImportsArgs = {
   denoJson: RootDenoJson
@@ -533,7 +532,8 @@ const readLocalImports = async ({ denoJson, except }: ReadLocalImportsArgs): Pro
 
   const read = await Promise.all(
     local.map(async ([generatorId, modulePath]) => {
-      const path = join(toProjectPath(denoJson.projectName), dirname(modulePath), 'deno.json')
+      // The rule of the core check, which also takes an absolute path.
+      const path = toLocalDenoJsonPath({ denoJson, modulePath })
       const parsed: unknown = await Deno.readTextFile(path).then(JSON.parse).catch(() => undefined)
       const imports =
         typeof parsed === 'object' && parsed !== null && 'imports' in parsed ? parsed.imports : undefined
@@ -616,13 +616,10 @@ export const cloneGenerators = async ({
   })
   const rootPlan = planRootImports({
     current: denoJson.contents.imports ?? {},
-    needed: [
-      ...(await readLocalImports({ denoJson, except: cloningIds })),
-      ...downloads.map(({ generator, download }) => ({
-        generatorId: generator.toModuleName(),
-        imports: download.imports
-      }))
-    ].map(toRootImports)
+    cloning: downloads
+      .map(({ generator, download }) => ({ generatorId: generator.toModuleName(), imports: download.imports }))
+      .map(toRootImports),
+    staying: (await readLocalImports({ denoJson, except: cloningIds })).map(toRootImports)
   })
 
   if (rootPlan.type === 'conflict') {

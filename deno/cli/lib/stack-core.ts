@@ -245,7 +245,7 @@ type ToLocalDenoJsonPathArgs = {
   modulePath: string
 }
 
-const toLocalDenoJsonPath = ({ denoJson, modulePath }: ToLocalDenoJsonPathArgs): string => {
+export const toLocalDenoJsonPath = ({ denoJson, modulePath }: ToLocalDenoJsonPathArgs): string => {
   const folder = dirname(modulePath)
   return isAbsolute(folder) ? join(folder, 'deno.json') : join(toProjectPath(denoJson.projectName), folder, 'deno.json')
 }

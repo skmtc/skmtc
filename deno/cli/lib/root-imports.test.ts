@@ -34,7 +34,8 @@ Deno.test('isRootPackage - the CLI chooses core, worker and server', () => {
 Deno.test('planRootImports - a name the root does not have is added', () => {
   const plan = planRootImports({
     current: { '@skmtc/core': 'jsr:@skmtc/core@0.60.1' },
-    needed: [needs('@skmtc/gen-zod', 'valibot', 'npm:valibot@1.5.0')]
+    staying: [],
+    cloning: [needs('@skmtc/gen-zod', 'valibot', 'npm:valibot@1.5.0')]
   })
 
   assertEquals(plan, { type: 'set', imports: { valibot: 'npm:valibot@1.5.0' } })
@@ -43,7 +44,8 @@ Deno.test('planRootImports - a name the root does not have is added', () => {
 Deno.test('planRootImports - @skmtc/core is left to the core plan', () => {
   const plan = planRootImports({
     current: { '@skmtc/core': 'jsr:@skmtc/core@0.60.0' },
-    needed: [needs('@skmtc/gen-zod', '@skmtc/core', 'jsr:@skmtc/core@0.61.0')]
+    staying: [],
+    cloning: [needs('@skmtc/gen-zod', '@skmtc/core', 'jsr:@skmtc/core@0.61.0')]
   })
 
   assertEquals(plan, { type: 'set', imports: {} })
@@ -55,7 +57,8 @@ Deno.test('planRootImports - a pin that an earlier clone left in the root does n
   // that counted would refuse each update of a clone to a new lang minor.
   const plan = planRootImports({
     current: { '@skmtc/lang-typescript': 'jsr:@skmtc/lang-typescript@0.17.1' },
-    needed: [needs('@skmtc/gen-zod', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.1')]
+    staying: [],
+    cloning: [needs('@skmtc/gen-zod', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.1')]
   })
 
   assertEquals(plan, {
@@ -69,10 +72,8 @@ Deno.test('planRootImports - a local generator that stays, with a pin of its own
   // project would run two versions.
   const plan = planRootImports({
     current: {},
-    needed: [
-      needs('@acme/gen-old', 'valibot', 'npm:valibot@1.5.0'),
-      needs('@skmtc/gen-zod', 'valibot', 'npm:valibot@2.0.0')
-    ]
+    staying: [needs('@acme/gen-old', 'valibot', 'npm:valibot@1.5.0')],
+    cloning: [needs('@skmtc/gen-zod', 'valibot', 'npm:valibot@2.0.0')]
   })
 
   assertEquals(plan, {
@@ -89,10 +90,77 @@ Deno.test('planRootImports - a local generator that stays, with a pin of its own
   })
 })
 
+Deno.test('planRootImports - a package that only a generator that stays imports is not planned', () => {
+  // The command clones gen-zod, which does not import x. Two old clones that
+  // disagree on x, or a root pin of x that one of them does not use, are as
+  // the command found them: it neither refuses nor moves the root's x.
+  const plan = planRootImports({
+    current: { x: 'npm:x@1.0.0' },
+    staying: [needs('@acme/gen-old', 'x', 'npm:x@^2.0.0'), needs('@acme/gen-older', 'x', 'npm:x@^3.0.0')],
+    cloning: [needs('@skmtc/gen-zod', 'valibot', 'npm:valibot@1.5.0')]
+  })
+
+  assertEquals(plan, { type: 'set', imports: { valibot: 'npm:valibot@1.5.0' } })
+})
+
+Deno.test('planRootImports - a root pin of another registry is replaced, also at the same version', () => {
+  // npm:@zod/zod and jsr:@zod/zod are two packages. With the root's entry
+  // kept, the clone would run the other one with no message.
+  const plan = planRootImports({
+    current: { '@zod/zod': 'npm:@zod/zod@4.0.0' },
+    staying: [],
+    cloning: [needs('@acme/gen-a', '@zod/zod', 'jsr:@zod/zod@4.0.0')]
+  })
+
+  assertEquals(plan, { type: 'set', imports: { '@zod/zod': 'jsr:@zod/zod@4.0.0' } })
+})
+
+Deno.test('planRootImports - a range with no lower bound still counts', () => {
+  // `<2` has no version to offer, and it still refuses the root's 3.0.0.
+  assertEquals(
+    planRootImports({
+      current: { x: 'npm:x@3.0.0' },
+      staying: [],
+      cloning: [needs('@acme/gen-a', 'x', 'npm:x@<2')]
+    }),
+    { type: 'set', imports: { x: 'npm:x@<2' } }
+  )
+  // A root version that it accepts stays.
+  assertEquals(
+    planRootImports({
+      current: { x: 'npm:x@1.4.0' },
+      staying: [],
+      cloning: [needs('@acme/gen-a', 'x', 'npm:x@<2')]
+    }),
+    { type: 'set', imports: {} }
+  )
+  // Another pin gives the version, and `<2` is checked against it.
+  assertEquals(
+    planRootImports({
+      current: {},
+      staying: [],
+      cloning: [needs('@acme/gen-a', 'x', 'npm:x@<2'), needs('@acme/gen-b', 'x', 'npm:x@^2.1.0')]
+    }).type,
+    'conflict'
+  )
+})
+
+Deno.test('planRootImports - two wildcard pins give a wildcard, not a version that no pin names', () => {
+  // Each accepts any version. 0.0.0 fits both, and may not be published.
+  const plan = planRootImports({
+    current: {},
+    staying: [],
+    cloning: [needs('@acme/gen-a', 'x', 'npm:x@*'), needs('@acme/gen-b', 'x', 'npm:x@x')]
+  })
+
+  assertEquals(plan, { type: 'set', imports: { x: 'npm:x@*' } })
+})
+
 Deno.test('planRootImports - the root keeps a higher version that every pin accepts', () => {
   const plan = planRootImports({
     current: { 'tiny-invariant': 'npm:tiny-invariant@1.3.5' },
-    needed: [needs('@skmtc/gen-msw', 'tiny-invariant', 'npm:tiny-invariant@^1.3.3')]
+    staying: [],
+    cloning: [needs('@skmtc/gen-msw', 'tiny-invariant', 'npm:tiny-invariant@^1.3.3')]
   })
 
   // Nothing to write: the root's entry stays as it is.
@@ -102,7 +170,8 @@ Deno.test('planRootImports - the root keeps a higher version that every pin acce
 Deno.test('planRootImports - two exact pins of one minor give the higher one', () => {
   const plan = planRootImports({
     current: {},
-    needed: [
+    staying: [],
+    cloning: [
       needs('@skmtc/gen-typescript', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.0'),
       needs('@skmtc/gen-zod', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.1')
     ]
@@ -117,7 +186,8 @@ Deno.test('planRootImports - two exact pins of one minor give the higher one', (
 Deno.test('planRootImports - before version 1, two generators on another minor are a conflict', () => {
   const plan = planRootImports({
     current: {},
-    needed: [
+    staying: [],
+    cloning: [
       needs('@skmtc/gen-typescript', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.18.4'),
       needs('@skmtc/gen-zod', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.1')
     ]
@@ -130,7 +200,8 @@ Deno.test('planRootImports - ranges that differ give the exact version that was 
   // `^1.4.1` in the root would resolve to the newest 1.x, which `~1.4.0` refuses.
   const plan = planRootImports({
     current: {},
-    needed: [needs('@acme/gen-a', 'x', 'npm:x@~1.4.0'), needs('@acme/gen-b', 'x', 'npm:x@^1.4.1')]
+    staying: [],
+    cloning: [needs('@acme/gen-a', 'x', 'npm:x@~1.4.0'), needs('@acme/gen-b', 'x', 'npm:x@^1.4.1')]
   })
 
   assertEquals(plan, { type: 'set', imports: { x: 'npm:x@1.4.1' } })
@@ -139,7 +210,8 @@ Deno.test('planRootImports - ranges that differ give the exact version that was 
 Deno.test('planRootImports - one range that every generator has is written as it is', () => {
   const plan = planRootImports({
     current: {},
-    needed: [
+    staying: [],
+    cloning: [
       needs('@skmtc/gen-msw', 'tiny-invariant', 'npm:tiny-invariant@^1.3.3'),
       needs('@skmtc/gen-express', 'tiny-invariant', 'npm:tiny-invariant@^1.3.3')
     ]
@@ -151,7 +223,8 @@ Deno.test('planRootImports - one range that every generator has is written as it
 Deno.test('planRootImports - a root range that can resolve outside a pin is replaced by an exact version', () => {
   const plan = planRootImports({
     current: { x: 'npm:x@^1.0.2' },
-    needed: [needs('@acme/gen-a', 'x', 'npm:x@~1.0.0')]
+    staying: [],
+    cloning: [needs('@acme/gen-a', 'x', 'npm:x@~1.0.0')]
   })
 
   assertEquals(plan, { type: 'set', imports: { x: 'npm:x@1.0.2' } })
@@ -161,7 +234,8 @@ Deno.test('planRootImports - each part of an || range is a candidate', () => {
   // 3.1.0 fits both. Only the lowest bound of each pin would find none.
   const plan = planRootImports({
     current: {},
-    needed: [
+    staying: [],
+    cloning: [
       needs('@acme/gen-a', 'x', 'npm:x@^1.0.0 || ^3.0.0'),
       needs('@acme/gen-b', 'x', 'npm:x@^2.0.0 || ^3.1.0')
     ]
@@ -174,7 +248,8 @@ Deno.test('planRootImports - a * pin accepts the version another generator needs
   // `*` parses to parts that are not numbers. Compared as they are, they throw.
   const plan = planRootImports({
     current: { x: 'npm:x@*' },
-    needed: [needs('@acme/gen-a', 'x', 'npm:x@*'), needs('@acme/gen-b', 'x', 'npm:x@^1.2.0')]
+    staying: [],
+    cloning: [needs('@acme/gen-a', 'x', 'npm:x@*'), needs('@acme/gen-b', 'x', 'npm:x@^1.2.0')]
   })
 
   assertEquals(plan, { type: 'set', imports: { x: 'npm:x@1.2.0' } })
@@ -183,7 +258,8 @@ Deno.test('planRootImports - a * pin accepts the version another generator needs
 Deno.test('planRootImports - one name from two registries is a conflict', () => {
   const plan = planRootImports({
     current: {},
-    needed: [needs('@acme/gen-a', 'x', 'npm:x@1.0.0'), needs('@acme/gen-b', 'x', 'jsr:x@1.0.0')]
+    staying: [],
+    cloning: [needs('@acme/gen-a', 'x', 'npm:x@1.0.0'), needs('@acme/gen-b', 'x', 'jsr:x@1.0.0')]
   })
 
   assertEquals(plan.type, 'conflict')
@@ -193,7 +269,8 @@ Deno.test('planRootImports - a root entry that is a path stays', () => {
   // A path to a checkout is the user's choice, as it is for a local core.
   const plan = planRootImports({
     current: { '@skmtc/lang-typescript': '../../skmtc/deno/lang-typescript/mod.ts' },
-    needed: [needs('@skmtc/gen-zod', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.1')]
+    staying: [],
+    cloning: [needs('@skmtc/gen-zod', '@skmtc/lang-typescript', 'jsr:@skmtc/lang-typescript@0.19.1')]
   })
 
   assertEquals(plan, { type: 'set', imports: {} })
@@ -202,7 +279,8 @@ Deno.test('planRootImports - a root entry that is a path stays', () => {
 Deno.test('planRootImports - an entry that is not for the root is not planned', () => {
   const plan = planRootImports({
     current: {},
-    needed: [{ generatorId: '@acme/gen-a', imports: { '@/': './src/', '@skmtc/worker': 'jsr:@skmtc/worker@9.9.9' } }]
+    staying: [],
+    cloning: [{ generatorId: '@acme/gen-a', imports: { '@/': './src/', '@skmtc/worker': 'jsr:@skmtc/worker@9.9.9' } }]
   })
 
   assertEquals(plan, { type: 'set', imports: {} })

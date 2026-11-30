@@ -265,6 +265,8 @@ const peerFiles: Record<string, string> = {
     `import * as v from 'npm:valibot@1.5.0'`,
     `import { green } from 'jsr:@std/fmt@^1.0.0/colors'`,
     `import { local } from '@/local.ts'`,
+    // In backticks: the rewrite to a bare specifier reads these too.
+    'export const lazy = () => import(`npm:tiny-invariant@^1.3.3`)',
     `export const peer = [v, green, local]`,
     ''
   ].join('\n')
@@ -821,6 +823,7 @@ Deno.test('cloneGenerators - a path and a pin with a subpath stay in the clone, 
       assertEquals(denoJson.contents.imports, {
         '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
         '@std/fmt': 'jsr:@std/fmt@^1.0.0',
+        'tiny-invariant': 'npm:tiny-invariant@^1.3.3',
         valibot: 'npm:valibot@1.5.0',
         '@skmtc/gen-peer': './gen-peer/mod.ts'
       })

@@ -221,6 +221,10 @@ const toPackageDenoJson = ({ content, url, moduleName, version }: ToPackageDenoJ
     throw new RegistryItemError(url, `its deno.json does not name ${moduleName}@${version}.`)
   }
 
+  if (parsed.output.exports === undefined || parsed.output.exports === null) {
+    throw new RegistryItemError(url, 'its deno.json has no exports.')
+  }
+
   return JSON.stringify(
     Object.fromEntries(Object.entries(parsed.output).filter(([key]) => PACKAGE_FIELDS.includes(key))),
     null,
@@ -269,13 +273,17 @@ export const fetchRegistryItem = async ({
     return null
   }
 
-  // No answer is a reason to read JSR. A refused permission is not: the user
-  // named this registry, and a silent read from JSR would hide that the CLI
-  // may not reach it.
+  // No answer is a reason to read JSR. So is a refused net permission for
+  // the default registry: a CLI that may reach only JSR cloned from JSR
+  // before the registry. For a registry that the user named it is an error:
+  // a silent read from JSR would hide that the CLI may not reach it.
   const toReason = (error: unknown): string => {
-    if (error instanceof Deno.errors.NotCapable || error instanceof Deno.errors.PermissionDenied) {
-      throw new Error(
-        `The CLI has no permission to read ${url}. Run it with --allow-net=${new URL(url).host}, or unset SKMTC_REGISTRY_URL.`
+    const isRefused = error instanceof Deno.errors.NotCapable || error instanceof Deno.errors.PermissionDenied
+
+    if (isRefused && readEnv('SKMTC_REGISTRY_URL') !== undefined) {
+      throw new RegistryItemError(
+        url,
+        `the CLI has no net permission for ${new URL(url).host}. Run it with --allow-net=${new URL(url).host}, or unset SKMTC_REGISTRY_URL.`
       )
     }
 

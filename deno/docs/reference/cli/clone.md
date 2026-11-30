@@ -171,9 +171,11 @@ Its value is a URL with `{name}` where the item name goes, such as
 its version: `gen-zod@0.6.10`.
 
 The CLI must have net permission for the host in
-`SKMTC_REGISTRY_URL`. The installed CLI allows a fixed list of hosts.
-If Deno refuses the permission, `clone` stops and names the
-`--allow-net` value to add. It does not read from JSR in its place.
+`SKMTC_REGISTRY_URL`. This matters when you run the CLI with a list
+of hosts in `--allow-net`. If Deno refuses the permission, `clone`
+stops with exit code 1 and names the `--allow-net` value to add. It
+does not read from JSR in its place. For the default registry, a
+refused permission is no answer, and `clone` reads from JSR.
 
 `clone` checks an item before it writes a file, and stops with exit
 code 1 when a check fails:
@@ -236,9 +238,11 @@ project has one version of each package:
 { "name": "@skmtc/gen-zod", "version": "0.6.10", "exports": "./mod.ts", "imports": {} }
 ```
 
-The root gets the highest version that every pin of a package
-accepts. An exact pin (`1.5.0`) accepts what `^1.5.0` accepts. These
-pins count:
+`clone` plans each package that a generator of the command imports.
+It does not change the entry of any other package. For a package that
+it plans, the root gets the highest version that every pin accepts.
+An exact pin (`1.5.0`) accepts what `^1.5.0` accepts. These pins
+count:
 
 - the pins of each generator that the command clones;
 - the pins in the `deno.json` of each local generator that stays.
