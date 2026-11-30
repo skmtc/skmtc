@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-kotlin
-version: 0.12.0
+version: 0.13.0
 description: >
   The Kotlin target-language layer for Skmtc generators
   (@skmtc/lang-kotlin): base factories, KtSnippet, the eight entity
@@ -146,31 +146,43 @@ never copy) — or class-level annotations and KDoc silently vanish.
 
 ## 7. Sanitization and @SerialName
 
-`sanitizePropertyName(name)`: plain → unchanged; hard keyword or invalid
-→ **backticked**; JVM-unescapable characters → **throws** ("rename +
-@SerialName"). Renames are NOT its job — serialization annotations
-handle wire-name mismatches, and the two compose: decide the annotation
-by comparing the *unescaped* chosen name with the wire key
-(`` `object` `` needs no @SerialName; `user_id`→`userId` does). Only the
-28 hard keywords escape; soft/modifier keywords (`value`, `data`,
-`sealed`) are legal identifiers. Canonical pairing:
-`sanitizePropertyName(camelCase(key))`.
+`sanitize(name, { type: 'identifier', onFail })` makes a name valid for a
+class, a function, a property or a parameter. The result has two values:
+
+- `name`: the name without backticks. Compare it with the wire key. If they
+  are different, the property needs `@SerialName`. `` `object` `` needs none,
+  and `user_id` → `userId` does.
+- `toString()`: the code, in **backticks** when the name is a hard keyword,
+  has only underscores, or is not a plain ASCII identifier.
+
+Backticks cannot keep an empty name, a control character, or any of
+`` . ; : \ / [ ] < > ` ``. For these, `onFail: 'clean'` (the default) changes
+the name, and `'throw'` throws. Soft keywords (`value`, `data`, `sealed`)
+need no backticks. `sanitize` does not choose the case, so call it as
+`sanitize(camelCase(key), { type: 'identifier' })`.
+
+`toIdentifierName` returns the code (`.toString()`), because references use
+that name as it is. A file name uses `.name`.
+
+`sanitizePropertyName` is the older helper. It returns only the code, and it
+throws for those characters, except the other control characters. It does not
+correct an empty name or one that has only underscores.
 
 ## 8. Worked example — kotlinx data class (current API, engine-pinned)
 
 Per-property loop inside the data-class value snippet:
 
 ```ts
-const propertyName = sanitizePropertyName(camelCase(key))
+const propertyName = sanitize(camelCase(key), { type: 'identifier' })
 const annotations: KtAnnotation[] = []
-if (propertyName.replaceAll('`', '') !== key) {
+if (propertyName.name !== key) {
   annotations.push(new KtAnnotation({
     context, destinationPath,
     name: 'SerialName', packageName: 'kotlinx.serialization', args: [`"${key}"`]
   }))
 }
 parameters.push({
-  name: propertyName,
+  name: propertyName.toString(),
   type: value,                     // the SNIPPET — never `${value}`
   defaultValue: isRequired ? undefined : 'null',
   annotations

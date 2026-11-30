@@ -631,7 +631,7 @@
     ]
   },
   "@skmtc/lang-typescript": {
-    "minor": "0.18",
+    "minor": "0.19",
     "deno": "2.9.8",
     "exports": {
       "BookendsType": "0f89585728b82193",
@@ -689,6 +689,7 @@
       "TsMethodValueArgs": "a6c80ebedea81b51",
       "TsModelProjectionBaseClass": "7963fe1cb464f415",
       "TsModelProjectionInstance": "08296c92bc299e28",
+      "TsNameType": "d932f8d515e49d7c",
       "TsOasOperationIndexBaseClass": "6af0ea959d9f4526",
       "TsOasOperationIndexInstance": "5b5fc285df969545",
       "TsOasOperationProjectionBaseClass": "3479701df95cd9f6",
@@ -697,6 +698,8 @@
       "TsProperty": "d5f14127155265a0",
       "TsReExport": "74ece34072f719f7",
       "TsRegisterArgs": "9a9539e364aa0b2e",
+      "TsSanitizeArgs": "30b6c9692feccaba",
+      "TsSanitizedName": "de05bf332df2f128",
       "TsSnippet": "6d9ac9b8894498c0",
       "TsWebhookProjectionBaseClass": "98c716da3d8582f7",
       "TsWebhookProjectionInstance": "69e4e0d8501a98f8",
@@ -720,6 +723,7 @@
       "keyValues": "4f6b3689e480be7d",
       "langId": "51edce5f2b7ec576",
       "register": "1a936b0ecb1fd505",
+      "sanitize": "61eedfca01497a31",
       "sanitizeIdentifier": "f9969fb62c83d3de",
       "sanitizePropertyName": "9e9683efbd44b96b",
       "toAnyStringExceptPattern": "4610e7634112873a",

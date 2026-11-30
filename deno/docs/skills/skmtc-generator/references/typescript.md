@@ -173,12 +173,21 @@ hand-roll keyword lists yourself:
 | the variable of an operation parameter | `toParameterVariable(name)` (`user-id` → `userId`, `export` → `exportValue`): the name `FunctionParameter` and `toPathTemplate` use. |
 | an object key | `handleKey(key)`: quotes it only when needed |
 | a property access | `handlePropertyName(name, parent)` |
-| a destructured property that is not a parameter | `sanitizePropertyName(name)`: a rename pair when needed |
+| a destructured property that is not a parameter | `sanitize` for the key (`type: 'property'`) and for the variable (`type: 'variable'`): `class: classValue`. Choose the case of the variable first. |
 | a string literal | `toStringLiteral(value)`, never `'${value}'` or `"${value}"` |
 | a JSDoc comment | `withDescription(value, { description })`: escapes `*/` |
 | a regex that matches exact text | `escapeRegExpText(text)` |
 | a regex for any string except some names | `toAnyStringExceptPattern({ names })` |
 | a regex literal in code | `toRegExpLiteral(source, flags?)` |
+
+`sanitize(name, { type, onFail })` makes one name valid for its position. It
+needs `@skmtc/lang-typescript` 0.19 or later, so check the version in the
+generator's `deno.json`. `type` is `property`, `variable` or `type`. In a template, the result is the
+code for the name, and its `name` has no quotes. When the position cannot
+have the name, even in quotes, `clean` (the default) changes it and `throw`
+throws. Use it for a type name that can be a built-in type:
+`sanitize('string', { type: 'type' })` gives `stringValue`, and
+`sanitizeIdentifier('string')` gives `string`.
 
 `toRegExpLiteral` throws a `SyntaxError` on a pattern or flags that are not
 valid JavaScript (`(?i)`, a trailing `\`, `'gg'`). A throw fails the whole
