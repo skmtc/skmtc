@@ -17,6 +17,7 @@
     "typescript"
   ],
   "skills": [
-    "./skmtc-generator"
+    "./skmtc-generator",
+    "./skmtc-lang-python"
   ]
 }

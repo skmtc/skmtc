@@ -10,7 +10,8 @@ description: >
   and indentation. Use ALONGSIDE skmtc-generator whenever a generator
   writes Python.
 metadata:
-  internal: true
+  describes:
+    '@skmtc/lang-python': '0.1'
 ---
 
 # The Python layer (@skmtc/lang-python)

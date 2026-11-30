@@ -17,15 +17,15 @@ This directory is the canonical home for skills. The previous location
 
 ## The skill ecosystem
 
-Two skills are **published**: installable by anyone with a skills-capable
+Three skills are **published**: installable by anyone with a skills-capable
 agent, listed in `.claude-plugin/marketplace.json`, and rendered on skmtc.dev.
 The rest are **internal** — they stay in this directory, carry
 `metadata.internal: true` in frontmatter so `npx skills` hides them, and the
 plugin manifests do not list them.
 
 The published skills ship as two Claude Code plugins. `skmtc` (this folder's
-`.claude-plugin/plugin.json`) carries the generator-authoring skill and
-is the plugin submitted to the Claude directory. `skmtc-cli` is a plugin of its
+`.claude-plugin/plugin.json`) carries the generator-authoring skill and the Python layer
+skill, and is the plugin submitted to the Claude directory. `skmtc-cli` is a plugin of its
 own: a `marketplace.json` entry whose source is the `skmtc-cli/` folder, with no
 `plugin.json`. It stays out of `skmtc` because its CI deploy steps read
 `$SKMTC_HUB_TOKEN` and its install step runs `curl … | sh`, which the directory
@@ -42,6 +42,7 @@ of `skmtc` depends on nothing. Both plugins share one version, which
 | --- | --- | --- |
 | [`skmtc-generator/`](skmtc-generator/) | Writing and editing generators: producers, what Skmtc already does, the steps, and the finish pass, with references and a skeleton | 0.17.5 |
 | [`skmtc-cli/`](skmtc-cli/) | When to use the CLI and how to reach its guide. The guide itself is in the CLI: `skmtc guide` | 0.6.3 |
+| [`skmtc-lang-python/`](skmtc-lang-python/) | The Python target-language layer, for a generator that writes Python: modules from export paths, deferred imports, indentation, and the declaration and type positions. Load it with `skmtc-generator` | 0.1.0 |
 
 `skmtc-generator` is one skill, so an author loads one thing. Its
 `SKILL.md` holds what every path needs: what a producer is, the table of what
@@ -78,7 +79,6 @@ belongs in the CLI. Until 0.6.0 that text was this skill's `reference.md` and
 | [`skmtc-architecture/`](skmtc-architecture/) | System mental model for building infrastructure around Skmtc | Platform-team audience, not generator authors |
 | [`skmtc-debug/`](skmtc-debug/) | Diagnose failures — no output, wrong output, errors | Leans on repo-internal diagnostics |
 | [`skmtc-lang-kotlin/`](skmtc-lang-kotlin/) | The Kotlin target-language layer; source↔skill sync enforced by `verify-docs`, worked example pinned by `lang-kotlin/src/skill-example.test.ts` | Kotlin publication deferred |
-| [`skmtc-lang-python/`](skmtc-lang-python/) | The Python target-language layer: modules from export paths, deferred imports, indentation, and the declaration and type positions | New with the Python generators (`@skmtc/gen-pydantic` and `@skmtc/gen-httpx-pydantic`, public from 0.1.0); not in the published plugin yet |
 | [`skmtc-retro/`](skmtc-retro/) | Capture session friction/wins to the friction log | Internal feedback tooling |
 | [`skmtc-retro-review/`](skmtc-retro-review/) | Aggregate friction logs into patterns and priorities | Internal feedback tooling |
 | [`docs-writing/`](docs-writing/) | Documentation craft — Diátaxis, style rules, page templates | Internal authoring tooling |
