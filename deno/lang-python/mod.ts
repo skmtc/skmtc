@@ -44,6 +44,7 @@ export {
   type PyIdentifierType
 } from '@/src/PyIdentifier.ts'
 export { PyDefinition, type PyDefinitionArgs } from '@/src/PyDefinition.ts'
+export { PyDecorators, isPyDecorated, type PyDecorated } from '@/src/PyDecorators.ts'
 export {
   createClass,
   createFunction,

@@ -230,6 +230,7 @@ class RequestStatement {
 }
 
 class ResourceMethod extends MethodBase {
+  decorators = ['override']
   value: PyFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
@@ -260,9 +261,11 @@ Deno.test('each operation adds an indented method to one class', () => {
     `${context.getFile('@/petstore/resources/pets.py')}`,
     'from .._resource import SyncAPIResource\n\n\n' +
       'class Pets(SyncAPIResource):\n' +
+      '    @override\n' +
       '    def get_pets(self) -> object:\n' +
       '        """get /pets"""\n' +
       '        return self._client.request("get", "/pets")\n\n' +
+      '    @override\n' +
       '    def post_pets(self) -> object:\n' +
       '        """post /pets"""\n' +
       '        return self._client.request("post", "/pets")\n'

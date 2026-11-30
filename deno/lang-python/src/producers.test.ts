@@ -52,6 +52,8 @@ Deno.test('PyParameters adds the * marker only before a keyword-only parameter',
   const limit = new PyParameter({ name: 'limit', type: 'int | None', defaultValue: 'None' })
 
   assertEquals(`${new PyParameters({ positional: [self, petId] })}`, 'self, pet_id: str')
+  // The trap: an absent keyword-only parameter must not leave a bare `*`.
+  assertEquals(`${new PyParameters({ positional: [self], keywordOnly: [undefined] })}`, 'self')
   assertEquals(
     `${new PyParameters({ positional: [self], keywordOnly: [limit] })}`,
     'self, *, limit: int | None = None'

@@ -2,6 +2,7 @@ import { DefinitionBase } from '@skmtc/core'
 import type { GeneratedValue, GenerateContextType } from '@skmtc/core'
 import type { PyIdentifier } from '@/src/PyIdentifier.ts'
 import type { PyEntityType } from '@/src/createIdentifier.ts'
+import { PyDecorators } from '@/src/PyDecorators.ts'
 
 /** Constructor arguments for {@link PyDefinition}. */
 export type PyDefinitionArgs<Value extends GeneratedValue> = {
@@ -40,18 +41,25 @@ const pyValueSeparators = {
  * that renders one.
  *
  * A Python docstring is the first statement of a body, so a description is
- * a part of the value (`docstring`) and not of the definition.
+ * a part of the value and not of the definition.
+ *
+ * Decorators render above the head. The neutral `Lang.toDefinition` has no
+ * place for them, so the value carries them: see
+ * {@link import('@/src/PyDecorators.ts').PyDecorated}.
  */
 export class PyDefinition<
   Value extends GeneratedValue = GeneratedValue
 > extends DefinitionBase<Value> {
   declare identifier: PyIdentifier
+  decorators: PyDecorators
 
   constructor({ context, identifier, value }: PyDefinitionArgs<Value>) {
     super({ context, identifier, value })
+
+    this.decorators = new PyDecorators(value)
   }
 
   override toString(): string {
-    return `${this.identifier}${pyValueSeparators[this.identifier.type]}${this.value}`
+    return `${this.decorators}${this.identifier}${pyValueSeparators[this.identifier.type]}${this.value}`
   }
 }
