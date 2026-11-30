@@ -1,4 +1,5 @@
 import type { Generator } from '@/lib/generator.ts'
+import { format } from '@std/semver/format'
 import { maxSatisfying } from '@std/semver/max-satisfying'
 import { parse } from '@std/semver/parse'
 import { parseRange } from '@std/semver/parse-range'
@@ -43,7 +44,14 @@ export type JsrPkgMetaVersions = {
   }
 }
 
-/** Runtime shape for {@link Jsr.tryGetLatestMeta} — `latest` is a string
+/** What {@link Jsr.readMeta} read. */
+export type MetaRead =
+  | { type: 'found'; meta: JsrPkgMetaVersions }
+  /** The registry has no such package, or every version of it is yanked. */
+  | { type: 'unpublished' }
+  | { type: 'failed'; reason: string }
+
+/** Runtime shape for {@link Jsr.readMeta} — `latest` is a string
  *  and `versions` a map, or the answer is not a package meta document.
  *  (A package whose versions are all yanked reports `latest: null`; that
  *  fails here, which is the right answer for a version comparison.) */
@@ -121,6 +129,20 @@ export class Jsr {
   }: GetLatestMetaArgs & { timeoutMs?: number }): Promise<
     JsrPkgMetaVersions | undefined
   > {
+    const read = await Jsr.readMeta({ scopeName, packageName, timeoutMs })
+    return read.type === 'found' ? read.meta : undefined
+  }
+
+  /**
+   * The package's meta, or why there is none, for a caller that tells the
+   * user. A package that is not published is not the same as a registry
+   * that did not answer. Never throws or prints.
+   */
+  static async readMeta({
+    scopeName,
+    packageName,
+    timeoutMs
+  }: GetLatestMetaArgs & { timeoutMs: number }): Promise<MetaRead> {
     try {
       const url = toJsrUrl(`${scopeName}/${packageName}/meta.json`)
       const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
@@ -129,12 +151,19 @@ export class Jsr {
         // 404s the package, or an incident at jsr.io, would otherwise
         // leak one per `skmtc doctor` run.
         await res.body?.cancel()
-        return undefined
+        return res.status === 404
+          ? { type: 'unpublished' }
+          : { type: 'failed', reason: `${url} returned ${res.status}.` }
       }
-      const parsed = v.safeParse(jsrPkgMetaVersionsSchema, await res.json())
-      return parsed.success ? parsed.output : undefined
-    } catch {
-      return undefined
+
+      const meta: unknown = await res.json()
+      if (v.is(jsrPkgMetaVersionsSchema, meta)) return { type: 'found', meta }
+
+      return v.is(v.object({ latest: v.null() }), meta)
+        ? { type: 'unpublished' }
+        : { type: 'failed', reason: `${url} did not return the versions of a package.` }
+    } catch (error) {
+      return { type: 'failed', reason: error instanceof Error ? error.message : String(error) }
     }
   }
 
@@ -183,11 +212,7 @@ export class Jsr {
       )
     }
 
-    const { major, minor, patch } = parsedVersion
-
-    const version = `${major}.${minor}.${patch}`
-
-    return version
+    return format(parsedVersion)
   }
 
   /**

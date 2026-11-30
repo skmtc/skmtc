@@ -24,6 +24,7 @@ import { captureStdout } from '@/tests/strict-mode-helpers.test.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 import { assertRejects } from '@std/assert/rejects'
 import { assertMatch } from '@std/assert/match'
+import { existsSync } from '@std/fs/exists'
 import { bundleHeadless } from '@/lib/bundle-headless.ts'
 import { installHeadless } from '@/lib/install-headless.ts'
 import { findMissingGenerators } from '@/lib/missing-generators.ts'
@@ -1099,12 +1100,36 @@ Deno.test('runDoctor - required-generators fails for a published generator, and 
 })
 
 Deno.test('runDoctor - required-generators names the resolved version for a range a shell would change', async () => {
+  // Not the lowest version of `^0.1.0`, which is what cmd.exe makes of it.
+  const registry = toStackRegistry([needsB, genB, { ...needsB, version: '0.1.5' }])
+
+  for (const range of ['*', '^0.1.0', '~0.1.0', '0.1']) {
+    await withJsrRegistryServer(registry, async () => {
+      await withStackProject(
+        { imports: { '@acme/gen-a': `jsr:@acme/gen-a@${range}` } },
+        async ({ projectPath }) => {
+          const check = await runRequiredGeneratorsCheck(projectPath)
+          assertStringIncludes(check?.hint ?? '', '`skmtc install @acme/gen-a@0.1.5 api`')
+        }
+      )
+    })
+  }
+})
+
+Deno.test('runDoctor - required-generators fails for a project that is a member of a workspace', async () => {
   await withJsrRegistryServer(toStackRegistry([needsB, genB]), async () => {
     await withStackProject(
-      { imports: { '@acme/gen-a': 'jsr:@acme/gen-a@*' } },
+      {
+        imports: { '@acme/gen-a': 'jsr:@acme/gen-a@0.1.0' },
+        files: { '../../deno.json': JSON.stringify({ workspace: ['./.skmtc/api'] }) }
+      },
       async ({ projectPath }) => {
         const check = await runRequiredGeneratorsCheck(projectPath)
-        assertStringIncludes(check?.hint ?? '', '`skmtc install @acme/gen-a@0.1.0 api`')
+
+        assertEquals(check?.status, 'error')
+        assertStringIncludes(check?.message ?? '', '@acme/gen-b ← @acme/gen-a')
+        // Nor does it write the lock at the root.
+        assertEquals(existsSync(join(projectPath, '..', '..', 'deno.lock')), false)
       }
     )
   })

@@ -380,7 +380,7 @@ export class Generator {
     // clones resolves to its local copy through the root, whatever the order.
     const rootImports = denoJson.contents.imports ?? {}
 
-    PackageDenoJson.create(
+    const packageDenoJson = PackageDenoJson.create(
       {
         path: toClonePath('deno.json'),
         contents: {
@@ -394,6 +394,7 @@ export class Generator {
       },
       manager
     )
+    await packageDenoJson.writeOrThrow()
 
     denoJson.addImport(this.toModuleName(), this.toModPath({ relative: true }))
     denoJson.addWorkspace(this.toPath({ relative: true }))

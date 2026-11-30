@@ -1,6 +1,6 @@
 import { existsSync } from '@std/fs/exists'
 import { join } from '@std/path/join'
-import { writeFileSafeDir } from '@/lib/file.ts'
+import { writeFileOrThrow, writeFileSafeDir } from '@/lib/file.ts'
 import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { rootDenoJson, type RootDenoJson as RootDenoJsonType } from '@skmtc/core/DenoJson'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
@@ -126,12 +126,21 @@ export class RootDenoJson {
     this.contents = { ...this.contents, workspace: [...workspace, path] }
   }
 
+  /**
+   * Logs a failure: the manager writes every project's file this way, also
+   * for a command that changes none. Use {@link writeOrThrow} when the
+   * command must fail with it.
+   */
   async write() {
-    const path = RootDenoJson.toPath(this.projectName)
+    await writeFileSafeDir(RootDenoJson.toPath(this.projectName), this.#toText())
+  }
 
-    const content = JSON.stringify(this.contents, null, 2)
+  async writeOrThrow() {
+    await writeFileOrThrow(RootDenoJson.toPath(this.projectName), this.#toText())
+  }
 
-    await writeFileSafeDir(path, content)
+  #toText() {
+    return JSON.stringify(this.contents, null, 2)
   }
 }
 

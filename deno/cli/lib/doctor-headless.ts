@@ -814,11 +814,11 @@ const checkProjectRequiredGenerators = async ({
 
   try {
     const configPath = join(projectPath, 'deno.json')
-    const { imports } = v.parse(rootDenoJson, JSON.parse(await Deno.readTextFile(configPath)))
+    const contents = v.parse(rootDenoJson, JSON.parse(await Deno.readTextFile(configPath)))
     const missing = await findMissing({
       projectPath,
       configPath,
-      imports,
+      contents,
       timeoutMs: MODULE_GRAPH_TIMEOUT_MS
     })
 
@@ -838,7 +838,7 @@ const checkProjectRequiredGenerators = async ({
       id,
       status: 'error',
       message: `Project "${projectName}" does not have every generator that its generators need:\n${lines.join('\n')}`,
-      hint: toRequiredGeneratorsHint({ projectName, imports, missing }),
+      hint: toRequiredGeneratorsHint({ projectName, imports: contents.imports, missing }),
       data: { missing }
     }
   } catch (error) {
@@ -908,11 +908,11 @@ const toInstallSpecifier = (
   resolvedVersion: string | undefined
 ): string => {
   const { version } = parseModuleName(imports[generatorId] ?? '')
-  // A version or a `^`/`~` range needs no quotes in a shell. For any other
-  // range, this names the version that it resolves to.
+  // A shell can change a range (cmd.exe removes `^`), so for a range this
+  // names the version that it resolves to.
   return toVersionSpecifier(
     generatorId,
-    version !== null && /^[\^~]?\d[\w.+-]*$/.test(version) ? version : resolvedVersion
+    version !== null && canParseSemver(version) ? version : resolvedVersion
   )
 }
 

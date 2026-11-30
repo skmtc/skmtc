@@ -1,11 +1,10 @@
-import { ensureDir } from '@std/fs/ensure-dir'
 import { exists } from '@std/fs/exists'
 import { basename } from '@std/path/basename'
 import { dirname } from '@std/path/dirname'
 import { type SkmtcClientConfig, skmtcClientConfig } from '@skmtc/core/Settings'
 import type { Manager } from '@/lib/manager.ts'
 import { ConfigValidationError, parseOrExplain } from '@/lib/parse-or-explain.ts'
-import { writeFileSafeDir } from '@/lib/file.ts'
+import { writeFileOrThrow, writeFileSafeDir } from '@/lib/file.ts'
 import type { ProjectKey } from '@/lib/project.ts'
 import { validateBasePath } from '@/lib/validate-base-path.ts'
 import {
@@ -127,8 +126,7 @@ export class ClientJson {
 
     // Not `writeFileSafeDir`, which only logs a failure. The command must
     // not say that it skips a generator when it does not.
-    await ensureDir(dirname(this.path))
-    await Deno.writeTextFile(
+    await writeFileOrThrow(
       this.path,
       toConfigFileText(toConfigWithSkipped(config, generatorIds))
     )

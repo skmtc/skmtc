@@ -1,5 +1,5 @@
 import { exists } from '@std/fs/exists'
-import { writeFileSafeDir } from '@/lib/file.ts'
+import { writeFileOrThrow, writeFileSafeDir } from '@/lib/file.ts'
 import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { packageDenoJson, type PackageDenoJson as PackageDenoJsonType } from '@skmtc/core/DenoJson'
 import type { Manager } from '@/lib/manager.ts'
@@ -52,9 +52,16 @@ export class PackageDenoJson {
     return denoJson
   }
 
+  /** Logs a failure. Use {@link writeOrThrow} when the command must fail with it. */
   async write() {
-    const content = JSON.stringify(this.contents, null, 2)
+    await writeFileSafeDir(this.path, this.#toText())
+  }
 
-    await writeFileSafeDir(this.path, content)
+  async writeOrThrow() {
+    await writeFileOrThrow(this.path, this.#toText())
+  }
+
+  #toText() {
+    return JSON.stringify(this.contents, null, 2)
   }
 }

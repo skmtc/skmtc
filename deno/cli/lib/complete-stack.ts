@@ -8,7 +8,7 @@ import { exists } from '@std/fs/exists'
 import { join } from '@std/path/join'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
 import { ensureCorePin } from '@/lib/ensure-worker-deps.ts'
-import { Jsr } from '@/lib/jsr.ts'
+import { Jsr, type MetaRead } from '@/lib/jsr.ts'
 import {
   findMissingGenerators,
   type MissingGenerator,
@@ -58,22 +58,46 @@ export class MissingGeneratorError extends Error {
 }
 
 /**
- * The planned stack was written and did not build. The command then puts
- * the project's files back, so a fix that the build's own message gives,
- * such as a change to the pins, has nothing to change.
+ * The versions of the added generators decide each other in a circle: each
+ * plan makes a generator resolve a version that gives another plan.
  */
-export class StackBuildError extends Error {
-  constructor(cause: unknown) {
+export class UnsettledStackError extends Error {
+  constructor(plans: string[]) {
     super(
       [
-        cause instanceof Error ? cause.message : String(cause),
-        '',
-        "The project's files are as they were before this command, so nothing was added to the project.",
-        'Run this command again when the cause is fixed. If the versions do not agree, name versions that do.'
-      ].join('\n'),
-      { cause }
+        'Could not decide the versions of the generators to add. Each of these leads to the next, and the last to the first:',
+        ...plans.map(plan => `  ${plan}`),
+        'Name one of these generators in the command, with its version. The project was not changed.'
+      ].join('\n')
     )
+    this.name = 'UnsettledStackError'
+  }
+}
+
+/** The planned stack was written and did not build. */
+export class StackBuildError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause })
     this.name = 'StackBuildError'
+  }
+
+  /**
+   * The error to show once the project's files are back. A fix that the
+   * build's own message gives, such as a change to the pins, then has
+   * nothing to change.
+   */
+  toRestored(): StackBuildError {
+    return new StackBuildError(
+      new Error(
+        [
+          this.message,
+          '',
+          "The project's files are as they were before this command, so nothing was added to the project.",
+          'Run this command again when the cause is fixed. If the versions do not agree, name versions that do.'
+        ].join('\n'),
+        { cause: this.cause }
+      )
+    )
   }
 }
 
@@ -83,8 +107,9 @@ export class StackBuildError extends Error {
  */
 export const isStackError = (
   error: unknown
-): error is MissingGeneratorError | StackReadError | StackBuildError =>
+): error is MissingGeneratorError | StackReadError | StackBuildError | UnsettledStackError =>
   error instanceof MissingGeneratorError ||
+  error instanceof UnsettledStackError ||
   error instanceof StackReadError ||
   error instanceof StackBuildError
 
@@ -108,20 +133,22 @@ type StackPlan = {
 
 type PlanArgs = {
   added: AddedForStack[]
-  /** Module name → the lowest version to add, when an earlier read found a higher one. */
-  minimumVersions: Map<string, string>
+  /** The plans that were read before, as {@link toPlanKey} gives them. */
+  earlierPlans: string[]
 }
 
 /**
  * Reads the stack with what the command adds so far, until a read finds
- * nothing to add. Each read is of the whole stack, so the result has the
- * generators that only an added generator needs.
+ * exactly that. Each read is of the whole stack, so the result has the
+ * generators that only an added generator needs. A generator or a version
+ * that only an earlier plan needed is not in it.
  *
- * When a read finds a higher version of an added generator, the plan starts
- * again with that version: the lower one can need generators that the
- * higher one does not. A version only goes up, so this comes to an end.
+ * One version changes at a time, because the change can remove the reason
+ * for another. A plan that comes back would go on without an end, so it
+ * fails.
  *
  * @throws MissingGeneratorError when a generator cannot be added.
+ * @throws UnsettledStackError when the versions decide each other in a circle.
  * @throws CoreConflictError when no core fits all of them.
  */
 export const completeStack = async ({
@@ -129,58 +156,87 @@ export const completeStack = async ({
   named,
   replacedFolders = []
 }: CompleteStackArgs): Promise<StackPlan> => {
-  const plan = async ({ added, minimumVersions }: PlanArgs): Promise<StackPlan> => {
+  const plan = async ({ added, earlierPlans }: PlanArgs): Promise<StackPlan> => {
     // This core is only for the read. A later read can drop an added
     // generator, and a published one loads the core that its range gives.
     const planned = await toPlannedDenoJson({ denoJson, named, added, inCoreCheck: named })
-    const missing = await readMissing({
-      denoJson: planned,
-      added: added.map(({ moduleName }) => moduleName),
-      replacedFolders
+    const addedIds = added.map(({ moduleName }) => moduleName)
+    const missing = toNeeded({
+      missing: await readMissing({ denoJson: planned, added: addedIds, replacedFolders }),
+      addedIds
     })
     const addedVersions = new Map(added.map(({ moduleName, version }) => [moduleName, version]))
     const found = await Promise.all(
       missing.map(each =>
         toAddedForStack({
           missing: each,
-          minimumVersion:
-            addedVersions.get(each.generatorId) ?? minimumVersions.get(each.generatorId),
+          addedVersion: addedVersions.get(each.generatorId),
           planned
         })
       )
     )
 
-    const raised = found.filter(({ moduleName, version }) => {
+    if (toPlanKey(found) === toPlanKey(added)) {
+      // One check for all of them, so the core cannot move to a version that
+      // one of them cannot use.
+      const inCoreCheck = [...named, ...(await toCoreRanges(found))]
+      return {
+        denoJson: await toPlannedDenoJson({ denoJson, named, added: found, inCoreCheck }),
+        added: found
+      }
+    }
+
+    const changed = found.find(({ moduleName, version }) => {
       const addedVersion = addedVersions.get(moduleName)
       return addedVersion !== undefined && addedVersion !== version
     })
-    if (raised.length > 0) {
-      return await plan({
-        added: [],
-        minimumVersions: new Map([
-          ...minimumVersions,
-          ...raised.map(({ moduleName, version }): [string, string] => [moduleName, version])
-        ])
-      })
-    }
-
-    const next = Array.from(
-      new Map([...added, ...found].map(each => [each.moduleName, each])).values()
+    const next = found.map(each =>
+      each === changed
+        ? each
+        : { ...each, version: addedVersions.get(each.moduleName) ?? each.version }
     )
-    if (next.length > added.length) {
-      return await plan({ added: next, minimumVersions })
+    const plans = [...earlierPlans, toPlanKey(added)]
+    if (plans.includes(toPlanKey(next))) {
+      throw new UnsettledStackError(plans.slice(plans.indexOf(toPlanKey(next))))
     }
 
-    // One check for all of them, so the core cannot move to a version that
-    // one of them cannot use.
-    const inCoreCheck = [...named, ...(await toCoreRanges(next))]
-    return {
-      denoJson: await toPlannedDenoJson({ denoJson, named, added: next, inCoreCheck }),
-      added: next
-    }
+    return await plan({ added: next, earlierPlans: plans })
   }
 
-  return await plan({ added: [], minimumVersions: new Map() })
+  return await plan({ added: [], earlierPlans: [] })
+}
+
+/** The same for plans that add the same versions. */
+const toPlanKey = (added: AddedForStack[]): string =>
+  added
+    .map(({ moduleName, version }) => `${moduleName}@${version}`)
+    .sort()
+    .join(', ')
+
+type ToNeededArgs = {
+  missing: MissingGenerator[]
+  addedIds: string[]
+}
+
+/**
+ * The missing generators that the project needs, directly or through other
+ * added ones. Two added generators that only need each other are not among
+ * them, and neither counts as one that needs another.
+ */
+const toNeeded = ({ missing, addedIds }: ToNeededArgs): MissingGenerator[] => {
+  const toCounted = (needed: MissingGenerator[]): MissingGenerator[] => {
+    const neededIds = needed.map(({ generatorId }) => generatorId)
+    const counted = missing.flatMap(each => {
+      const neededBy = each.neededBy.filter(
+        ({ generatorId }) => !addedIds.includes(generatorId) || neededIds.includes(generatorId)
+      )
+      return neededBy.length === 0 ? [] : [{ ...each, neededBy }]
+    })
+
+    return counted.length === needed.length ? counted : toCounted(counted)
+  }
+
+  return toCounted([])
 }
 
 type ToPlannedDenoJsonArgs = {
@@ -244,21 +300,22 @@ const readMissing = async ({
   const read = denoJson.toCopy()
   await ensureCorePin(read)
   const { workspace, ...contents } = read.contents
-  const folders = workspace?.filter(folder => !replacedFolders.includes(folder)) ?? []
+  const folders = workspace?.filter(folder => !replacedFolders.includes(folder))
+  // Deno refuses an empty workspace.
+  const written = folders?.length ? { ...contents, workspace: folders } : contents
 
   // The terminal UI adds generators to a project before it writes the folder.
   const isNewFolder = !(await exists(projectPath))
   await Deno.mkdir(projectPath, { recursive: true })
   try {
-    await Deno.writeTextFile(
-      configPath,
-      JSON.stringify(folders.length === 0 ? contents : { ...contents, workspace: folders })
-    )
+    await Deno.writeTextFile(configPath, JSON.stringify(written))
 
     return await findMissingGenerators({
       projectPath,
       configPath,
-      imports: contents.imports,
+      // With its workspace, also when the read leaves every folder out: that
+      // decides whether the project is a member of another one.
+      contents: read.contents,
       countAsMissing: added
     })
   } finally {
@@ -273,14 +330,15 @@ const readMissing = async ({
 
 type ToAddedForStackArgs = {
   missing: MissingGenerator
-  minimumVersion: string | undefined
+  /** Its version in the plan that was read, when it was in the plan. */
+  addedVersion: string | undefined
   planned: RootDenoJson
 }
 
 /** The missing generator, at the highest version that a generator that needs it resolves. */
 const toAddedForStack = async ({
   missing,
-  minimumVersion,
+  addedVersion,
   planned
 }: ToAddedForStackArgs): Promise<AddedForStack> => {
   const { generatorId, neededBy } = missing
@@ -289,14 +347,12 @@ const toAddedForStack = async ({
     assertCanAdd({ missing, imports: planned.contents.imports })
   }
 
-  const version = toHighestVersion([
-    ...(minimumVersion === undefined ? [] : [minimumVersion]),
-    ...toRegistryVersions(neededBy)
-  ])
-
   return {
     moduleName: generatorId,
-    version: version ?? (await readNewestVersion(missing)),
+    version:
+      toHighestVersion(toRegistryVersions(neededBy)) ??
+      addedVersion ??
+      (await readNewestVersion(missing)),
     neededBy: neededBy.map(({ generatorId, resolved }) => ({
       moduleName: generatorId,
       resolved: resolved.map(({ version }) => version)
@@ -348,14 +404,22 @@ const assertCanAdd = ({ missing, imports = {} }: AssertCanAddArgs) => {
 /** For a generator whose id an entry declares, but whose package no module imports. */
 const readNewestVersion = async (missing: MissingGenerator): Promise<string> => {
   const { scopeName, packageName } = parseModuleName(missing.generatorId)
-  const meta =
-    scopeName === null ? undefined : await Jsr.tryGetLatestMeta({ scopeName, packageName })
+  const read: MetaRead =
+    scopeName === null
+      ? { type: 'unpublished' }
+      : await Jsr.readMeta({ scopeName, packageName, timeoutMs: 10_000 })
 
-  if (meta === undefined) {
-    throw new MissingGeneratorError(missing, 'the registry gave no published version of it.')
+  switch (read.type) {
+    case 'found':
+      return read.meta.latest
+    case 'unpublished':
+      throw new MissingGeneratorError(missing, 'the registry gave no published version of it.')
+    case 'failed':
+      throw new MissingGeneratorError(
+        missing,
+        `its versions could not be read. ${read.reason} Run the command again.`
+      )
   }
-
-  return meta.latest
 }
 
 type ToCompletedStackLinesArgs = CompletedStack & {

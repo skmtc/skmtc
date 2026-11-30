@@ -86,6 +86,40 @@ Deno.test({
     })
 })
 
+Deno.test('FileBackup - a path that cannot be restored does not stop the others', async () => {
+  await withTempDir(async directory => {
+    const lost = join(directory, 'lost', 'worker.ts')
+    const folder = join(directory, 'gen-a')
+    const names = Array.from({ length: 500 }, (_value, index) => `file-${index}.ts`)
+    await Deno.mkdir(join(directory, 'lost'))
+    await Deno.writeTextFile(lost, 'worker')
+    await Deno.mkdir(folder)
+    await Promise.all(names.map(name => Deno.writeTextFile(join(folder, name), name)))
+
+    const backup = new FileBackup()
+    await backup.save([lost, folder])
+    await Deno.remove(join(directory, 'lost'), { recursive: true })
+    await Deno.remove(folder, { recursive: true })
+    const error = await assertRejects(
+      () => backup.restore(new Error('build failed')),
+      Error,
+      lost
+    )
+
+    // Read at once: nothing may still be copying when the error is thrown.
+    const restored = Array.from(Deno.readDirSync(folder), ({ name }) => name)
+    assertEquals(restored.sort(), names.toSorted())
+    // The only other thing there is the folder: no copy is left beside it.
+    assertEquals(
+      Array.from(Deno.readDirSync(directory), ({ name }) => name),
+      ['gen-a']
+    )
+
+    const copyPath = error.message.match(/^ {2}(.+) is .*worker\.ts$/m)?.[1] ?? ''
+    await Deno.remove(join(copyPath, '..'), { recursive: true })
+  })
+})
+
 Deno.test('FileBackup - a restore that fails says why the command failed, and keeps the copies', async () => {
   await withTempDir(async directory => {
     const parent = join(directory, 'project')
@@ -105,7 +139,8 @@ Deno.test('FileBackup - a restore that fails says why the command failed, and ke
     )
     await backup.dispose()
 
-    assertStringIncludes(error.message, "could not put the project's files back")
+    assertStringIncludes(error.message, "could not put these of the project's files back")
+    assertStringIncludes(error.message, `  ${file}: `)
     const copyPath = error.message.match(/^ {2}(.+) is .*deno\.json$/m)?.[1] ?? ''
     assertEquals(await Deno.readTextFile(copyPath), 'before')
     await Deno.remove(join(copyPath, '..'), { recursive: true })

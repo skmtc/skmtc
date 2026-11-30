@@ -1,5 +1,7 @@
 import { copy } from '@std/fs/copy'
+import { dirname } from '@std/path/dirname'
 import { join } from '@std/path/join'
+import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 
 type SavedPath = {
   path: string
@@ -45,25 +47,32 @@ export class FileBackup {
    * are.
    */
   async restore(failure: unknown): Promise<void> {
-    try {
-      await Promise.all(this.#saved.map(restorePath))
-    } catch (error) {
-      const directory = this.#directory
-      this.#directory = undefined
-      const copies = this.#saved.flatMap(({ path, backupPath }) =>
-        backupPath === undefined ? [] : [`  ${backupPath} is ${path}`]
-      )
-      throw new Error(
-        [
-          toMessage(failure),
-          '',
-          `The command could not put the project's files back: ${toMessage(error)}`,
-          `The files as they were are in ${directory}:`,
-          ...copies
-        ].join('\n'),
-        { cause: failure }
-      )
-    }
+    // Every path ends before a failure is thrown, because the process can
+    // exit then.
+    const results = await Promise.allSettled(this.#saved.map(restorePath))
+    const failures = results.flatMap((result, index) =>
+      result.status === 'rejected'
+        ? [`  ${this.#saved[index].path}: ${toMessage(result.reason)}`]
+        : []
+    )
+    if (failures.length === 0) return
+
+    const directory = this.#directory
+    this.#directory = undefined
+    const copies = this.#saved.flatMap(({ path, backupPath }) =>
+      backupPath === undefined ? [] : [`  ${backupPath} is ${path}`]
+    )
+    throw new Error(
+      [
+        toMessage(failure),
+        '',
+        "The command could not put these of the project's files back:",
+        ...failures,
+        `The files as they were are in ${directory}:`,
+        ...copies
+      ].join('\n'),
+      { cause: failure }
+    )
   }
 
   /** Deletes the copies. A copy that stays does no harm, so this does not fail. */
@@ -97,11 +106,26 @@ const toLinkedFile = async (path: string): Promise<string[]> => {
   return target !== undefined && (await Deno.stat(target)).isFile ? [target] : []
 }
 
+/** Puts a whole copy beside `path` before it deletes what is there, so a copy that fails loses nothing. */
 const restorePath = async ({ path, backupPath }: SavedPath): Promise<void> => {
-  if (await pathExists(path)) {
-    await Deno.remove(path, { recursive: true })
-  }
-  if (backupPath !== undefined) {
-    await copy(backupPath, path)
+  const replacementPath = join(
+    dirname(path),
+    `${STACK_CONFIG_PREFIX}restore-${crypto.randomUUID()}`
+  )
+
+  try {
+    if (backupPath !== undefined) {
+      await copy(backupPath, replacementPath)
+    }
+    if (await pathExists(path)) {
+      await Deno.remove(path, { recursive: true })
+    }
+    if (backupPath !== undefined) {
+      await Deno.rename(replacementPath, path)
+    }
+  } catch (error) {
+    // The backup still has the copy.
+    await Deno.remove(replacementPath, { recursive: true }).catch(() => undefined)
+    throw error
   }
 }

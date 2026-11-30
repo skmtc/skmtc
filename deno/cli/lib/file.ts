@@ -9,13 +9,19 @@ export const readTextFile = async (path: string): Promise<string | undefined> =>
   }
 }
 
+/** Writes a file and the folders above it. Throws when it cannot. */
+export const writeFileOrThrow = async (path: string, content: string) => {
+  const { dir } = parse(path)
+
+  await ensureDir(dir)
+
+  await Deno.writeTextFile(path, content, { create: true })
+}
+
+/** {@link writeFileOrThrow}, but a failure is only logged. */
 export const writeFileSafeDir = async (path: string, content: string) => {
   try {
-    const { dir } = parse(path)
-
-    await ensureDir(dir)
-
-    await Deno.writeTextFile(path, content, { create: true })
+    await writeFileOrThrow(path, content)
   } catch (error) {
     console.error(error)
   }

@@ -15,7 +15,9 @@ import { join } from '@std/path/join'
 import { toFileUrl } from '@std/path/to-file-url'
 import { compare } from '@std/semver/compare'
 import { parse } from '@std/semver/parse'
+import type { RootDenoJson } from '@skmtc/core/DenoJson'
 import * as v from 'valibot'
+import { findEnclosingWorkspace } from '@/lib/enclosing-workspace.ts'
 import { bundleOutsideProject } from '@/lib/create-bundle.ts'
 import {
   type ImportResolver,
@@ -55,8 +57,8 @@ type FindMissingGeneratorsArgs = {
   projectPath: string
   /** The `deno.json` to read the stack with: the project's, or one beside it that a command plans to write. */
   configPath: string
-  /** The imports in that `deno.json`. */
-  imports: Record<string, string> | undefined
+  /** The contents of that `deno.json`. */
+  contents: RootDenoJson
   /**
    * Generators in the imports that count as missing: the ones that the
    * command adds because another generator needs them.
@@ -80,10 +82,11 @@ const ENTRY_NAME = 'stack.ts'
 export const findMissingGenerators: FindMissingGeneratorsFn = async ({
   projectPath,
   configPath,
-  imports,
+  contents,
   countAsMissing = [],
   timeoutMs
 }) => {
+  const imports = contents.imports ?? {}
   const importNames = toGeneratorIds(imports)
   if (importNames.length === 0) return []
 
@@ -93,19 +96,26 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
     const entryPath = join(directory, ENTRY_NAME)
     await Deno.writeTextFile(
       entryPath,
-      toStackEntry({ importNames, hasCore: imports?.['@skmtc/core'] !== undefined })
+      toStackEntry({ importNames, hasCore: imports['@skmtc/core'] !== undefined })
     )
 
-    // The versions come from the project's lock, as they do in its own
-    // build. The copy takes what the lock does not hold yet.
-    const lockPath = join(projectPath, 'deno.lock')
+    // The imports of a workspace member do not apply to the entry here.
+    const workspace = await findEnclosingWorkspace({ projectPath, contents })
+    const workspaceConfigPath = join(directory, 'deno.json')
+    if (workspace !== undefined) {
+      await Deno.writeTextFile(workspaceConfigPath, JSON.stringify(workspace.toConfig(imports)))
+    }
+
+    // The versions come from the lock that the project's own build uses.
+    // The copy takes what the lock does not hold yet.
+    const lockPath = workspace?.lockPath ?? join(projectPath, 'deno.lock')
     const temporaryLockPath = join(directory, 'deno.lock')
     if (await exists(lockPath, { isFile: true })) {
       await Deno.copyFile(lockPath, temporaryLockPath)
     }
     const resolutionArgs = [
       '--config',
-      configPath,
+      workspace === undefined ? configPath : workspaceConfigPath,
       '--lock',
       temporaryLockPath,
       '--frozen=false',

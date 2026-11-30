@@ -20,6 +20,7 @@ import {
   completeStack,
   StackBuildError
 } from '@/lib/complete-stack.ts'
+import { findEnclosingWorkspace } from '@/lib/enclosing-workspace.ts'
 import { FileBackup } from '@/lib/file-backup.ts'
 import { CoreConflictError, readPublishedCoreRange } from '@/lib/stack-core.ts'
 import { toBundleFsPath } from '@/lib/to-bundle-path.ts'
@@ -201,7 +202,7 @@ export class Project {
           added.push(...plan.added)
 
           await backup.save([
-            ...this.#toStackPaths(),
+            ...(await this.#toStackPaths()),
             ...generators.map(generator => generator.toPath({ relative: false }))
           ])
           this.rootDenoJson.contents = plan.denoJson.contents
@@ -273,7 +274,7 @@ export class Project {
       )
       const { denoJson, added } = await completeStack({ denoJson: this.rootDenoJson, named })
 
-      await backup.save(this.#toStackPaths())
+      await backup.save(await this.#toStackPaths())
       this.rootDenoJson.contents = denoJson.contents
 
       return await this.#writeStack({ generators, added, build })
@@ -295,12 +296,17 @@ export class Project {
   }
 
   /** The files that a change of the stack and the build after it can write. */
-  #toStackPaths(): string[] {
+  async #toStackPaths(): Promise<string[]> {
     const projectPath = this.toPath()
+    const workspace = await findEnclosingWorkspace({
+      projectPath,
+      contents: this.rootDenoJson.contents
+    })
 
     return [
       RootDenoJson.toPath(this.name),
       join(projectPath, 'deno.lock'),
+      ...(workspace === undefined ? [] : [workspace.lockPath]),
       join(projectPath, 'worker.ts'),
       toBundleFsPath(projectPath),
       toBundleRecordPath(projectPath),
@@ -329,7 +335,7 @@ export class Project {
       this.manager.cleanupActions = cleanupActions
       await backup.restore(error)
 
-      throw error
+      throw error instanceof StackBuildError ? error.toRestored() : error
     } finally {
       await backup.dispose()
     }
@@ -341,7 +347,7 @@ export class Project {
     added,
     build
   }: WriteStackArgs<Built>): Promise<InstallGeneratorsResult<Built>> {
-    await this.rootDenoJson.write()
+    await this.rootDenoJson.writeOrThrow()
 
     if (added.length > 0) {
       await this.clientJson.addSkipped(added.map(({ moduleName }) => moduleName))
