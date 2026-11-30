@@ -58,7 +58,7 @@ export type WebhookEntry<EnrichmentType = undefined> = {
    * The generator's enrichments for one webhook and variant, parsed with
    * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
    */
-  toEnrichments: ({ webhook, context, variant }: ToWebhookEnrichmentsArgs) => EnrichmentType
+  toEnrichments: ({ context, webhook, variant }: ToWebhookEnrichmentsArgs) => EnrichmentType
   isSupported: (args: IsSupportedWebhookArgs) => boolean
   supportsVariant: () => boolean
   toPreviewModule?: ({ context, webhook }: ToWebhookPreviewModuleArgs) => PreviewModule
@@ -111,7 +111,7 @@ export const toWebhookEntry = <EnrichmentType = undefined>({
     projections,
     transform,
     toEnrichmentSchema,
-    toEnrichments: ({ webhook, context, variant }) =>
+    toEnrichments: ({ context, webhook, variant }) =>
       context.parseEnrichments({
         generatorId: id,
         subjectPath: [webhook.name, webhook.method, variant],

@@ -52,7 +52,7 @@ export type ModelEntry<EnrichmentType = undefined> = {
    * The generator's enrichments for one model and variant, parsed with
    * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
    */
-  toEnrichments: ({ ref, context, variant }: ToModelEnrichmentsArgs) => EnrichmentType
+  toEnrichments: ({ context, ref, variant }: ToModelEnrichmentsArgs) => EnrichmentType
   toEnrichmentRequest?: <RequestedEnrichment extends EnrichmentType>(
     ref: RefParts
   ) => EnrichmentRequest<RequestedEnrichment> | undefined
@@ -141,7 +141,7 @@ export const toModelEntry = <EnrichmentType = undefined>({
     supportsVariant: supportsVariant ?? (() => false),
     toPreviewModule,
     toEnrichmentSchema,
-    toEnrichments: ({ ref, context, variant }) =>
+    toEnrichments: ({ context, ref, variant }) =>
       context.parseEnrichments({
         generatorId: id,
         subjectPath: [toModelKey(ref), variant],

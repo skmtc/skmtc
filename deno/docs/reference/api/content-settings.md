@@ -213,7 +213,7 @@ calls the projection's static methods. The flow:
 
 ```ts
 // In toOperationContentSettings (conceptually)
-const enrichments = entry.toEnrichments({ operation, context, variant })
+const enrichments = entry.toEnrichments({ context, operation, variant })
 const name = projection.toIdentifierName({ operation, enrichments, variant })
 const identifier = lang.toIdentifier({
   name,

@@ -114,7 +114,7 @@ const labels = {
 Deno.test('enrichments - a subject with no values gets empty scopes', () => {
   const context = toContext(undefined)
 
-  assertEquals(modelEntry.toEnrichments({ ref: pet, context, variant: 'main' }), {
+  assertEquals(modelEntry.toEnrichments({ context, ref: pet, variant: 'main' }), {
     subject: undefined,
     generator: undefined,
     stack: undefined
@@ -130,17 +130,17 @@ Deno.test('enrichments - each kind of entry reads its subject at its own place, 
   })
   const variant = 'main'
 
-  assertEquals(modelEntry.toEnrichments({ ref: pet, context, variant }), {
+  assertEquals(modelEntry.toEnrichments({ context, ref: pet, variant }), {
     subject: { label: 'model' },
     generator: { prefix: 'M' },
     stack: { shared: true }
   })
-  assertEquals(operationEntry.toEnrichments({ operation, context, variant }), {
+  assertEquals(operationEntry.toEnrichments({ context, operation, variant }), {
     subject: { label: 'operation' },
     generator: { prefix: 'O' },
     stack: { shared: true }
   })
-  assertEquals(webhookEntry.toEnrichments({ webhook, context, variant }), {
+  assertEquals(webhookEntry.toEnrichments({ context, webhook, variant }), {
     subject: { label: 'webhook' },
     generator: { prefix: 'W' },
     stack: { shared: true }
@@ -150,7 +150,7 @@ Deno.test('enrichments - each kind of entry reads its subject at its own place, 
 Deno.test('enrichments - each variant has its own values', () => {
   const context = toContext({ [MODELS]: { Pet: { main: { label: 'plain' }, short: { label: 'brief' } } } })
   const toLabel = (variant: string) =>
-    modelEntry.toEnrichments({ ref: pet, context, variant }).subject?.label
+    modelEntry.toEnrichments({ context, ref: pet, variant }).subject?.label
 
   assertEquals([toLabel('main'), toLabel('short')], ['plain', 'brief'])
 })
@@ -163,7 +163,7 @@ Deno.test('enrichments - a ref that is no component is read at its whole pointer
   })
   const ref = toRefParts({ $ref: pointer })
 
-  assertEquals(modelEntry.toEnrichments({ ref, context, variant: 'main' }).subject, { label: 'deep' })
+  assertEquals(modelEntry.toEnrichments({ context, ref, variant: 'main' }).subject, { label: 'deep' })
 })
 
 Deno.test('enrichments - the settings of each kind are assembled from the enrichments of its entry', () => {

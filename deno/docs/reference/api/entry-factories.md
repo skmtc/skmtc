@@ -172,7 +172,7 @@ preview-worthy artifact (forms, tables, types).
 
 ```ts
 toPreviewModule: ({ context, operation, variant }) => {
-  const enrichments = myEntry.toEnrichments({ operation, context, variant })
+  const enrichments = myEntry.toEnrichments({ context, operation, variant })
 
   return {
     name: MyProjection.toIdentifierName({ operation, enrichments, variant }),
@@ -226,8 +226,8 @@ Three rules:
    `{ context, operation, variant }` (models:
    `{ context, ref, variant }`) — a gate that needs
    already-authored enrichment values reads them with
-   `myEntry.toEnrichments({ operation, context, variant })` (models:
-   `{ ref, context, variant }`).
+   `myEntry.toEnrichments({ context, operation, variant })` (models:
+   `{ context, ref, variant }`).
 3. **Only the entry has it.** A projection base has no
    `isSupported`, and an insert does not ask a peer. A generator that
    inserts a peer takes only the subjects that the peer can render.
@@ -268,9 +268,9 @@ config you handed in, plus:
 ### `toEnrichments` (made by the factory)
 
 ```ts
-toEnrichments: ({ operation, context, variant }) => EnrichmentType  // operation entry
-toEnrichments: ({ ref, context, variant }) => EnrichmentType        // model entry
-toEnrichments: ({ webhook, context, variant }) => EnrichmentType    // webhook entry
+toEnrichments: ({ context, operation, variant }) => EnrichmentType  // operation entry
+toEnrichments: ({ context, ref, variant }) => EnrichmentType        // model entry
+toEnrichments: ({ context, webhook, variant }) => EnrichmentType    // webhook entry
 ```
 
 The enrichments of the generator for one subject and variant. The
@@ -289,7 +289,7 @@ Without the type, TypeScript reports TS7022:
 const myEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
   // …
   transform: ({ context, operation, variant }) => {
-    const enrichments = myEntry.toEnrichments({ operation, context, variant })
+    const enrichments = myEntry.toEnrichments({ context, operation, variant })
     // …
   }
 })
@@ -356,7 +356,7 @@ const curlEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<Enric
   },
 
   toPreviewModule: ({ context, operation, variant }) => {
-    const enrichments = curlEntry.toEnrichments({ operation, context, variant })
+    const enrichments = curlEntry.toEnrichments({ context, operation, variant })
 
     return {
       name: CurlCmd.toIdentifierName({ operation, enrichments, variant }),

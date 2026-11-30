@@ -65,7 +65,7 @@ export type OasOperationEntry<EnrichmentType = undefined> = {
    * The generator's enrichments for one operation and variant, parsed with
    * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
    */
-  toEnrichments: ({ operation, context, variant }: ToOasOperationEnrichmentsArgs) => EnrichmentType
+  toEnrichments: ({ context, operation, variant }: ToOasOperationEnrichmentsArgs) => EnrichmentType
   isSupported: (args: IsSupportedOasOperationArgs) => boolean
   supportsVariant: () => boolean
   toPreviewModule?: ({ context, operation }: ToOasOperationPreviewModuleArgs) => PreviewModule
@@ -122,7 +122,7 @@ export const toOasOperationEntry = <EnrichmentType = undefined>({
     projections,
     transform,
     toEnrichmentSchema,
-    toEnrichments: ({ operation, context, variant }) =>
+    toEnrichments: ({ context, operation, variant }) =>
       context.parseEnrichments({
         generatorId: id,
         subjectPath: [operation.path, operation.method, variant],

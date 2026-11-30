@@ -335,7 +335,7 @@ When core makes the settings of a Projection, it does these steps:
 
 ```
 Projection's id
-  ──▶  the generator's Entry:  entry.toEnrichments({ operation, context, variant })
+  ──▶  the generator's Entry:  entry.toEnrichments({ context, operation, variant })
   ──▶  context.parseEnrichments({ generatorId, subjectPath, schema })
   ──▶  typed enrichments
   ──▶  name and export path  ──▶  ContentSettings  ──▶  Projection

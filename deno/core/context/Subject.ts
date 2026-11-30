@@ -190,7 +190,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
     return entry.toPreviewModule?.({ context, operation: this.operation, variant })
   }
 
-  toExportPath({ projection, entry, context, variant }: ToExportPathArgs): string | undefined {
+  toExportPath({ context, projection, entry, variant }: ToExportPathArgs): string | undefined {
     if (projection.type !== 'oasOperation') {
       return undefined
     }
@@ -199,7 +199,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: projection.type }))
     }
 
-    const enrichments = entry.toEnrichments({ operation: this.operation, context, variant })
+    const enrichments = entry.toEnrichments({ context, operation: this.operation, variant })
 
     return projection.toExportPath({ operation: this.operation, enrichments, variant })
   }
@@ -253,7 +253,7 @@ export class WebhookSubject implements Subject<WebhookEntry, IncludePaths | Skip
     return entry.toPreviewModule?.({ context, webhook: this.webhook, variant })
   }
 
-  toExportPath({ projection, entry, context, variant }: ToExportPathArgs): string | undefined {
+  toExportPath({ context, projection, entry, variant }: ToExportPathArgs): string | undefined {
     if (projection.type !== 'webhook') {
       return undefined
     }
@@ -262,7 +262,7 @@ export class WebhookSubject implements Subject<WebhookEntry, IncludePaths | Skip
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: projection.type }))
     }
 
-    const enrichments = entry.toEnrichments({ webhook: this.webhook, context, variant })
+    const enrichments = entry.toEnrichments({ context, webhook: this.webhook, variant })
 
     return projection.toExportPath({ webhook: this.webhook, enrichments, variant })
   }
@@ -320,7 +320,7 @@ export class ModelSubject implements Subject<ModelEntry, IncludeModelRefs | Skip
     return entry.toPreviewModule?.({ context, ref: this.ref, variant })
   }
 
-  toExportPath({ projection, entry, context, variant }: ToExportPathArgs): string | undefined {
+  toExportPath({ context, projection, entry, variant }: ToExportPathArgs): string | undefined {
     if (projection.type !== 'model') {
       return undefined
     }
@@ -329,7 +329,7 @@ export class ModelSubject implements Subject<ModelEntry, IncludeModelRefs | Skip
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: projection.type }))
     }
 
-    const enrichments = entry.toEnrichments({ ref: this.ref, context, variant })
+    const enrichments = entry.toEnrichments({ context, ref: this.ref, variant })
 
     return projection.toExportPath({ ref: this.ref, enrichments, variant })
   }

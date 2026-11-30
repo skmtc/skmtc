@@ -110,7 +110,7 @@ export class OasOperationDriver<
     // before the definition's settings, which take its file and path.
     const index = projection.toIndex?.({
       operation,
-      enrichments: entry.toEnrichments({ operation, context, variant }),
+      enrichments: entry.toEnrichments({ context, operation, variant }),
       variant
     })
 

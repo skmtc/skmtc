@@ -129,7 +129,7 @@ Deno.test('every definition makes the same call; the first one creates the Index
       "export const postusers = () => 'post /users';\n };\n"
   )
   // The definition states no file: its file is its Index's.
-  const enrichments = serviceEntry.toEnrichments({ operation: getUsers, context, variant: 'main' })
+  const enrichments = serviceEntry.toEnrichments({ context, operation: getUsers, variant: 'main' })
 
   assertEquals(
     ServiceMethod.toExportPath({ operation: getUsers, enrichments, variant: 'main' }),
@@ -469,7 +469,7 @@ Deno.test('a projection that states a file and an Index is placed in the Index f
   }
 
   const inserted = context.insertOperation({ projection: Both, operation: getUsers })
-  const enrichments = serviceEntry.toEnrichments({ operation: getUsers, context, variant: 'main' })
+  const enrichments = serviceEntry.toEnrichments({ context, operation: getUsers, variant: 'main' })
 
   // The file plan asks the static; it must name the file the definition is in.
   assertEquals(Both.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
@@ -508,7 +508,7 @@ Deno.test('the file plan asks toIndex bound to its config, as the Driver does', 
     }
   }
 
-  const enrichments = serviceEntry.toEnrichments({ operation: getUsers, context, variant: 'main' })
+  const enrichments = serviceEntry.toEnrichments({ context, operation: getUsers, variant: 'main' })
 
   assertEquals(Bound.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
   assertEquals(

@@ -226,7 +226,7 @@ Your part:
   take `EmptyEnrichments`.
 - In a projection, read each scope from `this.settings.enrichments`. In
   `transform`, `isSupported` or `toPreviewModule`, call
-  `toEnrichments({ operation, context, variant })` on your own entry (a
+  `toEnrichments({ context, operation, variant })` on your own entry (a
   model entry takes `ref`, a webhook entry takes `webhook`). Give that
   entry its type, or TypeScript reports TS7022:
   `const entry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry({ … })`.

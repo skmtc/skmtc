@@ -1812,8 +1812,8 @@ export class GenerateContext implements GenerateContextType {
     const args: ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> = settingsArgs
 
     const enrichments = this.#findOperationEntry<EnrichmentType>(args.projection.id).toEnrichments({
-      operation: args.operation,
       context: this,
+      operation: args.operation,
       variant
     })
 
@@ -1864,7 +1864,7 @@ export class GenerateContext implements GenerateContextType {
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'webhook' }))
     }
 
-    const enrichments = entry.toEnrichments({ webhook: args.webhook, context: this, variant })
+    const enrichments = entry.toEnrichments({ context: this, webhook: args.webhook, variant })
 
     return new ContentSettings<EnrichmentType>({
       identifier: args.projection.lang.toIdentifier({
@@ -1912,7 +1912,7 @@ export class GenerateContext implements GenerateContextType {
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'model' }))
     }
 
-    const enrichments = entry.toEnrichments({ ref, context: this, variant })
+    const enrichments = entry.toEnrichments({ context: this, ref, variant })
 
     // A model is referred to many times in a run, and its name and its
     // export path are the same each time: they come from the ref, the

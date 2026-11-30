@@ -255,9 +255,9 @@ export class FilePlan {
     return this.#toVariants(subject, group).flatMap(variant => {
       try {
         const exportPath = subject.toExportPath({
+          context: this.#context,
           projection,
           entry: this.#toEntry(projection.id),
-          context: this.#context,
           variant
         })
 
