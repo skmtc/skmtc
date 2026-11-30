@@ -16,7 +16,6 @@ This file is the lookup reference for specific codes.
 | Output of `skmtc generate` (`parseIssues` with `--json`); the manifest on disk keeps the last good run | `RUN_FAILED` | [RUN_FAILED](#run_failed--error) |
 | Thrown on stderr during generate | `Registered definition mismatch: '<X>' in file '<Y>' …` | [Registered definition mismatch](#registered-definition-mismatch) |
 | Thrown on stderr during generate | `No entry in the stack has the id '<X>'` / `… generator(s) that are not in the stack` | [No entry in the stack](#no-entry-in-the-stack-has-the-id-x) |
-| Thrown on stderr during generate | `Projection class '<C>' sets the id '<X>', and its base states '<Y>'` | [Projection class sets the id](#projection-class-c-sets-the-id-x-and-its-base-states-y) |
 | Thrown on stderr during generate | `Max lookups reached` | [Max lookups reached](#max-lookups-reached) |
 | Thrown on stderr during generate | `Ref "<$ref>" not found` / `Ref type mismatch for "<$ref>"` | [Ref not found](#ref-ref-not-found) · [Ref type mismatch](#ref-type-mismatch-for-ref) |
 | During `skmtc bundle` or the bundle step of generate | `No matching export … for import` | [Generate-time errors](#generate-time-errors) |
@@ -774,19 +773,13 @@ of <N> generator(s) that are not in the stack: '<X>' (inserted by
 
 **When:** Before the run starts. An entry declares the projections
 that it inserts (`projections`), and the stack lacks the generator of
-one or more of them. The message names them all.
+one or more of them. The message names each one. The check does not
+read the list of an entry that `settings.skip` names. If another
+generator inserts a projection of that entry, and the stack lacks a
+peer of that projection, the run gives the error above.
 
 **Remediation:** Add each generator that the message names, as for the
 error above.
-
-### `Projection class '<C>' sets the id '<X>', and its base states '<Y>'`
-
-**When:** A class extends a projection base and sets a static `id`
-that is not the `id` of the base.
-
-**Remediation:** Remove the `id` from the class. A projection has the
-id of its generator. For a projection of another generator, call the
-base factory with that id.
 
 ### `Max lookups reached`
 

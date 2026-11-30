@@ -138,6 +138,24 @@ The scope falls back through `Project.addGenerator` in
 scope in shared scripts or CI, pass it explicitly when running
 `create`.
 
+### The `@skmtc/core` version
+
+The scaffold is for the minor version of `@skmtc/core` that the CLI
+uses. Before `create` writes a file, it looks for one core version
+that the scaffold and each generator in the project can use:
+
+- If there is one, `create` sets the project to it when the current
+  version does not fit.
+- If there is none, `create` stops with a core conflict and writes no
+  file.
+
+When the project gets core from JSR, the new generator's `deno.json`
+has that range, for example `"@skmtc/core": "jsr:@skmtc/core@^0.61.0"`.
+`install` and `clone` read the range, so they cannot move the project
+to a core that the scaffold cannot use. When the project uses a local
+core, `create` does not check the version and does not write the
+range. The range would add a second core to the bundle.
+
 ### Post-create rebundle
 
 After scaffolding, the CLI builds the project's `bundle.js` to check

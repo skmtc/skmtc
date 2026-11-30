@@ -411,12 +411,15 @@ for the schema of the entry with the base's `id`, and parses with it.
 This gives two rules:
 
 - **Put each generator that another generator inserts in the stack.**
-  An insert of a generator that is not in the stack fails. When an
-  entry declares its `projections`, the run names each generator that
-  the stack lacks before it starts. A peer in the stack takes every
-  subject. To stop that, name the peer in `settings.skip`. Its entry
-  stays in the stack, and the run writes only what another generator
-  inserts.
+  An insert of a generator that is not in the stack fails. Before the
+  run starts, it reads the `projections` of each entry that
+  `settings.skip` does not name. It fails if the stack lacks one of
+  their generators, and the message names each one. A peer in the
+  stack takes every subject. To stop that, name the peer in
+  `settings.skip`. Its entry stays in the stack, and the run writes
+  only what another generator inserts. The peer's own peers must be in
+  the stack too. The check before the run does not look for them. If
+  the stack lacks one, its insert fails.
 - **Write the type argument on each base**
   (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). It is the type
   of the entry's schema. A base with no type argument has enrichments
@@ -424,10 +427,6 @@ This gives two rules:
   schema. Take the type from the schema, in `enrichments.ts`
   (`type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>`),
   and do not write it by hand.
-
-A projection class has the `id` that its base states. If a class
-extends a base and sets another `id`, the first insert of it fails. For
-a projection of another generator, call the base factory with that id.
 
 See [projection-bases](projection-bases.md).
 

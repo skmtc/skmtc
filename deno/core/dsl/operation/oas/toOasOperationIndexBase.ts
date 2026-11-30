@@ -9,7 +9,6 @@ import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
 import { toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
-import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import {
   type OasOperationFileOrIndex,
@@ -136,8 +135,6 @@ export const toOasOperationIndexBase = <
           settings: args.settings
         })
       })
-
-      assertProjectionId(new.target, config.id)
 
       // The operation is read here and not kept: an Index lives until its
       // file is released, and a kept operation would outlive the release of

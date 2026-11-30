@@ -189,10 +189,6 @@ type SubjectFilters<Filter> = {
   skip: Filter | undefined
 }
 
-/**
- * Where a generator's kind comes in a run: the model generators, then the
- * operation generators, then the webhook generators.
- */
 /** How to keep a generator in the stack and stop it from taking every subject. */
 const SKIP_HINT =
   `To keep a generator from generating for every subject, name it in settings.skip: ` +
@@ -210,6 +206,10 @@ const toMissingGeneratorsMessage = (missing: string[]): string =>
   `A generator in the stack inserts definitions of ${missing.length} generator(s) that are ` +
   `not in the stack: ${missing.join(', ')}. Add each one to the stack. ${SKIP_HINT}`
 
+/**
+ * Where a generator's kind comes in a run: the model generators, then the
+ * operation generators, then the webhook generators.
+ */
 const toKindRank = ({ type }: GeneratorConfig): number => {
   switch (type) {
     case 'model':
@@ -515,7 +515,9 @@ export class GenerateContext implements GenerateContextType {
    * It reads the `projections` that each entry declares. An entry that
    * declares none is not checked here: its first insert of a generator that
    * is not in the stack fails with the same cause. A generator that
-   * `settings.skip` names whole inserts nothing, so it is left out.
+   * `settings.skip` names whole takes no subject, so its list is not read.
+   * Another generator can still insert its projection, which can insert its
+   * own peers: one of those that is not in the stack fails at its insert.
    */
   #assertDeclaredGeneratorsInStack(generators: GeneratorConfig[]): void {
     const entries = this.#toEntriesById()

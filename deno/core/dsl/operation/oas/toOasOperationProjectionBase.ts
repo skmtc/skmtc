@@ -30,7 +30,6 @@ import type {
 } from '@/dsl/operation/oas/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
-import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -191,7 +190,7 @@ export const toOasOperationProjectionBase = <
       settings
     }: ToGeneratorKeyArgs<EnrichmentType>): GeneratorKey {
       return toOasOperationGeneratorKey({
-        generatorId: config.id,
+        generatorId: this.id,
         operation,
         variant: settings.variant ?? DEFAULT_VARIANT
       })
@@ -246,8 +245,6 @@ export const toOasOperationProjectionBase = <
           settings: args.settings
         })
       })
-
-      assertProjectionId(new.target, config.id)
 
       this.operation = args.operation
       this.settings = args.settings

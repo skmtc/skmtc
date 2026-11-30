@@ -27,7 +27,6 @@ import type {
 } from '@/dsl/webhook/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
-import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 
 /**
  * Configuration for {@link toWebhookProjectionBase}.
@@ -138,8 +137,6 @@ export const toWebhookProjectionBase = <
           variant: args.settings.variant ?? DEFAULT_VARIANT
         })
       })
-
-      assertProjectionId(new.target, config.id)
 
       this.webhook = args.webhook
       this.settings = args.settings

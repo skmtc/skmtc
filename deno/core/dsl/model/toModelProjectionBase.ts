@@ -28,7 +28,6 @@ import type {
 } from '@/dsl/model/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
-import { assertProjectionId } from '@/dsl/assertProjectionId.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -171,8 +170,6 @@ export const toModelProjectionBase = <
           variant: args.settings.variant ?? DEFAULT_VARIANT
         })
       })
-
-      assertProjectionId(new.target, config.id)
 
       this.ref = args.ref
       this.settings = args.settings

@@ -105,11 +105,13 @@ package exports.
   generator with the schema of its entry, so an insert of a generator
   that is not in the stack fails. The message names the generator to
   add. List each projection you insert in the entry's `projections`:
-  the run then names every generator that the stack lacks before it
-  starts.
+  before the run starts, it then names each of their generators that
+  the stack lacks. This check does not read the list of an entry that
+  `settings.skip` names.
 - A peer in the stack takes every subject that it supports. A consumer
   who wants only what you insert names the peer in `settings.skip`:
-  its entry stays in the stack.
+  its entry stays in the stack. The peer's own peers must be in the
+  stack too, because your insert of the peer can insert them.
 
 What the insert gives you is the convention: the name, the file, the
 form of the declaration. When it is not what you want:
@@ -203,8 +205,9 @@ consumer writes them in `skmtc.config.json`. Its old name,
   `toEnrichmentSchema`. Keep that key in the skeleton's `base.ts` while
   your generator is on a core older than 0.61, and remove it when you
   move to 0.61.
-- A projection class has the id that its base states. Do not set an
-  `id` on the class: the first insert of it fails.
+- The id of a generator is the `name` in its `deno.json`. Do not set an
+  `id` on a projection class. To give a clone another id, change that
+  `name`.
 - A generator with none exports
   `toEnrichmentSchema = () => emptyEnrichmentSchema`, and its bases
   take `EmptyEnrichments`.

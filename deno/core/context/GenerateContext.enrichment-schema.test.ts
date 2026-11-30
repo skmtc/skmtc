@@ -3,9 +3,8 @@
  *
  * A projection base has no schema. Its `toEnrichments` asks the run for the
  * schema of the entry with its generator's id. So a generator whose
- * projection is inserted must be in the stack, its projections are parsed
- * with the schema that its entry states, and a projection class has the id
- * that its base states.
+ * projection is inserted must be in the stack, and its projections are
+ * parsed with the schema that its entry states.
  *
  * Uses neutral doubles only (MockFile / MockDefinition / MockImport /
  * IdentifierBase) — core tests stay language-agnostic.
@@ -248,23 +247,4 @@ Deno.test('enrichment schema - an insert with no entry for its generator fails, 
   assertStringIncludes(error.message, 'add it')
   assertStringIncludes(error.message, 'state different ids')
   assertStringIncludes(error.message, `In the stack: ${HANDLERS_ID}`)
-})
-
-Deno.test('enrichment schema - a projection class that sets an id other than the id of its base is refused', () => {
-  // A projection has the id of its generator. With another id on the class,
-  // its key would have one id and its enrichments another.
-  class Renamed extends ModelBase {
-    static override id = '@test/renamed'
-
-    override toString() {
-      return '{}'
-    }
-  }
-
-  const context = buildContext(toStackOf(['@test/renamed'], {}, [modelsEntry]), prefixSettings)
-
-  const error = assertThrows(() => context.insertModel(Renamed, pet), Error)
-
-  assertStringIncludes(error.message, "sets the id '@test/renamed'")
-  assertStringIncludes(error.message, `its base states '${MODELS_ID}'`)
 })

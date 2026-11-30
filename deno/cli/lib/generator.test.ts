@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { exists } from '@std/fs/exists'
-import { CoreConflictError } from '@/lib/stack-core.ts'
+import { CoreConflictError, reconcileCorePin } from '@/lib/stack-core.ts'
+import { Project } from '@/lib/project.ts'
 import { join } from '@std/path/join'
 import { ensureDir } from '@std/fs/ensure-dir'
 import { homedir } from 'node:os'
@@ -561,6 +562,61 @@ Deno.test('reconcileScaffoldCore - a project on a later patch of the same core m
       await reconcileScaffoldCore({ denoJson, generatorId: '@local/gen-new' })
 
       assertEquals(denoJson.contents.imports?.['@skmtc/core'], `jsr:@skmtc/core@${laterPatch}`)
+      await manager.cleanup()
+    }
+  )
+})
+
+const createScaffold = async (manager: Manager) => {
+  const project = await Project.open('clone-test', manager)
+  const generator = Generator.create({
+    projectName: 'clone-test',
+    scopeName: '@local',
+    packageName: 'gen-new',
+    version: '0.0.1'
+  })
+
+  await generator.add({ project, generatorType: 'model' })
+
+  return project
+}
+
+Deno.test('Generator.add - a later command cannot move the project to a core that the scaffold does not run on', async () => {
+  // The trap: the check before `create` is gone when the command ends. Only
+  // a range in the scaffold's own deno.json is there for the next command.
+  await withCloneProject(
+    { imports: { '@skmtc/core': `jsr:@skmtc/core@${scaffoldCore}` } },
+    async ({ projectPath, manager }) => {
+      const { rootDenoJson } = await createScaffold(manager)
+
+      const written = JSON.parse(await Deno.readTextFile(join(projectPath, 'gen-new', 'deno.json')))
+      assertEquals(written.imports, { '@skmtc/core': `jsr:@skmtc/core@${scaffoldRange}` })
+
+      const error = await assertRejects(
+        () =>
+          reconcileCorePin({
+            denoJson: rootDenoJson,
+            adding: [{ generatorId: '@skmtc/gen-older', range: OLDER_CORE }]
+          }),
+        CoreConflictError
+      )
+
+      assertStringIncludes(error.message, `@local/gen-new needs @skmtc/core ${scaffoldRange}`)
+      assertEquals(rootDenoJson.contents.imports?.['@skmtc/core'], `jsr:@skmtc/core@${scaffoldCore}`)
+      await manager.cleanup()
+    }
+  )
+})
+
+Deno.test('Generator.add - a project on a local core gets a scaffold with no core range', async () => {
+  // A JSR range beside a local core would put two cores in the bundle.
+  await withCloneProject(
+    { imports: { '@skmtc/core': '../../core/mod.ts' } },
+    async ({ projectPath, manager }) => {
+      await createScaffold(manager)
+
+      const written = JSON.parse(await Deno.readTextFile(join(projectPath, 'gen-new', 'deno.json')))
+      assertEquals(written.imports, undefined)
       await manager.cleanup()
     }
   )
