@@ -152,12 +152,12 @@ customization seams when the generator is cloned:
 // gen-x/src/base.ts
 import { capitalize, camelCase } from '@skmtc/core'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
-import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
+// The entry states the enrichment schema. The base takes its type only.
 export const MyGenBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-  toEnrichmentSchema,
 
   toIdentifierName({ operation }): string {
     // The generator's identifier-naming convention.

@@ -79,7 +79,6 @@ matches the source type (`OasOperationProjectionBaseConfig`,
                                               //   e.g. () => ({ type: 'variable' })
   toExportPath?: (args) => string             // pure function: file path from input; required unless toIndex is given
   toIndex?: (args) => IndexProjection         // optional — the Index the definition goes in; its file is then the definition's file
-  toEnrichmentSchema: () => v.GenericSchema<E>  // required — declare accepted enrichment shape
   toEnrichmentDefaults?: (args) => E | undefined  // optional — seed values
 }
 ```
@@ -100,15 +99,13 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   (`'variable' | 'type' | 'class' | 'interface' | 'namespace' | 'property' | 'method'`).
   For most value-producing generators this is
   `() => ({ type: 'variable' })`.
-- **`toEnrichmentSchema`** is **required** — required (not optional)
-  is load-bearing: it is what lets the factory-built
-  `static toEnrichments` parse cast-free. It returns the Valibot
-  schema for the `{ subject, generator, stack }` enrichment umbrella.
-  A generator with no enrichments passes `emptyEnrichmentSchema`
-  (exported from `@skmtc/core`, defined in
-  `core/types/Enrichments.ts`) — every member is `v.undefined()`, so
-  an unexpected payload fails loud rather than being silently
-  swallowed.
+- **`toEnrichmentSchema` is not a key of a base.** Only an entry has
+  it (see [entry factories](entry-factories.md)). The base takes the
+  type of the enrichments as its first type argument, `E`:
+  `toTsModelProjectionBase<EnrichmentSchema>(config)`. Write it on each
+  base. A base with no type argument has enrichments of type
+  `undefined`. A generator with no enrichments uses `EmptyEnrichments`,
+  the type of `emptyEnrichmentSchema`.
 - **`isSupported` is not a key of a base.** Only an entry has it
   (see [entry factories](entry-factories.md)). An insert builds the
   definition for the subject it gets and asks nothing first.
@@ -127,8 +124,8 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   make the slot optional.
 
 Note: **`toEnrichments` is not a config field.** The factory builds
-it from `toEnrichmentSchema` and the project's enrichment settings
-and exposes it as a class static (see below).
+it as a class static (see below). It reads the project's enrichment
+settings and parses them with the schema of the generator's entry.
 
 ### Class statics produced by the factory
 
@@ -144,7 +141,7 @@ The factory returns a class with the following statics
 | `toIdentifierType` | `config.toIdentifierType` |
 | `toExportPath` | the Index's file when `config.toIndex` is given, else `config.toExportPath` |
 | `toIndex` | `config.toIndex` |
-| `toEnrichments` | factory-built; assembles the `{ subject, generator, stack }` umbrella from `context.settings.enrichments` and parses it against `config.toEnrichmentSchema()` |
+| `toEnrichments` | factory-built; assembles the `{ subject, generator, stack }` umbrella from `context.settings.enrichments` and parses it against the schema of the entry with this `id` (`context.toEnrichmentSchema(id)`). It throws when that generator is not in the stack |
 | `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted |
 | `lang` | inherited from the language snippet base (`TsSnippet.lang`) — the Drivers read it off the class, pre-construction |
 
@@ -288,13 +285,11 @@ class, then extend it.
 // gen-shadcn-form/src/base.ts (abridged; real source)
 import { camelCase, capitalize, toMethodVerb, withVariant } from '@skmtc/core'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
-import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
 export const ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-
-  toEnrichmentSchema,
 
   toIdentifierName({ operation, variant }): string {
     const verb = capitalize(toMethodVerb(operation.method))
@@ -344,7 +339,7 @@ from `@skmtc/core`.
 // gen-zod/src/base.ts (real source)
 import { camelCase, decapitalize } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
-import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
 export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
@@ -360,9 +355,7 @@ export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
     return `@/types/${decapitalize(name)}.generated.ts`
-  },
-
-  toEnrichmentSchema
+  }
 })
 ```
 

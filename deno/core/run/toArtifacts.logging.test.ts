@@ -172,8 +172,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/models.txt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/models.txt'
 })
 
 /** A model that cannot be built for `Broken`. */

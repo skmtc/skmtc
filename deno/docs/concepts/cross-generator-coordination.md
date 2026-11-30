@@ -86,8 +86,6 @@ From `gen-shadcn-form/src/base.ts`:
 export const ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
 
-  toEnrichmentSchema,
-
   toIdentifierName({ operation, variant }): string {
     const verb = capitalize(toMethodVerb(operation.method))
     const base = `${verb}${camelCase(operation.path, { upperFirst: true })}Form`
@@ -314,7 +312,7 @@ at the consumer app's compile time, which is what
 ```ts
 // In base.ts
 const MyBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
-  id, toIdentifierName, toIdentifierType, toExportPath, toEnrichmentSchema
+  id, toIdentifierName, toIdentifierType, toExportPath
 })
 
 // In MyProjection.ts

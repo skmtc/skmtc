@@ -39,8 +39,7 @@ class SuffixedModel extends toModelProjectionBase<Enrichments, IdentifierType, S
     id: '@test/suffixed',
     toIdentifierName: ({ ref, options }) => `${ref.refName}${options.suffix}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`
   }
 ) {}
 
@@ -49,16 +48,14 @@ class PlainModel extends toModelProjectionBase(NeutralSnippet, {
   id: '@test/plain',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
 }) {}
 
 class Handler extends toOasOperationProjectionBase(NeutralSnippet, {
   id: '@test/handler',
   toIdentifierName: () => 'handler',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/handlers/handler.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/handlers/handler.ts'
 }) {}
 
 // The trap: projection classes differ in their enrichment and option types,

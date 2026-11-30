@@ -16,7 +16,7 @@
  *    static read — and, Kotlin-specifically, that import is SUPPRESSED
  *    when the destination shares the peer's package.
  */
-import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toSchemaComponentRef } from '@skmtc/core'
+import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
 import type {
   GenerateContextType,
   ModelProjectionConstructorArgs,
@@ -34,13 +34,21 @@ import { kotlin } from './KtLang.ts'
 import { toKtModelProjectionBase } from './toKtModelProjectionBase.ts'
 import { createValue } from './createIdentifier.ts'
 
+/** An entry that transforms nothing. It gives its generator a place in the stack. */
+const toStackEntry = (id: string) =>
+  toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+
 const toGenerateContext = (): GenerateContextType => {
   return new GenerateContext({
     document: { type: 'oas', value: new OasDocument() },
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    // The generator of an inserted projection is in the stack: the engine
+    // reads its enrichments with the schema of its entry.
+    toGeneratorConfigMap: () =>
+      // deno-lint-ignore no-explicit-any
+      ({ '@spike/gen-kotlin-option2': toStackEntry('@spike/gen-kotlin-option2') }) as any
   })
 }
 
@@ -73,12 +81,11 @@ class SpikeField extends KtSnippet {
   }
 }
 
-const SpikeModelBase = toKtModelProjectionBase({
+const SpikeModelBase = toKtModelProjectionBase<Enrichments>({
   id: '@spike/gen-kotlin-option2',
   toIdentifierName: ({ ref }) => `${ref.refName}Spike`,
   toIdentifierType: () => ({ type: 'val' }),
-  toExportPath: () => '@/spike/models/Models.generated.kt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/spike/models/Models.generated.kt'
 })
 
 class SpikeModel extends SpikeModelBase {

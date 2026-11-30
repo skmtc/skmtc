@@ -39,8 +39,8 @@ Two options:
   `gen-typescript`, `gen-zod`, etc.
 
 Your `base.ts` declares `id`, `toIdentifierName`,
-`toIdentifierType`, `toExportPath`, `toEnrichmentSchema` and
-exports the resulting base class.
+`toIdentifierType` and `toExportPath`, takes the type of your
+enrichments as its type argument, and exports the resulting base class.
 
 ### 3. Author the Projection class
 

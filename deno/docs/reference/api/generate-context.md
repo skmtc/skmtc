@@ -329,7 +329,7 @@ schemas usually use `OasRef.resolve()` instead.
 ### Inside a Projection constructor
 
 ```ts
-// MyBase = toTsOasOperationProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath, toEnrichmentSchema }) in base.ts
+// MyBase = toTsOasOperationProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath }) in base.ts
 
 class MyProjection extends MyBase {
   bodyTypeName: string

@@ -28,7 +28,6 @@ import type {
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
-import type * as v from 'valibot'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
@@ -57,13 +56,6 @@ export type OasOperationProjectionBaseConfig<
    * default); the tightening rides the type argument.
    */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  /**
-   * Required composite schema for the `{ subject, generator, stack }`
-   * enrichment umbrella. Required (not optional) is load-bearing: it is what
-   * lets `static toEnrichments` parse cast-free. A no-enrichment generator
-   * passes `emptyEnrichmentSchema`.
-   */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
   /**
    * Optional: compute the DEFAULT enrichment values for an operation from its
    * schema — the seed the CMS persists and the user then edits (vs
@@ -224,7 +216,8 @@ export const toOasOperationProjectionBase = <
         context,
         generatorId: config.id,
         subjectSegments: [operation.path, operation.method, variant],
-        schema: config.toEnrichmentSchema()
+        // The schema is the entry's: one per generator, found by its id.
+        schema: context.toEnrichmentSchema<EnrichmentType>(config.id)
       })
     }
 

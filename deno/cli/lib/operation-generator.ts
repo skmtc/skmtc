@@ -45,11 +45,14 @@ export const ${mainModule}Entry = toOasOperationEntry({
   }
 
   toOasOperationProjectionBase(mainModule: string) {
-    return `import { camelCase, capitalize, emptyEnrichmentSchema, toMethodVerb } from '@skmtc/core'
+    return `import { camelCase, capitalize, toMethodVerb } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
-export const ${mainModule}Base = toTsOasOperationProjectionBase({
+// The type argument is the type of the entry's enrichment schema
+// (src/mod.ts). The entry states the schema; the base states its type.
+export const ${mainModule}Base = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: '${this.generator.toModuleName()}',
 
   toIdentifierName({ operation }): string {
@@ -68,9 +71,7 @@ export const ${mainModule}Base = toTsOasOperationProjectionBase({
     // The engine injects the generated-file suffix (settings.generatedSuffix,
     // default '.generated') when this result is stored into ContentSettings.
     return \`@/\${name}.tsx\`
-  },
-
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })`
   }
 

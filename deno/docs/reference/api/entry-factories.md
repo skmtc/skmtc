@@ -390,8 +390,8 @@ are two different factory calls with overlapping config:
 |---|---|---|
 | `id` | yes | yes (must match) |
 | `transform` | yes | — |
-| `isSupported` | yes (both) | yes (both) |
-| `toEnrichmentSchema` | yes | yes (must match) |
+| `isSupported` | yes | — |
+| `toEnrichmentSchema` | yes | — (the base takes the type, as its type argument) |
 | `toIdentifierName` | — | yes |
 | `toIdentifierType` | — | yes |
 | `toExportPath` | — | yes |
@@ -401,12 +401,22 @@ are two different factory calls with overlapping config:
 | `supportsVariant` | yes | — |
 | `projections` | yes (optional) | — |
 
-The two factories don't share code. Both need the `id` and
-`toEnrichmentSchema`, so the convention is to declare them once at
-the package level (in `deno.json` and `src/enrichments.ts`) and
-re-use them. If they drift, the projection base's `toEnrichments`
-parsing won't align with the enrichment block the entry's `id`
-routes to — a silent bug.
+The two factories don't share code. Both need the `id`, so the
+convention is to take it from `deno.json` in both.
+
+The enrichment schema is on the entry only. The enrichments of a
+generator are one block under its `id`, so the schema is the
+generator's. The `toEnrichments` of each projection base asks the run
+for the schema of the entry with the base's `id`, and parses with it.
+This gives two rules:
+
+- **Put each generator that another generator inserts in the stack.**
+  An insert of a generator that is not in the stack fails, and the
+  message names the generator to add.
+- **Write the type argument on each base**
+  (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). It is the type
+  of the entry's schema. A base with no type argument has enrichments
+  of type `undefined`.
 
 See [projection-bases](projection-bases.md).
 
@@ -437,7 +447,8 @@ sibling Projections, the primary's constructor calls
 Identical in practice. The Entry's `id` is what the dispatcher uses
 to route enrichments and label manifest entries. The projection
 base's `id` is what `toEnrichments` uses to look up enrichments
-under `skmtc.config.json#settings.enrichments[id]`. Both must match for
+under `skmtc.config.json#settings.enrichments[id]`, and to find the
+entry that has the enrichment schema. Both must match for
 enrichment routing to work end-to-end. Most generators import
 `denoJson.name` in both places.
 

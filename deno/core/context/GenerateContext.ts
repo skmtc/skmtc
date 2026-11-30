@@ -1,3 +1,4 @@
+import type * as v from 'valibot'
 import {
   applyGeneratedSuffixToWorkspacePath,
   normalizeWorkspacePath,
@@ -449,6 +450,29 @@ export class GenerateContext implements GenerateContextType {
       this.#enrichmentAudit.consume(segments)
     }
     return getPath(this.settings, ['enrichments', ...segments])
+  }
+
+  /**
+   * The enrichment schema of a generator, from its entry. Each projection
+   * base's `toEnrichments` parses with it: the enrichments of a generator
+   * are one umbrella under its id, and the entry states its schema.
+   *
+   * @throws when the generator is not in the stack.
+   */
+  toEnrichmentSchema<EnrichmentType = undefined>(
+    generatorId: string
+  ): v.GenericSchema<EnrichmentType> {
+    const entry = this.toGeneratorConfigMap<EnrichmentType>()[generatorId]
+
+    if (entry === undefined) {
+      throw new Error(
+        `Generator '${generatorId}' is not in the stack, and a definition of it is inserted. ` +
+          `Add '${generatorId}' to the stack: the enrichments of a generator are read with ` +
+          `the schema of its entry.`
+      )
+    }
+
+    return entry.toEnrichmentSchema()
   }
 
   /** Add a warning to this run's enrichment audit (deduplicated). */

@@ -44,7 +44,8 @@ The full-citizen class for unit-of-output:
   (`toModelProjectionBase(base, config)` and siblings) do the assembly.
 - Has a class-level `id` (the generator package name)
 - Has static methods on the class: `toIdentifierName`, `toIdentifierType`,
-  `toExportPath`, `toEnrichments`, `toEnrichmentSchema`
+  `toExportPath`, `toEnrichments`. It has no enrichment schema: `toEnrichments`
+  parses with the schema of the generator's entry
 - Has instance properties: `settings: ContentSettings` (= identifier +
   exportPath + enrichments), plus `context` and `generatorKey`
 - Has instance methods inherited from the base: `insertOperation`,
@@ -77,7 +78,7 @@ cache.
 | `toTsOasOperationProjectionBase`   | An OAS operation (path + method)      | Generators that produce one file per endpoint    |
 
 Each factory takes the generator's config (`id`, `toIdentifierName`,
-`toIdentifierType`, `toExportPath`, `toEnrichmentSchema`, …) and returns the
+`toIdentifierType`, `toExportPath`, …) and returns the
 class to extend — there is no subclassable `ModelProjectionBase` class to
 import.
 

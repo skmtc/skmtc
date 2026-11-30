@@ -61,8 +61,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/placement',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/models.txt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/models.txt'
 })
 
 /**

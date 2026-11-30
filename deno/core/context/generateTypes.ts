@@ -645,6 +645,18 @@ export type GenerateContextType = {
    */
   readEnrichment: (segments: readonly string[]) => unknown
   /**
+   * The enrichment schema of a generator, from its entry. The enrichments of
+   * a generator are one `{ subject, generator, stack }` umbrella under its
+   * id, so each projection of the generator is parsed with this one schema.
+   * A projection base has no schema of its own.
+   *
+   * @throws when the generator is not in the stack. A generator whose
+   *   projection is inserted must be in the stack.
+   */
+  toEnrichmentSchema: <EnrichmentType = undefined>(
+    generatorId: string
+  ) => v.GenericSchema<EnrichmentType>
+  /**
    * Add an enrichment warning to this run's audit, deduplicated on
    * `(type, path)`. Used by `parseEnrichmentUmbrella` for
    * `UNKNOWN_ENRICHMENT_KEY` reports; the warnings surface on

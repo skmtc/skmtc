@@ -10,8 +10,8 @@
  *    the register ergonomics.
  * 2. The language static (`lang`) is inherited through the whole chain —
  *    `TsSnippet` → factory class → generator subclass — so the Driver reads
- *    it pre-construction with NO config-map resolution (the
- *    `toGeneratorConfigMap` here is EMPTY; `resolveLang` would throw).
+ *    it pre-construction with NO config-map resolution (the entry in the
+ *    stack here states no language; it is there for the enrichment schema).
  * 3. A snippet with NO `generatorKey` can register — the F7 bug does not
  *    exist in this model.
  */
@@ -28,7 +28,6 @@ import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import { assertEquals } from '@std/assert/equals'
 import { assertStringIncludes } from '@std/assert/string-includes'
@@ -64,12 +63,11 @@ class SpikeField extends TsSnippet {
   }
 }
 
-const SpikeModelBase = toTsModelProjectionBase({
+const SpikeModelBase = toTsModelProjectionBase<Enrichments>({
   id: '@spike/gen-option2',
   toIdentifierName: ({ ref }) => `${ref.refName}Spike`,
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/spike/models.generated.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/spike/models.generated.ts'
 })
 
 class SpikeModel extends SpikeModelBase {
@@ -102,7 +100,7 @@ Deno.test('option2 spike - static lang is inherited through the factory chain', 
 })
 
 Deno.test('option2 spike - insertModel end-to-end with an EMPTY config map; keyless snippet registers', () => {
-  const context = toGenerateContext()
+  const context = toGenerateContext(['@spike/gen-option2'])
 
   const inserted = context.insertModel(SpikeModel, toSchemaComponentRef('User' as RefName))
 
@@ -128,7 +126,7 @@ Deno.test('option2 spike - insertModel end-to-end with an EMPTY config map; keyl
 })
 
 Deno.test('option2 spike - cross-file insertion registers the peer import via the class-carried lang', () => {
-  const context = toGenerateContext()
+  const context = toGenerateContext(['@spike/gen-option2'])
 
   // Insert the same model from a DIFFERENT destination file: the Driver
   // must build the cross-file import through projection.lang (static) and

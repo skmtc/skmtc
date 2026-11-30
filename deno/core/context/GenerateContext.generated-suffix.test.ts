@@ -41,8 +41,7 @@ const HookBase = toTsOasOperationProjectionBase({
   toIdentifierName: () => 'useListPets',
   toIdentifierType: () => ({ type: 'variable' }),
   // Suffix-less by design: the engine injects the suffix.
-  toExportPath: () => '@/services/useListPets.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/services/useListPets.ts'
 })
 
 class HookProjection extends HookBase {

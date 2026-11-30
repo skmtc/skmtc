@@ -59,8 +59,7 @@ const ParametersBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet,
   id: 'parameters',
   toIdentifierName: () => 'firms',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/firms.txt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/firms.txt'
 })
 
 /** Lists each parameter with the type of the schema `toSchema()` returns. */

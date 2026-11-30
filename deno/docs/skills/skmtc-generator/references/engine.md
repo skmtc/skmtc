@@ -101,6 +101,10 @@ package exports.
   entry has `isSupported`, and it says which subjects that generator
   takes in a run. In the `isSupported` of your entry, take only the
   subjects that your peers can render.
+- A peer must be in the stack. The engine reads the enrichments of a
+  generator with the schema of its entry, so an insert of a generator
+  that is not in the stack fails. The message names the generator to
+  add.
 
 What the insert gives you is the convention: the name, the file, the
 form of the declaration. When it is not what you want:
@@ -182,9 +186,15 @@ consumer writes them in `skmtc.config.json`. Its old name,
 - Declare them in `enrichments.ts` as a valibot schema with three
   scopes: `subject`, `generator` and `stack`. That schema is all a
   consumer can set.
+- Give the schema to the entry config as `toEnrichmentSchema`, a
+  function. Only the entry has it. Each base factory takes the type of
+  the schema as its type argument
+  (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). Write that
+  argument on each base: a base with none has enrichments of type
+  `undefined`.
 - A generator with none exports
-  `toEnrichmentSchema = () => emptyEnrichmentSchema`: a function, in
-  the entry config and in the base factory config.
+  `toEnrichmentSchema = () => emptyEnrichmentSchema`, and its bases
+  take `EmptyEnrichments`.
 - Read the subject scope as `this.settings.enrichments.subject`. Read
   the other two outside a projection with `toGeneratorEnrichment` and
   `toStackEnrichment`. Their `skmtc.config.json` keys are `[id]._generator`

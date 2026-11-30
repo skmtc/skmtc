@@ -36,7 +36,7 @@ Each mirrors its operation-flavor sibling; only the subject changes.
 | Piece | Webhook flavor | Operation sibling |
 | --- | --- | --- |
 | Entry factory | `toWebhookEntry({ id, transform, toEnrichmentSchema, … })` | [`toOasOperationEntry`](entry-factories.md) |
-| Projection base | `toTsWebhookProjectionBase({ id, toIdentifierName, toIdentifierType, toExportPath, toEnrichmentSchema, … })` | [`toTsOasOperationProjectionBase`](projection-bases.md) |
+| Projection base | `toTsWebhookProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath, … })` | [`toTsOasOperationProjectionBase`](projection-bases.md) |
 | Insert method | `context.insertWebhook({ projection, webhook, variant? })` | [`insertOperation`](generate-context.md) |
 
 The entry's `transform` receives `{ context, webhook, variant }` and,
@@ -78,7 +78,7 @@ And its projection base — identifier `<PascalName>WebhookHandler`,
 export path `@/webhooks/<PascalName>.generated.ts`:
 
 ```ts
-export const WebhookHandlerBase = toTsWebhookProjectionBase({
+export const WebhookHandlerBase = toTsWebhookProjectionBase<EmptyEnrichments>({
   id: denoJson.name,
   toIdentifierName({ webhook }) {
     return `${toPascalCase(webhook.name)}WebhookHandler`
@@ -86,8 +86,7 @@ export const WebhookHandlerBase = toTsWebhookProjectionBase({
   toIdentifierType: () => ({ type: 'type' }),
   toExportPath({ webhook }) {
     return `@/webhooks/${toPascalCase(webhook.name)}.generated.ts`
-  },
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 ```
 

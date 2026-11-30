@@ -1,4 +1,3 @@
-import type * as v from 'valibot'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
@@ -44,8 +43,6 @@ export type OasOperationIndexBaseConfig<
   toIdentifierName: (args: ToOasOperationIdentifierNameArgs<EnrichmentType>) => string
   /** Runs only on cache-miss. Returns this language's identifier type. */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  /** The generator's composite `{ subject, generator, stack }` schema. */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
   /**
    * The language's rule for which identifiers this Index holds — a Kotlin
    * class body takes `fun` and `val`, never a `typealias`. Absent, it holds
@@ -118,7 +115,8 @@ export const toOasOperationIndexBase = <
         context,
         generatorId: config.id,
         subjectSegments: [operation.path, operation.method, variant],
-        schema: config.toEnrichmentSchema()
+        // The schema is the entry's: one per generator, found by its id.
+        schema: context.toEnrichmentSchema<EnrichmentType>(config.id)
       })
     }
 

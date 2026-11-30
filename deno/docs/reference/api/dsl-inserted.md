@@ -48,10 +48,9 @@ to wire the peer's name into its own output.
 | `V extends GeneratedValue` | The Projection's value type. Determined by the Projection class passed to `insertOperation` / `insertModel`. |
 | `EnrichmentType = undefined` | The Projection's enrichment shape. Defaults to `undefined` for Projections without enrichments. |
 
-The parameters propagate from the Projection's static
-`toEnrichmentSchema` typing back through the call site, so
-`inserted.settings.enrichments` is typed correctly at the call
-site without manual annotation.
+The parameters come from the type argument of the Projection's base.
+Thus `inserted.settings.enrichments` has the correct type at the call
+site, and you write no annotation there.
 
 ## Properties
 

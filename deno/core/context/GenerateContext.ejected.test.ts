@@ -42,8 +42,7 @@ const HookBase = toTsOasOperationProjectionBase({
   id: '@test/hook-gen',
   toIdentifierName: () => 'useListPets',
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/services/useListPets.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/services/useListPets.ts'
 })
 
 class HookProjection extends HookBase {
@@ -58,8 +57,7 @@ const ViewBase = toTsOasOperationProjectionBase({
   id: '@test/view-gen',
   toIdentifierName: () => 'PetsView',
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/views/PetsView.tsx',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/views/PetsView.tsx'
 })
 
 class ViewProjection extends ViewBase {

@@ -25,7 +25,6 @@ import type {
   ToWebhookIdentifierNameArgs,
   ToWebhookExportPathArgs
 } from '@/dsl/webhook/types.ts'
-import type * as v from 'valibot'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
@@ -53,13 +52,6 @@ export type WebhookProjectionBaseConfig<
    */
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdType
   toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /**
-   * Required composite schema for the `{ subject, generator, stack }`
-   * enrichment umbrella. Required (not optional) is load-bearing: it is what
-   * lets `static toEnrichments` parse cast-free. A no-enrichment generator
-   * passes `emptyEnrichmentSchema`.
-   */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
   /**
    * Optional: compute the DEFAULT enrichment values for a webhook from its
    * schema — the seed the CMS persists and the user then edits (vs
@@ -117,7 +109,8 @@ export const toWebhookProjectionBase = <
         context,
         generatorId: config.id,
         subjectSegments: [webhook.name, webhook.method, variant],
-        schema: config.toEnrichmentSchema()
+        // The schema is the entry's: one per generator, found by its id.
+        schema: context.toEnrichmentSchema<EnrichmentType>(config.id)
       })
     }
 

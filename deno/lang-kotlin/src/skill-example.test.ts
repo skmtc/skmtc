@@ -17,7 +17,7 @@
  *   projection wrapper (the Driver wraps the PROJECTION as the value)
  * - head+value: `data-class` identifier head + parameter-list value
  */
-import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toSchemaComponentRef } from '@skmtc/core'
+import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
 import type {
   Enrichments,
   GenerateContextType,
@@ -34,13 +34,21 @@ import { createDataClass } from './createIdentifier.ts'
 import { sanitizePropertyName } from './sanitizePropertyName.ts'
 import { toKtModelProjectionBase } from './toKtModelProjectionBase.ts'
 
+/** An entry that transforms nothing. It gives its generator a place in the stack. */
+const toStackEntry = (id: string) =>
+  toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+
 const toGenerateContext = (): GenerateContextType => {
   return new GenerateContext({
     document: { type: 'oas', value: new OasDocument() },
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    // The generator of an inserted projection is in the stack: the engine
+    // reads its enrichments with the schema of its entry.
+    toGeneratorConfigMap: () =>
+      // deno-lint-ignore no-explicit-any
+      ({ '@skill/lang-kotlin-example': toStackEntry('@skill/lang-kotlin-example') }) as any
   })
 }
 
@@ -106,13 +114,12 @@ class ExampleDataClassValue extends KtSnippet {
   }
 }
 
-const ExampleBase = toKtModelProjectionBase({
+const ExampleBase = toKtModelProjectionBase<Enrichments>({
   id: '@skill/lang-kotlin-example',
   toIdentifierName: ({ ref }) => capitalize(camelCase(ref.refName)),
   toIdentifierType: () => ({ type: 'data-class' }),
   toExportPath: ({ ref }) =>
-    `@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+    `@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`
 })
 
 class ExampleProjection extends ExampleBase {

@@ -7,7 +7,6 @@ import type { GenerateContextType } from '@/context/generateTypes.ts'
 import { TsSnippet, createType, createVariable } from '@skmtc/lang-typescript'
 import type { ToModelIdentifierNameArgs, ToModelExportPathArgs } from '@/dsl/model/types.ts'
 import { withVariant } from '@/helpers/withVariant.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import * as v from 'valibot'
 
@@ -28,8 +27,7 @@ Deno.test('toModelProjectionBase - returns a class constructor', () => {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   assertEquals(typeof ModelClass, 'function')
@@ -41,8 +39,7 @@ Deno.test('toModelProjectionBase - sets static id from config', () => {
     id: 'typescript-models',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   assertEquals(ModelClass.id, 'typescript-models')
@@ -53,8 +50,7 @@ Deno.test('toModelProjectionBase - sets static type to model', () => {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   assertEquals(ModelClass.type, 'model')
@@ -67,8 +63,7 @@ Deno.test('toModelProjectionBase - sets static toIdentifierName from config', ()
     id: 'test-model',
     toIdentifierName: identifierNameFn,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const name = ModelClass.toIdentifierName({
@@ -84,8 +79,7 @@ Deno.test('toModelProjectionBase - sets static toIdentifierType from config', ()
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const identifierType = ModelClass.toIdentifierType(toSchemaComponentRef('User' as RefName), {} as GenerateContextType)
@@ -100,8 +94,7 @@ Deno.test('toModelProjectionBase - sets static toExportPath from config', () => 
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: exportPathFn,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: exportPathFn
   })
 
   const exportPath = ModelClass.toExportPath({
@@ -117,8 +110,7 @@ Deno.test('toModelProjectionBase - toEnrichments returns the empty umbrella with
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const enrichments = ModelClass.toEnrichments({
@@ -135,8 +127,7 @@ Deno.test('toModelProjectionBase - toEnrichments returns the empty umbrella when
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const enrichments = ModelClass.toEnrichments({
@@ -153,8 +144,7 @@ Deno.test('toModelProjectionBase - the base has no isSupported: only an entry ha
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   assertEquals('isSupported' in ModelClass, false)
@@ -165,8 +155,7 @@ Deno.test('toModelProjectionBase - toIdentifierName works with different refName
     id: 'test-model',
     toIdentifierName: ({ ref }) => `${ref.refName}Model`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const userName = ModelClass.toIdentifierName({
@@ -189,8 +178,7 @@ Deno.test('toModelProjectionBase - toExportPath works with different refNames', 
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./types/${ref.refName.toLowerCase()}.d.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./types/${ref.refName.toLowerCase()}.d.ts`
   })
 
   assertEquals(
@@ -216,8 +204,7 @@ Deno.test('toModelProjectionBase - constructor creates correct generatorKey', ()
     id: 'typescript-models',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const mockContext = {} as GenerateContextType
@@ -242,8 +229,7 @@ Deno.test('toModelProjectionBase - constructor threads non-default variant into 
     id: 'zod-schemas',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `./schemas/${withVariant(ref.refName, variant)}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref, variant }) => `./schemas/${withVariant(ref.refName, variant)}.ts`
   })
 
   const mockContext = {} as GenerateContextType
@@ -267,8 +253,7 @@ Deno.test('toModelProjectionBase - instance is ModelProjectionBase', () => {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const mockContext = {} as GenerateContextType
@@ -297,8 +282,24 @@ Deno.test('toModelProjectionBase - toEnrichments validates with schema', () => {
     id: 'typescript-interfaces',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () =>
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+  })
+
+  // The schema is the entry's. The context gives it for the generator's id.
+  const mockContext = toEnrichmentsContext(
+    {
+      enrichments: {
+        'typescript-interfaces': {
+          User: {
+            main: {
+              readonly: true,
+              nullable: false
+            }
+          }
+        }
+      }
+    },
+    () =>
       v.object({
         subject: v.optional(
           v.object({
@@ -309,20 +310,7 @@ Deno.test('toModelProjectionBase - toEnrichments validates with schema', () => {
         generator: v.optional(v.unknown()),
         stack: v.optional(v.unknown())
       })
-  })
-
-  const mockContext = toEnrichmentsContext({
-    enrichments: {
-      'typescript-interfaces': {
-        User: {
-          main: {
-            readonly: true,
-            nullable: false
-          }
-        }
-      }
-    }
-  }) as any
+  ) as any
 
   const enrichments = ModelClass.toEnrichments({
     ref: toSchemaComponentRef('User' as RefName),
@@ -345,8 +333,21 @@ Deno.test('toModelProjectionBase - toEnrichments retrieves from correct nested p
     id: 'zod-schemas',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./schemas/${ref.refName}.ts`,
-    toEnrichmentSchema: () =>
+    toExportPath: ({ ref }) => `./schemas/${ref.refName}.ts`
+  })
+
+  // Place enrichments at path: enrichments.{id}.{refName}.{variant}
+  const mockContext = toEnrichmentsContext(
+    {
+      enrichments: {
+        'zod-schemas': {
+          Product: {
+            main: { strictMode: true, customRule: 'validate-stock' }
+          }
+        }
+      }
+    },
+    () =>
       v.object({
         subject: v.optional(
           v.object({
@@ -357,18 +358,7 @@ Deno.test('toModelProjectionBase - toEnrichments retrieves from correct nested p
         generator: v.optional(v.unknown()),
         stack: v.optional(v.unknown())
       })
-  })
-
-  // Place enrichments at path: enrichments.{id}.{refName}.{variant}
-  const mockContext = toEnrichmentsContext({
-    enrichments: {
-      'zod-schemas': {
-        Product: {
-          main: { strictMode: true, customRule: 'validate-stock' }
-        }
-      }
-    }
-  }) as any
+  ) as any
 
   const enrichments = ModelClass.toEnrichments({
     ref: toSchemaComponentRef('Product' as RefName),
@@ -388,8 +378,21 @@ Deno.test('toModelProjectionBase - toEnrichments resolves per-variant payloads i
     id: '@scope/gen-zod-variants',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `./schemas/${withVariant(ref.refName, variant)}.ts`,
-    toEnrichmentSchema: () =>
+    toExportPath: ({ ref, variant }) => `./schemas/${withVariant(ref.refName, variant)}.ts`
+  })
+
+  const mockContext = toEnrichmentsContext(
+    {
+      enrichments: {
+        '@scope/gen-zod-variants': {
+          Customer: {
+            main: { coerce: false },
+            coercive: { coerce: true }
+          }
+        }
+      }
+    },
+    () =>
       v.object({
         subject: v.optional(
           v.object({
@@ -399,18 +402,7 @@ Deno.test('toModelProjectionBase - toEnrichments resolves per-variant payloads i
         generator: v.optional(v.unknown()),
         stack: v.optional(v.unknown())
       })
-  })
-
-  const mockContext = toEnrichmentsContext({
-    enrichments: {
-      '@scope/gen-zod-variants': {
-        Customer: {
-          main: { coerce: false },
-          coercive: { coerce: true }
-        }
-      }
-    }
-  }) as any
+  ) as any
 
   const main = ModelClass.toEnrichments({
     ref: toSchemaComponentRef('Customer' as RefName),
@@ -432,8 +424,7 @@ Deno.test('toModelProjectionBase - toEnrichmentDefaults returns undefined when n
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
   })
 
   const defaults = ModelClass.toEnrichmentDefaults({
@@ -455,12 +446,6 @@ Deno.test('toModelProjectionBase - toEnrichmentDefaults returns the computed see
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
     toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: v.optional(v.object({ label: v.string() })),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      }),
     // Seeds the subject scope from the refName; run-constant scopes stay undefined.
     toEnrichmentDefaults: ({ ref }) => ({
       subject: { label: ref.refName },

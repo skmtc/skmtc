@@ -16,7 +16,7 @@ import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
 import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import { toRefParts } from '@/helpers/refFns.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
@@ -52,8 +52,7 @@ const toProjection = (prefix: string) =>
       `${prefix}:${ref.refPath}:${ref.refName}:${variant}:${options?.suffix ?? ''}`,
     toIdentifierType: () => ({ type: 'entity' }),
     toExportPath: ({ ref, variant, options }) =>
-      `@/${prefix}/${encodeURIComponent(ref.refPath)}/${ref.refName}-${variant}${options?.suffix ?? ''}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+      `@/${prefix}/${encodeURIComponent(ref.refPath)}/${ref.refName}-${variant}${options?.suffix ?? ''}.ts`
   })
 
 const toContext = (settings?: ClientSettings) =>
@@ -62,7 +61,7 @@ const toContext = (settings?: ClientSettings) =>
     settings,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf(['@test/model', '@test/first', '@test/second'])
   })
 
 const pet = toRefParts({ $ref: '#/components/schemas/Pet' })

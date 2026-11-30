@@ -66,8 +66,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/union-mutation',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/models.txt',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/models.txt'
 })
 
 /**

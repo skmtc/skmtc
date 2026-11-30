@@ -35,10 +35,10 @@ export type EnrichmentSchema = EmptyEnrichments
 ```
 
 `emptyEnrichmentSchema` is the umbrella with all three scopes
-`v.undefined()`. `toEnrichmentSchema` is a **required** field on both
-the entry config and the projection-base config — the derived static
-`toEnrichments` calls it to parse the umbrella, so it can never be
-omitted.
+`v.undefined()`. `toEnrichmentSchema` is a **required** field of the
+entry config, and only of the entry config. The enrichments of a
+generator are under its id, so the schema is the generator's. Each
+projection base states only the type, as its type argument.
 
 ### Add Valibot fields under `subject`
 
@@ -239,11 +239,10 @@ export type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>;
 export const toEnrichmentSchema = () => enrichmentSchema;
 ```
 
-`toEnrichmentSchema` is **required** on both the entry factory and the
-projection-base config — it's what lets the engine assemble and parse the
-umbrella cast-free (see
-[how routing works](#how-routing-works-at-generate-time)). It's wired in both
-places:
+`toEnrichmentSchema` is **required** on the entry factory. The engine
+parses the umbrella of each projection of the generator with it (see
+[how routing works](#how-routing-works-at-generate-time)). The projection
+base takes the type only, as its type argument:
 
 ```ts
 // gen-shadcn-form/src/mod.ts
@@ -258,10 +257,12 @@ export const ShadcnFormEntry = toOasOperationEntry<EnrichmentSchema>({
 // gen-shadcn-form/src/base.ts
 export const ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-  toEnrichmentSchema,
   // ...
 });
 ```
+
+Write the type argument on each base. A base with no type argument has
+enrichments of type `undefined`.
 
 A generator with **no enrichments at any scope** declares core's
 `emptyEnrichmentSchema` (every member `v.undefined()`) instead of hand-rolling
@@ -298,9 +299,8 @@ For each Projection the engine builds:
    reported as `UNKNOWN_ENRICHMENT_KEY` warnings. The `stack` bag is exempt:
    other generators own its other keys.
 4. The `{ subject, generator, stack }` raw object is parsed **once** through the
-   generator's composite `toEnrichmentSchema()` —
-   `v.parse(config.toEnrichmentSchema(), raw)`. Because the composite schema is
-   required, this parse is cast-free. A wrong-typed value throws here, with a
+   generator's composite `toEnrichmentSchema()`. The engine takes that schema
+   from the entry of the generator, by the generator's id. A wrong-typed value throws here, with a
    message that names each wrong value's place in `skmtc.config.json`. The item's
    result is `error`, and the run fails.
 5. The parsed umbrella is delivered as `settings.enrichments` to the Projection.
