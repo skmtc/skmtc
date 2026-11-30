@@ -116,9 +116,10 @@ package exports.
 What the insert gives you is the convention: the name, the file, the
 form of the declaration. When it is not what you want:
 
-1. Do not call the peer's `toIdentifierName`, `toExportPath` or
-   `toEnrichments`, and do not build a `ref` from a string of your own.
-   Attribution, enrichment routing and recursion all key on real refs.
+1. Do not call the peer's `toIdentifierName` or `toExportPath`, do not
+   read the peer's enrichments, and do not build a `ref` from a string
+   of your own. Attribution, enrichment routing and recursion all key
+   on real refs.
 2. Do not render a wider type for a shape you know
    (`Map<String, Any?>` for a known object).
 3. Find how other code generators solve the same case. The usual

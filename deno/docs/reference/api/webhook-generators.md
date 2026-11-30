@@ -46,8 +46,8 @@ as in every flavor, produces no output by returning — it calls
 other Definition) and returns an `Inserted`.
 
 The static surface of a webhook projection matches the other flavors:
-`toIdentifierName` (pure, the cache-key half), `toIdentifierType`,
-`toExportPath` and `toEnrichments`. `isSupported` is a key of the
+`toIdentifierName` (pure, the cache-key half), `toIdentifierType` and
+`toExportPath`. `isSupported` and `toEnrichmentSchema` are keys of the
 entry only.
 
 ## Enrichments and variants

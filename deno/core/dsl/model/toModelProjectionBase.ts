@@ -11,7 +11,7 @@ import {
 } from '@/types/ProjectionOptions.ts'
 import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptions.ts'
 import { toModelGeneratorKey } from '@/dsl/GeneratorKeys.ts'
-import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
+import type { RefParts } from '@/helpers/refFns.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
@@ -27,7 +27,6 @@ import type {
   ToModelExportPathArgs
 } from '@/dsl/model/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -83,7 +82,7 @@ export type ModelProjectionBaseConfig<
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /**
    * Optional: compute the DEFAULT enrichment values for a model from its schema
-   * — the seed the CMS persists and the user then edits (vs {@link toEnrichments},
+   * — the seed the CMS persists and the user then edits (vs `context.toModelEnrichments`,
    * which READS already-authored values). Returns the `{ subject, generator,
    * stack }` umbrella; a generator typically fills only `subject` and leaves the
    * run-constant `generator` / `stack` scopes `undefined`. Omitted → the derived
@@ -100,7 +99,7 @@ export type ModelProjectionBaseConfig<
  * while core stays language-blind (the base arrives as an opaque
  * constructor; core never names a concrete language class). The class
  * exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath` and `toEnrichments` statics, inherits the
+ * and `toExportPath` statics, inherits the
  * static `lang` from the base, and
  * injects `generatorKey` so subclasses don't have to.
  *
@@ -126,27 +125,6 @@ export const toModelProjectionBase = <
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
-    static toEnrichments = ({ ref, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
-      // The three enrichment scopes assembled into the umbrella a generator
-      // reads off `this.settings.enrichments`. Subject is per-item
-      // (`[id][refName][variant]`, or the whole pointer in place of
-      // `refName` for a ref that does not point at a component, `toModelKey`)
-      // — the variant axis is core-owned, and the
-      // engine has already asserted `'main'` exists; generator and stack are
-      // run-constants (`[id][_generator]`, `[_stack]`). The schema of the
-      // generator's entry parses the raw umbrella once. The return type is
-      // this base's type argument, which nothing checks against that schema.
-      // The helper routes the reads through the recording accessor
-      // (consumption audit) and reports schema-dropped keys.
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [toModelKey(ref), variant],
-        // The schema is the entry's: one per generator, found by its id.
-        schema: context.toEnrichmentSchema<EnrichmentType>(config.id)
-      })
-    }
-
     /**
      * Derive the seed enrichment values for a model from its schema (the CMS
      * persists these, then the user edits). Returns `undefined` when the

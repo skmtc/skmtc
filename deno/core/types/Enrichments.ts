@@ -204,7 +204,7 @@ export type EnrichmentScopes = {
  *  - **stack** — `._stack`, a run-constant shared across every generator.
  *
  * A member is `undefined` when the generator declares nothing for that scope.
- * Assembled by `static toEnrichments` (raw from the three storage spots, then
+ * Assembled by `GenerateContext` (raw from the three storage spots, then
  * parsed through the generator's composite `toEnrichmentSchema`). The single
  * `EnrichmentType` generic on the projection chain now *means* this umbrella —
  * no new type parameters; the chain stays single-param.

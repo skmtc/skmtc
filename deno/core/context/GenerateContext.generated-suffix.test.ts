@@ -82,7 +82,7 @@ const buildContext = (settings: ClientSettings | undefined) => {
       name: 'useListPets',
       exportPath: HookProjection.toExportPath({
         operation,
-        enrichments: HookProjection.toEnrichments({ operation, context, variant }),
+        enrichments: context.toOperationEnrichments({ operation, projection: HookProjection, variant }),
         variant
       }),
       group: 'services'

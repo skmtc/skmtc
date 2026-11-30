@@ -191,7 +191,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
       return undefined
     }
 
-    const enrichments = projection.toEnrichments({ operation: this.operation, context, variant })
+    const enrichments = context.toOperationEnrichments({ operation: this.operation, projection, variant })
 
     return projection.toExportPath({ operation: this.operation, enrichments, variant })
   }
@@ -250,7 +250,7 @@ export class WebhookSubject implements Subject<WebhookEntry, IncludePaths | Skip
       return undefined
     }
 
-    const enrichments = projection.toEnrichments({ webhook: this.webhook, context, variant })
+    const enrichments = context.toWebhookEnrichments({ webhook: this.webhook, projection, variant })
 
     return projection.toExportPath({ webhook: this.webhook, enrichments, variant })
   }
@@ -313,7 +313,7 @@ export class ModelSubject implements Subject<ModelEntry, IncludeModelRefs | Skip
       return undefined
     }
 
-    const enrichments = projection.toEnrichments({ ref: this.ref, context, variant })
+    const enrichments = context.toModelEnrichments({ ref: this.ref, projection, variant })
 
     return projection.toExportPath({ ref: this.ref, enrichments, variant })
   }

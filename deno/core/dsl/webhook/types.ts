@@ -90,8 +90,8 @@ export type ToWebhookExportPathArgs<EnrichmentType = undefined, ProjectionOption
  * Static structural type of a webhook projection class.
  *
  * Captures both the instance side (`new(...) => V`) and the static side
- * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`,
- * `toEnrichments`). Passed as a type parameter to
+ * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`).
+ * Passed as a type parameter to
  * `context.insertWebhook(...)`. `ProjectionOptions` is the caller options
  * the class declares; the Drivers infer it from the constructor and statics.
  */
@@ -127,6 +127,5 @@ export type WebhookProjection<
    */
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdentifierType
   toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  toEnrichments: ({ webhook, context }: ToWebhookEnrichmentsArgs) => EnrichmentType
   // deno-lint-ignore ban-types
 } & Function

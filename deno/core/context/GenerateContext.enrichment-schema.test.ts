@@ -1,8 +1,8 @@
 /**
  * The enrichment schema of a generator is on its entry, and only there.
  *
- * A projection base has no schema. Its `toEnrichments` asks the run for the
- * schema of the entry with its generator's id. So a generator whose
+ * A projection base has no schema. Core finds the entry with the id of the
+ * projection's generator, and parses with its schema. So a generator whose
  * projection is inserted must be in the stack, and its projections are
  * parsed with the schema that its entry states.
  *

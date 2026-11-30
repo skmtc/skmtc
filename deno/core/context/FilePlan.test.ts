@@ -16,10 +16,8 @@ import type { ToOasOperationExportPathArgs } from '@/dsl/operation/oas/types.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
-import { toModelKey, toSchemaComponentRef } from '@/helpers/refFns.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
+import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import * as v from 'valibot'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 
 const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` })
@@ -48,7 +46,6 @@ const document = {
 const modelFiles: DeclaredProjection = {
   id: 'models',
   type: 'model',
-  toEnrichments: () => undefined,
   toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
 }
 
@@ -56,20 +53,26 @@ const modelFiles: DeclaredProjection = {
 const operationFiles: DeclaredProjection = {
   id: 'operations',
   type: 'oasOperation',
-  toEnrichments: () => undefined,
   toExportPath: ({ operation, variant }) => `@/operations${operation.path}.${variant}.ts`
 }
 
-const toEntries = (operationProjections: DeclaredProjection[]) => ({
+/** Takes any enrichments: the plan parses them, and most of these tests are not about their values. */
+const anyEnrichmentSchema = v.object({ subject: v.unknown(), generator: v.unknown(), stack: v.unknown() })
+
+/** `peerSchema` is the schema of each entry that is not `models` or `operations`. */
+const toEntries = (
+  operationProjections: DeclaredProjection[],
+  peerSchema: v.GenericSchema = anyEnrichmentSchema
+) => ({
   models: toModelEntry({
     id: 'models',
-    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    toEnrichmentSchema: () => anyEnrichmentSchema,
     projections: [modelFiles],
     transform: () => {}
   }),
   operations: toOasOperationEntry({
     id: 'operations',
-    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    toEnrichmentSchema: () => anyEnrichmentSchema,
     projections: operationProjections,
     transform: () => {}
   }),
@@ -81,7 +84,7 @@ const toEntries = (operationProjections: DeclaredProjection[]) => ({
       .filter(({ id }) => id !== 'models' && id !== 'operations')
       .map(({ id }) => [
         id,
-        toWebhookEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+        toWebhookEntry({ id, toEnrichmentSchema: () => peerSchema, transform: () => {} })
       ])
   )
 })
@@ -97,6 +100,8 @@ type Planned = {
 type ToPlannedArgs = {
   settings?: ClientSettings
   operationProjections?: DeclaredProjection[]
+  /** The schema of each peer's entry; any enrichments when absent. */
+  peerSchema?: v.GenericSchema
   /** The document to plan; the one above when absent. */
   source?: Record<string, unknown>
 }
@@ -104,6 +109,7 @@ type ToPlannedArgs = {
 const toPlanned = ({
   settings,
   operationProjections = [operationFiles, modelFiles],
+  peerSchema,
   source = document
 }: ToPlannedArgs = {}): Planned => {
   const logger = log.getLogger('file-plan-test')
@@ -115,7 +121,7 @@ const toPlanned = ({
     throw new Error('The test document is OpenAPI')
   }
 
-  const entries = toEntries(operationProjections)
+  const entries = toEntries(operationProjections, peerSchema)
 
   const context = new GenerateContext({
     document: parsed,
@@ -246,7 +252,6 @@ Deno.test('FilePlan - a projection whose static throws is left out for that subj
   const throwsForTags: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toEnrichments: () => undefined,
     toExportPath: ({ operation, variant }) => {
       if (operation.path === '/tags') {
         throw new Error('no path for /tags')
@@ -267,7 +272,6 @@ Deno.test('FilePlan - a model projection whose static throws is counted one time
   const throwsForTag: DeclaredProjection = {
     id: 'models',
     type: 'model',
-    toEnrichments: () => undefined,
     toExportPath: ({ ref }) => {
       if (ref.refName === 'Tag') {
         throw new Error('no path for Tag')
@@ -289,7 +293,6 @@ Deno.test('FilePlan - a variant whose static throws is left out, and the other v
   const throwsForOther: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toEnrichments: () => undefined,
     toExportPath: ({ operation, variant }) => {
       if (variant === 'other') {
         throw new Error('no path for other')
@@ -317,7 +320,6 @@ const toCountedOperationFiles = () => {
   const projection: DeclaredOasOperationProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toEnrichments: () => undefined,
     toExportPath: ({ operation, variant }) => {
       asked.push(`${operation.path} ${variant}`)
 
@@ -338,7 +340,6 @@ Deno.test('FilePlan - projections with the same id and statics are asked one tim
   const models: DeclaredProjection = {
     id: 'twins',
     type: 'model',
-    toEnrichments: () => undefined,
     toExportPath: ({ ref }) => {
       askedModels.push(ref.refName)
 
@@ -377,7 +378,6 @@ Deno.test('FilePlan - finish gives files in the order of the declared projection
   const between: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toEnrichments: () => undefined,
     toExportPath: ({ operation }) => `@/between${operation.path}.ts`
   }
   const { plan, operation } = toPlanned({ operationProjections: [operationFiles, between, { ...operationFiles }] })
@@ -407,29 +407,12 @@ Deno.test('FilePlan - projections with the same id and another toExportPath are 
   )
 })
 
-Deno.test('FilePlan - projections with the same id and another toEnrichments are each asked', () => {
-  const first: DeclaredProjection = {
-    id: 'operations',
-    type: 'oasOperation',
-    toEnrichments: () => 'first',
-    toExportPath: ({ operation, enrichments }) => `@/${enrichments}${operation.path}.ts`
-  }
-  const second: DeclaredProjection = { ...first, toEnrichments: () => 'second' }
-  const { plan, operation } = toPlanned({ operationProjections: [first, second] })
-
-  assertEquals(
-    sorted(plan.filesOf(operation('/ping'))),
-    sorted(['@/first/ping.generated.ts', '@/second/ping.generated.ts'])
-  )
-})
-
 // A getter that makes its function when read is equal to no other, itself
 // included: the projection is a group of its own.
 Deno.test('FilePlan - a projection whose static is a new function at each read is asked', () => {
   const readAnew: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toEnrichments: () => undefined,
     get toExportPath() {
       return ({ operation }: ToOasOperationExportPathArgs<unknown, unknown>) => `@/anew${operation.path}.ts`
     }
@@ -469,7 +452,6 @@ Deno.test('FilePlan - a static that throws is counted one time for each projecti
   const throwsForTags: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toEnrichments: () => undefined,
     toExportPath: ({ operation, variant }) => {
       asked.push(operation.path)
 
@@ -508,7 +490,6 @@ Deno.test('FilePlan - a model that is no component reads its variants at its who
   const variantFiles: DeclaredProjection = {
     id: 'variants',
     type: 'model',
-    toEnrichments: () => undefined,
     toExportPath: ({ ref, variant }) => `@/models/${ref.refName}.${variant}.ts`
   }
 
@@ -599,27 +580,20 @@ Deno.test('FilePlan - building the plan keeps no warning that a projection the r
   const peer: DeclaredProjection = {
     id: 'peer',
     type: 'model',
-    toEnrichments: ({ ref, context, variant }) =>
-      parseEnrichmentUmbrella({
-        context,
-        generatorId: 'peer',
-        subjectSegments: [toModelKey(ref), variant],
-        schema: peerSchema
-      }),
     toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
   }
   const settings: ClientSettings = { enrichments: { peer: { Tag: { main: { extra: 1 } } } } }
   const toWarnings = (context: GenerateContext) =>
     context.toArtifacts(new StackTrail(['test'])).enrichmentWarnings.map(({ type, path }) => ({ type, path }))
 
-  const planned = toPlanned({ settings, operationProjections: [operationFiles, peer] })
+  const planned = toPlanned({ settings, operationProjections: [operationFiles, peer], peerSchema })
   const unplanned = new GenerateContext({
     document: planned.context.document,
     settings,
     logger: log.getLogger('file-plan-test'),
     captureCurrentResult: () => {},
     // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
-    toGeneratorConfigMap: () => toEntries([operationFiles, peer])
+    toGeneratorConfigMap: () => toEntries([operationFiles, peer], peerSchema)
   })
 
   assertEquals(toWarnings(planned.context), toWarnings(unplanned))

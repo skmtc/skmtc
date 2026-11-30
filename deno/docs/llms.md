@@ -224,7 +224,7 @@ Both descend from `SnippetBase` (`core/dsl/SnippetBase.ts`). The differentiator:
 | | Projection | Snippet |
 |---|---|---|
 | Base class | A class built by the lang package's projection-base veneers (`toTsModelProjectionBase`, `toTsOasOperationProjectionBase` from `@skmtc/lang-typescript`) | `TsSnippet` (the lang snippet base) when it registers; `SnippetBase` directly for pure value fragments |
-| Static methods required | `id`, `type`, `toIdentifierName`, `toIdentifierType`, `toExportPath`, `toEnrichments` | None |
+| Static methods required | `id`, `type`, `toIdentifierName`, `toIdentifierType`, `toExportPath` | None |
 | Instance has | `settings: ContentSettings` | `context`, optional `generatorKey` / `stackTrail` (attribution), `register()` (from `TsSnippet`, keyless) |
 | Wrapped in `Definition` | Yes (by Driver) | No |
 | Cached by | `(identifier.name, exportPath)` | Not cached |

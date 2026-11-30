@@ -38,7 +38,7 @@ Argument-shape type files:
 | **`transform` subject arg** | `operation: OasOperation` | `ref: RefParts` |
 | **`transform` return** | `void` | `void` |
 | **`isSupported`** | Optional; default `() => true` | Optional; default `() => true` (predicate gets `ref`, no `operation`) |
-| **Enrichment routing path (projection-base `toEnrichments`)** | `enrichments.<id>.<operation.path>.<operation.method>.<variant>` | `enrichments.<id>.<refName>.<variant>` |
+| **Enrichment routing path** | `enrichments.<id>.<operation.path>.<operation.method>.<variant>` | `enrichments.<id>.<refName>.<variant>` |
 | **Companion projection-base factory (veneer)** | `toTsOasOperationProjectionBase` | `toTsModelProjectionBase` |
 
 The two factories share the same backbone; the differences are
@@ -132,17 +132,17 @@ toOasOperationEntry<EnrichmentSchema>({
 })
 ```
 
-Core reads only statics from the list (`id`, `type`, `toEnrichments`,
-`toExportPath`), and constructs nothing. With the list, core can know
+Core reads only statics from the list (`id`, `type`, `toExportPath`),
+and constructs nothing. With the list, core can know
 before a run which files the generator can write. The list is
 optional. In a run with [`onArtifact`](to-artifacts.md#onartifact), a list
 that does not have a projection the generator inserts can make the run fail.
 
-Projections can have the same `type`, `id`, `toEnrichments` function and
-`toExportPath` function. Core compares the functions by reference. To find
-the files before the run, core asks only one of these projections, and uses
-its answer for the others. Thus, the answer of such a static must not
-change with the class that core calls it on, through `this`.
+Projections can have the same `type`, `id` and `toExportPath` function.
+Core compares the function by reference. To find the files before the
+run, core asks only one of these projections, and uses its answer for
+the others. Thus, the answer of `toExportPath` must not change with the
+class that core calls it on, through `this`.
 
 ### `toEnrichmentDefaults?: ({ context, <operation|ref>, variant }) => EnrichmentType | undefined` (optional)
 
@@ -162,7 +162,11 @@ preview-worthy artifact (forms, tables, types).
 
 ```ts
 toPreviewModule: ({ context, operation, variant }) => {
-  const enrichments = MyProjection.toEnrichments({ operation, context, variant })
+  const enrichments = context.toOperationEnrichments({
+    operation,
+    projection: MyProjection,
+    variant
+  })
 
   return {
     name: MyProjection.toIdentifierName({ operation, enrichments, variant }),
@@ -213,8 +217,9 @@ Three rules:
 2. **The predicate receives no enrichments.** The args are
    `{ context, operation, variant }` (models:
    `{ context, ref, variant }`) — a gate that needs
-   already-authored enrichment values reads them via the projection
-   base's `toEnrichments({ operation, context, variant })`.
+   already-authored enrichment values reads them with
+   `context.toOperationEnrichments({ operation, projection, variant })`
+   (models: `context.toModelEnrichments({ ref, projection, variant })`).
 3. **Only the entry has it.** A projection base has no
    `isSupported`, and an insert does not ask a peer. A generator that
    inserts a peer takes only the subjects that the peer can render.
@@ -307,7 +312,11 @@ const curlEntry = toOasOperationEntry<EnrichmentSchema>({
   },
 
   toPreviewModule: ({ context, operation, variant }) => {
-    const enrichments = CurlCmd.toEnrichments({ operation, context, variant })
+    const enrichments = context.toOperationEnrichments({
+      operation,
+      projection: CurlCmd,
+      variant
+    })
 
     return {
       name: CurlCmd.toIdentifierName({ operation, enrichments, variant }),
@@ -406,9 +415,10 @@ convention is to take it from `deno.json` in both.
 
 The enrichment schema is on the entry only. The enrichments of a
 generator are one block under its `id`, so the schema is the
-generator's. The `toEnrichments` of each projection base asks the run
-for the schema of the entry with the base's `id`, and parses with it.
-This gives two rules:
+generator's. When core makes the settings of a projection, it finds
+the entry with the projection's `id`. It parses the enrichments with
+the schema of that entry. The projection gets the result. This gives
+two rules:
 
 - **Put each generator that another generator inserts in the stack.**
   An insert of a generator that is not in the stack fails. Before the
@@ -454,24 +464,21 @@ sibling Projections, the primary's constructor calls
 
 ### What's the difference between `id` on the Entry and `id` on the projection base?
 
-Identical in practice. The Entry's `id` is what the dispatcher uses
-to route enrichments and label manifest entries. The projection
-base's `id` is what `toEnrichments` uses to look up enrichments
-under `skmtc.config.json#settings.enrichments[id]`, and to find the
-entry that has the enrichment schema. Both must match for
-enrichment routing to work end-to-end. Most generators import
+They are the same id. The Entry's `id` is the id of the generator.
+The projection base's `id` says which generator its Projections are
+part of. Core uses it to find the generator's Entry, and the
+enrichments under `skmtc.config.json#settings.enrichments[id]`. Use
 `denoJson.name` in both places.
 
 ### How do `isSupported` and `transform` read enrichments?
 
 Neither receives an enrichment argument — both get
 `{ context, <operation|ref>, variant }`. Code that needs the
-parsed `{ subject, generator, stack }` umbrella calls the projection
-base's static
-`MyProjection.toEnrichments({ operation, context, variant })`
-(Valibot-parsed against `toEnrichmentSchema`). The Projection
-constructor receives the parsed umbrella on
-`this.settings.enrichments` when the Driver constructs it.
+parsed `{ subject, generator, stack }` umbrella calls
+`context.toOperationEnrichments({ operation, projection, variant })`,
+or [the method for models or webhooks](generate-context.md). Core
+parses it with the Entry's `toEnrichmentSchema`. A Projection gets the
+same umbrella as `this.settings.enrichments`.
 
 ### What happens when `transform` throws?
 

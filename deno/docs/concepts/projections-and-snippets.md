@@ -44,8 +44,8 @@ The full-citizen class for unit-of-output:
   (`toModelProjectionBase(base, config)` and siblings) do the assembly.
 - Has a class-level `id` (the generator package name)
 - Has static methods on the class: `toIdentifierName`, `toIdentifierType`,
-  `toExportPath`, `toEnrichments`. It has no enrichment schema: `toEnrichments`
-  parses with the schema of the generator's entry
+  `toExportPath`. It has no enrichment schema. Core parses the enrichments with
+  the schema of the generator's entry, and the Projection gets the result
 - Has instance properties: `settings: ContentSettings` (= identifier +
   exportPath + enrichments), plus `context` and `generatorKey`
 - Has instance methods inherited from the base: `insertOperation`,

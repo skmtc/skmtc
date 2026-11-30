@@ -11,8 +11,8 @@ import type { Enrichments } from '@/types/Enrichments.ts'
 import * as v from 'valibot'
 
 /**
- * The all-undefined enrichment umbrella a no-enrichment generator's
- * `toEnrichments` resolves to (parsed through `emptyEnrichmentSchema`).
+ * The all-undefined enrichment umbrella that core reads for a generator
+ * with no enrichments (parsed through `emptyEnrichmentSchema`).
  * The pure `toIdentifierName` / `toExportPath` statics receive this when
  * the projection declares no enrichments.
  */
@@ -103,40 +103,6 @@ Deno.test('toModelProjectionBase - sets static toExportPath from config', () => 
     variant: 'main'
   })
   assertEquals(exportPath, './generated/User.ts')
-})
-
-Deno.test('toModelProjectionBase - toEnrichments returns the empty umbrella with emptyEnrichmentSchema', () => {
-  const ModelClass = toModelProjectionBase<Enrichments>(TsSnippet, {
-    id: 'test-model',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
-  })
-
-  const enrichments = ModelClass.toEnrichments({
-    ref: toSchemaComponentRef('User' as RefName),
-    context: toEnrichmentsContext({}) as unknown as GenerateContextType,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments, { subject: undefined, generator: undefined, stack: undefined })
-})
-
-Deno.test('toModelProjectionBase - toEnrichments returns the empty umbrella when no enrichments in context', () => {
-  const ModelClass = toModelProjectionBase<Enrichments>(TsSnippet, {
-    id: 'test-model',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
-  })
-
-  const enrichments = ModelClass.toEnrichments({
-    ref: toSchemaComponentRef('User' as RefName),
-    context: toEnrichmentsContext({}) as unknown as GenerateContextType,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments, { subject: undefined, generator: undefined, stack: undefined })
 })
 
 Deno.test('toModelProjectionBase - the base has no isSupported: only an entry has it', () => {
@@ -271,152 +237,6 @@ Deno.test('toModelProjectionBase - instance is ModelProjectionBase', () => {
 
   assertEquals(instance instanceof TsSnippet, true)
   assertEquals(instance instanceof ModelClass, true)
-})
-
-Deno.test('toModelProjectionBase - toEnrichments validates with schema', () => {
-  const ModelClass = toModelProjectionBase<{
-    subject?: { readonly: boolean; nullable?: boolean }
-    generator?: unknown
-    stack?: unknown
-  }>(TsSnippet, {
-    id: 'typescript-interfaces',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
-  })
-
-  // The schema is the entry's. The context gives it for the generator's id.
-  const mockContext = toEnrichmentsContext(
-    {
-      enrichments: {
-        'typescript-interfaces': {
-          User: {
-            main: {
-              readonly: true,
-              nullable: false
-            }
-          }
-        }
-      }
-    },
-    () =>
-      v.object({
-        subject: v.optional(
-          v.object({
-            readonly: v.boolean(),
-            nullable: v.optional(v.boolean())
-          })
-        ),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      })
-  ) as any
-
-  const enrichments = ModelClass.toEnrichments({
-    ref: toSchemaComponentRef('User' as RefName),
-    context: mockContext,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments.subject, {
-    readonly: true,
-    nullable: false
-  })
-})
-
-Deno.test('toModelProjectionBase - toEnrichments retrieves from correct nested path', () => {
-  const ModelClass = toModelProjectionBase<{
-    subject?: { strictMode: boolean; customRule: string }
-    generator?: unknown
-    stack?: unknown
-  }>(TsSnippet, {
-    id: 'zod-schemas',
-    toIdentifierName: ({ ref }) => ref.refName,
-    toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./schemas/${ref.refName}.ts`
-  })
-
-  // Place enrichments at path: enrichments.{id}.{refName}.{variant}
-  const mockContext = toEnrichmentsContext(
-    {
-      enrichments: {
-        'zod-schemas': {
-          Product: {
-            main: { strictMode: true, customRule: 'validate-stock' }
-          }
-        }
-      }
-    },
-    () =>
-      v.object({
-        subject: v.optional(
-          v.object({
-            strictMode: v.boolean(),
-            customRule: v.string()
-          })
-        ),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      })
-  ) as any
-
-  const enrichments = ModelClass.toEnrichments({
-    ref: toSchemaComponentRef('Product' as RefName),
-    context: mockContext,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments.subject, { strictMode: true, customRule: 'validate-stock' })
-})
-
-Deno.test('toModelProjectionBase - toEnrichments resolves per-variant payloads independently', () => {
-  const ModelClass = toModelProjectionBase<{
-    subject?: { coerce: boolean }
-    generator?: unknown
-    stack?: unknown
-  }>(TsSnippet, {
-    id: '@scope/gen-zod-variants',
-    toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `./schemas/${withVariant(ref.refName, variant)}.ts`
-  })
-
-  const mockContext = toEnrichmentsContext(
-    {
-      enrichments: {
-        '@scope/gen-zod-variants': {
-          Customer: {
-            main: { coerce: false },
-            coercive: { coerce: true }
-          }
-        }
-      }
-    },
-    () =>
-      v.object({
-        subject: v.optional(
-          v.object({
-            coerce: v.boolean()
-          })
-        ),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      })
-  ) as any
-
-  const main = ModelClass.toEnrichments({
-    ref: toSchemaComponentRef('Customer' as RefName),
-    context: mockContext,
-    variant: 'main'
-  })
-  assertEquals(main.subject, { coerce: false })
-
-  const coercive = ModelClass.toEnrichments({
-    ref: toSchemaComponentRef('Customer' as RefName),
-    context: mockContext,
-    variant: 'coercive'
-  })
-  assertEquals(coercive.subject, { coerce: true })
 })
 
 Deno.test('toModelProjectionBase - toEnrichmentDefaults returns undefined when not configured', () => {

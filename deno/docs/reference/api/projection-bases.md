@@ -123,9 +123,12 @@ matches the source type (`OasOperationProjectionBaseConfig`,
   throws `Registered definition mismatch`. Declare `T | undefined` to
   make the slot optional.
 
-Note: **`toEnrichments` is not a config field.** The factory builds
-it as a class static (see below). It reads the project's enrichment
-settings and parses them with the schema of the generator's entry.
+Note: **A base does not parse enrichments.** Core reads the project's
+enrichment settings and parses them with the schema of the generator's
+entry. The base states only the type of the result, as its type
+argument. To read the enrichments outside a projection, call
+[`context.toOperationEnrichments`](generate-context.md), or the method
+for models or webhooks.
 
 ### Class statics produced by the factory
 
@@ -141,11 +144,10 @@ The factory returns a class with the following statics
 | `toIdentifierType` | `config.toIdentifierType` |
 | `toExportPath` | the Index's file when `config.toIndex` is given, else `config.toExportPath` |
 | `toIndex` | `config.toIndex` |
-| `toEnrichments` | factory-built; assembles the `{ subject, generator, stack }` umbrella from `context.settings.enrichments` and parses it against the schema of the entry with this `id` (`context.toEnrichmentSchema(id)`). It throws when that generator is not in the stack |
 | `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted |
 | `lang` | inherited from the language snippet base (`TsSnippet.lang`) — the Drivers read it off the class, pre-construction |
 
-`toEnrichments` reads the subject scope per item —
+Core reads the subject scope per item —
 `enrichments[id][refName][variant]` (model),
 `enrichments[id][path][method][variant]` (OAS) — plus the
 run-constant `enrichments[id]._generator` and `enrichments._stack`

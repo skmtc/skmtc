@@ -8,7 +8,6 @@ import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
 import { toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 import { matchDefinitions } from '@/dsl/CodeFileBase.ts'
 import {
   type OasOperationFileOrIndex,
@@ -16,7 +15,6 @@ import {
 } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import type {
   ToGeneratorKeyArgs,
-  ToOasOperationEnrichmentsArgs,
   ToOasOperationIdentifierNameArgs
 } from '@/dsl/operation/oas/types.ts'
 
@@ -105,20 +103,6 @@ export const toOasOperationIndexBase = <
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
-
-    static toEnrichments = ({
-      operation,
-      context,
-      variant
-    }: ToOasOperationEnrichmentsArgs): EnrichmentType => {
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [operation.path, operation.method, variant],
-        // The schema is the entry's: one per generator, found by its id.
-        schema: context.toEnrichmentSchema<EnrichmentType>(config.id)
-      })
-    }
 
     settings: ContentSettings<EnrichmentType>
     /**

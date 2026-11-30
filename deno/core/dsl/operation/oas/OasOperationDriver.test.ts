@@ -29,14 +29,12 @@ import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
 const createMockContext = (options?: {
   findDefinition?: DefinitionBase<any> | undefined
   existingImports?: Record<string, string[]>
+  /** What the context reads for the projection: core parses enrichments, not the projection. */
+  enrichments?: unknown
 }) => {
   const toOperationContentSettingsSpy = spy((args: any) => {
     const variant: string = args.variant ?? 'main'
-    const enrichments = args.projection.toEnrichments({
-      operation: args.operation,
-      context: mockContext,
-      variant
-    })
+    const enrichments = options?.enrichments
     return new ContentSettings({
       identifier: args.projection.lang.toIdentifier({
         name: args.projection.toIdentifierName({ operation: args.operation, enrichments, variant }),
@@ -96,7 +94,6 @@ const createMockOperation = (options?: {
 const createMockProjection = (options?: {
   id?: string
   exportPath?: string
-  enrichments?: any
   isSupported?: () => boolean
 }): OasOperationProjection<any, undefined> => {
   class MockProjection extends SnippetBase {
@@ -119,10 +116,6 @@ const createMockProjection = (options?: {
 
     static toExportPath({ operation }: ToOasOperationExportPathArgs): string {
       return options?.exportPath ?? `./operations/${operation.operationId}.ts`
-    }
-
-    static toEnrichments(): undefined {
-      return options?.enrichments
     }
 
     static createIdentifier(name: string) {
@@ -300,9 +293,9 @@ Deno.test('OasOperationDriver', async t => {
     })
 
     await t.step('should preserve enrichment type information', () => {
-      const { context } = createMockContext()
       const enrichments = { customData: 'test' }
-      const projection = createMockProjection({ enrichments })
+      const { context } = createMockContext({ enrichments })
+      const projection = createMockProjection()
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
@@ -546,7 +539,6 @@ Deno.test('OasOperationDriver', async t => {
           operation.operationId ?? 'op'
         static toIdentifierType = (): IdentifierType => ({ type: 'variable' })
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
-        static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
 
         constructor(args: {
@@ -701,7 +693,6 @@ Deno.test('OasOperationDriver', async t => {
           operation.operationId ?? 'op'
         static toIdentifierType = (): IdentifierType => ({ type: 'variable' })
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
-        static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
 
         constructor(args: {
@@ -1305,10 +1296,8 @@ Deno.test('OasOperationDriver', async t => {
         metadata: string
       }
 
-      const { context } = createMockContext()
-      const projection = createMockProjection({
-        enrichments: { metadata: 'test' } as CustomEnrichment
-      })
+      const { context } = createMockContext({ enrichments: { metadata: 'test' } })
+      const projection = createMockProjection()
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver<GeneratedValue, CustomEnrichment>({

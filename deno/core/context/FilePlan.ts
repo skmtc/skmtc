@@ -46,9 +46,7 @@ type DeclaredOfType = {
  */
 const haveSameAnswers = (first: DeclaredProjection, second: DeclaredProjection): boolean =>
   first === second ||
-  (first.id === second.id &&
-    first.toEnrichments === second.toEnrichments &&
-    first.toExportPath === second.toExportPath)
+  (first.id === second.id && first.toExportPath === second.toExportPath)
 
 /** Groups the declared projections of one kind. The groups keep the order of their first projections. */
 const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => {

@@ -1,8 +1,8 @@
 /**
- * @fileoverview The shared umbrella-parse seam for the projection-base
- * factories.
+ * @fileoverview The umbrella parse that `GenerateContext` reads a subject's
+ * enrichments with.
  *
- * Every `static toEnrichments` — OAS operation, webhook, model —
+ * Every kind of subject (OAS operation, webhook, model)
  * assembles the same `{ subject, generator, stack }` umbrella
  * from three storage spots and parses it through the generator's
  * composite schema. This helper centralizes that assembly so both

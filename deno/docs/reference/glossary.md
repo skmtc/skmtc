@@ -26,7 +26,7 @@ Skmtc-native definition below; the analogues lose detail.
 | `transform` | A `useEffect` body per `(operation, variant)` | Returns `void`; output happens via `register` / `insert*` calls |
 | `isSupported` | A feature-flag check | Capability gate, not user intent — user intent is `include` / `skip` |
 | `toIdentifierName` / `toExportPath` | Pure `(name, file)` functions | Must be pure — the cross-generator cache depends on it |
-| `toEnrichments` | A `useSelector` keyed to this operation + variant | Walks the enrichment routing hierarchy for its protocol |
+| `context.toOperationEnrichments` | A `useSelector` keyed to this operation + variant | Core finds the values and parses them with the schema of the generator's entry. Models and webhooks have their own method |
 | `Inserted` | A `useQuery` result handle | `.toName()` for the identifier; `.settings` and `.definition` for the rest |
 | `GeneratorKey` | A composite primary key | Pipe-delimited; compared in `affirmDefinition` to detect collisions |
 | `findDefinition` | A cache `.get(key)` | Looks up by `(name, exportPath)`; `undefined` on miss |
@@ -62,7 +62,7 @@ likely don't have a referent in the code.
 | **Pipeline phases** | Parse, Generate, Render — the three phases `CoreContext` runs in order |
 | **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` |
 | **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
-| **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath`, `toEnrichments` |
+| **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath` |
 | **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
 
 ---

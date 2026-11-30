@@ -43,15 +43,13 @@ const createMockContext = (options?: {
   findDefinition?: DefinitionBase<any> | undefined
   // deno-lint-ignore no-explicit-any
   settings?: any
+  /** What the context reads for the projection: core parses enrichments, not the projection. */
+  enrichments?: unknown
 }) => {
   // deno-lint-ignore no-explicit-any
   const toWebhookContentSettingsSpy = spy((args: any) => {
     const variant: string = args.variant ?? 'main'
-    const enrichments = args.projection.toEnrichments({
-      webhook: args.webhook,
-      context: mockContext,
-      variant
-    })
+    const enrichments = options?.enrichments
     return new ContentSettings({
       identifier: args.projection.lang.toIdentifier({
         name: args.projection.toIdentifierName({ webhook: args.webhook, enrichments, variant }),
@@ -107,8 +105,6 @@ const createMockWebhook = (options?: { name?: string; method?: Method }): OasWeb
 const createMockProjection = (options?: {
   id?: string
   exportPath?: string
-  // deno-lint-ignore no-explicit-any
-  enrichments?: any
   isSupported?: () => boolean
   // Variants-aware: fold `variant` into the name. Off by default — the
   // common variants-unaware projection ignores `variant` and so collides
@@ -135,10 +131,6 @@ const createMockProjection = (options?: {
 
     static toExportPath({ webhook }: ToWebhookExportPathArgs): string {
       return options?.exportPath ?? `./webhooks/${webhook.name}.ts`
-    }
-
-    static toEnrichments(): undefined {
-      return options?.enrichments
     }
 
     settings: ContentSettings<undefined>
@@ -248,9 +240,9 @@ Deno.test('WebhookDriver', async t => {
     })
 
     await t.step('should preserve enrichment type information', () => {
-      const { context } = createMockContext()
       const enrichments = { customData: 'test' }
-      const projection = createMockProjection({ enrichments })
+      const { context } = createMockContext({ enrichments })
+      const projection = createMockProjection()
       const webhook = createMockWebhook()
 
       const driver = new WebhookDriver({ context, projection, webhook, variant: 'main' })
@@ -373,7 +365,6 @@ Deno.test('WebhookDriver', async t => {
         static toIdentifierName = ({ webhook }: ToWebhookIdentifierNameArgs) => webhook.name
         static toIdentifierType = (): IdentifierType => ({ type: 'type' })
         static toExportPath = (_args: ToWebhookExportPathArgs) => './test.ts'
-        static toEnrichments = () => undefined
         static createIdentifier = (name: string) => createVariable(name)
 
         constructor(args: {
@@ -448,7 +439,6 @@ Deno.test('WebhookDriver', async t => {
         static toIdentifierName = ({ webhook }: ToWebhookIdentifierNameArgs) => webhook.name
         static toIdentifierType = (): IdentifierType => ({ type: 'type' })
         static toExportPath = (_args: ToWebhookExportPathArgs) => './test.ts'
-        static toEnrichments = () => undefined
 
         constructor(args: {
           context: GenerateContextType

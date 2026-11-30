@@ -1,11 +1,11 @@
 # ContentSettings
 
 > The per-Projection settings object: `identifier`, `exportPath`,
-> `enrichments`, and `variant`. Computed by Drivers from a
-> Projection's static methods (`toIdentifierName` /
-> `toIdentifierType`, `toExportPath`, `toEnrichments`) and passed to
-> the Projection constructor as `args.settings`. Available at
-> runtime as `this.settings`.
+> `enrichments`, and `variant`. Core parses the enrichments with the
+> schema of the generator's entry. The identifier and the path come
+> from the Projection's static methods (`toIdentifierName`,
+> `toIdentifierType`, `toExportPath`). The Projection constructor gets
+> the settings as `args.settings`, and keeps them as `this.settings`.
 
 `ContentSettings` is the smallest yet most load-bearing class in the
 DSL. It's the **only** thing connecting a Projection instance to its
@@ -110,8 +110,9 @@ The Driver also uses `exportPath` to route the Projection's
 ### `enrichments`
 
 The validated enrichment payload for this specific Projection
-instance. The projection-base factory routes via a key path. The
-path depends on the factory kind: OAS operation, model, or webhook.
+instance. Core finds it from the generator's id, the subject and the
+variant, and parses it with the schema of the generator's entry. The
+key path depends on the subject: operation, model, or webhook.
 The [enrichments-shape reference](../settings/enrichments-shape.md)
 shows the three routing structures.
 
@@ -203,15 +204,15 @@ class ShadcnForm extends ShadcnFormBase {
 The identifier is used implicitly when the Projection's `Definition`
 is rendered (`export const ${this.settings.identifier.name} = ...`).
 
-### In Drivers (computed from projection static methods)
+### In Drivers (assembled by the context)
 
 Drivers (`OasOperationDriver`, `ModelDriver`, `WebhookDriver`)
-compute `ContentSettings` by calling the projection's static methods.
-The flow:
+get `ContentSettings` from the context. The context parses the
+enrichments, then calls the projection's static methods. The flow:
 
 ```ts
-// In OasOperationDriver (conceptually)
-const enrichments = projection.toEnrichments({ operation, context, variant })
+// In toOperationContentSettings (conceptually)
+const enrichments = context.toOperationEnrichments({ operation, projection, variant })
 const name = projection.toIdentifierName({ operation, enrichments, variant })
 const identifier = lang.toIdentifier({
   name,

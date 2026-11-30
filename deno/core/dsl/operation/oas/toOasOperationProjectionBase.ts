@@ -29,7 +29,6 @@ import type {
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -59,7 +58,7 @@ export type OasOperationProjectionBaseConfig<
   /**
    * Optional: compute the DEFAULT enrichment values for an operation from its
    * schema — the seed the CMS persists and the user then edits (vs
-   * {@link toEnrichments}, which READS already-authored values). Returns the
+   * `context.toOperationEnrichments`, which READS already-authored values). Returns the
    * `{ subject, generator, stack }` umbrella; a generator typically fills only
    * `subject` (per-operation defaults) and leaves the run-constant `generator` /
    * `stack` scopes `undefined`. Omitted → the derived static returns
@@ -155,7 +154,7 @@ type ToEnrichmentsArgs = {
  * while core stays language-blind (the base arrives as an opaque
  * constructor; core never names a concrete language class). The class
  * exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath` and `toEnrichments` statics, inherits the
+ * and `toExportPath` statics, inherits the
  * static `lang`
  * from the base, and injects `generatorKey` so subclasses don't have to.
  *
@@ -202,25 +201,6 @@ export const toOasOperationProjectionBase = <
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
-
-    static toEnrichments = ({ operation, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
-      // The three enrichment scopes assembled into the umbrella a generator
-      // reads off `this.settings.enrichments`. Subject is per-item
-      // (`[id][path][method][variant]`) — the variant axis is core-owned, and
-      // the engine has already asserted `'main'` exists; generator and stack
-      // are run-constants (`[id][_generator]`, `[_stack]`). The schema of the
-      // generator's entry parses the raw umbrella once. The return type is
-      // this base's type argument, which nothing checks against that schema.
-      // The helper routes the reads through the recording accessor
-      // (consumption audit) and reports schema-dropped keys.
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [operation.path, operation.method, variant],
-        // The schema is the entry's: one per generator, found by its id.
-        schema: context.toEnrichmentSchema<EnrichmentType>(config.id)
-      })
-    }
 
     /**
      * Derive the seed enrichment values for an operation from its schema (the

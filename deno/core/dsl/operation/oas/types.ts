@@ -134,8 +134,8 @@ export type OasOperationIndexProjection<EnrichmentType = any> = OasOperationProj
  * Static structural type of an OAS operation projection class.
  *
  * Captures both the instance side (`new(...) => V`) and the static side
- * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`,
- * `toEnrichments`). Passed as a type parameter to
+ * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`).
+ * Passed as a type parameter to
  * `context.insertOperation(...)`. `ProjectionOptions` is the caller options
  * the class declares; the Drivers infer it from the constructor and statics.
  */
@@ -197,6 +197,5 @@ export type OasOperationProjection<
   toIndex?: (
     args: ToOasOperationIndexArgs<EnrichmentType>
   ) => OasOperationIndexProjection
-  toEnrichments: ({ operation, context }: ToOasOperationEnrichmentsArgs) => EnrichmentType
   // deno-lint-ignore ban-types
 } & Function

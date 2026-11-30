@@ -303,10 +303,31 @@ generators rarely call directly. `args` carries `options` on the same
 terms as the insert calls: required when the projection declares
 options, absent otherwise.
 
-`toModelContentSettings` calls `toEnrichments` and `toIdentifierType`
-each time. With no options, it calls `toIdentifierName` and
-`toExportPath` once in a run for each projection, ref and variant. With
-options, it calls them each time.
+Each method parses the enrichments first, with the method below for
+its kind. Then it calls the projection's statics with the result.
+
+`toModelContentSettings` parses the enrichments and calls
+`toIdentifierType` each time. With no options, it calls
+`toIdentifierName` and `toExportPath` once in a run for each
+projection, ref and variant. With options, it calls them each time.
+
+### `toOperationEnrichments(args)`, `toModelEnrichments(args)`, `toWebhookEnrichments(args)`
+
+Read the `{ subject, generator, stack }` enrichments that a projection
+gets for one subject. `args` is `{ projection, variant }` and the
+subject: `operation`, `ref` or `webhook`. `variant` is `'main'` when
+absent. Core finds the entry with the projection's `id`, and parses the
+values with the schema of that entry. The result has the enrichment
+type of the projection.
+
+```ts
+const enrichments = context.toOperationEnrichments({ operation, projection: MyProjection, variant })
+```
+
+Call it where there is no `this.settings`, such as in an entry's
+`transform` or `toPreviewModule`. It makes no settings and inserts
+nothing. It throws when no entry in the stack has the `id`, or when a
+value does not agree with the schema.
 
 ### `resolveSchemaRefOnce(ref): OasSchema | OasRef<'schema'>`
 

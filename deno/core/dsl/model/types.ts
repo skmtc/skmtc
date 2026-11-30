@@ -109,7 +109,7 @@ export type ToModelExportPathArgs<EnrichmentType = undefined, ProjectionOptions 
  *
  * Captures both the instance side (`new(...) => V`) and the static side
  * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`,
- * `toEnrichments`, `schemaToValueFn`). Passed as a type parameter to
+ * `schemaToValueFn`). Passed as a type parameter to
  * `context.insertModel(...)`. `ProjectionOptions` is the caller options the
  * class declares; the Drivers infer it from the constructor and statics.
  */
@@ -146,7 +146,6 @@ export type ModelProjection<
    */
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdentifierType
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  toEnrichments: ({ ref, context, variant }: ToModelEnrichmentsArgs) => EnrichmentType
   // deno-lint-ignore ban-types
 } & Function
 
