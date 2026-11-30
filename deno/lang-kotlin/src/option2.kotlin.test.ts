@@ -17,7 +17,7 @@
  *    when the destination shares the peer's package.
  */
 import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
-import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core'
 import type {
   GenerateContextType,
   ModelProjectionConstructorArgs,
@@ -41,7 +41,7 @@ import { createValue } from './createIdentifier.ts'
  * generator's enrichments with the schema of its entry.
  */
 const toStackOf = (id: string) => {
-  const stack: Record<string, GeneratorConfig<unknown>> = {
+  const stack: Record<string, GeneratorEntry<unknown>> = {
     [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
   }
 

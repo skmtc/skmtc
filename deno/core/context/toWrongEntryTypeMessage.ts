@@ -1,8 +1,8 @@
-import type { GeneratorConfig } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 
 type ToWrongEntryTypeMessageArgs = {
-  entry: Pick<GeneratorConfig<unknown>, 'id' | 'type'>
-  projectionType: GeneratorConfig['type']
+  entry: Pick<GeneratorEntry<unknown>, 'id' | 'type'>
+  projectionType: GeneratorEntry['type']
 }
 
 /**

@@ -1,5 +1,5 @@
 import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core'
-import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core'
 import type { OasOperationProjectionConstructorArgs, EmptyEnrichments } from '@skmtc/core'
 import { Logger } from '@std/log'
 import { assertEquals, assertThrows } from '@std/assert'
@@ -14,7 +14,7 @@ import { toStringLiteral } from '@/src/identifiers.ts'
  * generator's enrichments with the schema of its entry.
  */
 const toStackOf = (id: string) => {
-  const stack: Record<string, GeneratorConfig<unknown>> = {
+  const stack: Record<string, GeneratorEntry<unknown>> = {
     [id]: toOasOperationEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
   }
 

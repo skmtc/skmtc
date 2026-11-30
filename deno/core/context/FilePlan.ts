@@ -1,7 +1,7 @@
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import { ModelSubject, type PlannedSubject } from '@/context/Subject.ts'
 import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
-import type { GeneratorConfig } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import { fromModelKey } from '@/helpers/refFns.ts'
 import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { toVariantList } from '@/helpers/toVariantList.ts'
@@ -17,7 +17,7 @@ type FilePlanArgs = {
   /** Makes an export path a projection gives into the path of a file of the run. */
   toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
   /** Finds the entry of a projection's generator. Throws when the stack has none. */
-  toEntry: (generatorId: string) => GeneratorConfig<unknown>
+  findEntry: (generatorId: string) => GeneratorEntry<unknown>
 }
 
 /** What a subject holds: its own files, and the models it names. */
@@ -91,7 +91,7 @@ export class FilePlan {
   /** The declared projections, by the kind of subject they take. */
   #projections: Map<DeclaredProjection['type'], DeclaredOfType>
   #toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
-  #toEntry: (generatorId: string) => GeneratorConfig<unknown>
+  #findEntry: (generatorId: string) => GeneratorEntry<unknown>
   #paths: WorkspacePath[] = []
   #indexes = new Map<WorkspacePath, number>()
   /** By a file's index: the holds on it by subjects left to run, plus the named models left that reach it. */
@@ -112,7 +112,7 @@ export class FilePlan {
    */
   unanswered = 0
 
-  constructor({ context, subjects, projections, reach, toFilePath, toEntry }: FilePlanArgs) {
+  constructor({ context, subjects, projections, reach, toFilePath, findEntry }: FilePlanArgs) {
     this.#context = context
     this.#projections = new Map(
       [...Map.groupBy(projections, projection => projection.type)].map(([type, ofType]) => [
@@ -121,7 +121,7 @@ export class FilePlan {
       ])
     )
     this.#toFilePath = toFilePath
-    this.#toEntry = toEntry
+    this.#findEntry = findEntry
 
     subjects.forEach(subject => {
       // A model names itself, so its own files are among the files behind
@@ -257,7 +257,7 @@ export class FilePlan {
         const exportPath = subject.toExportPath({
           context: this.#context,
           projection,
-          entry: this.#toEntry(projection.id),
+          entry: this.#findEntry(projection.id),
           variant
         })
 

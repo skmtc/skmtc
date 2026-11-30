@@ -184,7 +184,7 @@ const parseScope = (
  *
  * `sources` mirrors {@link toEnrichmentDescriptor}'s input: pass
  * `Object.values(toGeneratorConfigMap())`. The walk is decoupled from
- * `GeneratorConfig` via {@link EnrichmentSource} so tests can pass plain
+ * `GeneratorEntry` via {@link EnrichmentSource} so tests can pass plain
  * entry-like objects.
  */
 export const validateConfig = (

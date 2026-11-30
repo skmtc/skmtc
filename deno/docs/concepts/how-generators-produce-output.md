@@ -22,7 +22,7 @@ no-output bugs no error message will ever explain.
 ## The one-line definition
 
 `GenerateContext.toArtifacts` walks `(generator × item × variant)`
-and calls `generatorConfig.transform({ context, operation | ref,
+and calls `entry.transform({ context, operation | ref,
 variant })` on each. **`transform` returns `void` — the engine does
 nothing with a return value.** All artifact production happens through
 side effects on `context` — `register`, `insertOperation`,
@@ -324,14 +324,14 @@ happen is mediated by the cache.
 ### How does the engine know which generators to run?
 
 The `toGeneratorConfigMap` argument to `toArtifacts` returns a
-`Record<generatorId, GeneratorConfig>`. `toArtifacts` iterates
-`Object.values(map)`. Each config carries a `type` field
+`Record<generatorId, GeneratorEntry>`. `toArtifacts` iterates
+`Object.values(map)`. Each Entry has a `type` field
 (`'oasOperation' | 'webhook' | 'model'`) and `toArtifacts`
 routes by that.
 
-A generator's `mod.ts` exports a config produced by
+A generator's `mod.ts` exports an Entry made by
 `toOasOperationEntry`, `toWebhookEntry`, or `toModelEntry`.
-The exported config is what populates the map.
+The exported Entry is what populates the map.
 
 ### Can I produce output without a Projection?
 

@@ -19,7 +19,7 @@ import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { emptyEnrichmentSchema, type Enrichments } from '@/types/Enrichments.ts'
-import type { GeneratorConfig } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { ResultType } from '@/types/Results.ts'
@@ -37,7 +37,7 @@ const toTestPreviewModule = (name: string): PreviewModule => ({
 type FilterEntry = Exclude<NonNullable<ClientSettings['skip']>[number], string>
 
 /** An entry of any kind with no enrichments of its own. */
-type Entry = GeneratorConfig<Enrichments<undefined, undefined, undefined>>
+type TestEntry = GeneratorEntry<Enrichments<undefined, undefined, undefined>>
 
 /** What a test tells an entry to do with a subject, by the subject's name. */
 type Behavior = {
@@ -55,7 +55,7 @@ type Behavior = {
 type Kind = {
   name: string
   document: SkmtcParsedDocument
-  toEntry: (behavior: Behavior) => Entry
+  toEntry: (behavior: Behavior) => TestEntry
   /** A subject's frames in a trail, below the generator's. */
   toTrail: (name: string) => string
   /** A subject's enrichments, as the value at the generator's id. */

@@ -27,7 +27,7 @@ import { OasOperation } from '@/oas/operation/Operation.ts'
 import { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
-import type { GeneratorConfig } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 
 const neutralLang: Lang = {
@@ -94,7 +94,7 @@ const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
 
 const toContext = (
   enrichments: ClientSettings['enrichments'],
-  entries: GeneratorConfig<unknown>[] = [modelEntry, operationEntry, webhookEntry]
+  entries: GeneratorEntry<unknown>[] = [modelEntry, operationEntry, webhookEntry]
 ) =>
   new GenerateContext({
     document: { type: 'oas', value: new OasDocument() },

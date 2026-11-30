@@ -243,13 +243,13 @@ const sidecarSchema = v.object({
   f: v.string(),         // file path, relative to basePath
   src: v.string(),       // schema source (e.g. 'openapi.json')
   parser: v.string(),    // "<id>@<version>" or 'none'
-  R: v.array(registryEntry),   // registry pool  { host, type }
-  G: v.array(generatorEntry),  // generator pool { name, version, r }
-  S: v.array(v.string()),      // schema-pointer pool
-  V: v.array(v.string()),      // variant pool
-  L: v.array(v.string()),      // landmark pool
-  P: v.array(v.string()),      // AST-path pool ('.'-joined)
-  A: v.array(anchorRow),       // the anchor table
+  R: v.array(registryEntry),     // registry pool  { host, type }
+  G: v.array(sidecarGenerator),  // generator pool { name, version, r }
+  S: v.array(v.string()),        // schema-pointer pool
+  V: v.array(v.string()),        // variant pool
+  L: v.array(v.string()),        // landmark pool
+  P: v.array(v.string()),        // AST-path pool ('.'-joined)
+  A: v.array(anchorRow),         // the anchor table
   N: v.optional(v.array(v.string())),  // producer-name pool (optional)
   An: v.optional(v.array(v.number()))  // A[i]'s producer → N (optional)
 })
@@ -433,10 +433,10 @@ attribution-enabled run is from cold (see
 Building tooling on this subsystem? The contract is
 `@skmtc/core/Anchors` (`core/anchors/mod.ts`):
 
-- **Types** — `Sidecar`, `RegistryEntry`, `GeneratorEntry`,
+- **Types** — `Sidecar`, `RegistryEntry`, `SidecarGenerator`,
   `AnchorRow`, `GenerationMapEntry`, `Span`, `Attribution`,
   `ParserAdapter`, `LandmarkLocation`.
-- **Schemas** — `sidecarSchema`, `anchorRow`, `generatorEntry`,
+- **Schemas** — `sidecarSchema`, `anchorRow`, `sidecarGenerator`,
   `registryEntry`, `generationMapEntry` (Valibot; use for
   validation / round-trip).
 - **Functions** — `postPass`, `writeSidecars`, `entriesForSidecar`,

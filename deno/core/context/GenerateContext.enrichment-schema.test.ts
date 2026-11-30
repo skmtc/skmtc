@@ -31,7 +31,7 @@ import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperation
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
-import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
@@ -196,7 +196,7 @@ Deno.test("enrichment schema - a value that the entry's schema refuses fails the
 Deno.test('enrichment schema - the entry is found by its id, whatever key the host gives it', () => {
   // A host can key its map by any name. A lookup by that key would find no
   // entry here, or the entry of another generator.
-  const stack: Record<string, GeneratorConfig<unknown>> = {
+  const stack: Record<string, GeneratorEntry<unknown>> = {
     handlers: handlersEntry,
     models: modelsEntry
   }
