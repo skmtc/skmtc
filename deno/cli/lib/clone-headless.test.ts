@@ -89,7 +89,7 @@ Deno.test('clone - adds the missing generator as a package and skips it, and gen
         version: '0.1.0',
         exports: './mod.ts',
         imports: {},
-        skmtc: { imports: {} }
+        skmtc: { imports: { '@skmtc/core': 'jsr:@skmtc/core@^0.99.0' } }
       })
       assertEquals(await exists(join(projectPath, 'gen-b')), false)
 
@@ -185,7 +185,12 @@ Deno.test('clone - reads the source from the generator registry, and puts its pa
           version: '0.1.0',
           exports: './mod.ts',
           imports: {},
-          skmtc: { imports: { '@acme/helper': 'jsr:@acme/helper@1.0.0' } }
+          skmtc: {
+            imports: {
+              '@skmtc/core': 'jsr:@skmtc/core@^0.99.0',
+              '@acme/helper': 'jsr:@acme/helper@1.0.0'
+            }
+          }
         })
         assertEquals(await readJson('.settings/skmtc.config.json'), {
           settings: { basePath: 'src', skip: ['@skmtc/gen-b'] }

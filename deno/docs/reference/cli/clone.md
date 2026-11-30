@@ -245,6 +245,7 @@ package that the generator imports into the project's root
   "imports": {},
   "skmtc": {
     "imports": {
+      "@skmtc/core": "jsr:@skmtc/core@^0.63.0",
       "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.18.4",
       "valibot": "npm:valibot@1.5.0"
     }
@@ -253,7 +254,9 @@ package that the generator imports into the project's root
 ```
 
 The `skmtc.imports` of a clone is a record of the pins that the clone
-needs: the pins of the published version. Deno does not read it. A
+needs: the pins of the published version. The record has
+`@skmtc/core` as a caret range, which accepts that patch and each
+later patch of the same minor. Deno does not read the record. A
 later `clone` reads it for each clone that stays. Thus that command
 cannot move a package, or `@skmtc/core`, to a version that the clone
 does not accept. After you change the source of a clone to use
@@ -275,10 +278,16 @@ count:
 
 The root's own pin does not count. It stays when it satisfies each
 pin that counts. If not, `clone` replaces it: an earlier clone wrote
-it, and you removed or replaced that clone. A clone that `--force`
-replaces does not count through its old record. Thus `clone --force`
-can move a clone to a version that needs a newer package. As with
-`@skmtc/core`, name every clone that you move in one command.
+it, and you removed or replaced that clone.
+
+When `clone` replaces a pin, it prints a line that names the old and
+the new pin. A generator from `skmtc create` can import a package with
+no pin of its own, and then it gets the new version.
+
+A clone that `--force` replaces does not count through its old
+record. Thus `clone --force` can move a clone to a version that needs
+a newer package. As with `@skmtc/core`, name every clone that you
+move in one command.
 
 The root gets an exact version, unless every pin has the same text.
 A range from one generator can resolve to a version that another
@@ -310,9 +319,10 @@ not have that name:
   each other generator;
 - `@skmtc/worker` and `@skmtc/server`, which the CLI chooses.
 
-From JSR, a clone gets a pin only for a package that its source
-imports. A published `deno.json` also pins what only the tests
-import, and JSR serves no test file.
+From JSR, the root gets a pin only for a package that a specifier in
+the source names. A published `deno.json` also pins what only the
+tests import, and JSR serves no test file. Such a pin stays in the
+`imports` of the clone.
 
 A peer
 generator that the project already cloned, or that the same command

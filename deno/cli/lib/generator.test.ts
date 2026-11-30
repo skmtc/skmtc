@@ -564,6 +564,67 @@ Deno.test('Generator.clone - a clone that stays counts in the core check through
   )
 })
 
+Deno.test('Generator.clone - a clone that names no lang package counts in the core check through its record', async () => {
+  // The record has the core of the published version, as its minor.
+  const onCoreMinor = (minor: string) =>
+    cloneWithRecord({ '@skmtc/core': `jsr:@skmtc/core@^${minor}` })
+
+  await withCloneProject(
+    {
+      imports: { '@skmtc/core': 'jsr:@skmtc/core@0.28.3', '@skmtc/gen-typescript': './gen-typescript/mod.ts' },
+      files: { 'gen-typescript/deno.json': onCoreMinor('0.28.0') }
+    },
+    async ({ denoJson, manager, generator }) => {
+      const error = await assertRejects(() => generator.clone({ denoJson, manager }), CoreConflictError)
+
+      assertEquals(
+        error.requirements.map(({ generatorId, range }) => `${generatorId} ${range}`).sort(),
+        ['@skmtc/gen-fixture 0.29.0', '@skmtc/gen-typescript ^0.28.0']
+      )
+      await manager.cleanup()
+    }
+  )
+
+  // A later patch of the same minor is not a conflict: the clone that stays
+  // keeps its edits, and the project moves to the patch that the new one needs.
+  await withCloneProject(
+    {
+      imports: { '@skmtc/core': 'jsr:@skmtc/core@0.28.3', '@skmtc/gen-typescript': './gen-typescript/mod.ts' },
+      files: { 'gen-typescript/deno.json': onCoreMinor('0.29.0') }
+    },
+    async ({ denoJson, manager, generator }) => {
+      await generator.clone({ denoJson, manager })
+
+      assertEquals(denoJson.contents.imports?.['@skmtc/core'], 'jsr:@skmtc/core@0.29.0')
+      await manager.cleanup()
+    }
+  )
+})
+
+Deno.test('cloneGenerators - a root pin that moves is named on stderr', async () => {
+  // The root's own pin does not count, so the command can replace it. A
+  // generator with no pin of its own can depend on the old one.
+  const originalError = console.error
+  const lines: string[] = []
+  console.error = (...args: unknown[]) => lines.push(args.join(' '))
+
+  try {
+    await withCloneProject(
+      { imports: { '@skmtc/core': 'jsr:@skmtc/core@0.29.0', valibot: 'npm:valibot@2.0.0' } },
+      async ({ denoJson, manager }) => {
+        await cloneGenerators({ generators: [toPeer()], denoJson, manager })
+
+        assertEquals(denoJson.contents.imports?.valibot, 'npm:valibot@1.5.0')
+        await manager.cleanup()
+      }
+    )
+  } finally {
+    console.error = originalError
+  }
+
+  assertEquals(lines, ["The project's deno.json: valibot moves from npm:valibot@2.0.0 to npm:valibot@1.5.0."])
+})
+
 Deno.test('cloneGenerators - a clone that stays counts for a package through its record', async () => {
   // gen-typescript was cloned on valibot 2.0.0, which is in the root. gen-peer
   // needs 1.5.0. Without the record, the root would move to 1.5.0 with no message.
@@ -917,12 +978,22 @@ Deno.test('cloneGenerators - a path and a pin with a subpath stay in the clone, 
       await manager.cleanup()
 
       const peerDenoJson = JSON.parse(await Deno.readTextFile(join(projectPath, 'gen-peer', 'deno.json')))
+      // `unused` stays too: no specifier names it, and a pin can be in use
+      // with none, as the package of `compilerOptions.jsxImportSource` is.
       assertEquals(peerDenoJson.imports, {
         '@/': './src/',
-        '@std/fmt/colors': 'jsr:@std/fmt@^1.0.0/colors'
+        '@std/fmt/colors': 'jsr:@std/fmt@^1.0.0/colors',
+        unused: 'npm:unused@1.0.0'
+      })
+      // The core is exact in the published deno.json. The record has its minor.
+      assertEquals(peerDenoJson.skmtc.imports, {
+        '@skmtc/core': 'jsr:@skmtc/core@^0.29.0',
+        '@std/fmt': 'jsr:@std/fmt@^1.0.0',
+        'tiny-invariant': 'npm:tiny-invariant@^1.3.3',
+        valibot: 'npm:valibot@1.5.0'
       })
       // `@std/fmt` is the pin that the rewrite to bare specifiers adds for
-      // the package. `unused` is not here: no source file imports it.
+      // the package. `unused` is not here: no source file names it.
       assertEquals(denoJson.contents.imports, {
         '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
         '@std/fmt': 'jsr:@std/fmt@^1.0.0',
