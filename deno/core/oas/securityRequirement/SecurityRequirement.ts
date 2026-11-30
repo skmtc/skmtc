@@ -5,8 +5,15 @@ export type SecurityFields = {
   requirement: Record<string, string[]>
 }
 
+/**
+ * The security schemes that a request needs together. When an operation has
+ * more than one requirement, a request needs to satisfy only one of them.
+ *
+ * A requirement with no schemes lets a request have no security.
+ */
 export class OasSecurityRequirement {
   oasType: 'securityRequirement' = 'securityRequirement'
+  /** The name of each scheme, with the scopes that the request needs. */
   requirement: Record<string, string[]>
   #oasDocument: OasDocument
   constructor(fields: SecurityFields, oasDocument: OasDocument) {
@@ -14,6 +21,11 @@ export class OasSecurityRequirement {
     this.#oasDocument = oasDocument
   }
 
+  /**
+   * The schemes that `requirement` names, without their names and scopes. It
+   * leaves out `mutualTLS` schemes, which core does not parse, so it can give
+   * fewer schemes than a request needs.
+   */
   toSecurityScheme(): OasSecurityScheme[] {
     return Object.keys(this.requirement)
       .map(key => this.#oasDocument.components?.securitySchemes?.[key]?.resolve())

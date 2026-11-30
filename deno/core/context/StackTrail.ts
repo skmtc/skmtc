@@ -23,6 +23,16 @@ const toTrailFrame = (parent: TrailFrame | undefined, frame: string): TrailFrame
 
 const asIs = (frame: string): string => frame
 
+/**
+ * A position in a run, as a list of frames from the outermost to the
+ * innermost. While the parser reads a schema, they can be `components`,
+ * `schemas` and `User`. {@link toString} joins them:
+ * `components:schemas:User`.
+ *
+ * {@link append} and {@link remove} change the trail. To keep a position, use
+ * {@link clone}. To add frames only while a function runs, use {@link trace},
+ * which gives the function its own trail.
+ */
 export class StackTrail {
   /**
    * Last frame of the trail; `undefined` for the empty trail. A parsed

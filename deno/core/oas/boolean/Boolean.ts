@@ -35,6 +35,13 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
   /** Whether the boolean is deprecated */
   deprecated?: boolean
 }
+
+/**
+ * A boolean schema: the {@link OasSchema} whose `type` is `'boolean'`.
+ *
+ * `enums` can limit its values. For example, a schema that accepts only `true`
+ * has `[true]`.
+ */
 export class OasBoolean<
   Nullable extends boolean | undefined = boolean | undefined
 > extends OasBase {

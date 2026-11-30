@@ -22,6 +22,14 @@ export type ExampleFields = {
   extensionFields?: Record<string, unknown>
 }
 
+/**
+ * An example of a parameter, a header or a media type. The `example` of a
+ * schema is a plain value, not an `OasExample`.
+ *
+ * The example is in `value`, or `externalValue` has its URL, which core does
+ * not read. In OpenAPI 3.2, it can also be in `dataValue`, or in its serialized
+ * form in `serializedValue`.
+ */
 export class OasExample {
   /** Static identifier property for OasExample */
   oasType: 'example' = 'example'

@@ -143,6 +143,16 @@ const collapseSingleMember = (
   return merged
 }
 
+/**
+ * Parses one OpenAPI 3.0 schema, for the tests of a generator. A `$ref` gives
+ * an {@link OasRef}. In a run, the schemas are already parsed.
+ *
+ * Give it only OpenAPI 3.0 schemas. It parses the OpenAPI 3.1
+ * `type: ['string', 'null']` as an {@link OasUnknown}, and does not throw.
+ *
+ * @throws {Error} When it cannot parse the schema. For example, a schema has
+ * `not`, and `parse.not` is `strict`, which is the default.
+ */
 export const toSchemaV3 = ({
   schema,
   stackTrail,

@@ -229,6 +229,13 @@ export const emptyEnrichmentSchema: v.GenericSchema<Enrichments<undefined, undef
     stack: v.undefined()
   })
 
+/**
+ * The enrichments of a generator that has none: `subject`, `generator` and
+ * `stack` are all `undefined`. It is the type of {@link emptyEnrichmentSchema}.
+ *
+ * Use it as the type argument of the entry and of each projection base. A base
+ * with no type argument has enrichments of type `undefined`.
+ */
 export type EmptyEnrichments = v.InferOutput<typeof emptyEnrichmentSchema>
 
 

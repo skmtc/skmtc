@@ -44,6 +44,15 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   deprecated?: boolean
 }
 
+/**
+ * An array schema: the {@link OasSchema} whose `type` is `'array'`. Its
+ * `items` are a schema or a reference to one.
+ *
+ * - The default value is in `defaultValue`. The string, number, integer and
+ *   boolean schemas have it in `default`.
+ * - When the document gives no `items`, they are an {@link OasUnknown}.
+ * - The parser does not read `prefixItems`, so a tuple has only its `items`.
+ */
 export class OasArray<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
    * Object is part the 'schema' set which is used
