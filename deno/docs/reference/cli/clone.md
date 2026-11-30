@@ -155,7 +155,16 @@ that version. It reads the version from JSR when the registry does
 not have it: a generator of another scope, or a version from before
 the registry.
 
+`clone` also reads from JSR when the registry gives no answer: no
+network, a timeout, or an error status. It then prints a line that
+names the URL and the reason. JSR has the same published source.
+
+The default registry has the source of the packages on jsr.io. When
+`JSR_URL` names another JSR registry, `clone` reads from that
+registry and does not ask the default one.
+
 The `SKMTC_REGISTRY_URL` environment variable names another registry.
+`clone` then asks it with any `JSR_URL`.
 Its value is a URL with `{name}` where the item name goes, such as
 `https://example.com/r/{name}.json`. The item name is the package and
 its version: `gen-zod@0.6.10`.
@@ -226,8 +235,15 @@ No one version satisfies every generator in this project, and one project has on
   valibot: @acme/gen-acme has npm:valibot@2.0.0
 ```
 
-The clone's `deno.json` keeps one kind of import: a generator that
-the clone imports and that the project does not have. A peer
+The clone's `deno.json` keeps two kinds of import, when the project
+does not have that name:
+
+- a generator that the clone imports;
+- an entry that is not a pin of a whole package: a path such as
+  `"@/": "./src/"`, a URL, or a pin with a subpath. A path is relative
+  to the `deno.json` that has it.
+
+A peer
 generator that the project already cloned, or that the same command
 clones, resolves to its clone.
 

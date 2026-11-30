@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { readEnv } from '@/lib/env.ts'
+import { getJsrBaseUrl } from '@/lib/jsr-registry.ts'
 import type { SourceFile } from '@/lib/to-bare-specifiers.ts'
 
 /**
@@ -21,6 +22,10 @@ import type { SourceFile } from '@/lib/to-bare-specifiers.ts'
 const REGISTRY_SCOPE = '@skmtc'
 
 const NAME_PLACEHOLDER = '{name}'
+
+const DEFAULT_REGISTRY_URL = 'https://raw.githubusercontent.com/skmtc/skmtc-generators/registry/r/{name}.json'
+
+const PUBLIC_JSR_URL = 'https://jsr.io'
 
 const registryItemSchema = v.object({
   name: v.string(),
@@ -62,8 +67,29 @@ type ToRegistryItemUrlArgs = {
   version: string
 }
 
-export const toRegistryItemUrl = ({ packageName, version }: ToRegistryItemUrlArgs): string => {
+/**
+ * The registry's URL template. `SKMTC_REGISTRY_URL` when it is set. If not,
+ * the default registry, and only when JSR is the public one: the default
+ * registry holds the source of the packages on jsr.io, and knows nothing
+ * about the packages of another JSR registry.
+ */
+const toRegistryTemplate = (): string | null => {
   const template = readEnv('SKMTC_REGISTRY_URL')
+
+  if (template !== undefined) {
+    return template
+  }
+
+  return getJsrBaseUrl() === PUBLIC_JSR_URL ? DEFAULT_REGISTRY_URL : null
+}
+
+/** `null` when no registry holds the source of the packages on this JSR registry. */
+export const toRegistryItemUrl = ({ packageName, version }: ToRegistryItemUrlArgs): string | null => {
+  const template = toRegistryTemplate()
+
+  if (template === null) {
+    return null
+  }
 
   if (!template.includes(NAME_PLACEHOLDER)) {
     throw new Error(`SKMTC_REGISTRY_URL must have ${NAME_PLACEHOLDER} where the item name goes: ${template}`)
@@ -159,9 +185,15 @@ type FetchRegistryItemArgs = {
 }
 
 /**
- * One version of a generator from the registry. `null` when the registry
- * does not hold it: another scope, or a version from before the registry.
- * Any other failure throws and names the URL.
+ * One version of a generator from the registry. `null` when the caller must
+ * read it from JSR, which has the same published source:
+ * - the registry does not hold it: another scope, another JSR registry, or
+ *   a version from before the registry;
+ * - the registry gave no answer (no network, a timeout, a 429 or a 5xx).
+ *   This prints a line to stderr that names the URL and the reason.
+ *
+ * An item that the registry serves and that cannot be used throws
+ * {@link RegistryItemError}: wrong content must not be skipped silently.
  */
 export const fetchRegistryItem = async ({
   scopeName,
@@ -174,7 +206,23 @@ export const fetchRegistryItem = async ({
   }
 
   const url = toRegistryItemUrl({ packageName, version })
-  const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+
+  if (url === null) {
+    return null
+  }
+
+  const toJsr = (reason: string): null => {
+    console.error(`Could not read ${url} (${reason}). Reading ${scopeName}/${packageName}@${version} from JSR.`)
+    return null
+  }
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) }).catch((error: unknown) =>
+    error instanceof Error ? error.message : String(error)
+  )
+
+  if (typeof response === 'string') {
+    return toJsr(response)
+  }
 
   if (response.status === 404) {
     await response.body?.cancel()
@@ -183,7 +231,7 @@ export const fetchRegistryItem = async ({
 
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Error(`Could not read ${url}: ${response.status} ${response.statusText}.`)
+    return toJsr(`${response.status} ${response.statusText}`)
   }
 
   const item: unknown = await response.json().catch(() => {

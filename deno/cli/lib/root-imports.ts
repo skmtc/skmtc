@@ -41,6 +41,14 @@ const toLowest = (range: Range): SemVer | undefined =>
     )
     .sort(compare)[0]
 
+/**
+ * Whether an import-map value is one the root can hold for the project: a
+ * `jsr:` or `npm:` pin of a whole package. A path, a URL or a pin with a
+ * subpath stays in the `deno.json` of the clone that has it: a path is
+ * relative to that file.
+ */
+export const isPackagePin = (raw: string): boolean => toPin(raw) !== undefined
+
 /** `undefined` for a value the CLI does not plan: a path, a URL, a pin with a subpath. */
 const toPin = (raw: string): Pin | undefined => {
   const match = raw.match(versionedPin)

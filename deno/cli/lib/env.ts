@@ -20,12 +20,10 @@ const envSchema = v.object({
   JSR_URL: v.optional(v.pipe(v.string(), v.url()), 'https://jsr.io/'),
   /**
    * Where `skmtc clone` reads generator source: a URL with `{name}` where
-   * the item name goes. See `lib/registry.ts`.
+   * the item name goes. No default here: the default depends on `JSR_URL`.
+   * See `lib/registry.ts`.
    */
-  SKMTC_REGISTRY_URL: v.optional(
-    v.pipe(v.string(), v.url()),
-    'https://raw.githubusercontent.com/skmtc/skmtc-generators/registry/r/{name}.json'
-  ),
+  SKMTC_REGISTRY_URL: v.optional(v.pipe(v.string(), v.url())),
   /** skmtc-hub environment. No default here: the default ends a precedence chain. */
   SKMTC_ENV: v.optional(v.picklist(HUB_ENVS)),
   /**

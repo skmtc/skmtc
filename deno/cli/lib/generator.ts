@@ -18,7 +18,7 @@ import invariant from 'tiny-invariant'
 import { toBareSpecifiers, type SourceFile } from '@/lib/to-bare-specifiers.ts'
 import { Jsr } from '@/lib/jsr.ts'
 import { fetchRegistryItem, type RegistryGenerator } from '@/lib/registry.ts'
-import { ImportConflictError, planRootImports } from '@/lib/root-imports.ts'
+import { ImportConflictError, isPackagePin, planRootImports } from '@/lib/root-imports.ts'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
 import type { NamedGenerator } from '@/lib/complete-stack.ts'
 import { readCoreRange, reconcileCorePin, toCorePin } from '@/lib/stack-core.ts'
@@ -424,14 +424,14 @@ export class Generator {
     }
 
     // The root holds every package the clone imports (`planRootImports`), so
-    // the clone keeps only the generators it imports that the root does not
-    // have: those are not in the stack until the command adds them. Every
+    // the clone keeps only what `isRootImport` leaves, when the root does
+    // not have that name. Every
     // generator this command clones resolves to its local copy through the
     // root, whatever the order.
     const rootImports = denoJson.contents.imports ?? {}
     const { packageDenoJson } = download
     const generatorImports = Object.entries(download.imports).filter(
-      ([key]) => isGeneratorName(key) && !(key in rootImports) && !cloning.includes(key)
+      ([key, value]) => !isRootImport(key, value) && !(key in rootImports) && !cloning.includes(key)
     )
 
     const packageDenoJson = PackageDenoJson.create(
@@ -488,6 +488,14 @@ const isSourceFile = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path)
 
 /** The rule of `toGeneratorIds` in `root-deno-json.ts`, for one import name. */
 const isGeneratorName = (name: string): boolean => parseModuleName(name).packageName.startsWith('gen-')
+
+/**
+ * Whether an import of a clone goes to the project's root `deno.json`: a
+ * package pin that is not a generator. The clone keeps the rest: a generator
+ * is not in the stack until the command adds it, and a path or a pin with a
+ * subpath has its meaning in the clone's own `deno.json`.
+ */
+const isRootImport = (name: string, value: string): boolean => !isGeneratorName(name) && isPackagePin(value)
 
 /**
  * Clones several published generators with one core check. The generator
@@ -548,7 +556,7 @@ export const cloneGenerators = async ({
     adding: downloads.map(({ generator, download }) => ({
       generatorId: generator.toModuleName(),
       imports: Object.fromEntries(
-        Object.entries(download.imports).filter(([key]) => !isGeneratorName(key))
+        Object.entries(download.imports).filter(([key, value]) => isRootImport(key, value))
       )
     }))
   })

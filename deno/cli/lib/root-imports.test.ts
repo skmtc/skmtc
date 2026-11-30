@@ -1,5 +1,14 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { ImportConflictError, planRootImports } from '@/lib/root-imports.ts'
+import { ImportConflictError, isPackagePin, planRootImports } from '@/lib/root-imports.ts'
+
+Deno.test('isPackagePin - only a jsr or npm pin of a whole package', () => {
+  assertEquals(
+    ['jsr:@skmtc/core@0.63.0', 'npm:valibot@^1.5.0', './src/', 'jsr:@std/fmt@^1.0.0/colors', 'https://esm.sh/x'].map(
+      isPackagePin
+    ),
+    [true, true, false, false, false]
+  )
+})
 
 Deno.test('planRootImports - a name the root does not have is added', () => {
   const plan = planRootImports({

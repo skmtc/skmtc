@@ -251,7 +251,13 @@ const peerFiles: Record<string, string> = {
     name: '@skmtc/gen-peer',
     version: '0.3.0',
     exports: './mod.ts',
-    imports: { '@skmtc/core': 'jsr:@skmtc/core@0.29.0' }
+    imports: {
+      '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
+      valibot: 'npm:valibot@1.5.0',
+      // Neither is a pin of a whole package.
+      '@/': './src/',
+      '@std/fmt/colors': 'jsr:@std/fmt@^1.0.0/colors'
+    }
   }),
   '/mod.ts': `export const peer = 'peer'\n`
 }
@@ -784,6 +790,29 @@ Deno.test('cloneGenerators - a peer named later in the command resolves to its l
       )
       assertEquals('@skmtc/gen-zod' in fixtureDenoJson.imports, false)
       assertEquals(denoJson.contents.imports?.['@skmtc/gen-zod'], './gen-zod/mod.ts')
+    }
+  )
+})
+
+Deno.test('cloneGenerators - a path and a pin with a subpath stay in the clone, and a package goes to the root', async () => {
+  // './src/' is relative to the deno.json that has it: in the root it would
+  // name a folder of the project, and two clones would share one entry.
+  await withCloneProject(
+    { imports: { '@skmtc/core': 'jsr:@skmtc/core@0.29.0' } },
+    async ({ projectPath, denoJson, manager }) => {
+      await cloneGenerators({ generators: [toPeer()], denoJson, manager })
+      await manager.cleanup()
+
+      const peerDenoJson = JSON.parse(await Deno.readTextFile(join(projectPath, 'gen-peer', 'deno.json')))
+      assertEquals(peerDenoJson.imports, {
+        '@/': './src/',
+        '@std/fmt/colors': 'jsr:@std/fmt@^1.0.0/colors'
+      })
+      assertEquals(denoJson.contents.imports, {
+        '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
+        valibot: 'npm:valibot@1.5.0',
+        '@skmtc/gen-peer': './gen-peer/mod.ts'
+      })
     }
   )
 })
