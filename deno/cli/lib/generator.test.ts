@@ -385,23 +385,22 @@ Deno.test('Generator.clone - rewrites versioned imports to bare specifiers', asy
       publishedFiles['/README.md']
     )
 
-    // The root decides every name it pins (core, the local
-    // gen-typescript); the clone keeps the rest, plus a pin for each
-    // bare name the published imports didn't name.
+    // The clone keeps only the generator it imports that the root does not
+    // have: gen-zod is not in the stack. Every package goes to the root.
     const cloneDenoJson = JSON.parse(await Deno.readTextFile(join(clonePath, 'deno.json')))
-    assertEquals(cloneDenoJson.imports, {
-      '@skmtc/gen-zod': 'jsr:@skmtc/gen-zod@0.2.7',
-      'ts-pattern': 'npm:ts-pattern@^5.8.0',
-      '@std/path': 'jsr:@std/path@1.0.8',
-      '@std/assert': 'jsr:@std/assert@^1.0.0'
-    })
+    assertEquals(cloneDenoJson.imports, { '@skmtc/gen-zod': 'jsr:@skmtc/gen-zod@0.2.7' })
 
-    // The root gains the clone, and the core moves to the one the clone pins:
-    // --force plans the core too, it only stops a conflict from refusing.
+    // The root gains the clone and every package it imports, with a pin for
+    // each bare name the published imports didn't name. The core moves to the
+    // one the clone pins: --force plans the core too, it only stops a
+    // conflict from refusing.
     const rootDenoJson = JSON.parse(await Deno.readTextFile(join(projectPath, 'deno.json')))
     assertEquals(rootDenoJson.imports, {
       '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
       '@skmtc/gen-typescript': './gen-typescript/mod.ts',
+      '@std/assert': 'jsr:@std/assert@^1.0.0',
+      '@std/path': 'jsr:@std/path@1.0.8',
+      'ts-pattern': 'npm:ts-pattern@^5.8.0',
       '@skmtc/gen-fixture': './gen-fixture/mod.ts'
     })
   } finally {

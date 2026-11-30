@@ -101,8 +101,20 @@ const toChecksum = async (content: string): Promise<string> => {
   return `sha256-${encodeHex(new Uint8Array(digest))}`
 }
 
-const handleRequest = async (packages: RegistryPackages, request: Request): Promise<Response> => {
+/** Generator registry items by name and version, such as `gen-a@0.1.0`. */
+export type RegistryItems = Record<string, unknown>
+
+type HandleRequestArgs = {
+  packages: RegistryPackages
+  items: RegistryItems
+  request: Request
+}
+
+const handleRequest = async ({ packages, items, request }: HandleRequestArgs): Promise<Response> => {
   const notFound = new Response('Not found', { status: 404 })
+  const item = new URL(request.url).pathname.match(/^\/registry\/(.+)\.json$/)
+  if (item) return item[1] in items ? Response.json(items[item[1]]) : notFound
+
   const match = new URL(request.url).pathname.match(/^\/(@[^/]+\/[^/]+)\/(.+)$/)
   if (!match) return notFound
 
@@ -155,18 +167,27 @@ const toPublishedVersion = (
  * at it, so `deno info` / `deno bundle` subprocesses resolve `jsr:`
  * specifiers offline. `DENO_DIR` goes to a temp dir so the fake packages
  * never enter the real Deno cache.
+ *
+ * It points `SKMTC_REGISTRY_URL` at the same server, so no test reads the
+ * live generator registry. The registry holds `items`, and has none by
+ * default: `clone` then reads each generator from JSR.
  */
 export const withJsrRegistryServer = async (
   packages: RegistryPackages,
-  fn: () => Promise<void>
+  fn: () => Promise<void>,
+  items: RegistryItems = {}
 ): Promise<void> => {
   const server = Deno.serve({ hostname: '127.0.0.1', port: 0, onListen: () => {} }, request =>
-    handleRequest(packages, request)
+    handleRequest({ packages, items, request })
   )
   const denoDir = await Deno.makeTempDir({ prefix: 'jsr-registry-deno-dir-' })
 
   try {
-    await withEnv({ JSR_URL: `http://127.0.0.1:${server.addr.port}/`, DENO_DIR: denoDir }, fn)
+    const origin = `http://127.0.0.1:${server.addr.port}`
+    await withEnv(
+      { JSR_URL: `${origin}/`, SKMTC_REGISTRY_URL: `${origin}/registry/{name}.json`, DENO_DIR: denoDir },
+      fn
+    )
   } finally {
     await server.shutdown()
     await Deno.remove(denoDir, { recursive: true })

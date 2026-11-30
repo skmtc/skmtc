@@ -17,6 +17,9 @@ import type { Project } from '@/lib/project.ts'
 import invariant from 'tiny-invariant'
 import { toBareSpecifiers, type SourceFile } from '@/lib/to-bare-specifiers.ts'
 import { Jsr } from '@/lib/jsr.ts'
+import { fetchRegistryItem, type RegistryGenerator } from '@/lib/registry.ts'
+import { ImportConflictError, planRootImports } from '@/lib/root-imports.ts'
+import { parseModuleName } from '@skmtc/core/parseModuleName'
 import type { NamedGenerator } from '@/lib/complete-stack.ts'
 import { readCoreRange, reconcileCorePin, toCorePin } from '@/lib/stack-core.ts'
 import { readCliCorePin } from '@/lib/doctor-headless.ts'
@@ -312,7 +315,51 @@ export class Generator {
     return result
   }
 
+  /**
+   * The published version that `this.version` resolves to, in memory. The
+   * source comes from the generator registry when it holds that version
+   * (`lib/registry.ts`), and from JSR when it does not.
+   */
   async download(): Promise<CloneDownload> {
+    const version = await Jsr.getLatestVersion({
+      scopeName: this.scopeName,
+      packageName: this.packageName,
+      semver: this.version
+    })
+    const item = await fetchRegistryItem({
+      scopeName: this.scopeName,
+      packageName: this.packageName,
+      version
+    })
+
+    return item === null ? await this.downloadFromJsr() : await this.toRegistryDownload(item)
+  }
+
+  /** A registry item as a download. Its source has bare imports already. */
+  async toRegistryDownload({ version, files, imports, generators }: RegistryGenerator): Promise<CloneDownload> {
+    const packageDenoJson = parseOrExplain(
+      packageDenoJsonSchema,
+      JSON.parse(files.find(({ path }) => path === '/deno.json')?.content ?? '{}'),
+      `deno.json of ${this.toModuleName()}@${version}`
+    )
+    // An imported generator is a published package, as in a JSR download.
+    const generatorPins = generators.map(generator => {
+      const { scopeName, packageName } = parseModuleName(generator)
+      return [`${scopeName}/${packageName}`, `jsr:${generator}`]
+    })
+    const allImports = { ...imports, ...Object.fromEntries(generatorPins) }
+
+    return {
+      version,
+      range: await readCoreRange({ imports: allImports }),
+      otherFiles: files.filter(({ path }) => !isSourceFile(path)),
+      sourceFiles: files.filter(({ path }) => isSourceFile(path)),
+      packageDenoJson,
+      imports: allImports
+    }
+  }
+
+  async downloadFromJsr(): Promise<CloneDownload> {
     const { files, version } = await Jsr.download(this)
 
     const packageDenoJson = parseOrExplain(
@@ -376,21 +423,21 @@ export class Generator {
       throw failedWrite.reason
     }
 
-    // The root decides every name it pins, and every generator this command
-    // clones resolves to its local copy through the root, whatever the order.
+    // The root holds every package the clone imports (`planRootImports`), so
+    // the clone keeps only the generators it imports that the root does not
+    // have: those are not in the stack until the command adds them. Every
+    // generator this command clones resolves to its local copy through the
+    // root, whatever the order.
     const rootImports = denoJson.contents.imports ?? {}
+    const { packageDenoJson } = download
+    const generatorImports = Object.entries(download.imports).filter(
+      ([key]) => isGeneratorName(key) && !(key in rootImports) && !cloning.includes(key)
+    )
 
     const packageDenoJson = PackageDenoJson.create(
       {
         path: toClonePath('deno.json'),
-        contents: {
-          ...download.packageDenoJson,
-          imports: Object.fromEntries(
-            Object.entries(download.imports).filter(
-              ([key]) => !(key in rootImports) && !cloning.includes(key)
-            )
-          )
-        }
+        contents: { ...packageDenoJson, imports: Object.fromEntries(generatorImports) }
       },
       manager
     )
@@ -438,6 +485,9 @@ export class Generator {
 }
 
 const isSourceFile = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path)
+
+/** The rule of `toGeneratorIds` in `root-deno-json.ts`, for one import name. */
+const isGeneratorName = (name: string): boolean => parseModuleName(name).packageName.startsWith('gen-')
 
 /**
  * Clones several published generators with one core check. The generator
@@ -491,6 +541,22 @@ export const cloneGenerators = async ({
     generators.map(async generator => ({ generator, download: await generator.download() }))
   )
 
+  // One version of each package for the project. A conflict stops the
+  // command here, before the stack is planned and before any file is written.
+  const rootPlan = planRootImports({
+    current: denoJson.contents.imports ?? {},
+    adding: downloads.map(({ generator, download }) => ({
+      generatorId: generator.toModuleName(),
+      imports: Object.fromEntries(
+        Object.entries(download.imports).filter(([key]) => !isGeneratorName(key))
+      )
+    }))
+  })
+
+  if (rootPlan.type === 'conflict') {
+    throw new ImportConflictError(rootPlan.conflicts)
+  }
+
   // --force replaces clones; it never skips this check, so a refused
   // command deletes no clone and writes no file.
   await planStack(
@@ -500,6 +566,9 @@ export const cloneGenerators = async ({
       range: download.range
     }))
   )
+
+  // After the stack plan, which gives the root its generators and its core.
+  Object.entries(rootPlan.imports).forEach(([key, value]) => denoJson.addImport(key, value))
 
   // One at a time, so a failed write leaves the clones before it complete.
   const cloning = generators.map(generator => generator.toModuleName())
