@@ -1,6 +1,6 @@
 # skmtc clone
 
-> Copy a generator's source from JSR into a project for local
+> Copy a published generator's source into a project for local
 > editing.
 
 The customization seam. After cloning, the generator's source is
@@ -32,6 +32,9 @@ skmtc clone my-api -g @skmtc/gen-zod -g @skmtc/gen-typescript --json
 
 Required in strict mode — at least one `-g` must be provided.
 
+With `-g`, the command clones the generators that you name and opens
+no picker, also at a terminal.
+
 ### `--force`
 
 Replace each named generator that the project already has a clone of.
@@ -54,13 +57,13 @@ Write JSON output to stdout. Implies `--no-input`.
 
 ## Behavior
 
-### Source fetched from JSR
+### The version comes from JSR
 
-The generator's source files are fetched from JSR at the version
-satisfying the user's semver constraint (or JSR-latest if no
-constraint). The same registry `install` reads from.
-
-Source of truth is JSR. No GitHub mirror is consulted.
+`clone` takes the version that satisfies your semver constraint on
+JSR, or the newest one if you give no constraint. This is the registry
+that `install` reads. The source of that version comes from the
+generator registry or from JSR: see
+[Where the source comes from](#where-the-source-comes-from).
 
 ### One clone for each generator
 
@@ -141,9 +144,61 @@ For each cloned generator, the CLI writes:
 
 The directory mirrors the JSR package's source tree.
 
+### Where the source comes from
+
+`clone` reads an `@skmtc` generator from the generator registry: one
+JSON file for each version, in the format of a
+[shadcn registry item](https://ui.shadcn.com/schema/registry-item.json).
+The file has the generator's source, the packages it imports and the
+generators it imports. It has no test file. The `skmtc-generators`
+repository builds the file of a version when it publishes that
+version to JSR, from the same source.
+
+`clone` first finds the version on JSR, then asks the registry for
+that version. It reads the version from JSR when the registry does
+not have it: a generator of another scope, or a version from before
+the registry.
+
+`clone` also reads from JSR when the registry gives no answer: no
+network, a timeout, or an error status. It then prints a line that
+names the URL and the reason. JSR has the same published source.
+
+The default registry has the source of the packages on jsr.io. When
+`JSR_URL` names another JSR registry, `clone` reads from that
+registry and does not ask the default one.
+
+The `SKMTC_REGISTRY_URL` environment variable names another registry.
+`clone` then asks it with any `JSR_URL`.
+Its value is a URL with `{name}` where the item name goes, such as
+`https://example.com/r/{name}.json`. The item name is the package and
+its version: `gen-zod@0.6.10`.
+
+The CLI must have net permission for the host in
+`SKMTC_REGISTRY_URL`. This matters when you run the CLI with a list
+of hosts in `--allow-net`. If Deno refuses the permission, `clone`
+stops with exit code 1 and names the `--allow-net` value to add. It
+does not read from JSR in its place. For the default registry, a
+refused permission is no answer, and `clone` reads from JSR.
+
+`clone` checks an item before it writes a file, and stops with exit
+code 1 when a check fails:
+
+- Each file is inside the folder of the item's own generator.
+- The item and its `deno.json` name the generator and the version that
+  you asked for.
+- Each generator that it imports has the form `@scope/name@version`.
+
+A clone gets these fields of the item's `deno.json`: `name`,
+`version`, `exports`, `license` and `lint`. It gets no field that
+changes how the project builds, such as `workspace` or `scopes`.
+
+`clone` does not compare an item's source with the source on JSR. The
+registry branch of `skmtc-generators` is thus a second place from
+which generator code comes.
+
 ### Imports rewritten to bare specifiers
 
-JSR serves published source with each bare import rewritten to a
+Source from the registry has bare imports already. JSR serves published source with each bare import rewritten to a
 versioned specifier (`from 'jsr:@skmtc/core@0.29.0'`,
 `from 'npm:ts-pattern@^5.8.0'`). The CLI rewrites those imports back
 to bare specifiers, so versions come from `deno.json#imports`:
@@ -160,19 +215,120 @@ Only import positions change — strings, comments and non-source
 files are written as served. A specifier whose version is a value
 of the package's `deno.json#imports` becomes that entry's key. A
 package the imports don't name becomes its bare name, pinned in the
-clone's `deno.json` with the version it replaced. An import whose
+project's `deno.json` with the version it replaced. An import whose
 version disagrees with the pin, or with another import of the same
 package, was written that way on purpose and stays versioned.
 
-### The project decides shared versions
+### The project's deno.json holds every package
 
-The clone's `deno.json` keeps the package's own pins, except for any
-name the project's root `deno.json` already pins. Those are dropped,
-so the root decides their version: the clone runs on the project's
-`@skmtc/core`. A peer generator that the project already cloned, or
-that the same command clones, resolves to its clone.
+A clone has no package pins in its own `imports`. `clone` writes each
+package that the generator imports into the project's root
+`deno.json`, so a project has one version of each package:
 
-After you edit a pin in either `deno.json`, run `skmtc generate`
+```jsonc
+// .skmtc/my-api/deno.json
+{
+  "imports": {
+    "@skmtc/core": "jsr:@skmtc/core@0.63.0",
+    "@skmtc/gen-zod": "./gen-zod/mod.ts",
+    "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.18.4",
+    "valibot": "npm:valibot@1.5.0"
+  },
+  "workspace": ["./gen-zod"]
+}
+
+// .skmtc/my-api/gen-zod/deno.json
+{
+  "name": "@skmtc/gen-zod",
+  "version": "0.6.10",
+  "exports": "./mod.ts",
+  "imports": {},
+  "skmtc": {
+    "imports": {
+      "@skmtc/core": "jsr:@skmtc/core@^0.63.0",
+      "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.18.4",
+      "valibot": "npm:valibot@1.5.0"
+    }
+  }
+}
+```
+
+The `skmtc.imports` of a clone is a record of the pins that the clone
+needs: the pins of the published version. The record has
+`@skmtc/core` as a caret range, which accepts that patch and each
+later patch of the same minor. Deno does not read the record. A
+later `clone` reads it for each clone that stays. Thus that command
+cannot move a package, or `@skmtc/core`, to a version that the clone
+does not accept. After you change the source of a clone to use
+another version of a package, change its entry in the record too.
+
+`clone` plans each package that a generator of the command imports.
+It does not change the entry of any other package. For a package that
+it plans, the root gets the highest version that every pin accepts.
+An exact pin (`1.5.0`) accepts what `^1.5.0` accepts. These pins
+count:
+
+- the pins of each generator that the command clones;
+- the record of each clone that stays;
+- the `imports` in the `deno.json` of each local generator that
+  stays. Such a generator is from `skmtc create`, or is a clone that
+  an earlier CLI made. Deno reads these pins for that generator before
+  the root's pins. Thus an exact pin there accepts only itself: with
+  another version in the root, the project would run two.
+
+The root's own pin does not count. It stays when it satisfies each
+pin that counts. If not, `clone` replaces it: an earlier clone wrote
+it, and you removed or replaced that clone.
+
+When `clone` replaces a pin, it prints a line that names the old and
+the new pin. A generator from `skmtc create` can import a package with
+no pin of its own, and then it gets the new version.
+
+A clone that `--force` replaces does not count through its old
+record. Thus `clone --force` can move a clone to a version that needs
+a newer package. As with `@skmtc/core`, name every clone that you
+move in one command.
+
+The root gets an exact version, unless every pin has the same text.
+A range from one generator can resolve to a version that another
+generator does not accept. A root entry that is a path or a URL stays
+as it is. `@skmtc/core` has its own check: see
+[the core check](../../concepts/clone-vs-install.md).
+
+If no version fits, `clone` stops with exit code 2 before it writes a
+file. It names the package, each pin of it, and the generator that has
+the pin:
+
+```
+Error: package version conflict
+
+No one version satisfies every generator in this project, and one project has one version of each package:
+  valibot: @acme/gen-old has npm:valibot@1.5.0
+  valibot: @acme/gen-acme has npm:valibot@2.0.0
+```
+
+The clone's `deno.json` keeps these imports, when the project does
+not have that name:
+
+- a generator that the clone imports;
+- an entry that is not a pin of a whole package. Examples are a path
+  such as `"@/": "./src/"`, a URL, and a pin with a subpath. A path is
+  relative to the `deno.json` that has it;
+- an entry whose name is not the name of its package, such as
+  `"x": "npm:y@1.0.0"`. In the root it would change what `x` is for
+  each other generator;
+- `@skmtc/worker` and `@skmtc/server`, which the CLI chooses.
+
+From JSR, the root gets a pin only for a package that a specifier in
+the source names. A published `deno.json` also pins what only the
+tests import, and JSR serves no test file. Such a pin stays in the
+`imports` of the clone.
+
+A peer
+generator that the project already cloned, or that the same command
+clones, resolves to its clone.
+
+After you edit a pin in the project's `deno.json`, run `skmtc generate`
 again. It builds the bundle again from the changed pins.
 
 ### deno.json#imports updated
@@ -193,8 +349,10 @@ source instead of JSR.
 
 ### Peer imports
 
-The clone's peers resolve through its own `deno.json`, or through the
-project's `deno.json` for the names that it pins.
+The clone's packages resolve through the project's `deno.json`. A
+generator that the clone imports resolves through the project's
+`deno.json` when the project has it. When the project does not have
+it, it resolves through the clone's own `deno.json`.
 
 ### Generators that other generators need
 

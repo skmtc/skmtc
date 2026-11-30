@@ -225,15 +225,19 @@ export class Jsr {
    * write a stable record into the project's workspace.
    */
   static async download(
-    generator: Generator
+    generator: Generator,
+    /** The exact version, when the caller has resolved it already. */
+    resolved?: string
   ): Promise<{ files: Record<string, string>; version: string }> {
     const [scopeName, packageName] = generator.toModuleName().split('/')
 
-    const version = await Jsr.getLatestVersion({
-      scopeName,
-      packageName,
-      semver: generator.version
-    })
+    const version =
+      resolved ??
+      (await Jsr.getLatestVersion({
+        scopeName,
+        packageName,
+        semver: generator.version
+      }))
 
     const versionMetaUrl = toJsrUrl(`${scopeName}/${packageName}/${version}_meta.json`)
 

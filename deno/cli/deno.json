@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/cli",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "imports": {
@@ -36,6 +36,7 @@
       ],
       "net": [
         "jsr.io",
+        "raw.githubusercontent.com",
         "api.skmtc.dev",
         "skmtc.dev",
         "api.skmtc.net",

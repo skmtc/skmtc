@@ -50,6 +50,28 @@ Deno.test('renderClone - interactive mode mounts the Ink App with the expected s
   })
 })
 
+Deno.test('renderClone - at a terminal, -g clones the named generator and opens no picker', async () => {
+  // The picker lists only the generators that the project imports from JSR.
+  // A generator that is a clone already is not in it, so `--force -g <id>`
+  // at a terminal could not replace a clone.
+  await withFakeTty(async () => {
+    const renderSpy = spy((_element: React.ReactNode) => ({}) as Instance)
+
+    await withCapturedExit(async () => {
+      await renderClone({
+        skmtcRoot: createMockSkmtcRoot(createMockManager()),
+        projectName: 'test-project',
+        generators: ['@skmtc/gen-zod'],
+        force: true,
+        renderFn: renderSpy as InkRenderFn
+        // What the mock project does with the clone is not the subject here.
+      }).catch(() => undefined)
+    })
+
+    assertSpyCalls(renderSpy, 0)
+  })
+})
+
 const addedFormat: AddedForStack = {
   moduleName: '@acme/gen-format',
   version: '0.1.0',

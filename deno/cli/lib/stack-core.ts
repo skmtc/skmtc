@@ -10,6 +10,7 @@ import { dirname } from '@std/path/dirname'
 import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
+import { toLiveImports, toRecordedImports } from '@/lib/clone-record.ts'
 import { Jsr } from '@/lib/jsr.ts'
 import type { RootDenoJson } from '@/lib/root-deno-json.ts'
 import { toProjectPath } from '@/lib/to-project-path.ts'
@@ -196,10 +197,16 @@ export const readPublishedCoreRange = async (moduleName: string): Promise<string
   return text === null ? null : await readCoreRange(JSON.parse(text))
 }
 
-/** The core range of a local generator folder, read from its `deno.json`. `null` when unreadable. */
+/**
+ * The core range of a local generator folder, read from its `deno.json`.
+ * `null` when unreadable. A clone keeps its `@skmtc/lang-*` pin in the record
+ * (`clone-record.ts`), not in `imports`, so both are read: the lang package
+ * gives the core range of a generator that names no core.
+ */
 const readLocalCoreRange = async (denoJsonPath: string): Promise<string | null> => {
   try {
-    return await readCoreRange(JSON.parse(await Deno.readTextFile(denoJsonPath)))
+    const denoJson: unknown = JSON.parse(await Deno.readTextFile(denoJsonPath))
+    return await readCoreRange({ imports: { ...toRecordedImports(denoJson), ...toLiveImports(denoJson) } })
   } catch {
     return null
   }
@@ -245,7 +252,7 @@ type ToLocalDenoJsonPathArgs = {
   modulePath: string
 }
 
-const toLocalDenoJsonPath = ({ denoJson, modulePath }: ToLocalDenoJsonPathArgs): string => {
+export const toLocalDenoJsonPath = ({ denoJson, modulePath }: ToLocalDenoJsonPathArgs): string => {
   const folder = dirname(modulePath)
   return isAbsolute(folder) ? join(folder, 'deno.json') : join(toProjectPath(denoJson.projectName), folder, 'deno.json')
 }

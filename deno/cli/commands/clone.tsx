@@ -8,6 +8,8 @@ import type { InkRenderFn } from '@/commands/types.ts'
 import { failWithRecipe, resolveInputMode, resolveOutputFormat } from '@/lib/strict-mode.ts'
 import { cloneHeadless, type CloneHeadlessResult, toCloneConflictText } from '@/lib/clone-headless.ts'
 import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
+import { RegistryItemError } from '@/lib/registry.ts'
+import { ImportConflictError } from '@/lib/root-imports.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import { AlreadyClonedError, FolderInUseError } from '@/lib/generator.ts'
 import { renderApp } from '@/commands/render-app.tsx'
@@ -41,7 +43,12 @@ export const renderClone = async ({
   renderFn = render,
   AppComponent = App
 }: RenderCloneArgs) => {
-  const mode = resolveInputMode({ noInputFlag, jsonFlag })
+  // `-g` names what to clone, so the picker has nothing to ask. At a
+  // terminal the picker used to open and not read `-g`: it lists only the
+  // generators that the project imports from JSR, so a named generator that
+  // is a clone already, as with `--force`, could not be selected.
+  const isNamed = generators !== undefined && generators.length > 0
+  const mode = isNamed ? 'strict' : resolveInputMode({ noInputFlag, jsonFlag })
 
   if (projectName === undefined) {
     return failWithRecipe({
@@ -87,6 +94,14 @@ export const renderClone = async ({
           `Error: @skmtc/core conflict\n\n${toCloneConflictText({ error, projectName, generators })}\n`
         )
         Deno.exit(2)
+      }
+      if (error instanceof ImportConflictError) {
+        console.error(`Error: package version conflict\n\n${error.message}\n`)
+        Deno.exit(2)
+      }
+      if (error instanceof RegistryItemError) {
+        console.error(`Error: ${error.message}`)
+        Deno.exit(1)
       }
       if (isStackError(error)) {
         console.error(`Error: ${error.message}`)

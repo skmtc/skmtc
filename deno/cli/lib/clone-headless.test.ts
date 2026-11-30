@@ -5,6 +5,7 @@ import { renderClone } from '@/commands/clone.tsx'
 import type { BundleHeadlessResult } from '@/lib/bundle-headless.ts'
 import { cloneHeadless, toCloneConflictText } from '@/lib/clone-headless.ts'
 import { generateWithWorker } from '@/lib/generate-worker.ts'
+import { ImportConflictError } from '@/lib/root-imports.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import {
   type RegistryPackages,
@@ -87,7 +88,8 @@ Deno.test('clone - adds the missing generator as a package and skips it, and gen
         name: '@acme/gen-a',
         version: '0.1.0',
         exports: './mod.ts',
-        imports: {}
+        imports: {},
+        skmtc: { imports: { '@skmtc/core': 'jsr:@skmtc/core@^0.99.0' } }
       })
       assertEquals(await exists(join(projectPath, 'gen-b')), false)
 
@@ -104,6 +106,259 @@ Deno.test('clone - adds the missing generator as a package and skips it, and gen
       assertEquals(manifest.parseIssues, [])
     })
   })
+})
+
+Deno.test('clone - reads the source from the generator registry, and puts its packages in the root deno.json', async () => {
+  const core = await toRealCore()
+  const published = toFixtureGenerator({
+    id: '@skmtc/gen-a',
+    inserts: { '@skmtc/gen-b': '0.1.0' },
+    core: '^0.99.0'
+  })
+  // The registry serves source with bare imports. The first line is only in
+  // the registry's copy, and the helper is a package that only it imports.
+  const registrySource = [
+    '// from the registry',
+    "import { helper } from '@acme/helper'",
+    published.files['/mod.ts']
+      .replace("'jsr:@skmtc/core@^0.99.0'", "'@skmtc/core'")
+      .replace("'jsr:@skmtc/gen-b@0.1.0'", "'@skmtc/gen-b'"),
+    'export const used = helper'
+  ].join('\n')
+  const registry: RegistryPackages = {
+    '@skmtc/core': { '0.99.0': core },
+    '@skmtc/gen-a': { '0.1.0': published },
+    '@skmtc/gen-b': { '0.1.0': toFixtureGenerator({ id: '@skmtc/gen-b', core: '^0.99.0' }) },
+    '@acme/helper': { '1.0.0': 'export const helper = 1\n' }
+  }
+  const items = {
+    'gen-a@0.1.0': {
+      name: 'gen-a',
+      type: 'registry:item',
+      registryDependencies: ['@skmtc/gen-b@0.1.0'],
+      meta: {
+        skmtc: {
+          id: '@skmtc/gen-a',
+          version: '0.1.0',
+          imports: {
+            '@skmtc/core': 'jsr:@skmtc/core@^0.99.0',
+            '@acme/helper': 'jsr:@acme/helper@1.0.0'
+          }
+        }
+      },
+      files: [
+        {
+          target: '~/gen-a/deno.json',
+          content: JSON.stringify({ name: '@skmtc/gen-a', version: '0.1.0', exports: './mod.ts' })
+        },
+        { target: '~/gen-a/mod.ts', content: registrySource }
+      ]
+    }
+  }
+
+  await withJsrRegistryServer(
+    registry,
+    async () => {
+      await withStackProject({}, async ({ projectPath, projectName, openRoot, readJson }) => {
+        const result = await cloneHeadless({
+          skmtcRoot: await openRoot(),
+          projectName,
+          generators: ['@skmtc/gen-a']
+        })
+
+        assertEquals(result.cloned, [{ moduleName: '@skmtc/gen-a', version: '0.1.0' }])
+        assertEquals(await Deno.readTextFile(join(projectPath, 'gen-a', 'mod.ts')), registrySource)
+        // The helper is in the root, and gen-b is there as the package that
+        // the stack needs. The clone keeps no import of its own.
+        assertEquals(await readJson('deno.json'), {
+          imports: {
+            '@skmtc/core': 'jsr:@skmtc/core@0.99.0',
+            '@skmtc/gen-a': './gen-a/mod.ts',
+            '@skmtc/gen-b': 'jsr:@skmtc/gen-b@0.1.0',
+            '@acme/helper': 'jsr:@acme/helper@1.0.0'
+          },
+          workspace: ['./gen-a']
+        })
+        // The record says what the clone needs. Deno does not read it.
+        assertEquals(await readJson('gen-a/deno.json'), {
+          name: '@skmtc/gen-a',
+          version: '0.1.0',
+          exports: './mod.ts',
+          imports: {},
+          skmtc: {
+            imports: {
+              '@skmtc/core': 'jsr:@skmtc/core@^0.99.0',
+              '@acme/helper': 'jsr:@acme/helper@1.0.0'
+            }
+          }
+        })
+        assertEquals(await readJson('.settings/skmtc.config.json'), {
+          settings: { basePath: 'src', skip: ['@skmtc/gen-b'] }
+        })
+
+        // The bundle that the command built runs: every import resolved.
+        const { manifest } = await generateWithWorker({
+          schemaContents: JSON.stringify({
+            openapi: '3.0.0',
+            info: { title: 'api', version: '1' },
+            paths: {}
+          }),
+          fileType: 'json',
+          clientSettings: { skip: ['@skmtc/gen-b'] },
+          bundlePath: result.bundle.bundlePath
+        })
+        assertEquals(manifest.parseIssues, [])
+      })
+    },
+    items
+  )
+})
+
+Deno.test('clone - in a project that is a member of the app workspace, the project has the package, not the root', async () => {
+  // Deno gives a member the imports of the workspace root, and the member's
+  // own entry wins. The root has helper 1.0.0 for the app; the clone needs
+  // 1.1.0, so the project gets its own entry and the app keeps its version.
+  const core = await toRealCore()
+  const registry: RegistryPackages = {
+    '@skmtc/core': { '0.99.0': core },
+    '@skmtc/gen-a': { '0.1.0': toFixtureGenerator({ id: '@skmtc/gen-a', core: '^0.99.0' }) },
+    '@acme/helper': {
+      '1.0.0': "export const helper = '1.0.0'\n",
+      '1.1.0': "export const helper = '1.1.0'\n"
+    }
+  }
+  const source = [
+    "import { toModelEntry } from '@skmtc/core'",
+    "import { helper } from '@acme/helper'",
+    "export class Projection { static id = '@skmtc/gen-a'; static type = 'model'; static toExportPath() { return '' } }",
+    // A side effect, so that the bundle keeps the import.
+    "Reflect.set(globalThis, 'helperVersion', helper)",
+    "export default toModelEntry({ id: '@skmtc/gen-a', projections: [Projection], transform() {} })",
+    ''
+  ].join('\n')
+  const items = {
+    'gen-a@0.1.0': {
+      name: 'gen-a',
+      meta: {
+        skmtc: {
+          id: '@skmtc/gen-a',
+          version: '0.1.0',
+          imports: { '@skmtc/core': 'jsr:@skmtc/core@^0.99.0', '@acme/helper': 'jsr:@acme/helper@1.1.0' }
+        }
+      },
+      files: [
+        {
+          target: '~/gen-a/deno.json',
+          content: JSON.stringify({ name: '@skmtc/gen-a', version: '0.1.0', exports: './mod.ts' })
+        },
+        { target: '~/gen-a/mod.ts', content: source }
+      ]
+    }
+  }
+  const appConfig = {
+    workspace: ['./.skmtc/*'],
+    imports: { '@acme/helper': 'jsr:@acme/helper@1.0.0' }
+  }
+
+  await withJsrRegistryServer(
+    registry,
+    async () => {
+      await withStackProject(
+        { files: { '../../deno.json': JSON.stringify(appConfig) } },
+        async ({ projectPath, projectName, openRoot, readJson }) => {
+          const result = await cloneHeadless({
+            skmtcRoot: await openRoot(),
+            projectName,
+            generators: ['@skmtc/gen-a']
+          })
+
+          assertEquals(result.cloned, [{ moduleName: '@skmtc/gen-a', version: '0.1.0' }])
+          assertEquals(await readJson('deno.json'), {
+            imports: {
+              '@skmtc/core': 'jsr:@skmtc/core@0.99.0',
+              '@skmtc/gen-a': './gen-a/mod.ts',
+              '@acme/helper': 'jsr:@acme/helper@1.1.0'
+            },
+            workspace: ['./gen-a']
+          })
+          // The app's own config is not the project's to change.
+          assertEquals(JSON.parse(await Deno.readTextFile(join(projectPath, '..', '..', 'deno.json'))), appConfig)
+
+          // The bundle has the version that the project names.
+          const bundle = await Deno.readTextFile(join(projectPath, 'bundle.js'))
+          assertStringIncludes(bundle, 'helper = "1.1.0"')
+          assertEquals(bundle.includes('helper = "1.0.0"'), false)
+        }
+      )
+    },
+    items
+  )
+})
+
+Deno.test('clone - a package that a local generator has at another version stops the command, and no file changes', async () => {
+  // A clone of an earlier CLI kept its package pins. Deno gives a workspace
+  // member its own entry before the root's, so the project would run two
+  // versions of valibot.
+  const registry = toStackRegistry([{ id: '@skmtc/gen-a' }])
+  const items = {
+    'gen-a@0.1.0': {
+      name: 'gen-a',
+      meta: {
+        skmtc: {
+          id: '@skmtc/gen-a',
+          version: '0.1.0',
+          imports: { '@skmtc/core': 'jsr:@skmtc/core@^0.1.0', valibot: 'npm:valibot@2.0.0' }
+        }
+      },
+      files: [
+        {
+          target: '~/gen-a/deno.json',
+          content: JSON.stringify({ name: '@skmtc/gen-a', version: '0.1.0', exports: './mod.ts' })
+        },
+        { target: '~/gen-a/mod.ts', content: 'export default {}\n' }
+      ]
+    }
+  }
+
+  await withJsrRegistryServer(
+    registry,
+    async () => {
+      await withStackProject(
+        {
+          imports: { '@acme/gen-old': './gen-old/mod.ts', valibot: 'npm:valibot@2.0.0' },
+          workspace: ['./gen-old'],
+          files: {
+            'gen-old/deno.json': JSON.stringify({
+              name: '@acme/gen-old',
+              version: '0.1.0',
+              exports: './mod.ts',
+              imports: { valibot: 'npm:valibot@1.5.0' }
+            }),
+            'gen-old/mod.ts': 'export default {}\n'
+          }
+        },
+        async ({ projectPath, projectName, openRoot }) => {
+          const before = await toProjectSnapshot(projectPath)
+
+          const error = await assertRejects(
+            async () =>
+              await cloneHeadless({
+                skmtcRoot: await openRoot(),
+                projectName,
+                generators: ['@skmtc/gen-a'],
+                bundleFn: stubBundleFn
+              }),
+            ImportConflictError
+          )
+
+          assertStringIncludes(error.message, 'valibot: @acme/gen-old has npm:valibot@1.5.0')
+          assertStringIncludes(error.message, 'valibot: @skmtc/gen-a has npm:valibot@2.0.0')
+          assertEquals(await toProjectSnapshot(projectPath), before)
+        }
+      )
+    },
+    items
+  )
 })
 
 Deno.test('clone - --force reads the published version, not the folder that it replaces', async () => {

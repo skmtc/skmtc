@@ -104,7 +104,7 @@ const run = async () => {
     .arguments('[project:string]')
     .option(
       '-g, --generator <id:string>',
-      'Generator id (JSR specifier) to clone. Repeat for multiple.',
+      'Generator id, such as @skmtc/gen-zod or @skmtc/gen-zod@0.6.11. Repeat for multiple.',
       { collect: true }
     )
     .option('--force', FORCE_DESC)
