@@ -303,6 +303,35 @@ To let `skmtc generate` make this request, set
 [`serverUrl`](../settings/client-json-schema.md#serverurl-top-level-optional)
 in `skmtc.config.json` to the URL without `/artifacts`.
 
+## Generate without attribution
+
+This section applies only to a request that you send directly to a stack
+server (`@skmtc/server`). The `/artifacts` route of the hub does not pass
+`attribution` to the stack server. A request to the hub URL always runs
+with attribution, and no error tells you that the hub dropped the field.
+
+By default, the `/artifacts` route of a stack server also returns the
+attribution `sidecars` and the `generationMap`. From `@skmtc/server` 0.5.0,
+the request body can have `attribution: false`. An older server ignores the
+field. With `attribution: false`:
+
+- The response has no `sidecars` and no `generationMap`.
+- The server runs core with
+  [`onArtifact`](../api/to-artifacts.md#onartifact). When a file is
+  complete, the run lets go of what it built for that file. Thus, the run
+  uses less memory. The response still comes when the run ends.
+- The response has the same file paths. If only one generator inserts into
+  a file, the file has the same bytes. If more than one generator inserts
+  into a file, its definitions can be in a different order. The
+  [`onArtifact`](../api/to-artifacts.md#onartifact) reference also says
+  what a generator can keep from an earlier subject.
+- A stack that works without `attribution: false` can fail with it. The run
+  fails when a generator writes to or reads from a file that the run already
+  gave. This occurs if the generator inserts a projection that its entry does
+  not list in `projections`. See [`onArtifact`](../api/to-artifacts.md#onartifact)
+  for the other causes. The response then has a `RUN_FAILED` issue in
+  `manifest.parseIssues`, and `artifacts` is `{}`.
+
 ## What gets uploaded
 
 Walks `<project>/` and uploads every file except:

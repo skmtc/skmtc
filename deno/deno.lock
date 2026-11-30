@@ -1201,7 +1201,7 @@
           "jsr:@deno/graph@0.111.0",
           "jsr:@skmtc/convert@~0.1.21",
           "jsr:@skmtc/core@~0.63.4",
-          "jsr:@skmtc/server@~0.4.12",
+          "jsr:@skmtc/server@0.5",
           "npm:@inkjs/ui@2",
           "npm:@types/react@19",
           "npm:chokidar@^4.0.3",

@@ -7,6 +7,7 @@ import { serializedError } from "@skmtc/core/SerializedError";
 import { generationMapEntry, sidecarSchema } from "@skmtc/core/Anchors";
 import {
   postArtifactsBody,
+  schemaInputBody,
   toV3JsonBody,
   validateBody,
 } from "./requestSchemas.ts";
@@ -352,13 +353,16 @@ const artifactsResponse = (): Schema => ({
     sidecars: {
       type: "object",
       additionalProperties: ref("Sidecar"),
-      description: "Per-file attribution sidecars keyed by output path.",
+      description:
+        "Per-file attribution sidecars keyed by output path. Absent with " +
+        "`attribution: false` and when the run failed.",
     },
     generationMap: {
       type: "array",
       items: ref("GenerationMapEntry"),
       description:
-        "Per-Definition generation-map index (file → schema origin).",
+        "Per-Definition generation-map index (file → schema origin). Absent " +
+        "when `sidecars` is.",
     },
     source: ref("ResolvedSource"),
   },
@@ -545,7 +549,8 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
         description:
           "Parse → transform → render the schema through the bundled " +
           "generators, returning the generated files, the run manifest, and the " +
-          "attribution sidecars + generation map. The schema arrives inline " +
+          "attribution sidecars + generation map (left out with " +
+          "`attribution: false`). The schema arrives inline " +
           "(`schema`) or by URL (`source` — fetched by the server, echoed back " +
           "with its resolved URL and content digest); `protocol` is inferred " +
           "from the document when omitted.",
@@ -565,7 +570,7 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
         summary: "Which subjects each generator supports",
         description:
           "Parse + each generator’s `isSupported` only — no transform, no render.",
-        requestBody: jsonBody(ref("ArtifactsRequest")),
+        requestBody: jsonBody(ref("SchemaInputRequest")),
         responses: {
           "200": jsonResponse(
             "Per-generator supported subjects + parse issues.",
@@ -583,7 +588,7 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
           "The default enrichment values each generator derives from the schema " +
           '(the "Generate fields from schema" payload) — Parse + `toEnrichmentDefaults` ' +
           "over supported subjects, no transform, no render.",
-        requestBody: jsonBody(ref("ArtifactsRequest")),
+        requestBody: jsonBody(ref("SchemaInputRequest")),
         responses: {
           "200": jsonResponse(
             "Seed enrichment values + parse issues.",
@@ -683,6 +688,10 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
       ...withExactlyOneInput(
         derive("ArtifactsRequest", postArtifactsBody),
         "ArtifactsRequest",
+      ),
+      ...withExactlyOneInput(
+        derive("SchemaInputRequest", schemaInputBody),
+        "SchemaInputRequest",
       ),
       ...derive("ValidateRequest", validateBody),
       ...withExactlyOneInput(
