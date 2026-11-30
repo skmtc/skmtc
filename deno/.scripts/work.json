@@ -75,7 +75,9 @@
     "lang-typescript/src/List.ts toString": 6100,
     "lang-typescript/src/createIdentifier.ts isTsEntityType": 5100,
     "lang-typescript/src/createIdentifier.ts toTsEntityType": 5100,
-    "lang-typescript/src/isIdentifierName.ts isIdentifierName": 5900,
-    "lang-typescript/src/withDescription.ts withDescription": 6700
+    "lang-typescript/src/withDescription.ts withDescription": 6700,
+    "lang-typescript/vendor/babel-helper-validator-identifier/identifier.ts isIdentifierChar": 93000,
+    "lang-typescript/vendor/babel-helper-validator-identifier/identifier.ts isIdentifierName": 5900,
+    "lang-typescript/vendor/babel-helper-validator-identifier/identifier.ts isIdentifierStart": 5900
   }
 }
