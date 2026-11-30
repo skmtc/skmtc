@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.3
+version: 0.1.4
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
@@ -223,7 +223,8 @@ toArtifacts({
   toGeneratorConfigMap,              // () => the registered generators
   stackTrail,                        // position/trace stack
   silent,
-  attribution                        // optional — turns on gen-maps (§8)
+  attribution,                       // optional — turns on gen-maps (§9)
+  onArtifact                         // optional — gets each file; `artifacts` is then {}
 }): { artifacts: Record<string,string>; manifest: ManifestContent;
       sidecars?; generationMap? }
 ```
@@ -475,16 +476,23 @@ the engine stops and your platform code begins.
 | **Hosting generators** | Generators are ordinary JSR packages (`@skmtc/gen-*`). `jsr.skmtc.dev` is already a JSR-compatible private registry. | A registry UX; discovery, search, featured ranking; the publish pipeline. |
 | **Running generators** | A run needs a **bundle** — `worker.ts` (templated from the import map) compiled to `bundle.js`. `toArtifacts` then executes it. Three reference hosts exist: local Worker (CLI), Hono `POST /artifacts` (`@skmtc/server`), the Worker message protocol (`@skmtc/worker`). | The run service: validate → convert → `toArtifacts` → return/store `{ artifacts, manifest }`. Bundle build & cache. Execution pooling if you need throughput. |
 | **Tracing** | `traceId` / `spanId` / `deploymentId` / `region` already populate the manifest and `StackTrail`; the `results` tree is trace-addressable. | Shipping them to an observability backend; cross-run dashboards. |
-| **Provenance** | The attribution / gen-maps subsystem (§8): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
+| **Provenance** | The attribution / gen-maps subsystem (§9): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
 
 ### `@skmtc/server` is the seed of the SaaS
 
-`server/src/createServer.ts` is ~150 lines: a Hono app with
-`POST /artifacts` (validate a discriminated body → convert →
-`toArtifacts` → `{ artifacts, manifest }`), `GET /generators`, and
+`server/src/createServer.ts` is a Hono app. Its main route is
+`POST /artifacts`: validate a body with exactly one of `schema` or
+`source` → convert → `toArtifacts` → `{ artifacts, manifest, logs,
+sidecars, generationMap }`. A run that fails has no `sidecars` or
+`generationMap`. The other routes include `GET /generators` and
 `POST /to-v3-json`. A production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.
 The MCP host already calls a deployed instance of this server.
+
+With `attribution: false` in the body, the server passes `onArtifact`
+and no `attribution`. It collects the files itself, because core then
+returns `artifacts: {}`. If the manifest has a `RUN_FAILED` issue, it
+drops the files. A host that uses `onArtifact` must do the same.
 
 ### Where the engine stops — build these at the platform layer
 
