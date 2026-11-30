@@ -54,13 +54,13 @@ Write JSON output to stdout. Implies `--no-input`.
 
 ## Behavior
 
-### Source fetched from JSR
+### The version comes from JSR
 
-The generator's source files are fetched from JSR at the version
-satisfying the user's semver constraint (or JSR-latest if no
-constraint). The same registry `install` reads from.
-
-Source of truth is JSR. No GitHub mirror is consulted.
+`clone` takes the version that satisfies your semver constraint on
+JSR, or the newest one if you give no constraint. This is the registry
+that `install` reads. The source of that version comes from the
+generator registry or from JSR: see
+[Where the source comes from](#where-the-source-comes-from).
 
 ### One clone for each generator
 
@@ -170,8 +170,26 @@ Its value is a URL with `{name}` where the item name goes, such as
 `https://example.com/r/{name}.json`. The item name is the package and
 its version: `gen-zod@0.6.10`.
 
-A registry item writes files only into the folder of its own
-generator. `clone` refuses an item that names a file anywhere else.
+The CLI must have net permission for the host in
+`SKMTC_REGISTRY_URL`. The installed CLI allows a fixed list of hosts.
+If Deno refuses the permission, `clone` stops and names the
+`--allow-net` value to add. It does not read from JSR in its place.
+
+`clone` checks an item before it writes a file, and stops with exit
+code 1 when a check fails:
+
+- Each file is inside the folder of the item's own generator.
+- The item and its `deno.json` name the generator and the version that
+  you asked for.
+- Each generator that it imports has the form `@scope/name@version`.
+
+A clone gets these fields of the item's `deno.json`: `name`,
+`version`, `exports`, `license` and `lint`. It gets no field that
+changes how the project builds, such as `workspace` or `scopes`.
+
+`clone` does not compare an item's source with the source on JSR. The
+registry branch of `skmtc-generators` is thus a second place from
+which generator code comes.
 
 ### Imports rewritten to bare specifiers
 
@@ -218,31 +236,55 @@ project has one version of each package:
 { "name": "@skmtc/gen-zod", "version": "0.6.10", "exports": "./mod.ts", "imports": {} }
 ```
 
-When the project already has a package, the root keeps the highest
-version that every pin of it accepts. An exact pin (`1.5.0`) accepts
-what `^1.5.0` accepts. A root entry that is a path or a URL stays as
-it is. `@skmtc/core` has its own, stricter check: see
+The root gets the highest version that every pin of a package
+accepts. An exact pin (`1.5.0`) accepts what `^1.5.0` accepts. These
+pins count:
+
+- the pins of each generator that the command clones;
+- the pins in the `deno.json` of each local generator that stays.
+  Such a generator is from `skmtc create`, or is a clone that an
+  earlier CLI made.
+
+The root's own pin does not count. It stays when it satisfies each
+pin that counts. If not, `clone` replaces it: an earlier clone wrote
+it, and that clone can be the one that you replace. Thus
+`clone --force` can move a clone to a version that needs a newer
+package. As with `@skmtc/core`, name every clone that you move in one
+command.
+
+The root gets an exact version, unless every pin has the same text.
+A range from one generator can resolve to a version that another
+generator does not accept. A root entry that is a path or a URL stays
+as it is. `@skmtc/core` has its own check: see
 [the core check](../../concepts/clone-vs-install.md).
 
 If no version fits, `clone` stops with exit code 2 before it writes a
-file. It names the package, each pin of it, and the generator or file
-that has the pin:
+file. It names the package, each pin of it, and the generator that has
+the pin:
 
 ```
 Error: package version conflict
 
 No one version satisfies every generator in this project, and one project has one version of each package:
-  valibot: the project deno.json has npm:valibot@1.5.0
+  valibot: @acme/gen-old has npm:valibot@1.5.0
   valibot: @acme/gen-acme has npm:valibot@2.0.0
 ```
 
-The clone's `deno.json` keeps two kinds of import, when the project
-does not have that name:
+The clone's `deno.json` keeps these imports, when the project does
+not have that name:
 
 - a generator that the clone imports;
 - an entry that is not a pin of a whole package. Examples are a path
   such as `"@/": "./src/"`, a URL, and a pin with a subpath. A path is
-  relative to the `deno.json` that has it.
+  relative to the `deno.json` that has it;
+- an entry whose name is not the name of its package, such as
+  `"x": "npm:y@1.0.0"`. In the root it would change what `x` is for
+  each other generator;
+- `@skmtc/worker` and `@skmtc/server`, which the CLI chooses.
+
+From JSR, a clone gets a pin only for a package that its source
+imports. A published `deno.json` also pins what only the tests
+import, and JSR serves no test file.
 
 A peer
 generator that the project already cloned, or that the same command

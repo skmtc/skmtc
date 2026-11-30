@@ -8,6 +8,7 @@ import type { InkRenderFn } from '@/commands/types.ts'
 import { failWithRecipe, resolveInputMode, resolveOutputFormat } from '@/lib/strict-mode.ts'
 import { cloneHeadless, type CloneHeadlessResult, toCloneConflictText } from '@/lib/clone-headless.ts'
 import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
+import { RegistryItemError } from '@/lib/registry.ts'
 import { ImportConflictError } from '@/lib/root-imports.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import { AlreadyClonedError, FolderInUseError } from '@/lib/generator.ts'
@@ -92,6 +93,10 @@ export const renderClone = async ({
       if (error instanceof ImportConflictError) {
         console.error(`Error: package version conflict\n\n${error.message}\n`)
         Deno.exit(2)
+      }
+      if (error instanceof RegistryItemError) {
+        console.error(`Error: ${error.message}`)
+        Deno.exit(1)
       }
       if (isStackError(error)) {
         console.error(`Error: ${error.message}`)

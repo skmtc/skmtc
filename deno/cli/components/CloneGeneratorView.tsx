@@ -8,6 +8,7 @@ import { parseModuleName } from '@skmtc/core/parseModuleName'
 import { useShortcut } from './useShortcut.tsx'
 import { toCloneConflictText } from '@/lib/clone-headless.ts'
 import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
+import { RegistryItemError } from '@/lib/registry.ts'
 import { ImportConflictError } from '@/lib/root-imports.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import { AlreadyClonedError, FolderInUseError } from '@/lib/generator.ts'
@@ -83,6 +84,7 @@ export const CloneGeneratorView = ({ project, view }: CloneGeneratorViewProps) =
           error instanceof AlreadyClonedError ||
           error instanceof FolderInUseError ||
           error instanceof ImportConflictError ||
+          error instanceof RegistryItemError ||
           isStackError(error)
         ) {
           dispatchMessage({ error: error.message })

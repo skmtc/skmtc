@@ -254,12 +254,20 @@ const peerFiles: Record<string, string> = {
     imports: {
       '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
       valibot: 'npm:valibot@1.5.0',
+      unused: 'npm:unused@1.0.0',
       // Neither is a pin of a whole package.
       '@/': './src/',
       '@std/fmt/colors': 'jsr:@std/fmt@^1.0.0/colors'
     }
   }),
-  '/mod.ts': `export const peer = 'peer'\n`
+  // As JSR serves it. `unused` is a pin that no source file imports.
+  '/mod.ts': [
+    `import * as v from 'npm:valibot@1.5.0'`,
+    `import { green } from 'jsr:@std/fmt@^1.0.0/colors'`,
+    `import { local } from '@/local.ts'`,
+    `export const peer = [v, green, local]`,
+    ''
+  ].join('\n')
 }
 
 /** gen-zod, which gen-fixture's published deno.json imports, on the same core. */
@@ -808,8 +816,11 @@ Deno.test('cloneGenerators - a path and a pin with a subpath stay in the clone, 
         '@/': './src/',
         '@std/fmt/colors': 'jsr:@std/fmt@^1.0.0/colors'
       })
+      // `@std/fmt` is the pin that the rewrite to bare specifiers adds for
+      // the package. `unused` is not here: no source file imports it.
       assertEquals(denoJson.contents.imports, {
         '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
+        '@std/fmt': 'jsr:@std/fmt@^1.0.0',
         valibot: 'npm:valibot@1.5.0',
         '@skmtc/gen-peer': './gen-peer/mod.ts'
       })

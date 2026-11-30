@@ -25,7 +25,7 @@ const NAME_PLACEHOLDER = '{name}'
 
 const DEFAULT_REGISTRY_URL = 'https://raw.githubusercontent.com/skmtc/skmtc-generators/registry/r/{name}.json'
 
-const PUBLIC_JSR_URL = 'https://jsr.io'
+const PUBLIC_JSR_HOST = 'jsr.io'
 
 const registryItemSchema = v.object({
   name: v.string(),
@@ -80,7 +80,7 @@ const toRegistryTemplate = (): string | null => {
     return template
   }
 
-  return getJsrBaseUrl() === PUBLIC_JSR_URL ? DEFAULT_REGISTRY_URL : null
+  return new URL(getJsrBaseUrl()).host === PUBLIC_JSR_HOST ? DEFAULT_REGISTRY_URL : null
 }
 
 /** `null` when no registry holds the source of the packages on this JSR registry. */
@@ -116,8 +116,9 @@ export const toClonePath = ({ target, packageName }: ToClonePathArgs): string | 
   }
 
   const segments = target.slice(prefix.length).split('/')
+  // `\` and `:` are a separator and a drive or a stream on Windows.
   const isPlain = (segment: string) =>
-    segment !== '' && segment !== '.' && segment !== '..' && !segment.includes('\\')
+    segment !== '' && segment !== '.' && segment !== '..' && !/[\\:]/.test(segment)
 
   return segments.every(isPlain) ? `/${segments.join('/')}` : undefined
 }
@@ -166,13 +167,65 @@ export const toRegistryGenerator = ({
     throw new RegistryItemError(url, `the file ${outside.target} is outside ~/${packageName}/.`)
   }
 
+  // The shadcn format also takes a bare name or a URL here. A generator is
+  // a published package, so it needs its scope and one version.
+  const notPinned = registryDependencies.find(dependency => !GENERATOR_PIN.test(dependency))
+
+  if (notPinned !== undefined) {
+    throw new RegistryItemError(url, `the dependency ${notPinned} is not @scope/name@version.`)
+  }
+
+  const denoJson = cloneFiles.find(({ path }) => path === DENO_JSON)
+
+  if (denoJson === undefined) {
+    throw new RegistryItemError(url, 'it has no deno.json.')
+  }
+
   return {
     moduleName,
     version,
-    files: cloneFiles.flatMap(({ path, content }) => (path === undefined ? [] : [{ path, content }])),
+    files: cloneFiles.flatMap(({ path, content }) =>
+      path === undefined
+        ? []
+        : [{ path, content: path === DENO_JSON ? toPackageDenoJson({ content, url, moduleName, version }) : content }]
+    ),
     imports: meta.skmtc.imports,
     generators: registryDependencies
   }
+}
+
+const DENO_JSON = '/deno.json'
+
+/** `@scope/name@1.2.3`, with a prerelease or build part. */
+const GENERATOR_PIN = /^@[^/@\s]+\/[^/@\s]+@\d+\.\d+\.\d+[0-9A-Za-z.+-]*$/
+
+/**
+ * The fields of an item's `deno.json` that a clone gets. A field such as
+ * `workspace`, `scopes`, `imports` or `unstable` changes how the project
+ * builds, and the project's own `deno.json` decides those.
+ */
+const PACKAGE_FIELDS = ['name', 'version', 'exports', 'license', 'lint']
+
+type ToPackageDenoJsonArgs = {
+  content: string
+  url: string
+  moduleName: string
+  version: string
+}
+
+/** The item's `deno.json` with only {@link PACKAGE_FIELDS}, checked against the item. */
+const toPackageDenoJson = ({ content, url, moduleName, version }: ToPackageDenoJsonArgs): string => {
+  const parsed = v.safeParse(v.record(v.string(), v.unknown()), toJson(content, url))
+
+  if (!parsed.success || parsed.output.name !== moduleName || parsed.output.version !== version) {
+    throw new RegistryItemError(url, `its deno.json does not name ${moduleName}@${version}.`)
+  }
+
+  return JSON.stringify(
+    Object.fromEntries(Object.entries(parsed.output).filter(([key]) => PACKAGE_FIELDS.includes(key))),
+    null,
+    2
+  )
 }
 
 type FetchRegistryItemArgs = {
@@ -216,9 +269,22 @@ export const fetchRegistryItem = async ({
     return null
   }
 
-  const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) }).catch((error: unknown) =>
-    error instanceof Error ? error.message : String(error)
-  )
+  // No answer is a reason to read JSR. A refused permission is not: the user
+  // named this registry, and a silent read from JSR would hide that the CLI
+  // may not reach it.
+  const toReason = (error: unknown): string => {
+    if (error instanceof Deno.errors.NotCapable || error instanceof Deno.errors.PermissionDenied) {
+      throw new Error(
+        `The CLI has no permission to read ${url}. Run it with --allow-net=${new URL(url).host}, or unset SKMTC_REGISTRY_URL.`
+      )
+    }
+
+    return error instanceof Error ? error.message : String(error)
+  }
+
+  // One time limit for the headers and the body.
+  const signal = AbortSignal.timeout(timeoutMs)
+  const response = await fetch(url, { signal }).catch(toReason)
 
   if (typeof response === 'string') {
     return toJsr(response)
@@ -234,9 +300,24 @@ export const fetchRegistryItem = async ({
     return toJsr(`${response.status} ${response.statusText}`)
   }
 
-  const item: unknown = await response.json().catch(() => {
-    throw new RegistryItemError(url, 'it is not JSON.')
-  })
+  // A body that stops or is cut off is no answer. Only a complete body that
+  // does not parse is a wrong item.
+  const body = await response.text().then(
+    text => ({ text }),
+    (error: unknown) => ({ reason: toReason(error) })
+  )
 
-  return toRegistryGenerator({ item, url, scopeName, packageName, version })
+  if ('reason' in body) {
+    return toJsr(body.reason)
+  }
+
+  return toRegistryGenerator({ item: toJson(body.text, url), url, scopeName, packageName, version })
+}
+
+const toJson = (text: string, url: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new RegistryItemError(url, 'it is not JSON.')
+  }
 }

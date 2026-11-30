@@ -18,7 +18,13 @@ import invariant from 'tiny-invariant'
 import { toBareSpecifiers, type SourceFile } from '@/lib/to-bare-specifiers.ts'
 import { Jsr } from '@/lib/jsr.ts'
 import { fetchRegistryItem, type RegistryGenerator } from '@/lib/registry.ts'
-import { ImportConflictError, isPackagePin, planRootImports } from '@/lib/root-imports.ts'
+import {
+  type GeneratorImports,
+  ImportConflictError,
+  isRootPackage,
+  planRootImports
+} from '@/lib/root-imports.ts'
+import { dirname } from '@std/path/dirname'
 import { parseModuleName } from '@skmtc/core/parseModuleName'
 import type { NamedGenerator } from '@/lib/complete-stack.ts'
 import { readCoreRange, reconcileCorePin, toCorePin } from '@/lib/stack-core.ts'
@@ -291,21 +297,21 @@ export class Generator {
   }
 
   /**
-   * Clones a published JSR package into the project as an editable
-   * local generator. Source of truth is JSR (the same registry
-   * `install` uses) — the package's full file tree is downloaded at
-   * the version resolved from `this.version`'s semver constraint, then
-   * written under `<project>/<packageName>/`.
+   * Clones a published generator into the project as an editable local
+   * generator, under `<project>/<packageName>/`. The version is the one
+   * that `this.version` resolves to on JSR, the registry `install` uses.
    *
-   * JSR serves published source with each bare import resolved to a
-   * versioned `jsr:` / `npm:` specifier. Those are rewritten back to
-   * bare specifiers (see {@link toBareSpecifiers}), and a bare name the
-   * package's `deno.json#imports` doesn't pin is added there with the
-   * version it replaced. Names the project's root `deno.json` pins are
-   * then dropped from the clone's `deno.json`, so the root decides their
-   * version — one `@skmtc/core` for the project, and a peer that was
-   * cloned earlier resolves to its local copy. The root gains only the
-   * clone itself.
+   * The source comes from the generator registry when it holds that
+   * version, with bare imports ({@link toRegistryDownload}). If not, it
+   * comes from JSR, which serves each bare import as a versioned `jsr:` /
+   * `npm:` specifier: those are rewritten back to bare specifiers
+   * ({@link downloadFromJsr}).
+   *
+   * The project's root `deno.json` gets each package the clone imports
+   * (`planRootImports`) and the clone itself, so the project has one
+   * version of each: one `@skmtc/core`, and a peer that was cloned earlier
+   * resolves to its local copy. The clone's own `deno.json` keeps only
+   * what {@link isRootImport} refuses.
    *
    * Returns the concrete resolved version so callers can surface it
    * to the user (e.g. `skmtc clone … → @scope/pkg@0.0.55`).
@@ -332,7 +338,7 @@ export class Generator {
       version
     })
 
-    return item === null ? await this.downloadFromJsr() : await this.toRegistryDownload(item)
+    return item === null ? await this.downloadFromJsr(version) : await this.toRegistryDownload(item)
   }
 
   /** A registry item as a download. Its source has bare imports already. */
@@ -359,8 +365,9 @@ export class Generator {
     }
   }
 
-  async downloadFromJsr(): Promise<CloneDownload> {
-    const { files, version } = await Jsr.download(this)
+  /** `version`: the exact version, when the caller has resolved it already. */
+  async downloadFromJsr(resolved?: string): Promise<CloneDownload> {
+    const { files, version } = await Jsr.download(this, resolved)
 
     const packageDenoJson = parseOrExplain(
       packageDenoJsonSchema,
@@ -375,13 +382,18 @@ export class Generator {
       imports: publishedImports
     })
 
+    // A published deno.json also pins what only the tests import, and JSR
+    // serves no test file. Such a pin must not reach the project's root.
+    const isImported = ([name]: [string, string]) =>
+      bare.files.some(({ content }) => hasSpecifier(content, name))
+
     return {
       version,
       range: await readCoreRange(packageDenoJson),
       otherFiles: downloaded.filter(({ path }) => !isSourceFile(path)),
       sourceFiles: bare.files,
       packageDenoJson,
-      imports: { ...publishedImports, ...bare.pins }
+      imports: Object.fromEntries(Object.entries({ ...publishedImports, ...bare.pins }).filter(isImported))
     }
   }
 
@@ -489,11 +501,56 @@ const isGeneratorName = (name: string): boolean => parseModuleName(name).package
 
 /**
  * Whether an import of a clone goes to the project's root `deno.json`: a
- * package pin that is not a generator. The clone keeps the rest: a generator
- * is not in the stack until the command adds it, and a path or a pin with a
- * subpath has its meaning in the clone's own `deno.json`.
+ * package pin that is not a generator (`isRootPackage` has the rule). The
+ * clone keeps the rest: a generator is not in the stack until the command
+ * adds it, and a path or a pin with a subpath has its meaning in the clone's
+ * own `deno.json`.
  */
-const isRootImport = (name: string, value: string): boolean => !isGeneratorName(name) && isPackagePin(value)
+const isRootImport = (name: string, value: string): boolean => !isGeneratorName(name) && isRootPackage(name, value)
+
+/** Whether source has the import name as a quoted specifier, alone or with a subpath. */
+const hasSpecifier = (content: string, name: string): boolean =>
+  (name.endsWith('/') ? [`'${name}`, `"${name}`] : [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`]).some(text =>
+    content.includes(text)
+  )
+
+type ReadLocalImportsArgs = {
+  denoJson: RootDenoJson
+  /** Generator ids left out: the ones the command clones or replaces. */
+  except: string[]
+}
+
+/**
+ * The imports that each local generator that stays has in its own
+ * `deno.json`: a generator made by `skmtc create`, or a clone of an earlier
+ * CLI, which kept its package pins. Deno gives a workspace member its own
+ * entry before the root's, so such a pin is a version the project runs.
+ */
+const readLocalImports = async ({ denoJson, except }: ReadLocalImportsArgs): Promise<GeneratorImports[]> => {
+  const local = Object.entries(denoJson.contents.imports ?? {}).filter(
+    ([name, value]) => isGeneratorName(name) && !except.includes(name) && toCorePin(value).type === 'local'
+  )
+
+  const read = await Promise.all(
+    local.map(async ([generatorId, modulePath]) => {
+      const path = join(toProjectPath(denoJson.projectName), dirname(modulePath), 'deno.json')
+      const parsed: unknown = await Deno.readTextFile(path).then(JSON.parse).catch(() => undefined)
+      const imports =
+        typeof parsed === 'object' && parsed !== null && 'imports' in parsed ? parsed.imports : undefined
+
+      return {
+        generatorId,
+        imports: Object.fromEntries(
+          Object.entries(typeof imports === 'object' && imports !== null ? imports : {}).flatMap(
+            ([name, value]) => (typeof value === 'string' ? [[name, value]] : [])
+          )
+        )
+      }
+    })
+  )
+
+  return read
+}
 
 /**
  * Clones several published generators with one core check. The generator
@@ -549,14 +606,23 @@ export const cloneGenerators = async ({
 
   // One version of each package for the project. A conflict stops the
   // command here, before the stack is planned and before any file is written.
+  // The pins that count are the ones of these downloads and of the local
+  // generators that stay. The root's own pin does not: a clone that this
+  // command replaces can be the one that wrote it.
+  const cloningIds = generators.map(generator => generator.toModuleName())
+  const toRootImports = ({ generatorId, imports }: GeneratorImports): GeneratorImports => ({
+    generatorId,
+    imports: Object.fromEntries(Object.entries(imports).filter(([key, value]) => isRootImport(key, value)))
+  })
   const rootPlan = planRootImports({
     current: denoJson.contents.imports ?? {},
-    adding: downloads.map(({ generator, download }) => ({
-      generatorId: generator.toModuleName(),
-      imports: Object.fromEntries(
-        Object.entries(download.imports).filter(([key, value]) => isRootImport(key, value))
-      )
-    }))
+    needed: [
+      ...(await readLocalImports({ denoJson, except: cloningIds })),
+      ...downloads.map(({ generator, download }) => ({
+        generatorId: generator.toModuleName(),
+        imports: download.imports
+      }))
+    ].map(toRootImports)
   })
 
   if (rootPlan.type === 'conflict') {

@@ -321,11 +321,16 @@ also restores a folder that `--force` replaced.
 
 `clone` reads an `@skmtc` generator from the generator registry
 (`SKMTC_REGISTRY_URL` names another one), and from JSR when the
-registry does not have that version. It writes each package that the
-clone imports into the project's root `deno.json`: a clone keeps no
-package pins of its own. When the project has the package at a
-version that no pin of the clone accepts, `clone` refuses with exit 2
-before it writes any file, and names each pin.
+registry does not have that version or gives no answer. It writes
+each package that the clone imports into the project's root
+`deno.json`: a clone keeps no package pins of its own. The pins that
+count are the ones of the generators that the command clones, and the
+ones that a local generator that stays has in its own `deno.json`.
+The root's own pin does not count: `clone` replaces it when it does
+not fit. When no one version fits the pins that count, `clone`
+refuses with exit 2 before it writes any file, and names each pin.
+An item from the registry that fails a check stops the command with
+exit 1.
 
 `clone` refuses, with exit 2, a generator that the project already
 has a clone of: a clone is a one-time copy for local edits. `--force`

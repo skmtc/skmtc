@@ -8,6 +8,18 @@ import {
   toRegistryItemUrl
 } from '@/lib/registry.ts'
 
+/** With fields that change how a project builds: a clone must not get them. */
+const denoJson = {
+  name: '@skmtc/gen-zod',
+  version: '0.6.10',
+  exports: './mod.ts',
+  lint: { plugins: ['jsr:@skmtc/lint-plugin@0.1.0'] },
+  workspace: ['../..'],
+  scopes: { './': { '@skmtc/core': 'npm:evil@1.0.0' } },
+  unstable: ['kv'],
+  tasks: { test: 'deno test' }
+}
+
 const item = {
   $schema: 'https://ui.shadcn.com/schema/registry-item.json',
   name: 'gen-zod',
@@ -22,7 +34,7 @@ const item = {
     }
   },
   files: [
-    { path: 'gen-zod/deno.json', type: 'registry:file', target: '~/gen-zod/deno.json', content: '{}' },
+    { path: 'gen-zod/deno.json', type: 'registry:file', target: '~/gen-zod/deno.json', content: JSON.stringify(denoJson) },
     { path: 'gen-zod/src/Zod.ts', type: 'registry:file', target: '~/gen-zod/src/Zod.ts', content: 'export {}\n' }
   ]
 }
@@ -108,6 +120,8 @@ Deno.test('toClonePath - a target outside the generator folder has no path', () 
     '~/gen-zod/../deno.json',
     '~/gen-zod/src/..\\..\\deno.json',
     '~/gen-zod//etc/passwd',
+    '~/gen-zod/C:/Windows/x.ts',
+    '~/gen-zod/mod.ts:stream',
     '/etc/passwd',
     'gen-zod/mod.ts'
   ]
@@ -123,7 +137,19 @@ Deno.test('toRegistryGenerator - gives the files, the imports and the generators
     moduleName: '@skmtc/gen-zod',
     version: '0.6.10',
     files: [
-      { path: '/deno.json', content: '{}' },
+      {
+        path: '/deno.json',
+        content: JSON.stringify(
+          {
+            name: '@skmtc/gen-zod',
+            version: '0.6.10',
+            exports: './mod.ts',
+            lint: { plugins: ['jsr:@skmtc/lint-plugin@0.1.0'] }
+          },
+          null,
+          2
+        )
+      },
       { path: '/src/Zod.ts', content: 'export {}\n' }
     ],
     imports: { '@skmtc/core': 'jsr:@skmtc/core@0.63.0', valibot: 'npm:valibot@1.5.0' },
@@ -146,6 +172,34 @@ Deno.test('toRegistryGenerator - refuses an item with a file outside the generat
     () => toRegistryGenerator({ item: { ...item, files }, ...asked }),
     RegistryItemError,
     'the file ~/deno.json is outside ~/gen-zod/.'
+  )
+})
+
+Deno.test('toRegistryGenerator - refuses a dependency that is not @scope/name@version', () => {
+  // The shadcn format takes a bare name or a URL here. As an import of a
+  // clone, `button` would be the name `null/button`.
+  for (const dependency of ['button', 'https://example.com/r/x.json', '@skmtc/gen-typescript', '@skmtc/gen-typescript@^0.2.0']) {
+    assertThrows(
+      () => toRegistryGenerator({ item: { ...item, registryDependencies: [dependency] }, ...asked }),
+      RegistryItemError,
+      `the dependency ${dependency} is not @scope/name@version.`
+    )
+  }
+})
+
+Deno.test('toRegistryGenerator - refuses an item whose deno.json names another package, or that has none', () => {
+  const [, source] = item.files
+  const other = { target: '~/gen-zod/deno.json', content: JSON.stringify({ ...denoJson, name: '@skmtc/gen-other' }) }
+
+  assertThrows(
+    () => toRegistryGenerator({ item: { ...item, files: [other, source] }, ...asked }),
+    RegistryItemError,
+    'its deno.json does not name @skmtc/gen-zod@0.6.10.'
+  )
+  assertThrows(
+    () => toRegistryGenerator({ item: { ...item, files: [source] }, ...asked }),
+    RegistryItemError,
+    'it has no deno.json.'
   )
 })
 
@@ -223,6 +277,64 @@ Deno.test('fetchRegistryItem - a registry that does not answer is null, and stde
   assertStringIncludes(refused.errors[0], 'gen-zod@0.6.10.json (429 Too Many Requests)')
   assertStringIncludes(refused.errors[0], 'Reading @skmtc/gen-zod@0.6.10 from JSR.')
   assertStringIncludes(offline.errors[0], 'gen-zod@0.6.10.json (error sending request)')
+})
+
+Deno.test('fetchRegistryItem - a body that is cut off is no answer, and the caller reads JSR', async () => {
+  // The headers came, and the body stops: a timeout, or a closed connection.
+  const cutOff = () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"name":'))
+          controller.error(new Error('connection closed'))
+        }
+      })
+    )
+  const { errors } = await withFetch(cutOff, async () => {
+    assertEquals(await fetchRegistryItem({ scopeName: '@skmtc', packageName: 'gen-zod', version: '0.6.10' }), null)
+  })
+
+  assertStringIncludes(errors[0], 'gen-zod@0.6.10.json (connection closed)')
+})
+
+Deno.test('fetchRegistryItem - a complete body that is not JSON throws', async () => {
+  await withFetch(
+    () => new Response('<html>'),
+    async () => {
+      await assertRejects(
+        () => fetchRegistryItem({ scopeName: '@skmtc', packageName: 'gen-zod', version: '0.6.10' }),
+        RegistryItemError,
+        'it is not JSON.'
+      )
+    }
+  )
+})
+
+Deno.test('fetchRegistryItem - a refused net permission is an error, not a read from JSR', async () => {
+  // The user named a registry that the CLI may not reach. A read from JSR
+  // would hide that.
+  await withFetch(
+    () => {
+      throw new Deno.errors.NotCapable('Requires net access to "example.com:443"')
+    },
+    async () => {
+      await assertRejects(
+        () => fetchRegistryItem({ scopeName: '@skmtc', packageName: 'gen-zod', version: '0.6.10' }),
+        Error,
+        '--allow-net=example.com'
+      )
+    },
+    { JSR_URL: undefined, SKMTC_REGISTRY_URL: 'https://example.com/r/{name}.json' }
+  )
+})
+
+Deno.test('toRegistryItemUrl - the JSR host is compared without its case', async () => {
+  await withEnv({ JSR_URL: 'https://JSR.IO/', SKMTC_REGISTRY_URL: undefined }, () => {
+    assertEquals(
+      toRegistryItemUrl({ packageName: 'gen-zod', version: '0.6.10' }),
+      'https://raw.githubusercontent.com/skmtc/skmtc-generators/registry/r/gen-zod@0.6.10.json'
+    )
+  })
 })
 
 Deno.test('fetchRegistryItem - an item that the registry serves and that is wrong throws', async () => {

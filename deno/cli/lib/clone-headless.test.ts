@@ -287,7 +287,10 @@ Deno.test('clone - in a project that is a member of the app workspace, the proje
   )
 })
 
-Deno.test('clone - a package that the project has at another version stops the command, and no file changes', async () => {
+Deno.test('clone - a package that a local generator has at another version stops the command, and no file changes', async () => {
+  // A clone of an earlier CLI kept its package pins. Deno gives a workspace
+  // member its own entry before the root's, so the project would run two
+  // versions of valibot.
   const registry = toStackRegistry([{ id: '@skmtc/gen-a' }])
   const items = {
     'gen-a@0.1.0': {
@@ -313,7 +316,19 @@ Deno.test('clone - a package that the project has at another version stops the c
     registry,
     async () => {
       await withStackProject(
-        { imports: { valibot: 'npm:valibot@1.5.0' } },
+        {
+          imports: { '@acme/gen-old': './gen-old/mod.ts', valibot: 'npm:valibot@2.0.0' },
+          workspace: ['./gen-old'],
+          files: {
+            'gen-old/deno.json': JSON.stringify({
+              name: '@acme/gen-old',
+              version: '0.1.0',
+              exports: './mod.ts',
+              imports: { valibot: 'npm:valibot@1.5.0' }
+            }),
+            'gen-old/mod.ts': 'export default {}\n'
+          }
+        },
         async ({ projectPath, projectName, openRoot }) => {
           const before = await toProjectSnapshot(projectPath)
 
@@ -328,7 +343,7 @@ Deno.test('clone - a package that the project has at another version stops the c
             ImportConflictError
           )
 
-          assertStringIncludes(error.message, 'valibot: the project deno.json has npm:valibot@1.5.0')
+          assertStringIncludes(error.message, 'valibot: @acme/gen-old has npm:valibot@1.5.0')
           assertStringIncludes(error.message, 'valibot: @skmtc/gen-a has npm:valibot@2.0.0')
           assertEquals(await toProjectSnapshot(projectPath), before)
         }

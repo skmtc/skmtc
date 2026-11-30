@@ -277,10 +277,12 @@ what changed.
 
 `skmtc clone <project> -g @skmtc/gen-x`:
 
-1. Fetches the generator's source from JSR (the same content
-   `install` would resolve)
+1. Finds the version on JSR, as `install` does. Reads its source from
+   the generator registry, or from JSR when the registry does not have
+   that version
 2. Writes the source to `.skmtc/<project>/gen-x/`
-3. Changes `deno.json#imports` from a JSR specifier to a local path:
+3. Changes `deno.json#imports` from a JSR specifier to a local path,
+   and adds each package that the clone imports:
    ```json
    { "@skmtc/gen-x": "./gen-x/mod.ts" }
    ```
