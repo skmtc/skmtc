@@ -317,7 +317,9 @@ older server ignores the field. With `attribution: false`:
   uses less memory. The response still comes when the run ends.
 - The response has the same file paths. If only one generator inserts into
   a file, the file has the same bytes. If more than one generator inserts
-  into a file, its definitions can be in a different order.
+  into a file, its definitions can be in a different order. The
+  [`onArtifact`](../api/to-artifacts.md#onartifact) reference also says
+  what a generator can keep from an earlier subject.
 - A stack that works without `attribution: false` can fail with it. The run
   fails when a generator writes to or reads from a file that the run already
   gave. This occurs if the generator inserts a projection that its entry does

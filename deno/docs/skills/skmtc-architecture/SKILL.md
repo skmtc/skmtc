@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.3
+version: 0.1.4
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
@@ -223,7 +223,8 @@ toArtifacts({
   toGeneratorConfigMap,              // () => the registered generators
   stackTrail,                        // position/trace stack
   silent,
-  attribution                        // optional — turns on gen-maps (§8)
+  attribution,                       // optional — turns on gen-maps (§9)
+  onArtifact                         // optional — gets each file; `artifacts` is then {}
 }): { artifacts: Record<string,string>; manifest: ManifestContent;
       sidecars?; generationMap? }
 ```
@@ -485,6 +486,11 @@ the engine stops and your platform code begins.
 `POST /to-v3-json`. A production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.
 The MCP host already calls a deployed instance of this server.
+
+With `attribution: false` in the body, the server passes `onArtifact`
+and no `attribution`. It collects the files itself, because core then
+returns `artifacts: {}`. If the manifest has a `RUN_FAILED` issue, it
+drops the files. A host that uses `onArtifact` must do the same.
 
 ### Where the engine stops — build these at the platform layer
 
