@@ -213,6 +213,27 @@ Deno.test('toRegistryGenerator - refuses an item whose deno.json names another p
   )
 })
 
+Deno.test('toRegistryGenerator - refuses an import that is not a jsr: or npm: pin', () => {
+  // It would go into the clone's deno.json, where `../../` is a folder above the project.
+  const meta = { skmtc: { ...item.meta.skmtc, imports: { '@/': '../../' } } }
+
+  assertThrows(
+    () => toRegistryGenerator({ item: { ...item, meta }, ...asked }),
+    RegistryItemError,
+    'the import @/ is ../../, not a jsr: or npm: pin.'
+  )
+})
+
+Deno.test('toRegistryItemUrl - a SKMTC_REGISTRY_URL with no {name} is an error that the command reads', async () => {
+  await withEnv({ JSR_URL: undefined, SKMTC_REGISTRY_URL: 'https://example.com/r/' }, () => {
+    assertThrows(
+      () => toRegistryItemUrl({ packageName: 'gen-zod', version: '0.6.10' }),
+      RegistryItemError,
+      'SKMTC_REGISTRY_URL must have {name}'
+    )
+  })
+})
+
 Deno.test('toRegistryGenerator - refuses JSON that is not a registry item', () => {
   assertThrows(() => toRegistryGenerator({ item: { message: 'Not Found' }, ...asked }), RegistryItemError)
 })

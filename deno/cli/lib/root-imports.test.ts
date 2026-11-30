@@ -184,6 +184,28 @@ Deno.test('planRootImports - with only wildcard pins, the root keeps its own ent
   assertEquals(plan, { type: 'set', imports: {} })
 })
 
+Deno.test('planRootImports - an exact pin that Deno reads for a generator accepts only itself', () => {
+  // gen-old has 0.19.0 in its own `imports`, so it runs 0.19.0 whatever the
+  // root has. With 0.19.1 in the root, the bundle has two copies.
+  const live = { generatorId: '@acme/gen-old', imports: { x: 'npm:x@0.19.0' }, live: true }
+  const plan = planRootImports({
+    current: {},
+    staying: [live],
+    cloning: [needs('@skmtc/gen-zod', 'x', 'npm:x@0.19.1')]
+  })
+
+  assertEquals(plan.type, 'conflict')
+
+  // The same pin in the record of a clone is a need, not a version that runs.
+  const recorded = planRootImports({
+    current: {},
+    staying: [needs('@acme/gen-old', 'x', 'npm:x@0.19.0')],
+    cloning: [needs('@skmtc/gen-zod', 'x', 'npm:x@0.19.1')]
+  })
+
+  assertEquals(recorded, { type: 'set', imports: { x: 'npm:x@0.19.1' } })
+})
+
 Deno.test('planRootImports - the root keeps a higher version that every pin accepts', () => {
   const plan = planRootImports({
     current: { 'tiny-invariant': 'npm:tiny-invariant@1.3.5' },

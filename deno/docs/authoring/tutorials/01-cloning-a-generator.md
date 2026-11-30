@@ -54,7 +54,7 @@ Typical model-generator layout:
 
 ```
 .skmtc/my-project/gen-zod/
-├── deno.json                   # name, version, exports and lint; no package pins
+├── deno.json                   # name, version, exports and lint; a record of the pins it needs
 ├── mod.ts                      # exports the Entry (`zodEntry`)
 └── src/
     ├── mod.ts                  # the Entry function

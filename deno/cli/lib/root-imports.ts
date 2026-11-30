@@ -15,8 +15,10 @@ import type { Range, SemVer } from '@std/semver/types'
  * The rule is the one `planCorePin` has for core. For each package that a
  * generator of the command imports:
  * - the pins that count are the ones of the generators the command clones,
- *   and the ones a local generator that stays has in its own `deno.json`.
- *   An exact pin (`1.5.0`) accepts what `^1.5.0` accepts;
+ *   and the ones a local generator that stays has in its own `deno.json`:
+ *   in its record (`clone-record.ts`) or in its `imports`. An exact pin
+ *   (`1.5.0`) accepts what `^1.5.0` accepts, unless it is in `imports`:
+ *   Deno then runs that version for the generator, so it accepts only itself;
  * - the root's own pin is not one of them. It stays when it satisfies them
  *   all, and it is replaced when it does not: an earlier clone wrote it, and
  *   that clone can be the one the command replaces;
@@ -71,8 +73,11 @@ const toLowers = (range: Range): SemVer[] =>
       .slice(0, 1)
   )
 
-/** `undefined` for a value the CLI does not plan: a path, a URL, a pin with a subpath. */
-const toPin = (raw: string): Pin | undefined => {
+/**
+ * `undefined` for a value the CLI does not plan: a path, a URL, a pin with a
+ * subpath. With `live`, an exact pin accepts only itself.
+ */
+const toPin = (raw: string, live = false): Pin | undefined => {
   const match = raw.match(versionedPin)
 
   if (match === null) {
@@ -81,7 +86,7 @@ const toPin = (raw: string): Pin | undefined => {
 
   const [, scheme, packageName, version] = match
   const isExact = tryParse(version) !== undefined
-  const range = tryParseRange(isExact ? `^${version}` : version)
+  const range = tryParseRange(isExact && !live ? `^${version}` : version)
 
   return range === undefined
     ? undefined
@@ -128,6 +133,13 @@ export type RootImportsPlan =
 export type GeneratorImports = {
   generatorId: string
   imports: Record<string, string>
+  /**
+   * The pins are in the `imports` of the generator's own `deno.json`, so
+   * Deno reads them before the root's. An exact one is then the version that
+   * runs for this generator, and it accepts only itself: with another
+   * version in the root, the project would run two.
+   */
+  live?: boolean
 }
 
 type PlanRootImportsArgs = {
@@ -210,9 +222,9 @@ const planName = ({ name, rootRaw, needed }: PlanNameArgs): { value?: string; co
 
 /** The root entries for the packages that the cloned generators import. Writes nothing. */
 export const planRootImports = ({ current, cloning, staying }: PlanRootImportsArgs): RootImportsPlan => {
-  const toNeeded = ({ generatorId, imports }: GeneratorImports): Needed[] =>
+  const toNeeded = ({ generatorId, imports, live }: GeneratorImports): Needed[] =>
     Object.entries(imports).flatMap(([name, raw]) => {
-      const pin = isRootPackage(name, raw) ? toPin(raw) : undefined
+      const pin = isRootPackage(name, raw) ? toPin(raw, live) : undefined
       return pin === undefined ? [] : [{ name, from: generatorId, pin }]
     })
 

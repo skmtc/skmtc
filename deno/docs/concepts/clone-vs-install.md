@@ -242,6 +242,11 @@ Into the project's `deno.json`. A generator imports packages such as
 in its own `deno.json`. Thus one project has one version of each
 package, and you change a version in one file.
 
+The clone's own `deno.json` has a record of the pins that it needs,
+in `skmtc.imports`. Deno does not read the record. A later
+`skmtc clone` reads it, so that command cannot move a package to a
+version that a clone in the project does not accept.
+
 `skmtc clone` plans each package that the cloned generators import.
 The root gets the highest version that every generator accepts. If no
 one version fits, it stops with exit code 2 before it writes a file,

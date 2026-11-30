@@ -88,7 +88,8 @@ Deno.test('clone - adds the missing generator as a package and skips it, and gen
         name: '@acme/gen-a',
         version: '0.1.0',
         exports: './mod.ts',
-        imports: {}
+        imports: {},
+        skmtc: { imports: {} }
       })
       assertEquals(await exists(join(projectPath, 'gen-b')), false)
 
@@ -178,11 +179,13 @@ Deno.test('clone - reads the source from the generator registry, and puts its pa
           },
           workspace: ['./gen-a']
         })
+        // The record says what the clone needs. Deno does not read it.
         assertEquals(await readJson('gen-a/deno.json'), {
           name: '@skmtc/gen-a',
           version: '0.1.0',
           exports: './mod.ts',
-          imports: {}
+          imports: {},
+          skmtc: { imports: { '@acme/helper': 'jsr:@acme/helper@1.0.0' } }
         })
         assertEquals(await readJson('.settings/skmtc.config.json'), {
           settings: { basePath: 'src', skip: ['@skmtc/gen-b'] }

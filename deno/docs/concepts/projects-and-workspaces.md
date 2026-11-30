@@ -179,7 +179,8 @@ JSR specifier.
 
 The clone's own `deno.json` has its name, version, exports and lint
 settings. Its `imports` is empty, or has only what the project's
-`deno.json` cannot hold for it: see
+`deno.json` cannot hold for it. Its `skmtc.imports` is a record of the
+pins that the clone needs, which Deno does not read: see
 [the clone reference](../reference/cli/clone.md#the-projects-denojson-holds-every-package).
 
 ## basePath alignment with the consuming app

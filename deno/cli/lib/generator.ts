@@ -17,6 +17,7 @@ import type { Project } from '@/lib/project.ts'
 import invariant from 'tiny-invariant'
 import { toBareSpecifiers, type SourceFile } from '@/lib/to-bare-specifiers.ts'
 import { Jsr } from '@/lib/jsr.ts'
+import { CLONE_RECORD_KEY, toCloneRecord, toLiveImports, toRecordedImports } from '@/lib/clone-record.ts'
 import { fetchRegistryItem, type RegistryGenerator } from '@/lib/registry.ts'
 import {
   type GeneratorImports,
@@ -443,13 +444,16 @@ export class Generator {
       ([key, value]) => !isRootImport(key, value) && !(key in rootImports) && !cloning.includes(key)
     )
 
-    const packageDenoJson = PackageDenoJson.create(
-      {
-        path: toClonePath('deno.json'),
-        contents: { ...download.packageDenoJson, imports: Object.fromEntries(ownImports) }
-      },
-      manager
-    )
+    // What goes to the root is recorded in the clone, so a later command
+    // knows what this clone needs (`clone-record.ts`).
+    const recorded = Object.entries(download.imports).filter(([key, value]) => isRootImport(key, value))
+    const contents = {
+      ...download.packageDenoJson,
+      imports: Object.fromEntries(ownImports),
+      [CLONE_RECORD_KEY]: toCloneRecord(Object.fromEntries(recorded))
+    }
+
+    const packageDenoJson = PackageDenoJson.create({ path: toClonePath('deno.json'), contents }, manager)
     await packageDenoJson.writeOrThrow()
 
     denoJson.addImport(this.toModuleName(), this.toModPath({ relative: true }))
@@ -520,10 +524,12 @@ type ReadLocalImportsArgs = {
 }
 
 /**
- * The imports that each local generator that stays has in its own
- * `deno.json`: a generator made by `skmtc create`, or a clone of an earlier
- * CLI, which kept its package pins. Deno gives a workspace member its own
- * entry before the root's, so such a pin is a version the project runs.
+ * The pins of each local generator that stays, from its own `deno.json`:
+ * - its `imports`: a generator made by `skmtc create`, or a clone of an
+ *   earlier CLI, which kept its package pins. Deno gives a workspace member
+ *   its own entry before the root's, so such a pin is a version the project
+ *   runs: `live`;
+ * - its record (`clone-record.ts`): what a clone of this CLI needs.
  */
 const readLocalImports = async ({ denoJson, except }: ReadLocalImportsArgs): Promise<GeneratorImports[]> => {
   const local = Object.entries(denoJson.contents.imports ?? {}).filter(
@@ -535,21 +541,15 @@ const readLocalImports = async ({ denoJson, except }: ReadLocalImportsArgs): Pro
       // The rule of the core check, which also takes an absolute path.
       const path = toLocalDenoJsonPath({ denoJson, modulePath })
       const parsed: unknown = await Deno.readTextFile(path).then(JSON.parse).catch(() => undefined)
-      const imports =
-        typeof parsed === 'object' && parsed !== null && 'imports' in parsed ? parsed.imports : undefined
 
-      return {
-        generatorId,
-        imports: Object.fromEntries(
-          Object.entries(typeof imports === 'object' && imports !== null ? imports : {}).flatMap(
-            ([name, value]) => (typeof value === 'string' ? [[name, value]] : [])
-          )
-        )
-      }
+      return [
+        { generatorId, imports: toLiveImports(parsed), live: true },
+        { generatorId, imports: toRecordedImports(parsed) }
+      ]
     })
   )
 
-  return read
+  return read.flat()
 }
 
 /**
@@ -610,8 +610,8 @@ export const cloneGenerators = async ({
   // generators that stay. The root's own pin does not: a clone that this
   // command replaces can be the one that wrote it.
   const cloningIds = generators.map(generator => generator.toModuleName())
-  const toRootImports = ({ generatorId, imports }: GeneratorImports): GeneratorImports => ({
-    generatorId,
+  const toRootImports = ({ imports, ...rest }: GeneratorImports): GeneratorImports => ({
+    ...rest,
     imports: Object.fromEntries(Object.entries(imports).filter(([key, value]) => isRootImport(key, value)))
   })
   const rootPlan = planRootImports({

@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { exists } from '@std/fs/exists'
+import { ImportConflictError } from '@/lib/root-imports.ts'
 import { CoreConflictError, reconcileCorePin } from '@/lib/stack-core.ts'
 import { Project } from '@/lib/project.ts'
 import { join } from '@std/path/join'
@@ -286,7 +287,19 @@ const zodFiles: Record<string, string> = {
 const fixturePackages: Record<string, { version: string; files: Record<string, string> }> = {
   'gen-fixture': { version: '0.2.8', files: publishedFiles },
   'gen-peer': { version: '0.3.0', files: peerFiles },
-  'gen-zod': { version: '0.2.7', files: zodFiles }
+  'gen-zod': { version: '0.2.7', files: zodFiles },
+  // A lang package on core 0.28.0: it gives the core of a generator that names none.
+  'lang-old': {
+    version: '1.0.0',
+    files: {
+      '/deno.json': JSON.stringify({
+        name: '@skmtc/lang-old',
+        version: '1.0.0',
+        exports: './mod.ts',
+        imports: { '@skmtc/core': 'jsr:@skmtc/core@0.28.0' }
+      })
+    }
+  }
 }
 
 const notFound = () => new Response('not found', { status: 404 })
@@ -512,6 +525,96 @@ Deno.test('Generator.clone - refuses a version on another core and writes no fil
       assertEquals(denoJson.contents.imports?.['@skmtc/core'], 'jsr:@skmtc/core@0.28.0')
       // The download stayed in memory: no clone folder exists.
       assertEquals(await exists(join(projectPath, 'gen-fixture')), false)
+      await manager.cleanup()
+    }
+  )
+})
+
+/** A clone that this CLI made: no pins in `imports`, and what it needs in its record. */
+const cloneWithRecord = (recorded: Record<string, string>) =>
+  JSON.stringify({
+    name: '@skmtc/gen-typescript',
+    version: '0.2.7',
+    exports: './mod.ts',
+    imports: {},
+    skmtc: { imports: recorded }
+  })
+
+Deno.test('Generator.clone - a clone that stays counts in the core check through its record', async () => {
+  // Its lang pin is in the record and not in `imports`, because the root has
+  // the package. Without the record, the clone would name no core, and the
+  // project would move to 0.29.0 under it.
+  await withCloneProject(
+    {
+      imports: { '@skmtc/core': 'jsr:@skmtc/core@0.28.0', '@skmtc/gen-typescript': './gen-typescript/mod.ts' },
+      files: {
+        'gen-typescript/deno.json': cloneWithRecord({ '@skmtc/lang-old': 'jsr:@skmtc/lang-old@1.0.0' })
+      }
+    },
+    async ({ projectPath, denoJson, manager, generator }) => {
+      const error = await assertRejects(() => generator.clone({ denoJson, manager }), CoreConflictError)
+
+      assertEquals(
+        error.requirements.map(({ generatorId, range }) => `${generatorId} ${range}`).sort(),
+        ['@skmtc/gen-fixture 0.29.0', '@skmtc/gen-typescript 0.28.0']
+      )
+      assertEquals(await exists(join(projectPath, 'gen-fixture')), false)
+      await manager.cleanup()
+    }
+  )
+})
+
+Deno.test('cloneGenerators - a clone that stays counts for a package through its record', async () => {
+  // gen-typescript was cloned on valibot 2.0.0, which is in the root. gen-peer
+  // needs 1.5.0. Without the record, the root would move to 1.5.0 with no message.
+  await withCloneProject(
+    {
+      imports: {
+        '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
+        '@skmtc/gen-typescript': './gen-typescript/mod.ts',
+        valibot: 'npm:valibot@2.0.0'
+      },
+      files: { 'gen-typescript/deno.json': cloneWithRecord({ valibot: 'npm:valibot@2.0.0' }) }
+    },
+    async ({ projectPath, denoJson, manager }) => {
+      const error = await assertRejects(
+        () => cloneGenerators({ generators: [toPeer()], denoJson, manager }),
+        ImportConflictError
+      )
+
+      assertStringIncludes(error.message, 'valibot: @skmtc/gen-typescript has npm:valibot@2.0.0')
+      assertStringIncludes(error.message, 'valibot: @skmtc/gen-peer has npm:valibot@1.5.0')
+      assertEquals(denoJson.contents.imports?.valibot, 'npm:valibot@2.0.0')
+      assertEquals(await exists(join(projectPath, 'gen-peer')), false)
+      await manager.cleanup()
+    }
+  )
+})
+
+Deno.test('cloneGenerators - a clone that --force replaces does not count through its old record', async () => {
+  // The record is of the version that the command deletes.
+  await withCloneProject(
+    {
+      imports: {
+        '@skmtc/core': 'jsr:@skmtc/core@0.29.0',
+        '@skmtc/gen-peer': './gen-peer/mod.ts',
+        valibot: 'npm:valibot@2.0.0'
+      },
+      workspace: ['./gen-peer'],
+      files: {
+        'gen-peer/deno.json': JSON.stringify({
+          name: '@skmtc/gen-peer',
+          version: '0.2.0',
+          exports: './mod.ts',
+          imports: {},
+          skmtc: { imports: { valibot: 'npm:valibot@2.0.0' } }
+        })
+      }
+    },
+    async ({ denoJson, manager }) => {
+      await cloneGenerators({ generators: [toPeer()], denoJson, manager, force: true })
+
+      assertEquals(denoJson.contents.imports?.valibot, 'npm:valibot@1.5.0')
       await manager.cleanup()
     }
   )

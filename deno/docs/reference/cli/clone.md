@@ -218,9 +218,9 @@ package, was written that way on purpose and stays versioned.
 
 ### The project's deno.json holds every package
 
-A clone keeps no package pins of its own. `clone` writes each package
-that the generator imports into the project's root `deno.json`, so a
-project has one version of each package:
+A clone has no package pins in its own `imports`. `clone` writes each
+package that the generator imports into the project's root
+`deno.json`, so a project has one version of each package:
 
 ```jsonc
 // .skmtc/my-api/deno.json
@@ -235,8 +235,26 @@ project has one version of each package:
 }
 
 // .skmtc/my-api/gen-zod/deno.json
-{ "name": "@skmtc/gen-zod", "version": "0.6.10", "exports": "./mod.ts", "imports": {} }
+{
+  "name": "@skmtc/gen-zod",
+  "version": "0.6.10",
+  "exports": "./mod.ts",
+  "imports": {},
+  "skmtc": {
+    "imports": {
+      "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.18.4",
+      "valibot": "npm:valibot@1.5.0"
+    }
+  }
+}
 ```
+
+The `skmtc.imports` of a clone is a record of the pins that the clone
+needs: the pins of the published version. Deno does not read it. A
+later `clone` reads it for each clone that stays. Thus that command
+cannot move a package, or `@skmtc/core`, to a version that the clone
+does not accept. After you change the source of a clone to use
+another version of a package, change its entry in the record too.
 
 `clone` plans each package that a generator of the command imports.
 It does not change the entry of any other package. For a package that
@@ -245,16 +263,19 @@ An exact pin (`1.5.0`) accepts what `^1.5.0` accepts. These pins
 count:
 
 - the pins of each generator that the command clones;
-- the pins in the `deno.json` of each local generator that stays.
-  Such a generator is from `skmtc create`, or is a clone that an
-  earlier CLI made.
+- the record of each clone that stays;
+- the `imports` in the `deno.json` of each local generator that
+  stays. Such a generator is from `skmtc create`, or is a clone that
+  an earlier CLI made. Deno reads these pins for that generator before
+  the root's pins. Thus an exact pin there accepts only itself: with
+  another version in the root, the project would run two.
 
 The root's own pin does not count. It stays when it satisfies each
 pin that counts. If not, `clone` replaces it: an earlier clone wrote
-it, and that clone can be the one that you replace. Thus
-`clone --force` can move a clone to a version that needs a newer
-package. As with `@skmtc/core`, name every clone that you move in one
-command.
+it, and you removed or replaced that clone. A clone that `--force`
+replaces does not count through its old record. Thus `clone --force`
+can move a clone to a version that needs a newer package. As with
+`@skmtc/core`, name every clone that you move in one command.
 
 The root gets an exact version, unless every pin has the same text.
 A range from one generator can resolve to a version that another

@@ -92,7 +92,7 @@ export const toRegistryItemUrl = ({ packageName, version }: ToRegistryItemUrlArg
   }
 
   if (!template.includes(NAME_PLACEHOLDER)) {
-    throw new Error(`SKMTC_REGISTRY_URL must have ${NAME_PLACEHOLDER} where the item name goes: ${template}`)
+    throw new RegistryItemError(template, `SKMTC_REGISTRY_URL must have ${NAME_PLACEHOLDER} where the item name goes.`)
   }
 
   return template.replace(NAME_PLACEHOLDER, `${packageName}@${version}`)
@@ -173,6 +173,14 @@ export const toRegistryGenerator = ({
 
   if (notPinned !== undefined) {
     throw new RegistryItemError(url, `the dependency ${notPinned} is not @scope/name@version.`)
+  }
+
+  // The registry build writes only `jsr:` and `npm:` pins here. A path or a
+  // URL would go into the clone's `deno.json` as it is.
+  const notPin = Object.entries(meta.skmtc.imports).find(([, value]) => !/^(jsr|npm):/.test(value))
+
+  if (notPin !== undefined) {
+    throw new RegistryItemError(url, `the import ${notPin[0]} is ${notPin[1]}, not a jsr: or npm: pin.`)
   }
 
   const denoJson = cloneFiles.find(({ path }) => path === DENO_JSON)
