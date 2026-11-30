@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.17.1
+version: 0.17.2
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -92,6 +92,15 @@ and takes one more branch for each case it meets.
 A producer handles its case once. Each place that has the part gets it,
 with its imports. A new case is a new class and one case in the router.
 The classes that exist do not change.
+
+Each person who meets the generator gets something from the tree:
+
+| Who | What the tree gives |
+|---|---|
+| You, the author | Each case has one place. The template in `toString()` has the shape of the output, so a wrong line in a file leads to one class |
+| A person who clones your generator | Generator source is the customization surface. A clone changes one class, or one static in `base.ts`, and the other classes stay as they are |
+| The author of another generator | A definition to insert by its name, with its import |
+| The consumer of the output | Files with the imports that they use, and one definition for each model |
 
 ## What Skmtc already does
 
