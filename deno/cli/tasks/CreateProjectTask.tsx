@@ -7,6 +7,8 @@ import { TaskBox } from '@/components/TaskBox.tsx'
 import { Spinner } from '@/components/Spinner.tsx'
 import invariant from 'tiny-invariant'
 import { isAliasRoot, toAliasMismatchText } from '@/lib/alias-root.ts'
+import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
+import { CoreConflictError } from '@/lib/stack-core.ts'
 
 export const CreateProjectTask = () => {
   const { state, dispatchMessage } = useSkmtc()
@@ -36,17 +38,22 @@ export const CreateProjectTask = () => {
       generators,
       availableGenerators
     })
-      .then(project => {
+      .then(({ project, added, stillSkipped }) => {
         const aliasRoot = state.view.page === 'create-project' ? state.view.aliasRoot : undefined
 
         // Generated files import each other through `@/`, so a basePath that
         // is another folder gets the warning that `init --no-input` prints.
+        const aliasLines =
+          aliasRoot === undefined || isAliasRoot(basePath, aliasRoot)
+            ? []
+            : [toAliasMismatchText({ aliasRoot, basePath, projectName: project.name })]
+
         dispatchMessage({
           success: `Project "${project.name}" created`,
-          sub:
-            aliasRoot === undefined || isAliasRoot(basePath, aliasRoot)
-              ? undefined
-              : toAliasMismatchText({ aliasRoot, basePath, projectName: project.name })
+          sub: [
+            ...toCompletedStackLines({ added, stillSkipped, projectName: project.name }),
+            ...aliasLines
+          ].join('\n  ')
         })
 
         taskDispatch({
@@ -65,9 +72,13 @@ export const CreateProjectTask = () => {
         })
       })
       .catch(error => {
-        console.error(error)
+        if (isStackError(error) || error instanceof CoreConflictError) {
+          dispatchMessage({ error: error.message })
+        } else {
+          console.error(error)
+          dispatchMessage({ error: 'Failed to create project' })
+        }
 
-        dispatchMessage({ error: 'Failed to create project' })
         taskDispatch({
           type: 'set-task-state',
           payload: { taskKey: 'create-project', state: null }

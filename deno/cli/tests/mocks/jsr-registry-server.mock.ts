@@ -6,8 +6,16 @@ import { toWorker } from '@/lib/to-worker.ts'
 import { toDependencyAgeArgs } from '@/lib/dependency-age.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 
-/** Package name → version → source of the package's `mod.ts`. */
-export type RegistryPackages = Record<string, Record<string, string>>
+/** A published version with more than a `mod.ts`. */
+export type PublishedVersion = {
+  /** Path from the package root, with a leading `/` → contents. */
+  files: Record<string, string>
+  /** The `exports`. The default is `mod.ts` only. */
+  exports?: Record<string, string>
+}
+
+/** Package name → version → source of the package's `mod.ts`, or its files. */
+export type RegistryPackages = Record<string, Record<string, string | PublishedVersion>>
 
 /**
  * The ticket's shape (#153) in miniature: the worker is built on core
@@ -114,20 +122,33 @@ const handleRequest = async (packages: RegistryPackages, request: Request): Prom
 
   const versionMeta = rest.match(/^([^/]+)_meta\.json$/)
   if (versionMeta) {
-    const source = versions[versionMeta[1]]
-    if (source === undefined) return notFound
+    const published = toPublishedVersion(versions[versionMeta[1]])
+    if (published === undefined) return notFound
+    const manifest = await Promise.all(
+      Object.entries(published.files).map(async ([path, source]) => [
+        path,
+        { size: source.length, checksum: await toChecksum(source) }
+      ])
+    )
     return Response.json({
-      manifest: { '/mod.ts': { size: source.length, checksum: await toChecksum(source) } },
-      exports: { '.': './mod.ts' }
+      manifest: Object.fromEntries(manifest),
+      exports: published.exports ?? { '.': './mod.ts' }
     })
   }
 
-  const file = rest.match(/^([^/]+)\/mod\.ts$/)
-  const source = file ? versions[file[1]] : undefined
+  // `Jsr.download` joins the version and the manifest's path with two slashes.
+  const file = rest.match(/^([^/]+)\/+(.+)$/)
+  const source = file ? toPublishedVersion(versions[file[1]])?.files[`/${file[2]}`] : undefined
   if (source === undefined) return notFound
 
-  return new Response(source, { headers: { 'content-type': 'application/typescript' } })
+  const contentType = file?.[2].endsWith('.json') ? 'application/json' : 'application/typescript'
+  return new Response(source, { headers: { 'content-type': contentType } })
 }
+
+const toPublishedVersion = (
+  published: string | PublishedVersion | undefined
+): PublishedVersion | undefined =>
+  typeof published === 'string' ? { files: { '/mod.ts': published } } : published
 
 /**
  * Serves `packages` as a JSR registry on localhost and points `JSR_URL`

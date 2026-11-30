@@ -89,7 +89,7 @@ export class SkmtcRoot {
   }
 
   async createProject({ name, basePath, generators, availableGenerators }: CreateProjectArgs) {
-    const project = await Project.create({
+    const { project } = await Project.create({
       name,
       basePath,
       generators,

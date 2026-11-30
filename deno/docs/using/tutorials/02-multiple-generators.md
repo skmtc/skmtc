@@ -22,26 +22,46 @@ exactly once even though both generators want it.
 - The `petstore` project from [tutorial 01](01-your-first-generation.md).
 - Deno + `skmtc` CLI installed.
 
-## Step 1: Install additional generators
+## Step 1: Add the hooks and the types
+
+Install the generator for the hooks:
 
 ```bash
-skmtc install @skmtc/gen-typescript petstore
 skmtc install @skmtc/gen-tanstack-query-fetch-zod petstore
 ```
+
+`gen-typescript` is in the project already: tutorial 01 added it
+because `gen-zod` needs it, and put it in `settings.skip`. To get a
+type for every schema, remove it from `skip`. Open
+`.skmtc/petstore/.settings/skmtc.config.json` and delete the `skip`
+line. Delete the comma before it too:
+
+```jsonc
+{
+  "source": "https://petstore3.swagger.io/api/v3/openapi.json",
+  "settings": {
+    "basePath": "src/generated"
+  }
+}
+```
+
+`install` never removes an entry from `skip`, so you make this edit
+yourself.
 
 Verify with `skmtc list petstore --json` — three generators should
 be installed now.
 
 ## Step 2: Inspect the dependency relationships
 
-`@skmtc/gen-tanstack-query-fetch-zod` doesn't declare a hard
-dependency on `gen-zod` or `gen-typescript`, but its generated
-hooks reference Zod schemas (for validation) and TS types (for
-parameters). When all three run together, they converge on shared
-output via [cross-generator coordination](../../concepts/cross-generator-coordination.md).
+The entry of `@skmtc/gen-tanstack-query-fetch-zod` declares
+projections of `gen-zod` and `gen-typescript`. Its generated hooks
+refer to Zod schemas (for validation) and TS types (for parameters).
+Thus, the project must have all three generators. They use one copy of
+the shared output. See
+[cross-generator coordination](../../concepts/cross-generator-coordination.md).
 
-You don't need to configure anything for this — coordination is
-automatic.
+This project has `gen-zod` and `gen-typescript` already. In a project
+that does not have them, `install` adds them.
 
 ## Step 3: Regenerate
 
@@ -100,10 +120,13 @@ Try swapping the install order:
 ```bash
 skmtc remove petstore @skmtc/gen-zod
 skmtc remove petstore @skmtc/gen-typescript
-skmtc install @skmtc/gen-typescript petstore
-skmtc install @skmtc/gen-zod petstore
+skmtc install @skmtc/gen-typescript @skmtc/gen-zod petstore
 skmtc generate petstore
 ```
+
+Name both generators in one `install`. The hooks generator needs
+both. If you name only one, `install` adds the other one and puts it
+in `settings.skip`.
 
 The output is **identical**. Generator order doesn't matter — see
 [how idempotency works](../../explanation/how-idempotency-works.md).

@@ -167,7 +167,7 @@ Deno.test('SkmtcRoot.createProject - returns the project, listed once', async ()
   // Ink tasks call it directly. createProject used to add it a second time.
   const projectCreateStub = stub(Project, 'create', ({ skmtcRoot: root }) => {
     root.projects.push(mockProject)
-    return Promise.resolve(mockProject)
+    return Promise.resolve({ project: mockProject, added: [], stillSkipped: [] })
   })
 
   try {
@@ -196,7 +196,9 @@ Deno.test('SkmtcRoot.createProject - calls manager.cleanup after creation', asyn
   const skmtcRoot = new SkmtcRoot([], manager)
 
   const mockProject = { name: 'new-project' } as Project
-  const projectCreateStub = stub(Project, 'create', () => Promise.resolve(mockProject))
+  const projectCreateStub = stub(Project, 'create', () =>
+    Promise.resolve({ project: mockProject, added: [], stillSkipped: [] })
+  )
 
   try {
     await skmtcRoot.createProject({

@@ -19,6 +19,7 @@
 
 import { join } from 'jsr:@std/path@^1'
 import ignore from 'ignore'
+import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 
 export type SourceFile = {
   /** Path relative to the project root, forward-slashed. */
@@ -61,6 +62,9 @@ const DEFAULT_IGNORE = [
   '.settings/logs.ndjson',
   // The local bundle's record of its inputs: it describes this machine's bundle.js.
   '.settings/bundle-inputs.json',
+  // Temporary files and folders, which stay when `install` or `clone` is
+  // stopped. A restore puts its copy beside its target, at any depth.
+  `${STACK_CONFIG_PREFIX}*`,
   '.git/',
   'node_modules/',
   '.DS_Store',

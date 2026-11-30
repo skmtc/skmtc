@@ -273,11 +273,29 @@ is `rm .skmtc/<project>/.settings/client.json`.
 ```jsonc
 {
   "projectName": "my-api",
-  "installed": ["@skmtc/gen-zod"],
+  "installed": ["@skmtc/gen-zod"],      // the generators you named
+  "added": [                            // the generators that others need
+    {
+      "moduleName": "@skmtc/gen-typescript",
+      "version": "0.2.37",
+      "neededBy": [{ "moduleName": "@skmtc/gen-zod", "resolved": ["0.2.37"] }],
+      "skipped": true                   // always: it is in settings.skip
+    }
+  ],
+  "stillSkipped": [],                   // named, but settings.skip names it whole
   "bundle": { "type": "bundled", "projectName": "my-api", "bundlePath": "..." },
   "verifyWith": "cat .skmtc/my-api/deno.json"
 }
 ```
+
+`install` adds each generator that an entry declares in `projections`
+and that the project does not have. It also puts each one in
+`settings.skip`, and it never removes an entry from `skip`. The
+version is the one that the generator that needs it resolves. If
+`resolved` has different versions, `version` is the highest. When a
+generator cannot be added, the command exits 1, or 2 for a core
+conflict. It names that generator and the generator that needs it. A
+failed command puts the project's files back.
 
 The post-install rebundle runs for every project — remote-only and
 hybrid alike — so `bundle.type` is always `"bundled"`.
@@ -290,10 +308,16 @@ hybrid alike — so `bundle.type` is always `"bundled"`.
   "cloned": [
     { "moduleName": "@skmtc/gen-typescript", "version": "0.0.55" }
   ],
+  "added": [],                          // as for install
+  "stillSkipped": [],
   "bundle": { "type": "bundled", "projectName": "my-api", "bundlePath": "..." },
   "verifyWith": "ls .skmtc/my-api/"
 }
 ```
+
+`clone` also adds the generators that others need, as `install` does.
+It adds them as installed packages, not as clones. A failed command
+also restores a folder that `--force` replaced.
 
 `clone` refuses, with exit 2, a generator that the project already
 has a clone of: a clone is a one-time copy for local edits. `--force`
@@ -513,6 +537,7 @@ reasoning about a specific check without running it.
 | `project-alias/<project>` | `settings.basePath` is the folder the app's `@/` alias points to (read from a tsconfig's `paths` or a `deno.json` import map). `warning` means generated files import each other through an alias that resolves somewhere else. `skipped` when no such file states the alias, the alias points outside the Skmtc root, a config the tsconfig `extends` cannot be read, or the project sets `settings.packages` |
 | `project-core-pin/<project>` | Project's `@skmtc/core` pin matches the CLI's major.minor |
 | `project-package-copies/<project>` | One copy of `@skmtc/core` and of each `@skmtc/lang-*` in the `worker.ts` module graph (`deno info --frozen`, never writes the lock); `error` names each copy and the packages that import it — two copies generate empty files, so `generate` and `bundle` refuse to build the graph; `skipped` for `serverUrl` projects, with `--offline`, or when the graph can't be read (e.g. a pin edit no build has locked yet) |
+| `project-required-generators/<project>` | The project has each generator that an entry declares in `projections`, also the entries that `settings.skip` names. `error` names each missing generator and the ones that need it. The hint installs a published one that needs it again, at its current version. For a local one, the hint installs the missing generator and gives the `settings.skip` entry. Builds and runs the entries outside the project, and writes nothing to it. `skipped` for `serverUrl` projects, with `--offline`, or when the entries do not load (the message says why) |
 | `project-enrichments/<project>` | Last generate's `manifest.enrichmentWarnings` has no `warning`-level entries — dead enrichment config (typo'd generator id, path, method or model name) surfaces here between runs; `info` entries keep it `ok` |
 | `project-worker-pin/<project>` | If `worker.ts` exists, `@skmtc/worker` is pinned (the generated worker imports it); ok-noop before the first bundle |
 | `project-manifest/<project>` | `manifest.json` matches the current `@skmtc/core` schema |

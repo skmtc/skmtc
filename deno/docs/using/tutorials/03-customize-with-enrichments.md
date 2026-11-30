@@ -24,6 +24,10 @@ Install the form generator:
 skmtc install @skmtc/gen-shadcn-form petstore
 ```
 
+The form generator needs `gen-tanstack-query-supabase-zod`. `install`
+adds it and puts it in `settings.skip`, so you get only the hooks that
+the forms use.
+
 Each generator declares its enrichment shape in `src/enrichments.ts`.
 For `gen-shadcn-form`, the shape is roughly:
 
@@ -54,13 +58,15 @@ keys are the literal OpenAPI `path` and lowercase `method` —
 **not** `operationId`. For the petstore, `addPet` is `POST /pet`
 and `updatePet` is `PUT /pet`.
 
-Edit `.skmtc/petstore/.settings/skmtc.config.json`:
+Edit `.skmtc/petstore/.settings/skmtc.config.json`. Keep the `skip`
+entry that `install` wrote:
 
 ```jsonc
 {
   "source": "./openapi.json",
   "settings": {
     "basePath": "src/generated",
+    "skip": ["@skmtc/gen-tanstack-query-supabase-zod"],
     "enrichments": {
       "@skmtc/gen-shadcn-form": {
         "/pet": {

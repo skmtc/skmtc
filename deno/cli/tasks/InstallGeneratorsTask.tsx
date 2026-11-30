@@ -3,7 +3,9 @@ import { tasksToState, useTask } from '@/components/TaskContext.tsx'
 import { Spinner } from '@/components/Spinner.tsx'
 import invariant from 'tiny-invariant'
 import { useEffect } from 'react'
+import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
 import { toJsrModuleName } from '@/lib/install-headless.ts'
+import { CoreConflictError } from '@/lib/stack-core.ts'
 
 export const InstallGeneratorsTask = () => {
   const { state, dispatchMessage } = useSkmtc()
@@ -17,14 +19,19 @@ export const InstallGeneratorsTask = () => {
 
   useEffect(() => {
     const run = async () => {
-      await Promise.all(
-        generators.map(async generator => {
-          await project.installGenerator({ moduleName: toJsrModuleName(generator) })
+      // One call, so a generator in the list is not added as one that
+      // another needs.
+      await project
+        .installGenerators({
+          moduleNames: generators.map(toJsrModuleName),
+          build: () => Promise.resolve()
         })
-      )
-        .then(() => {
+        .then(({ added, stillSkipped }) => {
           dispatchMessage({
-            success: `Installed ${generators.join(', ')} in "${project.name}"`
+            success: `Installed ${generators.join(', ')} in "${project.name}"`,
+            sub: toCompletedStackLines({ added, stillSkipped, projectName: project.name }).join(
+              '\n  '
+            )
           })
 
           taskDispatch({
@@ -35,8 +42,12 @@ export const InstallGeneratorsTask = () => {
           leave({ state: tasksToState(taskState.tasks) })
         })
         .catch(error => {
-          console.error(error)
-          dispatchMessage({ error: `Failed to install generator(s)` })
+          if (isStackError(error) || error instanceof CoreConflictError) {
+            dispatchMessage({ error: error.message })
+          } else {
+            console.error(error)
+            dispatchMessage({ error: `Failed to install generator(s)` })
+          }
 
           taskDispatch({
             type: 'set-task-state',

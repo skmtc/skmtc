@@ -31,6 +31,13 @@ If `installed` is non-empty and `bundle.type === "bundled"` → ready
 to `generate`; the install built the bundle to check the new
 generator (remote-only and hybrid projects alike).
 
+`added` names the generators that `install` added because another
+generator needs them. Each one is in `settings.skip`, so it writes
+only what another generator inserts from it. To generate its output
+for every subject, remove it from `skip`. A generator that you name is
+not put in `skip`. `install` never removes an entry: `stillSkipped`
+names the generators that you named and that `skip` still names.
+
 <!-- topic enrichments: Give a generator the settings it declares, for one operation or model -->
 ## Configuring enrichments
 

@@ -1,11 +1,16 @@
 # skmtc remove
 
-> Remove a generator from a project. Undoes `install`, `clone`, or
-> `create` — and deletes the local source directory if there is one.
+> Remove a generator from a project, and delete its local source
+> directory if there is one.
 
-`remove` is the dual of `install`/`clone`/`create`. It strips the
-generator's entry from `deno.json#imports` and, when the entry
-pointed at a local path (a clone or a local-create), deletes the
+`remove` takes out only the generator that you name. `install` and
+`clone` can also add
+[generators that it needs](install.md#generators-that-other-generators-need),
+and those stay. See
+[What `remove` does *not* do](#what-remove-does-not-do).
+
+`remove` deletes the generator's entry from `deno.json#imports`. For a
+local generator (a clone or one that you created), it also deletes the
 source directory under `.skmtc/<project>/<generator>/`. `remove`
 does **not** rebundle and does **not** update the Deno lockfile —
 the next `generate` rebuilds the bundle and updates the lockfile.
@@ -187,6 +192,13 @@ but the source files remain. Inspect the directory manually.
 
 ## What `remove` does *not* do
 
+- Does **not** remove a generator that `install` or `clone` added
+  because this one needed it, or its entry in `settings.skip`. To
+  remove it, first make sure that no other generator needs it. Run
+  `skmtc remove` with its name, and delete its `skip` entry. While the
+  entry is there, a later `install` of that generator leaves it skipped.
+  Then run `skmtc doctor`. Its `project-required-generators/<project>`
+  check tells you if another generator needs what you removed.
 - Does **not** remove entries from `skmtc.config.json` (enrichments,
   paths). Those may now point at a generator that no longer exists,
   which is harmless but cluttered. Manual cleanup if needed.
@@ -200,10 +212,9 @@ but the source files remain. Inspect the directory manually.
 
 ## See also
 
-- [`skmtc install`](install.md) — the inverse for JSR generators
-- [`skmtc clone`](clone.md) — the inverse for cloned generators
-- [`skmtc create`](create.md) — the inverse for local-created
-  generators
+- [`skmtc install`](install.md) — adds JSR generators
+- [`skmtc clone`](clone.md) — adds cloned generators
+- [`skmtc create`](create.md) — adds local-created generators
 - [`skmtc list`](list.md) — verify what's installed before/after
 - [Clone vs install concept](../../concepts/clone-vs-install.md) —
   context for the three source kinds

@@ -4,7 +4,9 @@ import { Project } from '@/lib/project.ts'
 import { createBundle } from '@/lib/create-bundle.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
 import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 import { toManifestPath } from '@/lib/to-manifest-path.ts'
+import { basename } from '@std/path/basename'
 import chokidar, { type FSWatcher } from 'chokidar'
 import invariant from 'tiny-invariant'
 
@@ -22,8 +24,9 @@ const log = (msg: string) => {
   console.log(`[${stamp()}] ${msg}`)
 }
 
-const shouldIgnore = (path: string): boolean => {
+export const shouldIgnore = (path: string): boolean => {
   return (
+    basename(path).startsWith(STACK_CONFIG_PREFIX) ||
     path.includes('/.settings/') ||
     path.endsWith('/bundle.js') ||
     path.endsWith('/worker.ts') ||

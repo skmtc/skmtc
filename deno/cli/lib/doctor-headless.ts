@@ -37,6 +37,15 @@ import { Jsr } from '@/lib/jsr.ts'
 import type { JsrPkgMetaVersions } from '@/lib/jsr.ts'
 import { EnvVariableError } from '@/lib/env.ts'
 import { getJsrBaseUrl } from '@/lib/jsr-registry.ts'
+import { rootDenoJson } from '@skmtc/core/DenoJson'
+import { parseModuleName } from '@skmtc/core/parseModuleName'
+import {
+  findMissingGenerators,
+  type FindMissingGeneratorsFn,
+  type MissingGenerator,
+  toHighestVersion,
+  toRegistryVersions
+} from '@/lib/missing-generators.ts'
 import { toWorkerModule } from '@/lib/stack-core.ts'
 import { greaterThan } from '@std/semver/greater-than'
 import { parse as parseSemver } from '@std/semver/parse'
@@ -119,6 +128,11 @@ type RunDoctorArgs = {
    * `deno info`.
    */
   checkModuleGraph?: CheckModuleGraphFn
+  /**
+   * Reads a project's generators for the `project-required-generators`
+   * check. Injectable so tests state the answer instead of building them.
+   */
+  findMissing?: FindMissingGeneratorsFn
 }
 
 export const runDoctor = async ({
@@ -127,7 +141,8 @@ export const runDoctor = async ({
   // `scopeName` carries its `@` — `toJsrUrl` joins the parts verbatim.
   getLatestCliMeta = () => Jsr.tryGetLatestMeta({ scopeName: '@skmtc', packageName: 'cli' }),
   offline = false,
-  checkModuleGraph = checkModuleGraphDefault
+  checkModuleGraph = checkModuleGraphDefault,
+  findMissing = findMissingGenerators
 }: RunDoctorArgs): Promise<DoctorResult> => {
   const skmtcRootPath = toRootPath()
   const globalStateDir = join(homedir(), '.skmtc')
@@ -150,9 +165,18 @@ export const runDoctor = async ({
       checkProjectPackageCopies({ projectName: project, checkModuleGraph, offline })
     )
   )
+  // One at a time: with a cold cache, some of many builds at once fail, and
+  // their projects would be `skipped`.
+  const requiredGeneratorsChecks: Check[] = []
+  for (const project of projects) {
+    requiredGeneratorsChecks.push(
+      await checkProjectRequiredGenerators({ projectName: project, findMissing, offline })
+    )
+  }
   projects.forEach((project, index) => {
     checks.push(...checkProject(project, projectCtx))
     checks.push(packageCopiesChecks[index])
+    checks.push(requiredGeneratorsChecks[index])
   })
 
   return {
@@ -753,6 +777,146 @@ const checkProjectPackageCopies = async ({
         message: `Could not tell which @skmtc/core project "${projectName}" uses: ${graphCheck.reason}`
       }
   }
+}
+
+type CheckProjectRequiredGeneratorsArgs = {
+  projectName: string
+  findMissing: FindMissingGeneratorsFn
+  offline: boolean
+}
+
+/**
+ * Core fails a run when an entry declares a projection of a generator that
+ * is not in the stack. It reads the entries from a build outside the
+ * project, with a copy of `deno.lock`, so it writes nothing to the project.
+ * `--offline` skips it, because the build can need the network.
+ */
+const checkProjectRequiredGenerators = async ({
+  projectName,
+  findMissing,
+  offline
+}: CheckProjectRequiredGeneratorsArgs): Promise<Check> => {
+  const id = `project-required-generators/${projectName}`
+  const projectPath = toProjectPath(projectName)
+
+  if (readServerUrl(projectPath) !== undefined) {
+    return {
+      id,
+      status: 'skipped',
+      message: `Project "${projectName}" generates on its stack server (skmtc.config.json#serverUrl); its local generators do not run.`
+    }
+  }
+
+  if (offline) {
+    return {
+      id,
+      status: 'skipped',
+      message: `Skipped by --offline; the generators of project "${projectName}" were not read.`
+    }
+  }
+
+  try {
+    const configPath = join(projectPath, 'deno.json')
+    const contents = v.parse(rootDenoJson, JSON.parse(await Deno.readTextFile(configPath)))
+    const missing = await findMissing({
+      projectPath,
+      configPath,
+      contents,
+      timeoutMs: MODULE_GRAPH_TIMEOUT_MS
+    })
+
+    if (missing.length === 0) {
+      return {
+        id,
+        status: 'ok',
+        message: `Project "${projectName}" has every generator that its generators need.`
+      }
+    }
+
+    const lines = missing.map(
+      ({ generatorId, neededBy }) =>
+        `  ${generatorId} ← ${neededBy.map(({ generatorId }) => generatorId).join(', ')}`
+    )
+    return {
+      id,
+      status: 'error',
+      message: `Project "${projectName}" does not have every generator that its generators need:\n${lines.join('\n')}`,
+      hint: toRequiredGeneratorsHint({ projectName, imports: contents.imports, missing }),
+      data: { missing }
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    return {
+      id,
+      status: 'skipped',
+      message: `Could not tell which generators project "${projectName}" needs. ${reason}`
+    }
+  }
+}
+
+type ToRequiredGeneratorsHintArgs = {
+  projectName: string
+  imports: Record<string, string> | undefined
+  missing: MissingGenerator[]
+}
+
+/**
+ * Installing a published generator again, at its version, also adds what it
+ * needs. A local generator cannot be installed, so when only local ones
+ * need a generator, the fix is to install that generator and to skip it.
+ */
+const toRequiredGeneratorsHint = ({
+  projectName,
+  imports = {},
+  missing
+}: ToRequiredGeneratorsHintArgs): string => {
+  const needs = missing.map(({ generatorId, neededBy }) => ({
+    generatorId,
+    neededBy,
+    published: neededBy.filter(needing => imports[needing.generatorId]?.startsWith('jsr:'))
+  }))
+  const published = needs
+    .flatMap(({ published }) => published)
+    .map(({ generatorId, version }) => toInstallSpecifier(generatorId, imports, version))
+  const local = needs
+    .filter(({ published }) => published.length === 0)
+    .map(({ generatorId, neededBy }) => {
+      const version = toHighestVersion(toRegistryVersions(neededBy))
+      return { generatorId, specifier: toVersionSpecifier(generatorId, version) }
+    })
+
+  return [
+    ...(published.length === 0
+      ? []
+      : [
+          `Run \`skmtc install ${Array.from(new Set(published)).join(' ')} ${projectName}\`, ` +
+            'which adds each missing generator and puts it in settings.skip.'
+        ]),
+    ...(local.length === 0
+      ? []
+      : [
+          `Run \`skmtc install ${local.map(({ specifier }) => specifier).join(' ')} ${projectName}\`. ` +
+            `Then add ${local.map(({ generatorId }) => `"${generatorId}"`).join(', ')} to settings.skip ` +
+            `in ${toConfigPath(toProjectPath(projectName))}.`
+        ])
+  ].join(' ')
+}
+
+const toVersionSpecifier = (generatorId: string, version: string | undefined): string =>
+  version === undefined ? generatorId : `${generatorId}@${version}`
+
+const toInstallSpecifier = (
+  generatorId: string,
+  imports: Record<string, string>,
+  resolvedVersion: string | undefined
+): string => {
+  const { version } = parseModuleName(imports[generatorId] ?? '')
+  // A shell can change a range (cmd.exe removes `^`), so for a range this
+  // names the version that it resolves to.
+  return toVersionSpecifier(
+    generatorId,
+    version !== null && canParseSemver(version) ? version : resolvedVersion
+  )
 }
 
 const readServerUrl = (projectPath: string): string | undefined => {

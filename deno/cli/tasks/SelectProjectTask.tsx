@@ -132,7 +132,7 @@ export const SelectProjectTask = () => {
     setIsCreating(true)
 
     try {
-      const project = await Project.create({
+      const { project } = await Project.create({
         name: customProjectName,
         basePath: '',
         generators: [],

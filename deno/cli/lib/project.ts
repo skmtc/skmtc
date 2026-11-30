@@ -13,7 +13,17 @@ import { Manifest } from '@/lib/manifest.ts'
 import type { Generator as GeneratorType } from '@/types/generator.ts'
 import { toServer } from './to-server.ts'
 import { writeWorker } from '@/lib/bundle-project.ts'
-import { CoreConflictError, readPublishedCoreRange, reconcileCorePin } from '@/lib/stack-core.ts'
+import { toBundleRecordPath } from '@/lib/bundle-inputs.ts'
+import {
+  type AddedForStack,
+  type CompletedStack,
+  completeStack,
+  StackBuildError
+} from '@/lib/complete-stack.ts'
+import { findEnclosingWorkspace } from '@/lib/enclosing-workspace.ts'
+import { FileBackup } from '@/lib/file-backup.ts'
+import { CoreConflictError, readPublishedCoreRange } from '@/lib/stack-core.ts'
+import { toBundleFsPath } from '@/lib/to-bundle-path.ts'
 import { ensureServerDeps } from './ensure-server-deps.ts'
 import { SKMTC_IGNORE_FILE, SKMTCIGNORE_TEMPLATE } from '@/lib/source-upload.ts'
 
@@ -24,8 +34,7 @@ type AddGeneratorArgs = {
   username?: string
 }
 
-type CloneGeneratorsArgs = {
-  moduleNames: string[]
+type CloneGeneratorsArgs<Built> = InstallGeneratorsArgs<Built> & {
   /** Replace generators that are already cloned. See `cloneGenerators` in `generator.ts`. */
   force?: boolean
 }
@@ -46,12 +55,26 @@ type ConstructorArgs = {
   schemaFile: SchemaFile
 }
 
-type InstallGeneratorArgs = {
-  moduleName: string
+type InstallGeneratorsArgs<Built> = {
+  moduleNames: string[]
+  /** Runs after the files are written. When it fails, they are put back. */
+  build: () => Promise<Built>
 }
 
-type InstallGeneratorsArgs = {
-  moduleNames: string[]
+export type InstallGeneratorsResult<Built> = CompletedStack & {
+  /** What `build` returned. */
+  built: Built
+}
+
+export type CloneGeneratorsResult<Built> = InstallGeneratorsResult<Built> & {
+  cloned: CloneGeneratorResult[]
+}
+
+type WriteStackArgs<Built> = {
+  /** The generators that the command names. */
+  generators: Generator[]
+  added: AddedForStack[]
+  build: () => Promise<Built>
 }
 
 type RemoveGeneratorArgs = {
@@ -123,9 +146,15 @@ export class Project {
       generatorIds: new Set(generators)
     })
 
-    for (const generatorId of generatorIdSet) {
-      await project.installGenerator({ moduleName: `jsr:${generatorId}` })
-    }
+    // One call, so a generator in the list is never added to `settings.skip`
+    // because another one in the list needs it.
+    const { added, stillSkipped }: CompletedStack =
+      generatorIdSet.size === 0
+        ? { added: [], stillSkipped: [] }
+        : await project.installGenerators({
+            moduleNames: Array.from(generatorIdSet, generatorId => `jsr:${generatorId}`),
+            build: () => Promise.resolve()
+          })
 
     await project.clientJson.write()
 
@@ -137,49 +166,51 @@ export class Project {
 
     skmtcRoot.projects.push(project)
 
-    return project
+    return { project, added, stillSkipped }
   }
 
   /**
-   * Clones published generators into the project with one core check for
-   * all of them (`cloneGenerators`), so a command that moves several clones
-   * to a new core works in one step. A refused core check writes nothing.
-   * The manager's cleanup in `finally` saves the root `deno.json` even when
-   * a later clone fails, so the clones written before it are recorded.
+   * Clones published generators into the project, and adds each generator
+   * that the stack then needs as an installed package
+   * ({@link completeStack}). One core check is for all of them, so a command
+   * that moves several clones to a new core works in one step. The whole
+   * list is known before the first write, and a command that fails after
+   * that puts every file and clone folder back.
    */
-  async cloneGenerators({
+  async cloneGenerators<Built>({
     moduleNames,
-    force
-  }: CloneGeneratorsArgs): Promise<CloneGeneratorResult[]> {
-    try {
+    force,
+    build
+  }: CloneGeneratorsArgs<Built>): Promise<CloneGeneratorsResult<Built>> {
+    return await this.#changeStack(async backup => {
       const generators = await Promise.all(
-        moduleNames.map(async moduleName => {
-          const { scopeName, packageName, version } = parseModuleName(moduleName)
-
-          invariant(scopeName, 'Scope name is required')
-
-          return Generator.fromName({
-            projectName: this.name,
-            scopeName,
-            packageName,
-            version: version ?? (await Jsr.getLatestMeta({ scopeName, packageName })).latest
-          })
-        })
+        moduleNames.map(moduleName => this.#toGenerator(moduleName))
       )
+      const added: AddedForStack[] = []
 
-      const results = await cloneGenerators({
+      const cloned = await cloneGenerators({
         generators,
         denoJson: this.rootDenoJson,
         manager: this.manager,
-        force
+        force,
+        planStack: async named => {
+          const plan = await completeStack({
+            denoJson: this.rootDenoJson,
+            named,
+            replacedFolders: generators.map(generator => generator.toPath({ relative: true }))
+          })
+          added.push(...plan.added)
+
+          await backup.save([
+            ...(await this.#toStackPaths()),
+            ...generators.map(generator => generator.toPath({ relative: false }))
+          ])
+          this.rootDenoJson.contents = plan.denoJson.contents
+        }
       })
 
-      await this.rootDenoJson.write()
-
-      return results
-    } finally {
-      await this.manager.cleanup()
-    }
+      return { cloned, ...(await this.#writeStack({ generators, added, build })) }
+    })
   }
 
   /**
@@ -215,61 +246,124 @@ export class Project {
     return await writeWorker({ projectPath: this.toPath(), rootDenoJson: this.rootDenoJson })
   }
 
-  async installGenerator({ moduleName }: InstallGeneratorArgs) {
-    const [generator] = await this.installGenerators({ moduleNames: [moduleName] })
-    return generator
+  /**
+   * Adds published generators to the project, and each generator that the
+   * stack then needs ({@link completeStack}), which it also puts in
+   * `settings.skip`. The generator stack decides the project's core (#333):
+   * the core ranges of all of them and of the generators that stay are
+   * checked together, and the core pin moves to one version that satisfies
+   * them all. When none does, this throws `CoreConflictError`. So a command
+   * that moves several generators to a new core works in one step. The whole
+   * list is known before the first write, and a command that fails after
+   * that puts every file back.
+   */
+  async installGenerators<Built>({
+    moduleNames,
+    build
+  }: InstallGeneratorsArgs<Built>): Promise<InstallGeneratorsResult<Built>> {
+    return await this.#changeStack(async backup => {
+      const generators = await Promise.all(
+        moduleNames.map(moduleName => this.#toGenerator(moduleName))
+      )
+      const named = await Promise.all(
+        generators.map(async generator => ({
+          generatorId: generator.toModuleName(),
+          version: generator.version,
+          range: await readPublishedCoreRange(generator.toFullName())
+        }))
+      )
+      const { denoJson, added } = await completeStack({ denoJson: this.rootDenoJson, named })
+
+      await backup.save(await this.#toStackPaths())
+      this.rootDenoJson.contents = denoJson.contents
+
+      return await this.#writeStack({ generators, added, build })
+    })
+  }
+
+  /** A published generator, at the newest version when `moduleName` has none. */
+  async #toGenerator(moduleName: string): Promise<Generator> {
+    const { scopeName, packageName, version } = parseModuleName(moduleName)
+
+    invariant(scopeName, 'Scope name is required')
+
+    return Generator.fromName({
+      projectName: this.name,
+      scopeName,
+      packageName,
+      version: version ?? (await Jsr.getLatestMeta({ scopeName, packageName })).latest
+    })
+  }
+
+  /** The files that a change of the stack and the build after it can write. */
+  async #toStackPaths(): Promise<string[]> {
+    const projectPath = this.toPath()
+    const workspace = await findEnclosingWorkspace({
+      projectPath,
+      contents: this.rootDenoJson.contents
+    })
+
+    return [
+      RootDenoJson.toPath(this.name),
+      join(projectPath, 'deno.lock'),
+      ...(workspace === undefined ? [] : [workspace.lockPath]),
+      join(projectPath, 'worker.ts'),
+      toBundleFsPath(projectPath),
+      toBundleRecordPath(projectPath),
+      this.clientJson.path
+    ]
   }
 
   /**
-   * Adds published generators to the project. The generator stack decides
-   * the project's core (#333): every generator's core range is read first,
-   * together with the ranges of the generators that stay, and the core pin
-   * moves to one version that satisfies them all. When none does, this
-   * throws `CoreConflictError` before deno.json changes, so a command that
-   * moves several generators to a new core works in one step and a failed
-   * one writes nothing.
+   * Runs a change of the stack. When it fails, the files in the backup and
+   * what this project and the manager hold in memory are as they were. The
+   * manager must not write after a failure: that would undo the restore.
    */
-  async installGenerators({ moduleNames }: InstallGeneratorsArgs) {
+  async #changeStack<Result>(
+    change: (backup: FileBackup) => Promise<Result>
+  ): Promise<Result> {
+    const backup = new FileBackup()
+    const denoJsonContents = this.rootDenoJson.contents
+    const undoClientJson = this.clientJson.toUndo()
+    const cleanupActions = [...this.manager.cleanupActions]
+
     try {
-      const generators = await Promise.all(
-        moduleNames.map(async moduleName => {
-          const { scopeName, packageName, version } = parseModuleName(moduleName)
-
-          invariant(scopeName, 'Scope name is required')
-
-          const resolvedVersion = version ?? (await Jsr.getLatestMeta({ scopeName, packageName })).latest
-
-          const generator = Generator.fromName({
-            projectName: this.name,
-            scopeName,
-            packageName,
-            version: resolvedVersion
-          })
-
-          return { generator, range: await readPublishedCoreRange(generator.toFullName()) }
-        })
-      )
-
-      await reconcileCorePin({
-        denoJson: this.rootDenoJson,
-        adding: generators.map(({ generator, range }) => ({ generatorId: generator.toModuleName(), range }))
-      })
-
-      generators.forEach(({ generator }) => generator.install({ denoJson: this.rootDenoJson }))
-
-      await this.rootDenoJson.write()
-
-      return generators.map(({ generator }) => generator)
+      return await change(backup)
     } catch (error) {
-      // A core conflict is reported by the command, as a recipe; logging it
-      // here too would print it twice.
-      if (!(error instanceof CoreConflictError)) {
-        console.error(error)
-      }
+      this.rootDenoJson.contents = denoJsonContents
+      undoClientJson()
+      this.manager.cleanupActions = cleanupActions
+      await backup.restore(error)
 
-      throw error
+      throw error instanceof StackBuildError ? error.toRestored() : error
     } finally {
-      await this.manager.cleanup()
+      await backup.dispose()
+    }
+  }
+
+  /** Writes the planned stack, then builds it. */
+  async #writeStack<Built>({
+    generators,
+    added,
+    build
+  }: WriteStackArgs<Built>): Promise<InstallGeneratorsResult<Built>> {
+    await this.rootDenoJson.writeOrThrow()
+
+    if (added.length > 0) {
+      await this.clientJson.addSkipped(added.map(({ moduleName }) => moduleName))
+    }
+
+    // The build reads what the manager writes, such as the deno.json of a clone.
+    await this.manager.cleanup()
+
+    return {
+      added,
+      stillSkipped: generators
+        .map(generator => generator.toModuleName())
+        .filter(generatorId => this.clientJson.isSkipped(generatorId)),
+      built: await build().catch(error => {
+        throw new StackBuildError(error)
+      })
     }
   }
 

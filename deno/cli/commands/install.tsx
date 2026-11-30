@@ -13,6 +13,7 @@ import {
 } from '@/lib/strict-mode.ts'
 import { INSTALL_EXAMPLE, INSTALL_STRICT_USAGE } from '@/lib/install-arguments.ts'
 import { installHeadless, type InstallHeadlessResult } from '@/lib/install-headless.ts'
+import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
 import { renderApp } from '@/commands/render-app.tsx'
 
@@ -101,6 +102,10 @@ export const renderInstall = async ({
         console.error(`Error: @skmtc/core conflict\n\n${error.message}\n`)
         Deno.exit(2)
       }
+      if (isStackError(error)) {
+        console.error(`Error: ${error.message}`)
+        Deno.exit(1)
+      }
       throw error
     }
   }
@@ -141,6 +146,8 @@ export const printInstallResult = (
       const payload = {
         projectName: result.projectName,
         installed: result.installed,
+        added: result.added,
+        stillSkipped: result.stillSkipped,
         bundle: result.bundle,
         verifyWith: `cat .skmtc/${result.projectName}/deno.json`
       }
@@ -152,6 +159,7 @@ export const printInstallResult = (
       for (const id of result.installed) {
         console.log(`  - ${id}`)
       }
+      toCompletedStackLines(result).forEach(line => console.log(line))
       // The post-install rebundle confirms the new generator builds —
       // remote-only and hybrid alike.
       console.log(`\nRebundled: ${result.bundle.bundlePath}`)

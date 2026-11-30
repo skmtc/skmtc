@@ -81,6 +81,21 @@ export const toMigrateConfigCommand = (projectName: string): string =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/**
+ * `config`, the JSON of a config file, with `generatorIds` added to the end
+ * of `settings.skip`. An id that `skip` already names whole is not added
+ * again, and everything else stays as it is.
+ */
+export const toConfigWithSkipped = (config: unknown, generatorIds: string[]): unknown => {
+  const settings = toSettingsRecord(config) ?? {}
+  const skip = Array.isArray(settings.skip) ? settings.skip : []
+
+  return {
+    ...(isRecord(config) ? config : {}),
+    settings: { ...settings, skip: [...skip, ...generatorIds.filter(id => !skip.includes(id))] }
+  }
+}
+
 /** The `settings` object of a parsed config, when it has one. */
 const toSettingsRecord = (config: unknown): Record<string, unknown> | undefined =>
   isRecord(config) && isRecord(config.settings) ? config.settings : undefined

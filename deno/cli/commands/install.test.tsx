@@ -7,6 +7,7 @@ import type { InkRenderFn } from '@/commands/types.ts'
 import type { Instance } from 'ink'
 import type { AppProps } from '@/components/App.tsx'
 import { assertEquals, assertStringIncludes } from '@std/assert'
+import type { AddedForStack } from '@/lib/complete-stack.ts'
 import type { InstallHeadlessResult } from '@/lib/install-headless.ts'
 import { withCapturedExit, withFakeTty } from '@/tests/strict-mode-helpers.test.ts'
 
@@ -50,6 +51,13 @@ Deno.test('renderInstall - interactive mode mounts the Ink App with the expected
   })
 })
 
+const addedTypescript: AddedForStack = {
+  moduleName: '@skmtc/gen-typescript',
+  version: '0.2.37',
+  neededBy: [{ moduleName: '@skmtc/gen-zod', resolved: ['0.2.37'] }],
+  skipped: true
+}
+
 Deno.test('printInstallResult - text format reports installed ids + verify hint', () => {
   const logs: string[] = []
   const original = console.log
@@ -59,6 +67,8 @@ Deno.test('printInstallResult - text format reports installed ids + verify hint'
       {
         projectName: 'my-api',
         installed: ['@skmtc/gen-zod', '@skmtc/gen-tanstack-query'],
+        added: [],
+        stillSkipped: [],
         // Remote-only projects rebundle like any other: generate
         // loads the project-local bundle.js.
         bundle: {
@@ -90,6 +100,8 @@ Deno.test('printInstallResult - text format reports rebundle when project has a 
       {
         projectName: 'my-api',
         installed: ['@skmtc/gen-zod'],
+        added: [addedTypescript],
+        stillSkipped: ['@skmtc/gen-zod'],
         // Hybrid project (had a clone, now adding a remote): the post-
         // install rebundle picks up the new cross-generator import.
         bundle: {
@@ -106,6 +118,9 @@ Deno.test('printInstallResult - text format reports rebundle when project has a 
   assertEquals(logs, [
     'Installed 1 generator(s) in "my-api":',
     '  - @skmtc/gen-zod',
+    'Added 1 generator(s) that other generators need, and put each in settings.skip:',
+    '  - @skmtc/gen-typescript@0.2.37 (needed by @skmtc/gen-zod)',
+    'Still skipped: @skmtc/gen-zod. To generate for every subject, remove it from settings.skip of "my-api".',
     '\nRebundled: .skmtc/my-api/bundle.js',
     'Verify with: cat .skmtc/my-api/deno.json'
   ])
@@ -120,6 +135,8 @@ Deno.test('printInstallResult - json format emits a parseable object with verify
       {
         projectName: 'my-api',
         installed: ['@skmtc/gen-zod'],
+        added: [addedTypescript],
+        stillSkipped: ['@skmtc/gen-zod'],
         bundle: {
           type: 'bundled',
           projectName: 'my-api',
@@ -135,6 +152,8 @@ Deno.test('printInstallResult - json format emits a parseable object with verify
   const parsed: InstallHeadlessResult & { verifyWith: string } = JSON.parse(logs[0])
   assertEquals(parsed.projectName, 'my-api')
   assertEquals(parsed.installed, ['@skmtc/gen-zod'])
+  assertEquals(parsed.added, [addedTypescript])
+  assertEquals(parsed.stillSkipped, ['@skmtc/gen-zod'])
   assertEquals(parsed.bundle.type, 'bundled')
   assertEquals(parsed.verifyWith, 'cat .skmtc/my-api/deno.json')
 })

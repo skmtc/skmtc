@@ -7,6 +7,7 @@ import type { InkRenderFn } from '@/commands/types.ts'
 import type { Instance } from 'ink'
 import type { AppProps } from '@/components/App.tsx'
 import { assertEquals, assertStringIncludes } from '@std/assert'
+import type { AddedForStack } from '@/lib/complete-stack.ts'
 import type { CloneHeadlessResult } from '@/lib/clone-headless.ts'
 import { withCapturedExit, withFakeTty } from '@/tests/strict-mode-helpers.test.ts'
 
@@ -49,6 +50,13 @@ Deno.test('renderClone - interactive mode mounts the Ink App with the expected s
   })
 })
 
+const addedFormat: AddedForStack = {
+  moduleName: '@acme/gen-format',
+  version: '0.1.0',
+  neededBy: [{ moduleName: '@skmtc/gen-zod', resolved: ['0.1.0'] }],
+  skipped: true
+}
+
 Deno.test('printCloneResult - text format reports cloned ids@version + verify hint', () => {
   const logs: string[] = []
   const original = console.log
@@ -61,6 +69,8 @@ Deno.test('printCloneResult - text format reports cloned ids@version + verify hi
           { moduleName: '@skmtc/gen-typescript', version: '0.0.55' },
           { moduleName: '@skmtc/gen-zod', version: '0.0.55' }
         ],
+        added: [addedFormat],
+        stillSkipped: ['@skmtc/gen-zod'],
         bundle: {
           type: 'bundled',
           projectName: 'my-api',
@@ -81,6 +91,9 @@ Deno.test('printCloneResult - text format reports cloned ids@version + verify hi
     'Cloned 2 generator(s) into "my-api":',
     '  - @skmtc/gen-typescript@0.0.55',
     '  - @skmtc/gen-zod@0.0.55',
+    'Added 1 generator(s) that other generators need, and put each in settings.skip:',
+    '  - @acme/gen-format@0.1.0 (needed by @skmtc/gen-zod)',
+    'Still skipped: @skmtc/gen-zod. To generate for every subject, remove it from settings.skip of "my-api".',
     '\nRebundled: .skmtc/my-api/bundle.js',
     'Verify with: ls .skmtc/my-api/'
   ])
@@ -95,6 +108,8 @@ Deno.test('printCloneResult - json format emits a parseable object with verifyWi
       {
         projectName: 'my-api',
         cloned: [{ moduleName: '@skmtc/gen-typescript', version: '0.0.55' }],
+        added: [addedFormat],
+        stillSkipped: ['@skmtc/gen-typescript'],
         bundle: {
           type: 'bundled',
           projectName: 'my-api',
@@ -110,6 +125,8 @@ Deno.test('printCloneResult - json format emits a parseable object with verifyWi
   const parsed: CloneHeadlessResult & { verifyWith: string } = JSON.parse(logs[0])
   assertEquals(parsed.projectName, 'my-api')
   assertEquals(parsed.cloned, [{ moduleName: '@skmtc/gen-typescript', version: '0.0.55' }])
+  assertEquals(parsed.added, [addedFormat])
+  assertEquals(parsed.stillSkipped, ['@skmtc/gen-typescript'])
   // The bundle field is part of the contract — agents read it to
   // confirm the post-clone rebundle landed.
   assertEquals(parsed.bundle, {

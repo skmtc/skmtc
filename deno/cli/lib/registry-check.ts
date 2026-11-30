@@ -2,10 +2,12 @@
 // they keep working offline. Adding new commands defaults to "requires
 // registry" — make it an explicit decision when something can skip the
 // check. `doctor` is a partial exception: its `cli-version-current`
-// check asks the registry which CLI version is current, and
-// `project-package-copies` runs `deno info`, which downloads on a cold
-// cache. Both are bounded and degrade to `skipped`, so doctor still
-// reports every other check offline (`--offline` skips both outright).
+// check asks the registry which CLI version is current,
+// `project-package-copies` runs `deno info`, and
+// `project-required-generators` runs `deno info` and `deno bundle`,
+// which download on a cold cache. All three are bounded and degrade to
+// `skipped`, so doctor still reports every other check offline
+// (`--offline` skips all three outright).
 export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<string>([
   'generate',
   'dev',

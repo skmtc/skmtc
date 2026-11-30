@@ -153,7 +153,11 @@ Deno.test({
 
     // Stub Project.create to succeed
     using projectCreateStub = stub(Project, 'create', () =>
-      Promise.resolve(mockProject as unknown as Project)
+      Promise.resolve({
+        project: mockProject as unknown as Project,
+        added: [],
+        stillSkipped: []
+      })
     )
 
     // Create spy for leave function
@@ -215,7 +219,11 @@ Deno.test({
 
     // Stub Project.create to succeed
     using projectCreateStub = stub(Project, 'create', () =>
-      Promise.resolve(mockProject as unknown as Project)
+      Promise.resolve({
+        project: mockProject as unknown as Project,
+        added: [],
+        stillSkipped: []
+      })
     )
 
     // Mock the registry catalog response
@@ -275,7 +283,11 @@ Deno.test({
     const mockProject = createMockProject()
 
     using projectCreateStub = stub(Project, 'create', () =>
-      Promise.resolve(mockProject as unknown as Project)
+      Promise.resolve({
+        project: mockProject as unknown as Project,
+        added: [],
+        stillSkipped: []
+      })
     )
 
     using fetchStub = stubRegistryGenerators(mockGenerators)
@@ -352,7 +364,11 @@ Deno.test({
   sanitizeOps: false,
   async fn() {
     using _projectCreateStub = stub(Project, 'create', () =>
-      Promise.resolve(createMockProject() as unknown as Project)
+      Promise.resolve({
+        project: createMockProject() as unknown as Project,
+        added: [],
+        stillSkipped: []
+      })
     )
     using _fetchStub = stubRegistryGenerators(mockGenerators)
 

@@ -759,10 +759,13 @@ definition.
 
 **Remediation:** Two causes are possible.
 
-- Generator `<X>` is not in the project. Add it:
-  `skmtc install <X> <project>`. A generator in the project takes
-  every subject that it supports. To stop that for one that you added
-  only for another generator, name it in `settings.skip`.
+- Generator `<X>` is not in the project. Run `skmtc doctor`. If an
+  entry declares a projection of `<X>`, the
+  `project-required-generators/<project>` check gives the command that
+  adds it. If no entry declares one, run `skmtc install <X> <project>`.
+  A generator in the project takes every subject that it supports. To
+  stop that for one that you added only for another generator, name it
+  in `settings.skip`.
 - A projection base and its entry state different ids. Make the `id`
   of each base the `id` of its generator's entry.
 
@@ -779,8 +782,11 @@ read the list of an entry that `settings.skip` names. If another
 generator inserts a projection of that entry, and the stack lacks a
 peer of that projection, the run gives the error above.
 
-**Remediation:** Add each generator that the message names, as for the
-error above.
+**Remediation:** Run the command that `skmtc doctor` gives for
+`project-required-generators/<project>`. `skmtc install` and
+`skmtc clone` add these generators. You can get this error in a project
+that an older CLI made. You can also get it after `skmtc remove`, or
+after you edit the project's files.
 
 ### `A projection of '<X>' has the type '<T>', and the entry of '<X>' has the type '<U>'`
 

@@ -629,10 +629,12 @@ Some workflows that touch `skmtc.config.json`:
 - **`skmtc migrate config`** renames `client.json` and moves
   `settings.system` to `settings.parse`
 - **`skmtc generate --save`** writes `source` from its schema argument
-- Everything else is manual: enrichments, include/skip. `install`,
-  `clone`, `create`, and `remove` do **not**
-  modify `skmtc.config.json` — they only mutate `deno.json#imports` (and
-  delete local source dirs in the case of `remove`).
+- **`skmtc install`** and **`skmtc clone`** add to `settings.skip` each
+  generator that they add because another generator needs it. They
+  never remove an entry. See the
+  [install reference](../cli/install.md#generators-that-other-generators-need)
+- Everything else is manual: enrichments, `include` and the rest of
+  `skip`. `create` and `remove` do **not** modify `skmtc.config.json`
 
 After editing, the next `skmtc generate` picks up the new config.
 No rebundle needed — `skmtc.config.json` is runtime config, not bundle

@@ -270,6 +270,7 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 ### Install path (JSR-only)
 
 - `skmtc install @skmtc/gen-x <project>` adds JSR specifier to `deno.json#imports`.
+- `install` and `clone` also add each generator that an entry declares in `projections` and that the project does not have. They add it as an installed package and put it in `settings.skip`. They never remove an entry from `skip`, and they do not put a generator that you name in it.
 - No local source. Customization via enrichments only.
 - `generate` still builds a local `bundle.js`, resolving the `jsr:` specifiers.
 

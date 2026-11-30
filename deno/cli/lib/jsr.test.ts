@@ -14,6 +14,52 @@ type JsrPkgMetaVersions = {
   }
 }
 
+Deno.test('Jsr.readMeta - tells a package that is not published from a registry that fails', async () => {
+  const original = globalThis.fetch
+  const readWith = async (respond: () => Promise<Response>) => {
+    globalThis.fetch = respond
+    return await Jsr.readMeta({ scopeName: '@acme', packageName: 'gen-a', timeoutMs: 1_000 })
+  }
+  const meta = { scope: 'acme', name: 'gen-a', latest: '0.1.0', versions: { '0.1.0': {} } }
+
+  try {
+    const found = await readWith(() => Promise.resolve(Response.json(meta)))
+    const missing = await readWith(() => Promise.resolve(new Response('', { status: 404 })))
+    const yanked = await readWith(() => Promise.resolve(Response.json({ ...meta, latest: null })))
+    const unavailable = await readWith(() => Promise.resolve(new Response('', { status: 503 })))
+    const offline = await readWith(() => Promise.reject(new Error('no network')))
+    const otherShape = await readWith(() => Promise.resolve(Response.json({ error: 'x' })))
+
+    assertEquals(found, { type: 'found', meta })
+    assertEquals(missing, { type: 'unpublished' })
+    assertEquals(yanked, { type: 'unpublished' })
+    assertEquals(
+      [unavailable, offline, otherShape].map(({ type }) => type),
+      ['failed', 'failed', 'failed']
+    )
+    assertEquals(offline, { type: 'failed', reason: 'no network' })
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+Deno.test('Jsr.getLatestVersion - keeps the prerelease part', async () => {
+  const original = globalThis.fetch
+  globalThis.fetch = () =>
+    Promise.resolve(Response.json({ latest: '1.0.0-rc.1', versions: { '1.0.0-rc.1': {} } }))
+
+  try {
+    const version = await Jsr.getLatestVersion({
+      scopeName: '@acme',
+      packageName: 'gen-a',
+      semver: '1.0.0-rc.1'
+    })
+    assertEquals(version, '1.0.0-rc.1')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
 // Store original fetch to restore after tests
 const originalFetch = globalThis.fetch
 

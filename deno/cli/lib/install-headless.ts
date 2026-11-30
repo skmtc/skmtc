@@ -7,6 +7,7 @@
 
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
+import type { CompletedStack } from '@/lib/complete-stack.ts'
 
 type InstallHeadlessArgs = {
   skmtcRoot: SkmtcRoot
@@ -19,8 +20,9 @@ type InstallHeadlessArgs = {
   bundleFn?: typeof bundleHeadless
 }
 
-export type InstallHeadlessResult = {
+export type InstallHeadlessResult = CompletedStack & {
   projectName: string
+  /** The generators that the command names. */
   installed: string[]
   /**
    * Result of the post-install rebundle. Always `type: 'bundled'`.
@@ -44,14 +46,18 @@ export const installHeadless = async ({
 }: InstallHeadlessArgs): Promise<InstallHeadlessResult> => {
   const project = skmtcRoot.findProject(projectName)
 
-  // One call, so every generator's core is checked before anything is written.
-  await project.installGenerators({ moduleNames: generators.map(toJsrModuleName) })
-
-  const bundle = await bundleFn({ skmtcRoot, projectName })
+  // One call, so every generator's core is checked before anything is
+  // written, and a failed build puts every file back.
+  const { added, stillSkipped, built } = await project.installGenerators({
+    moduleNames: generators.map(toJsrModuleName),
+    build: () => bundleFn({ skmtcRoot, projectName })
+  })
 
   return {
     projectName,
     installed: generators,
-    bundle
+    added,
+    stillSkipped,
+    bundle: built
   }
 }

@@ -52,6 +52,11 @@ const moduleGraphSchema = v.object({
 /** The part of `deno info --json` output the check reads. */
 export type ModuleGraph = v.InferOutput<typeof moduleGraphSchema>
 
+/** A module graph, or why it could not be read. */
+export type ModuleGraphRead =
+  | { type: 'read'; graph: ModuleGraph }
+  | { type: 'unavailable'; reason: string }
+
 export type PackageCopy = {
   /**
    * The version, plus where the copy comes from when that isn't a JSR
@@ -152,6 +157,8 @@ type ModuleIdentity = {
   copy: string
   /** How the module appears in an `importedBy` list. */
   label: string
+  /** The version, when a registry serves the module. */
+  registryVersion?: string
 }
 
 type ToIdentityContext = {
@@ -234,7 +241,12 @@ const toModuleIdentity = (specifier: string, context: ToIdentityContext): Module
   if (pathMatch) {
     const [, scope, name, version] = pathMatch
     const packageName = `${scope}/${name}`
-    return { packageName, copy: version, label: `${packageName}@${version}` }
+    return {
+      packageName,
+      copy: version,
+      label: `${packageName}@${version}`,
+      registryVersion: version
+    }
   }
 
   return { copy: specifier, label: specifier }
@@ -337,26 +349,170 @@ export const toModuleGraphCheck = ({
   const check = toCheck(index, 'the module graph holds no @skmtc/core or @skmtc/lang-* module.')
   if (check.type === 'duplicates') return check
 
+  const failure = findGraphFailure({ graph, context })
+  return failure === undefined
+    ? check
+    : { type: 'unavailable', reason: `\`deno info\` ${failure.message}` }
+}
+
+type FindGraphFailureArgs = {
+  graph: ModuleGraph
+  context: ToIdentityContext
+}
+
+/** A module or an import in the graph that Deno could not load or resolve. */
+export type GraphFailure = {
+  /** `could not load <specifier>: <Deno's error>`, or `could not resolve …`. */
+  message: string
+  /** The packages and project folders that import it. The entry is not one. */
+  importedBy: string[]
+}
+
+/** The first module Deno could not load, or else the first import it could not resolve. */
+const findGraphFailure = ({ graph, context }: FindGraphFailureArgs): GraphFailure | undefined => {
+  const redirects = graph.redirects ?? {}
+
   const failedModule = graph.modules.find(module => module.error !== undefined)
   if (failedModule) {
+    const importers = graph.modules.filter(module =>
+      toTargets(module, redirects).includes(failedModule.specifier)
+    )
     return {
-      type: 'unavailable',
-      reason: `\`deno info\` could not load ${failedModule.specifier}: ${failedModule.error}`
+      message: `could not load ${failedModule.specifier}: ${failedModule.error}`,
+      importedBy: toImporterLabels(importers, context)
     }
   }
 
-  const failedImport = graph.modules
-    .flatMap(module => module.dependencies ?? [])
-    .find(dependency => dependency.code?.error !== undefined)
-  if (failedImport) {
-    return {
-      type: 'unavailable',
-      reason: `\`deno info\` could not resolve "${failedImport.specifier}": ${failedImport.code?.error}`
-    }
-  }
-
-  return check
+  const failedImports = graph.modules.flatMap(module =>
+    (module.dependencies ?? []).flatMap(({ specifier, code }) =>
+      code?.error === undefined ? [] : [{ module, specifier, error: code.error }]
+    )
+  )
+  const [failedImport] = failedImports
+  return failedImport === undefined
+    ? undefined
+    : {
+        message: `could not resolve "${failedImport.specifier}": ${failedImport.error}`,
+        importedBy: toImporterLabels([failedImport.module], context)
+      }
 }
+
+type GraphModule = ModuleGraph['modules'][number]
+
+/** The modules that `module` imports at runtime. */
+const toTargets = (module: GraphModule, redirects: Record<string, string>): string[] =>
+  (module.dependencies ?? []).flatMap(({ code }) =>
+    code?.specifier === undefined ? [] : [toModuleSpecifier(code.specifier, redirects)]
+  )
+
+const isEntry = ({ specifier }: GraphModule, { entryPath }: ToIdentityContext): boolean =>
+  specifier.startsWith('file:') && toCanonicalPath(fromFileUrl(specifier)) === entryPath
+
+const toImporterLabels = (importers: GraphModule[], context: ToIdentityContext): string[] => {
+  const labels = importers
+    .filter(module => !isEntry(module, context))
+    .map(({ specifier }) => toModuleIdentity(specifier, context).label)
+  return Array.from(new Set(labels)).sort()
+}
+
+/** One copy of a package. */
+export type ResolvedCopy = {
+  /** See {@link PackageCopy.version}. */
+  version: string
+  /** Set when a registry serves the copy, so that a project can pin it. */
+  registryVersion?: string
+}
+
+/** Says what the imports of an entry outside the project resolve to. */
+export type ImportResolver = {
+  /** Set when a part of the graph did not load. */
+  failure: GraphFailure | undefined
+  /** The copy that the entry's import of `importName` loads. */
+  toImportedCopy: (importName: string) => ResolvedCopy | undefined
+  /**
+   * The copies of `packageName` that the package behind `importName`
+   * imports. When it imports none itself, the copies that it loads through
+   * other packages.
+   */
+  toResolvedCopies: (importName: string, packageName: string) => ResolvedCopy[]
+}
+
+type ToImportResolverArgs = {
+  graph: ModuleGraph
+  projectPath: string
+  entryPath: string
+}
+
+export const toImportResolver = ({
+  graph,
+  projectPath,
+  entryPath
+}: ToImportResolverArgs): ImportResolver => {
+  const redirects = graph.redirects ?? {}
+  const context: ToIdentityContext = {
+    projectPath: toCanonicalPath(projectPath),
+    entryPath: toCanonicalPath(entryPath),
+    readManifest: readManifestFromDisk,
+    manifestCache: new Map()
+  }
+  const modules = new Map(graph.modules.map(module => [module.specifier, module]))
+  const entry = graph.modules.find(module => isEntry(module, context))
+
+  const toImportedModule = (importName: string): string | undefined => {
+    const dependency = entry?.dependencies?.find(({ specifier }) => specifier === importName)
+    const specifier = dependency?.code?.specifier
+    return specifier === undefined ? undefined : toModuleSpecifier(specifier, redirects)
+  }
+
+  const toModuleTargets = (specifier: string): string[] => {
+    const module = modules.get(specifier)
+    return module === undefined ? [] : toTargets(module, redirects)
+  }
+
+  return {
+    failure: findGraphFailure({ graph, context }),
+    toImportedCopy: importName => {
+      const imported = toImportedModule(importName)
+      return imported === undefined
+        ? undefined
+        : toResolvedCopy(toModuleIdentity(imported, context))
+    },
+    toResolvedCopies: (importName, packageName) => {
+      const imported = toImportedModule(importName)
+      if (imported === undefined) return []
+
+      // `forEach` also visits what is added while it runs, so this reads
+      // every module the import loads.
+      const loaded = new Set([imported])
+      loaded.forEach(specifier =>
+        toModuleTargets(specifier).forEach(target => loaded.add(target))
+      )
+
+      const importer = toModuleIdentity(imported, context)
+      const imports = Array.from(loaded).flatMap(specifier => {
+        const source = toModuleIdentity(specifier, context)
+        return toModuleTargets(specifier)
+          .map(target => toModuleIdentity(target, context))
+          .filter(
+            target => target.packageName === packageName && source.packageName !== packageName
+          )
+          .map(target => ({
+            isDirect: source.label === importer.label,
+            copy: toResolvedCopy(target)
+          }))
+      })
+      const direct = imports.filter(({ isDirect }) => isDirect)
+      const copies = (direct.length > 0 ? direct : imports).map(({ copy }) => copy)
+
+      return Array.from(new Map(copies.map(copy => [copy.version, copy])).values())
+    }
+  }
+}
+
+const toResolvedCopy = ({ copy, registryVersion }: ModuleIdentity): ResolvedCopy => ({
+  version: copy,
+  registryVersion
+})
 
 const toCanonicalPath = (path: string): string => {
   try {
@@ -368,43 +524,43 @@ const toCanonicalPath = (path: string): string => {
 
 const lockfileOutOfDate = 'The lockfile is out of date'
 
-/**
- * Resolves the project's `worker.ts` graph with `deno info --json` and
- * checks it. Never throws: when the graph can't be read the result is
- * `unavailable`.
- */
-export const checkModuleGraph: CheckModuleGraphFn = async (projectPath, options = {}) => {
-  const workerPath = options.entryPath ?? join(projectPath, 'worker.ts')
-  if (!existsSync(workerPath)) {
-    return { type: 'unavailable', reason: `${workerPath} does not exist yet.` }
-  }
+type ReadModuleGraphArgs = {
+  entryPath: string
+  /** The options of `deno info` that decide what the imports resolve to. */
+  resolutionArgs: string[]
+  timeoutMs?: number
+}
 
-  const signal =
-    options.timeoutMs === undefined ? undefined : AbortSignal.timeout(options.timeoutMs)
+/**
+ * Resolves the graph of `entryPath` with `deno info --json`. Never throws:
+ * when the graph can't be read the result is `unavailable`.
+ */
+export const readModuleGraph = async ({
+  entryPath,
+  resolutionArgs,
+  timeoutMs
+}: ReadModuleGraphArgs): Promise<ModuleGraphRead> => {
+  const signal = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs)
 
   try {
     const { success, stdout, stderr } = await new Deno.Command('deno', {
       args: [
         'info',
         '--json',
-        ...(options.frozen ? ['--frozen'] : []),
-        ...(options.entryPath ? ['--config', join(projectPath, 'deno.json')] : []),
+        ...resolutionArgs,
         ...toDependencyAgeArgs(),
         // Named relative to `cwd`: on Windows an absolute path here gives
         // a graph with no `@skmtc/core` in it.
-        basename(workerPath)
+        basename(entryPath)
       ],
-      cwd: dirname(workerPath),
+      cwd: dirname(entryPath),
       stdout: 'piped',
       stderr: 'piped',
       signal
     }).output()
 
     if (signal?.aborted) {
-      return {
-        type: 'unavailable',
-        reason: `\`deno info\` took longer than ${options.timeoutMs}ms.`
-      }
+      return { type: 'unavailable', reason: `\`deno info\` took longer than ${timeoutMs}ms.` }
     }
 
     if (!success) {
@@ -418,33 +574,58 @@ export const checkModuleGraph: CheckModuleGraphFn = async (projectPath, options 
     }
 
     const parsed = v.safeParse(moduleGraphSchema, JSON.parse(new TextDecoder().decode(stdout)))
-    if (!parsed.success) {
-      return { type: 'unavailable', reason: '`deno info --json` output has an unexpected shape.' }
+    return parsed.success
+      ? { type: 'read', graph: parsed.output }
+      : { type: 'unavailable', reason: '`deno info --json` output has an unexpected shape.' }
+  } catch (error) {
+    return {
+      type: 'unavailable',
+      reason: signal?.aborted
+        ? `\`deno info\` took longer than ${timeoutMs}ms.`
+        : error instanceof Error
+          ? error.message
+          : String(error)
     }
+  }
+}
 
+/**
+ * Resolves the project's `worker.ts` graph and checks it. Never throws:
+ * when the graph can't be read or checked the result is `unavailable`.
+ */
+export const checkModuleGraph: CheckModuleGraphFn = async (projectPath, options = {}) => {
+  const entryPath = options.entryPath ?? join(projectPath, 'worker.ts')
+  if (!existsSync(entryPath)) {
+    return { type: 'unavailable', reason: `${entryPath} does not exist yet.` }
+  }
+
+  const read = await readModuleGraph({
+    entryPath,
+    resolutionArgs: [
+      ...(options.frozen ? ['--frozen'] : []),
+      ...(options.entryPath ? ['--config', join(projectPath, 'deno.json')] : [])
+    ],
+    timeoutMs: options.timeoutMs
+  })
+  if (read.type === 'unavailable') return read
+
+  try {
     const check = toModuleGraphCheck({
-      graph: parsed.output,
+      graph: read.graph,
       projectPath: toCanonicalPath(projectPath),
       entryPath: options.entryPath === undefined ? undefined : toCanonicalPath(options.entryPath)
     })
     return check.type === 'single-copies'
       ? {
           ...check,
-          localFiles: parsed.output.modules
+          localFiles: read.graph.modules
             .map(module => module.specifier)
             .filter(specifier => specifier.startsWith('file:'))
             .map(specifier => fromFileUrl(specifier))
         }
       : check
   } catch (error) {
-    return {
-      type: 'unavailable',
-      reason: signal?.aborted
-        ? `\`deno info\` took longer than ${options.timeoutMs}ms.`
-        : error instanceof Error
-          ? error.message
-          : String(error)
-    }
+    return { type: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
   }
 }
 

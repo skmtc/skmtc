@@ -31,9 +31,10 @@ remediation.
 
 ### `--offline`
 
-Skip the registry lookup behind `cli-version-current`, and the
-`deno info` module-graph read behind `project-package-copies`, which
-downloads on a cold Deno cache. Both checks then report `skipped`.
+Skip the registry lookup behind `cli-version-current`, the
+`deno info` module-graph read behind `project-package-copies`, and the
+build behind `project-required-generators`. The last two can download
+packages. The three checks then report `skipped`.
 Every other check is filesystem-only,
 so this makes the whole command network-free. Without it the lookup is bounded at 2
 seconds and degrades to `skipped` anyway — use `--offline` when a run
@@ -73,6 +74,7 @@ For each project under `.skmtc/<project>/`:
 | `project-alias/<project>` | `settings.basePath` is the folder that the app's `@/` import alias points to. Generated files import each other through `@/`, so a `warning` here means those imports do not resolve in the app. The alias is read from `compilerOptions.paths` of `tsconfig.json`, `tsconfig.app.json` or `jsconfig.json`, or from `imports` of `deno.json` or `deno.jsonc`. `skipped` when none of those files states an alias, when the alias points to a folder outside the Skmtc root, when a config that the tsconfig `extends` cannot be read (the message names it), when the project sets `settings.packages`, or when it has no `basePath`. |
 | `project-core-pin/<project>` | The project's `@skmtc/core` import pin matches the CLI's |
 | `project-package-copies/<project>` | One copy of `@skmtc/core` and of each `@skmtc/lang-*` package in the module graph of `worker.ts` (`deno info --frozen`, bounded at 20s, never writes `deno.lock`), which names the packages that import each copy. `error` when the graph holds two copies — `generate` refuses to build it; `ok` lists the single copies; `skipped` for a project that generates on its stack server (`skmtc.config.json#serverUrl`), with `--offline`, or when the graph can't be read — before the first `skmtc generate`, or after a pin edit that no build has written to `deno.lock` yet. |
+| `project-required-generators/<project>` | The project has each generator that an entry declares in `projections`, including the entries that `settings.skip` names. `error` names each missing generator and the generators that need it. If a published generator needs it, the hint installs that generator again at its current version. If only a cloned or local generator needs it, the hint installs the missing generator and gives the `settings.skip` entry to add. The check builds and runs the entries in a temporary directory, with a copy of `deno.lock`. It writes nothing to the project, and it reads one project at a time. The graph read and the build have a limit of 20s each, and the run has a limit of 10s. `skipped` for a project that generates on its stack server (`skmtc.config.json#serverUrl`), with `--offline`, or when the entries do not load (the message gives the reason). |
 | `project-manifest/<project>` | `manifest.json` (if present) parses and matches the schema the current `@skmtc/core` expects |
 | `project-enrichments/<project>` | The last generate's `manifest.enrichmentWarnings` has no `warning`-level entries — dead enrichment config (typo'd generator ids, paths, methods, model names; schema-dropped keys) surfaces here between runs. `info` entries (enrichments on deliberately skipped items) keep the check `ok`. Skips when the manifest is missing, broken (deferred to `project-manifest`), or written by a core older than 0.28.0. |
 | `project-worker-pin/<project>` | The project pins `@skmtc/worker` — the generated `worker.ts` needs it to bundle. `ok` before the first build (`skmtc generate` or `skmtc bundle`) writes `worker.ts`; `warning` with a `skmtc bundle` hint when the pin is missing — `bundle` writes the pin for every project, including `skmtc.config.json#serverUrl` ones that `generate` never builds. |

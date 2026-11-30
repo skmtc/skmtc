@@ -35,7 +35,8 @@ export const ensureWorkerDeps = async (rootDenoJson: RootDenoJson): Promise<bool
   return addedCore || addedCoreWorker || addedWorker
 }
 
-const ensureCorePin = async (rootDenoJson: RootDenoJson): Promise<boolean> => {
+/** The `@skmtc/core` part of {@link ensureWorkerDeps}. */
+export const ensureCorePin = async (rootDenoJson: RootDenoJson): Promise<boolean> => {
   if (rootDenoJson.contents.imports?.['@skmtc/core'] !== undefined) {
     return false
   }
