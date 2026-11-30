@@ -1,4 +1,4 @@
-import { hasParentSegment, isAbsolutePath } from '@skmtc/core'
+import { hasParentSegment, isAbsolutePath } from '@skmtc/core/normalizeWorkspacePath'
 
 /**
  * `basePath` in skmtc.config.json is resolved relative to the SKMTC root

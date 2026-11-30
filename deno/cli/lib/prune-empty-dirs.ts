@@ -23,7 +23,7 @@
 
 import { dirname, join, resolve, SEPARATOR } from '@std/path'
 import type { ClientSettings } from '@skmtc/core/Settings'
-import { toWorkspacePath } from '@skmtc/core'
+import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 
 type AnchorDirs = {
   floorDir: string

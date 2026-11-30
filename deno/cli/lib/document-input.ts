@@ -1,5 +1,5 @@
 import { stringToSchema, toV3Document } from '@skmtc/convert'
-import type { SkmtcDocumentInput } from '@skmtc/core'
+import type { SkmtcDocumentInput } from '@skmtc/core/SkmtcDocument'
 import { fileTypeToProtocol, type FileType } from '@/lib/types.ts'
 
 /**

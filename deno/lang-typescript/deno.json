@@ -11,6 +11,6 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.63.3"
+    "@skmtc/core": "jsr:@skmtc/core@^0.63.4"
   }
 }

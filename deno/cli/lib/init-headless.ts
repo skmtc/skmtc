@@ -17,7 +17,7 @@
  */
 
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
-import { hasParentSegment, isAbsolutePath } from '@skmtc/core'
+import { hasParentSegment, isAbsolutePath } from '@skmtc/core/normalizeWorkspacePath'
 
 type InitHeadlessArgs = {
   skmtcRoot: SkmtcRoot

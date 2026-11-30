@@ -21,7 +21,7 @@
  * forward path below the root, so no `basePath` can be that folder.
  */
 
-import { hasParentSegment, isAbsolutePath } from '@skmtc/core'
+import { hasParentSegment, isAbsolutePath } from '@skmtc/core/normalizeWorkspacePath'
 import { parse } from '@std/jsonc'
 import { existsSync } from '@std/fs/exists'
 import { dirname } from '@std/path/dirname'

@@ -11,7 +11,7 @@
     "test": "deno test --allow-all"
   },
   "imports": {
-    "@skmtc/core": "jsr:@skmtc/core@^0.63.3",
+    "@skmtc/core": "jsr:@skmtc/core@^0.63.4",
     "@std/path": "jsr:@std/path@^1.0.9"
   }
 }

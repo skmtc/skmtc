@@ -1,10 +1,8 @@
 import type { ClientSettings } from '@skmtc/core/Settings'
-import type {
-  EnrichmentDefaults,
-  EnrichmentDescriptor,
-  ParseIssue,
-  SupportedSubjects
-} from '@skmtc/core'
+import type { EnrichmentDefaults } from '@skmtc/core/EnrichmentDefaults'
+import type { EnrichmentDescriptor } from '@skmtc/core/EnrichmentDescriptor'
+import type { ParseIssue } from '@skmtc/core/ParseIssue'
+import type { SupportedSubjects } from '@skmtc/core/SupportedSubjects'
 import { toDocumentInput } from '@/lib/document-input.ts'
 import { toEngineSettings } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
