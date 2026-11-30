@@ -1,0 +1,58 @@
+# Retro: #553, install and clone add the generators that the stack needs
+
+## 1. Summary
+
+#553 asked `install` and `clone` to add each generator that an entry declares in `projections`, and to put it in `settings.skip`. It also asked `doctor` to report one that is missing. A failed command must change no project file. PR #555 delivered it as cli 0.16.0 (squash 899bc8e4, CI green, on JSR). With the published CLI, follow_on ran the README quick start, also in a pseudo-terminal, and it writes 6 Zod files and no types. The review had 15 inline findings (3 blocking, 12 should-fix), and all were fixed. Two of the blocking ones were in fixes: one from my self-review, one from `address`.
+
+Run `2026-11-30-nny2wb`: 3h 07m, 20,829 input, 88.8M cached and 646,277 output tokens, about $50.13 without forked reviews. implement cost the most ($17.46, 46m). It was worth it for the feature and its tests, but not for its first version plan. After the review, address and check together cost $19.23. Their two visits are not separate in the figures.
+
+## 2. Findings
+
+| What happened | Cost | Kind | The change that prevents it | Issue |
+| --- | --- | --- | --- | --- |
+| The ticket said to copy `createReadOnlyBundle`, which fails for a project in the app's Deno workspace. My read failed there too, and `install` regressed. The hand-written workspace config in 052bcfb3 then broke installs with ordinary parent configs and could load the wrong copy. The reviewer fixed more cases in fd602aaf, and some are left (Deferred, item 7). | 2 blocking and 2 should-fix findings over 2 review rounds, and part of both address and check visits | ticket | `orbital-ticket-prep`: before Context names code to copy, run it in each project layout that the changed command accepts, and list the layouts that must work. | triage |
+| The ticket did not say what happens when one added generator changes another's version. My self-review fix (04eb81da) kept old minimum versions, so `install` could pin a version that no generator resolves. The new plan in 052bcfb3 still checked generators that a version change drops, as 06a62903 did. | 1 blocking and 1 should-fix finding; the plan was rewritten once and reordered once | ticket | `orbital-ticket-prep`: when a ticket says "until none is missing", give the rule for a choice that a later step changes, and for a circle. | triage |
+| I listed a hidden `deno.json` write error as "Proposed, not built". It broke the ticket's rule that a failed command changes no file. In the terminal UI, `install` could report success after it changed only `skip`. | 1 should-fix finding in the first round | workflow | implement prompt: for each "Proposed, not built" item, quote the ticket rule that still holds without it. If none can be quoted, build the item. | [orbital-workflows#80](https://github.com/dmitrigrabov/orbital-workflows/issues/80) |
+| `install` could wait forever on an entry that never finishes loading. My self-review and the xhigh review missed it. A review of #557 found it, and the delivery lead sent it during address. | 1 should-fix finding, a reproduction and another commit in address | review-rule | Reviewer rules: for each new wait on code or a process that the change does not control, name its time limit and the caller that sets it. | triage |
+| After 0.16.0 adds gen-typescript for gen-zod, updating gen-zod alone can exit 2 with a core conflict. Exact core pins cause it, and the message does not say why gen-typescript is there. follow_on found it with published packages. Our update test has no core change. | A defect after release. Naming both generators works (Deferred, follow_on A) | ticket | `orbital-ticket-prep`: for a command that adds packages, try the next update on the real published versions, and put the expected result in "Done when". | triage |
+| Main moved during the run. Merging #558 gave conflicts in `marketplace.json`, `plugin-release.json`, `plugin.json` and the skills README, because #555 and #558 both changed skill and plugin release data. Merging #556 gave one in `cli/deno.json`. | 2 merges of main in address, each with new version and docs checks; the first pre-push tests took 4m 35s and the second 4m 10s, shared with fixes | tool-cost | `deno/.scripts/bump-plugin.ts` and the Publish workflow: set the plugin version and digest on main at release, not in each pull request. | triage |
+| The session prompt allows `sed`, heredocs and scripts for edits. The step and the owner's rules forbid them. I tried a script on `duplicate-packages.ts`, which failed before it wrote. I also made two temporary files in the repository with heredocs, and deleted them. | 1 failed call, and the same edits made again by hand | steering | The bypass-permissions text that Orbital agents get: remove "make small, mechanical file changes with sed, heredocs, or short scripts", or say that stricter rules win. | triage |
+| The worktree root is a directory named `deno`, and the workspace is a second `deno/` inside it. Paths in implement and the first git command in follow_on were one level off, as earlier retros say (#444, #461, #507, #524, #546). | 4 failed calls at the start of implement, then absolute paths; 1 call in follow_on | workflow | `create_worktree`: name the directory after the run only, not the repository. | triage |
+
+## 3. Keep
+
+- Break the line that each rule needs, in a copy outside the worktree, and run the tests. This found a lock test that could not fail, and one that still passed when all versions changed at once. Check that a break is narrow: one broad break failed 65 tests and proved nothing. Add this to the implement and address prompts.
+- Ask the tool for its rules before you write them again. A short probe showed that Deno's `links` matched workspace members in each case I compared, so the import scopes could go. A probe before 052bcfb3 could have saved a round. Write this in `orbital-ticket-prep`.
+- follow_on used the real installer in a temporary home, and checked an old project, the terminal path, other generators and an update. That found defect A. Write this in the follow_on prompt for CLI releases.
+
+## 4. Deferred
+
+From the [Deferred findings](https://github.com/skmtc/skmtc/pull/555#issuecomment-7287783948) comment, with the details and fixes. Paths are from `deno/`. Triage item 7 first:
+
+- **7.** `cli/lib/enclosing-workspace.ts`: for a project in the app's Deno workspace, the read's hand-built config can differ from the build. Left: some JSONC syntax, a member's `package.json` dependencies, npm-only links, and `jsr:` imports of the root's own package. `install` or `clone` can fail there, or the read can load another copy. `doctor` can skip or be wrong.
+- **1.** `core/types/Settings.ts:189` and CLI writes through `ClientJson`: a model entry's `[]` in `skip` becomes `{}`. A user who skips one model meets it when a command writes the parsed config. The reviewer reproduced it with a changed `source`. `generate --save`, `pull`, `push` and `project` are from reading the code. `install` and `clone` avoid it.
+- **2.** `cli/lib/complete-stack.ts`, `readMissing`: a stopped `install` or `clone` leaves `.skmtc-stack-*.json`, which the recommended `.gitignore` does not cover. From reading the code. Ctrl-C after the first write also skips the restore.
+- **3.** `cli/lib/missing-generators.ts` and other lock readers: they use only the default lock. With a custom `lock` path, an unrelated `install` can move a locked generator. A failed `install` left a custom lock at a workspace root changed. A user with that setting meets it.
+- **4.** `RootDenoJson.addWorkspace` and the `replacedFolders` filter: `clone --force` fails when `workspace` has `gen-a`, not `./gen-a`. A user who wrote that entry meets it on the first replace.
+- **5.** `toCloneConflictText` in `cli/lib/clone-headless.ts`: it can blame a local generator that is not part of the core conflict, and suggest replacing it. A user with a local generator meets it. From reading the code.
+- **6.** `createReadOnlyBundle` in `cli/lib/create-bundle.ts`: it cannot build a project in the app's workspace. `describe`, `status` and `clean` use it. The function was run, the commands were not.
+
+From follow_on, with published packages (its summary, no link):
+
+- **A.** Core check and `CoreConflictError` in `cli/lib/stack-core.ts`: with gen-zod 0.6.7 and the added gen-typescript 0.2.34, `install @skmtc/gen-zod@0.6.8` exits 2 (core 0.60.0 and 0.60.1). Updating 0.6.1 to 0.6.10 also fails. The advice to use the same core minor is wrong here. Naming both works, but an older target needs the matching gen-typescript version. 0.15.10 gives this error when both were installed by hand. Now users who named only gen-zod meet it.
+- **B.** gen-valibot and gen-zod together (skmtc-generators): `generate` writes 0 files and exits 1 with `Registered definition mismatch`, because both write the same names to the same paths. The new `doctor` check is `ok`. It also happens when gen-tanstack-query-fetch-zod adds gen-zod.
+- **C.** The installer's `--allow-run=deno,sh,cmd`: on macOS, each installed command whose output follow_on did not filter printed `Failed to resolve 'cmd'`. macOS users meet it.
+- **D.** `generate` output: a failed run prints long bundle stack traces, and the failure several times. Anyone with a failed run meets it.
+- **Not checked live:** an update whose new version declares one more generator, failed commands that keep file bytes, Windows by hand, the PowerShell installer, a compiled binary, and other interactive screens.
+
+From the author and the reviewer ([PR #555](https://github.com/skmtc/skmtc/pull/555)):
+
+- 854624e2 and fd602aaf: the reviewer's own fixes for 6 defects (restore copies, temporary config, locks and root links). Nobody else reviewed them. A mistake there affects `install`, `clone`, `doctor` or `deploy`.
+- `UnsettledStackError`: a stack that 854624e2 could install can now fail as a circle of versions. The [reviewer accepted it](https://github.com/skmtc/skmtc/pull/555#discussion_r4744206795). A user with such versions must name one.
+- `links` in `cli/lib/enclosing-workspace.ts`: run only on Deno 2.9.8. Nobody checked which release added it. A workspace user on an older Deno can meet a failed read.
+- `cli/lib/doctor-headless.ts`: with an empty cache and 16 projects at once, 2 were `skipped` (the one I read had a failed build). I made the new check sequential, but not `project-package-copies`, and did not find the cause.
+- `write()` in `RootDenoJson` and `PackageDenoJson`, and other users of `writeFileSafeDir` in `cli/lib/file.ts`: they still only log an error. A user with a read-only file meets it in commands other than `install` and `clone`.
+- `Jsr.getLatestMeta`: an unknown generator that the user names can still end in an uncaught error. A user who mistypes a name meets it.
+- `docs/using/tutorials/02-multiple-generators.md`: it says that the output is identical after a different install order, but 6 files differ in definition order. The CLI before #553 also gave 6 different files. A reader who compares them meets it.
+- `cli/tasks/InstallGeneratorsTask.tsx`: in its view tests, with no `App`, the install runs again and again. The old test checked only its first call. From reading the code, the real app leaves the view first. Anyone who adds a view test that counts calls meets it.
+- Tests: none shows the `writeClone` write race, a failed write of a clone's own `deno.json`, or the 5-minute limit. I did not break each guard alone. The three null configs with no workspace were not shown to fail without b83ffdcd. Casts are left in other view tests. Anyone who changes this code meets these gaps.
