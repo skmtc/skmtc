@@ -476,13 +476,15 @@ the engine stops and your platform code begins.
 | **Hosting generators** | Generators are ordinary JSR packages (`@skmtc/gen-*`). `jsr.skmtc.dev` is already a JSR-compatible private registry. | A registry UX; discovery, search, featured ranking; the publish pipeline. |
 | **Running generators** | A run needs a **bundle** — `worker.ts` (templated from the import map) compiled to `bundle.js`. `toArtifacts` then executes it. Three reference hosts exist: local Worker (CLI), Hono `POST /artifacts` (`@skmtc/server`), the Worker message protocol (`@skmtc/worker`). | The run service: validate → convert → `toArtifacts` → return/store `{ artifacts, manifest }`. Bundle build & cache. Execution pooling if you need throughput. |
 | **Tracing** | `traceId` / `spanId` / `deploymentId` / `region` already populate the manifest and `StackTrail`; the `results` tree is trace-addressable. | Shipping them to an observability backend; cross-run dashboards. |
-| **Provenance** | The attribution / gen-maps subsystem (§8): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
+| **Provenance** | The attribution / gen-maps subsystem (§9): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
 
 ### `@skmtc/server` is the seed of the SaaS
 
-`server/src/createServer.ts` is ~150 lines: a Hono app with
-`POST /artifacts` (validate a discriminated body → convert →
-`toArtifacts` → `{ artifacts, manifest }`), `GET /generators`, and
+`server/src/createServer.ts` is a Hono app. Its main route is
+`POST /artifacts`: validate a body with exactly one of `schema` or
+`source` → convert → `toArtifacts` → `{ artifacts, manifest, logs,
+sidecars, generationMap }`. A run that fails has no `sidecars` or
+`generationMap`. The other routes include `GET /generators` and
 `POST /to-v3-json`. A production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.
 The MCP host already calls a deployed instance of this server.

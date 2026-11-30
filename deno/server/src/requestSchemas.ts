@@ -69,10 +69,15 @@ export const schemaInputBody = v.pipe(
     )),
     source: v.optional(sourceSchema),
     clientSettings: v.optional(settingsSchema),
-    /** Schema source identifier stamped onto each sidecar's `src` field
-     *  (e.g. `'openapi.json'`). Optional — defaults to the resolved `source`
-     *  URL when one was fetched, else to the protocol name. */
-    schemaSrc: v.optional(v.string()),
+    schemaSrc: v.optional(v.pipe(
+      v.string(),
+      v.description(
+        "The name of the schema source in the `src` field of each sidecar, " +
+          "such as `openapi.json`. The default is the resolved `source` URL " +
+          "when the server fetched one, else the protocol name. It has no " +
+          "effect when the response has no sidecars.",
+      ),
+    )),
   }),
   v.check((body) => hasExactlyOneInput(body), EXACTLY_ONE_MESSAGE),
 );
@@ -92,7 +97,7 @@ export const postArtifactsBody = v.pipe(
           "its definitions in another order. A stack that works without " +
           "`attribution: false` can fail with it. The run fails when a " +
           "generator writes to or reads from a file that was already " +
-          "complete. This occurs when it inserts a projection that its " +
+          "complete. For example, it inserts a projection that its " +
           "entry does not list in `projections`, or a model that the " +
           "subject does not reach through `$ref`s. The response then has a " +
           "`RUN_FAILED` issue in `manifest.parseIssues` and no files.",
