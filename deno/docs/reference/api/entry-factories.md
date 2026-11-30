@@ -1,10 +1,20 @@
 # Entry factories
 
-> The two factories that produce a generator's pipeline entry —
-> `toOasOperationEntry` and `toModelEntry`.
-> Each takes a config object and returns a `*Entry` value whose
-> `type` discriminator routes it through the dispatcher's matching
-> per-kind loop.
+> An Entry is the object that represents a generator to core.
+> `toOasOperationEntry` and `toModelEntry` make it from a config
+> object. The `type` of the Entry says which subjects core gives to
+> the generator: operations or models.
+
+An Entry holds what core must know about the generator as a whole:
+
+- which generator it is (`id`);
+- which subjects the generator takes (`type`, `isSupported`);
+- which settings a consumer can give it (`toEnrichmentSchema`);
+- what to do with each subject (`transform`).
+
+A generator has one Entry. The names, kinds and files of its
+definitions are in its [projection bases](projection-bases.md), and it
+can have many of those.
 
 A generator's `src/mod.ts` calls one of these factories and exports
 the result as the package default. The pipeline iterates over the
@@ -38,7 +48,7 @@ Argument-shape type files:
 | **`transform` subject arg** | `operation: OasOperation` | `ref: RefParts` |
 | **`transform` return** | `void` | `void` |
 | **`isSupported`** | Optional; default `() => true` | Optional; default `() => true` (predicate gets `ref`, no `operation`) |
-| **Enrichment routing path (projection-base `toEnrichments`)** | `enrichments.<id>.<operation.path>.<operation.method>.<variant>` | `enrichments.<id>.<refName>.<variant>` |
+| **Enrichment routing path** | `enrichments.<id>.<operation.path>.<operation.method>.<variant>` | `enrichments.<id>.<refName>.<variant>` |
 | **Companion projection-base factory (veneer)** | `toTsOasOperationProjectionBase` | `toTsModelProjectionBase` |
 
 The two factories share the same backbone; the differences are
@@ -132,17 +142,17 @@ toOasOperationEntry<EnrichmentSchema>({
 })
 ```
 
-Core reads only statics from the list (`id`, `type`, `toEnrichments`,
-`toExportPath`), and constructs nothing. With the list, core can know
+Core reads only statics from the list (`id`, `type`, `toExportPath`),
+and constructs nothing. With the list, core can know
 before a run which files the generator can write. The list is
 optional. In a run with [`onArtifact`](to-artifacts.md#onartifact), a list
 that does not have a projection the generator inserts can make the run fail.
 
-Projections can have the same `type`, `id`, `toEnrichments` function and
-`toExportPath` function. Core compares the functions by reference. To find
-the files before the run, core asks only one of these projections, and uses
-its answer for the others. Thus, the answer of such a static must not
-change with the class that core calls it on, through `this`.
+Projections can have the same `type`, `id` and `toExportPath` function.
+Core compares the function by reference. To find the files before the
+run, core asks only one of these projections, and uses its answer for
+the others. Thus, the answer of `toExportPath` must not change with the
+class that core calls it on, through `this`.
 
 ### `toEnrichmentDefaults?: ({ context, <operation|ref>, variant }) => EnrichmentType | undefined` (optional)
 
@@ -162,7 +172,7 @@ preview-worthy artifact (forms, tables, types).
 
 ```ts
 toPreviewModule: ({ context, operation, variant }) => {
-  const enrichments = MyProjection.toEnrichments({ operation, context, variant })
+  const enrichments = myEntry.toEnrichments({ context, operation, variant })
 
   return {
     name: MyProjection.toIdentifierName({ operation, enrichments, variant }),
@@ -172,7 +182,9 @@ toPreviewModule: ({ context, operation, variant }) => {
 ```
 
 `toIdentifierName` returns the name string directly; `PreviewModule`
-is `{ name: string; exportPath: string }`.
+is `{ name: string; exportPath: string }`. The config uses the entry
+that it makes, so
+[give the entry its type](#toenrichments-made-by-the-factory).
 
 ### `toEnrichmentRequest?: <R extends EnrichmentType>(operation|ref) => EnrichmentRequest<R> | undefined` (optional)
 
@@ -213,23 +225,21 @@ Three rules:
 2. **The predicate receives no enrichments.** The args are
    `{ context, operation, variant }` (models:
    `{ context, ref, variant }`) — a gate that needs
-   already-authored enrichment values reads them via the projection
-   base's `toEnrichments({ operation, context, variant })`.
-3. **Other generators can probe it.** The generator's `isSupported`
-   is also declared on the projection-base config and re-exposed as
-   a static on the projection-base class
-   (`MyProjection.isSupported`), so peers can ask "would *that*
-   generator handle this operation?" — the foundation of the
-   [operation-reference protocol](../../concepts/cross-generator-coordination.md#pattern-operation-reference-consumer-chosen-peer).
+   already-authored enrichment values reads them with
+   `myEntry.toEnrichments({ context, operation, variant })` (models:
+   `{ context, ref, variant }`).
+3. **Only the entry has it.** A projection base has no
+   `isSupported`, and an insert does not ask a peer. A generator that
+   inserts a peer takes only the subjects that the peer can render.
+   To share a predicate with other generators, export the function
+   from your package.
 
 **Model entries have an optional `isSupported`, symmetric with
 operations.** The three rules above all apply, with one shape
 difference: the model predicate receives `{ context, ref,
 variant }` (no `operation`) — resolve the schema yourself when the
 gate needs it. When omitted it defaults to `() => true`, so every
-model is dispatched. The projection-base static
-`MyProjection.isSupported` is probed by `insertModel` (peer
-capability), exactly as the operation static is by `insertOperation`.
+model is dispatched.
 
 ```ts
 isSupported({ context, ref }) {
@@ -238,9 +248,9 @@ isSupported({ context, ref }) {
 }
 ```
 
-For a ref into a `$defs` entry or a property, `insertModel` calls the
-predicate with that ref. Pass the whole `ref` to `resolveSchemaRefOnce`,
-so the lookup finds the deep target, not a component of the same name.
+The predicate gets the whole `ref` (`{ refName, refPath }`). Pass it
+whole to `resolveSchemaRefOnce`, so the lookup finds a deep target, not
+a component of the same name. An insert calls no predicate.
 
 ## What the factory returns
 
@@ -253,8 +263,41 @@ config you handed in, plus:
 - `isSupported` — always present on a built entry (defaulted to
   `() => true` when omitted).
 - `supportsVariant` — always present (defaulted to `() => false`).
+- `toEnrichments` — see the next section.
 
-The returned shape (from the source types):
+### `toEnrichments` (made by the factory)
+
+```ts
+toEnrichments: ({ context, operation, variant }) => EnrichmentType  // operation entry
+toEnrichments: ({ context, ref, variant }) => EnrichmentType        // model entry
+toEnrichments: ({ context, webhook, variant }) => EnrichmentType    // webhook entry
+```
+
+The enrichments of the generator for one subject and variant. The
+config does not have this key: the factory makes the method from `id`
+and `toEnrichmentSchema`. The method gives the place of the subject's
+values to
+[`context.parseEnrichments`](generate-context.md), which reads and
+parses them. Core calls it for each Projection. In a Projection, read
+`this.settings.enrichments`. Call `toEnrichments` where there are no
+settings, such as in `transform`, `isSupported` or `toPreviewModule`.
+
+If the config of an entry uses the entry, give the entry its type.
+Without the type, TypeScript reports TS7022:
+
+```ts
+const myEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
+  // …
+  transform: ({ context, operation, variant }) => {
+    const enrichments = myEntry.toEnrichments({ context, operation, variant })
+    // …
+  }
+})
+```
+
+### The returned shape
+
+From the source types:
 
 ```ts
 // OAS — operation/oas/toOasOperationEntry.ts
@@ -263,6 +306,7 @@ type OasOperationEntry<E = undefined> = {
   type: 'oasOperation'
   transform: (args: TransformOasOperationArgs) => void
   toEnrichmentSchema: () => v.GenericSchema<E>
+  toEnrichments: (args: ToOasOperationEnrichmentsArgs) => E
   isSupported: (args: IsSupportedOasOperationArgs) => boolean
   supportsVariant: () => boolean
   toPreviewModule?: (args: ToOasOperationPreviewModuleArgs) => PreviewModule
@@ -277,6 +321,7 @@ type ModelEntry<E = undefined> = {
   type: 'model'
   transform: (args: TransformModelArgs) => void
   toEnrichmentSchema: () => v.GenericSchema<E>
+  toEnrichments: (args: ToModelEnrichmentsArgs) => E
   isSupported: (args: IsSupportedModelArgs) => boolean   // subject is ref, not operation
   supportsVariant: () => boolean
   toPreviewModule?: (args: ToModelPreviewModuleArgs) => PreviewModule
@@ -292,12 +337,13 @@ type ModelEntry<E = undefined> = {
 
 ```ts
 // gen-curl/src/mod.ts
-import { toOasOperationEntry } from '@skmtc/core'
+import { toOasOperationEntry, type OasOperationEntry } from '@skmtc/core'
 import { CurlCmd } from './CurlCmd.ts'
 import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
-const curlEntry = toOasOperationEntry<EnrichmentSchema>({
+// `toPreviewModule` uses the entry, so the entry has its type.
+const curlEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
 
@@ -310,7 +356,7 @@ const curlEntry = toOasOperationEntry<EnrichmentSchema>({
   },
 
   toPreviewModule: ({ context, operation, variant }) => {
-    const enrichments = CurlCmd.toEnrichments({ operation, context, variant })
+    const enrichments = curlEntry.toEnrichments({ context, operation, variant })
 
     return {
       name: CurlCmd.toIdentifierName({ operation, enrichments, variant }),
@@ -386,15 +432,19 @@ maps would step on each other. Run such pipelines sequentially.
 
 ## Relationship to the projection-base factory
 
-`src/mod.ts` (the Entry) and `src/base.ts` (the projection base)
-are two different factory calls with overlapping config:
+The Entry (`src/mod.ts`) represents the generator. A projection base
+(`src/base.ts`) is the foundation of Projections in the generator. A
+field is on the Entry when it describes the generator, and on the base
+when it describes definitions. Two fields are on both: `id`, which
+connects the base to its generator, and `toEnrichmentDefaults`, which
+the Entry usually takes from the base.
 
 | Config field | Entry (`src/mod.ts`) | Projection base (`src/base.ts`) |
 |---|---|---|
 | `id` | yes | yes (must match) |
 | `transform` | yes | — |
-| `isSupported` | yes (both) | yes (both) |
-| `toEnrichmentSchema` | yes | yes (must match) |
+| `isSupported` | yes | — |
+| `toEnrichmentSchema` | yes | — (the base takes the type, as its type argument) |
 | `toIdentifierName` | — | yes |
 | `toIdentifierType` | — | yes |
 | `toExportPath` | — | yes |
@@ -404,12 +454,36 @@ are two different factory calls with overlapping config:
 | `supportsVariant` | yes | — |
 | `projections` | yes (optional) | — |
 
-The two factories don't share code. Both need the `id` and
-`toEnrichmentSchema`, so the convention is to declare them once at
-the package level (in `deno.json` and `src/enrichments.ts`) and
-re-use them. If they drift, the projection base's `toEnrichments`
-parsing won't align with the enrichment block the entry's `id`
-routes to — a silent bug.
+The two factories don't share code. Both need the `id`, so the
+convention is to take it from `deno.json` in both.
+
+The enrichment schema is on the entry only. The enrichments of a
+generator are one block under its `id`, so the schema is the
+generator's. When core makes the settings of a projection, it finds
+the entry with the projection's `id`, and calls its `toEnrichments`.
+The projection gets the result. This gives three rules:
+
+- **Give the projections of a generator the `type` of its entry.** An
+  entry knows where to find the values of its own kind of subject only.
+  Core refuses a projection that has a different type.
+
+- **Put each generator that another generator inserts in the stack.**
+  An insert of a generator that is not in the stack fails. Before the
+  run starts, it reads the `projections` of each entry that
+  `settings.skip` does not name. It fails if the stack lacks one of
+  their generators, and the message names each one. A peer in the
+  stack takes every subject. To stop that, name the peer in
+  `settings.skip`. Its entry stays in the stack, and the run writes
+  only what another generator inserts. The peer's own peers must be in
+  the stack too. The check before the run does not look for them. If
+  the stack lacks one, its insert fails.
+- **Write the type argument on each base**
+  (`toTsModelProjectionBase<EnrichmentSchema>({ … })`). It is the type
+  of the entry's schema. A base with no type argument has enrichments
+  of type `undefined`. Core does not compare the type argument with the
+  schema. Take the type from the schema, in `enrichments.ts`
+  (`type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>`),
+  and do not write it by hand.
 
 See [projection-bases](projection-bases.md).
 
@@ -417,10 +491,11 @@ See [projection-bases](projection-bases.md).
 
 ### Can the same generator produce both model and operation output?
 
-No, not from a single Entry. Each Entry has one `type` discriminator
-and only sees one per-kind loop. If you need both, export two
-Entries — one for each — and list both in the project's
-`worker.ts` generator map.
+No. A generator has one Entry, and all its Projections have the `type`
+of that Entry. Core refuses a Projection that has a different type.
+Write two generators. The operation generator can insert the
+Projections of the model generator, as `gen-tanstack-query-fetch-zod`
+does with `gen-zod`.
 
 ### Can I have multiple Projections for one Entry?
 
@@ -437,23 +512,19 @@ sibling Projections, the primary's constructor calls
 
 ### What's the difference between `id` on the Entry and `id` on the projection base?
 
-Identical in practice. The Entry's `id` is what the dispatcher uses
-to route enrichments and label manifest entries. The projection
-base's `id` is what `toEnrichments` uses to look up enrichments
-under `skmtc.config.json#settings.enrichments[id]`. Both must match for
-enrichment routing to work end-to-end. Most generators import
+They are the same id. The Entry's `id` is the id of the generator.
+The projection base's `id` says which generator its Projections are
+part of. Core uses it to find the generator's Entry, and the
+enrichments under `skmtc.config.json#settings.enrichments[id]`. Use
 `denoJson.name` in both places.
 
 ### How do `isSupported` and `transform` read enrichments?
 
 Neither receives an enrichment argument — both get
 `{ context, <operation|ref>, variant }`. Code that needs the
-parsed `{ subject, generator, stack }` umbrella calls the projection
-base's static
-`MyProjection.toEnrichments({ operation, context, variant })`
-(Valibot-parsed against `toEnrichmentSchema`). The Projection
-constructor receives the parsed umbrella on
-`this.settings.enrichments` when the Driver constructs it.
+parsed `{ subject, generator, stack }` umbrella calls
+[`toEnrichments`](#toenrichments-made-by-the-factory) on its Entry. A
+Projection gets the same umbrella as `this.settings.enrichments`.
 
 ### What happens when `transform` throws?
 

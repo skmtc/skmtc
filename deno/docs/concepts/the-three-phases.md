@@ -271,8 +271,9 @@ When `transform` calls `context.insertOperation({ projection: TanstackQuery, ope
    (`core/dsl/operation/oas/OasOperationDriver.ts`).
 2. Driver computes
    `settings = context.toOperationContentSettings({ projection, operation })`,
-   which calls the Projection's static `toIdentifierName`, `toIdentifierType`,
-   `toExportPath`, and `toEnrichments`.
+   which parses the enrichments with the schema of the generator's entry. Then it
+   calls the Projection's static `toIdentifierName`, `toIdentifierType` and
+   `toExportPath`.
 3. Driver looks up
    `context.findDefinition({ name: settings.identifier.name, exportPath: settings.exportPath })`.
 4. **Cache hit + `affirmDefinition` passes:** Driver returns the cached

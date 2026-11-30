@@ -57,14 +57,14 @@ const toFixtureDenoJson = (projectPath: string): string =>
 // on the sibling `skmtc-generators` repo.
 const FIXTURE_GENERATOR = `
 import { emptyEnrichmentSchema, toModelEntry } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 
-const ModelBase = toTsModelProjectionBase({
+const ModelBase = toTsModelProjectionBase<EmptyEnrichments>({
   id: '@fake/gen-minimal',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ ref }) => '@/types/' + ref.refName + '.ts',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => '@/types/' + ref.refName + '.ts'
 })
 
 class FakeProjection extends ModelBase {

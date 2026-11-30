@@ -7,14 +7,13 @@ import type {
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import { toEnrichmentsContext } from '@/test/toEnrichmentsContext.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import * as v from 'valibot'
 
 /**
- * The all-undefined enrichment umbrella a no-enrichment generator's
- * `toEnrichments` resolves to (parsed through `emptyEnrichmentSchema`).
+ * The all-undefined enrichment umbrella that core reads for a generator
+ * with no enrichments (parsed through `emptyEnrichmentSchema`).
  * The pure `toIdentifierName` / `toExportPath` statics receive this when
  * the projection declares no enrichments.
  */
@@ -29,8 +28,7 @@ Deno.test('toOasOperationProjectionBase - returns a class constructor', () => {
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   assertEquals(typeof OperationClass, 'function')
@@ -42,8 +40,7 @@ Deno.test('toOasOperationProjectionBase - sets static id from config', () => {
     id: 'typescript-operations',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   assertEquals(OperationClass.id, 'typescript-operations')
@@ -54,8 +51,7 @@ Deno.test('toOasOperationProjectionBase - sets static type to operation', () => 
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   assertEquals(OperationClass.type, 'oasOperation')
@@ -69,8 +65,7 @@ Deno.test('toOasOperationProjectionBase - sets static toIdentifierName from conf
     id: 'test-operation',
     toIdentifierName: identifierNameFn,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   const mockOperation = new OasOperation({
@@ -101,8 +96,7 @@ Deno.test('toOasOperationProjectionBase - sets static toExportPath from config',
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: exportPathFn,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: exportPathFn
   })
 
   const mockOperation = new OasOperation({
@@ -121,65 +115,12 @@ Deno.test('toOasOperationProjectionBase - sets static toExportPath from config',
   assertEquals(exportPath, './generated/createUser.ts')
 })
 
-Deno.test('toOasOperationProjectionBase - toEnrichments returns an all-undefined umbrella for the empty schema', () => {
-  const OperationClass = toOasOperationProjectionBase<Enrichments>(TsSnippet, {
-    id: 'test-operation',
-    toIdentifierName: ({ operation }) => operation.operationId || 'operation',
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
-  })
-
-  const mockOperation = new OasOperation({
-    path: '/users',
-    method: 'get',
-    pathItem: undefined,
-    operationId: 'getUsers',
-    responses: {}
-  })
-
-  const enrichments = OperationClass.toEnrichments({
-    operation: mockOperation,
-    context: toEnrichmentsContext({}) as unknown as GenerateContextType,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments, { subject: undefined, generator: undefined, stack: undefined })
-})
-
-Deno.test('toOasOperationProjectionBase - toEnrichments returns an all-undefined umbrella when no enrichments in context', () => {
-  const OperationClass = toOasOperationProjectionBase<Enrichments>(TsSnippet, {
-    id: 'test-operation',
-    toIdentifierName: ({ operation }) => operation.operationId || 'operation',
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
-  })
-
-  const mockOperation = new OasOperation({
-    path: '/users',
-    method: 'get',
-    pathItem: undefined,
-    operationId: 'getUsers',
-    responses: {}
-  })
-
-  const enrichments = OperationClass.toEnrichments({
-    operation: mockOperation,
-    context: toEnrichmentsContext({}) as unknown as GenerateContextType,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments, { subject: undefined, generator: undefined, stack: undefined })
-})
-
 Deno.test('toOasOperationProjectionBase - toIdentifierName works with different operations', () => {
   const OperationClass = toOasOperationProjectionBase<Enrichments>(TsSnippet, {
     id: 'test-operation',
     toIdentifierName: ({ operation }) => `${operation.method}${operation.operationId}`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   const getUsersOperation = new OasOperation({
@@ -216,8 +157,7 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./types/${operation.method}-${operation.operationId}.d.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./types/${operation.method}-${operation.operationId}.d.ts`
   })
 
   const getUsersOperation = new OasOperation({
@@ -258,8 +198,7 @@ Deno.test('toOasOperationProjectionBase - constructor creates correct generatorK
     id: 'api-client',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   const mockOperation = new OasOperation({
@@ -292,8 +231,7 @@ Deno.test('toOasOperationProjectionBase - instance is OasOperationProjectionBase
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   const mockOperation = new OasOperation({
@@ -320,123 +258,12 @@ Deno.test('toOasOperationProjectionBase - instance is OasOperationProjectionBase
   assertEquals(instance instanceof OperationClass, true)
 })
 
-Deno.test('toOasOperationProjectionBase - toEnrichments validates with schema', () => {
-  const OperationClass = toOasOperationProjectionBase<{
-    subject?: { enabled: boolean; timeout?: number }
-    generator?: unknown
-    stack?: unknown
-  }>(TsSnippet, {
-    id: 'api-client',
-    toIdentifierName: ({ operation }) => operation.operationId || 'operation',
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: v.optional(
-          v.object({
-            enabled: v.boolean(),
-            timeout: v.optional(v.number())
-          })
-        ),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      })
-  })
-
-  const mockOperation = new OasOperation({
-    path: '/users',
-    method: 'get',
-    pathItem: undefined,
-    operationId: 'getUsers',
-    responses: {}
-  })
-
-  const mockContext = toEnrichmentsContext({
-    enrichments: {
-      'api-client': {
-        '/users': {
-          get: {
-            main: {
-              enabled: true,
-              timeout: 5000
-            }
-          }
-        }
-      }
-    }
-  }) as any
-
-  const enrichments = OperationClass.toEnrichments({
-    operation: mockOperation,
-    context: mockContext,
-    variant: 'main'
-  })
-
-  assertEquals(enrichments.subject, {
-    enabled: true,
-    timeout: 5000
-  })
-})
-
-Deno.test('toOasOperationProjectionBase - toEnrichments retrieves from correct nested path', () => {
-  const OperationClass = toOasOperationProjectionBase<{
-    subject?: { customValue: string; flag: boolean }
-    generator?: unknown
-    stack?: unknown
-  }>(TsSnippet, {
-    id: 'rest-api',
-    toIdentifierName: ({ operation }) => operation.operationId || 'operation',
-    toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: v.optional(
-          v.object({
-            customValue: v.string(),
-            flag: v.boolean()
-          })
-        ),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      })
-  })
-
-  const mockOperation = new OasOperation({
-    path: '/products/{id}',
-    method: 'put',
-    pathItem: undefined,
-    operationId: 'updateProduct',
-    responses: {}
-  })
-
-  // Place enrichments at the specific nested path that should be retrieved
-  const mockContext = toEnrichmentsContext({
-    enrichments: {
-      'rest-api': {
-        '/products/{id}': {
-          put: { main: { customValue: 'found-it', flag: true } }
-        }
-      }
-    }
-  }) as any
-
-  const enrichments = OperationClass.toEnrichments({
-    operation: mockOperation,
-    context: mockContext,
-    variant: 'main'
-  })
-
-  // Retrieves the subject from enrichments.{id}.{path}.{method}.{variant}
-  assertEquals(enrichments.subject, { customValue: 'found-it', flag: true })
-})
-
 Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns undefined when not configured', () => {
   const OperationClass = toOasOperationProjectionBase<Enrichments>(TsSnippet, {
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
   })
 
   const mockOperation = new OasOperation({
@@ -466,12 +293,6 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns the compu
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
     toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: v.optional(v.object({ title: v.string() })),
-        generator: v.optional(v.unknown()),
-        stack: v.optional(v.unknown())
-      }),
     // Seeds the subject scope from the operation; run-constant scopes stay undefined.
     toEnrichmentDefaults: ({ operation }) => ({
       subject: { title: `${operation.method} ${operation.path}` },

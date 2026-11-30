@@ -195,15 +195,14 @@ declares the umbrella and reads it inside a Projection is in
 
 For each Projection the engine builds:
 
-1. The factory's static `toEnrichments({ operation | ref, context, variant })`
-   reads the three scopes through `context.readEnrichment`: the
+1. Core reads the three scopes through `context.readEnrichment`: the
    subject leaf at the path shown above, `[generatorId]._generator`,
    and `._stack`. Every read is recorded for the post-run audit.
 2. Keys under `subject` and `generator` that the schema does not
    declare are reported as `UNKNOWN_ENRICHMENT_KEY` warnings. The
    `stack` bag is exempt: other generators own its other keys.
 3. The `{ subject, generator, stack }` object is parsed once through
-   the generator's umbrella schema via `v.parse`.
+   the umbrella schema of the generator's entry.
 4. The parsed umbrella becomes `this.settings.enrichments` inside the
    Projection.
 

@@ -139,10 +139,12 @@ The cross-generator coordination APIs. Both delegate to a Driver
 class (`OasOperationDriver`, `ModelDriver`)
 that:
 
-1. Computes `settings = { identifier, exportPath, enrichments }`
-   from the Projection's static `toIdentifierName` / `toIdentifierType` /
-   `toExportPath` / `toEnrichments` methods. The identity statics
-   receive the call's `variant` and `options`.
+1. Computes `settings = { identifier, exportPath, enrichments }`.
+   Core parses the enrichments with the schema of the generator's
+   entry. The identifier and the path come from the Projection's
+   static `toIdentifierName` / `toIdentifierType` / `toExportPath`
+   methods. `toIdentifierName` and `toExportPath` receive the
+   enrichments, and the call's `variant` and `options`.
 2. Looks up `(identifier.name, exportPath)` in the file's Index, the
    cache.
 3. **On cache miss:** constructs `new MyProjection({ context,

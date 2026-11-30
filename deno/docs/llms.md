@@ -224,7 +224,7 @@ Both descend from `SnippetBase` (`core/dsl/SnippetBase.ts`). The differentiator:
 | | Projection | Snippet |
 |---|---|---|
 | Base class | A class built by the lang package's projection-base veneers (`toTsModelProjectionBase`, `toTsOasOperationProjectionBase` from `@skmtc/lang-typescript`) | `TsSnippet` (the lang snippet base) when it registers; `SnippetBase` directly for pure value fragments |
-| Static methods required | `id`, `type`, `toIdentifierName`, `toIdentifierType`, `toExportPath`, `isSupported`, `toEnrichments` | None |
+| Static methods required | `id`, `type`, `toIdentifierName`, `toIdentifierType`, `toExportPath` | None |
 | Instance has | `settings: ContentSettings` | `context`, optional `generatorKey` / `stackTrail` (attribution), `register()` (from `TsSnippet`, keyless) |
 | Wrapped in `Definition` | Yes (by Driver) | No |
 | Cached by | `(identifier.name, exportPath)` | Not cached |
@@ -646,7 +646,9 @@ read the guide topic for the job with `skmtc guide <topic>`.
 - **Identifier** — neutral naming data: a name + opaque per-language `kind` (TypeScript's vocabulary: `'variable'` → `const`, `'type'` → `type`) + `exported` + opaque `typeName`. Created via the lang package's `createVariable` / `createType` factories.
 - **ContentSettings** — `{ identifier, exportPath, enrichments }`. Computed by Drivers from the Projection's static methods.
 - **Enrichment** — user-supplied config attached to a generator, declared per-generator via Valibot in `enrichments.ts`.
-- **Generator** — a JSR package (or local TypeScript file) exporting an entry function.
+- **Generator** — a JSR package (or local TypeScript directory) with an Entry as its default export.
+- **Entry** — the object that represents a generator to core: its id, the subjects it takes, its enrichment schema and `transform`. A generator has one.
+- **Projection base** — the foundation of Projections in a generator: their names, kinds, files, and enrichment and option types. A generator can have many.
 - **Worker** — the sandboxed Deno Worker thread that runs the engine.
 - **Bundle** — `bundle.js` produced by `deno bundle worker.ts -o bundle.js`.
 - **Manifest** — `manifest.json` written after each generate run.

@@ -72,9 +72,8 @@ isSupported({ operation }) {
 ```
 
 `isSupported` returning false → operation is skipped silently.
-The flag is also available as a static on the projection-base
-class (`CurlCmdBase.isSupported`), so other generators can probe
-it through the operation-reference protocol.
+Only the entry has `isSupported`. The projection base has no such
+key.
 
 ## Step 3: Implement `toIdentifierName`, `toIdentifierType`, and `toExportPath` in `base.ts`
 
@@ -85,11 +84,12 @@ config fields on that call — not free-standing exports:
 
 ```ts
 // src/base.ts
-import { emptyEnrichmentSchema, toEndpointName } from '@skmtc/core'
+import { toEndpointName } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
-export const CurlCmdBase = toTsOasOperationProjectionBase({
+export const CurlCmdBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: '@local/curl-cmd',
 
   toIdentifierName({ operation }): string {
@@ -101,16 +101,16 @@ export const CurlCmdBase = toTsOasOperationProjectionBase({
   toExportPath({ operation }): string {
     const tag = operation.tags?.[0] ?? 'misc'
     return `@/${tag}/${toEndpointName(operation)}.curl.ts`
-  },
-
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
 })
 ```
 
 `toEndpointName` is the canonical helper from `@skmtc/core` for
 deriving a JS-safe name from `operationId` (with fallback to
-path+method). `toEnrichmentSchema` is required; this generator takes
-no user configuration, so it passes core's `emptyEnrichmentSchema` —
+path+method). The base has no enrichment schema: the entry in
+`src/mod.ts` states it. The base takes the type of the enrichments as its type
+argument. This generator takes no user configuration, so that type is
+`EmptyEnrichments` —
 see [how to add enrichment options](../how-to/add-enrichment-options.md)
 for a generator that declares its own.
 
@@ -229,8 +229,8 @@ export type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>
 export const toEnrichmentSchema = () => enrichmentSchema
 ```
 
-Wire it through the entry config and projection-base config (both
-take the required `toEnrichmentSchema` field), then read the `subject`
+Give `toEnrichmentSchema` to the entry config, and give `EnrichmentSchema`
+to the projection base as its type argument. Then read the `subject`
 scope in the Projection:
 
 ```ts

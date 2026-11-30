@@ -23,7 +23,8 @@ import { OasDocument } from '@/oas/document/Document.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
-import { emptyEnrichmentSchema, type EmptyEnrichments } from '@/types/Enrichments.ts'
+import type { EmptyEnrichments } from '@/types/Enrichments.ts'
+import { toStackOf } from '@/test/toStackOf.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 
@@ -57,8 +58,7 @@ const toModels = (graph: Graph, shared: string[] = []) => {
     id: '@test/models',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => toPath(ref.refName),
-    toEnrichmentSchema: () => emptyEnrichmentSchema
+    toExportPath: ({ ref }) => toPath(ref.refName)
   }) {
     /** Each reference this model made: the name, whether it came back suspended, and whether it is inside a cycle. */
     refs: { name: string; suspended: boolean; inCycle: boolean }[]
@@ -110,7 +110,7 @@ const toModels = (graph: Graph, shared: string[] = []) => {
     settings: undefined,
     logger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf(['@test/models'])
   })
 
   const valueOf = (refName: string): Model => {

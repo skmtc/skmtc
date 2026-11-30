@@ -17,7 +17,8 @@
  *    static read — and, C#-specifically, that using is SUPPRESSED when
  *    the destination shares the peer's namespace.
  */
-import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toSchemaComponentRef } from '@skmtc/core'
+import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
+import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type {
   GenerateContextType,
   ModelProjectionConstructorArgs,
@@ -35,13 +36,28 @@ import { csharp } from './csLang.ts'
 import { toCsModelProjectionBase } from './toCsModelProjectionBase.ts'
 import { createRecord } from './createIdentifier.ts'
 
+/**
+ * The stack of this test: one entry, which transforms nothing, for the
+ * generator whose projections the test inserts. The engine reads a
+ * generator's enrichments with the schema of its entry.
+ */
+const toStackOf = (id: string) => {
+  const stack: Record<string, GeneratorConfig<unknown>> = {
+    [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+  }
+
+  // The run asks for the map once for each enrichment type its caller
+  // names. One test stack serves them all, so the type is a claim here.
+  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
+}
+
 const toGenerateContext = (): GenerateContextType => {
   return new GenerateContext({
     document: { type: 'oas', value: new OasDocument() },
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: toStackOf('@spike/gen-csharp-option2')
   })
 }
 
@@ -75,12 +91,11 @@ class SpikeField extends CsSnippet {
   }
 }
 
-const SpikeModelBase = toCsModelProjectionBase({
+const SpikeModelBase = toCsModelProjectionBase<Enrichments>({
   id: '@spike/gen-csharp-option2',
   toIdentifierName: ({ ref }) => `${ref.refName}Spike`,
   toIdentifierType: () => ({ type: 'record' }),
-  toExportPath: () => '@/Spike/Models/Models.generated.cs',
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: () => '@/Spike/Models/Models.generated.cs'
 })
 
 class SpikeModel extends SpikeModelBase {

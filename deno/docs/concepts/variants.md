@@ -71,8 +71,8 @@ The variant flows through:
   `forEach` over the variants of each item.
 - **`ContentSettings.variant`** — every Projection's settings bag
   carries the variant it was constructed for.
-- **`toIdentifierName`, `toExportPath`, `toEnrichments`,
-  `transform`, `isSupported`, `toPreviewModule`, `toMappingModule`**
+- **`toIdentifierName`, `toExportPath`, `transform`,
+  `isSupported`, `toPreviewModule`, `toMappingModule`**
   — every callback that runs per `(item, variant)` receives the
   variant string. Models' `transform`/`toPreviewModule`/
   `toMappingModule` receive it too.
@@ -180,10 +180,12 @@ under `gen-shadcn-form`:
    `variant === 'main'`; otherwise checks the peer's enrichment
    block), and calls `context.toOperationContentSettings({operation,
    projection, variant})`.
-5. **Context** calls the projection's static `toEnrichments`,
-   `toIdentifierName` (plus `toIdentifierType` for the non-name
-   identifier parts), and `toExportPath` with the variant, builds a
-   `ContentSettings` carrying it, and returns it to the Driver.
+5. **Context** parses the enrichments of the variant with the schema
+   of the generator's entry. It calls the projection's
+   `toIdentifierName` and `toExportPath` with the enrichments and the
+   variant. It calls `toIdentifierType` for the other identifier parts.
+   Then it makes a `ContentSettings` with the variant, and returns it
+   to the Driver.
 6. **Projection constructor** runs with `args.settings.variant`
    already populated. Internal sibling Projections derive their
    `fallbackName` from `settings.identifier.name` — automatically

@@ -44,6 +44,7 @@ import type {
   ContextRegisterArgs,
   RegisterJsonArgs,
   RegisterMarkdownArgs,
+  ParseEnrichmentsArgs,
   ToOasOperationSettingsFields,
   ToOperationSettingsArgs,
   ToWebhookSettingsArgs
@@ -101,6 +102,8 @@ import { JsonFile } from '@/dsl/JsonFile.ts'
 import { MarkdownFile } from '@/dsl/MarkdownFile.ts'
 import invariant from 'tiny-invariant'
 import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
+import { GENERATOR_ENRICHMENT_KEY, STACK_ENRICHMENT_KEY } from '@/types/Enrichments.ts'
+import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toCountPhrase } from '@/helpers/toCountPhrase.ts'
 import type {
   OasOperationSource,
@@ -111,6 +114,9 @@ import type {
 } from '@/types/Preview.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
+import { findUnknownKeys } from '@/enrichments/findUnknownKeys.ts'
+import { parseEnrichmentValue } from '@/enrichments/parseEnrichmentValue.ts'
+import { toWrongEntryTypeMessage } from '@/context/toWrongEntryTypeMessage.ts'
 import { EnrichmentAudit, hasVariantEnrichment } from '@/enrichments/EnrichmentAudit.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import { GenerationFailure, type FailedItem } from '@/context/toGenerationFailure.ts'
@@ -187,6 +193,23 @@ type SubjectFilters<Filter> = {
   include: Filter | undefined
   skip: Filter | undefined
 }
+
+/** How to keep a generator in the stack and stop it from taking every subject. */
+const SKIP_HINT =
+  `To keep a generator from generating for every subject, name it in settings.skip: ` +
+  `its entry stays in the stack, and only what another generator inserts is generated.`
+
+/** What an insert says when no entry in the stack has the id of its projection. */
+const toMissingEntryMessage = (generatorId: string, stackIds: string[]): string =>
+  `No entry in the stack has the id '${generatorId}'. The engine reads the enrichments of a ` +
+  `generator with the schema of its entry. Either the generator is not in the stack: add it. Or a ` +
+  `projection base and its entry state different ids: make them the same. ` +
+  `In the stack: ${stackIds.length > 0 ? stackIds.join(', ') : 'no generator'}. ${SKIP_HINT}`
+
+/** What a run says, before it starts, when its entries declare generators that are not in the stack. */
+const toMissingGeneratorsMessage = (missing: string[]): string =>
+  `A generator in the stack inserts definitions of ${missing.length} generator(s) that are ` +
+  `not in the stack: ${missing.join(', ')}. Add each one to the stack. ${SKIP_HINT}`
 
 /**
  * Where a generator's kind comes in a run: the model generators, then the
@@ -411,8 +434,8 @@ export class GenerateContext implements GenerateContextType {
 
   /**
    * The recording enrichment accessor — the single choke point every
-   * enrichment lookup routes through (dispatch loops, projection-base
-   * `toEnrichments`, the Drivers' peer-variant guards). Segments are
+   * enrichment lookup routes through (dispatch loops, the parse of a
+   * subject's enrichments, the Drivers' peer-variant guards). Segments are
    * literal keys (`getPath` keeps dotted paths intact); the read is
    * recorded so the post-walk consumption audit can flag configured
    * entries no lookup ever touched.
@@ -425,6 +448,93 @@ export class GenerateContext implements GenerateContextType {
       this.#enrichmentAudit.consume(segments)
     }
     return getPath(this.settings, ['enrichments', ...segments])
+  }
+
+  /**
+   * Read the `{ subject, generator, stack }` enrichments of a generator and
+   * parse them with `schema`. An entry's `toEnrichments` calls it: the entry
+   * knows its id, its schema and where its kind of subject has its values.
+   * Core does the same for each kind: it records the reads
+   * ({@link readEnrichment}), reports each key the schema drops, and names
+   * the place of each wrong value.
+   *
+   * The `stack` scope is exempt from the check for dropped keys. All
+   * generators share it and each one declares only the keys it reads, so a
+   * key it does not know is not a typo.
+   *
+   * @throws on a value of the wrong type. The check for dropped keys runs
+   *   first, so a throw hides none of them.
+   */
+  parseEnrichments<EnrichmentType>({
+    generatorId,
+    subjectPath,
+    schema
+  }: ParseEnrichmentsArgs<EnrichmentType>): EnrichmentType {
+    const raw = {
+      subject: this.readEnrichment([generatorId, ...subjectPath]),
+      generator: this.readEnrichment([generatorId, GENERATOR_ENRICHMENT_KEY]),
+      stack: this.readEnrichment([STACK_ENRICHMENT_KEY])
+    }
+
+    const toRoutingPath = ([scope, ...leafPath]: readonly string[]): string[] => {
+      switch (scope) {
+        case 'subject':
+          return [generatorId, ...subjectPath, ...leafPath]
+        case 'generator':
+          return [generatorId, GENERATOR_ENRICHMENT_KEY, ...leafPath]
+        case 'stack':
+          return [STACK_ENRICHMENT_KEY, ...leafPath]
+        default:
+          return [generatorId]
+      }
+    }
+
+    const unknownKeys = findUnknownKeys(schema, { subject: raw.subject, generator: raw.generator })
+
+    unknownKeys.forEach(({ path, suggestion }) => {
+      const routingPath = toRoutingPath(path)
+
+      this.reportEnrichmentWarning({
+        level: 'warning',
+        type: 'UNKNOWN_ENRICHMENT_KEY',
+        path: routingPath,
+        message:
+          `unknown enrichment key '${routingPath[routingPath.length - 1]}' at ` +
+          `'${formatEnrichmentPath(routingPath.slice(0, -1))}' — ignored` +
+          (suggestion !== undefined ? ` (did you mean '${suggestion}'?)` : ''),
+        ...(suggestion !== undefined ? { suggestion } : {})
+      })
+    })
+
+    return parseEnrichmentValue({ schema, value: raw, generatorId, toRoutingPath })
+  }
+
+  /**
+   * Each generator that an entry says it inserts is in the stack. One error
+   * names every one that is not, so a user finds them all in one run.
+   *
+   * It reads the `projections` that each entry declares. An entry that
+   * declares none is not checked here: its first insert of a generator that
+   * is not in the stack fails with the same cause. A generator that
+   * `settings.skip` names whole takes no subject, so its list is not read.
+   * Another generator can still insert its projection, which can insert its
+   * own peers: one of those that is not in the stack fails at its insert.
+   */
+  #assertDeclaredGeneratorsInStack(generators: GeneratorConfig[]): void {
+    const stackIds = generators.map(({ id }) => id)
+    const skipped = this.settings?.skip ?? []
+
+    const missing = generators
+      .filter(({ id }) => !skipped.includes(id))
+      .flatMap(entry =>
+        (entry.projections ?? [])
+          .filter(projection => !stackIds.includes(projection.id))
+          .map(projection => `'${projection.id}' (inserted by '${entry.id}')`)
+      )
+
+    if (missing.length > 0) {
+      throw new Error(toMissingGeneratorsMessage([...new Set(missing)]))
+    }
   }
 
   /** Add a warning to this run's enrichment audit (deduplicated). */
@@ -533,6 +643,8 @@ export class GenerateContext implements GenerateContextType {
   toArtifacts(stackTrail: StackTrail, release?: FileRelease): GenerateResult {
     const generators: GeneratorConfig[] = Object.values(this.toGeneratorConfigMap())
 
+    this.#assertDeclaredGeneratorsInStack(generators)
+
     // A run that gives each file when it is complete goes subject by
     // subject. Any other run goes generator by generator, by kind: the
     // models, the operations, the webhooks. Both write the same files,
@@ -587,8 +699,9 @@ export class GenerateContext implements GenerateContextType {
       .filter(({ id }) => !skipped.includes(id))
       .flatMap(generator => generator.projections ?? [])
 
-    // The plan keeps `toFilePath`, so it is made where it closes over no subject.
+    // The plan keeps both functions, so they are made where they close over no subject.
     const toFilePath = this.#toFilePlanPath()
+    const toEntry = this.#toFilePlanEntry()
 
     return this.#enrichmentAudit.withoutRecording(
       () =>
@@ -597,9 +710,15 @@ export class GenerateContext implements GenerateContextType {
           subjects,
           projections: [...new Set(projections)],
           reach,
-          toFilePath
+          toFilePath,
+          toEntry
         })
     )
+  }
+
+  /** How the file plan finds the entry of a projection's generator. */
+  #toFilePlanEntry(): (generatorId: string) => GeneratorConfig<unknown> {
+    return generatorId => this.#findEntry<unknown>(generatorId)
   }
 
   /** How the file plan finds the path of a definition's file. */
@@ -1506,7 +1625,8 @@ export class GenerateContext implements GenerateContextType {
   >(args: InsertOperationArgs<V, EnrichmentType, ProjectionOptions>): Inserted<V, EnrichmentType> {
     // The Driver defaults `variant` and `noExport` and reads the caller's
     // options off the call.
-    const { settings, definition } = new OasOperationDriver({ ...args, context: this })
+    const entry = this.#findOperationEntry<EnrichmentType>(args.projection.id)
+    const { settings, definition } = new OasOperationDriver({ ...args, context: this, entry })
 
     return new Inserted({ settings, definition })
   }
@@ -1627,10 +1747,38 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
-   * Build content settings for an operation projection by calling its
-   * statics `toIdentifierName` + `toIdentifierType`, `toExportPath`, and
-   * `toEnrichments` against the
-   * given operation.
+   * The entry of the stack with this id. A host can key its map by any name
+   * (`{ models: modelEntry }`), so an entry is found by its own id, never by
+   * the key of the host's map.
+   *
+   * @throws when no entry in the stack has this id.
+   */
+  #findEntry<EnrichmentType>(generatorId: string): GeneratorConfig<EnrichmentType> {
+    const entries = Object.values(this.toGeneratorConfigMap<EnrichmentType>())
+    const entry = entries.find(({ id }) => id === generatorId)
+
+    if (entry === undefined) {
+      throw new Error(toMissingEntryMessage(generatorId, entries.map(({ id }) => id)))
+    }
+
+    return entry
+  }
+
+  /** The entry of an operation projection. Its generator must take operations. */
+  #findOperationEntry<EnrichmentType>(generatorId: string): OasOperationEntry<EnrichmentType> {
+    const entry = this.#findEntry<EnrichmentType>(generatorId)
+
+    if (entry.type !== 'oasOperation') {
+      throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'oasOperation' }))
+    }
+
+    return entry
+  }
+
+  /**
+   * Build content settings for an operation projection: its enrichments,
+   * from the `toEnrichments` of its generator's entry, and what its statics
+   * `toIdentifierName`, `toIdentifierType` and `toExportPath` give for them.
    */
   toOperationContentSettings<V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     settingsArgs: ToOperationSettingsArgs<V, EnrichmentType, ProjectionOptions>
@@ -1639,11 +1787,12 @@ export class GenerateContext implements GenerateContextType {
     const options = readProjectionOptions<ProjectionOptions>(settingsArgs)
     const args: ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> = settingsArgs
 
-    const enrichments = args.projection.toEnrichments({
-      operation: args.operation,
+    const enrichments = this.#findOperationEntry<EnrichmentType>(args.projection.id).toEnrichments({
       context: this,
+      operation: args.operation,
       variant
     })
+
     return new ContentSettings<EnrichmentType>({
       identifier: args.projection.lang.toIdentifier({
         name: args.projection.toIdentifierName({
@@ -1685,11 +1834,14 @@ export class GenerateContext implements GenerateContextType {
     const variant = args.variant ?? DEFAULT_VARIANT
     const options = readProjectionOptions<ProjectionOptions>(args)
 
-    const enrichments = args.projection.toEnrichments({
-      webhook: args.webhook,
-      context: this,
-      variant
-    })
+    const entry = this.#findEntry<EnrichmentType>(args.projection.id)
+
+    if (entry.type !== 'webhook') {
+      throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'webhook' }))
+    }
+
+    const enrichments = entry.toEnrichments({ context: this, webhook: args.webhook, variant })
+
     return new ContentSettings<EnrichmentType>({
       identifier: args.projection.lang.toIdentifier({
         name: args.projection.toIdentifierName({
@@ -1717,10 +1869,10 @@ export class GenerateContext implements GenerateContextType {
   /**
    * Build content settings for a model projection by calling its statics
    * `toIdentifierName` (pure, for the name) + `toIdentifierType`
-   * (context-aware, for type/typeName/exported), `toExportPath`, and
-   * `toEnrichments` against the given `ref` and `variant`. The full
-   * identifier is assembled through the projection's language
-   * (`lang.toIdentifier`).
+   * (context-aware, for type/typeName/exported) and `toExportPath` with
+   * the enrichments of the given `ref` and `variant`, from the
+   * `toEnrichments` of its generator's entry. The full identifier is
+   * assembled through the projection's language (`lang.toIdentifier`).
    *
    * With no projection options, `toIdentifierName` and `toExportPath` are
    * asked once in a run for each projection, ref and variant.
@@ -1730,7 +1882,13 @@ export class GenerateContext implements GenerateContextType {
   ): ContentSettings<EnrichmentType> {
     const { ref, projection, variant = DEFAULT_VARIANT } = args
     const options = readProjectionOptions<ProjectionOptions>(args)
-    const enrichments = projection.toEnrichments({ ref, context: this, variant })
+    const entry = this.#findEntry<EnrichmentType>(projection.id)
+
+    if (entry.type !== 'model') {
+      throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'model' }))
+    }
+
+    const enrichments = entry.toEnrichments({ context: this, ref, variant })
 
     // A model is referred to many times in a run, and its name and its
     // export path are the same each time: they come from the ref, the

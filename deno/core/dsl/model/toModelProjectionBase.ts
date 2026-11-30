@@ -11,7 +11,7 @@ import {
 } from '@/types/ProjectionOptions.ts'
 import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptions.ts'
 import { toModelGeneratorKey } from '@/dsl/GeneratorKeys.ts'
-import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
+import type { RefParts } from '@/helpers/refFns.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
 import type { ProjectionModelInserts } from '@/dsl/ProjectionInserts.ts'
@@ -29,9 +29,7 @@ import type {
   ToModelIdentifierNameArgs,
   ToModelExportPathArgs
 } from '@/dsl/model/types.ts'
-import type * as v from 'valibot'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -86,34 +84,14 @@ export type ModelProjectionBaseConfig<
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /**
-   * Required composite schema for the `{ subject, generator, stack }`
-   * enrichment umbrella. Required (not optional) is load-bearing: it is what
-   * lets `static toEnrichments` parse cast-free. A no-enrichment generator
-   * passes `emptyEnrichmentSchema`.
-   */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
-  /**
    * Optional: compute the DEFAULT enrichment values for a model from its schema
-   * — the seed the CMS persists and the user then edits (vs {@link toEnrichments},
+   * — the seed the CMS persists and the user then edits (vs the entry's `toEnrichments`,
    * which READS already-authored values). Returns the `{ subject, generator,
    * stack }` umbrella; a generator typically fills only `subject` and leaves the
    * run-constant `generator` / `stack` scopes `undefined`. Omitted → the derived
    * static returns `undefined`.
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-  /**
-   * Family-level applicability predicate. Becomes a static `isSupported`
-   * on the returned base class so other projections can probe it before
-   * `insertModel` (the model counterpart of the operation-reference
-   * protocol). When omitted, advertises support for every model.
-   */
-  isSupported?: (args: IsSupportedArgs) => boolean
-}
-
-/** What a model projection's `isSupported` receives. */
-type IsSupportedArgs = {
-  ref: RefParts
-  context: GenerateContextType
 }
 
 /**
@@ -157,12 +135,8 @@ export interface ModelProjectionBaseClass<
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
   /** The config's `toExportPath`. */
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /** The model's enrichments, parsed with the config's `toEnrichmentSchema`. */
-  toEnrichments: (args: ToModelEnrichmentsArgs) => EnrichmentType
   /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToModelEnrichmentsArgs) => EnrichmentType | undefined
-  /** The config's `isSupported`; `true` for every model when it has none. */
-  isSupported: (args: { ref: RefParts; context: GenerateContextType }) => boolean
 }
 
 /**
@@ -173,7 +147,7 @@ export interface ModelProjectionBaseClass<
  * while core stays language-blind (the base arrives as an opaque
  * constructor; core never names a concrete language class). The class
  * exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath`, `toEnrichments`, and `isSupported` statics, inherits the
+ * and `toExportPath` statics, inherits the
  * static `lang` from the base, and
  * injects `generatorKey` so subclasses don't have to.
  *
@@ -199,25 +173,6 @@ export const toModelProjectionBase = <
     static toIdentifierName = config.toIdentifierName.bind(config)
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
-    static toEnrichments = ({ ref, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
-      // The three enrichment scopes assembled into the umbrella a generator
-      // reads off `this.settings.enrichments`. Subject is per-item
-      // (`[id][refName][variant]`, or the whole pointer in place of
-      // `refName` for a ref that does not point at a component, `toModelKey`)
-      // — the variant axis is core-owned, and the
-      // engine has already asserted `'main'` exists; generator and stack are
-      // run-constants (`[id][_generator]`, `[_stack]`). The required composite
-      // schema parses the raw umbrella once — typed, cast-free.
-      // The helper routes the reads through the recording accessor
-      // (consumption audit) and reports schema-dropped keys.
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [toModelKey(ref), variant],
-        schema: config.toEnrichmentSchema()
-      })
-    }
-
     /**
      * Derive the seed enrichment values for a model from its schema (the CMS
      * persists these, then the user edits). Returns `undefined` when the
@@ -225,8 +180,6 @@ export const toModelProjectionBase = <
      */
     static toEnrichmentDefaults = (args: ToEnrichmentsArgs): EnrichmentType | undefined =>
       config.toEnrichmentDefaults?.call(config, args)
-
-    static isSupported = config.isSupported ?? (() => true)
 
     settings: ContentSettings<EnrichmentType>
     ref: RefParts

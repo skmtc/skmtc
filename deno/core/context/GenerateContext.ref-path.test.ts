@@ -65,8 +65,7 @@ const ModelBase = toModelProjectionBase<Label, IdentifierType>(NeutralSnippet, {
     return toName(ref)
   },
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${toName(ref)}.ts`,
-  toEnrichmentSchema: () => labelSchema
+  toExportPath: ({ ref }) => `@/models/${toName(ref)}.ts`
 })
 
 /** A model that inserts each property that is a ref as a model of its own. */

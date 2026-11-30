@@ -63,8 +63,7 @@ const FormBase = toTsOasOperationProjectionBase({
   id: '@test/form',
   toIdentifierName: ({ variant }) => withVariant('EditQuotesForm', variant),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ variant }) => `@/forms/${withVariant('EditQuotesForm', variant)}.tsx`,
-  toEnrichmentSchema: () => variantEnrichmentSchema
+  toExportPath: ({ variant }) => `@/forms/${withVariant('EditQuotesForm', variant)}.tsx`
 })
 
 class FormProjection extends FormBase {

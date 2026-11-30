@@ -43,7 +43,6 @@ class MockGeneratedValue implements GeneratedValue {
 
 class MockProjection extends MockGeneratedValue {
   static id = 'MockProjection'
-  static isSupported = () => true
   // The static the Driver reads (`this.projection.lang`) — stands in for
   // the static a real projection inherits from its lang snippet base.
   static lang: Lang = coreDefLang
@@ -97,16 +96,11 @@ class MockProjectionWithCustomDef extends MockProjection {
   static override lang: Lang = customDefLang
 }
 
-// Peers carrying an explicit capability static — the Driver probes
-// `projection.isSupported({ refName, context })` before composing.
-class MockProjectionSupported extends MockProjection {
-  static override id = 'supporting-peer'
-  static override isSupported = () => true
-}
-
-class MockProjectionUnsupported extends MockProjection {
-  static override id = 'unsupporting-peer'
-  static override isSupported = () => false
+// A hand-rolled projection with a static `isSupported` that says no. The
+// Driver does not read it.
+class MockProjectionWithOwnPredicate extends MockProjection {
+  static override id = 'peer-with-own-predicate'
+  static isSupported = () => false
 }
 
 const createMockContext = (): GenerateContextType => {
@@ -1138,65 +1132,23 @@ Deno.test('ModelDriver', async t => {
     })
   })
 
-  await t.step('Peer support validation', async t => {
-    await t.step('insertion succeeds when the peer supports the model', () => {
-      const context = createMockContext()
-      const projection = MockProjectionSupported as unknown as ModelProjection<
-        MockGeneratedValue,
-        any
-      >
+  await t.step('an insert does not ask the projection if it supports the model', () => {
+    // Only an entry has `isSupported`: it says which models its generator
+    // takes. A static of that name on a projection is not part of the
+    // contract, so the Driver builds the definition and does not read it.
+    const context = createMockContext()
+    const projection = MockProjectionWithOwnPredicate as unknown as ModelProjection<
+      MockGeneratedValue,
+      any
+    >
 
-      const driver = new ModelDriver({
-        context,
-        projection,
-        ref: toSchemaComponentRef('User' as RefName),
-        variant: 'main'
-      })
-
-      assertExists(driver.definition)
+    const driver = new ModelDriver({
+      context,
+      projection,
+      ref: toSchemaComponentRef('User' as RefName),
+      variant: 'main'
     })
 
-    await t.step('insertion throws when the peer does not support the model', () => {
-      // `insertModel` against a peer whose `isSupported` returns false must
-      // throw. Capability is not a filter — unlike skip / include, which the
-      // dependency path intentionally bypasses, a peer that has declared a
-      // model unsupported cannot produce a valid Definition for it. The throw
-      // unwinds into GenerateContext's per-item try/catch, so the *calling*
-      // generator is recorded as `error` and the run continues.
-      const context = createMockContext()
-      const projection = MockProjectionUnsupported as unknown as ModelProjection<
-        MockGeneratedValue,
-        any
-      >
-
-      assertThrows(
-        () =>
-          new ModelDriver({
-            context,
-            projection,
-            ref: toSchemaComponentRef('User' as RefName),
-            variant: 'main'
-          }),
-        Error,
-        'does not support this model'
-      )
-    })
-
-    await t.step('a peer with no isSupported static is treated as supporting every model', () => {
-      // A hand-rolled projection may omit the static entirely. Absence must
-      // not false-negative — the Driver treats "no isSupported" as "supports
-      // everything" (the projection-base factory default is `() => true`).
-      const context = createMockContext()
-      const projection = createMockProjection()
-
-      const driver = new ModelDriver({
-        context,
-        projection,
-        ref: toSchemaComponentRef('User' as RefName),
-        variant: 'main'
-      })
-
-      assertExists(driver.definition)
-    })
+    assertExists(driver.definition)
   })
 })

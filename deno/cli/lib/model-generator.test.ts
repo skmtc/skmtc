@@ -38,17 +38,18 @@ Deno.test('ModelGenerator - toModelProjectionBase generates correct base.ts cont
   const modelGenerator = new ModelGenerator(generator)
   const result = modelGenerator.toModelProjectionBase('ProductModel')
 
-  assertStringIncludes(result, 'export const ProductModelBase = toTsModelProjectionBase({')
+  assertStringIncludes(
+    result,
+    'export const ProductModelBase = toTsModelProjectionBase<EmptyEnrichments>({'
+  )
   assertStringIncludes(result, "id: '@skmtc/product-model'")
   assertStringIncludes(result, 'toIdentifierName({ ref }): string')
   assertStringIncludes(result, 'toIdentifierType(): TsIdentifierType')
   assertStringIncludes(result, 'toExportPath({ ref, enrichments, variant }): string')
-  assertStringIncludes(
-    result,
-    "import { decapitalize, camelCase, emptyEnrichmentSchema, toModelName } from '@skmtc/core'"
-  )
+  assertStringIncludes(result, "import { decapitalize, camelCase, toModelName } from '@skmtc/core'")
   assertStringIncludes(result, "import { toTsModelProjectionBase } from '@skmtc/lang-typescript'")
-  assertStringIncludes(result, 'toEnrichmentSchema: () => emptyEnrichmentSchema')
+  // The base states the type of the enrichments. Only the entry has the schema.
+  assertEquals(result.includes('toEnrichmentSchema:'), false)
 })
 
 Deno.test('ModelGenerator - scaffolded base.ts and projection typecheck against the workspace', async () => {

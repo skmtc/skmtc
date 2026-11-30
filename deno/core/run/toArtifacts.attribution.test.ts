@@ -22,8 +22,7 @@ const ModelBase = toTsModelProjectionBase({
   id: '@test/gen-model',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ ref }) => `@/types/${ref.refName}.generated.ts`,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+  toExportPath: ({ ref }) => `@/types/${ref.refName}.generated.ts`
 })
 
 class ModelProjection extends ModelBase {

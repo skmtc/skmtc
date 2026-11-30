@@ -39,9 +39,8 @@ export const toEnrichmentReaders = (toSettings: () => unknown) => {
 }
 
 /**
- * Minimal context double for exercising projection statics
- * (`toEnrichments`) in isolation: `settings` plus the enrichment
- * read/report seam from {@link toEnrichmentReaders}. Cast to
+ * Minimal context double for code that reads enrichments: `settings` plus
+ * the enrichment read/report seam from {@link toEnrichmentReaders}. Cast to
  * `GenerateContextType` at the call site (tests only).
  */
 export const toEnrichmentsContext = (settings?: unknown) => ({

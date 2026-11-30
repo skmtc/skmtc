@@ -102,10 +102,11 @@ of the Supabase client.
   installed (Supabase variant from before + fetch variant for
   the swap), both will try to produce hook files. Remove the unused
   peer via `skmtc remove`.
-- **`isSupported` differs** — One peer may filter more strictly
-  than the other. If a form is rendered but the corresponding
-  hook isn't (or vice versa), the peers' `isSupported` checks
-  diverge. Audit.
+- **`isSupported` differs** — The entry of one peer can take fewer
+  operations than the entry of the other. An insert does not ask the
+  peer: it builds the peer's definition for each operation you give
+  it. Make sure that the `isSupported` of your entry takes only the
+  operations that the new peer can render.
 
 ## Related
 

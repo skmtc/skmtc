@@ -340,6 +340,12 @@ export class Project {
 
       await generator.add({ project: this, generatorType: type, language })
     } catch (error) {
+      // The command reports this one itself, and must not say that it added
+      // the generator: no file was written.
+      if (error instanceof CoreConflictError) {
+        throw error
+      }
+
       console.error(error)
 
       // Sentry.captureException(error)

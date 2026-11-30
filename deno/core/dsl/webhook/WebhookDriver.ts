@@ -91,8 +91,6 @@ export class WebhookDriver<
       variant
     })
 
-    assertPeerSupported({ context, projection, webhook, variant })
-
     this.settings = this.context.toWebhookContentSettings({
       webhook,
       projection,
@@ -258,41 +256,3 @@ const assertPeerVariantExists = ({
   }
 }
 
-type AssertPeerSupportedArgs<
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
-> = {
-  context: GenerateContextType
-  projection: WebhookProjection<V, EnrichmentType, ProjectionOptions>
-  webhook: OasWebhook
-  variant: string
-}
-
-/**
- * Guard the peer-capability invariant (sibling of the operation Driver's).
- * A peer that declares a webhook unsupported throws here; the throw unwinds
- * into `GenerateContext`'s per-item `try/catch`, recording the calling
- * generator's item as `error` while the run continues. A peer with no static
- * `isSupported` supports every webhook.
- */
-const assertPeerSupported = <
-  V extends GeneratedValue,
-  EnrichmentType = undefined,
-  ProjectionOptions = undefined
->({
-  context,
-  projection,
-  webhook,
-  variant
-}: AssertPeerSupportedArgs<V, EnrichmentType, ProjectionOptions>): void => {
-  const isSupported = projection.isSupported ?? (() => true)
-
-  if (!isSupported({ webhook, context, variant })) {
-    const webhookLabel = `webhook '${webhook.name}' (${webhook.method.toUpperCase()})`
-    throw new Error(
-      `[${projection.id}] Cannot insert ${webhookLabel} — peer generator ` +
-        `does not support this webhook (isSupported returned false).`
-    )
-  }
-}

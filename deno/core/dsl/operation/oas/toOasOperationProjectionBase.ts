@@ -34,9 +34,7 @@ import type {
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs
 } from '@/dsl/operation/oas/types.ts'
-import type * as v from 'valibot'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -64,29 +62,15 @@ export type OasOperationProjectionBaseConfig<
    */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
   /**
-   * Required composite schema for the `{ subject, generator, stack }`
-   * enrichment umbrella. Required (not optional) is load-bearing: it is what
-   * lets `static toEnrichments` parse cast-free. A no-enrichment generator
-   * passes `emptyEnrichmentSchema`.
-   */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
-  /**
    * Optional: compute the DEFAULT enrichment values for an operation from its
    * schema — the seed the CMS persists and the user then edits (vs
-   * {@link toEnrichments}, which READS already-authored values). Returns the
+   * the entry's `toEnrichments`, which READS already-authored values). Returns the
    * `{ subject, generator, stack }` umbrella; a generator typically fills only
    * `subject` (per-operation defaults) and leaves the run-constant `generator` /
    * `stack` scopes `undefined`. Omitted → the derived static returns
    * `undefined` (the generator advertises no defaults).
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-  /**
-   * Family-level applicability predicate. Becomes a static `isSupported`
-   * on the returned base class so other projections can probe it via the
-   * operation-reference protocol. When omitted, advertises support for
-   * every operation.
-   */
-  isSupported?: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
 } & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
 
 type ToExportPath<EnrichmentType, ProjectionOptions> = (
@@ -211,8 +195,6 @@ export interface OasOperationBaseStatics<
   toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /** The config's `toIndex`; `undefined` when it has none. */
   toIndex: ((args: ToOasOperationIndexArgs<EnrichmentType>) => OasOperationIndexProjection) | undefined
-  /** The operation's enrichments, parsed with the config's `toEnrichmentSchema`. */
-  toEnrichments: (args: ToOasOperationEnrichmentsArgs) => EnrichmentType
   /** The key of the definition, which shows the generator and subject that made it. */
   toGeneratorKey(args: ToGeneratorKeyArgs<EnrichmentType>): GeneratorKey
 }
@@ -232,8 +214,6 @@ export interface OasOperationProjectionBaseClass<
   prototype: OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
   /** The config's `toEnrichmentDefaults`; `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
-  /** The config's `isSupported`; `true` for every operation when it has none. */
-  isSupported: (args: { operation: OasOperation; context: GenerateContextType }) => boolean
 }
 
 /**
@@ -244,7 +224,7 @@ export interface OasOperationProjectionBaseClass<
  * while core stays language-blind (the base arrives as an opaque
  * constructor; core never names a concrete language class). The class
  * exposes the generator's `id`, `toIdentifierName`, `toIdentifierType`,
- * `toExportPath`, `toEnrichments`, and `isSupported` statics, inherits the
+ * and `toExportPath` statics, inherits the
  * static `lang`
  * from the base, and injects `generatorKey` so subclasses don't have to.
  *
@@ -292,25 +272,6 @@ export const toOasOperationProjectionBase = <
     static toExportPath = toExportPathOf(config)
     static toIndex = config.toIndex?.bind(config)
 
-    static isSupported = config.isSupported ?? (() => true)
-
-    static toEnrichments = ({ operation, context, variant }: ToEnrichmentsArgs): EnrichmentType => {
-      // The three enrichment scopes assembled into the umbrella a generator
-      // reads off `this.settings.enrichments`. Subject is per-item
-      // (`[id][path][method][variant]`) — the variant axis is core-owned, and
-      // the engine has already asserted `'main'` exists; generator and stack
-      // are run-constants (`[id][_generator]`, `[_stack]`). The required
-      // composite schema parses the raw umbrella once — typed, cast-free.
-      // The helper routes the reads through the recording accessor
-      // (consumption audit) and reports schema-dropped keys.
-      return parseEnrichmentUmbrella({
-        context,
-        generatorId: config.id,
-        subjectSegments: [operation.path, operation.method, variant],
-        schema: config.toEnrichmentSchema()
-      })
-    }
-
     /**
      * Derive the seed enrichment values for an operation from its schema (the
      * CMS persists these, then the user edits). Returns `undefined` when the
@@ -326,8 +287,8 @@ export const toOasOperationProjectionBase = <
     constructor(args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>) {
       super({
         context: args.context,
-        // `new.target` is the most-derived class, so a subclass override of
-        // `id` reaches the key the value actually carries.
+        // `new.target` is the most-derived class, so the key is the one that
+        // its `toGeneratorKey` gives.
         generatorKey: new.target.toGeneratorKey({
           operation: args.operation,
           settings: args.settings

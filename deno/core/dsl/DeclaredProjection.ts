@@ -1,9 +1,6 @@
-import type { ToModelEnrichmentsArgs, ToModelExportPathArgs } from '@/dsl/model/types.ts'
-import type {
-  ToOasOperationEnrichmentsArgs,
-  ToOasOperationExportPathArgs
-} from '@/dsl/operation/oas/types.ts'
-import type { ToWebhookEnrichmentsArgs, ToWebhookExportPathArgs } from '@/dsl/webhook/types.ts'
+import type { ToModelExportPathArgs } from '@/dsl/model/types.ts'
+import type { ToOasOperationExportPathArgs } from '@/dsl/operation/oas/types.ts'
+import type { ToWebhookExportPathArgs } from '@/dsl/webhook/types.ts'
 
 /**
  * A model projection class as a generator's entry declares it: the statics
@@ -16,7 +13,6 @@ import type { ToWebhookEnrichmentsArgs, ToWebhookExportPathArgs } from '@/dsl/we
 export type DeclaredModelProjection = {
   id: string
   type: 'model'
-  toEnrichments(args: ToModelEnrichmentsArgs): unknown
   toExportPath(args: ToModelExportPathArgs<unknown, unknown>): string
 }
 
@@ -24,7 +20,6 @@ export type DeclaredModelProjection = {
 export type DeclaredOasOperationProjection = {
   id: string
   type: 'oasOperation'
-  toEnrichments(args: ToOasOperationEnrichmentsArgs): unknown
   toExportPath(args: ToOasOperationExportPathArgs<unknown, unknown>): string
 }
 
@@ -32,7 +27,6 @@ export type DeclaredOasOperationProjection = {
 export type DeclaredWebhookProjection = {
   id: string
   type: 'webhook'
-  toEnrichments(args: ToWebhookEnrichmentsArgs): unknown
   toExportPath(args: ToWebhookExportPathArgs<unknown, unknown>): string
 }
 
@@ -44,10 +38,11 @@ export type DeclaredWebhookProjection = {
  * projection an operation generator takes its schemas from. From the list,
  * core can know before a run which files the generator can write.
  *
- * Projections with the same `type` and `id`, and the same `toEnrichments`
- * and `toExportPath` functions (compared by reference), are taken to give the
- * same answers: the file plan asks one of them for all. So the answer of such
- * a static must not depend on the class it is called on, through `this`.
+ * Projections with the same `type` and `id`, and the same `toExportPath`
+ * function (compared by reference), are taken to give the same answers: the
+ * file plan asks one of them for all. So the answer of that static must not
+ * depend on the class it is called on, through `this`. Their enrichments are
+ * the same, because core reads them by the generator's id and the subject.
  */
 export type DeclaredProjection =
   | DeclaredModelProjection

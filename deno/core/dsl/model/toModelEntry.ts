@@ -1,5 +1,5 @@
 import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
-import type { RefParts } from '@/helpers/refFns.ts'
+import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
 import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   TransformModelArgs,
@@ -63,6 +63,11 @@ export type ModelEntry<EnrichmentType = undefined> = {
   supportsVariant: () => boolean
   toPreviewModule?: ({ context, ref, variant }: ToModelPreviewModuleArgs) => PreviewModule
   toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  /**
+   * The generator's enrichments for one model and variant, parsed with
+   * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
+   */
+  toEnrichments: ({ context, ref, variant }: ToModelEnrichmentsArgs) => EnrichmentType
   toEnrichmentRequest?: <RequestedEnrichment extends EnrichmentType>(
     ref: RefParts
   ) => EnrichmentRequest<RequestedEnrichment> | undefined
@@ -121,6 +126,12 @@ export const toModelEntry = <EnrichmentType = undefined>({
     supportsVariant: supportsVariant ?? (() => false),
     toPreviewModule,
     toEnrichmentSchema,
+    toEnrichments: ({ context, ref, variant }) =>
+      context.parseEnrichments({
+        generatorId: id,
+        subjectPath: [toModelKey(ref), variant],
+        schema: toEnrichmentSchema()
+      }),
     toEnrichmentRequest,
     toEnrichmentDefaults
   }
