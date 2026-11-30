@@ -421,9 +421,6 @@ export class GenerateContext implements GenerateContextType {
    */
   #enrichmentAudit: EnrichmentAudit
 
-  /** See {@link #toEntriesById}. Made on the first lookup. */
-  #entriesById: Map<string, GeneratorConfig<unknown>> | undefined
-
   /** See {@link currentSubjectTrail}. */
   #currentSubjectTrail: StackTrail | undefined
 
@@ -473,39 +470,26 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
-   * The entries of the stack by generator id, built once for the run. A host
-   * can key its map by any name (`{ models: modelEntry }`), so the id of each
-   * entry is the key here, never the key of the host's map.
-   */
-  #toEntriesById(): Map<string, GeneratorConfig<unknown>> {
-    this.#entriesById ??= new Map(
-      Object.values(this.toGeneratorConfigMap<unknown>()).map(entry => [entry.id, entry])
-    )
-
-    return this.#entriesById
-  }
-
-  /**
    * The enrichment schema of a generator, from its entry. Each projection
    * base's `toEnrichments` parses with it: the enrichments of a generator
    * are one umbrella under its id, and the entry states its schema.
+   *
+   * A host can key its map by any name (`{ models: modelEntry }`), so the
+   * entry is found by its own id, never by the key of the host's map.
    *
    * @throws when no entry in the stack has this id.
    */
   toEnrichmentSchema<EnrichmentType = undefined>(
     generatorId: string
   ): v.GenericSchema<EnrichmentType> {
-    const entries = this.#toEntriesById()
-    const entry = entries.get(generatorId)
+    const entries = Object.values(this.toGeneratorConfigMap<EnrichmentType>())
+    const entry = entries.find(({ id }) => id === generatorId)
 
     if (entry === undefined) {
-      throw new Error(toMissingEntryMessage(generatorId, [...entries.keys()]))
+      throw new Error(toMissingEntryMessage(generatorId, entries.map(({ id }) => id)))
     }
 
-    // The caller names the type of the enrichments, and the schema is the
-    // entry's. Nothing compares the two, so the type is a claim here: a base
-    // whose type argument is not the type of its entry's schema type-checks.
-    return entry.toEnrichmentSchema() as v.GenericSchema<EnrichmentType>
+    return entry.toEnrichmentSchema()
   }
 
   /**
@@ -520,14 +504,14 @@ export class GenerateContext implements GenerateContextType {
    * own peers: one of those that is not in the stack fails at its insert.
    */
   #assertDeclaredGeneratorsInStack(generators: GeneratorConfig[]): void {
-    const entries = this.#toEntriesById()
+    const stackIds = generators.map(({ id }) => id)
     const skipped = this.settings?.skip ?? []
 
     const missing = generators
       .filter(({ id }) => !skipped.includes(id))
       .flatMap(entry =>
         (entry.projections ?? [])
-          .filter(projection => !entries.has(projection.id))
+          .filter(projection => !stackIds.includes(projection.id))
           .map(projection => `'${projection.id}' (inserted by '${entry.id}')`)
       )
 
