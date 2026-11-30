@@ -22,7 +22,7 @@ no-output bugs no error message will ever explain.
 ## The one-line definition
 
 `GenerateContext.toArtifacts` walks `(generator × item × variant)`
-and calls `entry.transform({ context, operation | ref,
+and calls `entry.transform({ context, operation | webhook | ref,
 variant })` on each. **`transform` returns `void` — the engine does
 nothing with a return value.** All artifact production happens through
 side effects on `context` — `register`, `insertOperation`,
@@ -324,7 +324,7 @@ happen is mediated by the cache.
 ### How does the engine know which generators to run?
 
 The `toGeneratorConfigMap` argument to `toArtifacts` returns a
-`Record<generatorId, GeneratorEntry>`. `toArtifacts` iterates
+`Record<string, GeneratorEntry>`. `toArtifacts` iterates
 `Object.values(map)`. Each Entry has a `type` field
 (`'oasOperation' | 'webhook' | 'model'`) and `toArtifacts`
 routes by that.

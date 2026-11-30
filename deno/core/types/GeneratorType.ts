@@ -12,10 +12,11 @@ import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
  *
  * @example OAS operation generator
  * ```typescript
- * import { toOasOperationEntry } from '@skmtc/core';
+ * import { emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core';
  *
  * const apiClientEntry = toOasOperationEntry({
  *   id: 'api-client',
+ *   toEnrichmentSchema: () => emptyEnrichmentSchema,
  *   transform: ({ context, operation }) => {},
  *   isSupported: ({ operation }) => operation.method === 'get'
  * });
@@ -24,10 +25,11 @@ import type { ModelEntry } from '@/dsl/model/toModelEntry.ts'
  *
  * @example Model generator
  * ```typescript
- * import { toModelEntry } from '@skmtc/core';
+ * import { emptyEnrichmentSchema, toModelEntry } from '@skmtc/core';
  *
  * const modelEntry = toModelEntry({
  *   id: 'typescript-models',
+ *   toEnrichmentSchema: () => emptyEnrichmentSchema,
  *   transform: ({ context, ref }) => {}
  * });
  * // modelEntry.type === 'model'

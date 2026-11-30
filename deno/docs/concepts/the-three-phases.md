@@ -223,9 +223,9 @@ generators.forEach(entry => {
     if (this.settings?.skip?.includes(entry.id)) return
 
     switch (entry.type) {
-      case 'oasOperation': this.#runSubjects(entry, operationSubjects, filters, st)
-      case 'webhook':      this.#runSubjects(entry, webhookSubjects, filters, st)
-      case 'model':        this.#runSubjects(entry, modelSubjects, filters, st)
+      case 'oasOperation': this.#runSubjects(entry, operationSubjects, filters, st); break
+      case 'webhook':      this.#runSubjects(entry, webhookSubjects, filters, st); break
+      case 'model':        this.#runSubjects(entry, modelSubjects, filters, st); break
     }
   })
 })
