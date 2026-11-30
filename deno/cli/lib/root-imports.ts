@@ -39,13 +39,6 @@ const CLI_OWNED = ['@skmtc/core', '@skmtc/worker', '@skmtc/server']
 /** `jsr:@scope/name@<version or range>` or `npm:name@<version or range>`, with no subpath. */
 const versionedPin = /^(jsr|npm):(@[^/@]+\/[^/@]+|[^/@]+)@([^/]+)$/
 
-/** The lowest version of one part of a range. */
-type Lower = {
-  version: SemVer
-  /** From `*` or `1.x`: a part of it was not a number, so no pin names this version. */
-  isWildcard: boolean
-}
-
 type Pin = {
   raw: string
   /** `jsr:@scope/name`: two pins of one name must agree on it. */
@@ -53,28 +46,28 @@ type Pin = {
   /** `@scope/name`, with no scheme. */
   packageName: string
   /** One for each part of the range that has a lower bound (`^1 || ^3` has two, `<2` has none). */
-  lowers: Lower[]
+  lowers: SemVer[]
   range: Range
   /** One version, and not a range. */
   isExact: boolean
+  /** `*`, `x` or nothing: the pin accepts each version, so it decides nothing. */
+  isAny: boolean
 }
 
-const toLowers = (range: Range): Lower[] =>
+/** The version texts that accept each version. */
+const ANY_VERSION = ['*', 'x', 'X', '']
+
+/** A part that is not a number is the lowest one, 0: a wildcard parses to such parts. */
+const toNumber = (part: number): number => (Number.isNaN(part) ? 0 : part)
+
+const toLowers = (range: Range): SemVer[] =>
   range.flatMap(comparators =>
     comparators
-      .flatMap(({ operator, major, minor, patch, prerelease = [] }) => {
-        const parts = [major, minor, patch]
-        const [lowMajor, lowMinor, lowPatch] = parts.map(part => (Number.isNaN(part) ? 0 : part))
-
-        return operator === undefined || operator === '>=' || operator === '='
-          ? [
-              {
-                version: { major: lowMajor, minor: lowMinor, patch: lowPatch, prerelease, build: [] },
-                isWildcard: parts.some(Number.isNaN)
-              }
-            ]
+      .flatMap(({ operator, major, minor, patch, prerelease = [] }) =>
+        operator === undefined || operator === '>=' || operator === '='
+          ? [{ major: toNumber(major), minor: toNumber(minor), patch: toNumber(patch), prerelease, build: [] }]
           : []
-      })
+      )
       .slice(0, 1)
   )
 
@@ -92,7 +85,15 @@ const toPin = (raw: string): Pin | undefined => {
 
   return range === undefined
     ? undefined
-    : { raw, source: `${scheme}:${packageName}`, packageName, lowers: toLowers(range), range, isExact }
+    : {
+        raw,
+        source: `${scheme}:${packageName}`,
+        packageName,
+        lowers: toLowers(range),
+        range,
+        isExact,
+        isAny: ANY_VERSION.includes(version.trim())
+      }
 }
 
 /**
@@ -159,21 +160,30 @@ const planName = ({ name, rootRaw, needed }: PlanNameArgs): { value?: string; co
     return {}
   }
 
-  const pins = needed.map(({ pin }) => pin)
-  const [first] = pins
+  const all = needed.map(({ pin }) => pin)
   const toConflict = (): ImportConflict => ({ name, pins: needed.map(({ from, pin }) => ({ from, pin: pin.raw })) })
 
-  if (pins.some(({ source }) => source !== first.source)) {
+  if (all.some(({ source }) => source !== all[0].source)) {
     return { conflict: toConflict() }
   }
 
-  // A root pin of another registry is another package: it is replaced. The
-  // root's bounds are first, so the root wins a tie.
-  const sameSourceRoot = rootPin?.source === first.source ? rootPin : undefined
+  // A root pin of another registry is another package: it is replaced.
+  const sameSourceRoot = rootPin?.source === all[0].source ? rootPin : undefined
+
+  // A pin that accepts each version decides nothing: the others do. With
+  // only such pins, the root's own entry stays, or the pin's text is written.
+  const pins = all.filter(({ isAny }) => !isAny)
+
+  if (pins.length === 0) {
+    return { value: sameSourceRoot?.raw ?? all[0].raw }
+  }
+
+  // The root's bounds are first, so the root wins a tie.
+  const [first] = pins
   const chosen = [...(sameSourceRoot?.lowers ?? []), ...pins.flatMap(({ lowers }) => lowers)]
-    .filter(({ version }) => pins.every(({ range }) => satisfies(version, range)))
-    .reduce<Lower | undefined>(
-      (best, lower) => (best === undefined || compare(lower.version, best.version) > 0 ? lower : best),
+    .filter(version => pins.every(({ range }) => satisfies(version, range)))
+    .reduce<SemVer | undefined>(
+      (best, version) => (best === undefined || compare(version, best) > 0 ? version : best),
       undefined
     )
   const isOneText = pins.every(({ raw }) => raw === first.raw)
@@ -187,17 +197,15 @@ const planName = ({ name, rootRaw, needed }: PlanNameArgs): { value?: string; co
   // A text is kept only when it cannot resolve outside what the pins accept:
   // the root's own exact pin, or the one text that every pin has. Any other
   // range can resolve above the version that was checked.
-  if (sameSourceRoot?.isExact === true && equals(sameSourceRoot.lowers[0].version, chosen.version)) {
+  if (sameSourceRoot?.isExact === true && equals(sameSourceRoot.lowers[0], chosen)) {
     return { value: sameSourceRoot.raw }
   }
 
-  if (isOneText && first.lowers.some(({ version }) => equals(version, chosen.version))) {
+  if (isOneText && first.lowers.some(lower => equals(lower, chosen))) {
     return { value: first.raw }
   }
 
-  // Every pin is a wildcard, so each accepts any version, and no pin names
-  // one that exists: a pin's own text, not `0.0.0`.
-  return { value: chosen.isWildcard ? first.raw : `${first.source}@${format(chosen.version)}` }
+  return { value: `${first.source}@${format(chosen)}` }
 }
 
 /** The root entries for the packages that the cloned generators import. Writes nothing. */

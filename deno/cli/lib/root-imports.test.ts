@@ -156,6 +156,34 @@ Deno.test('planRootImports - two wildcard pins give a wildcard, not a version th
   assertEquals(plan, { type: 'set', imports: { x: 'npm:x@*' } })
 })
 
+Deno.test('planRootImports - a wildcard pin decides nothing when another pin is narrower', () => {
+  // `*` in the root can resolve to 3.x, which `<2` refuses. The order of the
+  // pins must not matter, and a generator that stays comes first.
+  const narrower = ['npm:x@<2', 'npm:x@0.x', 'npm:x@^0.0.0']
+
+  for (const pin of narrower) {
+    const [wildcardFirst, wildcardLast, wildcardStays] = [
+      { staying: [], cloning: [needs('@acme/gen-a', 'x', 'npm:x@*'), needs('@acme/gen-b', 'x', pin)] },
+      { staying: [], cloning: [needs('@acme/gen-b', 'x', pin), needs('@acme/gen-a', 'x', 'npm:x@*')] },
+      { staying: [needs('@acme/gen-a', 'x', 'npm:x@*')], cloning: [needs('@acme/gen-b', 'x', pin)] }
+    ].map(args => planRootImports({ current: {}, ...args }))
+
+    assertEquals(wildcardFirst, { type: 'set', imports: { x: pin } })
+    assertEquals(wildcardLast, wildcardFirst)
+    assertEquals(wildcardStays, wildcardFirst)
+  }
+})
+
+Deno.test('planRootImports - with only wildcard pins, the root keeps its own entry', () => {
+  const plan = planRootImports({
+    current: { x: 'npm:x@1.4.0' },
+    staying: [],
+    cloning: [needs('@acme/gen-a', 'x', 'npm:x@*')]
+  })
+
+  assertEquals(plan, { type: 'set', imports: {} })
+})
+
 Deno.test('planRootImports - the root keeps a higher version that every pin accepts', () => {
   const plan = planRootImports({
     current: { 'tiny-invariant': 'npm:tiny-invariant@1.3.5' },
@@ -252,7 +280,8 @@ Deno.test('planRootImports - a * pin accepts the version another generator needs
     cloning: [needs('@acme/gen-a', 'x', 'npm:x@*'), needs('@acme/gen-b', 'x', 'npm:x@^1.2.0')]
   })
 
-  assertEquals(plan, { type: 'set', imports: { x: 'npm:x@1.2.0' } })
+  // The one pin that is not a wildcard has the text.
+  assertEquals(plan, { type: 'set', imports: { x: 'npm:x@^1.2.0' } })
 })
 
 Deno.test('planRootImports - one name from two registries is a conflict', () => {
