@@ -1257,6 +1257,11 @@
           "jsr:@skmtc/core@~0.63.4"
         ]
       },
+      "lang-python": {
+        "dependencies": [
+          "jsr:@skmtc/core@~0.63.4"
+        ]
+      },
       "lang-rust": {
         "dependencies": [
           "jsr:@skmtc/core@~0.63.4"

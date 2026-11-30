@@ -25,7 +25,7 @@ Generated code targets Python 3.12 or later.
 The import graph declares the language. `src/base.ts` imports a factory,
 and each snippet extends `PySnippet`.
 
-```ts
+```ts fragment
 import { sanitizeIdentifier, snakeCase, toPyModelProjectionBase } from '@skmtc/lang-python'
 
 export const PydanticBase = toPyModelProjectionBase<EnrichmentSchema>({
@@ -93,7 +93,7 @@ is no `reExports`.
 Two modules that import each other in their headers cannot load. For a
 reference inside a cycle, register the same import as a deferred import:
 
-```ts
+```ts fragment
 if (modelRef.suspended || modelRef.inCycle) {
   this.register({
     deferredImports: { [modelRef.settings.exportPath]: [this.name] },
@@ -129,7 +129,7 @@ all that follows. The value of a `class` is a `PyClassValue`, and the
 value of a `def` is a `PyFunctionValue`. A projection holds one and
 renders it:
 
-```ts
+```ts fragment
 this.value = new PyClassValue({
   bases: ['BaseModel'],
   description: objectSchema.description,
