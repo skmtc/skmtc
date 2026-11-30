@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { isIdentifierName } from '@/src/isIdentifierName.ts'
 import { sanitizeIdentifier } from './sanitizeIdentifier.ts'
 
 Deno.test('sanitizeIdentifier - safe names are untouched', () => {
@@ -71,6 +72,24 @@ Deno.test('sanitizeIdentifier - invalid characters are dropped', () => {
   assertEquals(sanitizeIdentifier('user name'), 'username')
   assertEquals(sanitizeIdentifier('user.email'), 'useremail')
   assertEquals(sanitizeIdentifier('@scope/pkg'), 'scopepkg')
+})
+
+Deno.test('sanitizeIdentifier - a letter that is newer than the Unicode tables is dropped', () => {
+  // U+088F is new in Unicode 17, and Babel's tables are for Unicode 16. A
+  // runtime with Unicode 17 has it in `\p{ID_Continue}`. This test can find a
+  // return to `\p` only in such a runtime.
+  assertEquals(sanitizeIdentifier('a\u{88F}'), 'a')
+  assertEquals(sanitizeIdentifier('a-\u{88F}b'), 'ab')
+})
+
+Deno.test('sanitizeIdentifier - every code point gives a valid identifier', () => {
+  const codePoints = Array.from({ length: 0x110000 }, (_, codePoint) => codePoint)
+
+  const invalid = codePoints.filter(
+    codePoint => !isIdentifierName(sanitizeIdentifier(`a-${String.fromCodePoint(codePoint)}`))
+  )
+
+  assertEquals(invalid, [])
 })
 
 Deno.test('sanitizeIdentifier - an empty result still yields an identifier', () => {

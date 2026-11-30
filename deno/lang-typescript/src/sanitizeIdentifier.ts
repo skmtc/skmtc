@@ -1,5 +1,6 @@
 import { isIdentifierName } from '@/src/isIdentifierName.ts'
 import { isReservedBindingName } from '@/src/isReservedBindingName.ts'
+import { isIdentifierChar } from '@/vendor/babel-helper-validator-identifier/identifier.ts'
 
 /**
  * Makes a name safe to emit as a **JavaScript binding** — `export const
@@ -52,7 +53,9 @@ export const sanitizeIdentifier = (name: string): string => {
 }
 
 const toValidIdentifierName = (name: string): string => {
-  const stripped = name.replace(/[^\p{ID_Continue}$]/gu, '')
+  // This uses the same Unicode tables as `isIdentifierName`. The data for `\p`
+  // is from the runtime, and can have letters that `isIdentifierName` rejects.
+  const stripped = Array.from(name).filter(isIdentifierCharacter).join('')
 
   // Stripping keeps every ID_Continue character, but an identifier's *first*
   // character has to be ID_Start — so a name beginning with a digit or a
@@ -60,4 +63,10 @@ const toValidIdentifierName = (name: string): string => {
   // `isIdentifierName` catches that (and the empty string) rather than
   // enumerating the cases.
   return isIdentifierName(stripped) ? stripped : `_${stripped}`
+}
+
+const isIdentifierCharacter = (character: string): boolean => {
+  const codePoint = character.codePointAt(0)
+
+  return codePoint !== undefined && isIdentifierChar(codePoint)
 }

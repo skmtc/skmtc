@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert/equals'
-// Pinned to the version `isIdentifierName` replaced.
+// The same version as the copy in `vendor/`. Change the two together.
 // @deno-types="npm:@types/babel__helper-validator-identifier@7.15.2"
 import { isIdentifierName as babelIsIdentifierName } from 'npm:@babel/helper-validator-identifier@7.27.1'
 import { isIdentifierName } from '@/src/isIdentifierName.ts'
@@ -97,3 +97,18 @@ testCases('zero-width joiners', [
 ])
 
 testCases('an empty string', [['', false]])
+
+// The cases above have only a few of the characters in the Unicode tables.
+Deno.test('isIdentifierName - every code point, first and second, as in Babel', () => {
+  const codePoints = Array.from({ length: 0x110000 }, (_, codePoint) => codePoint)
+
+  const differences = codePoints.filter(codePoint => {
+    const character = String.fromCodePoint(codePoint)
+
+    return [character, `a${character}`].some(
+      name => isIdentifierName(name) !== babelIsIdentifierName(name)
+    )
+  })
+
+  assertEquals(differences, [])
+})
