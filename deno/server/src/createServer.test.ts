@@ -193,7 +193,7 @@ Deno.test("POST /artifacts - accepts protocol=oas with OpenAPI body", async () =
   const body = await res.json();
   assertExists(body.artifacts);
   assertExists(body.manifest);
-  // Attribution is always enabled with a post-pass, so both fields are
+  // Without `attribution: false` the run has a post-pass, so both fields are
   // present (empty here — the empty generator map emits no files).
   assertEquals(Array.isArray(body.generationMap), true);
   assertExists(body.sidecars);

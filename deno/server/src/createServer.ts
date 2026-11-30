@@ -18,6 +18,7 @@ import openApiDocument from "../openapi.json" with { type: "json" };
 import {
   InvalidBodyError,
   postArtifactsBody,
+  schemaInputBody,
   toV3JsonBody,
   validateBody,
 } from "./requestSchemas.ts";
@@ -51,10 +52,11 @@ type GenerateResult = {
    *  not its `debug` issues. Each line logged while a subject was generated
    *  carries the subject's `results` key. */
   logs: LogLine[];
-  /** Per-file attribution sidecars (byte-range → producer). Present
-   *  because attribution is always enabled with a post-pass below. */
+  /** Per-file attribution sidecars (byte-range → producer). Absent with
+   *  `attribution: false` and when the run failed. */
   sidecars?: Record<string, Sidecar>;
-  /** Per-Definition generation-map index (file → schema origin). */
+  /** Per-Definition generation-map index (file → schema origin). Absent
+   *  when `sidecars` is. */
   generationMap?: GenerationMapEntry[];
 };
 
@@ -94,6 +96,8 @@ type DispatchArgs = {
   toGeneratorConfigMap: <EnrichmentType = undefined>() =>
     GeneratorsMapContainer<EnrichmentType>;
   logsPath: string | undefined;
+  /** Whether the run makes the sidecars and the generation map. */
+  attribution: boolean;
 };
 
 /** Routes a resolved schema input to the core `toArtifacts` entry point. */
@@ -103,6 +107,7 @@ const dispatchArtifacts = async ({
   clientSettings,
   toGeneratorConfigMap,
   logsPath,
+  attribution,
 }: DispatchArgs): Promise<GenerateResult> => {
   const startAt = Date.now();
   const traceId = `trace-${startAt}`;
@@ -111,12 +116,7 @@ const dispatchArtifacts = async ({
 
   const document = await toDocumentInput(resolved);
 
-  // Always emit attribution. The post-pass runs without a parser
-  // (native parsers don't bundle cleanly via `deno bundle`), so AST
-  // paths are empty but byte ranges, generators, schema pointers and
-  // variants are still captured — enough for the hub's gen-map. The
-  // host can re-anchor with a parser later if full AST data is needed.
-  const { artifacts, manifest, logs, sidecars, generationMap } = toArtifacts({
+  const runArgs: Parameters<typeof toArtifacts>[0] = {
     traceId,
     spanId,
     startAt,
@@ -128,6 +128,35 @@ const dispatchArtifacts = async ({
     // Parse logs its issues only when not silent, as the CLI's worker runs.
     silent: false,
     logLevel: "INFO",
+  };
+
+  // A run with a post-pass gives every file at the end. Only a run without
+  // one lets each file's objects go when the file is complete.
+  if (!attribution) {
+    const given: Record<string, string> = {};
+
+    const { manifest, logs } = toArtifacts({
+      ...runArgs,
+      onArtifact: (path, content) => {
+        given[path] = content;
+      },
+    });
+
+    const failed = manifest.parseIssues.some(({ type }) =>
+      type === "RUN_FAILED"
+    );
+
+    // A failed run has no files: drop those it gave before it failed.
+    return { artifacts: failed ? {} : given, manifest, logs };
+  }
+
+  // The post-pass runs without a parser (native parsers don't bundle
+  // cleanly via `deno bundle`), so AST paths are empty but byte ranges,
+  // generators, schema pointers and variants are still captured — enough
+  // for the hub's gen-map. The host can re-anchor with a parser later if
+  // full AST data is needed.
+  const { artifacts, manifest, logs, sidecars, generationMap } = toArtifacts({
+    ...runArgs,
     attribution: {
       postPass: {
         schemaSrc: schemaSrc ?? resolved.source?.resolvedUrl ??
@@ -242,21 +271,17 @@ export const createServer = (
     const body = v.parse(postArtifactsBody, await readJsonBody(c));
     const resolved = await resolveSchemaInput(body);
 
-    const { artifacts, manifest, logs, sidecars, generationMap } =
-      await dispatchArtifacts({
-        resolved,
-        schemaSrc: body.schemaSrc,
-        clientSettings: body.clientSettings,
-        toGeneratorConfigMap,
-        logsPath,
-      });
+    const result = await dispatchArtifacts({
+      resolved,
+      schemaSrc: body.schemaSrc,
+      clientSettings: body.clientSettings,
+      toGeneratorConfigMap,
+      logsPath,
+      attribution: body.attribution ?? true,
+    });
 
     return c.json({
-      artifacts,
-      manifest,
-      logs,
-      sidecars,
-      generationMap,
+      ...result,
       ...(resolved.source !== undefined ? { source: resolved.source } : {}),
     }, 200);
   });
@@ -264,10 +289,10 @@ export const createServer = (
   // Capability introspection: which subjects (operations / models) does each
   // configured generator support for this schema? Runs Parse + each generator's
   // `isSupported` only — no transform, no render. Same request body as
-  // `/artifacts` (the OAS branch converts Swagger 2 → 3.0 first; 3.0, 3.1 and
-  // 3.2 pass through).
+  // `/artifacts`, without `attribution` (the OAS branch converts Swagger 2 →
+  // 3.0 first; 3.0, 3.1 and 3.2 pass through).
   app.post("/subjects", async (c) => {
-    const body = v.parse(postArtifactsBody, await readJsonBody(c));
+    const body = v.parse(schemaInputBody, await readJsonBody(c));
     const resolved = await resolveSchemaInput(body);
 
     const startAt = Date.now();
@@ -299,7 +324,7 @@ export const createServer = (
   // (subject scope only), keyed `[id][path][method]['main']` for operations and
   // `[id][refName]['main']` for models.
   app.post("/enrichment-defaults", async (c) => {
-    const body = v.parse(postArtifactsBody, await readJsonBody(c));
+    const body = v.parse(schemaInputBody, await readJsonBody(c));
     const resolved = await resolveSchemaInput(body);
 
     const startAt = Date.now();

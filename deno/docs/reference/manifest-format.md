@@ -381,6 +381,14 @@ and above. Thus the array holds the `error` and `warning` issues of
 the parse phase and the phase lines of the run, but not the `debug`
 issues.
 
+With
+[`attribution: false`](cli/deploy.md#generate-without-attribution), the
+lines with the counts of each generator come after the last subject. A
+run that fails while it renders a complete file before then does not
+have these lines. The render line counts only
+the files that the run did not give before the render phase. The totals
+line counts every file.
+
 The `trail` of a subject's line is its key in `results`. Read it back with
 `StackTrail.fromString`, and use the frames in sequence as keys into
 `results`. In other languages, split the trail on `:`, then change

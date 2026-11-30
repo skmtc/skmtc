@@ -57,7 +57,9 @@ Deno.test("buildOpenApiDocument - the schema-input requests carry the exactly-on
   // it, so without the restore step the contract says an empty body — or one
   // carrying both fields — is valid, while the server answers 400.
   const doc = buildOpenApiDocument();
-  for (const name of ["ArtifactsRequest", "ToV3JsonRequest"]) {
+  for (
+    const name of ["ArtifactsRequest", "SchemaInputRequest", "ToV3JsonRequest"]
+  ) {
     const schema = doc.components?.schemas?.[name];
     assertExists(schema, name);
     assertEquals("oneOf" in schema ? schema.oneOf : undefined, [
@@ -65,6 +67,32 @@ Deno.test("buildOpenApiDocument - the schema-input requests carry the exactly-on
       { required: ["source"] },
     ], name);
   }
+});
+
+Deno.test("buildOpenApiDocument - only the body of /artifacts has attribution", () => {
+  const doc = buildOpenApiDocument();
+
+  const bodies = Object.entries(doc.paths).flatMap(([path, item]) =>
+    collectRefs(item?.post?.requestBody).map((bodyRef) => {
+      const schema = doc.components?.schemas
+        ?.[bodyRef.replace("#/components/schemas/", "")];
+      assertExists(schema, bodyRef);
+
+      return {
+        path,
+        hasAttribution: "properties" in schema &&
+          "attribution" in (schema.properties ?? {}),
+      };
+    })
+  );
+
+  assertEquals(bodies.length > 1, true);
+  assertEquals(
+    bodies.filter(({ hasAttribution }) => hasAttribution).map(({ path }) =>
+      path
+    ),
+    ["/artifacts"],
+  );
 });
 
 Deno.test("buildOpenApiDocument - every $ref resolves to a component", () => {

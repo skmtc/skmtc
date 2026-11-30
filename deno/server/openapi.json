@@ -72,7 +72,7 @@
       "post": {
         "operationId": "generateArtifacts",
         "summary": "Generate code artifacts from a schema",
-        "description": "Parse → transform → render the schema through the bundled generators, returning the generated files, the run manifest, and the attribution sidecars + generation map. The schema arrives inline (`schema`) or by URL (`source` — fetched by the server, echoed back with its resolved URL and content digest); `protocol` is inferred from the document when omitted.",
+        "description": "Parse → transform → render the schema through the bundled generators, returning the generated files, the run manifest, and the attribution sidecars + generation map (left out with `attribution: false`). The schema arrives inline (`schema`) or by URL (`source` — fetched by the server, echoed back with its resolved URL and content digest); `protocol` is inferred from the document when omitted.",
         "requestBody": {
           "required": true,
           "content": {
@@ -118,14 +118,14 @@
                       "additionalProperties": {
                         "$ref": "#/components/schemas/Sidecar"
                       },
-                      "description": "Per-file attribution sidecars keyed by output path."
+                      "description": "Per-file attribution sidecars keyed by output path. Absent with `attribution: false` and when the run failed."
                     },
                     "generationMap": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/GenerationMapEntry"
                       },
-                      "description": "Per-Definition generation-map index (file → schema origin)."
+                      "description": "Per-Definition generation-map index (file → schema origin). Absent when `sidecars` is."
                     },
                     "source": {
                       "$ref": "#/components/schemas/ResolvedSource"
@@ -168,7 +168,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ArtifactsRequest"
+                "$ref": "#/components/schemas/SchemaInputRequest"
               }
             }
           }
@@ -236,7 +236,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ArtifactsRequest"
+                "$ref": "#/components/schemas/SchemaInputRequest"
               }
             }
           }
@@ -904,7 +904,419 @@
             "required": []
           },
           "schemaSrc": {
-            "type": "string"
+            "type": "string",
+            "description": "The name of the schema source in the `src` field of each sidecar, such as `openapi.json`. The default is the resolved `source` URL when the server fetched one, else the protocol name. It has no effect when the response has no sidecars."
+          },
+          "attribution": {
+            "type": "boolean",
+            "description": "Whether the run makes the attribution sidecars and the generation map. The default is `true`. With `false`, the response has no `sidecars` and no `generationMap`, and the run uses less memory: it lets go of what it built for a file when the file is complete. A file that more than one generator inserts into can then have its definitions in another order. A stack that works without `attribution: false` can fail with it. The run fails when a generator writes to or reads from a file that was already complete. For example, it inserts a projection that its entry does not list in `projections`, or a model that the subject does not reach through `$ref`s. The response then has a `RUN_FAILED` issue in `manifest.parseIssues` and no files."
+          }
+        },
+        "required": [],
+        "oneOf": [
+          {
+            "required": [
+              "schema"
+            ]
+          },
+          {
+            "required": [
+              "source"
+            ]
+          }
+        ]
+      },
+      "SchemaInputRequest": {
+        "type": "object",
+        "properties": {
+          "protocol": {
+            "enum": [
+              "oas"
+            ],
+            "type": "string",
+            "description": "Schema protocol. Optional — `oas` is the only protocol. When omitted, the document must be JSON/YAML with an `openapi` or `swagger` key; anything else is refused with a 422."
+          },
+          "schema": {
+            "type": "string",
+            "description": "The schema document itself, as a string."
+          },
+          "source": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL of the schema document. The server fetches it (following redirects, checking each hop) and echoes the final URL + content digest in the response. Must be publicly reachable: a URL naming a loopback, private, link-local or `.internal` host is refused."
+          },
+          "clientSettings": {
+            "type": "object",
+            "properties": {
+              "basePath": {
+                "type": "string"
+              },
+              "schemaSource": {
+                "type": "string"
+              },
+              "packages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "rootPath": {
+                      "type": "string"
+                    },
+                    "moduleName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rootPath"
+                  ]
+                }
+              },
+              "enrichments": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    }
+                  ]
+                }
+              },
+              "include": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "object",
+                          "propertyNames": {
+                            "anyOf": [
+                              {
+                                "const": "get"
+                              },
+                              {
+                                "const": "post"
+                              },
+                              {
+                                "const": "put"
+                              },
+                              {
+                                "const": "patch"
+                              },
+                              {
+                                "const": "delete"
+                              },
+                              {
+                                "const": "head"
+                              },
+                              {
+                                "const": "options"
+                              },
+                              {
+                                "const": "trace"
+                              },
+                              {
+                                "const": "query"
+                              }
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "skip": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "object",
+                          "propertyNames": {
+                            "anyOf": [
+                              {
+                                "const": "get"
+                              },
+                              {
+                                "const": "post"
+                              },
+                              {
+                                "const": "put"
+                              },
+                              {
+                                "const": "patch"
+                              },
+                              {
+                                "const": "delete"
+                              },
+                              {
+                                "const": "head"
+                              },
+                              {
+                                "const": "options"
+                              },
+                              {
+                                "const": "trace"
+                              },
+                              {
+                                "const": "query"
+                              }
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "anchors": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "out": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "parse": {
+                "type": "object",
+                "properties": {
+                  "allOf": {
+                    "enum": [
+                      "strict",
+                      "latestWins"
+                    ],
+                    "type": "string"
+                  },
+                  "responseContradictions": {
+                    "enum": [
+                      "strict",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "not": {
+                    "enum": [
+                      "strict",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "anyOf": {
+                    "enum": [
+                      "union",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "danglingRefs": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "schema",
+                        "parameter",
+                        "requestBody",
+                        "response",
+                        "header",
+                        "securityScheme",
+                        "example",
+                        "link",
+                        "allOfMember"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "intersections": {
+                    "enum": [
+                      "merge",
+                      "cycles",
+                      "all"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": []
+              },
+              "system": {
+                "type": "object",
+                "properties": {
+                  "allOf": {
+                    "enum": [
+                      "strict",
+                      "latestWins"
+                    ],
+                    "type": "string"
+                  },
+                  "responseContradictions": {
+                    "enum": [
+                      "strict",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "not": {
+                    "enum": [
+                      "strict",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "anyOf": {
+                    "enum": [
+                      "union",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "danglingRefs": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "schema",
+                        "parameter",
+                        "requestBody",
+                        "response",
+                        "header",
+                        "securityScheme",
+                        "example",
+                        "link",
+                        "allOfMember"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "intersections": {
+                    "enum": [
+                      "merge",
+                      "cycles",
+                      "all"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": []
+              },
+              "inputDirs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "formatter": {
+                "type": "string"
+              },
+              "generatedSuffix": {
+                "type": "string"
+              },
+              "ejected": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": []
+          },
+          "schemaSrc": {
+            "type": "string",
+            "description": "The name of the schema source in the `src` field of each sidecar, such as `openapi.json`. The default is the resolved `source` URL when the server fetched one, else the protocol name. It has no effect when the response has no sidecars."
           }
         },
         "required": [],
