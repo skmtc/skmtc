@@ -9,6 +9,13 @@ const cases: [input: string, name: string, identifier: string, type: string][] =
   ['file', 'file', 'file', '@file'],
   ['required', 'required', 'required', '@required'],
   ['scoped', 'scoped', 'scoped', '@scoped'],
+  // `class record` compiles, but `public record? X` and `x is not` do not.
+  ['record', 'record', 'record', '@record'],
+  ['not', 'not', 'not', '@not'],
+  ['__arglist', '__arglist', '@__arglist', '@__arglist'],
+  ['__makeref', '__makeref', '@__makeref', '@__makeref'],
+  ['__reftype', '__reftype', '@__reftype', '@__reftype'],
+  ['__refvalue', '__refvalue', '@__refvalue', '@__refvalue'],
   ['1st', '_1st', '_1st', '_1st'],
   ['user-id', 'userid', 'userid', 'userid'],
   ['a.b', 'ab', 'ab', 'ab'],

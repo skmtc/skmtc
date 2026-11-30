@@ -152,13 +152,16 @@ class, a function, a property or a parameter. The result has two values:
 - `name`: the name without backticks. Compare it with the wire key. If they
   are different, the property needs `@SerialName`. `` `object` `` needs none,
   and `user_id` → `userId` does.
-- `toString()`: the code, in **backticks** when the name is a hard keyword,
-  has only underscores, or is not a plain ASCII identifier.
+- `toString()`: the code, in **backticks** when the name is a hard keyword
+  or one of the soft keywords below, has only underscores, or is not a plain
+  ASCII identifier.
 
 Backticks cannot keep an empty name, a control character, or any of
 `` . ; : \ / [ ] < > ` ``. For these, `onFail: 'clean'` (the default) changes
-the name, and `'throw'` throws. Soft keywords (`value`, `data`, `sealed`)
-need no backticks. `sanitize` does not choose the case, so call it as
+the name, and `'throw'` throws. Most soft keywords (`value`, `data`,
+`sealed`) need no backticks. `by`, `constructor`, `context`, `dynamic`,
+`init` and `suspend` get them, because some code that uses these names does
+not compile without them. `sanitize` does not choose the case, so call it as
 `sanitize(camelCase(key), { type: 'identifier' })`.
 
 `toIdentifierName` returns the code (`.toString()`), because references use
@@ -166,7 +169,8 @@ that name as it is. A file name uses `.name`.
 
 `sanitizePropertyName` is the older helper. It returns only the code, and it
 throws for those characters, except the other control characters. It does not
-correct an empty name or one that has only underscores.
+correct an empty name or one that has only underscores, and does not add
+backticks to those six soft keywords.
 
 ## 8. Worked example — kotlinx data class (current API, engine-pinned)
 

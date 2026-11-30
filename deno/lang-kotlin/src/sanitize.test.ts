@@ -5,8 +5,15 @@ import { sanitize } from './sanitize.ts'
 const cases: [input: string, name: string, code: string][] = [
   ['id', 'id', 'id'],
   ['class', 'class', '`class`'],
-  // A soft keyword is a valid name.
+  // Most soft keywords are valid names.
   ['data', 'data', 'data'],
+  // With no backticks, some code that uses these names does not compile.
+  ['by', 'by', '`by`'],
+  ['constructor', 'constructor', '`constructor`'],
+  ['context', 'context', '`context`'],
+  ['dynamic', 'dynamic', '`dynamic`'],
+  ['init', 'init', '`init`'],
+  ['suspend', 'suspend', '`suspend`'],
   ['1st', '1st', '`1st`'],
   ['user-id', 'user-id', '`user-id`'],
   ['a.b', 'ab', 'ab'],
@@ -14,7 +21,6 @@ const cases: [input: string, name: string, code: string][] = [
   ['cl.ass', 'class', '`class`'],
   ['café', 'café', '`café`'],
   ['日本-id', '日本-id', '`日本-id`'],
-  ['constructor', 'constructor', 'constructor'],
   ['-', '-', '`-`'],
   // Kotlin reserves the names that have only underscores.
   ['__', '__', '`__`'],

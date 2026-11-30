@@ -5,7 +5,7 @@ import { csHardKeywords } from './hardKeywords.ts'
  *
  * - `identifier`: a property, a method or a parameter.
  * - `type`: a class, a record, an interface or an enum. It also needs `@` for
- *   `file`, `required` and `scoped`.
+ *   names such as `file` and `record`.
  *
  * For a namespace, use {@link import('./toNamespaceName.ts').toNamespaceName}.
  */
@@ -39,7 +39,15 @@ const invalidCharacters = /[^\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]|[\u{10000}-\u{
 
 const validStart = /^[\p{L}\p{Nl}_]/u
 
-const reservedTypeNames: ReadonlySet<string> = new Set(['file', 'required', 'scoped'])
+// C# does not let code declare a type with the name `file`, `required` or
+// `scoped`. It reads `is not` as a pattern, and `public record? X` as a record.
+const reservedTypeNames: ReadonlySet<string> = new Set([
+  'file',
+  'not',
+  'record',
+  'required',
+  'scoped'
+])
 
 /**
  * Makes a name valid for its position in C# code.

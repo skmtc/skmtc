@@ -86,7 +86,12 @@ export const csHardKeywords: ReadonlySet<string> = new Set([
   'virtual',
   'void',
   'volatile',
-  'while'
+  'while',
+  // The compiler reserves these words, but they are not in the C# standard.
+  '__arglist',
+  '__makeref',
+  '__reftype',
+  '__refvalue'
 ])
 
 const csIdentifierRegex = /^[a-zA-Z_][a-zA-Z0-9_]*$/

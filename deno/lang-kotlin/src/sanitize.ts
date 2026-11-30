@@ -61,6 +61,23 @@ export const sanitize = (
 }
 
 const isPlain = (name: string): boolean => {
-  // Kotlin reserves the names that have only underscores.
-  return isKtIdentifierName(name) && !ktHardKeywords.has(name) && !/^_+$/.test(name)
+  return (
+    isKtIdentifierName(name) &&
+    !ktHardKeywords.has(name) &&
+    !ambiguousSoftKeywords.has(name) &&
+    // Kotlin reserves the names that have only underscores.
+    !/^_+$/.test(name)
+  )
 }
+
+// Soft keywords that can be the name of a declaration, but that do not compile
+// in some places that use the name. For example, `val x: dynamic` does not
+// compile, and an enum entry cannot be `init`.
+const ambiguousSoftKeywords: ReadonlySet<string> = new Set([
+  'by',
+  'constructor',
+  'context',
+  'dynamic',
+  'init',
+  'suspend'
+])

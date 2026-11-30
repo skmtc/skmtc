@@ -8,6 +8,14 @@ const cases: [name: string, property: string, variable: string, type: string][] 
   // A type cannot have the name of a built-in type. A variable can.
   ['string', 'string', 'string', 'stringValue'],
   ['as', 'as', 'as', 'asValue'],
+  // `type readonly = …` is valid, but `{ x: readonly }` does not parse.
+  ['readonly', 'readonly', 'readonly', 'readonlyValue'],
+  ['keyof', 'keyof', 'keyof', 'keyofValue'],
+  ['infer', 'infer', 'infer', 'inferValue'],
+  ['unique', 'unique', 'unique', 'uniqueValue'],
+  ['intrinsic', 'intrinsic', 'intrinsic', 'intrinsicValue'],
+  // With no brackets, this key sets the prototype of an object literal.
+  ['__proto__', "['__proto__']", '__proto__', '__proto__'],
   // It becomes a built-in name only after it loses a character.
   ['str-ing', "'str-ing'", 'string', 'stringValue'],
   ['1st', "'1st'", '_1st', '_1st'],
@@ -27,6 +35,15 @@ Deno.test('sanitize gives each name type its own code', () => {
     assertEquals(`${sanitize(name, { type: 'property' })}`, property)
     assertEquals(`${sanitize(name, { type: 'variable' })}`, variable)
     assertEquals(`${sanitize(name, { type: 'type' })}`, type)
+  }
+})
+
+Deno.test('sanitize gives a property that keeps its value in an object literal', () => {
+  for (const [name] of cases) {
+    const key = sanitize(name, { type: 'property' })
+    const entries: unknown = new Function(`return Object.entries({ ${key}: 1 })`)()
+
+    assertEquals(entries, [[name, 1]])
   }
 })
 
