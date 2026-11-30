@@ -3,6 +3,7 @@ import { snakeCase } from '@/src/snakeCase.ts'
 import { sanitizeIdentifier } from '@/src/sanitizeIdentifier.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 import { toModuleName } from '@/src/toModuleName.ts'
+import { PyNameScope } from '@/src/PyNameScope.ts'
 
 Deno.test('snakeCase keeps an acronym as one word', () => {
   assertEquals(snakeCase('petId'), 'pet_id')
@@ -64,4 +65,16 @@ Deno.test('toModuleName names the repair for a part that is a keyword', () => {
   )
 
   assertEquals(error.message.includes('generatedSuffix'), false)
+})
+
+Deno.test('PyNameScope gives each name once', () => {
+  const names = new PyNameScope(['self'])
+
+  assertEquals(names.claim('user_id'), 'user_id')
+  assertEquals(names.claim('user_id'), 'user_id_2')
+  assertEquals(names.claim('user_id'), 'user_id_3')
+  // A reserved name is taken from the start.
+  assertEquals(names.claim('self'), 'self_2')
+  // The trap: a name that equals a number that was given out.
+  assertEquals(names.claim('user_id_2'), 'user_id_2_2')
 })
