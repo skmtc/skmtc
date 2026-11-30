@@ -53,6 +53,17 @@ type ToModelEntryArgs<EnrichmentType = undefined> = {
   }: ToModelEnrichmentsArgs) => EnrichmentType | undefined
 }
 
+/**
+ * The entry of a model generator, which {@link toModelEntry} makes. It
+ * represents the generator to core, and a generator has one.
+ *
+ * When `isSupported` or `toPreviewModule` uses the result of `toEnrichments`
+ * on its own entry, declare the type of the entry:
+ * `const entry: ModelEntry<EnrichmentSchema> = toModelEntry(...)`.
+ * Without it, TypeScript reports TS7022.
+ *
+ * @template EnrichmentType - The enrichments that `toEnrichmentSchema` parses
+ */
 export type ModelEntry<EnrichmentType = undefined> = {
   id: string
   type: 'model'
