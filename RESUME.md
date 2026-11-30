@@ -1,59 +1,87 @@
-# RESUME: CLI 0.9.58, the @skmtc/server pin (paused 2026-10-28)
+# RESUME: #387 refs into any position, the `ref` model API (2026-11-24)
 
-Pickup notes for the next session. CLI device sign-in shipped in 0.9.57. A user
-(eeko) then hit a 500 when deploying a stack on skmtc.dev. The cause is
-skmtc/skmtc-hub#2131: the CLI publishes without the `@skmtc/server` pin. The CLI
-fix is skmtc/skmtc#235, merged 2026-10-28 as `079022b0`.
+Pickup notes for the next session. The previous RESUME (CLI 0.9.58,
+2026-10-28) is in git history: `git show HEAD:RESUME.md`.
 
-## Done
+## State
 
-| Work | PR |
-| --- | --- |
-| CLI device sign-in, review fixes (lock, refresh, 429, env) | skmtc/skmtc#233, released as 0.9.57 |
-| Hub device page states, consent trigger fix | skmtc/skmtc-hub#2130, deployed to production |
-| Leftover sign-in docs, plugin 0.1.18 | skmtc/skmtc#234 |
-| OpenAPI 3.2 release (#212, generators#72) | closed; core 0.30.1, server 0.3.9 on JSR |
-
-## Released: CLI 0.9.58
-
-`skmtc publish` now adds or repins `@skmtc/server` to the CLI's version, runs
-`deno install` and uploads the pinned `deno.json` and `deno.lock`. The PR body
-of skmtc/skmtc#235 has the details.
-
-0.9.58 is on JSR (Publish run 40782221055 passed). The dependency age gate
-hides it from `deno install` until about 23:00 UTC on 2026-10-29.
-
-1. After that time, install 0.9.58 and publish a test stack without the pin, to
-   confirm the hub can deploy it.
-2. skmtc/skmtc-hub#2131 has a comment that the CLI part is fixed. eeko's
-   steps: after the gate opens, upgrade with
-   `curl -fsSL https://skmtc.dev/install | sh`, then publish a new version.
-   Before then, on 0.9.57, add
-   `"@skmtc/server": "jsr:@skmtc/server@<cli's pin>"` to `deno.json`, run
-   `deno install` and publish again.
+- **PR:** https://github.com/skmtc/skmtc/pull/389, branch
+  `feat/387-ref-name-path`, head `33b9866b`, pushed and confirmed with
+  `git ls-remote`.
+- **Worktree:** `skmtc-root/skmtc-worktrees/387-ref-path` (the `deno/`
+  folder is the workspace).
+- **CI:** `coverage` and `tests-windows` passed. Local `deno task check`:
+  4,938 passed, 0 failed.
+- **Review:** nobody has reviewed it. Do not merge until the owner has
+  reviewed it, and do not start a review (`/code-review`, reviewer
+  agents) unless the owner asks.
+- **What the PR changes, breaks and leaves out:** the PR body. Read it
+  first; this file does not repeat it.
 
 ## Next
 
-- **skmtc/skmtc-hub#2131, hub part:** map `ServerSynthesisError` to 422, not 500,
-  and stop `ensureStackServerDeployed` leaving the server row in `deploying` on a
-  non-`DenoDeployError`. Code is in `apps/service/src/lib/stack-app/`.
-- **skmtc/skmtc-hub#2132** (deploy status for agents through the API, MCP, the
-  CLI and MCP events) and **#2133** (feedback operation). Filed, not prepped.
-- **skmtc/skmtc-generators#74** (Kotlin `defaultMapping`) and **#73**
-  (gen-md-docs 3.2 rendering). Still open from the 3.2 work.
+1. **Merge after review.** When the owner has reviewed #389 and every
+   check passes, squash-merge it and delete the branch. The merge is the
+   release: the `Publish` workflow publishes core 0.46.0 (breaking) and
+   the cascade bumps. Check the Publish run passes.
+2. **Unblock skmtc/skmtc-generators#116.** It moves the stock generators
+   to the `ref` API and needs core 0.46.0 on JSR. Its comment has the
+   before/after table. Tell the `delivery` peer session it can start
+   (`ListAgents`, then `SendMessage`).
+3. **Close out #387.** The PR closes it; clear its `in progress` label.
+4. **skmtc/skmtc#388 (intersections)** waits for the owner's answer on the
+   setting's name and default. Recommendation: `system.intersections`,
+   default `'cycles'`.
+5. **skmtc-hub follow-up, not filed.** The hub pins core 0.37.0, so
+   nothing breaks now. When it upgrades past 0.46, these need the `ref`
+   API: `apps/main/src/components/api/docs/to-type-name.ts`,
+   `apps/main/src/lib/oas-all-of-cycle.ts` and 8 files in its cloned
+   `.skmtc/` generators (`git grep toRefName` in skmtc-hub).
 
-## Older notes, not rechecked since 2026-10-19
+## Decisions and why (not in the PR body)
 
-- The Publish workflow has no `timeout-minutes`, so a JSR hang runs until
-  someone cancels it.
-- The `skmtc-catalog-seed` checkout holds a stash of seed data from
-  2026-10-12/13. Drop it or restore it.
-- Catalog imports need a `skmtc-seed` system user token from control.skmtc.dev.
-  A personal token is refused.
+- **A model is a `ref`, never a bare name.** The owner: "everything that
+  previously worked using refName, now needs the {name, path} object from
+  OasRef". So every model API takes `ref: RefParts`, and `refPath` is
+  always a string (`#/components/schemas` for a component). The first
+  design took `refPath` as an optional extra; the owner rejected the
+  silent fallback it allowed.
+- **Core is plumbing.** Generators own naming: `toIdentifierName`
+  receives the whole `ref` and may ignore `refPath`. Core has no naming
+  helper such as a display name.
+- **Every function needs a reason.** The owner rejects helper functions
+  without one. `toSchemaComponentRef` exists because it is the one place
+  that spells the component path (the engine's sweep, GQL, tests).
+  `fromModelKey` exists because it reverses `toModelKey` for
+  `fromGeneratorKey`.
+
+## Traps met this session
+
+- zsh does not split an unquoted `$files`. Use
+  `git ls-files <pkg> | grep -E '\.(ts|tsx)$' | xargs deno check`.
+- Core tests need `--allow-all` (the oxc parser needs ffi). Use
+  `deno task test`.
+- `deno task bump-plugin` raises the patch on every run. To keep one bump
+  in a PR, restore the three files from the branch base, then run it once:
+  `git checkout 7e971df2 -- deno/docs/skills/.claude-plugin/plugin.json .claude-plugin/marketplace.json deno/.scripts/plugin-release.json`.
+- The model skeleton (`deno/docs/skills/skmtc-model/skeleton`) is outside
+  the workspace. To test it against local core, write a temporary
+  `deno.json` that maps `@skmtc/core` and `@skmtc/lang-typescript` to the
+  worktree's `core/mod.ts` and `lang-typescript/mod.ts` (plus `@std/assert`,
+  `@std/path`, `ts-pattern`). Then run
+  `deno test --config <that file> --allow-env --allow-sys --allow-read mod.test.ts`.
+  Do not commit a changed skeleton `deno.lock`.
+- `deno/cli/.scripts/build-node.ts` has a type error (`timers` in dnt's
+  `ShimOptions`). It is older than this branch and not related.
+- Commits and PR bodies carry no AI attribution trailer.
+- Push skmtc over HTTPS in the background, write the output to a file,
+  then compare `git ls-remote` with `git rev-parse HEAD`.
 
 ## Suggested skills
 
-- `orbital-delivery-lead` and `orbital-ticket-prep` before any run on #2131,
-  #2132 or #2133.
-- `skmtc-cli` for publish behavior; `docs-writing` and `ste100` for doc edits
-  (the STE hook checks `docs/`).
+- `orbital-delivery-lead`: the merge, the handoff of #116 to `delivery`,
+  and ticket status.
+- `skmtc-generator`, `skmtc-model`, `skmtc-lang-typescript`: any fix from
+  the review, or work on #116.
+- `skmtc-debug`: if CI or the Publish run fails.
+- `docs-writing` and `ste100`: doc edits (the STE hook checks `docs/`).
