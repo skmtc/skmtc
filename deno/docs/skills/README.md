@@ -78,6 +78,7 @@ belongs in the CLI. Until 0.6.0 that text was this skill's `reference.md` and
 | [`skmtc-architecture/`](skmtc-architecture/) | System mental model for building infrastructure around Skmtc | Platform-team audience, not generator authors |
 | [`skmtc-debug/`](skmtc-debug/) | Diagnose failures — no output, wrong output, errors | Leans on repo-internal diagnostics |
 | [`skmtc-lang-kotlin/`](skmtc-lang-kotlin/) | The Kotlin target-language layer; source↔skill sync enforced by `verify-docs`, worked example pinned by `lang-kotlin/src/skill-example.test.ts` | Kotlin publication deferred |
+| [`skmtc-lang-python/`](skmtc-lang-python/) | The Python target-language layer: modules from export paths, deferred imports, indentation, and the declaration and type positions | `@skmtc/lang-python` is not published |
 | [`skmtc-retro/`](skmtc-retro/) | Capture session friction/wins to the friction log | Internal feedback tooling |
 | [`skmtc-retro-review/`](skmtc-retro-review/) | Aggregate friction logs into patterns and priorities | Internal feedback tooling |
 | [`docs-writing/`](docs-writing/) | Documentation craft — Diátaxis, style rules, page templates | Internal authoring tooling |

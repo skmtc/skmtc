@@ -169,11 +169,27 @@ import means a string swallowed a snippet), then the body, then
 | Lint fires `no-template-imports`/`no-adhoc-tostring` | Target syntax leaked outside a `toString()` body — move it into the SLOT |
 | `data class NameMap<String, Any?>` (head glued to a type) in output | Declaration kind and value were decided separately — see section 6; kind and value must come from the same schema guards |
 
-## 6. A language with a declaration head (Kotlin)
+## 6. A language with a declaration head (Kotlin, Python)
 
-The skeleton writes TypeScript. For a Kotlin model generator, keep the
-shape and the edge-case rules of this page, and take the calls from the
-Kotlin lang package. There is no Kotlin skeleton.
+The skeleton writes TypeScript. For a Kotlin or a Python model
+generator, keep the shape and the edge-case rules of this page, and take
+the calls from the lang package of the language. There is no skeleton
+for them.
+
+Two decisions have one place each:
+
+- **The kind of the declaration is decided in `toIdentifierType`.** It
+  receives the ref and the context, so it can read the schema
+  (`context.resolveSchemaRefOnce(ref)`). The lint rule
+  `skmtc/single-dispatch` allows a test of `schema.type` in a function
+  with that name, and reports the same test in a function with any
+  other name.
+- **The value is decided in the router.** The router contract has no
+  argument for the position, so a generator whose declaration differs
+  from its type position makes one router for each position.
+  `toPydanticValue(position)` in `@skmtc/gen-pydantic` is the worked
+  example: its object case gives a class body for a declaration, and a
+  name for a type.
 
 - **The declaration and the type position differ, so one `toString()`
   cannot serve both.**
