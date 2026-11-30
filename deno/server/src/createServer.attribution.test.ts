@@ -255,6 +255,21 @@ Deno.test("POST /artifacts - attribution must be a boolean", async () => {
   );
 });
 
+// Each body schema has its own copy of the check, so each route needs the test.
+Deno.test("each route that takes a schema refuses a body with both schema and source", async () => {
+  for (const path of ["/artifacts", "/subjects", "/enrichment-defaults"]) {
+    const response = await post(toApp({ shapes }), path, {
+      source: "https://example.com/openapi.json",
+    });
+
+    assertEquals(response.status, 400, path);
+
+    const body = await response.json();
+
+    assertEquals(body.error, "invalid_request", path);
+  }
+});
+
 Deno.test("POST /subjects and /enrichment-defaults ignore attribution, as any unknown key", async () => {
   const app = toApp({ shapes });
 
