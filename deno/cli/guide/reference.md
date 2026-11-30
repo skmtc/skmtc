@@ -319,6 +319,14 @@ hybrid alike — so `bundle.type` is always `"bundled"`.
 It adds them as installed packages, not as clones. A failed command
 also restores a folder that `--force` replaced.
 
+`clone` reads an `@skmtc` generator from the generator registry
+(`SKMTC_REGISTRY_URL` names another one), and from JSR when the
+registry does not have that version. It writes each package that the
+clone imports into the project's root `deno.json`: a clone keeps no
+package pins of its own. When the project has the package at a
+version that no pin of the clone accepts, `clone` refuses with exit 2
+before it writes any file, and names each pin.
+
 `clone` refuses, with exit 2, a generator that the project already
 has a clone of: a clone is a one-time copy for local edits. `--force`
 replaces it: it deletes the folder and its edits.

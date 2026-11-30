@@ -1,6 +1,6 @@
 # skmtc clone
 
-> Copy a generator's source from JSR into a project for local
+> Copy a published generator's source into a project for local
 > editing.
 
 The customization seam. After cloning, the generator's source is
@@ -141,9 +141,31 @@ For each cloned generator, the CLI writes:
 
 The directory mirrors the JSR package's source tree.
 
+### Where the source comes from
+
+`clone` reads an `@skmtc` generator from the generator registry: one
+JSON file for each version, in the format of a
+[shadcn registry item](https://ui.shadcn.com/schema/registry-item.json).
+The file has the generator's source, the packages it imports and the
+generators it imports. It has no test file. The `skmtc-generators`
+repository builds the registry on each merge.
+
+`clone` first finds the version on JSR, then asks the registry for
+that version. It reads the version from JSR when the registry does
+not have it: a generator of another scope, or a version from before
+the registry.
+
+The `SKMTC_REGISTRY_URL` environment variable names another registry.
+Its value is a URL with `{name}` where the item name goes, such as
+`https://example.com/r/{name}.json`. The item name is the package and
+its version: `gen-zod@0.6.10`.
+
+A registry item writes files only into the folder of its own
+generator. `clone` refuses an item that names a file anywhere else.
+
 ### Imports rewritten to bare specifiers
 
-JSR serves published source with each bare import rewritten to a
+Source from the registry has bare imports already. JSR serves published source with each bare import rewritten to a
 versioned specifier (`from 'jsr:@skmtc/core@0.29.0'`,
 `from 'npm:ts-pattern@^5.8.0'`). The CLI rewrites those imports back
 to bare specifiers, so versions come from `deno.json#imports`:
@@ -160,19 +182,56 @@ Only import positions change — strings, comments and non-source
 files are written as served. A specifier whose version is a value
 of the package's `deno.json#imports` becomes that entry's key. A
 package the imports don't name becomes its bare name, pinned in the
-clone's `deno.json` with the version it replaced. An import whose
+project's `deno.json` with the version it replaced. An import whose
 version disagrees with the pin, or with another import of the same
 package, was written that way on purpose and stays versioned.
 
-### The project decides shared versions
+### The project's deno.json holds every package
 
-The clone's `deno.json` keeps the package's own pins, except for any
-name the project's root `deno.json` already pins. Those are dropped,
-so the root decides their version: the clone runs on the project's
-`@skmtc/core`. A peer generator that the project already cloned, or
-that the same command clones, resolves to its clone.
+A clone keeps no package pins of its own. `clone` writes each package
+that the generator imports into the project's root `deno.json`, so a
+project has one version of each package:
 
-After you edit a pin in either `deno.json`, run `skmtc generate`
+```jsonc
+// .skmtc/my-api/deno.json
+{
+  "imports": {
+    "@skmtc/core": "jsr:@skmtc/core@0.63.0",
+    "@skmtc/gen-zod": "./gen-zod/mod.ts",
+    "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.18.4",
+    "valibot": "npm:valibot@1.5.0"
+  },
+  "workspace": ["./gen-zod"]
+}
+
+// .skmtc/my-api/gen-zod/deno.json
+{ "name": "@skmtc/gen-zod", "version": "0.6.10", "exports": "./mod.ts", "imports": {} }
+```
+
+When the project already has a package, the root keeps the highest
+version that every pin of it accepts. An exact pin (`1.5.0`) accepts
+what `^1.5.0` accepts. A root entry that is a path or a URL stays as
+it is. `@skmtc/core` has its own, stricter check: see
+[the core check](../../concepts/clone-vs-install.md).
+
+If no version fits, `clone` stops with exit code 2 before it writes a
+file. It names the package, each pin of it, and the generator or file
+that has the pin:
+
+```
+Error: package version conflict
+
+No one version satisfies every generator in this project, and one project has one version of each package:
+  valibot: the project deno.json has npm:valibot@1.5.0
+  valibot: @acme/gen-acme has npm:valibot@2.0.0
+```
+
+The clone's `deno.json` keeps one kind of import: a generator that
+the clone imports and that the project does not have. A peer
+generator that the project already cloned, or that the same command
+clones, resolves to its clone.
+
+After you edit a pin in the project's `deno.json`, run `skmtc generate`
 again. It builds the bundle again from the changed pins.
 
 ### deno.json#imports updated
@@ -193,8 +252,10 @@ source instead of JSR.
 
 ### Peer imports
 
-The clone's peers resolve through its own `deno.json`, or through the
-project's `deno.json` for the names that it pins.
+The clone's packages resolve through the project's `deno.json`. A
+generator that the clone imports resolves through the project's
+`deno.json` when the project has it. When the project does not have
+it, it resolves through the clone's own `deno.json`.
 
 ### Generators that other generators need
 
