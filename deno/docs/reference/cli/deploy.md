@@ -303,12 +303,17 @@ To let `skmtc generate` make this request, set
 [`serverUrl`](../settings/client-json-schema.md#serverurl-top-level-optional)
 in `skmtc.config.json` to the URL without `/artifacts`.
 
-### Generate without attribution
+## Generate without attribution
 
-By default, the `/artifacts` route of a stack server (`@skmtc/server`)
-also returns the attribution `sidecars` and the `generationMap`. From
-`@skmtc/server` 0.5.0, the request body can have `attribution: false`. An
-older server ignores the field. With `attribution: false`:
+This section applies only to a request that you send directly to a stack
+server (`@skmtc/server`). The `/artifacts` route of the hub does not pass
+`attribution` to the stack server. A request to the hub URL always runs
+with attribution, and no error tells you that the hub dropped the field.
+
+By default, the `/artifacts` route of a stack server also returns the
+attribution `sidecars` and the `generationMap`. From `@skmtc/server` 0.5.0,
+the request body can have `attribution: false`. An older server ignores the
+field. With `attribution: false`:
 
 - The response has no `sidecars` and no `generationMap`.
 - The server runs core with
