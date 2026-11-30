@@ -239,9 +239,9 @@ The clone's `deno.json` keeps two kinds of import, when the project
 does not have that name:
 
 - a generator that the clone imports;
-- an entry that is not a pin of a whole package: a path such as
-  `"@/": "./src/"`, a URL, or a pin with a subpath. A path is relative
-  to the `deno.json` that has it.
+- an entry that is not a pin of a whole package. Examples are a path
+  such as `"@/": "./src/"`, a URL, and a pin with a subpath. A path is
+  relative to the `deno.json` that has it.
 
 A peer
 generator that the project already cloned, or that the same command
