@@ -59,6 +59,30 @@ const operationFiles: DeclaredProjection = {
 /** Takes any enrichments: the plan parses them, and most of these tests are not about their values. */
 const anyEnrichmentSchema = v.object({ subject: v.unknown(), generator: v.unknown(), stack: v.unknown() })
 
+type ToPeerEntryArgs = {
+  id: string
+  type: DeclaredProjection['type']
+  schema: v.GenericSchema
+}
+
+/** An entry that inserts nothing, for a projection of this type. */
+const toPeerEntry = ({ id, type, schema }: ToPeerEntryArgs) => {
+  const config = { id, toEnrichmentSchema: () => schema, transform: () => {} }
+
+  switch (type) {
+    case 'model':
+      return toModelEntry(config)
+    case 'oasOperation':
+      return toOasOperationEntry(config)
+    case 'webhook':
+      return toWebhookEntry(config)
+    default: {
+      const _exhaustive: never = type
+      throw new Error(`Invalid projection type: ${_exhaustive}`)
+    }
+  }
+}
+
 /** `peerSchema` is the schema of each entry that is not `models` or `operations`. */
 const toEntries = (
   operationProjections: DeclaredProjection[],
@@ -76,16 +100,12 @@ const toEntries = (
     projections: operationProjections,
     transform: () => {}
   }),
-  // A generator whose projection an entry declares must be in the stack.
-  // This one is a webhook generator and the document has no webhook, so it
-  // reads no enrichment in the run: only the plan reads for its projections.
+  // A generator whose projection an entry declares must be in the stack, with
+  // an entry of the type of its projections.
   ...Object.fromEntries(
     operationProjections
       .filter(({ id }) => id !== 'models' && id !== 'operations')
-      .map(({ id }) => [
-        id,
-        toWebhookEntry({ id, toEnrichmentSchema: () => peerSchema, transform: () => {} })
-      ])
+      .map(({ id, type }) => [id, toPeerEntry({ id, type, schema: peerSchema })])
   )
 })
 
@@ -483,10 +503,29 @@ Deno.test('FilePlan - variants with no main are counted one time for each projec
   assertEquals(plan.filesOf(operation('/ping')), [])
 })
 
+const pointer = '#/components/schemas/Pet/properties/tag'
+
+/** An operation that names a model that is no component: the run does not take it as a subject. */
+const pointerDocument = {
+  openapi: '3.0.3',
+  info: { title: 'Pointer', version: '1.0.0' },
+  paths: {
+    '/tag': {
+      get: {
+        responses: {
+          '200': { description: 'ok', content: { 'application/json': { schema: { $ref: pointer } } } }
+        }
+      }
+    }
+  },
+  components: {
+    schemas: { Pet: { type: 'object', properties: { tag: { type: 'string' } } } }
+  }
+}
+
 // A `$ref` to a place inside a schema gives a model that is no component.
 // Its enrichments are at its whole pointer, as the run reads them.
 Deno.test('FilePlan - a model that is no component reads its variants at its whole pointer', () => {
-  const pointer = '#/components/schemas/Pet/properties/tag'
   const variantFiles: DeclaredProjection = {
     id: 'variants',
     type: 'model',
@@ -494,16 +533,7 @@ Deno.test('FilePlan - a model that is no component reads its variants at its who
   }
 
   const { plan, operation } = toPlanned({
-    source: {
-      openapi: '3.0.3',
-      info: { title: 'Pointer', version: '1.0.0' },
-      paths: {
-        '/tag': { get: { responses: { '200': { description: 'ok', content: { 'application/json': { schema: { $ref: pointer } } } } } } }
-      },
-      components: {
-        schemas: { Pet: { type: 'object', properties: { tag: { type: 'string' } } } }
-      }
-    },
+    source: pointerDocument,
     settings: { enrichments: { variants: { [pointer]: { main: {}, admin: {} } } } },
     operationProjections: [operationFiles, variantFiles]
   })
@@ -546,15 +576,20 @@ Deno.test('FilePlan - a subject that has run, or that the plan was not given, ho
 
 // The trap: every read of an enrichment counts as a use in the run's audit.
 // The plan reads for a projection that the run may never insert. Here
-// `peer` is only in a list, and its generator reads nothing in the run: the
-// run must still say that no subject used its enrichments.
+// `peer` is only in a list, and its values are for a model that is no
+// component. The run takes only components as subjects, so only the plan
+// reads those values: the run must still say that nothing used them.
 Deno.test('FilePlan - building the plan leaves the warnings of the run as they are', () => {
   const peer: DeclaredProjection = { ...modelFiles, id: 'peer' }
-  const settings: ClientSettings = { enrichments: { peer: { Tag: { main: {} } } } }
+  const settings: ClientSettings = { enrichments: { peer: { [pointer]: { main: {} } } } }
   const toWarnings = (context: GenerateContext) =>
     context.toArtifacts(new StackTrail(['test'])).enrichmentWarnings.map(({ type, path }) => ({ type, path }))
 
-  const planned = toPlanned({ settings, operationProjections: [operationFiles, peer] })
+  const planned = toPlanned({
+    source: pointerDocument,
+    settings,
+    operationProjections: [operationFiles, peer]
+  })
   const unplanned = new GenerateContext({
     document: planned.context.document,
     settings,
@@ -564,7 +599,7 @@ Deno.test('FilePlan - building the plan leaves the warnings of the run as they a
     toGeneratorConfigMap: () => toEntries([operationFiles, peer])
   })
 
-  assertEquals(toWarnings(planned.context), [{ type: 'UNCONSUMED_ENRICHMENT', path: ['peer'] }])
+  assertEquals(toWarnings(planned.context), [{ type: 'UNCONSUMED_ENRICHMENT', path: ['peer', pointer] }])
   assertEquals(toWarnings(planned.context), toWarnings(unplanned))
 })
 

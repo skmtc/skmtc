@@ -303,31 +303,33 @@ generators rarely call directly. `args` carries `options` on the same
 terms as the insert calls: required when the projection declares
 options, absent otherwise.
 
-Each method parses the enrichments first, with the method below for
-its kind. Then it calls the projection's statics with the result.
+Each method finds the entry with the projection's `id` and calls its
+[`toEnrichments`](entry-factories.md#toenrichments-made-by-the-factory)
+first. Then it calls the projection's statics with the result. It
+throws when the stack has no entry with the `id`, or when the entry
+and the projection have different types.
 
-`toModelContentSettings` parses the enrichments and calls
-`toIdentifierType` each time. With no options, it calls
-`toIdentifierName` and `toExportPath` once in a run for each
-projection, ref and variant. With options, it calls them each time.
+`toModelContentSettings` calls `toEnrichments` and `toIdentifierType`
+each time. With no options, it calls `toIdentifierName` and
+`toExportPath` once in a run for each projection, ref and variant. With
+options, it calls them each time.
 
-### `toOperationEnrichments(args)`, `toModelEnrichments(args)`, `toWebhookEnrichments(args)`
+### `parseEnrichments<E>({ generatorId, subjectPath, schema }): E`
 
-Read the `{ subject, generator, stack }` enrichments that a projection
-gets for one subject. `args` is `{ projection, variant }` and the
-subject: `operation`, `ref` or `webhook`. `variant` is `'main'` when
-absent. Core finds the entry with the projection's `id`, and parses the
-values with the schema of that entry. The result has the enrichment
-type of the projection.
+Read the `{ subject, generator, stack }` enrichments of a generator and
+parse them with `schema`. The `toEnrichments` of an entry calls it. A
+generator calls `toEnrichments` on its entry.
 
-```ts
-const enrichments = context.toOperationEnrichments({ operation, projection: MyProjection, variant })
-```
-
-Call it where there is no `this.settings`, such as in an entry's
-`transform` or `toPreviewModule`. It makes no settings and inserts
-nothing. It throws when no entry in the stack has the `id`, or when a
-value does not agree with the schema.
+- `subjectPath` is the place of the subject's values under
+  `[generatorId]`, with the variant. An example is
+  `['/pets', 'get', 'main']`.
+- It records each read. After the run, core uses the record to report
+  the enrichments that nothing read.
+- It reports each key that the schema does not have as
+  `UNKNOWN_ENRICHMENT_KEY`. It does not check the `stack` scope, because
+  all generators share that scope.
+- It throws when a value does not agree with the schema. The message
+  gives the place of each wrong value in `skmtc.config.json`.
 
 ### `resolveSchemaRefOnce(ref): OasSchema | OasRef<'schema'>`
 

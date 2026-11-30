@@ -44,11 +44,9 @@ import type {
   ContextRegisterArgs,
   RegisterJsonArgs,
   RegisterMarkdownArgs,
-  ToModelProjectionEnrichmentsArgs,
+  ParseEnrichmentsArgs,
   ToOasOperationSettingsFields,
-  ToOperationProjectionEnrichmentsArgs,
   ToOperationSettingsArgs,
-  ToWebhookProjectionEnrichmentsArgs,
   ToWebhookSettingsArgs
 } from './generateTypes.ts'
 import type {
@@ -104,6 +102,8 @@ import { JsonFile } from '@/dsl/JsonFile.ts'
 import { MarkdownFile } from '@/dsl/MarkdownFile.ts'
 import invariant from 'tiny-invariant'
 import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorType.ts'
+import { GENERATOR_ENRICHMENT_KEY, STACK_ENRICHMENT_KEY } from '@/types/Enrichments.ts'
+import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toCountPhrase } from '@/helpers/toCountPhrase.ts'
 import type {
   OasOperationSource,
@@ -114,7 +114,9 @@ import type {
 } from '@/types/Preview.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
-import { parseEnrichmentUmbrella } from '@/enrichments/parseEnrichmentUmbrella.ts'
+import { findUnknownKeys } from '@/enrichments/findUnknownKeys.ts'
+import { parseEnrichmentValue } from '@/enrichments/parseEnrichmentValue.ts'
+import { toWrongEntryTypeMessage } from '@/context/toWrongEntryTypeMessage.ts'
 import { EnrichmentAudit, hasVariantEnrichment } from '@/enrichments/EnrichmentAudit.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import { GenerationFailure, type FailedItem } from '@/context/toGenerationFailure.ts'
@@ -473,6 +475,65 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
+   * Read the `{ subject, generator, stack }` enrichments of a generator and
+   * parse them with `schema`. An entry's `toEnrichments` calls it: the entry
+   * knows its id, its schema and where its kind of subject has its values.
+   * Core does the same for each kind: it records the reads
+   * ({@link readEnrichment}), reports each key the schema drops, and names
+   * the place of each wrong value.
+   *
+   * The `stack` scope is exempt from the check for dropped keys. All
+   * generators share it and each one declares only the keys it reads, so a
+   * key it does not know is not a typo.
+   *
+   * @throws on a value of the wrong type. The check for dropped keys runs
+   *   first, so a throw hides none of them.
+   */
+  parseEnrichments<EnrichmentType>({
+    generatorId,
+    subjectPath,
+    schema
+  }: ParseEnrichmentsArgs<EnrichmentType>): EnrichmentType {
+    const raw = {
+      subject: this.readEnrichment([generatorId, ...subjectPath]),
+      generator: this.readEnrichment([generatorId, GENERATOR_ENRICHMENT_KEY]),
+      stack: this.readEnrichment([STACK_ENRICHMENT_KEY])
+    }
+
+    const toRoutingPath = ([scope, ...leafPath]: readonly string[]): string[] => {
+      switch (scope) {
+        case 'subject':
+          return [generatorId, ...subjectPath, ...leafPath]
+        case 'generator':
+          return [generatorId, GENERATOR_ENRICHMENT_KEY, ...leafPath]
+        case 'stack':
+          return [STACK_ENRICHMENT_KEY, ...leafPath]
+        default:
+          return [generatorId]
+      }
+    }
+
+    const unknownKeys = findUnknownKeys(schema, { subject: raw.subject, generator: raw.generator })
+
+    unknownKeys.forEach(({ path, suggestion }) => {
+      const routingPath = toRoutingPath(path)
+
+      this.reportEnrichmentWarning({
+        level: 'warning',
+        type: 'UNKNOWN_ENRICHMENT_KEY',
+        path: routingPath,
+        message:
+          `unknown enrichment key '${routingPath[routingPath.length - 1]}' at ` +
+          `'${formatEnrichmentPath(routingPath.slice(0, -1))}' — ignored` +
+          (suggestion !== undefined ? ` (did you mean '${suggestion}'?)` : ''),
+        ...(suggestion !== undefined ? { suggestion } : {})
+      })
+    })
+
+    return parseEnrichmentValue({ schema, value: raw, generatorId, toRoutingPath })
+  }
+
+  /**
    * Each generator that an entry says it inserts is in the stack. One error
    * names every one that is not, so a user finds them all in one run.
    *
@@ -662,8 +723,9 @@ export class GenerateContext implements GenerateContextType {
       .filter(({ id }) => !skipped.includes(id))
       .flatMap(generator => generator.projections ?? [])
 
-    // The plan keeps `toFilePath`, so it is made where it closes over no subject.
+    // The plan keeps both functions, so they are made where they close over no subject.
     const toFilePath = this.#toFilePlanPath()
+    const toEntry = this.#toFilePlanEntry()
 
     return this.#enrichmentAudit.withoutRecording(
       () =>
@@ -672,9 +734,15 @@ export class GenerateContext implements GenerateContextType {
           subjects,
           projections: [...new Set(projections)],
           reach,
-          toFilePath
+          toFilePath,
+          toEntry
         })
     )
+  }
+
+  /** How the file plan finds the entry of a projection's generator. */
+  #toFilePlanEntry(): (generatorId: string) => GeneratorConfig<unknown> {
+    return generatorId => this.#findEntry<unknown>(generatorId)
   }
 
   /** How the file plan finds the path of a definition's file. */
@@ -1581,7 +1649,8 @@ export class GenerateContext implements GenerateContextType {
   >(args: InsertOperationArgs<V, EnrichmentType, ProjectionOptions>): Inserted<V, EnrichmentType> {
     // The Driver defaults `variant` and `noExport` and reads the caller's
     // options off the call.
-    const { settings, definition } = new OasOperationDriver({ ...args, context: this })
+    const entry = this.#findOperationEntry<EnrichmentType>(args.projection.id)
+    const { settings, definition } = new OasOperationDriver({ ...args, context: this, entry })
 
     return new Inserted({ settings, definition })
   }
@@ -1702,23 +1771,13 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
-   * Read a generator's enrichments for one subject and variant, and parse
-   * them with the schema of the generator's entry. The entry represents the
-   * generator, so the schema is there; a projection gets the result.
-   *
-   * `subjectSegments` is where the subject's own values are under the
-   * generator's id. The generator scope (`[id][_generator]`) and the stack
-   * scope (`[_stack]`) are the same for each subject.
-   *
-   * A host can key its map by any name (`{ models: modelEntry }`), so the
-   * entry is found by its own id, never by the key of the host's map.
+   * The entry of the stack with this id. A host can key its map by any name
+   * (`{ models: modelEntry }`), so an entry is found by its own id, never by
+   * the key of the host's map.
    *
    * @throws when no entry in the stack has this id.
    */
-  #parseEnrichments<EnrichmentType>(
-    generatorId: string,
-    subjectSegments: readonly string[]
-  ): EnrichmentType {
+  #findEntry<EnrichmentType>(generatorId: string): GeneratorConfig<EnrichmentType> {
     const entries = Object.values(this.toGeneratorConfigMap<EnrichmentType>())
     const entry = entries.find(({ id }) => id === generatorId)
 
@@ -1726,61 +1785,23 @@ export class GenerateContext implements GenerateContextType {
       throw new Error(toMissingEntryMessage(generatorId, entries.map(({ id }) => id)))
     }
 
-    return parseEnrichmentUmbrella({
-      context: this,
-      generatorId,
-      subjectSegments,
-      schema: entry.toEnrichmentSchema()
-    })
+    return entry
+  }
+
+  /** The entry of an operation projection. Its generator must take operations. */
+  #findOperationEntry<EnrichmentType>(generatorId: string): OasOperationEntry<EnrichmentType> {
+    const entry = this.#findEntry<EnrichmentType>(generatorId)
+
+    if (entry.type !== 'oasOperation') {
+      throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'oasOperation' }))
+    }
+
+    return entry
   }
 
   /**
-   * The enrichments a projection gets for one operation. The settings start
-   * from them. Two steps need them with no settings: the choice of a
-   * definition's Index, which gives the settings their file, and the file
-   * plan, which builds nothing.
-   */
-  toOperationEnrichments<EnrichmentType, ProjectionOptions>({
-    operation,
-    projection,
-    variant = DEFAULT_VARIANT
-  }: ToOperationProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions>): EnrichmentType {
-    return this.#parseEnrichments<EnrichmentType>(projection.id, [
-      operation.path,
-      operation.method,
-      variant
-    ])
-  }
-
-  /** The webhook form of {@link toOperationEnrichments}. */
-  toWebhookEnrichments<EnrichmentType, ProjectionOptions>({
-    webhook,
-    projection,
-    variant = DEFAULT_VARIANT
-  }: ToWebhookProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions>): EnrichmentType {
-    return this.#parseEnrichments<EnrichmentType>(projection.id, [
-      webhook.name,
-      webhook.method,
-      variant
-    ])
-  }
-
-  /**
-   * The model form of {@link toOperationEnrichments}. A model's values are
-   * at its model key: the `refName` of a component, the whole pointer of any
-   * other model.
-   */
-  toModelEnrichments<EnrichmentType, ProjectionOptions>({
-    ref,
-    projection,
-    variant = DEFAULT_VARIANT
-  }: ToModelProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions>): EnrichmentType {
-    return this.#parseEnrichments<EnrichmentType>(projection.id, [toModelKey(ref), variant])
-  }
-
-  /**
-   * Build content settings for an operation projection: its enrichments
-   * ({@link toOperationEnrichments}), and what its statics
+   * Build content settings for an operation projection: its enrichments,
+   * from the `toEnrichments` of its generator's entry, and what its statics
    * `toIdentifierName`, `toIdentifierType` and `toExportPath` give for them.
    */
   toOperationContentSettings<V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
@@ -1790,9 +1811,9 @@ export class GenerateContext implements GenerateContextType {
     const options = readProjectionOptions<ProjectionOptions>(settingsArgs)
     const args: ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> = settingsArgs
 
-    const enrichments = this.toOperationEnrichments({
+    const enrichments = this.#findOperationEntry<EnrichmentType>(args.projection.id).toEnrichments({
       operation: args.operation,
-      projection: args.projection,
+      context: this,
       variant
     })
 
@@ -1837,11 +1858,13 @@ export class GenerateContext implements GenerateContextType {
     const variant = args.variant ?? DEFAULT_VARIANT
     const options = readProjectionOptions<ProjectionOptions>(args)
 
-    const enrichments = this.toWebhookEnrichments({
-      webhook: args.webhook,
-      projection: args.projection,
-      variant
-    })
+    const entry = this.#findEntry<EnrichmentType>(args.projection.id)
+
+    if (entry.type !== 'webhook') {
+      throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'webhook' }))
+    }
+
+    const enrichments = entry.toEnrichments({ webhook: args.webhook, context: this, variant })
 
     return new ContentSettings<EnrichmentType>({
       identifier: args.projection.lang.toIdentifier({
@@ -1871,9 +1894,9 @@ export class GenerateContext implements GenerateContextType {
    * Build content settings for a model projection by calling its statics
    * `toIdentifierName` (pure, for the name) + `toIdentifierType`
    * (context-aware, for type/typeName/exported) and `toExportPath` with
-   * the enrichments of the given `ref` and `variant`
-   * ({@link toModelEnrichments}). The full identifier is assembled through the projection's language
-   * (`lang.toIdentifier`).
+   * the enrichments of the given `ref` and `variant`, from the
+   * `toEnrichments` of its generator's entry. The full identifier is
+   * assembled through the projection's language (`lang.toIdentifier`).
    *
    * With no projection options, `toIdentifierName` and `toExportPath` are
    * asked once in a run for each projection, ref and variant.
@@ -1883,7 +1906,13 @@ export class GenerateContext implements GenerateContextType {
   ): ContentSettings<EnrichmentType> {
     const { ref, projection, variant = DEFAULT_VARIANT } = args
     const options = readProjectionOptions<ProjectionOptions>(args)
-    const enrichments = this.toModelEnrichments({ ref, projection, variant })
+    const entry = this.#findEntry<EnrichmentType>(projection.id)
+
+    if (entry.type !== 'model') {
+      throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'model' }))
+    }
+
+    const enrichments = entry.toEnrichments({ ref, context: this, variant })
 
     // A model is referred to many times in a run, and its name and its
     // export path are the same each time: they come from the ref, the

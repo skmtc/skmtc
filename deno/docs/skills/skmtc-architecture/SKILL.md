@@ -284,9 +284,11 @@ you should recognize the vocabulary (defer authoring to
   types. One generator can have several. A base comes from a
   `@skmtc/lang-*` package, which gives the generator its language. The
   Drivers read the language from the Projection class.
-- **Core parses enrichments with the schema of the entry**, beside where
-  it makes a Projection's settings. So the stack must have the entry of
-  each generator whose Projection is inserted. This lookup by id finds
+- **The entry gives the enrichments of its generator.** Core calls the
+  entry's `toEnrichments` where it makes a Projection's settings. So the
+  stack must have the entry of each generator whose Projection is
+  inserted, and a generator's Projections have the type of its entry.
+  This lookup by id finds
   data about a generator. It does not set an order, and Projections
   still coordinate through the cache (§6). The steps are in
   [`concepts/enrichments.md`](../../concepts/enrichments.md#from-the-config-to-a-projection).

@@ -1,4 +1,4 @@
-import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema, toModelEntry } from '@skmtc/core'
+import { GenerateContext, OasDocument, OasInfo, OasOperation, emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core'
 import type { GeneratorConfig, GeneratorsMapContainer } from '@skmtc/core'
 import type { EmptyEnrichments, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import * as log from 'jsr:@std/log@0.224/logger'
@@ -15,7 +15,7 @@ import { KtFunctionValue } from './KtFunctionValue.ts'
  */
 const toStackOf = (id: string) => {
   const stack: Record<string, GeneratorConfig<unknown>> = {
-    [id]: toModelEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+    [id]: toOasOperationEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
   }
 
   // The run asks for the map once for each enrichment type its caller

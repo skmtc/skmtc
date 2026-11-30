@@ -54,7 +54,7 @@ export type WebhookProjectionBaseConfig<
   /**
    * Optional: compute the DEFAULT enrichment values for a webhook from its
    * schema — the seed the CMS persists and the user then edits (vs
-   * `context.toWebhookEnrichments`, which READS already-authored values).
+   * the entry's `toEnrichments`, which READS already-authored values).
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
 }

@@ -189,13 +189,13 @@ Deno.test('two projection classes of one model each get their own name and path'
 Deno.test('the enrichments are read on every call', () => {
   const context = toContext()
   const projection = toProjection('model')
-  using toModelEnrichments = spy(context, 'toModelEnrichments')
+  using parseEnrichments = spy(context, 'parseEnrichments')
 
   context.toModelContentSettings({ ref: pet, projection })
   context.toModelContentSettings({ ref: pet, projection })
   context.toModelContentSettings({ ref: pet, projection, options: { suffix: 'Input' } })
 
-  assertSpyCalls(toModelEnrichments, 3)
+  assertSpyCalls(parseEnrichments, 3)
 })
 
 Deno.test('a second run works out its own name and path', () => {

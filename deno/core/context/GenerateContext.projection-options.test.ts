@@ -38,6 +38,7 @@ import { OasString } from '@/oas/string/String.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
+import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { OasOperationProjection } from '@/dsl/operation/oas/types.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
@@ -72,9 +73,20 @@ const PEER_IDS = [
   '@test/pet',
   '@test/forgetful',
   '@test/plain',
-  '@test/maybe',
-  '@test/forgetful-operation',
-  '@test/forgetful-webhook'
+  '@test/maybe'
+]
+
+const PEER_ENTRIES = [
+  toOasOperationEntry({
+    id: '@test/forgetful-operation',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    transform: () => {}
+  }),
+  toWebhookEntry({
+    id: '@test/forgetful-webhook',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    transform: () => {}
+  })
 ]
 
 type PetOptions = { suffix: string }
@@ -217,7 +229,7 @@ const buildContext = <V extends GeneratedValue>(
     // The handler inserts the models of other generators. Each of them is in
     // the stack, because a generator's enrichments are read with the schema
     // of its entry.
-    toGeneratorConfigMap: toStackOf(PEER_IDS, {}, [entry])
+    toGeneratorConfigMap: toStackOf(PEER_IDS, {}, [...PEER_ENTRIES, entry])
   })
 }
 

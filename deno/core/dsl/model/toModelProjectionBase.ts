@@ -82,7 +82,7 @@ export type ModelProjectionBaseConfig<
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /**
    * Optional: compute the DEFAULT enrichment values for a model from its schema
-   * — the seed the CMS persists and the user then edits (vs `context.toModelEnrichments`,
+   * — the seed the CMS persists and the user then edits (vs the entry's `toEnrichments`,
    * which READS already-authored values). Returns the `{ subject, generator,
    * stack }` umbrella; a generator typically fills only `subject` and leaves the
    * run-constant `generator` / `stack` scopes `undefined`. Omitted → the derived

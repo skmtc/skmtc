@@ -25,6 +25,9 @@ import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
 // Test Helpers
 // ============================================================================
 
+/** The entry of the projection's generator. The Driver reads it only for a projection with a `toIndex`. */
+const mockEntry = { toEnrichments: () => undefined }
+
 // Helper to create a mock GenerateContext
 const createMockContext = (options?: {
   findDefinition?: DefinitionBase<any> | undefined
@@ -164,6 +167,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -183,6 +187,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -201,6 +206,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -226,6 +232,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'testOp' })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -242,6 +249,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -261,6 +269,7 @@ Deno.test('OasOperationDriver', async t => {
         const operation = createMockOperation({ method })
 
         const driver = new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -281,6 +290,7 @@ Deno.test('OasOperationDriver', async t => {
         const operation = createMockOperation({ path })
 
         const driver = new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -299,6 +309,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -316,6 +327,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'getUsers' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -344,6 +356,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'getUsers' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -362,6 +375,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -380,6 +394,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -400,6 +415,7 @@ Deno.test('OasOperationDriver', async t => {
       assertThrows(
         () =>
           new OasOperationDriver({
+            entry: mockEntry,
             context,
             projection,
             operation,
@@ -417,6 +433,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'createUser' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -444,6 +461,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -464,6 +482,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation2 = createMockOperation({ operationId: 'op2' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection: projection1,
         operation: operation1,
@@ -472,6 +491,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection: projection2,
         operation: operation2,
@@ -491,6 +511,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'testOp' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -516,6 +537,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -563,6 +585,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'testOp' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection: SpyProjection as any,
         operation,
@@ -581,6 +604,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -597,6 +621,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -615,6 +640,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -633,6 +659,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -673,6 +700,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -743,6 +771,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection: TrackingProjection as any,
         operation,
@@ -773,6 +802,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'testOp' })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -795,6 +825,7 @@ Deno.test('OasOperationDriver', async t => {
 
       // Should create new definition, not use undefined
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -832,6 +863,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -874,6 +906,7 @@ Deno.test('OasOperationDriver', async t => {
       assertThrows(
         () => {
           new OasOperationDriver({
+            entry: mockEntry,
             context,
             projection,
             operation,
@@ -912,6 +945,7 @@ Deno.test('OasOperationDriver', async t => {
       assertThrows(
         () => {
           new OasOperationDriver({
+            entry: mockEntry,
             context,
             projection,
             operation,
@@ -947,6 +981,7 @@ Deno.test('OasOperationDriver', async t => {
       let errorMessage = ''
       try {
         new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -967,6 +1002,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1000,6 +1036,7 @@ Deno.test('OasOperationDriver', async t => {
       // Should throw due to type mismatch
       assertThrows(() => {
         new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -1020,6 +1057,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1063,6 +1101,7 @@ Deno.test('OasOperationDriver', async t => {
 
       // Should not throw because keys match
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1095,6 +1134,7 @@ Deno.test('OasOperationDriver', async t => {
 
       assertThrows(() => {
         new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -1113,6 +1153,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1139,6 +1180,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1158,6 +1200,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1198,8 +1241,8 @@ Deno.test('OasOperationDriver', async t => {
         findDefinition: cachedDef
       })
 
-      const driver1 = new OasOperationDriver({ context, projection, operation, variant: 'main' })
-      const driver2 = new OasOperationDriver({ context, projection, operation, variant: 'main' })
+      const driver1 = new OasOperationDriver({ entry: mockEntry, context, projection, operation, variant: 'main' })
+      const driver2 = new OasOperationDriver({ entry: mockEntry, context, projection, operation, variant: 'main' })
 
       // Both should use same cached definition
       assertEquals(driver1.definition, cachedDef)
@@ -1213,12 +1256,14 @@ Deno.test('OasOperationDriver', async t => {
       const operation2 = createMockOperation({ operationId: 'op2', path: '/path2', method: 'post' })
 
       const driver1 = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation: operation1,
         variant: 'main'
       })
       const driver2 = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation: operation2,
@@ -1236,6 +1281,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation({ operationId: 'getUsers' })
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1260,6 +1306,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1278,6 +1325,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1301,6 +1349,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver<GeneratedValue, CustomEnrichment>({
+        entry: { toEnrichments: () => ({ metadata: 'test' }) },
         context,
         projection: projection as any,
         operation,
@@ -1323,6 +1372,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1344,6 +1394,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1362,6 +1413,7 @@ Deno.test('OasOperationDriver', async t => {
       const operation = createMockOperation()
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1381,6 +1433,7 @@ Deno.test('OasOperationDriver', async t => {
       })
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1421,6 +1474,7 @@ Deno.test('OasOperationDriver', async t => {
       let errorMessage = ''
       try {
         new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -1449,6 +1503,7 @@ Deno.test('OasOperationDriver', async t => {
         const operation = createMockOperation()
 
         const driver = new OasOperationDriver({
+          entry: mockEntry,
           context,
           projection,
           operation,
@@ -1470,6 +1525,7 @@ Deno.test('OasOperationDriver', async t => {
       assertThrows(
         () =>
           new OasOperationDriver({
+            entry: mockEntry,
             context,
             projection,
             operation,
@@ -1501,6 +1557,7 @@ Deno.test('OasOperationDriver', async t => {
       assertThrows(
         () =>
           new OasOperationDriver({
+            entry: mockEntry,
             context,
             projection,
             operation,
@@ -1528,6 +1585,7 @@ Deno.test('OasOperationDriver', async t => {
       }
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1586,6 +1644,7 @@ Deno.test('OasOperationDriver', async t => {
         assertThrows(
           () =>
             new OasOperationDriver({
+              entry: mockEntry,
               context,
               projection,
               operation,
@@ -1617,6 +1676,7 @@ Deno.test('OasOperationDriver', async t => {
       }
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1650,6 +1710,7 @@ Deno.test('OasOperationDriver', async t => {
       }
 
       const driver = new OasOperationDriver({
+        entry: mockEntry,
         context,
         projection,
         operation,
@@ -1673,7 +1734,7 @@ Deno.test('OasOperationDriver', async t => {
     })
     const operation = createMockOperation({ path: '/reports', method: 'get' })
 
-    const driver = new OasOperationDriver({ context, projection, operation, variant: 'main' })
+    const driver = new OasOperationDriver({ entry: mockEntry, context, projection, operation, variant: 'main' })
 
     assertExists(driver.definition)
   })

@@ -4,9 +4,8 @@ import { toStackOf } from '@/test/toStackOf.ts'
 
 /**
  * A generate context over an empty document. `generatorIds` names the
- * generators whose projections the test inserts: each one gets an entry in
- * the stack, because the engine reads a generator's enrichments with the
- * schema of its entry.
+ * model generators whose projections the test inserts: each one gets an entry
+ * in the stack, because the entry reads its generator's enrichments.
  */
 export const toGenerateContext = (generatorIds: readonly string[] = []) => {
   const context = new GenerateContext({

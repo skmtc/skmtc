@@ -16,6 +16,7 @@ This file is the lookup reference for specific codes.
 | Output of `skmtc generate` (`parseIssues` with `--json`); the manifest on disk keeps the last good run | `RUN_FAILED` | [RUN_FAILED](#run_failed--error) |
 | Thrown on stderr during generate | `Registered definition mismatch: '<X>' in file '<Y>' …` | [Registered definition mismatch](#registered-definition-mismatch) |
 | Thrown on stderr during generate | `No entry in the stack has the id '<X>'` / `… generator(s) that are not in the stack` | [No entry in the stack](#no-entry-in-the-stack-has-the-id-x) |
+| Thrown on stderr during generate | `A projection of '<X>' has the type '<T>', and the entry of '<X>' has the type '<U>'` | [Projection and entry types](#a-projection-of-x-has-the-type-t-and-the-entry-of-x-has-the-type-u) |
 | Thrown on stderr during generate | `Max lookups reached` | [Max lookups reached](#max-lookups-reached) |
 | Thrown on stderr during generate | `Ref "<$ref>" not found` / `Ref type mismatch for "<$ref>"` | [Ref not found](#ref-ref-not-found) · [Ref type mismatch](#ref-type-mismatch-for-ref) |
 | During `skmtc bundle` or the bundle step of generate | `No matching export … for import` | [Generate-time errors](#generate-time-errors) |
@@ -780,6 +781,17 @@ peer of that projection, the run gives the error above.
 
 **Remediation:** Add each generator that the message names, as for the
 error above.
+
+### `A projection of '<X>' has the type '<T>', and the entry of '<X>' has the type '<U>'`
+
+**When:** A generator inserts a projection, and the entry of the
+projection's generator has a different type. An example is a model
+projection of a generator that has an operation entry. An entry knows
+where to find the enrichments of its own kind of subject only.
+
+**Remediation:** Move the projection to a generator that has an entry of
+type `<T>`. Add that generator to the stack. The first generator can
+then insert the projection.
 
 ### `Max lookups reached`
 

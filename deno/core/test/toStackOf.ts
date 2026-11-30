@@ -6,13 +6,15 @@ import type { GeneratorConfig, GeneratorsMapContainer } from '@/types/GeneratorT
 /**
  * The stack of a test: the map that a run takes, with each entry under its id.
  *
- * `ids` names the generators whose projections the test inserts by hand. A
- * generator whose projection is inserted must be in the stack, because the
- * engine reads its enrichments with the schema of its entry. Each of these
- * gets an entry that transforms nothing. Its schema is the one `schemas`
+ * `ids` names the MODEL generators whose projections the test inserts by
+ * hand. A generator whose projection is inserted must be in the stack, because
+ * its entry reads its enrichments. Each of these gets a model entry that
+ * transforms nothing. Its schema is the one `schemas`
  * gives for its id, or the empty schema.
  *
- * `entries` are the real entries of the test, which run.
+ * `entries` are the other entries of the test: the ones that run, and the ones
+ * of operation and webhook generators. An entry has the type of the
+ * projections of its generator.
  *
  * ```ts
  * new GenerateContext({ ..., toGeneratorConfigMap: toStackOf(['@test/models']) })

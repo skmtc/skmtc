@@ -58,7 +58,7 @@ export type OasOperationProjectionBaseConfig<
   /**
    * Optional: compute the DEFAULT enrichment values for an operation from its
    * schema — the seed the CMS persists and the user then edits (vs
-   * `context.toOperationEnrichments`, which READS already-authored values). Returns the
+   * the entry's `toEnrichments`, which READS already-authored values). Returns the
    * `{ subject, generator, stack }` umbrella; a generator typically fills only
    * `subject` (per-operation defaults) and leaves the run-constant `generator` /
    * `stack` scopes `undefined`. Omitted → the derived static returns

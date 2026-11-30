@@ -19,7 +19,9 @@ import type { ClientSettings } from '@/types/Settings.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
 import type { OasOperationIndexConstructorArgs } from '@/dsl/operation/oas/toOasOperationIndexBase.ts'
+import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
+import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -28,6 +30,12 @@ const mockLogger: log.Logger = {
   error: () => {},
   critical: () => {}
 } as unknown as log.Logger
+
+const toEmptyEntry = (id: string) =>
+  toOasOperationEntry({ id, toEnrichmentSchema: () => emptyEnrichmentSchema, transform: () => {} })
+
+const serviceEntry = toEmptyEntry('@test/gen-service')
+const otherEntry = toEmptyEntry('@test/gen-other')
 
 const toOperation = (method: Method, path: string, tag: string) =>
   new OasOperation({ path, method, pathItem: undefined, tags: [tag], responses: {} })
@@ -45,7 +53,7 @@ const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
     settings,
     logger: mockLogger,
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: toStackOf(['@test/gen-service', '@test/gen-other'])
+    toGeneratorConfigMap: toStackOf([], {}, [serviceEntry, otherEntry])
   })
 
 const toTag = (operation: OasOperation) => operation.tags?.[0] ?? 'Default'
@@ -121,7 +129,7 @@ Deno.test('every definition makes the same call; the first one creates the Index
       "export const postusers = () => 'post /users';\n };\n"
   )
   // The definition states no file: its file is its Index's.
-  const enrichments = context.toOperationEnrichments({ operation: getUsers, projection: ServiceMethod })
+  const enrichments = serviceEntry.toEnrichments({ operation: getUsers, context, variant: 'main' })
 
   assertEquals(
     ServiceMethod.toExportPath({ operation: getUsers, enrichments, variant: 'main' }),
@@ -461,7 +469,7 @@ Deno.test('a projection that states a file and an Index is placed in the Index f
   }
 
   const inserted = context.insertOperation({ projection: Both, operation: getUsers })
-  const enrichments = context.toOperationEnrichments({ operation: getUsers, projection: Both })
+  const enrichments = serviceEntry.toEnrichments({ operation: getUsers, context, variant: 'main' })
 
   // The file plan asks the static; it must name the file the definition is in.
   assertEquals(Both.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
@@ -500,7 +508,7 @@ Deno.test('the file plan asks toIndex bound to its config, as the Driver does', 
     }
   }
 
-  const enrichments = context.toOperationEnrichments({ operation: getUsers, projection: Bound })
+  const enrichments = serviceEntry.toEnrichments({ operation: getUsers, context, variant: 'main' })
 
   assertEquals(Bound.toExportPath({ operation: getUsers, enrichments, variant: 'main' }), '@/api/UsersApi.ts')
   assertEquals(

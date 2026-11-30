@@ -28,6 +28,7 @@ import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { toTsWebhookProjectionBase } from '@skmtc/lang-typescript'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
+import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 
 const mockLogger: log.Logger = {
@@ -179,6 +180,12 @@ class CallerHandler extends CallerBase {
 }
 
 Deno.test('webhook variants - inserted peer webhook is deduped and imported into each caller file', () => {
+  const peerEntry = toWebhookEntry({
+    id: '@test/peer-webhook',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    transform: () => {}
+  })
+
   const callerEntry = toWebhookEntry({
     id: '@test/caller-webhook',
     toEnrichmentSchema: () => variantEnrichmentSchema,
@@ -201,7 +208,7 @@ Deno.test('webhook variants - inserted peer webhook is deduped and imported into
     captureCurrentResult: () => {},
     // The peer is in the stack too: its enrichments are read with the schema
     // of its entry.
-    toGeneratorConfigMap: toStackOf(['@test/peer-webhook'], {}, [callerEntry])
+    toGeneratorConfigMap: toStackOf([], {}, [peerEntry, callerEntry])
   })
 
   const { files } = context.toArtifacts(new StackTrail(['test']))

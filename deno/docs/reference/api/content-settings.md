@@ -207,12 +207,13 @@ is rendered (`export const ${this.settings.identifier.name} = ...`).
 ### In Drivers (assembled by the context)
 
 Drivers (`OasOperationDriver`, `ModelDriver`, `WebhookDriver`)
-get `ContentSettings` from the context. The context parses the
-enrichments, then calls the projection's static methods. The flow:
+get `ContentSettings` from the context. The context finds the entry of
+the projection's generator and gets the enrichments from it. Then it
+calls the projection's static methods. The flow:
 
 ```ts
 // In toOperationContentSettings (conceptually)
-const enrichments = context.toOperationEnrichments({ operation, projection, variant })
+const enrichments = entry.toEnrichments({ operation, context, variant })
 const name = projection.toIdentifierName({ operation, enrichments, variant })
 const identifier = lang.toIdentifier({
   name,

@@ -34,6 +34,12 @@ you change the generator and never its output.
   generator can have several, and several projections can extend one.
 - A **projection** builds one definition for a subject.
 
+**One generator, one kind of subject.** The entry, the bases and the
+projections of a generator are all for operations, or all for models, or
+all for webhooks. Core refuses a projection of another kind. When an
+operation generator needs models, insert them from a model generator,
+such as `@skmtc/gen-zod`.
+
 To place something, ask what it describes. The whole generator: the
 entry. The name, kind or file of definitions: the base. The code of one
 definition: the projection. The class name does not tell you which you

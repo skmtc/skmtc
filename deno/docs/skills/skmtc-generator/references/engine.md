@@ -193,10 +193,11 @@ consumer writes them in `skmtc.config.json`. Its old name,
 Enrichments are the settings of the generator, in one block under its
 id. So there is one schema, on the entry. For each projection, core:
 
-1. finds the entry that has the projection's id;
-2. reads the values for the subject and the variant, and the values of
-   the `generator` and `stack` scopes;
-3. parses them with the entry's schema;
+1. finds the entry that has the projection's id and type;
+2. calls the entry's `toEnrichments`, which the factory makes. It knows
+   where its kind of subject has its values, and gives that place to
+   `context.parseEnrichments`;
+3. reads the three scopes and parses them with the entry's schema;
 4. gives the typed result to `toIdentifierName` and `toExportPath`, and
    to the projection as `this.settings.enrichments`.
 
@@ -225,10 +226,12 @@ Your part:
   take `EmptyEnrichments`.
 - In a projection, read each scope from `this.settings.enrichments`. In
   `transform`, `isSupported` or `toPreviewModule`, call
-  `context.toOperationEnrichments({ operation, projection, variant })`,
-  `toModelEnrichments` (with `ref`) or `toWebhookEnrichments` (with
-  `webhook`), with a projection of your own generator. With no subject,
-  read one scope with `toGeneratorEnrichment` or `toStackEnrichment`.
+  `toEnrichments({ operation, context, variant })` on your own entry (a
+  model entry takes `ref`, a webhook entry takes `webhook`). Give that
+  entry its type, or TypeScript reports TS7022:
+  `const entry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry({ … })`.
+  With no subject, read one scope with `toGeneratorEnrichment` or
+  `toStackEnrichment`.
 - The `skmtc.config.json` keys of the last two scopes are
   `[id]._generator` and `_stack`. `_stack` is beside the generator ids,
   because all generators share it.

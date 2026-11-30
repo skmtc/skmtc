@@ -127,8 +127,8 @@ Note: **A base does not parse enrichments.** Core reads the project's
 enrichment settings and parses them with the schema of the generator's
 entry. The base states only the type of the result, as its type
 argument. To read the enrichments outside a projection, call
-[`context.toOperationEnrichments`](generate-context.md), or the method
-for models or webhooks.
+[`toEnrichments`](entry-factories.md#toenrichments-made-by-the-factory)
+on the generator's entry.
 
 ### Class statics produced by the factory
 

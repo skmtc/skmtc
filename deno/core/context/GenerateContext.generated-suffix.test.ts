@@ -24,7 +24,9 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
+import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import type { EmptyEnrichments } from '@/types/Enrichments.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 
@@ -36,7 +38,7 @@ const mockLogger: log.Logger = {
   critical: () => {}
 } as unknown as log.Logger
 
-const HookBase = toTsOasOperationProjectionBase({
+const HookBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: '@test/suffix-hook',
   toIdentifierName: () => 'useListPets',
   toIdentifierType: () => ({ type: 'variable' }),
@@ -72,7 +74,9 @@ const buildContext = (settings: ClientSettings | undefined) => {
     ]
   })
 
-  const entry = toOasOperationEntry({
+  // The type is stated: without it, TypeScript cannot infer the type of an
+  // entry that reads its own `toEnrichments`.
+  const entry: OasOperationEntry<EmptyEnrichments> = toOasOperationEntry({
     id: '@test/suffix-hook',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, operation }) => {
@@ -82,7 +86,7 @@ const buildContext = (settings: ClientSettings | undefined) => {
       name: 'useListPets',
       exportPath: HookProjection.toExportPath({
         operation,
-        enrichments: context.toOperationEnrichments({ operation, projection: HookProjection, variant }),
+        enrichments: entry.toEnrichments({ operation, context, variant }),
         variant
       }),
       group: 'services'

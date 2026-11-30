@@ -12,8 +12,8 @@ The model half of the projection machinery, symmetric with
   `variant`) plus the statics `toIdentifier` / `toExportPath` /
   `id` / `type` / the inherited
   `lang`. It has no `isSupported` and no enrichment schema: only an
-  entry has them. The context parses the enrichments
-  (`toModelEnrichments`). Defines NO register — that's the veneer's. The constructor
+  entry has them. The entry's `toEnrichments` gives the enrichments.
+  Defines NO register — that's the veneer's. The constructor
   reads `args.settings.variant` and threads it into the
   `toModelGeneratorKey` call so the resulting Definition's
   `generatorKey` carries the variant. Enrichment lookup walks

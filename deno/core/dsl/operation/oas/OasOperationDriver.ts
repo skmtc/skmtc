@@ -1,3 +1,4 @@
+import type { OasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import type { OasOperationProjection } from './types.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
@@ -32,6 +33,8 @@ type CreateOperationArgs<
   ProjectionOptions = undefined
 > = InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions> & {
   context: GenerateContextType
+  /** The entry of the projection's generator. */
+  entry: Pick<OasOperationEntry<EnrichmentType>, 'toEnrichments'>
 }
 
 type ApplyArgs = {
@@ -76,6 +79,7 @@ export class OasOperationDriver<
   constructor(args: CreateOperationArgs<V, EnrichmentType, ProjectionOptions>) {
     const {
       context,
+      entry,
       projection,
       operation,
       destinationPath,
@@ -106,7 +110,7 @@ export class OasOperationDriver<
     // before the definition's settings, which take its file and path.
     const index = projection.toIndex?.({
       operation,
-      enrichments: context.toOperationEnrichments({ operation, projection, variant }),
+      enrichments: entry.toEnrichments({ operation, context, variant }),
       variant
     })
 

@@ -172,11 +172,7 @@ preview-worthy artifact (forms, tables, types).
 
 ```ts
 toPreviewModule: ({ context, operation, variant }) => {
-  const enrichments = context.toOperationEnrichments({
-    operation,
-    projection: MyProjection,
-    variant
-  })
+  const enrichments = myEntry.toEnrichments({ operation, context, variant })
 
   return {
     name: MyProjection.toIdentifierName({ operation, enrichments, variant }),
@@ -186,7 +182,9 @@ toPreviewModule: ({ context, operation, variant }) => {
 ```
 
 `toIdentifierName` returns the name string directly; `PreviewModule`
-is `{ name: string; exportPath: string }`.
+is `{ name: string; exportPath: string }`. The config uses the entry
+that it makes, so
+[give the entry its type](#toenrichments-made-by-the-factory).
 
 ### `toEnrichmentRequest?: <R extends EnrichmentType>(operation|ref) => EnrichmentRequest<R> | undefined` (optional)
 
@@ -228,8 +226,8 @@ Three rules:
    `{ context, operation, variant }` (models:
    `{ context, ref, variant }`) — a gate that needs
    already-authored enrichment values reads them with
-   `context.toOperationEnrichments({ operation, projection, variant })`
-   (models: `context.toModelEnrichments({ ref, projection, variant })`).
+   `myEntry.toEnrichments({ operation, context, variant })` (models:
+   `{ ref, context, variant }`).
 3. **Only the entry has it.** A projection base has no
    `isSupported`, and an insert does not ask a peer. A generator that
    inserts a peer takes only the subjects that the peer can render.
@@ -265,8 +263,41 @@ config you handed in, plus:
 - `isSupported` — always present on a built entry (defaulted to
   `() => true` when omitted).
 - `supportsVariant` — always present (defaulted to `() => false`).
+- `toEnrichments` — see the next section.
 
-The returned shape (from the source types):
+### `toEnrichments` (made by the factory)
+
+```ts
+toEnrichments: ({ operation, context, variant }) => EnrichmentType  // operation entry
+toEnrichments: ({ ref, context, variant }) => EnrichmentType        // model entry
+toEnrichments: ({ webhook, context, variant }) => EnrichmentType    // webhook entry
+```
+
+The enrichments of the generator for one subject and variant. The
+config does not have this key: the factory makes the method from `id`
+and `toEnrichmentSchema`. The method gives the place of the subject's
+values to
+[`context.parseEnrichments`](generate-context.md), which reads and
+parses them. Core calls it for each Projection. In a Projection, read
+`this.settings.enrichments`. Call `toEnrichments` where there are no
+settings, such as in `transform`, `isSupported` or `toPreviewModule`.
+
+If the config of an entry uses the entry, give the entry its type.
+Without the type, TypeScript reports TS7022:
+
+```ts
+const myEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
+  // …
+  transform: ({ context, operation, variant }) => {
+    const enrichments = myEntry.toEnrichments({ operation, context, variant })
+    // …
+  }
+})
+```
+
+### The returned shape
+
+From the source types:
 
 ```ts
 // OAS — operation/oas/toOasOperationEntry.ts
@@ -275,6 +306,7 @@ type OasOperationEntry<E = undefined> = {
   type: 'oasOperation'
   transform: (args: TransformOasOperationArgs) => void
   toEnrichmentSchema: () => v.GenericSchema<E>
+  toEnrichments: (args: ToOasOperationEnrichmentsArgs) => E
   isSupported: (args: IsSupportedOasOperationArgs) => boolean
   supportsVariant: () => boolean
   toPreviewModule?: (args: ToOasOperationPreviewModuleArgs) => PreviewModule
@@ -289,6 +321,7 @@ type ModelEntry<E = undefined> = {
   type: 'model'
   transform: (args: TransformModelArgs) => void
   toEnrichmentSchema: () => v.GenericSchema<E>
+  toEnrichments: (args: ToModelEnrichmentsArgs) => E
   isSupported: (args: IsSupportedModelArgs) => boolean   // subject is ref, not operation
   supportsVariant: () => boolean
   toPreviewModule?: (args: ToModelPreviewModuleArgs) => PreviewModule
@@ -304,12 +337,13 @@ type ModelEntry<E = undefined> = {
 
 ```ts
 // gen-curl/src/mod.ts
-import { toOasOperationEntry } from '@skmtc/core'
+import { toOasOperationEntry, type OasOperationEntry } from '@skmtc/core'
 import { CurlCmd } from './CurlCmd.ts'
 import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
-const curlEntry = toOasOperationEntry<EnrichmentSchema>({
+// `toPreviewModule` uses the entry, so the entry has its type.
+const curlEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
 
@@ -322,11 +356,7 @@ const curlEntry = toOasOperationEntry<EnrichmentSchema>({
   },
 
   toPreviewModule: ({ context, operation, variant }) => {
-    const enrichments = context.toOperationEnrichments({
-      operation,
-      projection: CurlCmd,
-      variant
-    })
+    const enrichments = curlEntry.toEnrichments({ operation, context, variant })
 
     return {
       name: CurlCmd.toIdentifierName({ operation, enrichments, variant }),
@@ -430,9 +460,12 @@ convention is to take it from `deno.json` in both.
 The enrichment schema is on the entry only. The enrichments of a
 generator are one block under its `id`, so the schema is the
 generator's. When core makes the settings of a projection, it finds
-the entry with the projection's `id`. It parses the enrichments with
-the schema of that entry. The projection gets the result. This gives
-two rules:
+the entry with the projection's `id`, and calls its `toEnrichments`.
+The projection gets the result. This gives three rules:
+
+- **Give the projections of a generator the `type` of its entry.** An
+  entry knows where to find the values of its own kind of subject only.
+  Core refuses a projection that has a different type.
 
 - **Put each generator that another generator inserts in the stack.**
   An insert of a generator that is not in the stack fails. Before the
@@ -458,15 +491,11 @@ See [projection-bases](projection-bases.md).
 
 ### Can the same generator produce both model and operation output?
 
-Yes. The `type` of an Entry sets only the subjects that core gives to
-its `transform`. From there, the generator can insert Projections of
-any kind. The Entry of `gen-md-docs` takes operations, and the
-generator also inserts model Projections (`TypeDefinition` and
-`ObjectPage`).
-
-To take each operation and also each model as a subject, write two
-generators. A package has one Entry as its default export, and core
-finds an Entry by its `id`.
+No. A generator has one Entry, and all its Projections have the `type`
+of that Entry. Core refuses a Projection that has a different type.
+Write two generators. The operation generator can insert the
+Projections of the model generator, as `gen-tanstack-query-fetch-zod`
+does with `gen-zod`.
 
 ### Can I have multiple Projections for one Entry?
 
@@ -494,10 +523,8 @@ enrichments under `skmtc.config.json#settings.enrichments[id]`. Use
 Neither receives an enrichment argument — both get
 `{ context, <operation|ref>, variant }`. Code that needs the
 parsed `{ subject, generator, stack }` umbrella calls
-`context.toOperationEnrichments({ operation, projection, variant })`,
-or [the method for models or webhooks](generate-context.md). Core
-parses it with the Entry's `toEnrichmentSchema`. A Projection gets the
-same umbrella as `this.settings.enrichments`.
+[`toEnrichments`](#toenrichments-made-by-the-factory) on its Entry. A
+Projection gets the same umbrella as `this.settings.enrichments`.
 
 ### What happens when `transform` throws?
 

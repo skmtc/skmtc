@@ -11,8 +11,8 @@ machinery. Files:
   `insertModel` / `insertNormalizedModel`) plus the statics
   `toIdentifier` / `toExportPath` /
   `id` / `type` / the inherited `lang`. It has no `isSupported` and no
-  enrichment schema: only an entry has them. The context parses the
-  enrichments (`toOperationEnrichments`). Defines NO register — that's
+  enrichment schema: only an entry has them. The entry's
+  `toEnrichments` gives the enrichments. Defines NO register — that's
   the veneer's. The constructor reads `args.settings.variant` and
   threads it into the `toOasOperationGeneratorKey` call so the
   resulting Definition's `generatorKey` carries the variant.

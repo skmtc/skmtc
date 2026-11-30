@@ -77,14 +77,18 @@ many projection bases, and many Projections can extend one base.
 
 | Generator | Entry | Bases and Projections |
 | --- | --- | --- |
-| `gen-md-docs` | `mdDocsEntry` | Eight bases, with one Projection on each. `OperationDoc` is the page of an operation. `TopEntry` is a line on the contents page. `TopContents` is that page, an Index |
+| `gen-kotlin-spring` | Its default export | Six bases, with one Projection on each. `SpringControllerMethod` is a method in the controller of its tag. `SpringControllerClass` is that controller, an Index |
 | `gen-shadcn-select` | `ShadcnSelectApiEntry` | One base, `ShadcnSelectApiBase`, with three Projections: `ShadcnSelectInput`, `ShadcnSelectField` and `PathParams` |
 
-`TopEntry` and `TagEntry` in `gen-md-docs` are Projections. They are
-entries on a contents page, and not the Entry of the generator.
+A name does not show if a class is an Entry. `TopEntry` in `gen-md-docs` is
+a Projection: it is an entry on a contents page.
 
-The `id` of each base is the `id` of the Entry. Thus all Projections of a
-generator use the enrichment schema of its one Entry. See
+The `id` of each base is the `id` of the Entry, and the `type` of each base
+is the `type` of the Entry. In the two examples, the Entry and all the bases
+are for operations. A generator that needs models inserts them from a model
+generator, such as `gen-zod`. Core refuses a Projection that has a different
+type from the Entry of its generator. This is because an Entry knows where to
+find the enrichments of its own kind of subject only. See
 [enrichments](enrichments.md#from-the-config-to-a-projection).
 
 ### The two projection-base factories

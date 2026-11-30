@@ -8,21 +8,14 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { PendingDefinition } from '@/dsl/PendingDefinition.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
-import type {
-  OasOperationProjection,
-  ToOasOperationExportPathArgs
-} from '@/dsl/operation/oas/types.ts'
+import type { OasOperationProjection } from '@/dsl/operation/oas/types.ts'
 import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
-import type { ToWebhookExportPathArgs, WebhookProjection } from '@/dsl/webhook/types.ts'
+import type { WebhookProjection } from '@/dsl/webhook/types.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
-import type {
-  ModelProjection,
-  NormalizedModelProjection,
-  ToModelExportPathArgs
-} from '@/dsl/model/types.ts'
+import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
 import type { SchemaToNonRef, TypeSystemOutput } from '@/types/TypeSystem.ts'
@@ -507,43 +500,17 @@ export type ToOasOperationSettingsArgs<
 > = ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> &
   ProjectionOptionsArg<NoInfer<ProjectionOptions>>
 
-/**
- * Arguments accepted by `GenerateContext.toOperationEnrichments`. The
- * projection gives the generator's id, and the type of the enrichments that
- * its statics take. `toExportPath` is a method, so a projection of any
- * enrichment type in an entry's `projections` list fits.
- */
-export type ToOperationProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions> = {
-  operation: OasOperation
-  projection: {
-    id: string
-    toExportPath(args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>): string
-  }
-  /** The variant whose enrichments to read; `'main'` when absent. */
-  variant?: string
-}
-
-/** The webhook form of {@link ToOperationProjectionEnrichmentsArgs}. */
-export type ToWebhookProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions> = {
-  webhook: OasWebhook
-  projection: {
-    id: string
-    toExportPath(args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>): string
-  }
-  /** The variant whose enrichments to read; `'main'` when absent. */
-  variant?: string
-}
-
-/** The model form of {@link ToOperationProjectionEnrichmentsArgs}. */
-export type ToModelProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions> = {
-  /** The model's ref; an `OasRef` fits it. */
-  ref: RefParts
-  projection: {
-    id: string
-    toExportPath(args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>): string
-  }
-  /** The variant whose enrichments to read; `'main'` when absent. */
-  variant?: string
+/** Arguments accepted by `GenerateContext.parseEnrichments`. */
+export type ParseEnrichmentsArgs<EnrichmentType> = {
+  generatorId: string
+  /**
+   * Where the subject's own values are under `[generatorId]`, the variant
+   * included: `[path, method, variant]` for an operation,
+   * `[name, method, variant]` for a webhook, `[modelKey, variant]` for a model.
+   */
+  subjectPath: readonly string[]
+  /** The schema of the generator's entry, for `{ subject, generator, stack }`. */
+  schema: v.GenericSchema<EnrichmentType>
 }
 
 /** Arguments accepted by `GenerateContext.toOperationContentSettings`. */
@@ -662,18 +629,6 @@ export type GenerateContextType = {
     ref: RefParts,
     ...rest: ProjectionOptionsRest<InsertModelOptions<ProjectionOptions>, ProjectionOptions>
   ) => Inserted<V, EnrichmentType>
-  /**
-   * The enrichments a projection gets for one operation: what
-   * `toOperationContentSettings` assembles its settings from. Core reads
-   * them from the settings and parses them with the schema of the
-   * generator's entry.
-   *
-   * @throws when no entry in the stack has the projection's id, or when a
-   *   value does not fit the schema.
-   */
-  toOperationEnrichments: <EnrichmentType, ProjectionOptions>(
-    args: ToOperationProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions>
-  ) => EnrichmentType
   toOperationContentSettings: <V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     args: ToOperationSettingsArgs<V, EnrichmentType, ProjectionOptions>
   ) => ContentSettings<EnrichmentType>
@@ -684,17 +639,9 @@ export type GenerateContextType = {
   >(
     args: InsertWebhookArgs<V, EnrichmentType, ProjectionOptions>
   ) => Inserted<V, EnrichmentType>
-  /** The webhook form of {@link GenerateContextType.toOperationEnrichments}. */
-  toWebhookEnrichments: <EnrichmentType, ProjectionOptions>(
-    args: ToWebhookProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions>
-  ) => EnrichmentType
   toWebhookContentSettings: <V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     args: ToWebhookSettingsArgs<V, EnrichmentType, ProjectionOptions>
   ) => ContentSettings<EnrichmentType>
-  /** The model form of {@link GenerateContextType.toOperationEnrichments}. */
-  toModelEnrichments: <EnrichmentType, ProjectionOptions>(
-    args: ToModelProjectionEnrichmentsArgs<EnrichmentType, ProjectionOptions>
-  ) => EnrichmentType
   toModelContentSettings: <V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     args: BuildModelSettingsArgs<V, EnrichmentType, ProjectionOptions>
   ) => ContentSettings<EnrichmentType>
@@ -711,8 +658,19 @@ export type GenerateContextType = {
    */
   readEnrichment: (segments: readonly string[]) => unknown
   /**
+   * Read the `{ subject, generator, stack }` enrichments of a generator and
+   * parse them with `schema`. An entry's `toEnrichments` calls it with the
+   * place of its kind of subject. Each read is recorded for the audit
+   * ({@link GenerateContextType.readEnrichment}), and each key that the
+   * schema drops is reported.
+   *
+   * @throws when a value does not fit the schema, and names its place in
+   *   `skmtc.config.json`.
+   */
+  parseEnrichments: <EnrichmentType>(args: ParseEnrichmentsArgs<EnrichmentType>) => EnrichmentType
+  /**
    * Add an enrichment warning to this run's audit, deduplicated on
-   * `(type, path)`. Used by `parseEnrichmentUmbrella` for
+   * `(type, path)`. Used by `parseEnrichments` for
    * `UNKNOWN_ENRICHMENT_KEY` reports; the warnings surface on
    * `GenerateResult.enrichmentWarnings` and ride the manifest.
    */

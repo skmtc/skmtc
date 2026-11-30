@@ -26,7 +26,7 @@ Skmtc-native definition below; the analogues lose detail.
 | `transform` | A `useEffect` body per `(operation, variant)` | Returns `void`; output happens via `register` / `insert*` calls |
 | `isSupported` | A feature-flag check | Capability gate, not user intent — user intent is `include` / `skip` |
 | `toIdentifierName` / `toExportPath` | Pure `(name, file)` functions | Must be pure — the cross-generator cache depends on it |
-| `context.toOperationEnrichments` | A `useSelector` keyed to this operation + variant | Core finds the values and parses them with the schema of the generator's entry. Models and webhooks have their own method |
+| `entry.toEnrichments` | A `useSelector` keyed to this subject + variant | The factory makes it. It gives the place of the values to `context.parseEnrichments`, which parses them with the schema of the entry |
 | `Inserted` | A `useQuery` result handle | `.toName()` for the identifier; `.settings` and `.definition` for the rest |
 | `GeneratorKey` | A composite primary key | Pipe-delimited; compared in `affirmDefinition` to detect collisions |
 | `findDefinition` | A cache `.get(key)` | Looks up by `(name, exportPath)`; `undefined` on miss |
@@ -210,7 +210,8 @@ The object that represents a [generator](#generator) to core. It holds
 what core must know about the generator as a whole: its `id`, the
 subjects it takes, its enrichment schema, and `transform`. A generator
 has one Entry, and can have many
-[projection bases](#projection-base). `toOasOperationEntry`,
+[projection bases](#projection-base), all of the Entry's type.
+`toOasOperationEntry`,
 `toModelEntry` or `toWebhookEntry` makes it. See
 [entry factories](api/entry-factories.md).
 

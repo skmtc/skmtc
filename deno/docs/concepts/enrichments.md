@@ -92,7 +92,7 @@ path (`[id][path][method][variant]` or `[id][refName][variant]`), under
 customer-named keys. A generator writes `v.object({ subject, generator, stack })` in
 `enrichments.ts` and reads `this.settings.enrichments.stack` — never the
 underscore form. Core reads the reserved keys by their literal spelling in
-`parseEnrichmentUmbrella`.
+`GenerateContext.parseEnrichments`.
 
 A generator opts into a scope by declaring it. A scope declared
 `v.undefined()` rejects any value at its key, and every generator in the run
@@ -334,26 +334,32 @@ different bases.
 When core makes the settings of a Projection, it does these steps:
 
 ```
-Projection's id  ──▶  the generator's Entry  ──▶  its schema ─┐
-                                                              ├─▶  parse  ──▶  typed enrichments
-skmtc.config.json  ──▶  subject, generator and stack values  ─┘                       │
-                                                                                      ▼
-                              Projection  ◀──  ContentSettings  ◀──  name and export path
+Projection's id
+  ──▶  the generator's Entry:  entry.toEnrichments({ operation, context, variant })
+  ──▶  context.parseEnrichments({ generatorId, subjectPath, schema })
+  ──▶  typed enrichments
+  ──▶  name and export path  ──▶  ContentSettings  ──▶  Projection
 ```
 
-1. Core finds the Entry that has the Projection's `id`.
-2. Core reads the values of the three scopes. The subject and the variant give
-   the place of the `subject` value.
-3. Core parses the values with the Entry's schema. A value of the wrong type
-   fails the run.
+1. Core finds the Entry that has the Projection's `id`. It must also have the
+   Projection's type.
+2. Core calls `toEnrichments` on the Entry, with the subject and the variant.
+   The factory makes this method. It knows the id and the schema of the
+   generator, and where its kind of subject has its values (`subjectPath`).
+3. `toEnrichments` calls `context.parseEnrichments`, which does the same work
+   for each kind. It reads the three scopes and records each read. It reports
+   each key that the schema does not have, and it parses the values. A value of
+   the wrong type fails the run.
 4. Core gives the typed result to `toIdentifierName` and `toExportPath`. Then it
    makes the `ContentSettings`.
 5. The Projection reads the result from `this.settings.enrichments`.
 
-This has two results:
+This has three results:
 
 - **The stack must have the Entry of each generator whose Projection is
-  inserted.** Without the Entry, core has no schema for its enrichments.
+  inserted.** Without the Entry, core cannot read its enrichments.
+- **The Projections of a generator have the type of its Entry.** The Entry of
+  an operation generator knows only where the values of operations are.
 - **A projection base states only the type of the enrichments**, as its type
   argument. TypeScript does not compare that type with the Entry's schema. Take
   the type from the schema with `v.InferOutput`, and use it for the Entry and
