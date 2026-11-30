@@ -6,7 +6,8 @@ import {
   type WriteGeneratedFilesResult
 } from '@/lib/write-generated-files.ts'
 import type { ClientSettings } from '@skmtc/core/Settings'
-import { reanchorSidecar, upgradeSidecar, writeSidecars } from '@skmtc/core/Anchors'
+import { reanchorSidecar, upgradeSidecar } from '@skmtc/core/Anchors/upgradeSidecar'
+import { writeSidecars } from '@skmtc/core/Anchors/writeSidecars'
 import { isValidWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { toResolvedArtifactPath } from '@skmtc/core/toResolvedArtifactPath'
 import { type GenerationStats, toGenerationStats } from '@/lib/generationStats.ts'

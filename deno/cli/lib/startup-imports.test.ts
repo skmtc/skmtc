@@ -4,18 +4,26 @@
  * that the command never calls. So one import of `@skmtc/core`'s `mod.ts`
  * anywhere makes every command load the whole engine.
  *
- * The rule for the CLI is simpler than that: it imports nothing from
- * `@skmtc/core` itself, types included. Each name comes from the entry point
- * of its own file, such as `@skmtc/core/ParseIssue`. Generator source that the
- * CLI writes as text is not an import of the CLI, and `deno info` does not
- * list it.
+ * The rule for the CLI is simpler than that: it imports nothing from a barrel
+ * of core, types included: not `@skmtc/core` itself, and not a smaller one
+ * such as `@skmtc/core/Anchors`. Each name comes from the entry point of its
+ * own file, such as `@skmtc/core/ParseIssue`.
+ *
+ * These tests read `deno info`, which lists the imports of each module that
+ * `mod.ts` reaches. It does not list generator source that the CLI writes as
+ * text, which is not an import of the CLI. It also cannot see an `import()`
+ * of a computed specifier, or a module that `mod.ts` does not reach, such as
+ * a test.
  */
 
 import { assert, assertEquals } from '@std/assert'
 import { fromFileUrl } from '@std/path/from-file-url'
 import * as v from 'valibot'
 
-const cliDirectory = fromFileUrl(new URL('..', import.meta.url))
+const cliUrl = new URL('..', import.meta.url).href
+const coreUrl = new URL('../../core/', import.meta.url).href
+
+const resolved = v.optional(v.object({ specifier: v.optional(v.string()) }))
 
 const denoInfo = v.object({
   roots: v.array(v.string()),
@@ -23,13 +31,15 @@ const denoInfo = v.object({
   modules: v.array(
     v.object({
       specifier: v.string(),
+      error: v.optional(v.string()),
       dependencies: v.optional(
         v.array(
           v.object({
             /** The specifier as the source has it. */
             specifier: v.string(),
-            // Absent when only a type import names the module.
-            code: v.optional(v.object({ specifier: v.optional(v.string()) })),
+            // A type import has only `type`. A code import can have both.
+            code: resolved,
+            type: resolved,
             isDynamic: v.optional(v.boolean(), false)
           })
         ),
@@ -39,6 +49,38 @@ const denoInfo = v.object({
   )
 })
 
+const toDenoInfo = async (entry: string) => {
+  const output = await new Deno.Command(Deno.execPath(), {
+    args: ['info', '--json', entry],
+    cwd: fromFileUrl(cliUrl),
+    stdout: 'piped',
+    stderr: 'piped'
+  }).output()
+  assert(output.success, `deno info failed: ${new TextDecoder().decode(output.stderr)}`)
+
+  const { roots, redirects, modules } = v.parse(
+    denoInfo,
+    JSON.parse(new TextDecoder().decode(output.stdout))
+  )
+  // A module that did not load has no imports to check.
+  assertEquals(
+    modules.filter(({ specifier, error }) => specifier.startsWith(cliUrl) && error !== undefined),
+    []
+  )
+
+  const toTarget = (specifier: string): string => {
+    const redirect = redirects[specifier]
+    return redirect === undefined ? specifier : toTarget(redirect)
+  }
+
+  return { roots, modules, toTarget }
+}
+
+/** A `mod.ts` of core: the workspace's own, or one of a published version. */
+const isCoreBarrel = (target: string): boolean =>
+  (target.startsWith(coreUrl) || /^https?:\/\/[^/]+\/@skmtc\/core\//.test(target)) &&
+  target.endsWith('/mod.ts')
+
 type ToReachedArgs = {
   /** The module to start from, relative to the CLI's directory. */
   entry: string
@@ -46,31 +88,15 @@ type ToReachedArgs = {
   followDynamic: boolean
 }
 
-const toDenoInfo = async (entry: string): Promise<v.InferOutput<typeof denoInfo>> => {
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: ['info', '--json', entry],
-    cwd: cliDirectory,
-    stdout: 'piped',
-    stderr: 'null'
-  }).output()
-
-  return v.parse(denoInfo, JSON.parse(new TextDecoder().decode(output.stdout)))
-}
-
 /** Each module the entry reaches by code imports, with the path of imports to it. */
 const toReached = async ({ entry, followDynamic }: ToReachedArgs): Promise<Map<string, string[]>> => {
-  const info = await toDenoInfo(entry)
+  const { roots, modules, toTarget } = await toDenoInfo(entry)
+  const dependencies = new Map(modules.map(module => [module.specifier, module.dependencies]))
 
-  const modules = new Map(info.modules.map(module => [module.specifier, module.dependencies]))
-  const toTarget = (specifier: string): string => {
-    const redirect = info.redirects[specifier]
-    return redirect === undefined ? specifier : toTarget(redirect)
-  }
-
-  const reached = new Map(info.roots.map(root => [toTarget(root), [toTarget(root)]]))
+  const reached = new Map(roots.map(root => [toTarget(root), [toTarget(root)]]))
   // A Map visits the entries that are added while it is read.
   for (const [specifier, path] of reached) {
-    for (const { code, isDynamic } of modules.get(specifier) ?? []) {
+    for (const { code, isDynamic } of dependencies.get(specifier) ?? []) {
       if (code?.specifier === undefined || (isDynamic && !followDynamic)) continue
 
       const target = toTarget(code.specifier)
@@ -86,22 +112,36 @@ const toReached = async ({ entry, followDynamic }: ToReachedArgs): Promise<Map<s
 const toPaths = (reached: Map<string, string[]>, isMatch: (specifier: string) => boolean): string[] =>
   [...reached].filter(([specifier]) => isMatch(specifier)).map(([, path]) => path.join('\n  -> '))
 
-Deno.test('no module of the CLI imports from @skmtc/core itself, types included', async () => {
-  const { modules } = await toDenoInfo('mod.ts')
+Deno.test('no module of the CLI imports from a barrel of @skmtc/core, types included', async () => {
+  const { modules, toTarget } = await toDenoInfo('mod.ts')
   const imports = modules
-    .filter(({ specifier }) => specifier.startsWith('file:') && specifier.includes('/cli/'))
-    .flatMap(module => module.dependencies.map(({ specifier }) => ({ from: module.specifier, specifier })))
+    .filter(({ specifier }) => specifier.startsWith(cliUrl))
+    .flatMap(module =>
+      module.dependencies.map(({ specifier, code, type }) => ({
+        from: module.specifier.slice(cliUrl.length),
+        specifier,
+        targets: [code?.specifier, type?.specifier].flatMap(target =>
+          target === undefined ? [] : [toTarget(target)]
+        )
+      }))
+    )
 
-  // The list has the CLI's type imports, so the check below can fail on one.
+  // The list has the CLI's type imports and the files they resolve to, so the
+  // check below can fail on one.
   assert(
     imports.some(
-      ({ from, specifier }) =>
-        from.endsWith('/cli/lib/describe-worker.ts') && specifier === '@skmtc/core/ParseIssue'
+      ({ from, targets }) =>
+        from === 'lib/describe-worker.ts' && targets.includes(`${coreUrl}context/ParseIssue.ts`)
     )
   )
 
+  // The target is what counts: a relative path or a URL reaches a barrel too.
+  // An `npm:` package has no files in the list, so its specifier counts.
   assertEquals(
-    imports.filter(({ specifier }) => /^(jsr:\/?)?@skmtc\/core(@[^/]*)?$/.test(specifier)),
+    imports.filter(
+      ({ specifier, targets }) =>
+        targets.some(isCoreBarrel) || /^npm:\/?@skmtc\/core(@|\/|$)/.test(specifier)
+    ),
     []
   )
 })
@@ -110,12 +150,17 @@ Deno.test('mod.ts - no command reaches the mod.ts of @skmtc/core, also through i
   const reached = await toReached({ entry: 'mod.ts', followDynamic: true })
 
   // The walk went through an import() and into core, so the check below can fail.
-  assert([...reached.keys()].some(specifier => specifier.endsWith('/cli/lib/generate-local.ts')))
-  assert([...reached.keys()].some(specifier => specifier.endsWith('/core/helpers/normalizeWorkspacePath.ts')))
+  assert(reached.has(`${cliUrl}lib/generate-local.ts`))
+  assert(reached.has(`${coreUrl}helpers/normalizeWorkspacePath.ts`))
 
-  // The workspace's own core, or a published one (jsr.io/@skmtc/core/<version>/mod.ts).
+  // Only the root: a file of core can import a smaller barrel of core itself.
   assertEquals(
-    toPaths(reached, specifier => /\/core\/(\d[^/]*\/)?mod\.ts$/.test(specifier)),
+    toPaths(
+      reached,
+      target =>
+        target === `${coreUrl}mod.ts` ||
+        /^https?:\/\/[^/]+\/@skmtc\/core\/[^/]+\/mod\.ts$/.test(target)
+    ),
     []
   )
 })
@@ -128,10 +173,11 @@ for (const entry of ['commands/generate-switch.ts', 'lib/generate-local.ts']) {
     assertEquals(
       toPaths(
         reached,
-        specifier =>
-          /^npm:\/?(ink|ink-[a-z-]+|@inkjs\/[a-z-]+|react|react-[a-z-]+)@/.test(specifier) ||
-          /\/cli\/(components|prompt)\//.test(specifier) ||
-          specifier.endsWith('.tsx')
+        target =>
+          /^npm:\/?(ink|ink-[a-z-]+|@inkjs\/[a-z-]+|react|react-[a-z-]+)@/.test(target) ||
+          target.startsWith(`${cliUrl}components/`) ||
+          target.startsWith(`${cliUrl}prompt/`) ||
+          target.endsWith('.tsx')
       ),
       []
     )

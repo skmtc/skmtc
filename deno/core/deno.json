@@ -57,6 +57,10 @@
     "./oas": "./oas/mod.ts",
     "./Anchors": "./anchors/mod.ts",
     "./Anchors/oxc": "./anchors/oxcAdapter.ts",
+    "./Anchors/generationMap": "./anchors/generationMap.ts",
+    "./Anchors/sidecar": "./anchors/sidecar.ts",
+    "./Anchors/upgradeSidecar": "./anchors/upgradeSidecar.ts",
+    "./Anchors/writeSidecars": "./anchors/writeSidecars.ts",
     "./AttributionState": "./types/AttributionState.ts",
     "./worker": "./worker/mod.ts",
     "./worker/types": "./worker/types.ts"

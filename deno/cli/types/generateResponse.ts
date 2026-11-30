@@ -1,5 +1,6 @@
 import type { ManifestContent } from '@skmtc/core/Manifest'
-import type { Sidecar, GenerationMapEntry } from '@skmtc/core/Anchors'
+import type { GenerationMapEntry } from '@skmtc/core/Anchors/generationMap'
+import type { Sidecar } from '@skmtc/core/Anchors/sidecar'
 import type { LogLine } from '@skmtc/core/LogLine'
 
 /**
