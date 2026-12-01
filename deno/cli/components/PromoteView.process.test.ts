@@ -123,6 +123,8 @@ for (const [scenario, { answers, code, requests, text }] of Object.entries(shown
   Deno.test(`PromoteView process - ${scenario}: shows the result, exits ${code}`, async () => {
     const run = await runChild(scenario, answers)
     assertStringIncludes(run.stdout, text)
+    // Only in the terminal: stderr is for a result that was not rendered.
+    assertEquals(run.stderr.includes(text), false)
     assertEquals(run.requests, requests)
     assertEquals(run.code, code)
   })
