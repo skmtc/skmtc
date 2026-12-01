@@ -1,4 +1,4 @@
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import {
   PROMOTE_TIMEOUT_MS,
   promoteHeadless,
@@ -217,6 +217,14 @@ Deno.test('promoteHeadless - a stalled reply to the promotion is not confirmed',
   )
 })
 
+const CANCEL_TIMEOUT_MS = 2_000
+
+/** The cancel ended the run: the timeout, which gives the same message, did not. */
+const assertBeforeTimeout = (startedAt: number): void => {
+  const elapsed = performance.now() - startedAt
+  assert(elapsed < CANCEL_TIMEOUT_MS / 2, `the run ended after ${elapsed} ms`)
+}
+
 const canceledReads: Record<string, (cancel: AbortController) => HubAnswers['server']> = {
   'during the read': cancel => init => {
     queueMicrotask(() => cancel.abort())
@@ -236,10 +244,12 @@ const canceledReads: Record<string, (cancel: AbortController) => HubAnswers['ser
 for (const [moment, toServer] of Object.entries(canceledReads)) {
   Deno.test(`promoteHeadless - a cancel ${moment} sends no POST`, async () => {
     const cancel = new AbortController()
+    const startedAt = performance.now()
     const { result, requests } = await runPromote(
       { server: toServer(cancel) },
-      { cancelSignal: cancel.signal, timeoutMs: 2_000 }
+      { cancelSignal: cancel.signal, timeoutMs: CANCEL_TIMEOUT_MS }
     )
+    assertBeforeTimeout(startedAt)
 
     assertEquals(requests, [READ])
     const failed = toFailed(result)
@@ -256,6 +266,7 @@ const canceledPromotions: Record<string, NonNullable<HubAnswers['promote']>> = {
 for (const [moment, answer] of Object.entries(canceledPromotions)) {
   Deno.test(`promoteHeadless - a cancel ${moment} is not confirmed, with one POST`, async () => {
     const cancel = new AbortController()
+    const startedAt = performance.now()
     const { result, requests } = await runPromote(
       {
         promote: init => {
@@ -263,8 +274,9 @@ for (const [moment, answer] of Object.entries(canceledPromotions)) {
           return answer(init)
         }
       },
-      { cancelSignal: cancel.signal, timeoutMs: 2_000 }
+      { cancelSignal: cancel.signal, timeoutMs: CANCEL_TIMEOUT_MS }
     )
+    assertBeforeTimeout(startedAt)
 
     assertEquals(requests, [READ, PROMOTE])
     const failed = toFailed(result)

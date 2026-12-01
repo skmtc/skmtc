@@ -142,8 +142,8 @@ const canceled: Record<string, { requests: string[]; text: string }> = {
 for (const [method, { requests, text }] of Object.entries(canceled)) {
   Deno.test(`PromoteView process - Ctrl-C during the ${method} says so on stderr, exits 1`, async () => {
     const run = await runChild(`cancel-${method}`, { [method]: okLater })
-    assertStringIncludes(run.stderr, text)
     assertEquals(run.requests, requests)
+    assertStringIncludes(run.stderr, text)
     assertEquals(run.code, 1)
     // Not the 20 s timeout of the request.
     assert(run.endedAfter < 10_000, `the process ended after ${run.endedAfter} ms`)

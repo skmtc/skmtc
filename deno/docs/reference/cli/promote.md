@@ -87,9 +87,10 @@ result is `promoted-not-active` and the exit code is 1.
 The command does not ask for confirmation, also in interactive mode.
 
 In interactive mode, Ctrl-C cancels the command, and the result goes to
-stderr. Before the promotion is sent, a cancel promotes nothing. After
-that, the hub can still complete the promotion. If its answer did not
-arrive before the cancel, the result is `promotion not confirmed`.
+stderr. Before the command sends the promotion, a cancel promotes
+nothing. After that, the hub can still complete the promotion. If its
+answer did not arrive before the cancel, the result is
+`promotion not confirmed`.
 
 ## When a promotion does not succeed
 
