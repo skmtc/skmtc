@@ -14,8 +14,8 @@ import {
 import {
   promoteHeadless,
   type PromoteHeadlessResult,
-  toPromotedLines,
-  toPromoteExitCode
+  toPromoteExitCode,
+  toPromoteResultLines
 } from '@/lib/promote-headless.ts'
 import { resolveHubAuth } from '@/lib/hub-token.ts'
 import { type HubEnv, toMissingTokenHint } from '@/lib/hub-env.ts'
@@ -117,10 +117,6 @@ export const printPromoteResult = (
     printJsonResult(result)
     return
   }
-  if (result.type === 'failed') {
-    console.error(`Promote failed for "${result.projectName}" at ${result.stage}:`)
-    console.error(`  ${result.reason}`)
-    return
-  }
-  for (const line of toPromotedLines(result, envFlag)) console.log(line)
+  const print = result.type === 'failed' ? console.error : console.log
+  for (const line of toPromoteResultLines(result, envFlag)) print(line)
 }

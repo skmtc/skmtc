@@ -46,6 +46,8 @@ type PromoteHeadlessArgs = {
   origin?: string
   /** The `--env` flag, for the commands the messages suggest. */
   envFlag?: HubEnv
+  /** Aborted when the user cancels. No promotion is sent after that. */
+  cancelSignal?: AbortSignal
   /** A seam for tests. */
   timeoutMs?: number
 }
@@ -106,6 +108,15 @@ export const toPromotedLines = (
   ]
 }
 
+/** The plain text output of any result. */
+export const toPromoteResultLines = (
+  result: PromoteHeadlessResult,
+  envFlag?: HubEnv
+): string[] =>
+  result.type === 'failed'
+    ? [`Promote failed for "${result.projectName}" at ${result.stage}:`, `  ${result.reason}`]
+    : toPromotedLines(result, envFlag)
+
 /** One call to the stack server's routes: what both of them need. */
 type ServerRequest = {
   /** `…/v1/stacks/{account}/{stack}/servers/{version}` */
@@ -113,6 +124,7 @@ type ServerRequest = {
   token: string
   version: string
   invocation: PromoteInvocation
+  cancelSignal?: AbortSignal
   timeoutMs: number
 }
 
@@ -120,27 +132,56 @@ type ServerOutcome = { type: 'ok'; server: StackDeploy } | { type: 'failed'; rea
 
 const PROMOTED_NOTHING = 'This run promoted nothing.'
 
-const toNoAnswer = (err: unknown, { serverUrl, timeoutMs }: ServerRequest): string =>
-  isTimeoutError(err)
+const CANCELED = 'the command was canceled.'
+
+const toNoAnswer = (
+  err: unknown,
+  { serverUrl, timeoutMs, cancelSignal }: ServerRequest
+): string => {
+  if (cancelSignal?.aborted) return CANCELED
+  return isTimeoutError(err)
     ? `the hub did not answer within ${timeoutMs / 1000} s.`
     : `cannot reach the hub at ${new URL(serverUrl).origin}: ${errorMessage(err)}.`
+}
+
+/** Ends the request, and the read of its reply, on the timeout or a cancel. */
+const toSignal = ({ timeoutMs, cancelSignal }: ServerRequest): AbortSignal => {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  return cancelSignal ? AbortSignal.any([timeout, cancelSignal]) : timeout
+}
+
+/** The stack server in a 2xx reply. A timeout or a cancel goes on to the caller's catch. */
+const readServer = async (
+  response: Response,
+  { cancelSignal }: ServerRequest
+): Promise<StackDeploy | null> =>
+  toStackDeploy(
+    await response.json().catch((error: unknown) => {
+      if (cancelSignal?.aborted) throw error
+      return rethrowTimeout(error)
+    })
+  )
+
+/** The hub's reason. The status still counts when the body cannot be read. */
+const readReason = (response: Response): Promise<string> =>
+  readHubMessage(response).catch(() => 'the hub gave no reason.')
 
 /** Read the stack server. Anything but an `active` server is a failure. */
 const readActiveServer = async (request: ServerRequest): Promise<ServerOutcome> => {
-  const { serverUrl, token, version, invocation, timeoutMs } = request
-  const fail = (reason: string): ServerOutcome => ({
+  const { serverUrl, token, version, invocation } = request
+  const fail =(reason: string): ServerOutcome => ({
     type: 'failed',
     reason: `${reason} ${PROMOTED_NOTHING}`
   })
   try {
     const response = await fetch(serverUrl, {
       headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: toSignal(request)
     })
 
     if (!response.ok) {
       const { status } = response
-      const hubMessage = await readHubMessage(response)
+      const hubMessage = await readReason(response)
       if (status === 401 || status === 403) {
         return fail(
           `The hub refused to read the stack server of version ${version} (${status}): ` +
@@ -160,7 +201,7 @@ const readActiveServer = async (request: ServerRequest): Promise<ServerOutcome> 
       )
     }
 
-    const server = toStackDeploy(await response.json().catch(rethrowTimeout))
+    const server = await readServer(response, request)
     if (server === null) {
       return fail(
         `The hub answered the read of the stack server of version ${version} with an ` +
@@ -190,7 +231,7 @@ const REFUSED_STATUSES = [401, 403, 404, 409]
  * moved the alias.
  */
 const promoteServer = async (request: ServerRequest): Promise<ServerOutcome> => {
-  const { serverUrl, token, version, invocation, timeoutMs } = request
+  const { serverUrl, token, version, invocation } = request
   const toNotConfirmed = (cause: string): ServerOutcome => ({
     type: 'failed',
     reason:
@@ -205,12 +246,12 @@ const promoteServer = async (request: ServerRequest): Promise<ServerOutcome> => 
       headers: { authorization: `Bearer ${token}` },
       // A followed redirect sends a second request.
       redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: toSignal(request)
     })
 
     if (!response.ok) {
       const { status } = response
-      const hubMessage = await readHubMessage(response)
+      const hubMessage = await readReason(response)
       if (!REFUSED_STATUSES.includes(status)) {
         return toNotConfirmed(`the hub answered ${status}: ${hubMessage}`)
       }
@@ -227,7 +268,7 @@ const promoteServer = async (request: ServerRequest): Promise<ServerOutcome> => 
       }
     }
 
-    const server = toStackDeploy(await response.json().catch(rethrowTimeout))
+    const server = await readServer(response, request)
     return server === null
       ? toNotConfirmed(`the hub answered ${response.status} with an unexpected payload.`)
       : { type: 'ok', server }
@@ -243,6 +284,7 @@ export const promoteHeadless = async ({
   version: versionFlag,
   origin = HUB_HOSTS[DEFAULT_HUB_ENV].api,
   envFlag,
+  cancelSignal,
   timeoutMs = PROMOTE_TIMEOUT_MS
 }: PromoteHeadlessArgs): Promise<PromoteHeadlessResult> => {
   const fail = (stage: PromoteFailureStage, reason: string): PromoteHeadlessResult => ({
@@ -277,11 +319,14 @@ export const promoteHeadless = async ({
     token,
     version,
     invocation: { projectName, envFlag },
+    cancelSignal,
     timeoutMs
   }
 
   const read = await readActiveServer(request)
   if (read.type === 'failed') return fail('server', read.reason)
+  // The cancel can come when the read is complete.
+  if (cancelSignal?.aborted) return fail('server', `${CANCELED} ${PROMOTED_NOTHING}`)
 
   const promoted = await promoteServer(request)
   if (promoted.type === 'failed') return fail('promote', promoted.reason)

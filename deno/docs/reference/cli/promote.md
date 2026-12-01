@@ -86,6 +86,11 @@ result is `promoted-not-active` and the exit code is 1.
 
 The command does not ask for confirmation, also in interactive mode.
 
+In interactive mode, Ctrl-C cancels the command, and the result goes to
+stderr. Before the promotion is sent, a cancel promotes nothing. After
+that, the hub can still complete the promotion. If its answer did not
+arrive before the cancel, the result is `promotion not confirmed`.
+
 ## When a promotion does not succeed
 
 | What happened | Result | Promoted? |
@@ -96,7 +101,8 @@ The command does not ask for confirmation, also in interactive mode.
 | The server is not `active` before the promotion | Stage `server`, with the status and its reason. | No |
 | The promotion answers `401` or `403` | Stage `promote`. The message names `write:releases` and the `writer` role. | No |
 | The promotion answers `404` or `409` | Stage `promote`, with the hub's reason. | No |
-| The promotion gets no answer in 20 s, has a network error, or gets a reply that is not a refusal above and not a stack server | Stage `promote`, `promotion not confirmed`. | Maybe |
+| Ctrl-C in interactive mode, before the promotion is sent | Stage `server` | No |
+| The promotion gets no answer in 20 s, gets Ctrl-C before its answer, has a network error, or gets a reply that is not a refusal above and not a stack server | Stage `promote`, `promotion not confirmed`. | Maybe |
 | The reply says that the server is not `active` | `promoted-not-active`, with the status. | Yes |
 
 For an error reply, the message has the hub's own message and the request

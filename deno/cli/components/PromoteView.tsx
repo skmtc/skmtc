@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { useEffect, useState } from 'react'
 import { Box, Text } from 'ink'
 import { Spinner } from '@/components/Spinner.tsx'
@@ -8,8 +9,10 @@ import {
   promoteHeadless,
   type PromoteHeadlessResult,
   toPromotedLines,
-  toPromoteExitCode
+  toPromoteExitCode,
+  toPromoteResultLines
 } from '@/lib/promote-headless.ts'
+import { errorMessage } from '@/lib/api-publish-headless.ts'
 import { resolveHubAuth } from '@/lib/hub-token.ts'
 import { toMissingTokenHint } from '@/lib/hub-env.ts'
 
@@ -19,10 +22,11 @@ type PromoteViewProps = {
   runPromote?: typeof promoteHeadless
 }
 
-type Stage =
-  | { type: 'running' }
+type FinalStage =
   | { type: 'done'; result: PromoteHeadlessResult }
   | { type: 'error'; message: string }
+
+type Stage = { type: 'running' } | FinalStage
 
 /**
  * Interactive Ink path for `skmtc promote`: the same run and the same lines
@@ -33,6 +37,23 @@ export const PromoteView = ({ view, runPromote = promoteHeadless }: PromoteViewP
   const [stage, setStage] = useState<Stage>({ type: 'running' })
 
   useEffect(() => {
+    const cancel = new AbortController()
+
+    // Ink's `signal-exit` resets a code that `Deno.exitCode` sets.
+    const finish = (finalStage: FinalStage, exitCode: number) => {
+      process.exitCode = exitCode
+      if (!cancel.signal.aborted) {
+        setStage(finalStage)
+        return
+      }
+      // After Ctrl-C, Ink is unmounted and shows nothing more.
+      const lines =
+        finalStage.type === 'done'
+          ? toPromoteResultLines(finalStage.result, view.env)
+          : [finalStage.message]
+      for (const line of lines) console.error(line)
+    }
+
     const run = async () => {
       const { token, origin, env } = await resolveHubAuth({
         tokenFlag: view.token,
@@ -40,8 +61,7 @@ export const PromoteView = ({ view, runPromote = promoteHeadless }: PromoteViewP
       })
 
       if (!token) {
-        setStage({ type: 'error', message: toMissingTokenHint(env) })
-        Deno.exitCode = 2
+        finish({ type: 'error', message: toMissingTokenHint(env) }, 2)
         return
       }
 
@@ -51,21 +71,26 @@ export const PromoteView = ({ view, runPromote = promoteHeadless }: PromoteViewP
         token,
         origin,
         version: view.version,
-        envFlag: view.env
+        envFlag: view.env,
+        cancelSignal: cancel.signal
       })
-      setStage({ type: 'done', result })
-      Deno.exitCode = toPromoteExitCode(result)
+      finish({ type: 'done', result }, toPromoteExitCode(result))
     }
 
     // Thrown inside an effect, an error would stop the Ink app rather than
     // reach the handler in `mod.ts`, so every failure is shown here.
-    run()
-      .catch((error: unknown) => {
-        setStage({ type: 'error', message: error instanceof Error ? error.message : String(error) })
-        Deno.exitCode = 1
-      })
-      .finally(exit)
+    run().catch((error: unknown) => {
+      finish({ type: 'error', message: errorMessage(error) }, 1)
+    })
+
+    // Ctrl-C unmounts the view.
+    return () => cancel.abort()
   }, [])
+
+  // `exit` unmounts at once, so it waits until the final stage is rendered.
+  useEffect(() => {
+    if (stage.type !== 'running') exit()
+  }, [stage])
 
   switch (stage.type) {
     case 'running':

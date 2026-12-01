@@ -217,6 +217,83 @@ Deno.test('promoteHeadless - a stalled reply to the promotion is not confirmed',
   )
 })
 
+const canceledReads: Record<string, (cancel: AbortController) => HubAnswers['server']> = {
+  'during the read': cancel => init => {
+    queueMicrotask(() => cancel.abort())
+    return neverAnswer(init)
+  },
+  'during the reply to the read': cancel => init => {
+    setTimeout(() => cancel.abort(), 5)
+    return stallBody(200, init)
+  },
+  // This reply does not look at the signal, so only the check before the POST stops the run.
+  'when the read is complete': cancel => () => {
+    cancel.abort()
+    return toJsonResponse(toStackServer(), 200)
+  }
+}
+
+for (const [moment, toServer] of Object.entries(canceledReads)) {
+  Deno.test(`promoteHeadless - a cancel ${moment} sends no POST`, async () => {
+    const cancel = new AbortController()
+    const { result, requests } = await runPromote(
+      { server: toServer(cancel) },
+      { cancelSignal: cancel.signal, timeoutMs: 2_000 }
+    )
+
+    assertEquals(requests, [READ])
+    const failed = toFailed(result)
+    assertEquals(failed.stage, 'server')
+    assertStringIncludes(failed.reason, 'the command was canceled. This run promoted nothing.')
+  })
+}
+
+const canceledPromotions: Record<string, NonNullable<HubAnswers['promote']>> = {
+  'after the POST is sent': neverAnswer,
+  'during the reply to the POST': init => stallBody(200, init)
+}
+
+for (const [moment, answer] of Object.entries(canceledPromotions)) {
+  Deno.test(`promoteHeadless - a cancel ${moment} is not confirmed, with one POST`, async () => {
+    const cancel = new AbortController()
+    const { result, requests } = await runPromote(
+      {
+        promote: init => {
+          setTimeout(() => cancel.abort(), 5)
+          return answer(init)
+        }
+      },
+      { cancelSignal: cancel.signal, timeoutMs: 2_000 }
+    )
+
+    assertEquals(requests, [READ, PROMOTE])
+    const failed = toFailed(result)
+    assertEquals(failed.stage, 'promote')
+    assertEquals(
+      failed.reason,
+      `promotion not confirmed: the command was canceled. ${SAFE_AGAIN}`
+    )
+  })
+}
+
+for (const [route, scope] of [
+  ['server', 'read:catalog'],
+  ['promote', 'write:releases']
+]) {
+  Deno.test(`promoteHeadless - a 403 at ${route} with a stalled body still names ${scope}`, async () => {
+    const { result } = await runPromote(
+      { [route]: (init?: RequestInit) => stallBody(403, init) },
+      { timeoutMs: 10 }
+    )
+
+    const failed = toFailed(result)
+    assertEquals(failed.stage, route)
+    assertStringIncludes(failed.reason, '(403): the hub gave no reason. The token needs')
+    assertStringIncludes(failed.reason, scope)
+    assertStringIncludes(failed.reason, 'This run promoted nothing.')
+  })
+}
+
 Deno.test('promoteHeadless - the suggested command keeps --env', async () => {
   const { result } = await runPromote(
     { promote: () => Promise.reject(new TypeError('reset')) },
