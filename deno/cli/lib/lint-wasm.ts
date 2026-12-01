@@ -22,7 +22,8 @@ import { type LintOutcome, lintOutcomeSchema } from '@/lib/lint-types.ts'
  */
 const give = (text: string): [address: number, length: number] => {
   const bytes = new TextEncoder().encode(text)
-  const address = alloc(bytes.byteLength)
+  // Unsigned: `alloc` answers with an i32, which is negative above 2 GiB.
+  const address = alloc(bytes.byteLength) >>> 0
 
   new Uint8Array(memory.buffer, address, bytes.byteLength).set(bytes)
 

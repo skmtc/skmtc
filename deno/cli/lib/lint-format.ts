@@ -2,7 +2,7 @@
  * The formatters of `skmtc lint --format`. Each one writes what the formatter
  * of the same name in `@stoplight/spectral-formatters` 1.6.0 writes, byte for
  * byte: a CI step that reads the output of `spectral lint` reads this too.
- * `lint-format.test.ts` compares them with output that Spectral 6.17.1 wrote.
+ * `lint-headless.test.ts` compares them with output that Spectral 6.17.1 wrote.
  *
  * In part translated from `@stoplight/spectral-formatters` and
  * `@stoplight/spectral-runtime` (Apache License 2.0, Stoplight) and from
@@ -41,8 +41,15 @@ const paint = (text: string, open: number, close: number, color: boolean): strin
 const groupBySource = (results: LintResult[]): Map<string, LintResult[]> => {
   const grouped = new Map<string, LintResult[]>()
 
+  // Pushed, not copied: a document can have hundreds of thousands of results.
   for (const result of results) {
-    grouped.set(result.source, [...(grouped.get(result.source) ?? []), result])
+    const group = grouped.get(result.source)
+
+    if (group === undefined) {
+      grouped.set(result.source, [result])
+    } else {
+      group.push(result)
+    }
   }
 
   return grouped
@@ -153,7 +160,8 @@ const stylish = ({ results, color }: FormatArgs): string => {
     return `${paint(source, 4, 24, color)}\n${table}\n\n`
   })
 
-  const highest = Math.min(...results.map(result => result.severity))
+  // Not Math.min(...): that many arguments are more than a call can take.
+  const highest = results.reduce((lowest, result) => Math.min(lowest, result.severity), 3)
   const closing = paint(paint(`✖ ${summary}\n`, 1, 22, color), SEVERITY_COLORS[highest], 39, color)
 
   return `\n${blocks.join('')}${closing}`

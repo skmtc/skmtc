@@ -64,7 +64,14 @@ export const toLintDocumentReport = ({
   for (const result of results) {
     const key = `${result.severity} ${result.code}`
 
-    groups.set(key, [...(groups.get(key) ?? []), result])
+    const group = groups.get(key)
+
+    // Pushed, not copied: a document can have hundreds of thousands of results.
+    if (group === undefined) {
+      groups.set(key, [result])
+    } else {
+      group.push(result)
+    }
   }
 
   // Rules with errors first, then the rules with the most problems.

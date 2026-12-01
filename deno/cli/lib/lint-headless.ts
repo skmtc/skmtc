@@ -1,5 +1,6 @@
 import { expandGlob } from '@std/fs/expand-glob'
 import { resolve } from '@std/path/resolve'
+import { fromLinterPath, toLinterPath } from '@/lib/lint-paths.ts'
 import { lintDocument, type ReadFile } from '@/lib/lint-wasm.ts'
 import type { LintResult, RulesetProblem } from '@/lib/lint-types.ts'
 
@@ -33,12 +34,20 @@ export const BUILT_IN_RULESET = 'spectral:oas'
 
 const isUrl = (text: string): boolean => /^https?:\/\//.test(text)
 
+/**
+ * UTF-8 with its byte order mark kept, as Node keeps it. The linter expects
+ * the mark: Spectral's line map is made from the text with it, so with the
+ * mark removed every position after the first line is a character late.
+ */
+const decodeUtf8 = (bytes: Uint8Array): string =>
+  new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
+
 /** The bytes of a file as text, as Node's `buffer.toString(encoding)` gives it. */
 const decode = (bytes: Uint8Array, encoding: LintEncoding): string => {
   switch (encoding) {
     case 'utf8':
     case 'utf-8':
-      return new TextDecoder().decode(bytes)
+      return decodeUtf8(bytes)
     case 'utf16le':
     case 'ucs2':
     case 'ucs-2':
@@ -53,10 +62,15 @@ const decode = (bytes: Uint8Array, encoding: LintEncoding): string => {
   }
 }
 
-/** A file for the linter, with the message Node has for an error. */
-const readFile: ReadFile = async path => {
+/**
+ * A file for the linter, with the message Node has for an error. The linter
+ * asks with its own form of the path.
+ */
+const readFile: ReadFile = async linterPath => {
+  const path = fromLinterPath(linterPath)
+
   try {
-    return { text: new TextDecoder().decode(await Deno.readFile(path)) }
+    return { text: decodeUtf8(await Deno.readFile(path)) }
   } catch (error) {
     if (error instanceof Deno.errors.NotFound) {
       return { error: `ENOENT: no such file or directory, open '${path}'` }
@@ -117,7 +131,7 @@ const findRuleset = async ({
   const path = resolve(cwd, name)
 
   try {
-    return { path, text: await Deno.readTextFile(path) }
+    return { path, text: decodeUtf8(await Deno.readFile(path)) }
   } catch (error) {
     throw new LintError(
       `Cannot read the ruleset ${path}: ${error instanceof Error ? error.message : String(error)}`
@@ -308,8 +322,8 @@ const compareResults = (left: LintResult, right: LintResult): number =>
   left.code.localeCompare(right.code, undefined, { numeric: true }) ||
   left.path.join().localeCompare(right.path.join())
 
-const toRulesetProblemLine =({ source, range, message }: RulesetProblem): string =>
-  `${source}:${range.start.line + 1}: ${message}`
+const toRulesetProblemLine = ({ source, range, message }: RulesetProblem): string =>
+  `${fromLinterPath(source)}:${range.start.line + 1}: ${message}`
 
 export const lintHeadless = async ({
   documents,
@@ -345,7 +359,12 @@ export const lintHeadless = async ({
       note(`Linting ${source}`)
     }
 
-    const outcome = await lintDocument({ path, text, ruleset, readFile })
+    const outcome = await lintDocument({
+      path: toLinterPath(path),
+      text,
+      ruleset: ruleset && { path: toLinterPath(ruleset.path), text: ruleset.text },
+      readFile
+    })
 
     if (outcome === undefined) {
       throw new LintError(`Cannot read ${source}: the linter gave up on it.`)
@@ -363,7 +382,7 @@ export const lintHeadless = async ({
     }
 
     // A document with no path has no name in the linter.
-    const named = (file: string) => (file === '' ? source : file)
+    const named = (file: string) => (file === '' ? source : fromLinterPath(file))
 
     linted.push({
       source,

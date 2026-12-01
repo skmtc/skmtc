@@ -17,6 +17,7 @@ import {
   type FailSeverity,
   type LintFormat
 } from '@/lib/lint-types.ts'
+import { ProjectLoadError } from '@/lib/project-load-error.ts'
 import { failWithInvalidArg, failWithRecipe } from '@/lib/strict-mode.ts'
 
 const USAGE = 'skmtc lint [documents...]'
@@ -49,13 +50,13 @@ const invalid = (message: string): never =>
 const readStdin = async (): Promise<Uint8Array> =>
   new Uint8Array(await new Response(Deno.stdin.readable).arrayBuffer())
 
+/** All of `text`: one `Deno.stdout.write` can stop before the end. */
 const writeStdout = async (text: string): Promise<void> => {
-  const bytes = new TextEncoder().encode(text)
-  let written = 0
+  const writer = Deno.stdout.writable.getWriter()
 
-  while (written < bytes.byteLength) {
-    written += await Deno.stdout.write(bytes.subarray(written))
-  }
+  await writer.write(new TextEncoder().encode(text))
+
+  writer.releaseLock()
 }
 
 /** The schema source that a project stores, as a document for the linter. */
@@ -64,6 +65,11 @@ const toProjectDocument = async (projectName: string): Promise<string> => {
   const { SkmtcRoot } = await import('@/lib/skmtc-root.ts')
   const { Manager } = await import('@/lib/manager.ts')
   const { toAbsoluteRootPath } = await import('@/lib/to-root-path.ts')
+  const { enableConfigMigrationOffer } = await import('@/lib/config-migration-offer.ts')
+
+  // `lint` is read-only. Opening the workspace in a terminal can ask to
+  // migrate the config files of every project, and then rewrites them.
+  enableConfigMigrationOffer(false)
 
   const skmtcRoot = await SkmtcRoot.open(new Manager())
   const project = skmtcRoot.lookupProject(projectName)
@@ -79,7 +85,8 @@ const toProjectDocument = async (projectName: string): Promise<string> => {
 
   const source = project.clientJson.contents?.source
 
-  if (source === undefined) {
+  // An empty source is no source, as for `generate`.
+  if (source === undefined || source.trim() === '') {
     return failWithInvalidArg({
       message: `project "${projectName}" stores no schema source`,
       usage: 'skmtc lint [documents...]',
@@ -125,7 +132,25 @@ const toJsonResult = ({ run, failSeverity, failed }: ToJsonResultArgs) => ({
  * - Notes for the reader go to stderr, so stdout holds only the results.
  * - `--json` prints one object, the report of the Skmtc API for each document.
  */
-export const renderLint = async ({
+export const renderLint = async (args: RenderLintArgs): Promise<void> => {
+  try {
+    await runLint(args)
+  } catch (error) {
+    // A project that did not load has its own line and exit code in mod.ts.
+    if (error instanceof ProjectLoadError) {
+      throw error
+    }
+
+    // Exit 2, as Spectral: exit 1 means that the lint ran and found results.
+    // So nothing here may reach mod.ts, which exits 1 for an error: not a
+    // result file that cannot be written, and not a closed stdout.
+    console.error(error instanceof LintError ? error.message : `Error running skmtc lint: ${error}`)
+
+    Deno.exit(2)
+  }
+}
+
+const runLint = async ({
   documents,
   projectName,
   jsonFlag = false,
@@ -208,11 +233,6 @@ export const renderLint = async ({
         console.error(line)
       }
     }
-  }).catch((error: unknown) => {
-    // Exit 2, as Spectral: exit 1 means that the lint ran and found results.
-    console.error(error instanceof LintError ? error.message : `Error running skmtc lint: ${error}`)
-
-    return Deno.exit(2)
   })
 
   const threshold = toSeverityNumber(failSeverity)
