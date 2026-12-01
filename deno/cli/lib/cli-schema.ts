@@ -105,6 +105,24 @@ const DEPLOY_FLAGS: FlagDescriptor[] = [
   }
 ]
 
+const PROMOTE_FLAGS: FlagDescriptor[] = [
+  ...AGENT_MODE_FLAGS,
+  {
+    flag: '--token <pat>',
+    description:
+      'Personal access token with the read:catalog (or write:catalog) and write:releases scopes. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+  },
+  {
+    flag: '--env <env>',
+    description: ENV_DESCRIPTION
+  },
+  {
+    flag: '--version <semver>',
+    description:
+      'Version to promote. Required: there is no default. Its stack server must be active.'
+  }
+]
+
 export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'init',
@@ -222,9 +240,17 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'deploy',
     description:
-      'Store a new immutable version of this project on skmtc-hub, then deploy it as a stack server and report its status. The stack is the project deno.json#name (@account/slug, the package name; the scope may be an org); versions are addressed by semver. When the deno.json version is already on the hub, the next patch after the newest stored version is deployed; a --version already on the hub stops before any upload (exit 2) unless --existing deploys it as it is. Deploying never moves the production alias. Exits 1 when the deploy fails, is refused or is not confirmed; the version stays stored.',
+      'Store a new immutable version of this project on skmtc-hub, then deploy it as a stack server and report its status. The stack is the project deno.json#name (@account/slug, the package name; the scope may be an org); versions are addressed by semver. When the deno.json version is already on the hub, the next patch after the newest stored version is deployed; a --version already on the hub stops before any upload (exit 2) unless --existing deploys it as it is. Deploying never moves the production alias. To move it, run `skmtc promote`. Exits 1 when the deploy fails, is refused or is not confirmed; the version stays stored.',
     args: ['<project>'],
     flags: DEPLOY_FLAGS,
+    agentMode: 'full'
+  },
+  {
+    name: 'promote',
+    description:
+      "Point a stack's production alias at the stack server of one deployed version. The stack is the project deno.json#name (@account/slug). --version is required. The command reads the stack server first and promotes it only when its status is active. Every caller of the stack's production server then gets that version; to go back, promote the earlier version. The token needs the read:catalog scope (write:catalog includes it) to read the server and write:releases to promote it, so a token that can deploy cannot always promote; a browser sign-in with `skmtc login` has both. Exits 1 when nothing was promoted, when the promotion is not confirmed, or when the promoted server is no longer active; exits 2 without --version or a token.",
+    args: ['<project>'],
+    flags: PROMOTE_FLAGS,
     agentMode: 'full'
   },
   {

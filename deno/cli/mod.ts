@@ -378,6 +378,34 @@ const run = async () => {
   const deployCommand = toDeployCommand('deploy')
   const publishCommand = toDeployCommand('publish')
 
+  const promoteCommand = new Command()
+    .description(getCommandDescriptor('promote').description)
+    .arguments('<project:string>')
+    .option('--no-input', NO_INPUT_DESC)
+    .option('--json', JSON_DESC)
+    .option(
+      '--token <token:string>',
+      'Personal access token with the read:catalog (or write:catalog) and write:releases scopes. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESC)
+    // Not `required`: a missing version reaches the recipe.
+    .option(
+      '--version <version:string>',
+      'Version to promote. Required: there is no default. Its stack server must be active.'
+    )
+    .action(async ({ json, input, token, env, version }, projectName) => {
+      const { renderPromote } = await import('@/commands/promote.tsx')
+      await renderPromote({
+        projectName,
+        token,
+        env,
+        version,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
+    })
+
   const pushCommand = new Command()
     .description(getCommandDescriptor('push').description)
     .arguments('<project:string>')
@@ -818,6 +846,7 @@ const run = async () => {
     .command('adopt', adoptCommand)
     .command('describe', describeCommand)
     .command('deploy', deployCommand)
+    .command('promote', promoteCommand)
     .command('publish', publishCommand)
     .command('push', pushCommand)
     .command('pull', pullCommand)

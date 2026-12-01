@@ -64,6 +64,7 @@ version and exits.
 | Command   | Purpose                                                                                           | Reference             |
 | --------- | ------------------------------------------------------------------------------------------------- | --------------------- |
 | `deploy`  | Store a new immutable stack version on skmtc-hub and deploy it; reports the server status         | [deploy](deploy.md)   |
+| `promote` | Point a stack's `production` alias at a deployed version; `--version` is required                 | [promote](promote.md) |
 | `publish` | The old name of `deploy`, kept for one release; prints a notice on stderr, then runs `deploy`     | [publish](publish.md) |
 | `push`    | Push a project's `skmtc.config.json` (config + enrichments) to its hub project                          | [push](push.md)       |
 | `pull`    | Pull a project's config (enrichments, filters and parse settings) from its hub project into the local `skmtc.config.json` | [pull](pull.md)       |

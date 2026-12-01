@@ -6,6 +6,7 @@ import { CreateProjectView } from './CreateProjectView.tsx'
 import { AppInfo } from '@/components/AppInfo.tsx'
 import { GenerateView } from '@/components/GenerateView.tsx'
 import { DeployView } from '@/components/DeployView.tsx'
+import { PromoteView } from '@/components/PromoteView.tsx'
 import { BundleView } from '@/components/BundleView.tsx'
 import { ListGeneratorsView } from '@/components/ListGeneratorsView.tsx'
 import { AddGeneratorView } from '@/components/AddGeneratorView.tsx'
@@ -71,6 +72,9 @@ export const ViewManager = () => {
     case 'deploy': {
       const view = state.view
       return <DeployView project={state.skmtcRoot.findProject(view.projectName)} view={view} />
+    }
+    case 'promote': {
+      return <PromoteView view={state.view} />
     }
     case 'bundle': {
       const view = state.view

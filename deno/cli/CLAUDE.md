@@ -36,7 +36,7 @@ This is the SKMTC CLI - a Deno-based command-line tool for generating code from 
 ### Command Structure
 
 Commands are organized into categories:
-- `commands/*` - One module per CLI command (init, create, clone, install, list, remove, generate, bundle, clean, dev, doctor, agent-context, guide, deploy)
+- `commands/*` - One module per CLI command (init, create, clone, install, list, remove, generate, bundle, clean, dev, doctor, agent-context, guide, deploy, promote)
 - `guide/*.md` - The text that `skmtc guide` prints. A topic starts at a `<!-- topic <id>: <summary> -->` line. After you edit a file, run `deno task build-guide` (from `deno/`) to write `guide/topics.json`, which the CLI imports. Never edit the JSON. Text about how to use the CLI goes here, not in the `skmtc-cli` skill: the guide ships with the binary, so it matches the installed version.
 - `workspaces/*` - Workspace management (serve)
 - `lib/*` - Core business logic and utilities
@@ -52,8 +52,8 @@ The CLI features a React/Ink-based interactive interface:
 
 ### Authentication
 
-The hub commands (`deploy`, `push`, `pull`, `project`, `api`) take a skmtc-hub
-token: an OAuth token from `skmtc login`, or a personal access token
+The hub commands (`deploy`, `promote`, `push`, `pull`, `project`, `api`) take a
+skmtc-hub token: an OAuth token from `skmtc login`, or a personal access token
 (PAT). Resolution order: `--token`, then `$SKMTC_HUB_TOKEN`, then the
 store written by `skmtc login` (`~/.skmtc/auth.json`, mode 0600).
 `api publish` only then tries GitHub Actions OIDC (`lib/github-oidc.ts`):
@@ -85,6 +85,7 @@ Key generator operations:
 - `clone` - Pull generator source into the project for editing
 - `install` - Add JSR generators to a project
 - `deploy` - Store an immutable stack version on skmtc-hub and deploy it (`publish` is its old name, kept for one release)
+- `promote` - Point a stack's `production` alias at a deployed version; `deploy` never moves it
 
 ## Development Patterns
 

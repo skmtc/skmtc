@@ -89,13 +89,13 @@ skmtc <cmd> -h      # full flags for one command
 ```
 
 The newer commands' help descriptions (`status`, `eject`, `adopt`,
-`deploy`, `push`, `pull`, `api publish`, `api link`) carry their full semantics — read them
+`deploy`, `promote`, `push`, `pull`, `api publish`, `api link`) carry their full semantics — read them
 there rather than guessing from the names. One naming trap help
 cannot intercept: a stack is **deployed, not published**. `skmtc
 deploy` stores a new immutable semver version and deploys it in one
 step; `skmtc publish` is its old name, kept for one release. Deploying
-never moves the `production` alias — that belongs to hub projects and
-is driven from the web app.
+never moves the stack's `production` alias. `skmtc promote` moves it,
+and to go back, you promote the earlier version.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace

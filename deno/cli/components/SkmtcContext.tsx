@@ -86,6 +86,17 @@ export type ViewStateDeploy = {
   existing?: boolean
 }
 
+export type ViewStatePromote = {
+  page: 'promote'
+  projectName: string
+  /** From --token. */
+  token?: string
+  /** Hub environment from --env. */
+  env?: HubEnv
+  /** The version to promote, from --version. There is no default. */
+  version: string
+}
+
 export type ViewStateBundle = {
   page: 'bundle'
   projectName: string
@@ -143,6 +154,7 @@ export type ViewState =
   | ViewStateProject
   | ViewStateGenerate
   | ViewStateDeploy
+  | ViewStatePromote
   | ViewStateBundle
   | ViewStateListGenerators
   | ViewStateAddGenerator
@@ -234,6 +246,7 @@ export const toProjectName = ({ view }: ToProjectNameArgs) => {
     case 'create-project':
     case 'project':
     case 'deploy':
+    case 'promote':
     case 'bundle':
     case 'list-generators':
     case 'install-generator':

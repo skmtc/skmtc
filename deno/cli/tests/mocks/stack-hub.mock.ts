@@ -8,7 +8,11 @@ export type HubCall = {
   /** The path, e.g. `/v1/stacks/acme/my-api/servers`. */
   path: string
   body: BodyInit | null | undefined
+  /** The `authorization` header. */
+  authorization: string | null
 }
+
+type HubReply = Response | Promise<Response>
 
 /** The StackVersion the versions route answers with. */
 export const stackVersionPayload = {
@@ -59,6 +63,10 @@ export type HubAnswers = {
   upload?: () => Response
   /** `POST …/servers`. Default 201 active StackServer. */
   deploy?: () => Response
+  /** `GET …/servers/{v}`. Default 200 active StackServer. */
+  server?: (init?: RequestInit) => HubReply
+  /** `POST …/servers/{v}/promote`. Default 200 active StackServer. */
+  promote?: (init?: RequestInit) => HubReply
 }
 
 /**
@@ -75,7 +83,16 @@ export const withStackHub = async (
     const method = init?.method ?? 'GET'
     const url = new URL(input.toString())
     const path = url.pathname
-    calls.push({ method, path, body: init?.body })
+    const authorization = new Headers(init?.headers).get('authorization')
+    calls.push({ method, path, body: init?.body, authorization })
+    if (method === 'GET' && path.includes('/servers/')) {
+      return Promise.resolve(answers.server?.(init) ?? toJsonResponse(toStackServer(), 200))
+    }
+    if (method === 'POST' && path.endsWith('/promote')) {
+      return Promise.resolve(
+        answers.promote?.(init) ?? toJsonResponse(toStackServer({ isProduction: true }), 200)
+      )
+    }
     if (method === 'GET' && path.includes('/versions/')) {
       return Promise.resolve(answers.exists?.() ?? toJsonResponse({ code: 'not-found' }, 404))
     }

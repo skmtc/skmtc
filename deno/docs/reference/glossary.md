@@ -273,8 +273,8 @@ failure.
 
 ### Hub (skmtc-hub)
 
-The hosted service behind `login`, `deploy`, `push`, and `pull`:
-accounts (users or orgs) own deployed stacks and the projects that
+The hosted service behind `login`, `deploy`, `promote`, `push`, and
+`pull`: accounts (users or orgs) own deployed stacks and the projects that
 run them. See
 [what-is-skmtc-hub](../explanation/what-is-skmtc-hub.md).
 
@@ -639,6 +639,7 @@ it.
 An immutable, deployed version of a Skmtc project on the hub —
 identity `deno.json#name` (`@account/slug`), addressed by semver.
 Stored and deployed by [deploy](cli/deploy.md); hub projects pin one.
+[promote](cli/promote.md) points the stack's `production` alias at one.
 
 ### `StackTrail`
 
