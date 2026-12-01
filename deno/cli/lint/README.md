@@ -3,7 +3,8 @@
 `skmtc_lint.wasm` is the linter of OpenAPI documents that `skmtc lint` runs.
 It is a build of the crate in `skmtc-lint/` at the root of this repository.
 
-- Source: `skmtc-lint/` as it was at commit `2266889a`
+- Source: `skmtc-lint/` as it came into this repository, which is commit
+  `dbee7f4` of spectral-rs with the new name
 - Rust: 1.100.0
 - Size: 1,954,492 bytes
 - SHA-256: `d21c5401eff4b3dddda393313befc25699f4be4abddf03cf1d5deecf83063117`
