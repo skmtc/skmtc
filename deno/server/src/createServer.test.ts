@@ -193,10 +193,10 @@ Deno.test("POST /artifacts - accepts protocol=oas with OpenAPI body", async () =
   const body = await res.json();
   assertExists(body.artifacts);
   assertExists(body.manifest);
-  // Without `attribution: false` the run has a post-pass, so both fields are
-  // present (empty here — the empty generator map emits no files).
-  assertEquals(Array.isArray(body.generationMap), true);
-  assertExists(body.sidecars);
+  // A request with no `attribution` field runs without the post-pass, so the
+  // reply has neither field.
+  assertEquals("generationMap" in body, false);
+  assertEquals("sidecars" in body, false);
 });
 
 // GraphQL input was removed: its protocol value is not a valid request.

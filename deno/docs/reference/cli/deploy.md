@@ -304,17 +304,36 @@ To let `skmtc generate` make this request, set
 [`serverUrl`](../settings/client-json-schema.md#serverurl-top-level-optional)
 in `skmtc.config.json` to the URL without `/artifacts`.
 
-## Generate without attribution
+## Generate with or without attribution
 
 This section applies only to a request that you send directly to a stack
 server (`@skmtc/server`). The `/artifacts` route of the hub does not pass
-`attribution` to the stack server. A request to the hub URL always runs
-with attribution, and no error tells you that the hub dropped the field.
+your `attribution` field to the stack server. The hub sets the field
+itself, and a request to the hub URL runs with attribution. No error tells
+you that the hub dropped your field.
 
-By default, the `/artifacts` route of a stack server also returns the
-attribution `sidecars` and the `generationMap`. From `@skmtc/server` 0.5.0,
-the request body can have `attribution: false`. An older server ignores the
-field. With `attribution: false`:
+The request body of the `/artifacts` route of a stack server can have
+`attribution`, a boolean. The default depends on the server:
+
+| `@skmtc/server` | No `attribution` field | `attribution: true` | `attribution: false` |
+| --- | --- | --- | --- |
+| Before 0.2.11 | No attribution: the server has none | The field is ignored | The field is ignored |
+| 0.2.11 to 0.4.x | With attribution | The field is ignored | The field is ignored |
+| 0.5.x | With attribution | With attribution | Without attribution |
+| From 0.6.0 | Without attribution | With attribution | Without attribution |
+
+0.6.0 is not compatible with a client that sends no field and reads the
+map. That client gets files and no `sidecars` or `generationMap`, with no
+error. To keep the behavior of 0.5.x, send `attribution: true`. From
+server 0.2.11, a run that succeeds then gives both. A run that fails gives
+neither, on each version.
+
+`skmtc generate` with a `serverUrl` sends `attribution: true`. It writes
+the sidecars only when anchors are on. With a hub URL as the `serverUrl`,
+the hub's own setting applies, as above.
+
+With attribution, the response also has the attribution `sidecars` and the
+`generationMap`. Without attribution:
 
 - The response has no `sidecars` and no `generationMap`.
 - The server runs core with
@@ -326,12 +345,13 @@ field. With `attribution: false`:
   into a file, its definitions can be in a different order. The
   [`onArtifact`](../api/to-artifacts.md#onartifact) reference also says
   what a generator can keep from an earlier subject.
-- A stack that works without `attribution: false` can fail with it. The run
+- A stack that works with attribution can fail without it. The run
   fails when a generator writes to or reads from a file that the run already
   gave. This occurs if the generator inserts a projection that its entry does
   not list in `projections`. See [`onArtifact`](../api/to-artifacts.md#onartifact)
   for the other causes. The response then has a `RUN_FAILED` issue in
-  `manifest.parseIssues`, and `artifacts` is `{}`.
+  `manifest.parseIssues`, and `artifacts` is `{}`. Send `attribution: true`
+  to such a stack until its generators list their projections.
 
 ## What gets uploaded
 

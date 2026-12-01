@@ -46,6 +46,9 @@ Deno.test('generateWithServer POSTs to {url}/artifacts with protocol + schema + 
     assertEquals(body.protocol, 'oas')
     assertEquals(body.schema, '{"openapi":"3.0.0"}')
     assertEquals(body.clientSettings.basePath, 'src')
+    // A server from 0.6.0 makes the sidecars and the generation map only on
+    // request, and the CLI writes both.
+    assertEquals(body.attribution, true)
 
     assertEquals(result.artifacts['src/Foo.ts'], 'export const Foo = 1')
   } finally {

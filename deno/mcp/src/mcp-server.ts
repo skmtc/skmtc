@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { parse } from '@std/path'
 import { ensureDir } from '@std/fs'
+import { toRunFailure } from './run-failure.ts'
 
 const server = new McpServer({
   name: 'Skmtc MCP Server',
@@ -34,11 +35,15 @@ server.tool(
 
       const response = await fetch(`https://able-wolf-35-b7106jxb67k9.deno.dev/artifacts`, {
         method: 'POST',
+        // A stack server from 0.6.0 runs without attribution unless asked,
+        // and a stack that writes to a file the run already gave then fails.
+        // 0.5.x honors the field, and a server before 0.5.0 ignores it.
         body: JSON.stringify({
           schema,
           clientSettings: {
             basePath
-          }
+          },
+          attribution: true
         })
       })
 
@@ -54,6 +59,20 @@ server.tool(
       }
 
       const data = await response.json()
+
+      // A failed run answers 200 with no files: say so, not "Files generated".
+      const runFailure = toRunFailure(data)
+
+      if (runFailure !== undefined) {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `Failed to create supabase api: ${runFailure}`
+            }
+          ]
+        }
+      }
 
       Object.entries(data.artifacts).forEach(async ([path, content]) => {
         const { dir } = parse(path)

@@ -120,6 +120,8 @@ It is deterministic: the same schema always produces the same output.
    {"source": "<URL of the schema document>"}  - the server fetches it
    {"schema": "<the document itself, JSON-stringified>"}
    The document must be OpenAPI (JSON/YAML); "protocol": "oas" is optional.
+   Add "attribution": true only if you need the "sidecars" and the
+   "generationMap" in the response; without it the run uses less memory.
 2. Response: {"artifacts": {"<path>": "<content>", ...}, "manifest": {...}}.
    Write every artifacts entry to disk at its path. When "source" was used,
    the response echoes {"source": {"url", "resolvedUrl", "digest"}} - keep
@@ -129,7 +131,10 @@ It is deterministic: the same schema always produces the same output.
    "invalid_schema", "message"} when the source can't be fetched or the
    document can't be read. A document that reads but has problems returns
    200 with issues in manifest.parseIssues - treat level "error" entries as
-   failures; do not retry, fix the schema instead.
+   failures; do not retry, fix the schema instead. One exception: a
+   RUN_FAILED issue whose message says that a file "was complete and given
+   to the host" comes from the stack, not from the schema. Retry once with
+   "attribution": true in the body.
 4. GET ${origin}/llms.txt describes this server; GET ${origin}/openapi.json
    is its full API contract.`;
 
@@ -187,7 +192,11 @@ A \`source\` that can't be fetched, or a document that can't be read, returns
 a structured 4xx with a \`message\` saying what to fix. A document that reads
 but has problems returns 200 with issues in \`manifest.parseIssues\` — treat
 \`level: "error"\` entries as failures. Retrying will not help; fix the schema
-instead.
+instead. One exception: a \`RUN_FAILED\` issue whose message says that a file
+"was complete and given to the host" comes from the stack, not from the
+schema. Send the request once more with \`"attribution": true\` in the body.
+That field also adds the attribution \`sidecars\` and the \`generationMap\`
+to the response; a request without it has neither.
 
 ## When to use it
 

@@ -22,8 +22,8 @@ import type {
 import { createServer } from "./createServer.ts";
 
 /**
- * `POST /artifacts` with `attribution: false`, on generators that write real
- * files. Neutral doubles: the server depends on no language package.
+ * `POST /artifacts` with and without attribution, on generators that write
+ * real files. Neutral doubles: the server depends on no language package.
  */
 
 class PlainImport extends ImportBase {
@@ -162,11 +162,11 @@ const toRunFailed = (
   body: { manifest: { parseIssues: { type: string; message: string }[] } },
 ) => body.manifest.parseIssues.filter(({ type }) => type === "RUN_FAILED");
 
-Deno.test("POST /artifacts - attribution: false gives the same files, without sidecars and generationMap", async () => {
+Deno.test("POST /artifacts - without attribution gives the same files as with it, and no sidecars or generationMap", async () => {
   const app = toApp({ shapes, checks });
 
-  const plainResponse = await post(app, "/artifacts", {});
-  const response = await post(app, "/artifacts", { attribution: false });
+  const plainResponse = await post(app, "/artifacts", { attribution: true });
+  const response = await post(app, "/artifacts", {});
 
   assertEquals(plainResponse.status, 200);
   assertEquals(response.status, 200);
@@ -191,7 +191,21 @@ Deno.test("POST /artifacts - attribution: false gives the same files, without si
   assertEquals(Object.keys(body).sort(), ["artifacts", "logs", "manifest"]);
 });
 
-Deno.test("POST /artifacts - attribution: true gives the reply of a request without it", async () => {
+// The default changed in 0.6.0. A caller that reads the generation map and
+// sends no field would get files and no map, with no error.
+Deno.test("POST /artifacts - a request with no attribution field gives the reply of attribution: false", async () => {
+  const app = toApp({ shapes, checks });
+
+  const plain = await (await post(app, "/artifacts", {})).json();
+  const body =
+    await (await post(app, "/artifacts", { attribution: false })).json();
+
+  assertEquals(Object.keys(plain), ["artifacts", "manifest", "logs"]);
+  assertEquals(Object.keys(body), Object.keys(plain));
+  assertEquals(body.artifacts, plain.artifacts);
+});
+
+Deno.test("POST /artifacts - attribution: true adds a sidecar for each file and the generationMap", async () => {
   const app = toApp({ shapes, checks });
 
   const plain = await (await post(app, "/artifacts", {})).json();
@@ -205,22 +219,51 @@ Deno.test("POST /artifacts - attribution: true gives the reply of a request with
     "sidecars",
     "generationMap",
   ]);
-  assertEquals(Object.keys(body), Object.keys(plain));
   assertEquals(body.artifacts, plain.artifacts);
   assertEquals(
     Object.keys(body.sidecars).sort(),
     Object.keys(plain.artifacts).sort(),
   );
-  assertEquals(body.sidecars, plain.sidecars);
-  assertEquals(body.generationMap, plain.generationMap);
+  // An empty map would pass a check of its type only.
+  assertEquals(
+    body.generationMap.map((
+      { f, name, g, s }: { f: string; name: string; g: string; s: string },
+    ) => ({ f, name, g, s })),
+    [
+      {
+        f: "@/shapes/Tag.generated.txt",
+        name: "TagShape",
+        g: "shapes",
+        s: "#/components/schemas/Tag",
+      },
+      {
+        f: "@/shapes/Zed.generated.txt",
+        name: "ZedShape",
+        g: "shapes",
+        s: "#/components/schemas/Zed",
+      },
+      {
+        f: "@/checks/Tag.generated.txt",
+        name: "TagCheck",
+        g: "checks",
+        s: "#/components/schemas/Tag",
+      },
+      {
+        f: "@/checks/Zed.generated.txt",
+        name: "ZedCheck",
+        g: "checks",
+        s: "#/components/schemas/Zed",
+      },
+    ],
+  );
 });
 
 // The run gives the file of Tag when Tag's generators have run. The generator
 // that lists no projection then inserts into it, and the run fails.
-Deno.test("POST /artifacts - attribution: false, a run that fails after it gave a file has no files", async () => {
+Deno.test("POST /artifacts - without attribution, a run that fails after it gave a file has no files", async () => {
   const app = toApp({ shapes, unlisted });
 
-  const response = await post(app, "/artifacts", { attribution: false });
+  const response = await post(app, "/artifacts", {});
   assertEquals(response.status, 200);
 
   const body = await response.json();
@@ -233,7 +276,8 @@ Deno.test("POST /artifacts - attribution: false, a run that fails after it gave 
   assertEquals(body.manifest.files, {});
 
   // The same stack works when the run gives every file at the end.
-  const plain = await (await post(app, "/artifacts", {})).json();
+  const plain =
+    await (await post(app, "/artifacts", { attribution: true })).json();
 
   assertEquals(toRunFailed(plain), []);
   assertEquals(Object.keys(plain.artifacts).length, 2);

@@ -52,11 +52,11 @@ type GenerateResult = {
    *  not its `debug` issues. Each line logged while a subject was generated
    *  carries the subject's `results` key. */
   logs: LogLine[];
-  /** Per-file attribution sidecars (byte-range → producer). Absent with
-   *  `attribution: false` and when the run failed. */
+  /** Per-file attribution sidecars (byte-range → producer). Present only
+   *  with `attribution: true`, and absent when the run failed. */
   sidecars?: Record<string, Sidecar>;
-  /** Per-Definition generation-map index (file → schema origin). Absent
-   *  when `sidecars` is. */
+  /** Per-Definition generation-map index (file → schema origin). Present
+   *  and absent as `sidecars` is. */
   generationMap?: GenerationMapEntry[];
 };
 
@@ -277,7 +277,9 @@ export const createServer = (
       clientSettings: body.clientSettings,
       toGeneratorConfigMap,
       logsPath,
-      attribution: body.attribution ?? true,
+      // Off unless the request asks for it: a run without the post-pass
+      // lets each file's objects go when the file is complete.
+      attribution: body.attribution ?? false,
     });
 
     return c.json({

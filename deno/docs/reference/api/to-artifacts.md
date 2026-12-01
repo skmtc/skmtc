@@ -188,9 +188,10 @@ projections share a static that answers differently through `this`. See
 [`projections`](entry-factories.md#projections-readonly-declaredprojection-optional).
 The run then fails, and the error names the file.
 
-`@skmtc/server` uses `onArtifact` for a `POST /artifacts` request with
-`attribution: false`. See
-[what changes in the response](../cli/deploy.md#generate-without-attribution).
+`@skmtc/server` uses `onArtifact` for a `POST /artifacts` request without
+attribution. From 0.6.0, that is each request that does not send
+`attribution: true`. See
+[what changes in the response](../cli/deploy.md#generate-with-or-without-attribution).
 
 The plan that tells the run when a file is complete costs time: about 0.6 s
 for a document of 18,000 operations. A run without `onArtifact` does not
