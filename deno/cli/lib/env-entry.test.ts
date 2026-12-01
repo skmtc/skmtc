@@ -85,7 +85,8 @@ Deno.test('mod.ts - promote with no --version exits 2 with the usage line and ne
   const home = await Deno.realPath(await Deno.makeTempDir())
   try {
     // The network is denied, so any request, also the registry check, is
-    // another error.
+    // another error. On Windows, `ansi-escapes`, which Ink imports, reads
+    // the OS release when it loads.
     const { code, stdout, stderr } = await runCli(
       ['promote', 'my-api', '--token', 'made-up-token'],
       {
@@ -98,16 +99,19 @@ Deno.test('mod.ts - promote with no --version exits 2 with the usage line and ne
       },
       [
         '--no-prompt',
-        ...INSTALL_PERMISSIONS.map(permission =>
-          permission === '--allow-net' ? '--deny-net' : permission
+        '--deny-net',
+        '--allow-sys=homedir,osRelease',
+        ...INSTALL_PERMISSIONS.filter(
+          permission => permission !== '--allow-net' && !permission.startsWith('--allow-sys')
         )
       ]
     )
 
-    assertEquals(code, 2)
-    assertEquals(stdout, '')
+    // Before the exit code, so a failure shows the output of the child.
     assertStringIncludes(stderr, 'missing required argument: --version')
     assertStringIncludes(stderr, 'Usage:   skmtc promote <project> --version <semver>')
+    assertEquals(code, 2)
+    assertEquals(stdout, '')
     assertEquals(stderr.includes('made-up-token'), false)
   } finally {
     await Deno.remove(home, { recursive: true })
