@@ -37,7 +37,7 @@ server.tool(
         method: 'POST',
         // A stack server from 0.6.0 runs without attribution unless asked,
         // and a stack that writes to a file the run already gave then fails.
-        // An older server ignores the field.
+        // 0.5.x honors the field, and a server before 0.5.0 ignores it.
         body: JSON.stringify({
           schema,
           clientSettings: {
