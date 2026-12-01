@@ -158,7 +158,7 @@ version in the meantime, the new run also undoes that promotion.
 |---|---|
 | `version` | `--version` is not a semver version. Nothing was promoted. |
 | `identity` | `deno.json#name` is missing or not a scoped `@account/slug`. Nothing was promoted. |
-| `server` | The stack server cannot be read, does not exist, or is not `active`. Nothing was promoted. |
+| `server` | The stack server cannot be read, does not exist, or is not `active`, or Ctrl-C canceled the command before it sent the promotion (interactive mode only, so not in JSON). Nothing was promoted. |
 | `promote` | The hub refused the promotion, or the promotion is not confirmed. Read `reason`: after a promotion that is not confirmed, the alias may have moved. |
 
 If there is no `--version` or no token, the command prints a recipe error

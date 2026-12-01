@@ -300,7 +300,10 @@ for (const [route, scope] of [
 
     const failed = toFailed(result)
     assertEquals(failed.stage, route)
-    assertStringIncludes(failed.reason, '(403): the hub gave no reason. The token needs')
+    assertStringIncludes(
+      failed.reason,
+      "(403): the hub's reason could not be read. The token needs"
+    )
     assertStringIncludes(failed.reason, scope)
     assertStringIncludes(failed.reason, 'This run promoted nothing.')
   })

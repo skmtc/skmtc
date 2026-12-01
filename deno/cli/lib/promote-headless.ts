@@ -164,12 +164,12 @@ const readServer = async (
 
 /** The hub's reason. The status still counts when the body cannot be read. */
 const readReason = (response: Response): Promise<string> =>
-  readHubMessage(response).catch(() => 'the hub gave no reason.')
+  readHubMessage(response).catch(() => "the hub's reason could not be read.")
 
 /** Read the stack server. Anything but an `active` server is a failure. */
 const readActiveServer = async (request: ServerRequest): Promise<ServerOutcome> => {
   const { serverUrl, token, version, invocation } = request
-  const fail =(reason: string): ServerOutcome => ({
+  const fail = (reason: string): ServerOutcome => ({
     type: 'failed',
     reason: `${reason} ${PROMOTED_NOTHING}`
   })
