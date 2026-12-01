@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.17.5
+version: 0.17.6
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -250,6 +250,32 @@ An edge case shows that a decision has no place yet. Give it its place:
 Three signs that you have left this path: a function that takes a schema
 and returns a schema or a yes or no about it; the same condition in two
 places; a second function written to correct the first.
+
+## Jobs that are not the generator's
+
+A generator turns the document into code. Some checks and repairs look
+useful, but another tool already does them. Before you add one, ask:
+**what happens without it?**
+
+- If another tool reports the fault clearly, leave it to that tool.
+- If the output is wrong and no tool reports it, the job is yours.
+
+| It looks useful to | Whose job it is | What you do |
+|---|---|---|
+| Check the output for a fault that the compiler of the target language reports: a name that two files of a Go package declare, a type that does not exist | The compiler | Nothing. Add a row to the troubleshooting table of the language skill |
+| Repair, merge or compare schemas | The parser | Render what the parser gives. A `settings.parse` key changes the parse |
+| Report a fault in the document | The parser, as issues in the manifest | Nothing |
+| Format the output | The formatter of the project, after generation | Write correct code. Do not align or wrap it |
+| Generate code that is the same for every document | A hand-written file in the project | Write the file once, by hand |
+
+A check is yours when the target language is silent. Python keeps the
+last of two bindings of one name and reports nothing, so the Python
+layer stops the run for a name that a file binds twice. Go reports a
+name that is declared twice in a package, so the Go layer does not look
+for it.
+
+If two names clash often, the fault is in the name. Change the name in
+`base.ts`. Do not add a check.
 
 ## Rules for every path
 
