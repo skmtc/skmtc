@@ -106,6 +106,25 @@ reads it: leave the folder out and it uses the right one, and
 [Your first generation](deno/docs/using/tutorials/01-your-first-generation.md)
 explains each step.
 
+#### 3. Change the generated code
+
+Do not edit a generated file: the next `skmtc generate` writes it again. To
+change what a generator writes, clone the generator into the project and edit
+its source:
+
+```bash
+# Copy the source of the generator into .skmtc/petstore/gen-zod/
+skmtc clone petstore -g @skmtc/gen-zod
+
+# Edit a file in .skmtc/petstore/gen-zod/src/, then generate again
+skmtc generate petstore
+```
+
+`generate` then runs your copy and not the published generator.
+[Clone a generator to change the code it writes](https://docs.skmtc.dev/docs/clone-a-generator)
+has each step, and
+[Clone vs install](deno/docs/concepts/clone-vs-install.md) says when to clone.
+
 `skmtc` with no arguments opens a terminal UI that does the same steps:
 
 ![](assets/demo.gif)
