@@ -6,8 +6,8 @@ writes Go.
 
 Renders: `'.go'`. Generated code targets Go 1.24 or later.
 
-**Status:** private, not on JSR yet. Two generators in `skmtc-generators`
-use it: `@skmtc/gen-go-json` and `@skmtc/gen-go-http`.
+**Status:** published on JSR from 0.2.0. Two generators in
+`skmtc-generators` use it: `@skmtc/gen-go-json` and `@skmtc/gen-go-http`.
 
 ## What is in it
 

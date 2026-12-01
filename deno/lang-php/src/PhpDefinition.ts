@@ -24,8 +24,8 @@ import { isPhpIdentifier } from './PhpIdentifier.ts'
  * PHP has no file-private top-level class. Visibility lives on members
  * (`public`/`private` in {@link import('./PhpClass.ts').PhpClass}). This
  * is the "others may ignore it" case in the `IdentifierBase.exported`
- * contract, a fourth distinct behaviour after TS `export`, Go casing,
- * and Rust `pub`.
+ * contract, beside TS `export` and Rust `pub`. Go ignores it too: the case of a
+ * name is its visibility.
  */
 export class PhpDefinition extends DefinitionBase {
   override toString(): string {

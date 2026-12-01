@@ -9,8 +9,8 @@ export type RsFieldArgs = {
    * Whether the field is exposed. Rust has no casing-based visibility:
    * an exposed field gets the **`pub` keyword**, an unexposed one gets
    * nothing — the name is unchanged either way. Defaults to `pub`
-   * (DTO fields are serialized). Contrast {@link import('@skmtc/lang-go').GoStruct},
-   * where the same intent flips the name's casing instead.
+   * (DTO fields are serialized). Contrast Go, where the case of a name is its
+   * visibility: the generator writes it into the name.
    */
   exported?: boolean
 }

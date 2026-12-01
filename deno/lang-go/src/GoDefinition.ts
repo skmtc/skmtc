@@ -8,6 +8,8 @@ export type GoDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: GoIdentifier
   value: Value
+  /** The comment above the declaration. With none, it is the `description` of the value. */
+  description?: string
 }
 
 /**
@@ -35,8 +37,9 @@ export const isGoDocumented = (value: unknown): value is GoDocumented =>
  * }
  * ```
  *
- * The neutral `Lang.toDefinition` has no description for a projection, so
- * the value carries it: see {@link GoDocumented}.
+ * The engine passes no description for a projection, so the value
+ * carries it: see {@link GoDocumented}. A `description` argument comes
+ * first.
  */
 export class GoDefinition<
   Value extends GeneratedValue = GeneratedValue
@@ -44,10 +47,12 @@ export class GoDefinition<
   declare identifier: GoIdentifier
   comment: GoComment
 
-  constructor({ context, identifier, value }: GoDefinitionArgs<Value>) {
+  constructor({ context, identifier, value, description }: GoDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    this.comment = new GoComment(isGoDocumented(value) ? value.description : undefined)
+    const valueDescription = isGoDocumented(value) ? value.description : undefined
+
+    this.comment = new GoComment(description ?? valueDescription)
   }
 
   override toString(): string {

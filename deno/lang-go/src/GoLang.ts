@@ -12,21 +12,22 @@ import { toGoEntityType } from '@/src/createIdentifier.ts'
  * inherits. The engine reads it from the projection class and reaches Go
  * only through these four factories.
  *
- * `noExport` and `description` have no Go form at this level. A name that
- * is not exported starts with a lower-case letter, which is the
- * generator's naming rule. The comment of a declaration comes from its
- * value ({@link import('@/src/GoDefinition.ts').GoDocumented}).
+ * `noExport` has no Go form: a name that is not exported starts with a
+ * lower-case letter, which is the generator's naming rule. A
+ * `description` is the comment above the declaration. With none, the
+ * comment comes from the value
+ * ({@link import('@/src/GoDefinition.ts').GoDocumented}).
  */
 export const go: Lang = {
   createFile: ({ path, settings }) => new GoFile({ path, settings }),
 
-  toDefinition: ({ context, identifier, value }) => {
+  toDefinition: ({ context, identifier, value, description }) => {
     invariant(
       isGoIdentifier(identifier),
       `GoDefinition needs a GoIdentifier to render '${identifier.name}', got a foreign identifier`
     )
 
-    return new GoDefinition({ context, identifier, value })
+    return new GoDefinition({ context, identifier, value, description })
   },
 
   // Go imports a package and never a name, so the identifier is not read.

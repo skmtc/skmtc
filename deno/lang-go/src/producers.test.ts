@@ -1,4 +1,4 @@
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertThrows } from '@std/assert'
 import { GoBlock } from '@/src/GoBlock.ts'
 import { GoComment } from '@/src/GoComment.ts'
 import { GoConstBlock, GoConstant } from '@/src/GoConstBlock.ts'
@@ -42,6 +42,10 @@ Deno.test('GoComment renders each line as a comment, and nothing for no text', (
   assertEquals(`${new GoComment('  ')}`, '')
 })
 
+Deno.test('GoComment leaves out the two characters that Go refuses in a file', () => {
+  assertEquals(`${new GoComment('A\uFEFF pet\0.')}`, '// A pet.\n')
+})
+
 Deno.test('GoPointer writes the star only for a pointer', () => {
   assertEquals(`${new GoPointer({ type: 'string', pointer: true })}`, '*string')
   assertEquals(`${new GoPointer({ type: 'string', pointer: false })}`, 'string')
@@ -56,7 +60,7 @@ Deno.test('GoStruct renders its fields with their comments and tags', () => {
       description: 'The name of the pet.',
       tags: [
         new GoTag({ key: 'json', name: 'name', options: ['omitzero'] }),
-        new GoTag({ key: 'url', name: '-' })
+        new GoTag({ key: 'url', name: 'name', omit: true })
       ]
     }),
     new GoField({ name: 'Extra', type: 'any' })
@@ -73,10 +77,23 @@ Deno.test('GoStruct renders its fields with their comments and tags', () => {
   )
 })
 
-Deno.test('GoTags writes a tag that holds a backtick or a quote as Go can read it', () => {
-  // The trap: a raw string cannot hold a backtick.
-  assertEquals(`${new GoTags([new GoTag({ key: 'json', name: 'a`b' })])}`, ' "json:\\"a`b\\""')
-  assertEquals(`${new GoTags([new GoTag({ key: 'json', name: 'a"b' })])}`, ' `json:"a\\"b"`')
+Deno.test('GoTag writes the name - so that the field is not left out', () => {
+  // The trap: `json:"-"` leaves the field out of the JSON.
+  assertEquals(`${new GoTag({ key: 'json', name: '-' })}`, 'json:"-,"')
+  assertEquals(`${new GoTag({ key: 'json', name: '-', options: ['omitzero'] })}`, 'json:"-,omitzero"')
+  assertEquals(`${new GoTag({ key: 'url', name: 'limit', omit: true })}`, 'url:"-"')
+})
+
+Deno.test('GoTag refuses a name that the tag cannot hold', () => {
+  // encoding/json would read `a,b` as the name `a` with the option `b`.
+  for (const name of ['a,b', 'a"b', 'a\\b', 'a`b']) {
+    assertThrows(() => new GoTag({ key: 'json', name }), Error, 'cannot be in a')
+  }
+})
+
+Deno.test('GoTags renders nothing for a field with no tags', () => {
+  assertEquals(`${new GoTags([])}`, '')
+  assertEquals(`${new GoTags([new GoTag({ key: 'json', name: 'id' })])}`, ' `json:"id"`')
 })
 
 Deno.test('GoFunctionValue renders parameters, results and the body', () => {

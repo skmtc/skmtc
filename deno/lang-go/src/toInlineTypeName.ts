@@ -37,6 +37,18 @@ const keyedKeywords: ReadonlySet<string> = new Set([
 
 type InlineName = { parts: string[]; isKey: boolean }
 
+/** The code points of a key, for a key that has no letter and no digit: `_` is `U5F`. */
+const toCodePoints = (key: string): string =>
+  Array.from(key, character => `U${character.codePointAt(0)?.toString(16).toUpperCase()}`).join(' ')
+
+/**
+ * A key as a part of a name. A key with no letter and no digit (`_`, `$`)
+ * would add nothing, and its schema would get the name of its parent. So
+ * it adds its code points.
+ */
+const toKeyPart = (key: string): string =>
+  new GoName(key).words.length === 0 ? toCodePoints(key) : key
+
 /**
  * The type name of an inline object schema, from where it is in the
  * document.
@@ -49,6 +61,8 @@ type InlineName = { parts: string[]; isKey: boolean }
  * - `components/schemas/Order/properties/lines/items` → `OrderLinesItem`
  * - `paths/~1pets/post/requestBody/content/application~1json/schema` →
  *   `PetsPostBody`
+ * - `components/schemas/Order/properties/_` → `OrderU5F`: a key with no
+ *   letter and no digit adds its code points
  *
  * The name depends on the schema's place only, so a second walk of one
  * schema gives the same name, and a generator that names a schema gets
@@ -67,7 +81,7 @@ export const toInlineTypeName = (stackTrail: StackTrail): string =>
       .map(frame => frame.replaceAll('~1', '/').replaceAll('~0', '~'))
       .reduce<InlineName>(
         ({ parts, isKey }, frame) => ({
-          parts: [...parts, isKey ? frame : keywordNames.get(frame) ?? frame],
+          parts: [...parts, isKey ? toKeyPart(frame) : keywordNames.get(frame) ?? frame],
           isKey: !isKey && keyedKeywords.has(frame)
         }),
         { parts: [], isKey: false }

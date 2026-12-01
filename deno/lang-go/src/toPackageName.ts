@@ -31,11 +31,14 @@ export const toPackageFolder = (path: string): string => {
  * `settings.basePath` names. Go lets a package have another name than its
  * folder, so the default is a correct program. It is the name to change:
  * set `basePath` to the folder of the package.
+ *
+ * A folder named `main` gives the default too: `package main` is a
+ * program, and needs a function `main`.
  */
 export const toPackageName = (path: string, settings: ClientSettings | undefined): string => {
   const folder = toPackageFolder(path) || toWorkspacePath(settings?.basePath ?? '')
 
   const name = basename(folder).toLowerCase().replace(/[^a-z0-9]/g, '')
 
-  return /^[a-z]/.test(name) && !goKeywords.has(name) ? name : DEFAULT_PACKAGE
+  return /^[a-z]/.test(name) && !goKeywords.has(name) && name !== 'main' ? name : DEFAULT_PACKAGE
 }

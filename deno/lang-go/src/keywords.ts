@@ -116,7 +116,6 @@ export const goInitialisms: ReadonlySet<string> = new Set([
   'UUID',
   'URI',
   'URL',
-  'UTF8',
   'VM',
   'XML',
   'XMPP',
@@ -126,7 +125,8 @@ export const goInitialisms: ReadonlySet<string> = new Set([
 
 /**
  * The operating systems and the processors that `go build` reads from the
- * end of a file name: `pets_windows.go` is built on Windows only.
+ * end of a file name: `pets_windows.go` is built on Windows only. The list
+ * is the one of Go's `internal/syslist`, which keeps past targets too.
  */
 export const goBuildTargets: ReadonlySet<string> = new Set([
   'aix',
@@ -134,29 +134,41 @@ export const goBuildTargets: ReadonlySet<string> = new Set([
   'darwin',
   'dragonfly',
   'freebsd',
+  'hurd',
   'illumos',
   'ios',
   'js',
   'linux',
+  'nacl',
   'netbsd',
   'openbsd',
   'plan9',
   'solaris',
   'wasip1',
   'windows',
+  'zos',
   '386',
   'amd64',
+  'amd64p32',
   'arm',
+  'armbe',
   'arm64',
+  'arm64be',
   'loong64',
   'mips',
   'mips64',
   'mips64le',
+  'mips64p32',
+  'mips64p32le',
   'mipsle',
+  'ppc',
   'ppc64',
   'ppc64le',
+  'riscv',
   'riscv64',
+  's390',
   's390x',
-  'wasm',
-  'test'
+  'sparc',
+  'sparc64',
+  'wasm'
 ])

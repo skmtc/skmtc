@@ -26,6 +26,7 @@ import { Logger } from '@std/log'
 import { assertEquals, assertThrows } from '@std/assert'
 import { GoField, GoStruct, GoTag } from '@/src/GoStruct.ts'
 import { GoFunctionValue, GoParameter } from '@/src/GoFunctionValue.ts'
+import { go } from '@/src/GoLang.ts'
 import { GoMethodSet } from '@/src/GoMethodSet.ts'
 import { GoName } from '@/src/GoName.ts'
 import { toGoModelProjectionBase } from '@/src/toGoModelProjectionBase.ts'
@@ -136,6 +137,17 @@ type Pet struct {
 }
 `
   )
+})
+
+Deno.test('a description argument comes before the description of the value', () => {
+  const context = toContext()
+  const identifier = go.toIdentifier({ name: 'Pet', type: 'type' })
+
+  assertEquals(
+    `${go.toDefinition({ context, identifier, value: 'struct{}', description: 'A pet.' })}`,
+    '// A pet.\ntype Pet struct{}'
+  )
+  assertEquals(`${go.toDefinition({ context, identifier, value: 'struct{}' })}`, 'type Pet struct{}')
 })
 
 Deno.test('an alias renders with its import', () => {

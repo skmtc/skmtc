@@ -1,4 +1,4 @@
-import { goInitialisms, goKeywords, goPredeclared } from '@/src/keywords.ts'
+import { goBuildTargets, goInitialisms, goKeywords, goPredeclared } from '@/src/keywords.ts'
 
 /** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
 const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
@@ -42,7 +42,9 @@ export class GoName {
   /**
    * The unexported form: `petID`. A keyword and a name that Go declares
    * itself get a trailing underscore (`type_`, `string_`). A name that
-   * would start with a digit starts with an underscore.
+   * would start with a digit starts with an underscore. A text with no
+   * letter and no digit gives `x`: `_` alone is the blank name of Go,
+   * which code cannot read.
    */
   toUnexported(): string {
     const [first = '', ...rest] = this.words
@@ -53,15 +55,29 @@ export class GoName {
       return `${name}_`
     }
 
+    if (name === '') {
+      return 'x'
+    }
+
     return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `_${name}`
   }
 
   /**
    * The form of a file name: `pet_id`. Go file names are in lower case,
    * with underscores between the words.
+   *
+   * `go build` reads the last word of a file name as a rule:
+   * `maintenance_windows.go` is built on Windows only, and `pet_test.go`
+   * is a test. Such a name gets the word `file` after it:
+   * `maintenance_windows_file`. A name of one word has no rule.
    */
   toFileName(): string {
-    const name = this.words.map(word => word.toLowerCase()).join('_')
+    const words = this.words.map(word => word.toLowerCase())
+    const last = words.at(-1) ?? ''
+
+    const isRule = words.length > 1 && (goBuildTargets.has(last) || last === 'test')
+
+    const name = [...words, ...(isRule ? ['file'] : [])].join('_')
 
     return name === '' ? 'x' : name
   }

@@ -30,8 +30,9 @@ The engine reads only `name`:
 - **`typeName`** — optional type annotation, opaque to the engine.
   TypeScript's `TsDefinition` renders it as `name: typeName`.
 - **`exported`** — a language-neutral visibility fact the engine
-  never interprets. TypeScript emits/omits `export`; Go capitalizes
-  the name (visibility via casing); Rust prefixes `pub`.
+  never interprets. TypeScript emits/omits `export`; Go renders
+  nothing, because the case of a name is its visibility and a part of
+  the name; Rust prefixes `pub`.
 - **`declarationKey()`** — the key a file dedups definitions under.
   The neutral default is the bare `name`; a language with a richer
   declaration space overrides it (see `TsIdentifier` below).

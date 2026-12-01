@@ -1,6 +1,7 @@
 import { assertEquals, assertThrows } from '@std/assert'
 import { StackTrail } from '@skmtc/core'
 import { GoFile } from '@/src/GoFile.ts'
+import { GoIdentifier } from '@/src/GoIdentifier.ts'
 import { GoImport } from '@/src/GoImport.ts'
 import { GoName } from '@/src/GoName.ts'
 import { GoNameScope } from '@/src/GoNameScope.ts'
@@ -24,7 +25,9 @@ Deno.test('GoName gives a valid name for any text', () => {
   assertEquals(new GoName('2fa').toUnexported(), '_2Fa')
   assertEquals(new GoName('+1').toExported(), 'X1')
   assertEquals(new GoName('').toExported(), 'X')
-  assertEquals(new GoName('').toUnexported(), '_')
+  // The trap: `_` alone is the blank name of Go, which code cannot read.
+  assertEquals(new GoName('').toUnexported(), 'x')
+  assertEquals(new GoName('_').toUnexported(), 'x')
   // A script with no capitals has no exported form of its own.
   assertEquals(new GoName('名前').toExported(), 'X名前')
   assertEquals(new GoName('名前').toUnexported(), '名前')
@@ -42,6 +45,20 @@ Deno.test('GoName writes a file name in lower case with underscores', () => {
   assertEquals(new GoName('').toFileName(), 'x')
 })
 
+Deno.test('GoName keeps a file name from a word that go build reads as a rule', () => {
+  // The trap: `maintenance_windows.generated.go` is built on Windows only.
+  assertEquals(new GoName('MaintenanceWindows').toFileName(), 'maintenance_windows_file')
+  assertEquals(new GoName('NodeJs').toFileName(), 'node_js_file')
+  assertEquals(new GoName('PetTest').toFileName(), 'pet_test_file')
+  // A name of one word has no rule.
+  assertEquals(new GoName('Windows').toFileName(), 'windows')
+})
+
+Deno.test('GoName has no initialism that its words cannot give', () => {
+  // A word is letters or digits, so `utf8` is two words.
+  assertEquals(new GoName('utf8_string').toExported(), 'Utf8String')
+})
+
 Deno.test('GoNameScope gives the second claim of a name a number', () => {
   const scope = new GoNameScope(['ctx'])
 
@@ -53,6 +70,13 @@ Deno.test('GoNameScope gives the second claim of a name a number', () => {
 
 Deno.test('toStringLiteral writes a string that Go reads back', () => {
   assertEquals(toStringLiteral('a"b\\c\n'), '"a\\"b\\\\c\\n"')
+})
+
+Deno.test('toStringLiteral writes no character that Go refuses in a source file', () => {
+  // A byte order mark is an escape, and half of a surrogate pair is U+FFFD.
+  assertEquals(toStringLiteral('a\uFEFFb'), '"a\\ufeffb"')
+  assertEquals(toStringLiteral('a\uD83Db'), '"a\uFFFDb"')
+  assertEquals(toStringLiteral('\u{1F600}'), '"\u{1F600}"')
 })
 
 Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
@@ -84,6 +108,12 @@ Deno.test('toInlineTypeName names an inline schema from its place in the documen
   )
 })
 
+Deno.test('toInlineTypeName gives a key with no letter and no digit a part of its own', () => {
+  // The trap: with no part, the inline schema gets the name of its parent.
+  assertEquals(toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', '_'])), 'OrderU5F')
+  assertEquals(toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', '$*'])), 'OrderU24U2A')
+})
+
 Deno.test('GoIdentifier renders the head of each kind of declaration', () => {
   assertEquals(`${createType('Pet')}`, 'type Pet ')
   assertEquals(`${createAlias('Timestamp')}`, 'type Timestamp = ')
@@ -97,6 +127,10 @@ Deno.test('GoIdentifier keys a method with its receiver', () => {
   assertEquals(createType('Get').declarationKey(), 'Get')
 })
 
+Deno.test('GoIdentifier refuses a method with no receiver', () => {
+  assertThrows(() => new GoIdentifier({ name: 'Get', type: 'method' }), Error, 'has no receiver')
+})
+
 Deno.test('toPackageName names the package after the folder of the file', () => {
   assertEquals(toPackageName('@/petstore/pet.go', undefined), 'petstore')
   assertEquals(toPackageName('@/pet.go', { basePath: './pkg/pet-store' }), 'petstore')
@@ -105,6 +139,8 @@ Deno.test('toPackageName names the package after the folder of the file', () => 
   // A keyword and a name that starts with a digit cannot be a package.
   assertEquals(toPackageName('@/type/pet.go', undefined), 'api')
   assertEquals(toPackageName('@/2024/pet.go', undefined), 'api')
+  // `package main` is a program, and needs a function `main`.
+  assertEquals(toPackageName('@/main/pet.go', undefined), 'api')
 })
 
 Deno.test('GoImport knows the standard library by its path', () => {
@@ -159,12 +195,46 @@ Deno.test('GoFile refuses a definition from another folder', () => {
 })
 
 Deno.test('GoFile refuses a name that go build reads as a test or as one target', () => {
-  assertThrows(() => new GoFile({ path: '@/pets_test.go', settings: undefined }), Error, '_test.go')
-  assertThrows(() => new GoFile({ path: '@/pets_windows.go', settings: undefined }), Error)
-  assertThrows(() => new GoFile({ path: '@/_pets.go', settings: undefined }), Error)
+  const toFile = (path: string) => () => new GoFile({ path, settings: undefined })
 
-  // None of these is a build constraint.
-  new GoFile({ path: '@/windows.go', settings: undefined })
-  new GoFile({ path: '@/pets_windows.generated.go', settings: undefined })
-  new GoFile({ path: '@/pet_status.go', settings: undefined })
+  assertThrows(toFile('@/pets_test.go'), Error, 'as a test')
+  assertThrows(toFile('@/pets_windows.go'), Error, "for 'windows' only")
+  // The trap: Go cuts the name at the first dot, so `.generated` hides nothing.
+  assertThrows(toFile('@/pets_windows.generated.go'), Error, "for 'windows' only")
+  assertThrows(toFile('@/node_js.generated.go'), Error, "for 'js' only")
+  assertThrows(toFile('@/pets_linux_test.generated.go'), Error, "for 'linux' only")
+  assertThrows(toFile('@/cpu_riscv.go'), Error, "for 'riscv' only")
+  assertThrows(toFile('@/ibm_zos.go'), Error, "for 'zos' only")
+
+  // None of these is a build rule.
+  toFile('@/windows.go')()
+  toFile('@/pets_test.generated.go')()
+  toFile('@/pet_status.go')()
+  toFile('@/windows_service.go')()
+})
+
+Deno.test('GoFile refuses a file or a folder that go build leaves out', () => {
+  const toFile = (path: string) => () => new GoFile({ path, settings: undefined })
+
+  assertThrows(toFile('@/_pets.go'), Error, "leaves out '_pets.go'")
+  assertThrows(toFile('@/.pets.go'), Error, "leaves out '.pets.go'")
+  assertThrows(toFile('@/_gen/pets.go'), Error, "leaves out '_gen'")
+  assertThrows(toFile('@/testdata/pets.go'), Error, "leaves out 'testdata'")
+})
+
+Deno.test('GoFile sorts an import by its path, with or without an alias', () => {
+  const file = new GoFile({ path: '@/pets.go', settings: undefined })
+
+  file.addImports([
+    new GoImport({ path: 'strings' }),
+    new GoImport({ path: 'net/url', alias: 'z' }),
+    new GoImport({ path: 'fmt', alias: 'a' }),
+    new GoImport({ path: 'context' })
+  ])
+
+  // The order that `gofmt` writes.
+  assertEquals(
+    `${file}`.split('\n').slice(5, 9),
+    ['\t"context"', '\ta "fmt"', '\tz "net/url"', '\t"strings"']
+  )
 })

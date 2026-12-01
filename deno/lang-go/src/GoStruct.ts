@@ -67,22 +67,47 @@ export class GoField {
 export type GoTagArgs = {
   /** The package that reads the tag: `json`, `url`. */
   key: string
-  /** The name on the wire, or `-` for a field that the package leaves out. */
+  /** The name on the wire. */
   name: string
   /** What follows the name: `omitzero`, `omitempty`. */
   options?: string[]
+  /** Whether the package leaves the field out: the tag is then `key:"-"`. */
+  omit?: boolean
 }
 
-/** One key of a struct tag: `json:"name,omitzero"`. */
+/** The characters that a name in a struct tag cannot have. */
+const TAG_BREAKERS = /[,"\\`]/
+
+/**
+ * One key of a struct tag: `json:"name,omitzero"`.
+ *
+ * The packages that read a tag cut it at each comma and read the first
+ * part as the name. Two names need care:
+ *
+ * - `-` alone means "leave this field out". A wire name of `-` is
+ *   written `-,`. To leave a field out, pass `omit: true`.
+ * - A name with a comma, a quote, a backslash or a backtick cannot be in
+ *   a tag: `encoding/json` would read another name, with no error. The
+ *   constructor stops the run for such a name.
+ */
 export class GoTag {
   key: string
   name: string
   options: string[]
 
-  constructor({ key, name, options = [] }: GoTagArgs) {
+  constructor({ key, name, options = [], omit = false }: GoTagArgs) {
+    if (TAG_BREAKERS.test(name)) {
+      throw new Error(
+        `The name ${JSON.stringify(name)} cannot be in a '${key}' struct tag: it has a comma, a ` +
+          `quote, a backslash or a backtick, and Go would read another name. Give the property ` +
+          `another name with an overlay, or clone the generator and write the marshal code for it.`
+      )
+    }
+
     this.key = key
-    this.name = name
-    this.options = options
+    this.name = omit ? '-' : name
+    // A trailing comma makes `-` a name.
+    this.options = !omit && name === '-' && options.length === 0 ? [''] : options
   }
 
   toString(): string {
@@ -94,8 +119,7 @@ export class GoTag {
  * The tag of a field, with the space before it: `` `json:"id" url:"id"` ``.
  * A field with no tags renders nothing.
  *
- * A tag is a raw string, in backticks. A raw string cannot hold a
- * backtick, so a tag with one is written in double quotes.
+ * A tag is a raw string, in backticks. No {@link GoTag} holds a backtick.
  */
 export class GoTags {
   tags: GoList<GoTag>
@@ -105,12 +129,6 @@ export class GoTags {
   }
 
   toString(): string {
-    if (this.tags.values.length === 0) {
-      return ''
-    }
-
-    const text = `${this.tags}`
-
-    return text.includes('`') ? ` ${toStringLiteral(text)}` : ` \`${text}\``
+    return this.tags.values.length === 0 ? '' : ` \`${this.tags}\``
   }
 }

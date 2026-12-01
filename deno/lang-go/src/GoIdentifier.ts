@@ -48,6 +48,13 @@ export class GoIdentifier extends IdentifierBase {
   constructor({ name, typeName, exported, type }: GoIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
+
+    if (type === 'method' && typeName === undefined) {
+      throw new Error(
+        `The method '${name}' has no receiver. Return the type that the method belongs to as ` +
+          `'typeName' from toIdentifierType: { type: 'method', typeName: '*PetsService' }.`
+      )
+    }
   }
 
   /** Two types can each have a method of one name, so a method is keyed with its receiver. */

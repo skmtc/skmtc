@@ -65,10 +65,16 @@ own package with no import.
   `./pkg/pet-store` gives `package petstore`. With no folder name that Go
   can use, the package is `api`.
 - **A file name can be a build rule.** `go build` reads `pets_test.go` as
-  a test, `pets_windows.go` as a file for Windows only, and leaves out
-  `_pets.go`. `GoFile` stops the run for such a path. The default
-  `settings.generatedSuffix` gives `pets_test.generated.go`, which is
-  safe.
+  a test and `pets_windows.go` as a file for Windows only. It cuts the
+  name at the first dot, so `pets_windows.generated.go` is for Windows
+  only too. It leaves out `_pets.go`, a folder that starts with `_` or
+  `.`, and a folder named `testdata`. `GoFile` stops the run for each of
+  these paths. `GoName.toFileName()` gives a name with no such rule:
+  `MaintenanceWindows` is `maintenance_windows_file`.
+- **Two files of the package can declare one name, and the engine does
+  not see it.** A file knows its own definitions only. An inline type
+  named `BasketItem` beside a component `BasketItem` compiles to
+  `BasketItem redeclared in this block`. `go build` reports it.
 
 ## 3. Register
 
@@ -178,7 +184,7 @@ A producer does not align the columns of a struct. A project sets
 | `GoIf({ condition, statements })` | `if err != nil { … }` |
 | `GoStruct(fields)` | `struct { … }` |
 | `GoField({ name, type, tags?, description? })` | `Name string` and its tag, with its comment above |
-| `GoTag({ key, name, options? })` | `json:"name,omitzero"` |
+| `GoTag({ key, name, options?, omit? })` | `json:"name,omitzero"`. `omit: true` gives `url:"-"`. The name `-` is written `-,`. A name with a comma, a quote, a backslash or a backtick stops the run |
 | `GoFunctionValue({ parameters, results, statements })` | `(ctx context.Context) (*Pet, error) { … }` |
 | `GoParameter({ name, type })` | `petID int64` |
 | `GoPointer({ type, pointer })` | `*string`, or `string` |
@@ -196,7 +202,8 @@ and `GoMethodSet` read their array when they render.
   constant: `petId` gives `PetID`. `.toUnexported()` for a parameter and
   a variable: `petID`. `.toFileName()` for a file: `pet_id`. Each form
   is a valid Go name for any text, and writes Go's initialisms (`ID`,
-  `URL`, `API`) in one case.
+  `URL`, `API`) in one case. A text with no letter and no digit gives
+  `X`, `x` and `x`.
 - `toUnexported()` gives a keyword and a name that Go declares itself a
   trailing underscore (`type_`, `string_`). A parameter named `string`
   would hide the type.
@@ -206,7 +213,8 @@ and `GoMethodSet` read their array when they render.
   function declares itself in `reserved`, with the packages that it
   reads: a parameter named `url` hides the package of `url.PathEscape`.
 - `toStringLiteral(value)` writes a string of the document as a Go
-  string. Use it for each key, path and enum value.
+  string. Use it for each key, path and enum value. It escapes a byte
+  order mark, which Go refuses in a file. `GoComment` leaves one out.
 
 ## 11. A declaration and a type position differ
 
@@ -246,7 +254,9 @@ the position. `gen-go-json` solves this as follows:
 | `invalid recursive type` | A struct holds itself by value. Make a reference inside a cycle a pointer |
 | A `time.Time` field is written as `{}` | The model is a `type` made from `time.Time`. Declare it as an `alias` |
 | `refers to a definition in '…', which is in another folder` | Put the two files in one folder in `toExportPath` |
-| `cannot be a Go file` | The file name ends in `_test.go` or in `_<target>.go`, or starts with `_`. Change the name in `toExportPath` |
+| `cannot be a Go file` | `go build` would leave the file out or build it for one target. Make the name with `GoName.toFileName()` in `toExportPath` |
+| `cannot be in a 'json' struct tag` | A property name has a comma, a quote, a backslash or a backtick. Give it another name with an overlay |
+| `The method '…' has no receiver` | Return `typeName` with `type: 'method'` from `toIdentifierType` |
 | A type renders with no methods | `GoMethodSet` got a copy of `definitions`. Give it the array itself |
 | A zero (`0`, `""`) is not sent | The field is a value with `omitzero`. A value that can be absent is a pointer |
 | `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name (section 11). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |

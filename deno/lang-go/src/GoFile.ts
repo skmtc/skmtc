@@ -54,9 +54,10 @@ const hasGoImportFields = (entry: object): entry is GoImportFields =>
  *
  * Two faults stop the run:
  *
- * - a file name that `go build` reads as something else: `pets_test.go`
- *   is a test, `pets_windows.go` is built on Windows only, and `_pets.go`
- *   is not built;
+ * - a path that `go build` reads as something else: `pets_test.go` is a
+ *   test, `pets_windows.go` and `pets_windows.generated.go` are built on
+ *   Windows only, and `_pets.go`, `_gen/pets.go` and `testdata/pets.go`
+ *   are not built;
  * - an import of a project file in another folder. That file is in
  *   another package, and its import needs the path of the Go module,
  *   which the engine does not know.
@@ -77,15 +78,36 @@ export class GoFile extends CodeFileBase {
 
     const fileName = basename(path)
 
-    // `pets_windows.go` is for one target. `windows.go` and
-    // `pets_windows.generated.go` are not.
-    const target = /_([a-z0-9]+)\.go$/.exec(fileName)?.[1] ?? ''
+    const ignored = [...toPackageFolder(path).split('/'), fileName].find(
+      part => /^[._]/.test(part) || part === 'testdata'
+    )
 
-    if (/^[._]/.test(fileName) || goBuildTargets.has(target)) {
+    if (ignored !== undefined) {
       throw new Error(
-        `Export path '${path}' cannot be a Go file: 'go build' reads a name that starts with '_' ` +
-          `or '.', or that ends in '_${target}.go', as a file to leave out or to build for one ` +
-          `target only. Give the file another name in toExportPath.`
+        `Export path '${path}' cannot be a Go file: 'go build' leaves out '${ignored}'. It reads ` +
+          `no file or folder whose name starts with '_' or '.', and no folder named 'testdata'. ` +
+          `Give it another name in toExportPath.`
+      )
+    }
+
+    if (fileName.endsWith('_test.go')) {
+      throw new Error(
+        `Export path '${path}' cannot be a Go file: 'go build' reads a name that ends in ` +
+          `'_test.go' as a test. Give the file another name in toExportPath.`
+      )
+    }
+
+    // As `go build` reads a name: up to the first dot, from the first `_`,
+    // with no last `_test`. So `.generated` does not hide a target, and
+    // `windows.go` has none.
+    const words = fileName.split('.')[0].split('_').slice(1)
+    const target = (words.at(-1) === 'test' ? words.at(-2) : words.at(-1)) ?? ''
+
+    if (goBuildTargets.has(target)) {
+      throw new Error(
+        `Export path '${path}' cannot be a Go file: 'go build' reads '_${target}' at the end of ` +
+          `the name as a target, and builds the file for '${target}' only. Give the file another ` +
+          `name in toExportPath: GoName.toFileName() gives a safe one.`
       )
     }
 
@@ -149,8 +171,9 @@ ${new GoIndented(groups)}
   #toImportGroup(group: GoImportGroup): GoList | undefined {
     const lines = Array.from(this.imports.values())
       .filter(importEntry => importEntry.group === group)
+      // By path, as `gofmt` sorts: an alias does not change the order.
+      .toSorted((first, second) => (first.path < second.path ? -1 : 1))
       .map(importEntry => importEntry.toString())
-      .sort()
 
     return lines.length === 0 ? undefined : GoList.toLines(lines)
   }
