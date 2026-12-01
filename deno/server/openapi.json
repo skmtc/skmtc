@@ -909,7 +909,7 @@
           },
           "attribution": {
             "type": "boolean",
-            "description": "Whether the run makes the attribution sidecars and the generation map. The default is `true`. With `false`, the response has no `sidecars` and no `generationMap`, and the run uses less memory: it lets go of what it built for a file when the file is complete. A file that more than one generator inserts into can then have its definitions in another order. A stack that works without `attribution: false` can fail with it. The run fails when a generator writes to or reads from a file that was already complete. For example, it inserts a projection that its entry does not list in `projections`, or a model that the subject does not reach through `$ref`s. The response then has a `RUN_FAILED` issue in `manifest.parseIssues` and no files."
+            "description": "Whether the run makes the attribution sidecars and the generation map. The default is `false`, from `@skmtc/server` 0.6.0. Without attribution, the response has no `sidecars` and no `generationMap`, and the run uses less memory: it lets go of what it built for a file when the file is complete. The run then fails when a generator writes to or reads from a file that was already complete. For example, it inserts a projection that its entry does not list in `projections`, or a model that the subject does not reach through `$ref`s. The response then has a `RUN_FAILED` issue in `manifest.parseIssues` and no files. With `true`, the response has `sidecars` and `generationMap`, such a stack does not fail, and a file that more than one generator inserts into can have its definitions in another order than without attribution."
           }
         },
         "required": [],

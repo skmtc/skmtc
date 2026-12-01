@@ -78,7 +78,15 @@ export const generateWithServer = async ({
     response = await fetch(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ protocol, schema: schemaContents, clientSettings })
+      // `writeGeneratedFiles` reads the sidecars and the generation map, and
+      // `@skmtc/server` from 0.6.0 makes them only when the request asks. An
+      // older server ignores the field and makes them anyway.
+      body: JSON.stringify({
+        protocol,
+        schema: schemaContents,
+        clientSettings,
+        attribution: true
+      })
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
