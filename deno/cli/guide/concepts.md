@@ -64,6 +64,10 @@ parse failure, fatal parseIssue, typecheck failure). For `generate
 --json`, an empty `errors` array is the success condition — not the
 exit code alone.
 
+`lint` is the exception: it has the exit codes of `spectral lint`. `1`
+means that the documents have problems, and `2` means that the lint
+did not run, also when the cause is not an argument.
+
 **Recipe errors are the discovery mechanism.** When a required
 argument is missing in strict mode, stderr carries the usage line, a
 worked example, and a `Discover:` line naming the command that lists

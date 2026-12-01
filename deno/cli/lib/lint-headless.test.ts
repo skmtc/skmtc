@@ -15,6 +15,11 @@ import { LINT_FORMATS } from '@/lib/lint-types.ts'
 // for each format, with the folder replaced by `<DIR>`.
 const fixtures = fromFileUrl(new URL('../tests/fixtures/lint', import.meta.url))
 
+// Not on Windows: the golden files and the expected paths are POSIX paths, as
+// Spectral wrote them on macOS. `skmtc lint` is not yet tested on Windows.
+const test = (name: string, fn: () => Promise<void>) =>
+  Deno.test({ name, ignore: Deno.build.os === 'windows', fn })
+
 const lint = (args: Partial<LintHeadlessArgs> & { notes?: string[] } = {}) =>
   lintHeadless({
     documents: ['api.yaml'],
@@ -31,7 +36,7 @@ const lint = (args: Partial<LintHeadlessArgs> & { notes?: string[] } = {}) =>
   })
 
 for (const format of LINT_FORMATS) {
-  Deno.test(`skmtc lint --format ${format} writes what spectral lint writes`, async () => {
+  test(`skmtc lint --format ${format} writes what spectral lint writes`, async () => {
     const run = await lint()
 
     const written = formatLintResults(format, {
@@ -48,7 +53,7 @@ for (const format of LINT_FORMATS) {
   })
 }
 
-Deno.test('a $ref to another file is followed, and its problems name that file', async () => {
+test('a $ref to another file is followed, and its problems name that file', async () => {
   const [document] = (await lint()).documents
 
   assertEquals(document.files, [join(fixtures, 'api.yaml'), join(fixtures, 'parts/pet.yaml')])
@@ -61,7 +66,7 @@ Deno.test('a $ref to another file is followed, and its problems name that file',
   )
 })
 
-Deno.test('with no ruleset file the recommended rules run, and a note says so', async () => {
+test('with no ruleset file the recommended rules run, and a note says so', async () => {
   const notes: string[] = []
   const run = await lint({ notes })
 
@@ -73,7 +78,7 @@ Deno.test('with no ruleset file the recommended rules run, and a note says so', 
   assert(run.documents[0].results.length > 0)
 })
 
-Deno.test('a .spectral.yaml in the current folder is the ruleset, as in Spectral', async () => {
+test('a .spectral.yaml in the current folder is the ruleset, as in Spectral', async () => {
   const cwd = await Deno.makeTempDir()
 
   await Deno.writeTextFile(
@@ -93,7 +98,7 @@ Deno.test('a .spectral.yaml in the current folder is the ruleset, as in Spectral
   await Deno.remove(cwd, { recursive: true })
 })
 
-Deno.test('a ruleset with a rule of its own stops the lint', async () => {
+test('a ruleset with a rule of its own stops the lint', async () => {
   const cwd = await Deno.makeTempDir()
   const ruleset = join(cwd, 'own.yaml')
 
@@ -111,7 +116,7 @@ Deno.test('a ruleset with a rule of its own stops the lint', async () => {
   await Deno.remove(cwd, { recursive: true })
 })
 
-Deno.test('a ruleset from a URL is refused before anything is fetched', async () => {
+test('a ruleset from a URL is refused before anything is fetched', async () => {
   await assertRejects(
     () => lint({ ruleset: 'https://example.com/ruleset.yaml' }),
     LintError,
@@ -119,7 +124,7 @@ Deno.test('a ruleset from a URL is refused before anything is fetched', async ()
   )
 })
 
-Deno.test('documents are linted in sorted order, and stdin comes last', async () => {
+test('documents are linted in sorted order, and stdin comes last', async () => {
   const run = await lint({
     documents: ['-', 'clean.yaml', '*.yaml'],
     ruleset: 'oas.ruleset.yaml',
@@ -135,7 +140,7 @@ Deno.test('documents are linted in sorted order, and stdin comes last', async ()
   assertEquals(run.documents[3].results, [])
 })
 
-Deno.test('a document that is not OpenAPI has one warning, which --ignore-unknown-format leaves out', async () => {
+test('a document that is not OpenAPI has one warning, which --ignore-unknown-format leaves out', async () => {
   const codes = async (ignoreUnknownFormat: boolean) =>
     (await lint({ documents: ['oas.ruleset.yaml'], ignoreUnknownFormat })).documents[0].results.map(
       ({ code }) => code
@@ -145,7 +150,7 @@ Deno.test('a document that is not OpenAPI has one warning, which --ignore-unknow
   assertEquals(await codes(true), [])
 })
 
-Deno.test('--stdin-filepath names the document, and its $refs are read from there', async () => {
+test('--stdin-filepath names the document, and its $refs are read from there', async () => {
   const run = await lint({
     documents: ['-'],
     stdinFilepath: 'from-stdin.yaml',
@@ -158,7 +163,7 @@ Deno.test('--stdin-filepath names the document, and its $refs are read from ther
   ])
 })
 
-Deno.test('a glob that matches nothing is a note, or an error with --fail-on-unmatched-globs', async () => {
+test('a glob that matches nothing is a note, or an error with --fail-on-unmatched-globs', async () => {
   const notes: string[] = []
 
   await lint({ documents: ['api.yaml', 'none-*.yaml'], ruleset: 'oas.ruleset.yaml', notes })
@@ -172,6 +177,6 @@ Deno.test('a glob that matches nothing is a note, or an error with --fail-on-unm
   )
 })
 
-Deno.test('no document to lint is an error, not a pass', async () => {
+test('no document to lint is an error, not a pass', async () => {
   await assertRejects(() => lint({ documents: ['none-*.yaml'] }), LintError, 'No files found to lint')
 })

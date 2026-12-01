@@ -44,6 +44,12 @@ version and exits.
 | `dev`      | Watch mode for iterative generator development                      | [dev](dev.md)           |
 | `describe` | Report a project's preview metadata (supported subjects, enrichment descriptors) by running its bundle read-only | [describe](describe.md) |
 
+### OpenAPI documents
+
+| Command | Purpose                                                                                              | Reference       |
+| ------- | ---------------------------------------------------------------------------------------------------- | --------------- |
+| `lint`  | Check OpenAPI documents with Spectral's `spectral:oas` rules; a drop-in for `spectral lint` (read-only) | [lint](lint.md) |
+
 ### Ejected files
 
 | Command  | Purpose                                                                                        | Reference           |
