@@ -9,9 +9,13 @@ import {
 
 const cliDirectory = fromFileUrl(new URL('..', import.meta.url))
 
-const runCli = async (args: string[], env: Record<string, string>) => {
+const runCli = async (
+  args: string[],
+  env: Record<string, string>,
+  permissions: string[] = ['--allow-all']
+) => {
   const output = await new Deno.Command(Deno.execPath(), {
-    args: ['run', '--allow-all', 'mod.ts', ...args],
+    args: ['run', ...permissions, 'mod.ts', ...args],
     cwd: cliDirectory,
     env,
     stdout: 'piped',
@@ -77,7 +81,40 @@ Deno.test('mod.ts - feedback refuses an unknown --kind and exits 2 on a missing 
   assertStringIncludes(noSummary.stderr, 'missing required argument: --summary')
 })
 
-// --- api publish from GitHub Actions ---------------------------------------------
+Deno.test('mod.ts - promote with no --version exits 2 with the usage line and needs no network', async () => {
+  const home = await Deno.realPath(await Deno.makeTempDir())
+  try {
+    // The network is denied, so any request, also the registry check, is
+    // another error.
+    const { code, stdout, stderr } = await runCli(
+      ['promote', 'my-api', '--token', 'made-up-token'],
+      {
+        DENO_DIR: await toDenoDir(),
+        HOME: home,
+        USERPROFILE: home,
+        SKMTC_HUB_TOKEN: '',
+        SKMTC_ENV: '',
+        SKMTC_API_ORIGIN: ''
+      },
+      [
+        '--no-prompt',
+        ...INSTALL_PERMISSIONS.map(permission =>
+          permission === '--allow-net' ? '--deny-net' : permission
+        )
+      ]
+    )
+
+    assertEquals(code, 2)
+    assertEquals(stdout, '')
+    assertStringIncludes(stderr, 'missing required argument: --version')
+    assertStringIncludes(stderr, 'Usage:   skmtc promote <project> --version <semver>')
+    assertEquals(stderr.includes('made-up-token'), false)
+  } finally {
+    await Deno.remove(home, { recursive: true })
+  }
+})
+
+// --- api publish from GitHub Actions---------------------------------------------
 
 const toDenoDir = async (): Promise<string> => {
   const output = await new Deno.Command(Deno.execPath(), {

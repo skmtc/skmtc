@@ -95,6 +95,20 @@ Deno.test('cli-schema - deploy is a full agent-mode command with --existing', ()
   assert(getCommandDescriptor('publish').description.includes('`deploy`'))
 })
 
+Deno.test('cli-schema - promote names both scopes and has no --existing', () => {
+  const promote = getCommandDescriptor('promote')
+
+  assertEquals(promote.args, ['<project>'])
+  assertEquals(promote.agentMode, 'full')
+  assertEquals(
+    promote.flags.map(f => f.flag.split(' ')[0]),
+    ['--json', '--no-input', '--token', '--env', '--version']
+  )
+  assert(promote.description.includes('read:catalog'))
+  assert(promote.description.includes('write:releases'))
+  assert(getCommandDescriptor('deploy').description.includes('`skmtc promote`'))
+})
+
 Deno.test('cli-schema - api publish declares an optional <file> and its hub flags', () => {
   // A CI run discovers the command through agent-context. The file is
   // optional in Cliffy so a missing one reaches the recipe; the schema

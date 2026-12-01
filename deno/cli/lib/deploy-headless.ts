@@ -262,18 +262,28 @@ export const resolveStackVersion = async ({
 }
 
 /**
- * Resolve the stack identity from the project root `deno.json#name` — a stack is
- * a JSR-style package, so its identity is its package name `@account/slug` (the
- * `@account` scope may be an org). Throws the recipe when the name is missing or
- * not a scoped name; it never falls back to the authenticated handle.
+ * The stack identity in the project root `deno.json#name` — a stack is a
+ * JSR-style package, so its identity is its package name `@account/slug` (the
+ * `@account` scope may be an org). `null` when the name is missing or not a
+ * scoped name; it never falls back to the authenticated handle.
+ */
+export const readStackName = async (
+  projectPath: string
+): Promise<{ account: string; slug: string } | null> => {
+  const name = (await readProjectField(projectPath, 'name'))?.trim()
+  return name ? parseScopedName(name) : null
+}
+
+/**
+ * The stack a deploy stores to: {@link readStackName}, or the recipe as an
+ * error when there is none.
  *
  * Exported for tests.
  */
 export const resolveStackName = async (
   projectPath: string
 ): Promise<{ account: string; slug: string }> => {
-  const name = (await readProjectField(projectPath, 'name'))?.trim()
-  const parsed = name ? parseScopedName(name) : null
+  const parsed = await readStackName(projectPath)
   if (!parsed) {
     throw new Error(
       'no stack name to deploy to — set `name` to "@account/slug" in the project deno.json'
@@ -502,6 +512,26 @@ const isStatus = (value: unknown): value is StackServerStatus =>
 const toNullableString = (value: unknown): string | null =>
   typeof value === 'string' ? value : null
 
+/** The StackServer in a hub reply, or `null` when the reply is not one. */
+export const toStackDeploy = (payload: unknown): StackDeploy | null => {
+  if (!isObject(payload) || !isStatus(payload['status'])) return null
+  return {
+    status: payload['status'],
+    statusReason: toNullableString(payload['statusReason']),
+    endpointUrl: toNullableString(payload['endpointUrl']),
+    url: toNullableString(payload['url'])
+  }
+}
+
+/** The hub's reason for an error reply, as a sentence, with its request id. */
+export const readHubMessage = async (response: Response): Promise<string> => {
+  const { message, requestId } = await readApiError(response)
+  return (
+    toSentence(message || 'the hub gave no reason') +
+    (requestId ? ` (request id: ${requestId})` : '')
+  )
+}
+
 type DeployVersionOutcome =
   | { type: 'deployed'; deploy: StackDeploy }
   | { type: 'failed'; reason: string; stored: boolean }
@@ -546,10 +576,7 @@ export const deployVersion = async ({
     })
 
     if (!response.ok) {
-      const { message, requestId } = await readApiError(response)
-      const hubMessage =
-        toSentence(message || 'the hub gave no reason') +
-        (requestId ? ` (request id: ${requestId})` : '')
+      const hubMessage = await readHubMessage(response)
       const status = response.status
       if (status === 401 || status === 403) {
         return {
@@ -598,8 +625,8 @@ export const deployVersion = async ({
       }
     }
 
-    const payload: unknown = await response.json().catch(rethrowTimeout)
-    if (!isObject(payload) || !isStatus(payload['status'])) {
+    const deploy = toStackDeploy(await response.json().catch(rethrowTimeout))
+    if (deploy === null) {
       return {
         type: 'failed',
         stored: true,
@@ -608,15 +635,7 @@ export const deployVersion = async ({
           `check it on the hub, or run \`${toRetryCommand(invocation)}\` to deploy it again.`
       }
     }
-    return {
-      type: 'deployed',
-      deploy: {
-        status: payload['status'],
-        statusReason: toNullableString(payload['statusReason']),
-        endpointUrl: toNullableString(payload['endpointUrl']),
-        url: toNullableString(payload['url'])
-      }
-    }
+    return { type: 'deployed', deploy }
   } catch (err) {
     const lead = isTimeoutError(err)
       ? `deploy not confirmed: the hub did not answer within ${timeoutMs / 1000} s.`

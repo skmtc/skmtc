@@ -38,6 +38,8 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   'whoami',
   // feedback sends a problem or a feature request to the hub.
   'feedback',
+  // promote moves a stack's production alias on the hub; it never touches JSR.
+  'promote',
   // push/pull move skmtc.config.json to/from the hub; neither touches JSR.
   'push',
   'pull',
