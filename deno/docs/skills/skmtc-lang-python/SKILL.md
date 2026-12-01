@@ -220,6 +220,20 @@ the position. `gen-pydantic` solves this as follows:
   schema's `stackTrail`: `toInlineClassName` of this package gives it,
   and each generator that names the same inline schema gets the same
   name.
+- Two schemas can give one name: the keys `ship_to` and `shipTo` both
+  give `ShipTo`. So look for the class with `findInlineClass`, not with
+  `context.findDefinition`, which compares the name and the file only:
+
+  ```ts fragment
+  findInlineClass(context, { name, stackTrail: objectSchema.stackTrail, destinationPath }) ??
+    this.defineAndRegister({ identifier: createClass(name), value: model, destinationPath })
+  ```
+
+  A second walk of one schema gets the class of the first. A name that
+  is the class of another schema fails the run, and the run writes no
+  file. The message names both schemas. Make the value of the class with
+  `stackTrail: objectSchema.stackTrail.clone()`: that is how the function
+  knows the schema of a class.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
 - A generator that writes annotations of its own (the parameters of a
@@ -231,6 +245,7 @@ the position. `gen-pydantic` solves this as follows:
 | Symptom | Fix |
 |---|---|
 | `cannot be a Python module: 'pet.generated' …` | Set `settings.generatedSuffix` to `""` |
+| `has two schemas for the class 'OrderShipTo'` | Two inline schemas give one class name (section 9). Move one to `components.schemas` under its own name, in the document or with an overlay. Or change the name in a clone of the generator |
 | `binds the name 'Field' twice` | A model has the name of a library import. Import the library name with an alias (`{ name: 'Field', alias: '_Field' }`) |
 | `The import of '@/…' … has no names` | An import of a project file names what it takes: `{ '@/pkg/_client.py': ['Client'] }` |
 | `TypeError: Unable to evaluate type annotation 'date \| None'` | A field has the name of its own type (section 8) |

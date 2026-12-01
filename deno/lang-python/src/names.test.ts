@@ -108,3 +108,45 @@ Deno.test('toInlineClassName keeps a property that is named as a keyword', () =>
   // A component named as a keyword.
   assertEquals(toName(['components', 'schemas', 'content', 'properties', 'text']), 'ContentText')
 })
+
+Deno.test('toInlineClassName keeps a key that is named as a keyword in each keyed part of the document', () => {
+  // The trap: the keys of `responses`, `requestBodies`, `parameters`,
+  // `headers` and `webhooks` are names too. Read as keywords, the
+  // responses `content` and `schema` both give `Response`.
+  const toName = (frames: string[]) => toInlineClassName(new StackTrail(frames))
+  const body = ['content', 'application/json', 'schema']
+
+  assertEquals(toName(['components', 'responses', 'content', ...body]), 'ResponseContent')
+  assertEquals(toName(['components', 'responses', 'schema', ...body]), 'ResponseSchema')
+  assertEquals(toName(['components', 'requestBodies', 'items', ...body]), 'RequestBodiesItems')
+  assertEquals(toName(['components', 'parameters', 'schema', 'schema']), 'ParametersSchema')
+  assertEquals(toName(['components', 'headers', 'content', 'schema']), 'HeadersContent')
+  assertEquals(toName(['webhooks', 'content', 'post', 'requestBody', ...body]), 'WebhooksContentPostBody')
+  assertEquals(toName(['webhooks', 'schema', 'post', 'requestBody', ...body]), 'WebhooksSchemaPostBody')
+
+  // A status code and the index of a parameter are keys with the same text as before.
+  assertEquals(toName(['paths', '/pets', 'get', 'responses', '200', ...body]), 'PetsGetResponse200')
+  assertEquals(toName(['paths', '/pets', 'get', 'parameters', '0', 'schema']), 'PetsGetParameters0')
+  assertEquals(toName(['components', 'responses', 'NotFound', ...body]), 'ResponseNotFound')
+})
+
+Deno.test('toInlineClassName gives a key with no ASCII letter a part of its own', () => {
+  // The trap: `camelCase` drops each character of such a key. With nothing
+  // added, the class takes the name of its parent, and two such keys take
+  // one name.
+  const toName = (frames: string[]) => toInlineClassName(new StackTrail(frames))
+
+  assertEquals(toName(['components', 'schemas', 'Order', 'properties', '名前']), 'OrderU540DU524D')
+  assertEquals(toName(['components', 'schemas', 'Order', 'properties', '住所']), 'OrderU4F4FU6240')
+
+  // A key with no letter and no digit adds nothing, as before: the root path.
+  assertEquals(toName(['paths', '/', 'get', 'responses', '200', 'content', 'application/json', 'schema']), 'GetResponse200')
+})
+
+Deno.test('toInlineClassName can give two schemas one name', () => {
+  // Not a promise of unique names: `findInlineClass` stops the run for these.
+  const toName = (frames: string[]) => toInlineClassName(new StackTrail(frames))
+
+  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'ship_to']), 'OrderShipTo')
+  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'shipTo']), 'OrderShipTo')
+})
