@@ -44,8 +44,9 @@ export class IdentifierBase {
    *
    * A language-neutral fact the engine never interprets — each language's
    * renderer decides what it means syntactically: TypeScript emits/omits
-   * `export`, Go capitalizes the name (visibility via casing), others may
-   * ignore it. Defaults to `true`.
+   * `export`, Kotlin writes `private` when it is false, and Go renders
+   * nothing: the case of a Go name is its visibility, and the generator
+   * writes the case into the name. Defaults to `true`.
    */
   exported: boolean
 

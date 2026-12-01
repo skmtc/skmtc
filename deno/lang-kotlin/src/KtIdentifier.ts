@@ -65,7 +65,7 @@ export class KtIdentifier extends IdentifierBase {
    * belongs to the identifier's kind, so the identifier renders it, and
    * visibility is the identifier's own `exported` fact (the pattern core's
    * `IdentifierBase.exported` doc anticipates: each language renders it its
-   * own way — Go via name casing, Kotlin via this prefix). Kotlin defaults
+   * own way — Go renders nothing, Kotlin this prefix). Kotlin defaults
    * to `public`, so `exported` renders as *nothing* when true and
    * `private ` (file-local) when false — keyword only to restrict.
    * Generators splicing a name into generated code should keep using
