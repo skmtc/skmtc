@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Box, Text } from 'ink'
 import { Spinner } from '@/components/Spinner.tsx'
 import { TaskBox } from '@/components/TaskBox.tsx'
@@ -35,23 +35,30 @@ type Stage = { type: 'running' } | FinalStage
 export const PromoteView = ({ view, runPromote = promoteHeadless }: PromoteViewProps) => {
   const { state, exit } = useSkmtc()
   const [stage, setStage] = useState<Stage>({ type: 'running' })
+  // The final stage, until it is rendered or printed.
+  const unshown = useRef<FinalStage | null>(null)
 
   useEffect(() => {
     const cancel = new AbortController()
 
-    // Ink's `signal-exit` resets a code that `Deno.exitCode` sets.
-    const finish = (finalStage: FinalStage, exitCode: number) => {
-      process.exitCode = exitCode
-      if (!cancel.signal.aborted) {
-        setStage(finalStage)
-        return
-      }
-      // After Ctrl-C, Ink is unmounted and shows nothing more.
+    // After Ctrl-C, Ink is unmounted and shows nothing more.
+    const printUnshown = () => {
+      const finalStage = unshown.current
+      unshown.current = null
+      if (finalStage === null) return
       const lines =
         finalStage.type === 'done'
           ? toPromoteResultLines(finalStage.result, view.env)
           : [finalStage.message]
       for (const line of lines) console.error(line)
+    }
+
+    const finish = (finalStage: FinalStage, exitCode: number) => {
+      // Ink's `signal-exit` resets a code that `Deno.exitCode` sets.
+      process.exitCode = exitCode
+      unshown.current = finalStage
+      if (cancel.signal.aborted) printUnshown()
+      else setStage(finalStage)
     }
 
     const run = async () => {
@@ -83,13 +90,18 @@ export const PromoteView = ({ view, runPromote = promoteHeadless }: PromoteViewP
       finish({ type: 'error', message: errorMessage(error) }, 1)
     })
 
-    // Ctrl-C unmounts the view.
-    return () => cancel.abort()
+    // Ctrl-C unmounts the view, also between `setStage` and its render.
+    return () => {
+      cancel.abort()
+      printUnshown()
+    }
   }, [])
 
   // `exit` unmounts at once, so it waits until the final stage is rendered.
   useEffect(() => {
-    if (stage.type !== 'running') exit()
+    if (stage.type === 'running') return
+    unshown.current = null
+    exit()
   }, [stage])
 
   switch (stage.type) {

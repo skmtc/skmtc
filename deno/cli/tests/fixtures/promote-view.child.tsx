@@ -4,7 +4,8 @@
  * the test's server instead of the hub.
  *
  * Arguments: the scenario, the path of a stack project, and the server's
- * origin. `cancel-GET` and `cancel-POST` press Ctrl-C during that request.
+ * origin. `cancel-GET` and `cancel-POST` press Ctrl-C during that request,
+ * and `cancel-after-reply` presses it when the reply to the POST is parsed.
  */
 
 import { PassThrough, Writable } from 'node:stream'
@@ -37,11 +38,24 @@ const stdout = Object.assign(
 )
 
 const originalFetch = globalThis.fetch
-globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
+globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
   if (scenario === `cancel-${init?.method ?? 'GET'}`) {
     setTimeout(() => stdin.write('\x03'), 300)
   }
-  return originalFetch(new URL(new URL(String(input)).pathname, serverOrigin), init)
+  const response = await originalFetch(
+    new URL(new URL(String(input)).pathname, serverOrigin),
+    init
+  )
+  if (scenario === 'cancel-after-reply' && init?.method === 'POST') {
+    const readJson = response.json.bind(response)
+    // Ink reads this after the run ends, and before React commits the result.
+    response.json = async () => {
+      const body: unknown = await readJson()
+      stdin.write('\x03')
+      return body
+    }
+  }
+  return response
 }
 
 const manager = createMockManager()

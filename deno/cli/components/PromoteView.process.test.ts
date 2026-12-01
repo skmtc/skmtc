@@ -128,6 +128,13 @@ for (const [scenario, { answers, code, requests, text }] of Object.entries(shown
   })
 }
 
+Deno.test('PromoteView process - Ctrl-C before the result is rendered shows it on stderr', async () => {
+  const run = await runChild('cancel-after-reply')
+  assertEquals(run.requests, ['GET', 'POST'])
+  assertStringIncludes(run.stderr, 'Promoted acme/my-api@3.0.1: it is now `production`')
+  assertEquals(run.code, 0)
+})
+
 const canceled: Record<string, { requests: string[]; text: string }> = {
   GET: {
     requests: ['GET'],
