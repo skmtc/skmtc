@@ -109,8 +109,8 @@ Deno.test('promoteHeadless - a 404 on the read gives the deploy --existing comma
   assertEquals(failed.stage, 'server')
   assertEquals(
     failed.reason,
-    'Version 3.0.1 has no stack server (404): No server. (request id: req-1) To deploy the ' +
-      'stored version, run `skmtc deploy my-api --version 3.0.1 --existing --env staging`. ' +
+    'Version 3.0.1 has no stack server (404): No server. (request id: req-1) If the ' +
+      'version is stored, deploy it with `skmtc deploy my-api --version 3.0.1 --existing --env staging`. ' +
       'This run promoted nothing.'
   )
 })
@@ -292,7 +292,17 @@ Deno.test('toPromotedLines - a promotion names production, the URL and the way b
   ])
 })
 
-for (const version of ['production', 'latest', '3.0', '']) {
+Deno.test('toPromotedLines - an empty reason says that the hub gave none', async () => {
+  const { result } = await runPromote({
+    promote: () => toJsonResponse(toStackServer({ status: 'paused', statusReason: '' }), 200)
+  })
+  assertEquals(
+    toPromotedLines(toPromoted(result)).includes('  reason: (the hub gave no reason)'),
+    true
+  )
+})
+
+for (const version of ['production', 'latest', '3.0', 'v3.0.1', '']) {
   Deno.test(`promoteHeadless - the version "${version}" fails before any request`, async () => {
     const { result, requests } = await runPromote({}, { version })
 

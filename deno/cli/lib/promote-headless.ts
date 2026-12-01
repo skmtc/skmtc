@@ -99,7 +99,7 @@ export const toPromotedLines = (
     `  status: ${server.status}`,
     ...(result.type === 'promoted'
       ? []
-      : [`  reason: ${server.statusReason ?? '(the hub gave no reason)'}`]),
+      : [`  reason: ${server.statusReason || '(the hub gave no reason)'}`]),
     ...(server.url ? [`  url: ${server.url}`] : []),
     ...(server.endpointUrl ? [`  endpoint: ${server.endpointUrl}`] : []),
     `To go back, promote the earlier version: \`${wayBack}\``
@@ -150,8 +150,8 @@ const readActiveServer = async (request: ServerRequest): Promise<ServerOutcome> 
       }
       if (status === 404) {
         return fail(
-          `Version ${version} has no stack server (${status}): ${hubMessage} To deploy the ` +
-            `stored version, run \`skmtc deploy ${invocation.projectName} --version ${version} ` +
+          `Version ${version} has no stack server (${status}): ${hubMessage} If the ` +
+            `version is stored, deploy it with \`skmtc deploy ${invocation.projectName} --version ${version} ` +
             `--existing${toEnvOption(invocation.envFlag)}\`.`
         )
       }
@@ -254,8 +254,9 @@ export const promoteHeadless = async ({
   })
 
   // The hub's server routes also take the alias `production` as a version.
+  // `tryParse` takes `v3.0.1`, which is not the stored version `3.0.1`.
   const version = versionFlag.trim()
-  if (!tryParse(version)) {
+  if (!/^\d/.test(version) || !tryParse(version)) {
     return fail(
       'version',
       `"${version}" is not a semver version. Pass the version to promote, such as ` +

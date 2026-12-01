@@ -123,7 +123,7 @@ waits for the command to exit.
 
 ## Token resolution elsewhere
 
-Every hub command (`publish`, `push`, `pull`, `project`, `api`) resolves the
+Every hub command (`deploy`, `promote`, `push`, `pull`, `project`, `api`) resolves the
 credential through one helper with this precedence:
 
 1. `--token` flag (explicit beats ambient)
