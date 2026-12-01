@@ -373,9 +373,10 @@ skmtc migrate config --json                    # every project under .skmtc/
 
 Use when the project should run on the hub as a stack. `skmtc deploy`
 stores an immutable semver version of the stack, then deploys it as a
-stack server and reports its status. A hub *project* pins a version;
-the `production` alias is a project concern, driven from the web app,
-and deploying never moves it.
+stack server and reports its status. A hub *project* pins a version.
+Deploying never moves the stack's `production` alias. `skmtc promote`
+moves it, and to go back, you promote the earlier version (see
+`skmtc guide promote`).
 
 ```bash
 # 1. Set the version — `version` in .skmtc/<project>/deno.json,
@@ -429,6 +430,50 @@ Key facts:
 - `skmtc publish` is the old name: same code, plus a notice on stderr.
 
 Full reference: [`reference/cli/deploy.md`](https://github.com/skmtc/skmtc/blob/main/deno/docs/reference/cli/deploy.md).
+
+<!-- topic promote: Point a stack's production alias at a deployed version -->
+## Promoting a deployed stack version
+
+Use when a version that `skmtc deploy` deployed must become the
+stack's `production` server. Each call to the `production` server then
+goes to that version.
+
+```bash
+skmtc promote <project> --version 3.0.1 --json
+# The way back: promote the earlier version.
+skmtc promote <project> --version 3.0.0 --json
+```
+
+Key facts:
+
+- **`--version` is required.** There is no default, because `deploy`
+  can deploy a version that is not in `deno.json`. Use the `version`
+  from the output of `deploy`. Without `--version`: usage line, exit 2,
+  no network call.
+- **The output does not name the earlier version.** Write it down
+  before you promote.
+- **Two scopes.** The token needs `read:catalog` (`write:catalog`
+  includes it) to read the stack server, and `write:releases` to
+  promote it. So a token that can deploy cannot always promote. A
+  browser sign-in with `skmtc login` asks for `write:catalog` and
+  `write:releases`. A `403` can also mean that the account does not
+  have the role on the stack: `reader` to read, `writer` to promote.
+- **Only an `active` server is promoted.** For `deploying`, `idle`,
+  `paused` or `error`, and when the read fails, the result is
+  `stage: "server"`, exit 1, and nothing is promoted. For a version
+  with no stack server, the reason gives the
+  `skmtc deploy <project> --version <semver> --existing` command.
+- **The status can change before the promotion.** If the reply says
+  that the server is not `active`, the promotion happened:
+  `type: "promoted-not-active"`, exit 1. Read `server.status`.
+- **"promotion not confirmed" is not "nothing happened".** After a
+  timeout or a network error, the hub may have moved the alias. The
+  command does not send the request again. It is safe to run it again,
+  because it promotes the same version. But it also undoes a promotion
+  of another version that somebody made in the meantime.
+- The stack and the token come from the same places as for `deploy`.
+
+Full reference: [`reference/cli/promote.md`](https://github.com/skmtc/skmtc/blob/main/deno/docs/reference/cli/promote.md).
 
 <!-- topic push: Send a project's config to its hub project -->
 ## Pushing a project's config to skmtc-hub

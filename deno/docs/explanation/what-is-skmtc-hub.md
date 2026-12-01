@@ -1,9 +1,9 @@
 # What is skmtc-hub
 
-> The hosted service behind `login`, `deploy`, `push`, and `pull`:
-> accounts own deployed stacks and the projects that run them. The CLI
-> talks to it with a personal access token; projects, runs and the
-> `production` alias live on the hub, not in the CLI.
+> The hosted service behind `login`, `deploy`, `promote`, `push`, and
+> `pull`: accounts own deployed stacks and the projects that run them.
+> The CLI talks to it with a personal access token; projects, runs and
+> each stack's `production` alias live on the hub, not in the CLI.
 
 Several CLI commands assume a service called **skmtc-hub** without
 introducing it. This page is that introduction: the nouns the hub adds
@@ -29,13 +29,14 @@ generator set, uploaded as source and run as a stack server. A stack's
 identity is the project root `deno.json#name` (`@account/slug`);
 versions are semver, and a version that is already stored is refused.
 [`deploy`](../reference/cli/deploy.md) stores a new version and deploys
-it in one step.
+it in one step. Each stack has a `production` alias, which selects one
+deployed version. [`promote`](../reference/cli/promote.md) moves it.
 
 ### Project (hub project)
 
 The **running side**: a hub project binds a stack version to a
-registered API schema and owns execution — deployments, runs, and the
-`production` alias, driven from the web app. Its editable config is
+registered API schema and owns execution: deployments and runs. You
+control them in the web app. Its editable config is
 the same `skmtc.config.json` shape the CLI uses locally:
 [`push`](../reference/cli/push.md) uploads yours,
 [`pull`](../reference/cli/pull.md) fetches the project's. The link
@@ -46,8 +47,8 @@ in `skmtc.config.json` (`"@account/slug"` — the git-remote analog).
 
 The hub's only programmatic credential, minted in the hub UI under
 `Settings → Access tokens`. [`login`](../reference/cli/login.md)
-validates it and stores it in `~/.skmtc/auth.json`; `deploy`, `push`,
-and `pull` use it from there (or take `--token` / `$SKMTC_HUB_TOKEN`
+validates it and stores it in `~/.skmtc/auth.json`; `deploy`,
+`promote`, `push`, and `pull` use it from there (or take `--token` / `$SKMTC_HUB_TOKEN`
 directly).
 
 ## Which command touches what
@@ -56,6 +57,7 @@ directly).
 | --- | --- | --- |
 | [`login`](../reference/cli/login.md) | PAT | store credential locally |
 | [`deploy`](../reference/cli/deploy.md) | stack | local project → new immutable version, deployed as a stack server |
+| [`promote`](../reference/cli/promote.md) | stack | `production` alias → one deployed version |
 | [`push`](../reference/cli/push.md) | project config | local `skmtc.config.json` → hub project |
 | [`pull`](../reference/cli/pull.md) | project config | hub project → local `skmtc.config.json` |
 | [`project`](../reference/cli/project.md) | project | create / remove a hub project from the local setup |
@@ -66,15 +68,17 @@ directly).
 
 The CLI ships bytes; the hub runs them. `deploy` stores a version and
 deploys it as a stack server, so a version that cannot build fails while
-you watch, not at first use. It never moves the `production` alias. Hub
-projects pin a version, and runs and promotion to `production` happen in
-the web app. That split keeps the CLI's surface small (no run
+you watch, not at first use. It never moves the stack's `production`
+alias. `promote` moves it, and to go back, you promote the earlier
+version. Hub projects pin a version, and their runs happen in the web
+app. That split keeps the CLI's surface small (no run
 orchestration) and keeps everything executable addressable by an
 immutable stack version.
 
 ## See also
 
 - [`deploy`](../reference/cli/deploy.md) — stack identity, versioning, and the deploy status
+- [`promote`](../reference/cli/promote.md) — the status check, the scopes, and the way back
 - [`push`](../reference/cli/push.md) / [`pull`](../reference/cli/pull.md) — config
   ownership in both directions
 - [`login`](../reference/cli/login.md) — browser sign-in, PAT storage and `--env`

@@ -8,8 +8,9 @@ then deploys that version and reports the server status. A stored version
 that is not deployed has no use, so one command does both steps. Versions
 are addressed by semver and cannot change after the hub stores them.
 
-`deploy` does not move the `production` alias. Hub projects pin a stack
-version, and the web app moves the alias.
+`deploy` does not move the stack's `production` alias.
+[`skmtc promote`](promote.md) moves it. To go back, promote the earlier
+version.
 
 A stack's identity on the hub is its **package name**: the project root
 `deno.json#name`, in `@account/slug` form. The `@account` scope can be a
@@ -418,6 +419,7 @@ echo "deploy: $STATUS"
 
 ## See also
 
+- [promote](promote.md) — point the `production` alias at a deployed version
 - [publish](publish.md) — the old name of `deploy`
 - [project](project.md) — create a hub project that pins a stack version
 - [overview](overview.md) — shared flags and strict-mode semantics

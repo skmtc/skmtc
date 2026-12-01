@@ -2,7 +2,7 @@
 
 > Sign in to skmtc-hub in the browser, or store a personal access token
 > (PAT) from stdin. The stored token becomes the default credential for
-> `publish`, `push`, `pull`, `project` and `api`.
+> `deploy`, `promote`, `push`, `pull`, `project` and `api`.
 
 `skmtc login` uses the OAuth device authorization grant (RFC 8628). It
 prints a link and a code. You open the link, sign in to the hub, check
@@ -11,7 +11,7 @@ the token in `~/.skmtc/auth.json`, so later hub commands need no
 `--token` flag or `$SKMTC_HUB_TOKEN`.
 
 The token can create and update APIs, projects and pipelines, publish
-schemas, store stack versions and deploy them, and create organizations
+schemas, store, deploy and promote stack versions, and create organizations
 and edit the ones you own, such as an organization's icon
 (`write:catalog`, `write:releases`, `admin:org`). A token from an
 earlier `skmtc login` keeps its old scopes: run `skmtc logout` and

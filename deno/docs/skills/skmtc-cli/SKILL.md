@@ -1,13 +1,14 @@
 ---
 name: skmtc-cli
-version: 0.6.3
+version: 0.6.4
 description: |
   Run the Skmtc CLI: create a project, install or clone published
   generators, set the schema source and enrichments, and generate code
   from an OpenAPI document. Use when the user asks
   to run skmtc, to generate code from an OpenAPI document, to install
   or customize a generator, to configure enrichments, to use Skmtc in
-  CI, or to deploy a stack to skmtc-hub. The CLI carries its own guide
+  CI, or to deploy a stack to skmtc-hub or promote it to production.
+  The CLI carries its own guide
   (`skmtc guide`), and this skill says how to reach it. To write or
   change generator source, use `skmtc-generator`.
 allowed-tools:
@@ -41,7 +42,8 @@ installed. This skill tells you how to reach it.
    first: it has the input modes, the exit codes and how to read an
    error. Then read the topic of your task, such as
    `skmtc guide setup`, `skmtc guide enrichments` or
-   `skmtc guide deploy`.
+   `skmtc guide deploy`. `deploy` never moves a stack's `production`
+   alias: `skmtc promote` does (`skmtc guide promote`).
 4. **Run each command with `--json`.** `skmtc --help` lists the
    commands, and `skmtc <cmd> -h` gives the flags of one.
 
