@@ -1,0 +1,86 @@
+import { goInitialisms, goKeywords, goPredeclared } from '@/src/keywords.ts'
+
+/** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
+const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+
+/**
+ * A name of the document, as Go writes it.
+ *
+ * Go has no keyword for visibility: a name that starts with a capital is
+ * exported, and any other name is not. A name has no underscore, and an
+ * initialism is in one case: `petId` is `PetID` or `petID`, and `api_url`
+ * is `APIURL` or `apiURL`.
+ *
+ * The three forms are:
+ *
+ * - {@link toExported}: a type, a field, a method, a constant (`PetID`);
+ * - {@link toUnexported}: a parameter, a variable (`petID`);
+ * - {@link toFileName}: a file (`pet_id`).
+ *
+ * Each form is a valid Go name for any text. Two texts can give one name
+ * (`user-id` and `user_id`): a {@link import('@/src/GoNameScope.ts').GoNameScope}
+ * makes the names of one list unique.
+ */
+export class GoName {
+  words: string[]
+
+  constructor(text: string) {
+    this.words = text.match(WORD) ?? []
+  }
+
+  /**
+   * The exported form: `PetID`. A name that would start with a digit, or
+   * with a letter of a script that has no capitals, starts with `X`:
+   * an exported name starts with a capital letter. A text with no letter and no digit gives `X`.
+   */
+  toExported(): string {
+    const name = this.words.map(word => new GoWord(word).toTitle()).join('')
+
+    return /^\p{Lu}/u.test(name) ? name : `X${name}`
+  }
+
+  /**
+   * The unexported form: `petID`. A keyword and a name that Go declares
+   * itself get a trailing underscore (`type_`, `string_`). A name that
+   * would start with a digit starts with an underscore.
+   */
+  toUnexported(): string {
+    const [first = '', ...rest] = this.words
+
+    const name = [first.toLowerCase(), ...rest.map(word => new GoWord(word).toTitle())].join('')
+
+    if (goKeywords.has(name) || goPredeclared.has(name)) {
+      return `${name}_`
+    }
+
+    return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `_${name}`
+  }
+
+  /**
+   * The form of a file name: `pet_id`. Go file names are in lower case,
+   * with underscores between the words.
+   */
+  toFileName(): string {
+    const name = this.words.map(word => word.toLowerCase()).join('_')
+
+    return name === '' ? 'x' : name
+  }
+}
+
+/** One word of a name. */
+class GoWord {
+  text: string
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  /** The word as a part of a name: an initialism in capitals, or a capital and lower case. */
+  toTitle(): string {
+    const upper = this.text.toUpperCase()
+
+    return goInitialisms.has(upper)
+      ? upper
+      : `${upper.slice(0, 1)}${this.text.slice(1).toLowerCase()}`
+  }
+}

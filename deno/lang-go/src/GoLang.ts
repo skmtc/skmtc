@@ -1,0 +1,37 @@
+import type { Lang } from '@skmtc/core'
+import invariant from 'npm:tiny-invariant@1.3.3'
+import { GoFile } from '@/src/GoFile.ts'
+import { GoDefinition } from '@/src/GoDefinition.ts'
+import { GoImport } from '@/src/GoImport.ts'
+import { GoIdentifier, isGoIdentifier } from '@/src/GoIdentifier.ts'
+import { toGoEntityType } from '@/src/createIdentifier.ts'
+
+/**
+ * The Go {@link Lang}: the static `lang` of
+ * {@link import('@/src/GoSnippet.ts').GoSnippet}, which every class built on it
+ * inherits. The engine reads it from the projection class and reaches Go
+ * only through these four factories.
+ *
+ * `noExport` and `description` have no Go form at this level. A name that
+ * is not exported starts with a lower-case letter, which is the
+ * generator's naming rule. The comment of a declaration comes from its
+ * value ({@link import('@/src/GoDefinition.ts').GoDocumented}).
+ */
+export const go: Lang = {
+  createFile: ({ path, settings }) => new GoFile({ path, settings }),
+
+  toDefinition: ({ context, identifier, value }) => {
+    invariant(
+      isGoIdentifier(identifier),
+      `GoDefinition needs a GoIdentifier to render '${identifier.name}', got a foreign identifier`
+    )
+
+    return new GoDefinition({ context, identifier, value })
+  },
+
+  // Go imports a package and never a name, so the identifier is not read.
+  toImport: ({ module }) => new GoImport({ path: module }),
+
+  toIdentifier: ({ name, type, typeName, exported }) =>
+    new GoIdentifier({ name, typeName, exported, type: toGoEntityType(type) })
+}
