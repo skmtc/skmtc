@@ -303,6 +303,48 @@ const run = async () => {
       })
     })
 
+  // The arguments and flags of `spectral lint`, with their short names, so
+  // that a call of Spectral runs with `skmtc` in its place. `--json` and
+  // `--project` are Skmtc's own.
+  const lintCommand = new Command()
+    .description(getCommandDescriptor('lint').description)
+    .arguments('[documents...:string]')
+    .option('--json', 'Print one JSON object: for each document the counts and, for each rule, its first 5 problems. Cannot be used with --format or --output.')
+    .option('--project <project:string>', 'Lint the schema source that the project stores.')
+    .option('-r, --ruleset <path:string>', 'A Spectral ruleset file. Defaults to .spectral.yaml, .spectral.yml or .spectral.json in the current folder, then to the recommended rules of spectral:oas.')
+    .option('-f, --format <format:string>', 'How to write the results: stylish (the default), json, text or github-actions.', { collect: true })
+    .option('-o, --output <path:string>', 'Write the results to a file, not to stdout.')
+    .option('-F, --fail-severity <severity:string>', 'Exit 1 for a result of this severity or a higher one: error (the default), warn, info or hint.')
+    .option('-D, --display-only-failures', 'Write only the results of the severity of --fail-severity or a higher one.')
+    .option('--stdin-filepath <path:string>', 'The path to give the document from stdin. Its $refs are read from there.')
+    .option('-e, --encoding <encoding:string>', 'The text encoding of the documents. utf8 by default.')
+    .option('--fail-on-unmatched-globs', 'Exit 2 when a glob matches no file.')
+    .option('--ignore-unknown-format', 'Leave out the warning for a document that is not OpenAPI.')
+    .option('--show-documentation-url', 'Accepted for Spectral. The rules of spectral:oas have no page of their own.')
+    .option('--resolver <path:string>', 'Not supported: exits 2. $refs to files are followed without one.')
+    .option('-v, --verbose', 'Name each document on stderr before it is linted.')
+    .option('-q, --quiet', 'Write the results and nothing else.')
+    .action(async (flags, ...documents) => {
+      const { renderLint } = await import('@/commands/lint.ts')
+      await renderLint({
+        documents: documents.flat().filter(document => document !== undefined),
+        projectName: flags.project,
+        jsonFlag: flags.json,
+        formats: flags.format,
+        output: flags.output,
+        ruleset: flags.ruleset,
+        failSeverity: flags.failSeverity,
+        displayOnlyFailures: flags.displayOnlyFailures,
+        stdinFilepath: flags.stdinFilepath,
+        encoding: flags.encoding,
+        failOnUnmatchedGlobs: flags.failOnUnmatchedGlobs,
+        ignoreUnknownFormat: flags.ignoreUnknownFormat,
+        resolver: flags.resolver,
+        verbose: flags.verbose,
+        quiet: flags.quiet
+      })
+    })
+
   const ejectCommand = new Command()
     .description(getCommandDescriptor('eject').description)
     // Optional in Cliffy so missing args route to the recipe error
@@ -842,6 +884,7 @@ const run = async () => {
     .command('bundle', bundleCommand)
     .command('clean', cleanCommand)
     .command('status', statusCommand)
+    .command('lint', lintCommand)
     .command('eject', ejectCommand)
     .command('adopt', adoptCommand)
     .command('describe', describeCommand)

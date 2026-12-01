@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Pets
+  version: '1'
+paths:
+  /pets:
+    get:
+      responses:
+        200:
+          description: The pets
+          content:
+            application/json:
+              schema:
+                $ref: parts/pet.yaml#/Pets
+    put:
+      tags: [pets and owners]
+      responses:
+        '200':
+          description: Done

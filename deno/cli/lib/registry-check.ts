@@ -20,6 +20,8 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // render builds a bundle outside the project from the locked pins,
   // bounded by a timeout, and degrades when that fails.
   'status',
+  // lint reads the documents it is given. The linter is part of the binary.
+  'lint',
   // eject/adopt move files between engine and user ownership — pure
   // local filesystem + config operations.
   'eject',

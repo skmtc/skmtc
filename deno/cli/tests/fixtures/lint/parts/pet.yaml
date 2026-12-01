@@ -1,0 +1,10 @@
+Pets:
+  type: array
+  items:
+    $ref: '#/Pet'
+Pet:
+  type: object
+  properties:
+    name:
+      type: string
+      example: 12
