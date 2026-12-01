@@ -381,8 +381,8 @@ and above. Thus the array holds the `error` and `warning` issues of
 the parse phase and the phase lines of the run, but not the `debug`
 issues.
 
-With
-[`attribution: false`](cli/deploy.md#generate-without-attribution), the
+In a run
+[without attribution](cli/deploy.md#generate-with-or-without-attribution), the
 lines with the counts of each generator come after the last subject. A
 run that fails while it renders a complete file before then does not
 have these lines. The render line counts only

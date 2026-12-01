@@ -482,14 +482,18 @@ the engine stops and your platform code begins.
 
 `server/src/createServer.ts` is a Hono app. Its main route is
 `POST /artifacts`: validate a body with exactly one of `schema` or
-`source` → convert → `toArtifacts` → `{ artifacts, manifest, logs,
-sidecars, generationMap }`. A run that fails has no `sidecars` or
+`source` → convert → `toArtifacts` → `{ artifacts, manifest, logs }`,
+and with `attribution: true` in the body also `sidecars` and
+`generationMap`. A run that fails has no `sidecars` or
 `generationMap`. The other routes include `GET /generators` and
 `POST /to-v3-json`. A production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.
 The MCP host already calls a deployed instance of this server.
 
-With `attribution: false` in the body, the server passes `onArtifact`
+From `@skmtc/server` 0.6.0, a request runs without attribution unless
+its body has `attribution: true` (0.5.x: unless it has
+`attribution: false`). A host that reads the generation map sends
+`attribution: true`. Without attribution, the server passes `onArtifact`
 and no `attribution`. It collects the files itself, because core then
 returns `artifacts: {}`. If the manifest has a `RUN_FAILED` issue, it
 drops the files. A host that uses `onArtifact` must do the same.
