@@ -18,7 +18,7 @@ Renders: `'.py'`. Generated code targets Python 3.12 or later.
 | Projection bases | `toPyModelProjectionBase`, `toPyOasOperationProjectionBase`, `toPyOasOperationIndexBase` |
 | Identifier kinds | `createClass`, `createTypeAlias`, `createVariable`, `createFunction` |
 | Producers | `PyClassValue`, `PyFunctionValue`, `PyParameters`, `PyParameter`, `PyBody`, `PyIndented`, `PyDocstring`, `PyDecorators`, `PyList`, `PyCall`, `PyKeywordArgument`, `PyDict`, `PyDictEntry`, `PySubscript` |
-| Names and literals | `PyNameScope`, `snakeCase`, `sanitizeIdentifier`, `toStringLiteral`, `toModuleName`, `pyKeywords`, `isPyIdentifierName` |
+| Names and literals | `PyNameScope`, `toInlineClassName`, `snakeCase`, `sanitizeIdentifier`, `toStringLiteral`, `toModuleName`, `pyKeywords`, `isPyIdentifierName` |
 
 ## What Python changes
 

@@ -4,6 +4,8 @@ import { sanitizeIdentifier } from '@/src/sanitizeIdentifier.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 import { toModuleName } from '@/src/toModuleName.ts'
 import { PyNameScope } from '@/src/PyNameScope.ts'
+import { toInlineClassName } from '@/src/toInlineClassName.ts'
+import { StackTrail } from '@skmtc/core'
 
 Deno.test('snakeCase keeps an acronym as one word', () => {
   assertEquals(snakeCase('petId'), 'pet_id')
@@ -77,4 +79,32 @@ Deno.test('PyNameScope gives each name once', () => {
   assertEquals(names.claim('self'), 'self_2')
   // The trap: a name that equals a number that was given out.
   assertEquals(names.claim('user_id_2'), 'user_id_2_2')
+})
+
+Deno.test('toInlineClassName names an inline schema from its place', () => {
+  const toName = (frames: string[]) => toInlineClassName(new StackTrail(frames))
+
+  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'shipTo']), 'OrderShipTo')
+  assertEquals(
+    toName(['paths', '/pets', 'post', 'requestBody', 'content', 'application/json', 'schema']),
+    'PetsPostBody'
+  )
+  assertEquals(
+    toName(['paths', '/store/inventory', 'get', 'responses', '200', 'content', 'application/json', 'schema']),
+    'StoreInventoryGetResponse200'
+  )
+  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'lines', 'items']), 'OrderLinesItem')
+})
+
+Deno.test('toInlineClassName keeps a property that is named as a keyword', () => {
+  // The trap: `content` and `schema` are keywords of the document too. Read
+  // by its text, such a property adds nothing, and the class takes the name
+  // of its parent.
+  const toName = (frames: string[]) => toInlineClassName(new StackTrail(frames))
+
+  assertEquals(toName(['components', 'schemas', 'Message', 'properties', 'content']), 'MessageContent')
+  assertEquals(toName(['components', 'schemas', 'Form', 'properties', 'schema']), 'FormSchema')
+  assertEquals(toName(['components', 'schemas', 'Form', 'properties', 'properties']), 'FormProperties')
+  // A component named as a keyword.
+  assertEquals(toName(['components', 'schemas', 'content', 'properties', 'text']), 'ContentText')
 })

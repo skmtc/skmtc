@@ -216,7 +216,9 @@ the position. `gen-pydantic` solves this as follows:
   router for a declaration.
 - In a type position, an inline object declares a class beside the
   definition that uses it and renders its name. The name comes from the
-  schema's `stackTrail` (`toInlineModelName` in `base.ts`).
+  schema's `stackTrail`: `toInlineClassName` of this package gives it,
+  and each generator that names the same inline schema gets the same
+  name.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
 - A generator that writes annotations of its own (the parameters of a
