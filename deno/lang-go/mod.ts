@@ -13,8 +13,8 @@
  * - Producers for Go syntax: {@link GoStruct}, {@link GoField},
  *   {@link GoTag}, {@link GoFunctionValue}, {@link GoParameter},
  *   {@link GoBlock}, {@link GoIf}, {@link GoIndented}, {@link GoList},
- *   {@link GoPointer}, {@link GoConstBlock}, {@link GoMethodSet} and
- *   {@link GoComment}. Each is a class that stores its parts and renders
+ *   {@link GoPointer}, {@link GoConstBlock}, {@link GoMethodSet},
+ *   {@link GoPathFormat} and {@link GoComment}. Each is a class that stores its parts and renders
  *   them in `toString()`.
  * - Names and literals: {@link GoName}, {@link GoNameScope},
  *   {@link toInlineTypeName}, {@link findInlineType},
@@ -99,6 +99,7 @@ export {
   type GoConstantArgs
 } from '@/src/GoConstBlock.ts'
 export { GoMethodSet, type GoMethodSetArgs } from '@/src/GoMethodSet.ts'
+export { GoPathFormat } from '@/src/GoPathFormat.ts'
 
 export { GoName } from '@/src/GoName.ts'
 export { GoNameScope } from '@/src/GoNameScope.ts'

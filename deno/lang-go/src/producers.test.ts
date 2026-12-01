@@ -7,6 +7,7 @@ import { GoIf } from '@/src/GoIf.ts'
 import { GoIndented } from '@/src/GoIndented.ts'
 import { GoList } from '@/src/GoList.ts'
 import { GoMethodSet } from '@/src/GoMethodSet.ts'
+import { GoPathFormat } from '@/src/GoPathFormat.ts'
 import { GoPointer } from '@/src/GoPointer.ts'
 import { GoField, GoStruct, GoTag, GoTags } from '@/src/GoStruct.ts'
 
@@ -132,4 +133,15 @@ Deno.test('GoMethodSet reads its methods when it renders', () => {
   methods.push('func (s *PetsService) Get() {}')
 
   assertEquals(`${methodSet}`, 'service\n\nfunc (s *PetsService) Get() {}')
+})
+
+Deno.test('GoPathFormat writes a path as a format string, with its placeholders in order', () => {
+  const format = new GoPathFormat('/pets/{petId}/toys/{toy-id}')
+
+  assertEquals(`${format}`, '"pets/%v/toys/%v"')
+  assertEquals(format.placeholders, ['petId', 'toy-id'])
+})
+
+Deno.test('GoPathFormat keeps a percent sign of the path as text', () => {
+  assertEquals(`${new GoPathFormat('/discount/50%/{id}')}`, '"discount/50%%/%v"')
 })
