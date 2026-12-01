@@ -33,7 +33,7 @@ jobs:
       # The version that built the wasm file in the CLI (deno/cli/lint/README.md).
       - name: Install Rust
         run: |
-          rustup toolchain install 1.100.0 --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup toolchain install 1.100.0 --profile minimal --component clippy
           rustup default 1.100.0
 
       - name: Run tests
@@ -43,11 +43,12 @@ jobs:
         run: cargo clippy --release -- -D warnings
 
       # A change to the crate with no new build in the CLI fails here, and so
-      # does a file in the CLI that is not a build of the crate.
+      # does a file in the CLI that is not a build of the crate. The script
+      # builds in a container, so the bytes are those of any other machine.
       - name: Check that the CLI ships a build of this crate
         run: |
           ./build-wasm.sh
-          built=$(sha256sum target/wasm32-unknown-unknown/release/skmtc_lint.wasm | cut -d' ' -f1)
+          built=$(sha256sum target/wasm-out/skmtc_lint.wasm | cut -d' ' -f1)
           shipped=$(sha256sum ../deno/cli/lint/skmtc_lint.wasm | cut -d' ' -f1)
           stated=$(grep -o 'SHA-256: `[0-9a-f]*`' ../deno/cli/lint/README.md | grep -o '[0-9a-f]\{64\}')
           echo "built:   $built"
