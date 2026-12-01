@@ -9,7 +9,7 @@ import { GoList } from '@/src/GoList.ts'
 import { GoMethodSet } from '@/src/GoMethodSet.ts'
 import { GoPathFormat } from '@/src/GoPathFormat.ts'
 import { GoPointer } from '@/src/GoPointer.ts'
-import { GoField, GoStruct, GoTag, GoTags } from '@/src/GoStruct.ts'
+import { GoField, GoOmitTag, GoStruct, GoTag, GoTags, isJsonTagName } from '@/src/GoStruct.ts'
 
 Deno.test('GoList leaves out an absent item and keeps a falsy value', () => {
   assertEquals(`${GoList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
@@ -62,7 +62,7 @@ Deno.test('GoStruct renders its fields with their comments and tags', () => {
       description: 'The name of the pet.',
       tags: [
         new GoTag({ key: 'json', name: 'name', options: ['omitzero'] }),
-        new GoTag({ key: 'url', name: 'name', omit: true })
+        new GoOmitTag({ key: 'url' })
       ]
     }),
     new GoField({ name: 'Extra', type: 'any' })
@@ -83,27 +83,25 @@ Deno.test('GoTag writes the name - so that the field is not left out', () => {
   // The trap: `json:"-"` leaves the field out of the JSON.
   assertEquals(`${new GoTag({ key: 'json', name: '-' })}`, 'json:"-,"')
   assertEquals(`${new GoTag({ key: 'json', name: '-', options: ['omitzero'] })}`, 'json:"-,omitzero"')
-  assertEquals(`${new GoTag({ key: 'url', name: 'limit', omit: true })}`, 'url:"-"')
 })
 
-Deno.test('GoTag with omit writes no option and does not read the name', () => {
+Deno.test('GoOmitTag leaves the field out, with no name and no option', () => {
   // The trap: `-,omitempty` is a field named `-`, and its value is sent.
-  assertEquals(`${new GoTag({ key: 'url', name: 'limit', omit: true, options: ['omitempty'] })}`, 'url:"-"')
-  assertEquals(`${new GoTag({ key: 'url', name: 'a,b', omit: true })}`, 'url:"-"')
+  assertEquals(`${new GoOmitTag({ key: 'url' })}`, 'url:"-"')
 })
 
-Deno.test('GoTag refuses a json name that encoding/json does not read', () => {
+Deno.test('isJsonTagName is the rule of encoding/json for a tag name', () => {
   // For each of these, encoding/json would use the Go name of the field.
   for (const name of ['', "a'b", 'temp\u00B0C', 'a\tb', '\u0E0A\u0E37\u0E48\u0E2D', 'a\uFEFFb']) {
-    assertThrows(() => new GoTag({ key: 'json', name }), Error, 'cannot be in a')
+    assertEquals(isJsonTagName(name), false)
   }
 
-  for (const name of ['\u540D\u524D', 'gr\u00F6\u00DFe', '$ref', 'odata.type', 'a b', '@type', 'x-y_z']) {
-    new GoTag({ key: 'json', name })
+  for (const name of ['\u540D\u524D', 'gr\u00F6\u00DFe', '$ref', 'odata.type', 'a b', '@type', 'x-y_z', '-']) {
+    assertEquals(isJsonTagName(name), true)
   }
 
-  // Another package has its own rule: this one only has to fit in the tag.
-  new GoTag({ key: 'url', name: "a'b" })
+  // GoTag does not make this check: the name only has to fit in the tag.
+  assertEquals(`${new GoTag({ key: 'json', name: "a'b" })}`, `json:"a'b"`)
 })
 
 Deno.test('GoTag refuses a name that the tag cannot hold', () => {

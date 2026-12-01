@@ -249,6 +249,8 @@ Deno.test('GoFile refuses a file or a folder that go build leaves out', () => {
 Deno.test('GoFile refuses a base path that go build leaves out', () => {
   const toFile = (basePath: string) => () => new GoFile({ path: '@/pets.go', settings: { basePath } })
 
+  // The fault is in the user's setting, and the message says so.
+  assertThrows(toFile('./_gen'), Error, 'in settings.basePath')
   assertThrows(toFile('./_gen'), Error, "leaves out '_gen'")
   assertThrows(toFile('./src/__generated__'), Error, "leaves out '__generated__'")
   assertThrows(toFile('./testdata'), Error, "leaves out 'testdata'")

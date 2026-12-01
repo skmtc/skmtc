@@ -186,7 +186,9 @@ A producer does not align the columns of a struct. A project sets
 | `GoIf({ condition, statements })` | `if err != nil { … }` |
 | `GoStruct(fields)` | `struct { … }` |
 | `GoField({ name, type, tags?, description? })` | `Name string` and its tag, with its comment above |
-| `GoTag({ key, name, options?, omit? })` | `json:"name,omitzero"`. `omit: true` gives `url:"-"`, with no option. The name `-` is written `-,`. A name that the tag cannot hold stops the run: for `json`, the rule is the one of `encoding/json` (not empty; letters, digits, spaces and common signs). For another key, no comma, quote, backslash or backtick |
+| `GoTag({ key, name, options? })` | `json:"name,omitzero"`. The name `-` with no option is written `-,`. A name with a comma, a quote, a backslash or a backtick stops the run |
+| `GoOmitTag({ key })` | `url:"-"`: the package leaves the field out |
+| `isJsonTagName(name)` | Whether `encoding/json` reads the name from a tag: not empty, and letters, digits, spaces and common signs only. For any other name it uses the Go name of the field, with no error. Call it on each property name in your router case for an object, and throw there with the pointer of the schema. `GoTag` does not make this check |
 | `GoFunctionValue({ parameters, results, statements })` | `(ctx context.Context) (*Pet, error) { … }` |
 | `GoParameter({ name, type })` | `petID int64` |
 | `GoPointer({ type, pointer })` | `*string`, or `string` |
@@ -257,7 +259,8 @@ the position. `gen-go-json` solves this as follows:
 | A `time.Time` field is written as `{}` | The model is a `type` made from `time.Time`. Declare it as an `alias` |
 | `refers to a definition in '…', which is in another folder` | Put the two files in one folder in `toExportPath` |
 | `cannot be a Go file` | `go build` would leave the file out or build it for one target. Make the name with `GoName.toFileName()` in `toExportPath` |
-| `cannot be in a 'json' struct tag` | A property name is empty, or has a character that `encoding/json` does not read from a tag (a quote, a comma, `°`, a tab). Give it another name with an overlay |
+| `cannot be in a 'json' struct tag` | A property name has a comma, a quote, a backslash or a backtick, and no tag can hold it. The field needs marshal code of its own: clone the generator and write it |
+| `Base path … cannot hold Go files` | A folder of `settings.basePath` starts with `_` or `.`, or is named `testdata` or `vendor`. Change `basePath` in the `client.json` of the project |
 | `The method '…' has no receiver` | Return `typeName` with `type: 'method'` from `toIdentifierType` |
 | A type renders with no methods | `GoMethodSet` got a copy of `definitions`. Give it the array itself |
 | A zero (`0`, `""`) is not sent | The field is a value with `omitzero`. A value that can be absent is a pointer |

@@ -63,6 +63,12 @@ const hasGoImportFields = (entry: object): entry is GoImportFields =>
  *   another package, and its import needs the path of the Go module,
  *   which the engine does not know.
  */
+/**
+ * A folder that `go build` leaves out: its name starts with `_` or `.`,
+ * or is `testdata` or `vendor`. The folders `.` and `..` are not names.
+ */
+const LEFT_OUT_FOLDER = /^([._].*[^.]|_|testdata|vendor)$/
+
 export class GoFile extends CodeFileBase {
   packageName: string
 
@@ -80,10 +86,22 @@ export class GoFile extends CodeFileBase {
     const fileName = basename(path)
 
     // The folders of `basePath` are a part of the path that `go build` reads.
-    const folders = [...toWorkspacePath(settings?.basePath ?? '').split('/'), ...toPackageFolder(path).split('/')]
+    // The user sets them, so their fault has its own message.
+    const baseFolder = toWorkspacePath(settings?.basePath ?? '')
+      .split('/')
+      .find(folder => LEFT_OUT_FOLDER.test(folder))
+
+    if (baseFolder !== undefined) {
+      throw new Error(
+        `Base path '${settings?.basePath}' cannot hold Go files: 'go build' leaves out ` +
+          `'${baseFolder}'. It reads no folder whose name starts with '_' or '.', and no folder ` +
+          `named 'testdata' or 'vendor'. Give the folder another name in settings.basePath, in ` +
+          `the client.json of the project.`
+      )
+    }
 
     const ignored = [
-      ...folders.filter(folder => /^([._].*[^.]|_|testdata|vendor)$/.test(folder)),
+      ...toPackageFolder(path).split('/').filter(folder => LEFT_OUT_FOLDER.test(folder)),
       ...[fileName].filter(name => /^[._]/.test(name))
     ].at(0)
 
@@ -91,7 +109,7 @@ export class GoFile extends CodeFileBase {
       throw new Error(
         `Export path '${path}' cannot be a Go file: 'go build' leaves out '${ignored}'. It reads ` +
           `no file or folder whose name starts with '_' or '.', and no folder named 'testdata' ` +
-          `or 'vendor'. Give it another name in toExportPath, or in settings.basePath.`
+          `or 'vendor'. Give it another name in toExportPath.`
       )
     }
 

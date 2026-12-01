@@ -11,14 +11,15 @@
  *   {@link GoDefinition}, the `register` functions and the three
  *   projection bases.
  * - Producers for Go syntax: {@link GoStruct}, {@link GoField},
- *   {@link GoTag}, {@link GoFunctionValue}, {@link GoParameter},
+ *   {@link GoTag}, {@link GoOmitTag}, {@link GoFunctionValue}, {@link GoParameter},
  *   {@link GoBlock}, {@link GoIf}, {@link GoIndented}, {@link GoList},
  *   {@link GoPointer}, {@link GoConstBlock}, {@link GoMethodSet},
  *   {@link GoPathFormat} and {@link GoComment}. Each is a class that stores its parts and renders
  *   them in `toString()`.
  * - Names and literals: {@link GoName}, {@link GoNameScope},
  *   {@link toInlineTypeName}, {@link findInlineType},
- *   {@link toStringLiteral}, {@link toPackageName}.
+ *   {@link toStringLiteral}, {@link isJsonTagName},
+ *   {@link toPackageName}.
  *
  * Generated code targets Go 1.24 or later.
  */
@@ -81,7 +82,9 @@ export {
   GoStruct,
   GoField,
   GoTag,
+  GoOmitTag,
   GoTags,
+  isJsonTagName,
   type GoFieldArgs,
   type GoTagArgs
 } from '@/src/GoStruct.ts'

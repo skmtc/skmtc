@@ -33,7 +33,7 @@ export type GoFieldArgs = {
   /** The Go name. An exported name starts with a capital. */
   name: string
   type: Stringable
-  tags?: GoListItem<GoTag>[]
+  tags?: GoListItem<GoTag | GoOmitTag>[]
   description?: string
 }
 
@@ -63,19 +63,6 @@ export class GoField {
   }
 }
 
-/**
- * The options of a tag whose field is not left out. The name `-` with no
- * option would leave the field out, so it gets an empty option: the
- * comma after `-` makes it a name.
- */
-class GoTagOptions {
-  values: string[]
-
-  constructor({ name, options }: { name: string; options: string[] }) {
-    this.values = name === '-' && options.length === 0 ? [''] : options
-  }
-}
-
 /** Constructor arguments for {@link GoTag}. */
 export type GoTagArgs = {
   /** The package that reads the tag: `json`, `url`. */
@@ -84,8 +71,6 @@ export type GoTagArgs = {
   name: string
   /** What follows the name: `omitzero`, `omitempty`. */
   options?: string[]
-  /** Whether the package leaves the field out: the tag is then `key:"-"`. */
-  omit?: boolean
 }
 
 /**
@@ -97,10 +82,21 @@ const TAG_NAME = /^[^,"\\`]*$/
 /**
  * A name that `encoding/json` reads from a tag (`isValidTag` in its
  * source): not empty, and each character is a letter, a digit, a space or
- * one of a fixed list of signs. For any other name, it uses the Go name
- * of the field as the JSON name, with no error.
+ * one of a fixed list of signs.
  */
 const JSON_TAG_NAME = /^[\p{L}\p{Nd} !#$%&()*+\-./:;<=>?@[\]^_{|}~]+$/u
+
+/**
+ * Whether `encoding/json` reads this name from a `json` tag. For a name
+ * it does not read (an empty name, `a'b`, `temp°C`), it uses the Go name
+ * of the field as the JSON name, with no error.
+ *
+ * {@link GoTag} does not make this check: it takes any key, and it cannot
+ * name the schema. A generator that writes `json` tags calls it on the
+ * raw property name in its router case for an object, where it holds the
+ * `stackTrail`, and throws there with the pointer of the schema.
+ */
+export const isJsonTagName = (name: string): boolean => JSON_TAG_NAME.test(name)
 
 /**
  * One key of a struct tag: `json:"name,omitzero"`.
@@ -108,39 +104,53 @@ const JSON_TAG_NAME = /^[\p{L}\p{Nd} !#$%&()*+\-./:;<=>?@[\]^_{|}~]+$/u
  * The packages that read a tag cut it at each comma and read the first
  * part as the name. Two names need care:
  *
- * - `-` alone means "leave this field out". A wire name of `-` is
- *   written `-,`. To leave a field out, pass `omit: true`: the tag is
- *   then `-` with no option, because `-` with an option is a name.
- * - A name that the tag cannot hold stops the run in the constructor:
- *   the package would read another name, with no error. For `json`, the
- *   rule is the one of `encoding/json`: a name is not empty, and has
- *   letters, digits, spaces and common signs only. For any other key, a
- *   name has no comma, quote, backslash or backtick.
+ * - `-` alone means "leave this field out". A wire name of `-` with no
+ *   option is written `-,`. To leave a field out, use {@link GoOmitTag}.
+ * - A name with a comma, a quote, a backslash or a backtick stops the run
+ *   in the constructor: no tag can hold it. For the names that
+ *   `encoding/json` does not read, see {@link isJsonTagName}.
  */
 export class GoTag {
   key: string
   name: string
   options: string[]
 
-  constructor({ key, name, options = [], omit = false }: GoTagArgs) {
-    const rule = key === 'json' ? JSON_TAG_NAME : TAG_NAME
-
-    if (!omit && !rule.test(name)) {
+  constructor({ key, name, options = [] }: GoTagArgs) {
+    if (!TAG_NAME.test(name)) {
       throw new Error(
-        `The name ${JSON.stringify(name)} cannot be in a '${key}' struct tag: it is empty, or it ` +
-          `has a character that the tag cannot hold, and Go would read another name. Give the ` +
-          `property another name with an overlay, or clone the generator and write the marshal ` +
-          `code for it.`
+        `The name ${JSON.stringify(name)} cannot be in a '${key}' struct tag: it has a comma, a ` +
+          `quote, a backslash or a backtick, and Go would read another name. Clone the ` +
+          `generator and write the marshal code for this field.`
       )
     }
 
     this.key = key
-    this.name = omit ? '-' : name
-    this.options = omit ? [] : new GoTagOptions({ name, options }).values
+    this.name = name
+    this.options = options
   }
 
   toString(): string {
-    return `${this.key}:${toStringLiteral([this.name, ...this.options].join(','))}`
+    const value = [this.name, ...this.options].join(',')
+
+    // `-` alone leaves the field out: the comma makes it a name.
+    return `${this.key}:${toStringLiteral(value === '-' ? '-,' : value)}`
+  }
+}
+
+/**
+ * The tag that makes a package leave the field out: `url:"-"`. It has no
+ * name and no option, because `-` with an option is a field named `-`.
+ */
+export class GoOmitTag {
+  key: string
+
+  /** @param key The package that reads the tag: `json`, `url`. */
+  constructor({ key }: { key: string }) {
+    this.key = key
+  }
+
+  toString(): string {
+    return `${this.key}:"-"`
   }
 }
 
@@ -151,9 +161,9 @@ export class GoTag {
  * A tag is a raw string, in backticks. No {@link GoTag} holds a backtick.
  */
 export class GoTags {
-  tags: GoList<GoTag>
+  tags: GoList<GoTag | GoOmitTag>
 
-  constructor(tags: GoListItem<GoTag>[]) {
+  constructor(tags: GoListItem<GoTag | GoOmitTag>[]) {
     this.tags = new GoList(tags, { separator: ' ' })
   }
 
