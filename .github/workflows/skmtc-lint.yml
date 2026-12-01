@@ -1,19 +1,21 @@
 name: skmtc-lint
 
-# The Rust crate of the OpenAPI linter. `deno/cli/lint/skmtc_lint.wasm` is a
-# build of it that is checked in, so this job does not make the file: it
-# checks that the crate passes its tests and still builds for wasm.
+# The Rust crate of the OpenAPI linter, and the build of it that the CLI
+# ships (`deno/cli/lint/skmtc_lint.wasm`). The job checks that the crate
+# passes its tests, and that the file in the CLI is a build of this crate.
 
 on:
   push:
     branches: [main]
     paths:
       - 'skmtc-lint/**'
+      - 'deno/cli/lint/**'
       - '.github/workflows/skmtc-lint.yml'
   pull_request:
     branches: [main]
     paths:
       - 'skmtc-lint/**'
+      - 'deno/cli/lint/**'
       - '.github/workflows/skmtc-lint.yml'
 
 jobs:
@@ -40,5 +42,19 @@ jobs:
       - name: Run clippy
         run: cargo clippy --release -- -D warnings
 
-      - name: Build the wasm module
-        run: cargo build --release --lib --target wasm32-unknown-unknown
+      # A change to the crate with no new build in the CLI fails here, and so
+      # does a file in the CLI that is not a build of the crate.
+      - name: Check that the CLI ships a build of this crate
+        run: |
+          ./build-wasm.sh
+          built=$(sha256sum target/wasm32-unknown-unknown/release/skmtc_lint.wasm | cut -d' ' -f1)
+          shipped=$(sha256sum ../deno/cli/lint/skmtc_lint.wasm | cut -d' ' -f1)
+          stated=$(grep -o 'SHA-256: `[0-9a-f]*`' ../deno/cli/lint/README.md | grep -o '[0-9a-f]\{64\}')
+          echo "built:   $built"
+          echo "shipped: $shipped"
+          echo "stated:  $stated"
+          test "$built" = "$shipped"
+          test "$built" = "$stated"
+
+      - name: Check that the CLI has the notices of this crate
+        run: cmp THIRD_PARTY_NOTICES.md ../deno/cli/lint/THIRD_PARTY_NOTICES.md

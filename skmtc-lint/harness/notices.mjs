@@ -1,4 +1,4 @@
-// Writes THIRD_PARTY_NOTICES.md from the licence files of the packages that
+// Writes THIRD_PARTY_NOTICES.md from the license files of the packages that
 // skmtc-lint is translated from, has data from, or is built with.
 //
 // usage: node harness/notices.mjs [--check]
@@ -18,14 +18,14 @@ const only = list => {
   return list[0]
 }
 
-/** A package of npm: its version, licence and licence text. */
+/** A package of npm: its version, license and license text. */
 const npm = (folder, name) => {
   const path = realpathSync(join(root, folder, 'node_modules', name))
   const { version, license } = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'))
   const file = readdirSync(path).find(f => /^licen[cs]e/i.test(f))
   // This one has none, but is in the same repository as the others.
   const text = file ? readFileSync(join(path, file), 'utf8') : name === '@stoplight/spectral-runtime' ? npm(folder, '@stoplight/spectral-core').text : undefined
-  if (!text) throw new Error(`${name} has no licence file`)
+  if (!text) throw new Error(`${name} has no license file`)
   return { name, version, license, text }
 }
 
@@ -37,11 +37,11 @@ const crates = () => {
   const lines = [...new Set(tree.split('\n').map(line => line.replace(' (*)', '').trim()))].filter(line => line && !line.startsWith('skmtc-lint '))
   const registry = `${homedir()}/.cargo/registry/src`
   return lines.sort().map(line => {
-    const [, name, version, licences] = line.match(/^(\S+) v(\S+)(?: \([^)]*\))?\|(.*)$/)
+    const [, name, version, licenses] = line.match(/^(\S+) v(\S+)(?: \([^)]*\))?\|(.*)$/)
     const path = only(readdirSync(registry).map(index => `${registry}/${index}/${name}-${version}`).filter(existsSync))
-    const isMit = /\bMIT\b/.test(licences)
+    const isMit = /\bMIT\b/.test(licenses)
     const file = isMit ? 'LICENSE-MIT' : 'LICENSE'
-    return { name, version, license: isMit ? 'MIT' : licences, text: readFileSync(`${path}/${file}`, 'utf8') }
+    return { name, version, license: isMit ? 'MIT' : licenses, text: readFileSync(`${path}/${file}`, 'utf8') }
   })
 }
 
@@ -82,14 +82,14 @@ const text = `# Third-party notices
 
 skmtc-lint is in part a translation of other projects to Rust. It also has
 data files from other projects, and is built with libraries. This file has
-their copyright notices and licences. \`harness/notices.mjs\` writes it.
+their copyright notices and licenses. \`harness/notices.mjs\` writes it.
 
 ## Translated to Rust
 
 These are the work of their authors. The files named here were translated from
 their JavaScript and TypeScript to Rust, and changed.
 
-${table(['Project', 'Version', 'Licence', 'Copyright', 'Where'], translated.map(p => [...about(p), p.where]))}
+${table(['Project', 'Version', 'License', 'Copyright', 'Where'], translated.map(p => [...about(p), p.where]))}
 
 \`@stoplight/yaml-ast-parser\` is Stoplight's fork of MuleSoft's
 \`yaml-ast-parser\`, which is a fork of \`js-yaml\`.
@@ -101,7 +101,7 @@ ${table(['Project', 'Version', 'Licence', 'Copyright', 'Where'], translated.map(
 These are copies without changes.
 
 ${table(
-  ['Files', 'From', 'Licence', 'Copyright'],
+  ['Files', 'From', 'License', 'Copyright'],
   [
     ['src/schema/oas-2.0.json, oas-3.0.json, oas-3.1, oas-3.2', 'The OpenAPI Specification, as `@stoplight/spectral-rulesets` has it', 'Apache-2.0', 'Copyright The Linux Foundation<br>Copyright 2018 Stoplight, Inc.'],
     ['src/schema/draft-04.json', 'JSON Schema, as `ajv-draft-04` has it', jsonSchema.license, copyrights(jsonSchema.text).join('<br>')],
@@ -111,17 +111,17 @@ ${table(
 
 ## Compiled into the library and the wasm module
 
-Where a library can be had under several licences, this is the one it is used
+Where a library can be had under several licenses, this is the one it is used
 under. Rust's COPYRIGHT-library.html has the notices for the parts of its
 standard library.
 
-${table(['Library', 'Version', 'Licence', 'Copyright'], compiled.map(about))}
+${table(['Library', 'Version', 'License', 'Copyright'], compiled.map(about))}
 
 ## Bundled into the VS Code extension
 
-${table(['Library', 'Version', 'Licence', 'Copyright'], bundled.map(about))}
+${table(['Library', 'Version', 'License', 'Copyright'], bundled.map(about))}
 
-## Licences
+## Licenses
 
 ### Apache License 2.0
 

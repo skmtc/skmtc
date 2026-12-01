@@ -83,30 +83,32 @@ const port = parentPort
 
 const answer = (response: LintResponse): void => port.postMessage(response)
 
-/** The document being linted. */
-let current: { id: number; session: Session } | undefined
+type Linting = { id: number; session: Session }
+
+/** The document being linted, when there is one. */
+const linting: { current?: Linting } = {}
 
 /** Asks for files, or lints when there are none to ask for. */
-const goOn = ({ id, session }: NonNullable<typeof current>): LintResponse => {
+const goOn = ({ id, session }: Linting): LintResponse => {
   const paths = session.wanted()
   if (paths.length > 0) return { kind: 'wanted', id, paths }
-  current = undefined
+  linting.current = undefined
   return { kind: 'done', id, outcome: session.finish() }
 }
 
 const respond = (message: unknown): LintResponse | undefined =>
   match(requestSchema.parse(message))
     .with({ kind: 'lint' }, ({ id, document, ruleset }) => {
-      current = { id, session: new Session() }
-      if (!current.session.start(document)) return { kind: 'done' as const, id, outcome: { kind: 'refused' as const } }
-      if (ruleset) current.session.setRuleset(ruleset)
-      return goOn(current)
+      linting.current = { id, session: new Session() }
+      if (!linting.current.session.start(document)) return { kind: 'done' as const, id, outcome: { kind: 'refused' as const } }
+      if (ruleset) linting.current.session.setRuleset(ruleset)
+      return goOn(linting.current)
     })
     .with({ kind: 'files' }, ({ id, files }) => {
-      if (current?.id !== id) return undefined
-      const { session } = current
+      if (linting.current?.id !== id) return undefined
+      const { session } = linting.current
       files.forEach((file) => session.add(file))
-      return goOn(current)
+      return goOn(linting.current)
     })
     .exhaustive()
 

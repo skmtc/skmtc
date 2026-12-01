@@ -185,6 +185,20 @@ with its file and line, and exits `2`:
 
 A lint that passes means that every rule the ruleset asks for ran.
 
+## Time limit
+
+`lint` has no time limit for a document. The example rules test each
+example against the `pattern` of its schema, and a `pattern` can take
+exponential time. Most such patterns get an answer in linear time, but
+one with a lookaround or a backreference does not. When you lint
+documents that you did not write, set a time limit on the CI step.
+
+## Windows
+
+`lint` gives the same results on Windows, with Windows paths. The
+comparison of its output with the output of Spectral runs only on macOS
+and Linux.
+
 ## Differences from Spectral
 
 - With no ruleset file, Spectral stops. `lint` uses the recommended

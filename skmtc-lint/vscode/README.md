@@ -40,11 +40,11 @@ These are not supported, and the ruleset says so where they are:
 | `skmtc.lint.languages` | `json`, `jsonc`, `yaml` | Languages of the documents to lint. |
 | `skmtc.lint.ruleset` | the nearest | The ruleset to lint with. |
 
-## Licences
+## Licenses
 
 The linter is in part a translation of Spectral, by Stoplight, and of the
 projects it is built with. `dist/THIRD_PARTY_NOTICES.md` in the extension has
-their copyright notices and licences.
+their copyright notices and licenses.
 
 ## Limits
 

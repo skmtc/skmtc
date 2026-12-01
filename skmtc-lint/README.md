@@ -45,11 +45,11 @@ the `schema` function's draft-04, first-error AJV; `META_04` and `META_2020`
 check a schema against its meta-schema; `DOCUMENT` is the precompiled Ajv2020
 document validators (`allErrors`, `ajv-errors`, `inlineRefs: false`).
 
-## Licences
+## Licenses
 
 skmtc-lint is in part a translation of Spectral and the projects it is built
 with. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has their copyright
-notices and licences, and those of the data files and libraries in it. The
+notices and licenses, and those of the data files and libraries in it. The
 extension's package has a copy. After a change of dependencies, or of what is
 translated from where:
 

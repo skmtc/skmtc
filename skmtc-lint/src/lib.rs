@@ -2,7 +2,7 @@
 //! and within Cloudflare Workers' 128 MB memory limit.
 //!
 //! It is in part a translation of Spectral and of the projects it is built
-//! with. THIRD_PARTY_NOTICES.md has their copyright notices and licences.
+//! with. THIRD_PARTY_NOTICES.md has their copyright notices and licenses.
 
 pub mod diagnostics;
 pub mod doc;

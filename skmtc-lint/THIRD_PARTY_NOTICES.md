@@ -2,14 +2,14 @@
 
 skmtc-lint is in part a translation of other projects to Rust. It also has
 data files from other projects, and is built with libraries. This file has
-their copyright notices and licences. `harness/notices.mjs` writes it.
+their copyright notices and licenses. `harness/notices.mjs` writes it.
 
 ## Translated to Rust
 
 These are the work of their authors. The files named here were translated from
 their JavaScript and TypeScript to Rust, and changed.
 
-| Project | Version | Licence | Copyright | Where |
+| Project | Version | License | Copyright | Where |
 | --- | --- | --- | --- | --- |
 | @stoplight/spectral-core | 1.24.1 | Apache-2.0 | Copyright 2018 Stoplight, Inc. | src/lint.rs, src/doc.rs, src/ruleset.rs, src/diagnostics.rs |
 | @stoplight/spectral-runtime | 1.1.6 | Apache-2.0 | Copyright 2018 Stoplight, Inc. | src/lint.rs, src/doc.rs, src/ruleset.rs, src/diagnostics.rs |
@@ -41,7 +41,7 @@ their JavaScript and TypeScript to Rust, and changed.
 
 These are copies without changes.
 
-| Files | From | Licence | Copyright |
+| Files | From | License | Copyright |
 | --- | --- | --- | --- |
 | src/schema/oas-2.0.json, oas-3.0.json, oas-3.1, oas-3.2 | The OpenAPI Specification, as `@stoplight/spectral-rulesets` has it | Apache-2.0 | Copyright The Linux Foundation<br>Copyright 2018 Stoplight, Inc. |
 | src/schema/draft-04.json | JSON Schema, as `ajv-draft-04` has it | BSD-3-Clause or AFL-3.0 | Copyright (c) 2022 JSON Schema Specification Authors |
@@ -49,11 +49,11 @@ These are copies without changes.
 
 ## Compiled into the library and the wasm module
 
-Where a library can be had under several licences, this is the one it is used
+Where a library can be had under several licenses, this is the one it is used
 under. Rust's COPYRIGHT-library.html has the notices for the parts of its
 standard library.
 
-| Library | Version | Licence | Copyright |
+| Library | Version | License | Copyright |
 | --- | --- | --- | --- |
 | form_urlencoded | 1.2.3 | MIT | Copyright (c) 2013-2016 The rust-url developers |
 | icu_collections | 2.4.0 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
@@ -85,13 +85,13 @@ standard library.
 
 ## Bundled into the VS Code extension
 
-| Library | Version | Licence | Copyright |
+| Library | Version | License | Copyright |
 | --- | --- | --- | --- |
 | ts-pattern | 5.9.2 | MIT | Copyright (c) 2021 Gabriel Vergnaud |
 | tiny-invariant | 1.3.3 | MIT | Copyright (c) 2019 Alexander Reardon |
 | zod | 4.1.12 | MIT | Copyright (c) 2025 Colin McDonnell |
 
-## Licences
+## Licenses
 
 ### Apache License 2.0
 
