@@ -114,7 +114,7 @@ Deno.test('mod.ts - promote with no --version exits 2 with the usage line and ne
   }
 })
 
-// --- api publish from GitHub Actions---------------------------------------------
+// --- api publish from GitHub Actions ---------------------------------------------
 
 const toDenoDir = async (): Promise<string> => {
   const output = await new Deno.Command(Deno.execPath(), {
