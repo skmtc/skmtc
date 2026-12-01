@@ -1243,7 +1243,8 @@
       },
       "lang-go": {
         "dependencies": [
-          "jsr:@skmtc/core@~0.63.4"
+          "jsr:@skmtc/core@~0.63.4",
+          "jsr:@std/path@^1.0.9"
         ]
       },
       "lang-kotlin": {
