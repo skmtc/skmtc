@@ -55,8 +55,8 @@ type GenerateResult = {
   /** Per-file attribution sidecars (byte-range → producer). Present only
    *  with `attribution: true`, and absent when the run failed. */
   sidecars?: Record<string, Sidecar>;
-  /** Per-Definition generation-map index (file → schema origin). Absent
-   *  when `sidecars` is. */
+  /** Per-Definition generation-map index (file → schema origin). Present
+   *  and absent as `sidecars` is. */
   generationMap?: GenerationMapEntry[];
 };
 

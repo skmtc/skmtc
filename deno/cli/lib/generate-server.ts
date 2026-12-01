@@ -78,9 +78,13 @@ export const generateWithServer = async ({
     response = await fetch(endpoint, {
       method: 'POST',
       headers,
-      // `writeGeneratedFiles` reads the sidecars and the generation map, and
-      // `@skmtc/server` from 0.6.0 makes them only when the request asks. An
-      // older server ignores the field and makes them anyway.
+      // `generateLocal` reads the sidecars and the generation map, and writes
+      // them when anchors are on. `@skmtc/server` from 0.6.0 makes them only
+      // when the request asks. 0.5.x honors the field, and a server before
+      // 0.5.0 ignores it and makes them anyway. The request asks for them
+      // also when anchors are off: a run with attribution gives the renders
+      // that `status` and `eject` compare with, and it does not fail for a
+      // stack that inserts a projection its entry does not list.
       body: JSON.stringify({
         protocol,
         schema: schemaContents,

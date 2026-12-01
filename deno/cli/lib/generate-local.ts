@@ -151,7 +151,9 @@ export const generateLocal = async ({
     writeLogLines({ manifestPath, logs })
 
     let anchorsStats: GenerateLocalAnchorsStats | undefined
-    if (sidecars && generationMap && !isFailedRun(manifest)) {
+    // `attribution` is set only when anchors are on. A stack server can give
+    // sidecars when they are off, and those are not written.
+    if (attribution !== undefined && sidecars && generationMap && !isFailedRun(manifest)) {
       // Host-side post-pass, two steps per sidecar:
       // 1. `upgradeSidecar` — the worker built sidecars without a parser
       //    (empty AST paths); re-resolve landmarks + paths against the

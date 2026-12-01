@@ -224,7 +224,38 @@ Deno.test("POST /artifacts - attribution: true adds a sidecar for each file and 
     Object.keys(body.sidecars).sort(),
     Object.keys(plain.artifacts).sort(),
   );
-  assertEquals(Array.isArray(body.generationMap), true);
+  // An empty map would pass a check of its type only.
+  assertEquals(
+    body.generationMap.map((
+      { f, name, g, s }: { f: string; name: string; g: string; s: string },
+    ) => ({ f, name, g, s })),
+    [
+      {
+        f: "@/shapes/Tag.generated.txt",
+        name: "TagShape",
+        g: "shapes",
+        s: "#/components/schemas/Tag",
+      },
+      {
+        f: "@/shapes/Zed.generated.txt",
+        name: "ZedShape",
+        g: "shapes",
+        s: "#/components/schemas/Zed",
+      },
+      {
+        f: "@/checks/Tag.generated.txt",
+        name: "TagCheck",
+        g: "checks",
+        s: "#/components/schemas/Tag",
+      },
+      {
+        f: "@/checks/Zed.generated.txt",
+        name: "ZedCheck",
+        g: "checks",
+        s: "#/components/schemas/Zed",
+      },
+    ],
+  );
 });
 
 // The run gives the file of Tag when Tag's generators have run. The generator

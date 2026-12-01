@@ -354,15 +354,17 @@ const artifactsResponse = (): Schema => ({
       type: "object",
       additionalProperties: ref("Sidecar"),
       description:
-        "Per-file attribution sidecars keyed by output path. Absent with " +
-        "`attribution: false` and when the run failed.",
+        "Per-file attribution sidecars keyed by output path. Present only " +
+        "with `attribution: true` in the request, and absent when the run " +
+        "failed.",
     },
     generationMap: {
       type: "array",
       items: ref("GenerationMapEntry"),
       description:
-        "Per-Definition generation-map index (file → schema origin). Absent " +
-        "when `sidecars` is.",
+        "Per-Definition generation-map index (file → schema origin). " +
+        "Present only with `attribution: true` in the request, and absent " +
+        "when the run failed.",
     },
     source: ref("ResolvedSource"),
   },
@@ -548,9 +550,10 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
         summary: "Generate code artifacts from a schema",
         description:
           "Parse → transform → render the schema through the bundled " +
-          "generators, returning the generated files, the run manifest, and the " +
-          "attribution sidecars + generation map (left out with " +
-          "`attribution: false`). The schema arrives inline " +
+          "generators, returning the generated files and the run manifest. " +
+          "With `attribution: true` in the request, the response also has " +
+          "the attribution sidecars + generation map; a request without the " +
+          "field has neither. The schema arrives inline " +
           "(`schema`) or by URL (`source` — fetched by the server, echoed back " +
           "with its resolved URL and content digest); `protocol` is inferred " +
           "from the document when omitted.",
