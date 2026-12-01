@@ -344,6 +344,42 @@ env vars, spawns only `deno` (bundle) and `sh` (typecheck), and needs
 imports, so those grants are dropped. Empirically validated against
 `doctor` / `generate` / `bundle`.
 
+<!-- topic lint: Check an OpenAPI document with Spectral's rules, in place of spectral lint -->
+## Checking an OpenAPI document
+
+```bash
+skmtc lint openapi.yaml --json          # one document
+skmtc lint --project <project> --json   # the schema source that the project stores
+skmtc lint 'specs/**/*.yaml' -f github-actions   # in CI: annotations on the pull request
+```
+
+`lint` checks OpenAPI 2.0 to 3.2 documents, in JSON or YAML, with the
+rules of Spectral's `spectral:oas` ruleset. It needs no project and no
+network. A document is a path, a glob, a URL, or `-` for stdin.
+
+`lint` takes the arguments, the flags and the short flag names of
+`spectral lint`, and `--format` writes Spectral's output. A CI step
+that runs `spectral lint` runs with `skmtc lint` in its place.
+
+Key facts:
+
+- **Exit codes are Spectral's.** `0`: no result has the severity of
+  `--fail-severity` (default `error`) or a higher one. `1`: a result
+  has. `2`: the lint did not run. For `lint`, exit `1` never means a
+  failure of the tool.
+- **The ruleset** is `--ruleset <path>`, then `.spectral.yaml`,
+  `.spectral.yml` or `.spectral.json` in the current folder, then the
+  recommended rules of `spectral:oas`.
+- **A ruleset can change the rules of `spectral:oas`, and cannot add
+  rules.** `lint` exits `2` for a ruleset with a rule of its own, with
+  JavaScript, or with `extends` from a package or a URL. It names each
+  one with its file and line.
+- **`--json` is short, `-f json` is complete.** `--json` shows the
+  first 5 problems of each rule, with the count of all of them. `-f
+  json` writes every result as Spectral does, with positions from 0.
+- **Formats:** `stylish` (default), `json`, `text`, `github-actions`.
+  One format in a run.
+
 <!-- topic migrate-config: Move a project off client.json and settings.system -->
 ## Migrating a project off the deprecated config names
 

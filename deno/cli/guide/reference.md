@@ -397,6 +397,39 @@ tokenizer, and the summary line is
 single result and exits; `--watch` is a long-running stream. Passing
 both → exit 2 with a recipe error.
 
+### `lint`
+
+```jsonc
+{
+  "failed": true,              // a result has the severity of --fail-severity or a higher one
+  "failSeverity": "error",
+  "ruleset": "spectral:oas",   // or the path of the ruleset file
+  "counts": { "error": 1, "warn": 9, "info": 0, "hint": 0 },   // all documents
+  "documents": [
+    {
+      "source": "/work/openapi.yaml",    // a path, a URL or "<STDIN>"
+      "files": ["/work/openapi.yaml"],   // the document, then the files its $refs lead to
+      "counts": { "error": 1, "warn": 9, "info": 0, "hint": 0 },
+      "rules": [                         // errors first, then the most problems
+        {
+          "code": "operation-operationId",
+          "severity": "warn",
+          "count": 2,                    // all the problems of this rule
+          "problems": [                  // the first 5
+            { "message": "Operation must have \"operationId\".", "path": ["paths", "/a", "get"], "line": 5, "character": 9 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`line` and `character` start at 1. A problem in a file that a `$ref`
+leads to also has `source`, the path of that file. Exit `1` when
+`failed` is true, `0` when it is not. For every result, use `--format
+json`: an array in Spectral's shape, with positions from 0.
+
 ### `deploy`
 
 ```jsonc

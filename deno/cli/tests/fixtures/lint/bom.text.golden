@@ -1,0 +1,2 @@
+<DIR>/bom.yaml:2:5 warning info-contact "Info object must have "contact" object."
+<DIR>/bom.yaml:6:11 error oas3-schema "Property "contacts" is not expected to be here."

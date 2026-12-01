@@ -1,0 +1,7 @@
+**
+!dist/extension.cjs
+!dist/lint-worker.cjs
+!dist/skmtc_lint.wasm
+!dist/THIRD_PARTY_NOTICES.md
+!package.json
+!README.md

@@ -1,0 +1,16 @@
+[
+  "1 info-contact Info object must have \"contact\" object.",
+  "1 info-description Info \"description\" must be present and non-empty string.",
+  "1 oas3-server-trailing-slash Server URL must not have trailing slash.",
+  "1 operation-description Operation \"description\" must be present and non-empty string.",
+  "1 operation-tag-defined Operation tags must be defined in global tags.",
+  "0 oas3-schema \"0\" property must have required property \"required\".",
+  "0 path-params Path parameter \"petId\" must have \"required\" property that is set to \"true\".",
+  "1 operation-description Operation \"description\" must be present and non-empty string.",
+  "1 operation-operationId Operation must have \"operationId\".",
+  "1 operation-tags Operation must have non-empty \"tags\" array.",
+  "0 path-params Operation must define parameter \"{petId}\" as expected by path \"/pets/{petId}\".",
+  "0 array-items Schemas with \"type: array\", require a sibling \"items\" field",
+  "0 invalid-ref '#/components/schemas/Owner' does not exist",
+  "1 oas3-unused-component Potentially unused component has been detected."
+]

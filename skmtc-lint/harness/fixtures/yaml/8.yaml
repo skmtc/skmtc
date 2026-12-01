@@ -1,0 +1,12 @@
+a: |
+  one
+  two
+
+b: >-
+  fold
+  me
+
+  para
+c: "esc \u00e9 \
+  x"
+d: 'it''s'

@@ -1,0 +1,7 @@
+{
+  "name": "skmtc-lint",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  // Linting a 10 MB spec takes a few seconds of CPU.
+  "limits": { "cpu_ms": 60000 }
+}

@@ -1,0 +1,2742 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "t",
+  "version": "1",
+  "description": "d",
+  "contact": {
+   "name": "n"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://example.com"
+  }
+ ],
+ "components": {
+  "schemas": {
+   "Bad": {
+    "type": "bool"
+   },
+   "Loop": {
+    "type": "object",
+    "properties": {
+     "next": {
+      "$ref": "#/components/schemas/Loop"
+     },
+     "z": {
+      "type": "bool"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/a": {
+   "post": {
+    "operationId": "a",
+    "description": "d",
+    "tags": [],
+    "requestBody": {
+     "content": {
+      "a/000": {
+       "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/001": {
+       "schema": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/002": {
+       "schema": {
+        "$schema": "http://json-schema.org/draft-04/schema",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/003": {
+       "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/004": {
+       "schema": {
+        "$schema": "http://json-schema.org/schema#",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/005": {
+       "schema": {
+        "$schema": "",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/006": {
+       "schema": {
+        "$schema": "nope",
+        "type": "bool"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/007": {
+       "schema": {
+        "$schema": "http://json-schema.org/draft-04/schema#/",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/008": {
+       "schema": {
+        "id": "http://a/b",
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/009": {
+       "schema": {
+        "id": 5,
+        "type": "bool"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/010": {
+       "schema": {
+        "id": 0,
+        "type": "string"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/011": {
+       "schema": {
+        "properties": {
+         "a": {
+          "id": 5,
+          "type": "string"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/012": {
+       "schema": {
+        "properties": {
+         "a": {
+          "$id": 5,
+          "type": "string"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/013": {
+       "schema": {
+        "type": "string",
+        "nullable": "true"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/014": {
+       "schema": {
+        "type": "string",
+        "nullable": null
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/015": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "a": {
+          "nullable": "false",
+          "type": "string"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/016": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "a": {
+          "nullable": true
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/017": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "a": {
+          "type": "string",
+          "required": true
+         },
+         "b": {
+          "type": "any"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/018": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "1": {
+          "type": "y"
+         },
+         "2": {
+          "type": "x"
+         },
+         "b": {
+          "type": "z"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/019": {
+       "schema": {
+        "properties": {
+         "1": {
+          "type": "y"
+         },
+         "2": {
+          "type": "x"
+         },
+         "b": {
+          "type": "z"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/020": {
+       "schema": {
+        "$ref": "#/components/schemas/Bad"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/021": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/Bad"
+         },
+         {
+          "type": "q"
+         }
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/022": {
+       "schema": {
+        "$ref": "#/components/schemas/Loop"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/023": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/Loop"
+         }
+        ],
+        "required": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/024": {
+       "schema": {
+        "properties": {
+         "$ref": {
+          "type": "string"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/025": {
+       "schema": {
+        "properties": {
+         "a": {
+          "$ref": 5
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/026": {
+       "schema": {
+        "if": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/027": {
+       "schema": {
+        "if": {
+         "type": "bool"
+        },
+        "then": {}
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/028": {
+       "schema": {
+        "if": {
+         "type": "bool"
+        },
+        "else": {
+         "minimum": 1
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/029": {
+       "schema": {
+        "if": {},
+        "then": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/030": {
+       "schema": {
+        "if": {},
+        "then": null
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/031": {
+       "schema": {
+        "then": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/032": {
+       "schema": {
+        "if": true,
+        "then": {
+         "type": "b1"
+        },
+        "else": {
+         "type": "b2"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/033": {
+       "schema": {
+        "anyOf": [
+         {},
+         {
+          "type": "bool"
+         }
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/034": {
+       "schema": {
+        "anyOf": [
+         {
+          "type": "bool"
+         },
+         {}
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/035": {
+       "schema": {
+        "anyOf": [
+         true,
+         {
+          "type": "bool"
+         }
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/036": {
+       "schema": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         null
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/037": {
+       "schema": {
+        "anyOf": [
+         "x",
+         {
+          "type": "bool"
+         }
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/038": {
+       "schema": {
+        "oneOf": [
+         {},
+         {
+          "type": "bool"
+         }
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/039": {
+       "schema": {
+        "allOf": [
+         null
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/040": {
+       "schema": {
+        "additionalItems": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/041": {
+       "schema": {
+        "items": [
+         {}
+        ],
+        "additionalItems": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/042": {
+       "schema": {
+        "items": [
+         null
+        ]
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/043": {
+       "schema": {
+        "items": {},
+        "uniqueItems": true
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/044": {
+       "schema": {
+        "uniqueItems": true,
+        "items": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/045": {
+       "schema": {
+        "patternProperties": {
+         "[": {
+          "type": "string"
+         },
+         "a": {}
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/046": {
+       "schema": {
+        "patternProperties": {
+         "[": {}
+        },
+        "additionalProperties": false
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/047": {
+       "schema": {
+        "patternProperties": {
+         "[": {}
+        },
+        "additionalProperties": true
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/048": {
+       "schema": {
+        "patternProperties": {
+         "[": {}
+        },
+        "additionalProperties": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/049": {
+       "schema": {
+        "patternProperties": {
+         "a": null
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/050": {
+       "schema": {
+        "pattern": "[",
+        "required": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/051": {
+       "schema": {
+        "pattern": "[",
+        "enum": 5
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/052": {
+       "schema": {
+        "pattern": "[",
+        "minimum": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/053": {
+       "schema": {
+        "maxLength": "x",
+        "pattern": "["
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/054": {
+       "schema": {
+        "formatMinimum": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/055": {
+       "schema": {
+        "format": "date",
+        "formatMinimum": 5
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/056": {
+       "schema": {
+        "format": "date",
+        "formatMaximum": "2020-01-01"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/057": {
+       "schema": {
+        "exclusiveMaximum": false
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/058": {
+       "schema": {
+        "exclusiveMaximum": false,
+        "maximum": 5
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/059": {
+       "schema": {
+        "minimum": 1,
+        "exclusiveMinimum": 5
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/060": {
+       "schema": {
+        "minimum": null
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/061": {
+       "schema": {
+        "maximum": []
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/062": {
+       "schema": {
+        "dependentRequired": {
+         "a": null
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/063": {
+       "schema": {
+        "dependentRequired": {
+         "a": []
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/064": {
+       "schema": {
+        "dependentRequired": {
+         "a": 5
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/065": {
+       "schema": {
+        "dependentRequired": {
+         "a": ""
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/066": {
+       "schema": {
+        "dependentSchemas": {
+         "a": {
+          "type": "bool"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/067": {
+       "schema": {
+        "dependentSchemas": {
+         "a": null
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/068": {
+       "schema": {
+        "dependencies": {
+         "a": null
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/069": {
+       "schema": {
+        "dependencies": {
+         "a": {
+          "type": "bool"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/070": {
+       "schema": {
+        "contains": {
+         "type": "bool"
+        },
+        "minContains": 0
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/071": {
+       "schema": {
+        "contains": {
+         "type": "bool"
+        },
+        "minContains": 2,
+        "maxContains": 1
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/072": {
+       "schema": {
+        "contains": {
+         "type": "bool"
+        },
+        "maxContains": 1
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/073": {
+       "schema": {
+        "unevaluatedProperties": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/074": {
+       "schema": {
+        "unevaluatedProperties": {
+         "type": "bool"
+        },
+        "additionalProperties": true
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/075": {
+       "schema": {
+        "unevaluatedItems": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/076": {
+       "schema": {
+        "unevaluatedItems": {
+         "type": "bool"
+        },
+        "items": {}
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/077": {
+       "schema": {
+        "unevaluatedItems": {
+         "type": "bool"
+        },
+        "contains": {}
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/078": {
+       "schema": {
+        "$dynamicRef": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/079": {
+       "schema": {
+        "$dynamicRef": 5
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/080": {
+       "schema": {
+        "$dynamicAnchor": 5
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/081": {
+       "schema": {
+        "$recursiveRef": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/082": {
+       "schema": {
+        "$recursiveAnchor": "x"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/083": {
+       "schema": {
+        "$comment": 5,
+        "type": "bool"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/084": {
+       "schema": {
+        "$defs": {
+         "a": {
+          "type": "bool"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/085": {
+       "schema": {
+        "definitions": {
+         "a": {
+          "type": "bool"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/086": {
+       "schema": {
+        "not": {}
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/087": {
+       "schema": {
+        "not": {
+         "not": {
+          "type": "bool"
+         }
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/088": {
+       "schema": {
+        "propertyNames": {
+         "type": "bool"
+        }
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/089": {
+       "schema": {
+        "const": null
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      },
+      "a/090": {
+       "schema": {
+        "description": "only"
+       },
+       "examples": {
+        "one": {
+         "value": {
+          "a": 1,
+          "b": [
+           1
+          ]
+         }
+        },
+        "two": {
+         "value": "abc"
+        },
+        "three": {
+         "value": [
+          1,
+          "a"
+         ]
+        },
+        "four": {
+         "value": 7
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "ok"
+     }
+    }
+   }
+  }
+ }
+}

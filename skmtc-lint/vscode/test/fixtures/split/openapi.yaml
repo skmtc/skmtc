@@ -1,0 +1,6 @@
+openapi: 3.0.3
+info: { title: Split, version: 1.0.0, description: d, contact: { name: n } }
+servers: [{ url: https://example.com }]
+tags: [{ name: pets }]
+paths:
+  /pets: { $ref: ./paths/pets.yaml }

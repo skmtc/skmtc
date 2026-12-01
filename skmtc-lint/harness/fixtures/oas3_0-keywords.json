@@ -1,0 +1,70 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Keywords", "version": "1", "description": "d", "contact": {} },
+  "servers": [{ "url": "https://example.com" }],
+  "paths": {},
+  "components": {
+    "schemas": {
+      "AnyOf": { "type": "number", "anyOf": [{ "minimum": 10 }, { "maximum": 1 }], "example": 3 },
+      "AnyOfType": { "type": ["string", "number"], "anyOf": [{ "type": "string", "minLength": 5 }, { "type": "number", "minimum": 10 }], "example": "ab" },
+      "OneOfNone": { "type": "object", "oneOf": [{ "required": ["a"] }, { "required": ["b"] }], "example": {} },
+      "OneOfTwo": { "type": "number", "oneOf": [{ "type": "number" }, { "type": "integer" }], "example": 4 },
+      "OneOfNested": {
+        "type": "object",
+        "oneOf": [
+          { "properties": { "kind": { "enum": ["a"] }, "n": { "type": "string" } } },
+          { "properties": { "kind": { "enum": ["b"] }, "n": { "type": "integer" } } }
+        ],
+        "example": { "kind": "c", "n": true }
+      },
+      "NullableOneOf": { "type": "string", "oneOf": [{ "type": "string", "nullable": true, "minLength": 3 }, { "type": "string", "maxLength": 1 }], "example": "ab" },
+      "AllOf": { "type": "object", "allOf": [{ "required": ["a"] }, { "properties": { "b": { "type": "string" } } }], "example": { "b": 1 } },
+      "Not": { "type": "string", "not": { "enum": ["s"] }, "example": "s" },
+      "EnumClose": { "type": "string", "enum": ["dog", "cat", "cow"], "example": "dgo" },
+      "EnumOne": { "type": "string", "enum": ["only"], "example": "zzzzzz" },
+      "EnumFar": { "type": "string", "enum": ["abc", "xyz"], "example": "qqqqqqqq" },
+      "EnumObjects": { "type": "object", "enum": [{ "b": 1, "a": 2 }, [1, 2]], "example": {} },
+      "Additional": { "type": "object", "properties": { "a": { "type": "string" } }, "additionalProperties": false, "example": { "a": "x", "b": 1 } },
+      "AdditionalSchema": { "type": "object", "additionalProperties": { "type": "integer" }, "example": { "a": 1, "b": "x" } },
+      "Pattern": { "type": "object", "patternProperties": { "^x-": { "type": "string" } }, "example": { "x-a": 1 } },
+      "Dependencies": { "type": "object", "dependencies": { "a": ["b", "c"] }, "example": { "a": 1 } },
+      "UniquePrimitive": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "example": ["a", "b", "a", "b"] },
+      "UniqueDeep": { "type": "array", "uniqueItems": true, "example": [{ "a": 1 }, 2, { "a": 1 }, 2] },
+      "UniqueMixed": { "type": "array", "items": { "type": ["string", "number"] }, "uniqueItems": true, "example": [1, "1", 2, 1] },
+      "Tuple": { "type": "array", "items": [{ "type": "string" }, { "type": "integer" }], "additionalItems": false, "example": ["a", 1, 2] },
+      "TupleItem": { "type": "array", "items": [{ "type": "string" }, { "type": "integer" }], "example": ["a", "b"] },
+      "MinItems": { "type": "array", "minItems": 2, "example": [1] },
+      "MaxProps": { "type": "object", "maxProperties": 1, "example": { "a": 1, "b": 2 } },
+      "Multiple": { "type": "number", "multipleOf": 0.5, "example": 0.75 },
+      "MultipleFloat": { "type": "number", "multipleOf": 0.1, "example": 0.3 },
+      "ExclusiveMin": { "type": "number", "minimum": 5, "exclusiveMinimum": true, "example": 5 },
+      "Int32": { "type": "integer", "format": "int32", "example": 3000000000 },
+      "Integer": { "type": "integer", "example": 1.5 },
+      "Uuid": { "type": "string", "format": "uuid", "example": "nope" },
+      "Date": { "type": "string", "format": "date", "example": "2023-02-29" },
+      "Uri": { "type": "string", "format": "uri", "example": "not a uri" },
+      "Email": { "type": "string", "format": "email", "example": "nope" },
+      "Ipv6": { "type": "string", "format": "ipv6", "example": "::1" },
+      "Byte": { "type": "string", "format": "byte", "example": "abc" },
+      "PatternQuote": { "type": "string", "pattern": "^'[a-z]+'$", "example": "x" },
+      "Emoji": { "type": "string", "maxLength": 1, "example": "😀😀" },
+      "Const": { "type": "string", "const": "a", "example": "b" },
+      "IfThen": { "type": "object", "if": { "required": ["a"] }, "then": { "required": ["b"] }, "example": { "a": 1 } },
+      "TypeFirst": { "type": "string", "enum": ["a"], "example": 1 },
+      "TypeDeferred": { "type": "string", "maxLength": 2, "enum": ["abc"], "example": 1 },
+      "MultiType": { "type": ["string", "null"], "minimum": 3, "example": 1 },
+      "Readonly": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string", "readOnly": true } }, "example": {} },
+      "RequiredProto": { "type": "object", "required": ["toString", "real"], "example": {} },
+      "NullableFalse": { "type": "null", "nullable": false, "example": null },
+      "ExamplePlusDefault": { "type": "integer", "example": "a", "default": "b" },
+      "DeepPath": {
+        "type": "object",
+        "properties": { "list": { "type": "array", "items": { "type": "object", "properties": { "v": { "type": "string", "enum": ["x"] } } } } },
+        "example": { "list": [{ "v": "x" }, { "v": "y" }] }
+      },
+      "BadMeta": { "type": "string", "maxLength": -1, "example": "a" },
+      "BadType": { "type": "strin", "example": "a" },
+      "BadEnum": { "type": "string", "enum": [], "example": "a" }
+    }
+  }
+}

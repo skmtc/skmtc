@@ -1,0 +1,10 @@
+openapi: 3.0.3
+info:
+  title: Clean
+  version: '1'
+  description: A document with no problems.
+  contact:
+    name: Skmtc
+servers:
+  - url: https://example.com
+paths: {}

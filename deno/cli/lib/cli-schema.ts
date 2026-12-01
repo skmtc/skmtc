@@ -214,6 +214,69 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
     agentMode: 'json-only'
   },
   {
+    name: 'lint',
+    description:
+      'Check OpenAPI documents (2.0 to 3.2, JSON or YAML) with the rules of Spectral\'s `spectral:oas` ruleset. Takes the arguments and flags of `spectral lint`: files, globs and URLs, and `-` for stdin. With no ruleset file it uses the recommended rules. Exit 1 when a result has the severity of --fail-severity or a higher one, 2 when the lint did not run. Read-only.',
+    args: ['[documents...]'],
+    flags: [
+      {
+        flag: '--json',
+        description:
+          'Print one JSON object: for each document the counts and, for each rule, its first 5 problems. Cannot be used with --format or --output.'
+      },
+      {
+        flag: '--project <project>',
+        description: 'Lint the schema source that the project stores.'
+      },
+      {
+        flag: '--ruleset <path>',
+        description:
+          'A Spectral ruleset file. Defaults to .spectral.yaml, .spectral.yml or .spectral.json in the current folder, then to the recommended rules of spectral:oas.'
+      },
+      {
+        flag: '--format <format>',
+        description: 'How to write the results: stylish (the default), json, text or github-actions.'
+      },
+      { flag: '--output <path>', description: 'Write the results to a file, not to stdout.' },
+      {
+        flag: '--fail-severity <severity>',
+        description:
+          'Exit 1 for a result of this severity or a higher one: error (the default), warn, info or hint.'
+      },
+      {
+        flag: '--display-only-failures',
+        description: 'Write only the results of the severity of --fail-severity or a higher one.'
+      },
+      {
+        flag: '--stdin-filepath <path>',
+        description: 'The path to give the document from stdin. Its $refs are read from there.'
+      },
+      {
+        flag: '--encoding <encoding>',
+        description: 'The text encoding of the documents. utf8 by default.'
+      },
+      {
+        flag: '--fail-on-unmatched-globs',
+        description: 'Exit 2 when a glob matches no file.'
+      },
+      {
+        flag: '--ignore-unknown-format',
+        description: 'Leave out the warning for a document that is not OpenAPI.'
+      },
+      {
+        flag: '--show-documentation-url',
+        description: 'Accepted for Spectral. The rules of spectral:oas have no page of their own.'
+      },
+      {
+        flag: '--resolver <path>',
+        description: 'Not supported: exits 2. $refs to files are followed without one.'
+      },
+      { flag: '--verbose', description: 'Name each document on stderr before it is linted.' },
+      { flag: '--quiet', description: 'Write the results and nothing else.' }
+    ],
+    agentMode: 'json-only'
+  },
+  {
     name: 'eject',
     description:
       'Take ownership of a generated file: rename it to drop the generated suffix, add it to settings.ejected, and record provenance. Generators stop writing it, peer imports follow the owned path on the next generate, and it is never overwritten or deleted.',

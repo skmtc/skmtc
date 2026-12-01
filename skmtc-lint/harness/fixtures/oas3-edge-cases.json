@@ -1,0 +1,61 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "Edge cases", "version": "1.0.0" },
+  "tags": [{ "name": "known" }, { "$ref": "#/x-tags/shared" }],
+  "x-tags": { "shared": { "name": "shared" } },
+  "paths": {
+    "/a/{id}/{id}": {
+      "get": {
+        "tags": ["known", "unknown", 1, "shared"],
+        "parameters": [{ "in": "path", "name": "id", "required": true }],
+        "responses": { "2XX": { "description": "ok" } }
+      }
+    },
+    "/b/{x}": {
+      "parameters": [{ "in": "path", "name": "x" }],
+      "get": {
+        "description": "",
+        "operationId": "",
+        "parameters": [
+          { "in": "path", "name": "y", "required": true },
+          { "in": "path", "name": "y", "required": true }
+        ],
+        "responses": { " 0xC8 ": { "description": "hex" } }
+      },
+      "put": "not an operation",
+      "delete": 0,
+      "x-get": {}
+    },
+    "/b/{z}": {
+      "get": {
+        "description": "ok",
+        "operationId": "bz",
+        "responses": { "default": { "description": "d" }, "400": { "description": "e" } }
+      }
+    },
+    "/c/{toString}": {
+      "get": { "responses": { "200": { "description": "ok" } } }
+    },
+    "/shared/{p}": { "$ref": "#/components/x-pathItems/shared" },
+    "/refparam/{q}": {
+      "get": {
+        "parameters": [{ "$ref": "#/components/parameters/q" }],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "q": { "in": "path", "name": "q" }
+    },
+    "x-pathItems": {
+      "shared": {
+        "post": {
+          "tags": ["nope"],
+          "parameters": [{ "in": "path", "name": "other", "required": true }],
+          "responses": {}
+        }
+      }
+    }
+  }
+}

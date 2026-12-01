@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info: { title: pointers that lead through other refs, version: '1', description: d, contact: { name: n } }
+servers: [{ url: https://example.com }]
+paths:
+  /early:
+    get:
+      operationId: early
+      description: before the components, so its refs come first
+      parameters:
+        - { name: a, in: query, schema: { $ref: '#/components/schemas/Alias/properties/id' }, example: 5 }
+        - { name: b, in: query, schema: { $ref: '#/components/schemas/Beside/properties/own' }, example: 5 }
+        - { name: c, in: query, schema: { $ref: '#/components/schemas/Beside/properties/id' }, example: 5 }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Uses' }, example: { x: 1, y: 2, z: 3 } } } } }
+  /alias: { $ref: '#/paths/~1early' }
+components:
+  schemas:
+    Real:
+      type: object
+      properties:
+        id: { type: string, example: 7 }
+        deep: { type: object, properties: { n: { type: integer, example: text } } }
+    Alias: { $ref: '#/components/schemas/Real' }
+    Twice: { $ref: '#/components/schemas/Alias' }
+    Beside:
+      $ref: '#/components/schemas/Real'
+      properties: { own: { type: string, example: 8 } }
+    Uses:
+      type: object
+      properties:
+        x: { $ref: '#/components/schemas/Alias/properties/id' }
+        y: { $ref: '#/components/schemas/Twice/properties/deep/properties/n' }
+        z: { $ref: '#/components/schemas/Beside/properties/own' }
+        w: { $ref: '#/components/schemas/Alias/properties/gone' }
+        v: { $ref: '#/paths/~1alias/get/parameters/0/schema' }
+    Loop: { type: object, properties: { next: { $ref: '#/components/schemas/Loop' }, via: { $ref: '#/components/schemas/Back/properties/next' } } }
+    Back: { $ref: '#/components/schemas/Loop' }
+    Chain1: { $ref: '#/components/schemas/Chain2/properties/a' }
+    Chain2: { $ref: '#/components/schemas/Chain3' }
+    Chain3: { type: object, properties: { a: { type: object, properties: { b: { type: string, example: 1 } } } } }
+    Chain4: { $ref: '#/components/schemas/Chain1/properties/b' }
+    a/b/properties: { type: string }
+    Real/properties/id: { type: string }
+    x~1y: { type: string }
+    50%25: { type: string }

@@ -1,0 +1,58 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Components and security", "version": "1.0.0", "description": "" },
+  "servers": [{ "url": "https://example.com/" }, { "url": "/" }, "not an object"],
+  "tags": [{ "name": "a" }, { "name": "b" }, { "name": "a" }, { "name": "a" }],
+  "security": [{ "missing": [] }, { "oauth": ["read", "nope", "toString"] }, { "toString": [] }, {}],
+  "paths": {
+    "/x/": {
+      "get": {
+        "operationId": "same",
+        "tags": [],
+        "security": [{ "oauth": ["write"] }, { "bad": "not an array" }],
+        "parameters": [
+          { "in": "query", "name": "q" },
+          { "in": "query", "name": "q" },
+          { "$ref": "#/components/parameters/Used" }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/y?z": {
+      "post": {
+        "operationId": "same",
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Used" } } } } }
+      },
+      "put": { "operationId": "has space", "responses": {} },
+      "patch": { "operationId": 1, "responses": {} },
+      "delete": { "operationId": 1.0, "responses": {} }
+    },
+    "/z/{}": {}
+  },
+  "components": {
+    "securitySchemes": {
+      "oauth": {
+        "type": "oauth2",
+        "flows": { "implicit": { "authorizationUrl": "https://example.com", "scopes": { "read": "", "write": "" } } }
+      }
+    },
+    "schemas": {
+      "Used": { "type": "object", "properties": { "child": { "$ref": "#/components/schemas/OnlyFromUsed" } } },
+      "OnlyFromUsed": { "type": "string" },
+      "Unused": { "$ref": "#/components/schemas/OnlyFromUnused" },
+      "OnlyFromUnused": { "type": "string" },
+      "Partly": { "properties": { "p": { "type": "string" } } },
+      "Slash/Name": { "type": "string" },
+      "Sub": { "$ref": "#/components/schemas/Partly/properties/p" }
+    },
+    "parameters": {
+      "Used": { "in": "query", "name": "u", "schema": { "$ref": "#/components/schemas/Slash~1Name" } },
+      "Spare": { "in": "query", "name": "s" }
+    },
+    "responses": {
+      "Ok": { "description": "ok" },
+      "Unused": { "description": "unused" }
+    },
+    "examples": [1, 2]
+  }
+}

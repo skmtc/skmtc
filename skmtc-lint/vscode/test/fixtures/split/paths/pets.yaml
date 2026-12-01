@@ -1,0 +1,10 @@
+get:
+  operationId: listPets
+  tags: [pets]
+  responses:
+    '200':
+      description: ok
+      content:
+        application/json:
+          schema: { $ref: ../schemas/Pet.yaml }
+          example: { id: seven }

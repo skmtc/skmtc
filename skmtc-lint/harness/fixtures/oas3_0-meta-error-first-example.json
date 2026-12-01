@@ -1,0 +1,66 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Allotments", "version": "1" },
+  "paths": {
+    "/plots": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Plot" },
+              "examples": {
+                "The first has the schema's own error": { "value": { "name": "North", "beds": [{ "crop": "leek" }] } },
+                "One without a crop": { "value": { "name": "South", "beds": [{ "rows": 3 }] } },
+                "One that is right": { "value": { "name": "East", "beds": [{ "crop": "kale" }] } },
+                "One with a crop that is not in the list": { "value": { "name": "West", "beds": [{ "crop": "palm" }] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Plot" },
+                "example": { "name": "North", "beds": [{ "rows": 3 }] }
+              }
+            }
+          },
+          "400": {
+            "description": "not ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "code": { "type": "string", "enum": ["a", "a"] } } },
+                "examples": {
+                  "one": { "value": { "code": 1 } },
+                  "two": { "value": { "code": 2 } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Plot": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "beds": { "type": "array", "items": { "$ref": "#/components/schemas/Bed" } }
+        }
+      },
+      "Bed": {
+        "type": "object",
+        "required": ["crop"],
+        "properties": {
+          "crop": { "type": "string", "enum": ["leek", "kale", "bean", "leek"] },
+          "rows": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

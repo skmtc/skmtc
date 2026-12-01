@@ -1,0 +1,33 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Servers", "version": "1", "description": "d", "contact": {} },
+  "servers": [
+    { "url": "https://{env}.example.com/{version}", "variables": { "env": { "default": "prod", "enum": ["prod", "staging"] }, "version": { "default": "v1" } } },
+    { "url": "https://{region}.example.com", "variables": { "region": { "enum": ["eu", "us"], "default": "asia" }, "unused": { "default": "x" } } },
+    { "url": "https://example.com/{missing}/{other}" },
+    { "url": "{scheme}://example.com", "variables": { "scheme": { "enum": ["https", "not a scheme", "1http", "ftp"], "default": "https" } } },
+    { "url": "{a}{b}", "variables": { "a": { "enum": ["x", "y", "z"], "default": "x" }, "b": { "enum": ["1", "2"], "default": "1" } } },
+    { "url": "https://example.com/{noDefault}", "variables": { "noDefault": { "enum": ["a b", "é"] } } },
+    { "url": "https://example.com", "variables": { "v": { "default": 1 } } },
+    { "url": "https://example.com", "variables": { "v": { "default": "a", "note": "extra" } } },
+    { "description": "no url" },
+    { "url": "https://example.com/{empty}", "variables": { "empty": { "enum": [], "default": "a" } } }
+  ],
+  "paths": {
+    "/a": {
+      "servers": [{ "url": "/relative/{p}", "variables": { "p": { "default": "x" } } }],
+      "get": {
+        "servers": [{ "url": "https://example.com/{op}", "variables": {} }],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "links": { "L": { "operationId": "x", "server": { "url": "https://{h}.example.com", "variables": { "h": { "default": "bad host" } } } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "links": { "Shared": { "operationId": "y", "server": { "url": "https://ok.example.com/{x}", "variables": { "x": { "default": "1", "x-note": "fine" } } } } }
+  }
+}

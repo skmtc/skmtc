@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info: { title: t, version: '1', contact: { name: n }, license: { name: MIT } }
+servers: [{ url: https://api.example.com/v1 }, { url: 'https://api.test.org/' }]
+tags: [{ name: zebra }, { name: Apple, description: d }, { name: éclair }]
+paths:
+  /a/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: q, in: query, schema: {} }]
+    get: { tags: [zebra, Apple], parameters: [{ $ref: '#/components/parameters/P' }, { name: h, in: header, schema: {} }], responses: { '200': { description: ok } } }
+    put: { tags: zz, responses: { '400': { description: no } } }
+    post: { operationId: 'bad id', tags: [], responses: { '200': { description: ok } } }
+components:
+  parameters: { P: { name: p, in: query, schema: {} }, Q: { name: q, description: d, in: query, schema: {} }, R: 5 }
+  schemas: { A: { type: array }, B: { type: string, enum: [a, a, 1] } }

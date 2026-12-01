@@ -1,0 +1,61 @@
+name: skmtc-lint
+
+# The Rust crate of the OpenAPI linter, and the build of it that the CLI
+# ships (`deno/cli/lint/skmtc_lint.wasm`). The job checks that the crate
+# passes its tests, and that the file in the CLI is a build of this crate.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skmtc-lint/**'
+      - 'deno/cli/lint/**'
+      - '.github/workflows/skmtc-lint.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'skmtc-lint/**'
+      - 'deno/cli/lint/**'
+      - '.github/workflows/skmtc-lint.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: skmtc-lint
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The version that built the wasm file in the CLI (deno/cli/lint/README.md).
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy
+          rustup default 1.100.0
+
+      - name: Run tests
+        run: cargo test --release
+
+      - name: Run clippy
+        run: cargo clippy --release -- -D warnings
+
+      # A change to the crate with no new build in the CLI fails here, and so
+      # does a file in the CLI that is not a build of the crate. The script
+      # builds in a container, so the bytes are those of any other machine.
+      - name: Check that the CLI ships a build of this crate
+        run: |
+          ./build-wasm.sh
+          built=$(sha256sum target/wasm-out/skmtc_lint.wasm | cut -d' ' -f1)
+          shipped=$(sha256sum ../deno/cli/lint/skmtc_lint.wasm | cut -d' ' -f1)
+          stated=$(grep -o 'SHA-256: `[0-9a-f]*`' ../deno/cli/lint/README.md | grep -o '[0-9a-f]\{64\}')
+          echo "built:   $built"
+          echo "shipped: $shipped"
+          echo "stated:  $stated"
+          test "$built" = "$shipped"
+          test "$built" = "$stated"
+
+      - name: Check that the CLI has the notices of this crate
+        run: cmp THIRD_PARTY_NOTICES.md ../deno/cli/lint/THIRD_PARTY_NOTICES.md

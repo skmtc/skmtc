@@ -1,0 +1,230 @@
+[
+	{
+		"code": "oas3-api-servers",
+		"path": [],
+		"message": "OpenAPI \"servers\" must be present and non-empty array.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 0,
+				"character": 0
+			},
+			"end": {
+				"line": 18,
+				"character": 27
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "info-contact",
+		"path": [
+			"info"
+		],
+		"message": "Info object must have \"contact\" object.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 1,
+				"character": 5
+			},
+			"end": {
+				"line": 3,
+				"character": 14
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "info-description",
+		"path": [
+			"info"
+		],
+		"message": "Info \"description\" must be present and non-empty string.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 1,
+				"character": 5
+			},
+			"end": {
+				"line": 3,
+				"character": 14
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "operation-description",
+		"path": [
+			"paths",
+			"/pets",
+			"get"
+		],
+		"message": "Operation \"description\" must be present and non-empty string.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 6,
+				"character": 8
+			},
+			"end": {
+				"line": 13,
+				"character": 42
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "operation-operationId",
+		"path": [
+			"paths",
+			"/pets",
+			"get"
+		],
+		"message": "Operation must have \"operationId\".",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 6,
+				"character": 8
+			},
+			"end": {
+				"line": 13,
+				"character": 42
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "operation-tags",
+		"path": [
+			"paths",
+			"/pets",
+			"get"
+		],
+		"message": "Operation must have non-empty \"tags\" array.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 6,
+				"character": 8
+			},
+			"end": {
+				"line": 13,
+				"character": 42
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "parser",
+		"path": [
+			"paths",
+			"/pets",
+			"get",
+			"responses",
+			"200"
+		],
+		"message": "Mapping key must be a string scalar rather than number",
+		"severity": 0,
+		"range": {
+			"start": {
+				"line": 8,
+				"character": 8
+			},
+			"end": {
+				"line": 8,
+				"character": 11
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "operation-description",
+		"path": [
+			"paths",
+			"/pets",
+			"put"
+		],
+		"message": "Operation \"description\" must be present and non-empty string.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 14,
+				"character": 8
+			},
+			"end": {
+				"line": 18,
+				"character": 27
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "operation-operationId",
+		"path": [
+			"paths",
+			"/pets",
+			"put"
+		],
+		"message": "Operation must have \"operationId\".",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 14,
+				"character": 8
+			},
+			"end": {
+				"line": 18,
+				"character": 27
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "operation-tag-defined",
+		"path": [
+			"paths",
+			"/pets",
+			"put",
+			"tags",
+			"0"
+		],
+		"message": "Operation tags must be defined in global tags.",
+		"severity": 1,
+		"range": {
+			"start": {
+				"line": 15,
+				"character": 13
+			},
+			"end": {
+				"line": 15,
+				"character": 28
+			}
+		},
+		"source": "<DIR>/api.yaml"
+	},
+	{
+		"code": "oas3-valid-schema-example",
+		"path": [
+			"Pet",
+			"properties",
+			"name",
+			"example"
+		],
+		"message": "\"example\" property type must be string",
+		"severity": 0,
+		"range": {
+			"start": {
+				"line": 9,
+				"character": 15
+			},
+			"end": {
+				"line": 9,
+				"character": 17
+			}
+		},
+		"source": "<DIR>/parts/pet.yaml"
+	}
+]

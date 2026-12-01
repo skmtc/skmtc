@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Pets
+  version: 1.0.0
+servers:
+  - url: https://example.com/
+paths:
+  /pets/{petId}:
+    get:
+      operationId: getPet
+      tags: [pets]
+      parameters:
+        - name: petId
+          in: path
+          schema: { type: string }
+      responses:
+        '200':
+          description: A pet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+              example:
+                id: seven
+                name: Rex
+    delete:
+      summary: Removes a pet
+      responses:
+        '204': { description: Removed }
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        tags: { type: array }
+        owner: { $ref: '#/components/schemas/Owner' }
+    Unused:
+      type: object
