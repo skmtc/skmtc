@@ -288,6 +288,29 @@ for (const [moment, answer] of Object.entries(canceledPromotions)) {
   })
 }
 
+for (const [route, text] of [
+  ['server', 'the hub did not answer within 0.01 s. This run promoted nothing.'],
+  ['promote', 'promotion not confirmed: the hub did not answer within 0.01 s.']
+]) {
+  Deno.test(`promoteHeadless - with a cancel signal, the timeout still ends the request at ${route}`, async () => {
+    // Ends the request if the timeout does not, so a missing timeout fails the test.
+    const guard = new AbortController()
+    const timer = setTimeout(() => guard.abort(), 2_000)
+    try {
+      const { result } = await runPromote(
+        { [route]: neverAnswer },
+        { cancelSignal: guard.signal, timeoutMs: 10 }
+      )
+
+      const failed = toFailed(result)
+      assertEquals(failed.stage, route)
+      assertStringIncludes(failed.reason, text)
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+}
+
 for (const [route, scope] of [
   ['server', 'read:catalog'],
   ['promote', 'write:releases']
