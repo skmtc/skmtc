@@ -1,0 +1,30 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Definitions and security", "version": "1.0.0", "description": "d", "contact": {} },
+  "host": "example.com/",
+  "schemes": ["https", 1],
+  "securityDefinitions": {
+    "key": { "type": "apiKey", "name": "k", "in": "header" },
+    "oauth": { "type": "oauth2", "flow": "implicit", "authorizationUrl": "https://e.com", "scopes": { "read": "" } }
+  },
+  "security": [{ "key": [] }, { "oauth": ["read", "write"] }, { "nope": [] }],
+  "paths": {
+    "/a": {
+      "post": {
+        "description": "d",
+        "operationId": "a",
+        "tags": ["t"],
+        "parameters": [
+          { "in": "body", "name": "one", "schema": { "$ref": "#/definitions/Used" } },
+          { "in": "body", "name": "two", "schema": {} },
+          { "in": "formData", "name": "f", "type": "string" }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "definitions": {
+    "Used": { "type": "object" },
+    "Unused": { "type": "object" }
+  }
+}

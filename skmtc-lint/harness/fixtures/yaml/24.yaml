@@ -1,0 +1,10 @@
+a: |+
+  x
+
+
+b: >
+    more
+   less
+  z
+c: |2
+   i

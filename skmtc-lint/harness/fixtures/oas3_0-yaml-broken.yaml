@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: Broken YAML
+  version: "1"
+   description: bad indentation
+  contact: {name: a b: c}
+paths:
+  /a:
+	get:
+      responses:
+        200:
+          description: "unknown \q escape"
+        200:
+          description: repeated
+  /b:
+    get: *nowhere
+    post: !custom
+      responses: !!int
+        '200': { description: ok, }
+  ? [complex, key]
+  : value
+  /c:
+    get:
+      summary: a: b
+      responses:
+        '200': {description: [unclosed}

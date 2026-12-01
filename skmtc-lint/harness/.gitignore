@@ -1,0 +1,4 @@
+# With no slash at the end, so that a link in a worktree is ignored too.
+node_modules
+.cache
+corpus

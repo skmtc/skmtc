@@ -1,0 +1,72 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Deep <script>", "version": "1", "description": "has eval( here", "contact": {} },
+  "servers": [{ "url": "https://example.com" }],
+  "tags": [{ "name": "t", "description": "<script>alert(1)</script>" }],
+  "paths": {
+    "/a": {
+      "get": {
+        "tags": ["t"],
+        "operationId": "a",
+        "description": "d",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "p",
+            "schema": { "type": "string", "enum": ["x", "y", "x"] },
+            "examples": { "both": { "value": 1, "externalValue": "http://e" }, "neither": { "summary": "s" } }
+          }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Shared" },
+          "201": {
+            "description": "created",
+            "headers": { "H": { "schema": { "type": "string" }, "examples": { "bad": {} } } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Typed" },
+                "examples": { "ok": { "value": 1 }, "refd": { "$ref": "#/components/examples/NoValue" } }
+              }
+            }
+          }
+        },
+        "callbacks": {
+          "cb": {
+            "{$request.body#/url}": {
+              "post": { "callbacks": {}, "responses": { "200": { "description": "ok" } } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Shared": {
+        "description": "shared",
+        "content": { "text/plain": { "examples": { "fromRef": { "summary": "no value" } } } }
+      }
+    },
+    "examples": {
+      "NoValue": { "summary": "nothing" },
+      "Fine": { "externalValue": "http://e" }
+    },
+    "schemas": {
+      "Typed": {
+        "type": "object",
+        "properties": {
+          "n": { "type": "integer", "enum": [1, 1.0, 2.5, "3", null], "nullable": true },
+          "list": { "type": "array" },
+          "multi": { "type": ["string", "number"], "enum": ["a", 1, true, [1], { "k": 1 }] },
+          "dupObjects": { "enum": [{ "a": 1, "b": 2 }, { "b": 2, "a": 1 }, "z", "z"] },
+          "enum": { "type": "string" },
+          "properties": { "enum": [1, 1] },
+          "siblings": { "$ref": "#/components/schemas/Leaf", "description": "sibling" },
+          "loose": { "type": ["array"] },
+          "self": { "$ref": "#/components/schemas/Typed" }
+        }
+      },
+      "Leaf": { "type": "string", "title": "use eval(x)" }
+    }
+  }
+}

@@ -1,0 +1,3 @@
+a: !!str 1
+b: !foo x
+c: !!int 5

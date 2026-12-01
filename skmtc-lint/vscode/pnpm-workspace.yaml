@@ -1,0 +1,7 @@
+# The extension is a package of its own.
+packages:
+  - .
+allowBuilds:
+  esbuild: true
+  '@vscode/vsce-sign': false
+  keytar: false

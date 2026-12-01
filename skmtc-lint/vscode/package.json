@@ -1,0 +1,123 @@
+{
+  "name": "openapi-lint",
+  "publisher": "skmtc",
+  "displayName": "Skmtc OpenAPI Lint",
+  "description": "Shows problems in OpenAPI 2.0 to 3.2 documents, with Spectral's recommended rules.",
+  "version": "0.2.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skmtc/skmtc.git",
+    "directory": "skmtc-lint/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "keywords": [
+    "openapi",
+    "swagger",
+    "spectral",
+    "yaml",
+    "json"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Skmtc OpenAPI Lint",
+      "properties": {
+        "skmtc.lint.enabled": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "Show problems in OpenAPI documents."
+        },
+        "skmtc.lint.minimumSeverity": {
+          "type": "string",
+          "scope": "resource",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint"
+          ],
+          "default": "hint",
+          "description": "The least severe problems to show."
+        },
+        "skmtc.lint.run": {
+          "type": "string",
+          "scope": "resource",
+          "enum": [
+            "onType",
+            "onSave"
+          ],
+          "enumDescriptions": [
+            "Lint when typing pauses.",
+            "Lint when a file is opened or saved."
+          ],
+          "default": "onType",
+          "description": "When documents are linted."
+        },
+        "skmtc.lint.files": {
+          "type": "array",
+          "scope": "resource",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Globs for the documents to lint, relative to the workspace folder. One that starts with `!` leaves documents out. If there are none, all OpenAPI documents are linted."
+        },
+        "skmtc.lint.languages": {
+          "type": "array",
+          "scope": "resource",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "json",
+            "jsonc",
+            "yaml"
+          ],
+          "description": "Language identifiers of the documents to lint."
+        },
+        "skmtc.lint.ruleset": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "markdownDescription": "The Spectral ruleset to lint with, relative to the workspace folder. If it is empty, the nearest `.spectral.yaml` (or `.yml` or `.json`) is used, from the document's folder up to the workspace folder."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:wasm": "cargo build --release --lib --target wasm32-unknown-unknown --manifest-path ../Cargo.toml",
+    "check": "tsc --noEmit",
+    "test": "pnpm build && vitest run",
+    "test:editor": "pnpm build && node scripts/test-editor.mjs",
+    "package": "pnpm build:wasm && pnpm check && pnpm build && vsce package --no-dependencies --skip-license --out dist/openapi-lint.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "tiny-invariant": "1.3.3",
+    "ts-pattern": "5.9.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0",
+    "zod": "4.1.12"
+  }
+}

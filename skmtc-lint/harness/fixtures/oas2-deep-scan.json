@@ -1,0 +1,43 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "OAS 2 deep", "version": "1", "description": "d", "contact": {} },
+  "host": "example.com",
+  "schemes": ["https"],
+  "paths": {
+    "/form": {
+      "post": {
+        "description": "d",
+        "operationId": "form",
+        "tags": ["t"],
+        "consumes": ["application/json"],
+        "parameters": [{ "in": "formData", "name": "f", "type": "string" }],
+        "responses": { "200": { "description": "ok", "schema": { "$ref": "#/definitions/Pet" } } }
+      },
+      "put": {
+        "description": "d",
+        "operationId": "form2",
+        "tags": ["t"],
+        "consumes": ["multipart/form-data; boundary=x"],
+        "parameters": [{ "in": "formData", "name": "f", "type": "string" }],
+        "responses": { "200": { "description": "ok", "schema": { "$ref": "#/definitions/Cat" } } }
+      }
+    }
+  },
+  "tags": [{ "name": "t" }],
+  "definitions": {
+    "Pet": {
+      "type": "object",
+      "discriminator": "kind",
+      "properties": { "name": { "type": "string", "x-nullable": true, "enum": ["a", null, 1] } },
+      "required": ["name"]
+    },
+    "Cat": {
+      "discriminator": "kind",
+      "properties": { "kind": { "type": "string" } },
+      "required": ["kind"],
+      "anyOf": [{ "$ref": "#/definitions/Pet" }],
+      "oneOf": []
+    },
+    "Dog": { "type": "array", "$ref": "#/definitions/Pet" }
+  }
+}

@@ -1,0 +1,81 @@
+# A comment before the document.
+---
+openapi: 3.0.3
+info:
+  title: 'YAML features, é😀 and <script>'
+  version: 1.0
+  description: >-
+    Folded text
+    with eval( in it
+
+    and a second paragraph.
+servers:
+  - url: "https://example.com/"
+tags: [{ name: pets }, { name: pets }]
+x-shared: &shared
+  description: Shared response
+  content:
+    application/json: &media
+      schema: { $ref: '#/components/schemas/Pet' }
+      example:
+        name: 12
+        age: "three"
+x-errors:
+  <<: *shared
+  extra: 1
+paths:
+  /pets/{id}:
+    parameters: &params
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [unknown]
+      operationId: get pet
+      responses:
+        200:
+          <<: *shared
+          description: A pet
+        '404': *shared
+        default:
+          description: |
+            Literal text
+              indented more
+          content:
+            application/json:
+              <<: *media
+              examples:
+                one: { value: { name: Rex } }
+                two: { summary: no value }
+    post:
+      operationId: "get pet"
+      requestBody:
+        content:
+          application/json: *media
+      responses: {}
+  /pets/{other}:
+    parameters: *params
+    delete:
+      deprecated: yes
+      responses:
+        204: { description: }
+  /pets/{id}/:
+    get: ~
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, example: 1 }
+        age: { type: integer, default: "x", enum: [1, 2, 1.0, two] }
+        born: { type: string, format: date, example: 2020-01-01 }
+        weight: { type: number, example: .inf, maximum: 0x10 }
+        tags:
+          type: array
+    Unused: &unused
+      allOf:
+        - *unused
+        - $ref: '#/components/schemas/Missing'
+          description: A sibling

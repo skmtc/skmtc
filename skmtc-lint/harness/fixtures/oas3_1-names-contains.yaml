@@ -1,0 +1,39 @@
+openapi: 3.1.0
+info: { title: propertyNames and contains in examples, version: '1', description: d, contact: { name: n } }
+servers: [{ url: https://example.com }]
+paths: {}
+components:
+  schemas:
+    Name: { type: string, pattern: '^[a-z]+$' }
+    NamesRef: { type: object, propertyNames: { $ref: '#/components/schemas/Name' }, example: { ok: 1, Bad: 2 } }
+    NamesNot: { type: object, propertyNames: { not: { enum: [GET, PUT] } }, example: { COPY: 1, GET: 2 } }
+    NamesAnyOf: { type: object, propertyNames: { anyOf: [{ const: a }, { minLength: 3 }] }, example: { a: 1, abc: 2, ab: 3 } }
+    NamesAllOf: { type: object, propertyNames: { allOf: [{ maxLength: 3 }, { pattern: '^x' }] }, example: { xab: 1, yab: 2 } }
+    NamesOneOf: { type: object, propertyNames: { oneOf: [{ minLength: 1 }, { maxLength: 5 }] }, example: { ab: 1 } }
+    NamesEnum: { type: object, propertyNames: { enum: [a, b] }, example: { a: 1, c: 2 } }
+    NamesConst: { type: object, propertyNames: { const: a }, example: { b: 1 } }
+    NamesType: { type: object, propertyNames: { type: integer }, example: { b: 1 } }
+    NamesTypes: { type: object, propertyNames: { type: [integer, 'null'] }, example: { b: 1 } }
+    NamesFalse: { type: object, propertyNames: false, example: { b: 1 } }
+    NamesFalseEmpty: { type: object, propertyNames: false, example: {} }
+    NamesTrue: { type: object, propertyNames: true, example: { b: 1 } }
+    NamesFormat: { type: object, propertyNames: { format: uuid }, example: { b: 1 } }
+    NamesLengths: { type: object, propertyNames: { minLength: 2, maxLength: 3, pattern: x }, example: { a: 1, abcd: 1 } }
+    NamesIf: { type: object, propertyNames: { if: { pattern: ^x }, then: { maxLength: 2 }, else: { minLength: 2 } }, example: { xy: 1, xyz: 1, z: 1 } }
+    NamesNumber: { type: object, propertyNames: { maximum: 3, items: {}, required: [a] }, example: { b: 1 } }
+    NamesIndex: { type: object, propertyNames: { pattern: ^a }, example: { z: 1, 2: 1, 1: 1 } }
+    NamesQuote: { type: object, propertyNames: { pattern: ^a }, example: { "q\"\\\n/~é😀": 1 } }
+    NamesInNot: { type: object, not: { propertyNames: { pattern: ^a } }, example: { ab: 1 } }
+    NamesInAnyOf: { type: object, anyOf: [{ propertyNames: { pattern: ^a } }, { propertyNames: { pattern: ^b } }], example: { c: 1 } }
+    Contains: { type: array, items: {}, contains: { type: number }, example: [a, b] }
+    ContainsEmpty: { type: array, items: {}, contains: { type: number }, example: [] }
+    ContainsMin: { type: array, items: {}, contains: { type: number }, minContains: 2, example: [a, 1] }
+    ContainsMinOk: { type: array, items: {}, contains: { type: number }, minContains: 2, example: [a, 1, 2] }
+    ContainsZero: { type: array, items: {}, contains: { type: number }, minContains: 0, example: [a] }
+    ContainsMax: { type: array, items: {}, contains: { type: number }, maxContains: 1, example: [1, 2, a] }
+    ContainsZeroMax: { type: array, items: {}, contains: { type: number }, minContains: 0, maxContains: 1, example: [1, 2] }
+    ContainsMinMax: { type: array, items: {}, contains: { type: number }, minContains: 3, maxContains: 1, example: [1, 2] }
+    ContainsTrue: { type: array, items: {}, contains: true, minContains: 3, example: [1, 2] }
+    ContainsFalse: { type: array, items: {}, contains: false, example: [1, 2] }
+    ContainsInAnyOf: { type: array, items: {}, anyOf: [{ contains: { type: number }, minContains: 2 }, { contains: { const: z } }], example: [1, a] }
+    ContainsMinOnly: { type: array, items: {}, minContains: 2, maxContains: 1, example: [1, a] }

@@ -1,0 +1,92 @@
+openapi: 3.2.0
+$self: https://example.com/api#fragment
+jsonSchemaDialect: not a uri reference
+info:
+  title: OpenAPI 3.2
+  version: '1'
+  license: { name: MIT, identifier: MIT, url: https://example.com }
+  extra: unexpected
+servers:
+  - url: https://example.com/
+    name: main
+  - { name: no url }
+tags:
+  - { name: child, parent: root, kind: nav, summary: s }
+  - { parent: 1 }
+paths:
+  /search:
+    query:
+      operationId: search
+      tags: [child]
+      requestBody: { content: { application/json: { schema: { type: object } } } }
+      responses: { '200': { summary: only a summary } }
+    additionalOperations:
+      COPY: { responses: { '200': { description: copied } } }
+      GET: { responses: {} }
+      'bad method': {}
+    get:
+      parameters:
+        - { name: a, in: querystring, content: { application/x-www-form-urlencoded: { schema: {} } } }
+        - { name: b, in: querystring, content: { text/plain: {}, text/html: {} } }
+      responses: { 2XX: { description: ok }, abc: { description: no } }
+    post:
+      parameters:
+        - { name: q, in: query, schema: { type: string }, style: simple }
+        - { name: s, in: querystring, schema: { type: string } }
+        - { name: c, in: cookie, schema: {}, style: form, allowReserved: 1 }
+        - { name: p, in: path, schema: {}, required: false }
+      requestBody:
+        content:
+          multipart/mixed:
+            itemSchema: { type: any }
+            prefixEncoding: [{ contentType: text/plain }, { nope: 1 }]
+            itemEncoding: { contentType: image/png }
+            encoding: { a: { style: wrong } }
+          text/event-stream: { itemSchema: { $ref: '#/components/schemas/Event' } }
+      responses:
+        default:
+          description: d
+          links: { l: { operationId: search, operationRef: '#/x' } }
+          headers:
+            X-A: { schema: {}, style: form }
+            X-B: { $ref: '#/components/headers/H' }
+          content:
+            application/json:
+              examples:
+                data: { dataValue: { a: 1 }, serializedValue: '{"a":1}' }
+                both: { value: 1, externalValue: ./x }
+                mixed: { dataValue: 1, value: 2 }
+                serial: { serializedValue: 5 }
+components:
+  headers:
+    H: { description: h, content: { text/plain: {} } }
+  mediaTypes:
+    Shared: { schema: { type: string } }
+    'bad name': {}
+  securitySchemes:
+    key: { type: apiKey, in: body, name: k }
+    basic: { type: http, scheme: basic, bearerFormat: JWT }
+    device:
+      type: oauth2
+      oauth2MetadataUrl: https://example.com/.well-known
+      flows:
+        deviceAuthorization: { deviceAuthorizationUrl: https://example.com/d, tokenUrl: https://example.com/t, scopes: {} }
+        implicit: { scopes: 1 }
+    oidc: { type: openIdConnect, deprecated: yes }
+    odd: { type: magic }
+  schemas:
+    Event:
+      type: object
+      discriminator: { propertyName: kind, defaultMapping: Other, mapping: { a: 1 } }
+      xml: { name: event, attribute: true }
+      properties:
+        id: { type: string, xml: { attribute: true, nodeType: attribute } }
+        kind: { type: string, xml: { attribute: false } }
+        text: { type: [string, 'null'], xml: yes, minLength: -1 }
+        when: { type: array, contains: { type: number }, minContains: 2, maxContains: 1, example: [1, 2] }
+        some: { type: array, items: {}, contains: { type: number }, minContains: 2, example: [1, a, b] }
+        few: { type: array, items: {}, contains: { type: number }, minContains: 0, maxContains: 1, default: [1, 2, 3] }
+        none: { type: array, items: {}, contains: { type: number }, default: [a, b] }
+        any: { items: {}, anyOf: [{ contains: { type: number } }, { type: object }], default: [a, b] }
+webhooks:
+  hook: { post: { responses: { '200': { description: ok } }, servers: [], callbacks: {} } }

@@ -1,0 +1,121 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Examples", "version": "1", "description": "d", "contact": {} },
+  "servers": [{ "url": "https://example.com" }],
+  "tags": [{ "name": "t" }],
+  "paths": {
+    "/pets": {
+      "post": {
+        "tags": ["t"],
+        "operationId": "createPet",
+        "description": "d",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Pet" },
+              "examples": {
+                "missingReadOnly": { "value": { "name": "rex" } },
+                "wrongKind": { "value": { "name": "rex", "kind": "lizard" } },
+                "close": { "value": { "name": "rex", "kind": "dgo" } },
+                "extra": { "value": { "name": "rex", "colour": "red" } },
+                "external": { "externalValue": "https://example.com/pet.json" }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" },
+                "example": { "id": 1, "name": "rex" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "required": ["id", "name", "secret"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "integer", "readOnly": true },
+          "name": { "type": "string", "maxLength": 3, "example": "rexy" },
+          "secret": { "type": "string", "writeOnly": true },
+          "kind": { "type": "string", "enum": ["dog", "cat"] }
+        }
+      },
+      "Nullable": { "type": "string", "nullable": true, "example": 5 },
+      "NullableArray": { "type": "array", "nullable": true, "items": { "type": "string" }, "example": "x" },
+      "NullableInOneOf": { "oneOf": [{ "type": "string", "nullable": true }, { "type": "integer" }], "example": true },
+      "NoType": { "nullable": true, "example": 1, "format": "int32" },
+      "BadRequired": { "type": "object", "required": [], "example": {} },
+      "BadPattern": { "type": "string", "pattern": "[a-z\\-]+", "example": "ok" },
+      "AnyOf": { "anyOf": [{ "type": "string", "minLength": 5 }, { "type": "number", "minimum": 10 }], "example": 3 },
+      "OneOfTwo": { "oneOf": [{ "type": "number" }, { "type": "integer" }], "example": 4 },
+      "Numbers": {
+        "type": "object",
+        "properties": {
+          "max": { "type": "number", "maximum": 10, "exclusiveMaximum": true },
+          "multiple": { "type": "number", "multipleOf": 0.5 },
+          "small": { "type": "integer", "minimum": 0 }
+        },
+        "example": { "max": 10, "multiple": 0.75, "small": -1 }
+      },
+      "Formats": {
+        "type": "object",
+        "properties": {
+          "when": { "type": "string", "format": "date-time" },
+          "id": { "type": "string", "format": "uuid" },
+          "mail": { "type": "string", "format": "email" },
+          "count": { "type": "integer", "format": "int32" },
+          "custom": { "type": "string", "format": "made-up" }
+        },
+        "example": { "when": "2024-13-01T00:00:00Z", "id": "nope", "mail": "a@b.co", "count": 3000000000, "custom": "x" }
+      },
+      "Arrays": {
+        "type": "object",
+        "properties": {
+          "tags": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]+$" }, "uniqueItems": true },
+          "pairs": { "type": "array", "uniqueItems": true },
+          "tuple": { "type": "array", "items": [{ "type": "string" }, { "type": "integer" }], "additionalItems": false },
+          "short": { "type": "array", "minItems": 2 }
+        },
+        "example": { "tags": ["ok", "Bad", "ok"], "pairs": [{ "a": 1 }, { "a": 1 }], "tuple": ["a", 1, 2], "short": [1] }
+      },
+      "Keys": {
+        "type": "object",
+        "properties": {
+          "a.b": { "type": "string" },
+          "x/y": { "type": "string" },
+          "with space": { "type": "string" },
+          "0": { "type": "string" }
+        },
+        "example": { "a.b": 1, "x/y": 2, "with space": 3, "0": 4 }
+      },
+      "Emoji": { "type": "string", "maxLength": 2, "example": "😀😀" },
+      "Default": { "type": "integer", "default": "1", "example": 2 },
+      "Enum": { "type": "integer", "enum": [1, 2, null], "example": 3 },
+      "Nested": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }
+          }
+        },
+        "example": { "items": [{ "id": "a" }, { "id": 2 }, {}] }
+      },
+      "Combined": {
+        "allOf": [{ "type": "object", "required": ["a"] }, { "properties": { "b": { "type": "string" } } }],
+        "example": { "b": 1 }
+      },
+      "Not": { "not": { "type": "string" }, "example": "s" }
+    }
+  }
+}

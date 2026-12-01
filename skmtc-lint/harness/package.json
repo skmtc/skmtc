@@ -1,0 +1,8 @@
+{
+  "name": "skmtc-lint-harness",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1"
+  }
+}

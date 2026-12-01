@@ -1,0 +1,2 @@
+{"openapi":"3.0.3","info":{"title":"t","version":"1"},"paths":{"/a":{"post":{"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/M","example":{"f":{"c":1}}}}}},"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/components/schemas/M"}}}}}}}},
+"components":{"schemas":{"M":{"type":"object","example":{"f":{"c":[1]}},"properties":{"f":{"type":"object","additionalProperties":{"type":"object"}}}}}}}

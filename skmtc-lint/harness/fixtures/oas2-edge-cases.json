@@ -1,0 +1,18 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Edge cases", "version": "1.0.0", "contact": {} },
+  "paths": {
+    "/a": {
+      "get": {
+        "description": "d",
+        "operationId": "a",
+        "responses": { "2XX": { "description": "wildcards are OAS 3 only" } }
+      },
+      "post": {
+        "description": "d",
+        "operationId": "b",
+        "responses": { "2e2": { "description": "Number('2e2') is 200" } }
+      }
+    }
+  }
+}
