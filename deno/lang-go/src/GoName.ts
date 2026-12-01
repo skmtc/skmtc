@@ -109,9 +109,11 @@ class GoWord {
   /** The word as a part of a name: an initialism in capitals, or a capital and lower case. */
   toTitle(): string {
     const upper = this.text.toUpperCase()
+    // By code point: a letter outside the Basic Multilingual Plane is two units.
+    const [first = '', ...rest] = Array.from(this.text)
 
     return goInitialisms.has(upper)
       ? upper
-      : `${upper.slice(0, 1)}${new GoWord(this.text.slice(1)).toLower()}`
+      : `${first.toUpperCase().replaceAll(NOT_LETTER_OR_DIGIT, '')}${new GoWord(rest.join('')).toLower()}`
   }
 }

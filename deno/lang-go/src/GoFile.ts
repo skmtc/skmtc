@@ -1,5 +1,5 @@
 import { basename } from '@std/path/posix/basename'
-import { CodeFileBase, FileIndex, toWorkspacePath } from '@skmtc/core'
+import { CodeFileBase, FileIndex } from '@skmtc/core'
 import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
 import { GoImport, type GoImportGroup } from '@/src/GoImport.ts'
 import { GoIdentifier } from '@/src/GoIdentifier.ts'
@@ -35,6 +35,12 @@ const hasGoImportFields = (entry: object): entry is GoImportFields =>
   'path' in entry && typeof entry.path === 'string'
 
 /**
+ * A folder that `go build` leaves out: its name starts with `_` or `.`,
+ * or is `testdata` or `vendor`. The folders `.` and `..` are not names.
+ */
+const LEFT_OUT_FOLDER = /^(?!\.{1,2}$)([._].*|testdata|vendor)$/
+
+/**
  * Go's code file: one file of a package.
  *
  * It renders, in this order, with a blank line between the parts:
@@ -58,17 +64,12 @@ const hasGoImportFields = (entry: object): entry is GoImportFields =>
  *   test, `pets_windows.go` and `pets_windows.generated.go` are built on
  *   Windows only, and `_pets.go`, `_gen/pets.go`, `testdata/pets.go` and
  *   `vendor/pets.go` are not built. The folders of `settings.basePath`
- *   are read too;
+ *   are not read: `go build` leaves a folder out only below the folder
+ *   where it runs, and the engine does not know where that is;
  * - an import of a project file in another folder. That file is in
  *   another package, and its import needs the path of the Go module,
  *   which the engine does not know.
  */
-/**
- * A folder that `go build` leaves out: its name starts with `_` or `.`,
- * or is `testdata` or `vendor`. The folders `.` and `..` are not names.
- */
-const LEFT_OUT_FOLDER = /^([._].*[^.]|_|testdata|vendor)$/
-
 export class GoFile extends CodeFileBase {
   packageName: string
 
@@ -84,21 +85,6 @@ export class GoFile extends CodeFileBase {
     super({ path })
 
     const fileName = basename(path)
-
-    // The folders of `basePath` are a part of the path that `go build` reads.
-    // The user sets them, so their fault has its own message.
-    const baseFolder = toWorkspacePath(settings?.basePath ?? '')
-      .split('/')
-      .find(folder => LEFT_OUT_FOLDER.test(folder))
-
-    if (baseFolder !== undefined) {
-      throw new Error(
-        `Base path '${settings?.basePath}' cannot hold Go files: 'go build' leaves out ` +
-          `'${baseFolder}'. It reads no folder whose name starts with '_' or '.', and no folder ` +
-          `named 'testdata' or 'vendor'. Give the folder another name in settings.basePath, in ` +
-          `the client.json of the project.`
-      )
-    }
 
     const ignored = [
       ...toPackageFolder(path).split('/').filter(folder => LEFT_OUT_FOLDER.test(folder)),

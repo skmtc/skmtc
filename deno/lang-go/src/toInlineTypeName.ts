@@ -35,14 +35,6 @@ const keyedKeywords: ReadonlySet<string> = new Set([
   'webhooks'
 ])
 
-/**
- * The keywords whose key is the last part of a name: a property, a
- * component. Such a key must add a part, or its schema gets the name of
- * its parent. The key of a path is followed by a method and more
- * keywords, so `/` can add nothing: `GET /` gives `GetResponse200`.
- */
-const namingKeywords: ReadonlySet<string> = new Set(['properties', 'schemas'])
-
 /** What each frame is: a keyword, or the key of the keyword before it. */
 type InlineName = { parts: string[]; keyOf: string | undefined }
 
@@ -54,9 +46,14 @@ type InlineName = { parts: string[]; keyOf: string | undefined }
 const toSignPart = (key: string): string =>
   key === '' ? 'Empty' : Array.from(key, character => `U${character.codePointAt(0)}`).join(' ')
 
-/** A key as a part of a name. */
+/**
+ * A key as a part of a name. A key with no letter and no digit adds its
+ * signs, or its schema gets the name of its parent, and two such keys get
+ * one name. The root path adds nothing, as in core's `toEndpointName`:
+ * `GET /` gives `GetResponse200`.
+ */
 const toKeyPart = (key: string, keyOf: string): string =>
-  namingKeywords.has(keyOf) && new GoName(key).words.length === 0 ? toSignPart(key) : key
+  new GoName(key).words.length > 0 || (keyOf === 'paths' && key === '/') ? key : toSignPart(key)
 
 /**
  * The type name of an inline object schema, from where it is in the

@@ -69,9 +69,10 @@ own package with no import.
   name at the first dot, so `pets_windows.generated.go` is for Windows
   only too. It leaves out `_pets.go`, a folder that starts with `_` or
   `.`, and a folder named `testdata` or `vendor`. `GoFile` stops the run
-  for each of these paths, and reads the folders of `settings.basePath`
-  too (`./src/__generated__`). `GoName.toFileName()` gives a name with
-  no such rule:
+  for each of these export paths. It does not read the folders of
+  `settings.basePath`: `go build` leaves a folder out only below the
+  folder where it runs, and the engine does not know where that is.
+  `GoName.toFileName()` gives a name with no such rule:
   `MaintenanceWindows` is `maintenance_windows_file`.
 - **Two files of the package can declare one name, and the engine does
   not see it.** A file knows its own definitions only. An inline type
@@ -260,7 +261,6 @@ the position. `gen-go-json` solves this as follows:
 | `refers to a definition in '…', which is in another folder` | Put the two files in one folder in `toExportPath` |
 | `cannot be a Go file` | `go build` would leave the file out or build it for one target. Make the name with `GoName.toFileName()` in `toExportPath` |
 | `cannot be in a 'json' struct tag` | A property name has a comma, a quote, a backslash or a backtick, and no tag can hold it. The field needs marshal code of its own: clone the generator and write it |
-| `Base path … cannot hold Go files` | A folder of `settings.basePath` starts with `_` or `.`, or is named `testdata` or `vendor`. Change `basePath` in the `client.json` of the project |
 | `The method '…' has no receiver` | Return `typeName` with `type: 'method'` from `toIdentifierType` |
 | A type renders with no methods | `GoMethodSet` got a copy of `definitions`. Give it the array itself |
 | A zero (`0`, `""`) is not sent | The field is a value with `omitzero`. A value that can be absent is a pointer |

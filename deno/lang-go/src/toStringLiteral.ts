@@ -8,7 +8,7 @@ const BYTE_ORDER_MARK_ESCAPE = `${String.fromCharCode(0x5c)}ufeff`
  * A string of the document as a Go string literal, in double quotes.
  *
  * A JSON string is a Go interpreted string: each escape that JSON writes
- * (for a quote, a backslash, a line break, a line separator) is one that
+ * (for a quote, a backslash, a line break) is one that
  * Go reads. Two characters need more, because Go refuses them in a source
  * file:
  *

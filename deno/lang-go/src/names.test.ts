@@ -129,6 +129,27 @@ Deno.test('toInlineTypeName adds nothing for the root path', () => {
   )
 })
 
+Deno.test('toInlineTypeName keeps two keys with no letter and no digit apart', () => {
+  const toName = (key: string) =>
+    toInlineTypeName(new StackTrail(['components', 'responses', key, 'content', 'application/json', 'schema']))
+
+  assertEquals(toName('_'), 'ResponseU95')
+  assertEquals(toName('-'), 'ResponseU45')
+  assertEquals(
+    toInlineTypeName(
+      new StackTrail(['paths', '/_', 'get', 'responses', '200', 'content', 'application/json', 'schema'])
+    ),
+    'U47U95GetResponse200'
+  )
+})
+
+Deno.test('GoName cuts a word by code point', () => {
+  // U+20BB7 is two units: half of it is not a letter.
+  // A letter with no capital form gets the `X` that makes the name exported.
+  assertEquals(new GoName('\u{20BB7}\u91CE').toExported(), 'X\u{20BB7}\u91CE')
+  assertEquals(new GoName('pet \u{20BB7}\u91CE').toUnexported(), 'pet\u{20BB7}\u91CE')
+})
+
 Deno.test('GoName leaves out a mark that a change of case adds', () => {
   // The trap: the lower case of the Turkish capital dotted I is `i` and a
   // combining dot, which Go refuses in a name.
@@ -246,18 +267,21 @@ Deno.test('GoFile refuses a file or a folder that go build leaves out', () => {
   assertThrows(toFile('@/vendor/pets.go'), Error, "leaves out 'vendor'")
 })
 
-Deno.test('GoFile refuses a base path that go build leaves out', () => {
+Deno.test('GoFile does not read the folders of the base path', () => {
+  // go build leaves a folder out only below the folder where it runs,
+  // so a module in './.generated/sdk' or below '/work/_temp' builds.
   const toFile = (basePath: string) => () => new GoFile({ path: '@/pets.go', settings: { basePath } })
 
-  // The fault is in the user's setting, and the message says so.
-  assertThrows(toFile('./_gen'), Error, 'in settings.basePath')
-  assertThrows(toFile('./_gen'), Error, "leaves out '_gen'")
-  assertThrows(toFile('./src/__generated__'), Error, "leaves out '__generated__'")
-  assertThrows(toFile('./testdata'), Error, "leaves out 'testdata'")
-
+  toFile('./.generated/sdk')()
+  toFile('/home/runner/work/_temp/sdk')()
   toFile('.')()
-  toFile('../sdk')()
-  toFile('./pkg/petstore')()
+})
+
+Deno.test('GoFile refuses a folder that ends in a dot', () => {
+  const toFile = (path: string) => () => new GoFile({ path, settings: undefined })
+
+  assertThrows(toFile('@/_gen./pets.go'), Error, "leaves out '_gen.'")
+  assertThrows(toFile('@/.../pets.go'), Error, "leaves out '...'")
 })
 
 Deno.test('GoFile sorts an import by its path, with or without an alias', () => {
