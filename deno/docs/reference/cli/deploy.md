@@ -321,9 +321,12 @@ The request body of the `/artifacts` route of a stack server can have
 | 0.5.x | With attribution | With attribution | Without attribution |
 | From 0.6.0 | Without attribution | With attribution | Without attribution |
 
-A client that reads the `sidecars` or the `generationMap` sends
-`attribution: true`. That request gives both on every server version.
-`skmtc generate` with a `serverUrl` sends it.
+0.6.0 is not compatible with a client that sends no field and reads the
+map. That client gets files and no `sidecars` or `generationMap`, with no
+error. To keep the
+behavior of 0.5.x, send `attribution: true`. That request gives both on
+every server version. `skmtc generate` with a `serverUrl` sends it. With a
+hub URL as the `serverUrl`, the hub's own setting applies, as above.
 
 With attribution, the response also has the attribution `sidecars` and the
 `generationMap`. Without attribution:
