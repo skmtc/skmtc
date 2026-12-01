@@ -44,6 +44,8 @@ Deno.test('GoComment renders each line as a comment, and nothing for no text', (
 
 Deno.test('GoComment leaves out the two characters that Go refuses in a file', () => {
   assertEquals(`${new GoComment('A\uFEFF pet\0.')}`, '// A pet.\n')
+  // Text that is empty with those two left out renders nothing.
+  assertEquals(`${new GoComment('\0 \0')}`, '')
 })
 
 Deno.test('GoPointer writes the star only for a pointer', () => {
@@ -82,6 +84,26 @@ Deno.test('GoTag writes the name - so that the field is not left out', () => {
   assertEquals(`${new GoTag({ key: 'json', name: '-' })}`, 'json:"-,"')
   assertEquals(`${new GoTag({ key: 'json', name: '-', options: ['omitzero'] })}`, 'json:"-,omitzero"')
   assertEquals(`${new GoTag({ key: 'url', name: 'limit', omit: true })}`, 'url:"-"')
+})
+
+Deno.test('GoTag with omit writes no option and does not read the name', () => {
+  // The trap: `-,omitempty` is a field named `-`, and its value is sent.
+  assertEquals(`${new GoTag({ key: 'url', name: 'limit', omit: true, options: ['omitempty'] })}`, 'url:"-"')
+  assertEquals(`${new GoTag({ key: 'url', name: 'a,b', omit: true })}`, 'url:"-"')
+})
+
+Deno.test('GoTag refuses a json name that encoding/json does not read', () => {
+  // For each of these, encoding/json would use the Go name of the field.
+  for (const name of ['', "a'b", 'temp\u00B0C', 'a\tb', '\u0E0A\u0E37\u0E48\u0E2D', 'a\uFEFFb']) {
+    assertThrows(() => new GoTag({ key: 'json', name }), Error, 'cannot be in a')
+  }
+
+  for (const name of ['\u540D\u524D', 'gr\u00F6\u00DFe', '$ref', 'odata.type', 'a b', '@type', 'x-y_z']) {
+    new GoTag({ key: 'json', name })
+  }
+
+  // Another package has its own rule: this one only has to fit in the tag.
+  new GoTag({ key: 'url', name: "a'b" })
 })
 
 Deno.test('GoTag refuses a name that the tag cannot hold', () => {

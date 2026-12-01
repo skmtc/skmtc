@@ -63,6 +63,15 @@ export class GoImport extends ImportBase {
     return this.path.split('/')[0].includes('.') ? 'external' : 'standard'
   }
 
+  /**
+   * What the import block sorts by: the path, then the alias, with the
+   * import that has no alias first. A path has no space, so the space
+   * keeps two paths apart.
+   */
+  get sortKey(): string {
+    return `${this.path} ${this.alias ?? ''}`
+  }
+
   /** One package under two aliases is two imports. */
   override mergeKey(): string {
     return `${this.alias ?? ''} ${this.path}`

@@ -35,19 +35,28 @@ const keyedKeywords: ReadonlySet<string> = new Set([
   'webhooks'
 ])
 
-type InlineName = { parts: string[]; isKey: boolean }
+/**
+ * The keywords whose key is the last part of a name: a property, a
+ * component. Such a key must add a part, or its schema gets the name of
+ * its parent. The key of a path is followed by a method and more
+ * keywords, so `/` can add nothing: `GET /` gives `GetResponse200`.
+ */
+const namingKeywords: ReadonlySet<string> = new Set(['properties', 'schemas'])
 
-/** The code points of a key, for a key that has no letter and no digit: `_` is `U5F`. */
-const toCodePoints = (key: string): string =>
-  Array.from(key, character => `U${character.codePointAt(0)?.toString(16).toUpperCase()}`).join(' ')
+/** What each frame is: a keyword, or the key of the keyword before it. */
+type InlineName = { parts: string[]; keyOf: string | undefined }
 
 /**
- * A key as a part of a name. A key with no letter and no digit (`_`, `$`)
- * would add nothing, and its schema would get the name of its parent. So
- * it adds its code points.
+ * The part of a key that has no letter and no digit: `Empty` for the
+ * empty key, and for any other key its code points as numbers (`_` is
+ * `U95`). A number has one form in every case.
  */
-const toKeyPart = (key: string): string =>
-  new GoName(key).words.length === 0 ? toCodePoints(key) : key
+const toSignPart = (key: string): string =>
+  key === '' ? 'Empty' : Array.from(key, character => `U${character.codePointAt(0)}`).join(' ')
+
+/** A key as a part of a name. */
+const toKeyPart = (key: string, keyOf: string): string =>
+  namingKeywords.has(keyOf) && new GoName(key).words.length === 0 ? toSignPart(key) : key
 
 /**
  * The type name of an inline object schema, from where it is in the
@@ -61,8 +70,9 @@ const toKeyPart = (key: string): string =>
  * - `components/schemas/Order/properties/lines/items` → `OrderLinesItem`
  * - `paths/~1pets/post/requestBody/content/application~1json/schema` →
  *   `PetsPostBody`
- * - `components/schemas/Order/properties/_` → `OrderU5F`: a key with no
- *   letter and no digit adds its code points
+ * - `components/schemas/Order/properties/_` → `OrderU95`: a property with
+ *   no letter and no digit adds its code points, and the empty property
+ *   adds `Empty`
  *
  * The name depends on the schema's place only, so a second walk of one
  * schema gives the same name, and a generator that names a schema gets
@@ -80,11 +90,14 @@ export const toInlineTypeName = (stackTrail: StackTrail): string =>
       .split('/')
       .map(frame => frame.replaceAll('~1', '/').replaceAll('~0', '~'))
       .reduce<InlineName>(
-        ({ parts, isKey }, frame) => ({
-          parts: [...parts, isKey ? toKeyPart(frame) : keywordNames.get(frame) ?? frame],
-          isKey: !isKey && keyedKeywords.has(frame)
+        ({ parts, keyOf }, frame) => ({
+          parts: [
+            ...parts,
+            keyOf === undefined ? keywordNames.get(frame) ?? frame : toKeyPart(frame, keyOf)
+          ],
+          keyOf: keyOf === undefined && keyedKeywords.has(frame) ? frame : undefined
         }),
-        { parts: [], isKey: false }
+        { parts: [], keyOf: undefined }
       )
       .parts.join(' ')
   ).toExported()

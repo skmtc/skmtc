@@ -68,8 +68,10 @@ own package with no import.
   a test and `pets_windows.go` as a file for Windows only. It cuts the
   name at the first dot, so `pets_windows.generated.go` is for Windows
   only too. It leaves out `_pets.go`, a folder that starts with `_` or
-  `.`, and a folder named `testdata`. `GoFile` stops the run for each of
-  these paths. `GoName.toFileName()` gives a name with no such rule:
+  `.`, and a folder named `testdata` or `vendor`. `GoFile` stops the run
+  for each of these paths, and reads the folders of `settings.basePath`
+  too (`./src/__generated__`). `GoName.toFileName()` gives a name with
+  no such rule:
   `MaintenanceWindows` is `maintenance_windows_file`.
 - **Two files of the package can declare one name, and the engine does
   not see it.** A file knows its own definitions only. An inline type
@@ -184,7 +186,7 @@ A producer does not align the columns of a struct. A project sets
 | `GoIf({ condition, statements })` | `if err != nil { … }` |
 | `GoStruct(fields)` | `struct { … }` |
 | `GoField({ name, type, tags?, description? })` | `Name string` and its tag, with its comment above |
-| `GoTag({ key, name, options?, omit? })` | `json:"name,omitzero"`. `omit: true` gives `url:"-"`. The name `-` is written `-,`. A name with a comma, a quote, a backslash or a backtick stops the run |
+| `GoTag({ key, name, options?, omit? })` | `json:"name,omitzero"`. `omit: true` gives `url:"-"`, with no option. The name `-` is written `-,`. A name that the tag cannot hold stops the run: for `json`, the rule is the one of `encoding/json` (not empty; letters, digits, spaces and common signs). For another key, no comma, quote, backslash or backtick |
 | `GoFunctionValue({ parameters, results, statements })` | `(ctx context.Context) (*Pet, error) { … }` |
 | `GoParameter({ name, type })` | `petID int64` |
 | `GoPointer({ type, pointer })` | `*string`, or `string` |
@@ -255,7 +257,7 @@ the position. `gen-go-json` solves this as follows:
 | A `time.Time` field is written as `{}` | The model is a `type` made from `time.Time`. Declare it as an `alias` |
 | `refers to a definition in '…', which is in another folder` | Put the two files in one folder in `toExportPath` |
 | `cannot be a Go file` | `go build` would leave the file out or build it for one target. Make the name with `GoName.toFileName()` in `toExportPath` |
-| `cannot be in a 'json' struct tag` | A property name has a comma, a quote, a backslash or a backtick. Give it another name with an overlay |
+| `cannot be in a 'json' struct tag` | A property name is empty, or has a character that `encoding/json` does not read from a tag (a quote, a comma, `°`, a tab). Give it another name with an overlay |
 | `The method '…' has no receiver` | Return `typeName` with `type: 'method'` from `toIdentifierType` |
 | A type renders with no methods | `GoMethodSet` got a copy of `definitions`. Give it the array itself |
 | A zero (`0`, `""`) is not sent | The field is a value with `omitzero`. A value that can be absent is a pointer |

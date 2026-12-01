@@ -49,7 +49,7 @@ export class GoName {
   toUnexported(): string {
     const [first = '', ...rest] = this.words
 
-    const name = [first.toLowerCase(), ...rest.map(word => new GoWord(word).toTitle())].join('')
+    const name = [new GoWord(first).toLower(), ...rest.map(word => new GoWord(word).toTitle())].join('')
 
     if (goKeywords.has(name) || goPredeclared.has(name)) {
       return `${name}_`
@@ -72,7 +72,7 @@ export class GoName {
    * `maintenance_windows_file`. A name of one word has no rule.
    */
   toFileName(): string {
-    const words = this.words.map(word => word.toLowerCase())
+    const words = this.words.map(word => new GoWord(word).toLower())
     const last = words.at(-1) ?? ''
 
     const isRule = words.length > 1 && (goBuildTargets.has(last) || last === 'test')
@@ -83,12 +83,27 @@ export class GoName {
   }
 }
 
-/** One word of a name. */
+/** A character that a change of case can add, and that a Go name cannot have. */
+const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{Nd}]/gu
+
+/**
+ * One word of a name.
+ *
+ * A change of case can add a character that is not a letter: the lower
+ * case of the Turkish capital dotted I is `i` and a combining dot, which
+ * Go refuses in a name. So each form leaves out what is not a letter or a
+ * digit.
+ */
 class GoWord {
   text: string
 
   constructor(text: string) {
     this.text = text
+  }
+
+  /** The word in lower case. */
+  toLower(): string {
+    return this.text.toLowerCase().replaceAll(NOT_LETTER_OR_DIGIT, '')
   }
 
   /** The word as a part of a name: an initialism in capitals, or a capital and lower case. */
@@ -97,6 +112,6 @@ class GoWord {
 
     return goInitialisms.has(upper)
       ? upper
-      : `${upper.slice(0, 1)}${this.text.slice(1).toLowerCase()}`
+      : `${upper.slice(0, 1)}${new GoWord(this.text.slice(1)).toLower()}`
   }
 }

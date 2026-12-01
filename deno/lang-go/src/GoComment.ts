@@ -22,13 +22,13 @@ export class GoComment {
   }
 
   toString(): string {
-    if (this.text === undefined || this.text.trim() === '') {
+    const text = (this.text ?? '').replaceAll(/[\0\uFEFF]/g, '').trim()
+
+    if (text === '') {
       return ''
     }
 
-    const lines = this.text
-      .replaceAll(/[\0\uFEFF]/g, '')
-      .trim()
+    const lines = text
       .split(/\r?\n/)
       .map(line => `//${line.trim() === '' ? '' : ` ${line.trimEnd()}`}`)
 

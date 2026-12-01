@@ -63,6 +63,19 @@ export class GoField {
   }
 }
 
+/**
+ * The options of a tag whose field is not left out. The name `-` with no
+ * option would leave the field out, so it gets an empty option: the
+ * comma after `-` makes it a name.
+ */
+class GoTagOptions {
+  values: string[]
+
+  constructor({ name, options }: { name: string; options: string[] }) {
+    this.values = name === '-' && options.length === 0 ? [''] : options
+  }
+}
+
 /** Constructor arguments for {@link GoTag}. */
 export type GoTagArgs = {
   /** The package that reads the tag: `json`, `url`. */
@@ -75,8 +88,19 @@ export type GoTagArgs = {
   omit?: boolean
 }
 
-/** The characters that a name in a struct tag cannot have. */
-const TAG_BREAKERS = /[,"\\`]/
+/**
+ * A name that a struct tag can hold, for any package: no comma, quote,
+ * backslash or backtick.
+ */
+const TAG_NAME = /^[^,"\\`]*$/
+
+/**
+ * A name that `encoding/json` reads from a tag (`isValidTag` in its
+ * source): not empty, and each character is a letter, a digit, a space or
+ * one of a fixed list of signs. For any other name, it uses the Go name
+ * of the field as the JSON name, with no error.
+ */
+const JSON_TAG_NAME = /^[\p{L}\p{Nd} !#$%&()*+\-./:;<=>?@[\]^_{|}~]+$/u
 
 /**
  * One key of a struct tag: `json:"name,omitzero"`.
@@ -85,10 +109,13 @@ const TAG_BREAKERS = /[,"\\`]/
  * part as the name. Two names need care:
  *
  * - `-` alone means "leave this field out". A wire name of `-` is
- *   written `-,`. To leave a field out, pass `omit: true`.
- * - A name with a comma, a quote, a backslash or a backtick cannot be in
- *   a tag: `encoding/json` would read another name, with no error. The
- *   constructor stops the run for such a name.
+ *   written `-,`. To leave a field out, pass `omit: true`: the tag is
+ *   then `-` with no option, because `-` with an option is a name.
+ * - A name that the tag cannot hold stops the run in the constructor:
+ *   the package would read another name, with no error. For `json`, the
+ *   rule is the one of `encoding/json`: a name is not empty, and has
+ *   letters, digits, spaces and common signs only. For any other key, a
+ *   name has no comma, quote, backslash or backtick.
  */
 export class GoTag {
   key: string
@@ -96,18 +123,20 @@ export class GoTag {
   options: string[]
 
   constructor({ key, name, options = [], omit = false }: GoTagArgs) {
-    if (TAG_BREAKERS.test(name)) {
+    const rule = key === 'json' ? JSON_TAG_NAME : TAG_NAME
+
+    if (!omit && !rule.test(name)) {
       throw new Error(
-        `The name ${JSON.stringify(name)} cannot be in a '${key}' struct tag: it has a comma, a ` +
-          `quote, a backslash or a backtick, and Go would read another name. Give the property ` +
-          `another name with an overlay, or clone the generator and write the marshal code for it.`
+        `The name ${JSON.stringify(name)} cannot be in a '${key}' struct tag: it is empty, or it ` +
+          `has a character that the tag cannot hold, and Go would read another name. Give the ` +
+          `property another name with an overlay, or clone the generator and write the marshal ` +
+          `code for it.`
       )
     }
 
     this.key = key
     this.name = omit ? '-' : name
-    // A trailing comma makes `-` a name.
-    this.options = !omit && name === '-' && options.length === 0 ? [''] : options
+    this.options = omit ? [] : new GoTagOptions({ name, options }).values
   }
 
   toString(): string {

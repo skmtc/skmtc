@@ -1,5 +1,5 @@
 import { basename } from '@std/path/posix/basename'
-import { CodeFileBase, FileIndex } from '@skmtc/core'
+import { CodeFileBase, FileIndex, toWorkspacePath } from '@skmtc/core'
 import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
 import { GoImport, type GoImportGroup } from '@/src/GoImport.ts'
 import { GoIdentifier } from '@/src/GoIdentifier.ts'
@@ -56,8 +56,9 @@ const hasGoImportFields = (entry: object): entry is GoImportFields =>
  *
  * - a path that `go build` reads as something else: `pets_test.go` is a
  *   test, `pets_windows.go` and `pets_windows.generated.go` are built on
- *   Windows only, and `_pets.go`, `_gen/pets.go` and `testdata/pets.go`
- *   are not built;
+ *   Windows only, and `_pets.go`, `_gen/pets.go`, `testdata/pets.go` and
+ *   `vendor/pets.go` are not built. The folders of `settings.basePath`
+ *   are read too;
  * - an import of a project file in another folder. That file is in
  *   another package, and its import needs the path of the Go module,
  *   which the engine does not know.
@@ -78,15 +79,19 @@ export class GoFile extends CodeFileBase {
 
     const fileName = basename(path)
 
-    const ignored = [...toPackageFolder(path).split('/'), fileName].find(
-      part => /^[._]/.test(part) || part === 'testdata'
-    )
+    // The folders of `basePath` are a part of the path that `go build` reads.
+    const folders = [...toWorkspacePath(settings?.basePath ?? '').split('/'), ...toPackageFolder(path).split('/')]
+
+    const ignored = [
+      ...folders.filter(folder => /^([._].*[^.]|_|testdata|vendor)$/.test(folder)),
+      ...[fileName].filter(name => /^[._]/.test(name))
+    ].at(0)
 
     if (ignored !== undefined) {
       throw new Error(
         `Export path '${path}' cannot be a Go file: 'go build' leaves out '${ignored}'. It reads ` +
-          `no file or folder whose name starts with '_' or '.', and no folder named 'testdata'. ` +
-          `Give it another name in toExportPath.`
+          `no file or folder whose name starts with '_' or '.', and no folder named 'testdata' ` +
+          `or 'vendor'. Give it another name in toExportPath, or in settings.basePath.`
       )
     }
 
@@ -171,8 +176,8 @@ ${new GoIndented(groups)}
   #toImportGroup(group: GoImportGroup): GoList | undefined {
     const lines = Array.from(this.imports.values())
       .filter(importEntry => importEntry.group === group)
-      // By path, as `gofmt` sorts: an alias does not change the order.
-      .toSorted((first, second) => (first.path < second.path ? -1 : 1))
+      // By path and then by alias, as `gofmt` sorts.
+      .toSorted((first, second) => Number(first.sortKey > second.sortKey) - Number(first.sortKey < second.sortKey))
       .map(importEntry => importEntry.toString())
 
     return lines.length === 0 ? undefined : GoList.toLines(lines)

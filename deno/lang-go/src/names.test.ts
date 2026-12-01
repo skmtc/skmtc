@@ -110,8 +110,31 @@ Deno.test('toInlineTypeName names an inline schema from its place in the documen
 
 Deno.test('toInlineTypeName gives a key with no letter and no digit a part of its own', () => {
   // The trap: with no part, the inline schema gets the name of its parent.
-  assertEquals(toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', '_'])), 'OrderU5F')
-  assertEquals(toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', '$*'])), 'OrderU24U2A')
+  const toName = (...frames: string[]) => toInlineTypeName(new StackTrail(frames))
+
+  assertEquals(toName('components', 'schemas', 'Order', 'properties', '_'), 'OrderU95')
+  assertEquals(toName('components', 'schemas', 'Order', 'properties', '$*'), 'OrderU36U42')
+  // A number has one form in every case.
+  assertEquals(toName('components', 'schemas', 'Order', 'properties', '\u00B2'), 'OrderU178')
+  assertEquals(toName('components', 'schemas', 'Order', 'properties', ''), 'OrderEmpty')
+})
+
+Deno.test('toInlineTypeName adds nothing for the root path', () => {
+  // The method and the keywords after a path make the name.
+  assertEquals(
+    toInlineTypeName(
+      new StackTrail(['paths', '/', 'get', 'responses', '200', 'content', 'application/json', 'schema'])
+    ),
+    'GetResponse200'
+  )
+})
+
+Deno.test('GoName leaves out a mark that a change of case adds', () => {
+  // The trap: the lower case of the Turkish capital dotted I is `i` and a
+  // combining dot, which Go refuses in a name.
+  assertEquals(new GoName('\u0130stanbul').toUnexported(), 'istanbul')
+  assertEquals(new GoName('BEKL\u0130YOR').toExported(), 'Bekliyor')
+  assertEquals(new GoName('\u0130stanbul').toFileName(), 'istanbul')
 })
 
 Deno.test('GoIdentifier renders the head of each kind of declaration', () => {
@@ -220,6 +243,19 @@ Deno.test('GoFile refuses a file or a folder that go build leaves out', () => {
   assertThrows(toFile('@/.pets.go'), Error, "leaves out '.pets.go'")
   assertThrows(toFile('@/_gen/pets.go'), Error, "leaves out '_gen'")
   assertThrows(toFile('@/testdata/pets.go'), Error, "leaves out 'testdata'")
+  assertThrows(toFile('@/vendor/pets.go'), Error, "leaves out 'vendor'")
+})
+
+Deno.test('GoFile refuses a base path that go build leaves out', () => {
+  const toFile = (basePath: string) => () => new GoFile({ path: '@/pets.go', settings: { basePath } })
+
+  assertThrows(toFile('./_gen'), Error, "leaves out '_gen'")
+  assertThrows(toFile('./src/__generated__'), Error, "leaves out '__generated__'")
+  assertThrows(toFile('./testdata'), Error, "leaves out 'testdata'")
+
+  toFile('.')()
+  toFile('../sdk')()
+  toFile('./pkg/petstore')()
 })
 
 Deno.test('GoFile sorts an import by its path, with or without an alias', () => {
@@ -227,14 +263,22 @@ Deno.test('GoFile sorts an import by its path, with or without an alias', () => 
 
   file.addImports([
     new GoImport({ path: 'strings' }),
-    new GoImport({ path: 'net/url', alias: 'z' }),
+    new GoImport({ path: 'net/url', alias: 'neturl' }),
+    new GoImport({ path: 'net/url' }),
+    new GoImport({ path: 'fmt', alias: 'b' }),
     new GoImport({ path: 'fmt', alias: 'a' }),
     new GoImport({ path: 'context' })
   ])
 
-  // The order that `gofmt` writes.
-  assertEquals(
-    `${file}`.split('\n').slice(5, 9),
-    ['\t"context"', '\ta "fmt"', '\tz "net/url"', '\t"strings"']
-  )
+  // The order that `gofmt` writes: by path, then by alias, with no alias first.
+  const expected = ['\t"context"', '\ta "fmt"', '\tb "fmt"', '\t"net/url"', '\tneturl "net/url"', '\t"strings"']
+
+  assertEquals(`${file}`.split('\n').slice(5, 11), expected)
+
+  // The bytes do not depend on the order of registration.
+  const reversed = new GoFile({ path: '@/pets.go', settings: undefined })
+
+  reversed.addImports([...file.imports.values()].toReversed())
+
+  assertEquals(`${reversed}`, `${file}`)
 })
