@@ -1,8 +1,10 @@
-// No own-path export in core for toOasOperationIndexBase, matchDefinitions,
-// OasOperationIndexBaseConfig and FindDefinitionsQuery.
-import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
-import type { FindDefinitionsQuery, OasOperationIndexBaseConfig } from '@skmtc/core'
-import type { DefinitionBase, IdentifierBase } from '@skmtc/core/dsl'
+import { matchDefinitions, type FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import {
+  toOasOperationIndexBase,
+  type OasOperationIndexBaseConfig
+} from '@skmtc/core/toOasOperationIndexBase'
 import { RubySnippet } from '@/src/RubySnippet.ts'
 import { register, type RubyRegisterArgs } from '@/src/register.ts'
 import { isRubyIdentifier, type RubyIdentifierType } from '@/src/RubyIdentifier.ts'

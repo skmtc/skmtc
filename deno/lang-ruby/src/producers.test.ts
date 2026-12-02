@@ -1,5 +1,25 @@
 import { assertEquals } from '@std/assert'
 import { RubyArguments, RubyCall, RubyKeywordArgument } from '@/src/RubyArguments.ts'
+import { RubyArray } from '@/src/RubyArray.ts'
+import {
+  RubyAssignment,
+  RubyBlockCall,
+  RubyGuarded,
+  RubyHashRead,
+  RubyInlineArguments,
+  RubyInstanceVariable,
+  RubyLocal,
+  RubyMemoized,
+  RubyNil,
+  RubySend
+} from '@/src/RubyExpression.ts'
+import {
+  RubyYardArray,
+  RubyYardAttribute,
+  RubyYardHash,
+  RubyYardNilable
+} from '@/src/RubyYard.ts'
+import { RubySuper } from '@/src/RubyMethod.ts'
 import { RubySymbol } from '@/src/RubySymbol.ts'
 import { RubyYardParam, RubyYardReturn } from '@/src/RubyYard.ts'
 import { RubyBody } from '@/src/RubyBody.ts'
@@ -112,7 +132,7 @@ Deno.test('RubyReceiver writes safe navigation only for a value that can be nil'
 })
 
 Deno.test('RubyCall renders the name and then its arguments', () => {
-  assertEquals(`${new RubyCall({ name: 'new', values: ['id: 1'] })}`, 'new(\n  id: 1\n)')
+  assertEquals(`${new RubyCall({ name: 'new', arguments: new RubyArguments(['id: 1']) })}`, 'new(\n  id: 1\n)')
 })
 
 Deno.test('RubySymbol renders a name as a symbol', () => {
@@ -174,5 +194,59 @@ Deno.test('RubyPathTemplate escapes a quote and a hash of the path, and has no l
   assertEquals(
     `${new RubyPathTemplate({ path: '/a"b#$c/{id}', values: new Map([['id', 'id']]) })}`,
     String.raw`"a\"b\#$c/#{id}"`
+  )
+})
+
+Deno.test('RubySend calls a method on a receiver, with or with no arguments', () => {
+  const item = new RubyLocal('item')
+
+  assertEquals(`${new RubySend({ subject: item, method: 'as_json' })}`, 'item.as_json')
+  assertEquals(`${new RubySend({ subject: item, nilable: true, method: 'iso8601' })}`, 'item&.iso8601')
+  assertEquals(
+    `${new RubySend({ subject: 'Pet', method: 'from_hash', arguments: new RubyInlineArguments([item]) })}`,
+    'Pet.from_hash(item)'
+  )
+  assertEquals(
+    `${new RubySend({
+      subject: new RubyInstanceVariable('client'),
+      method: 'request',
+      arguments: new RubyArguments(['method: :get'])
+    })}`,
+    '@client.request(\n  method: :get\n)'
+  )
+})
+
+Deno.test('RubyBlockCall gives each element to a block of one line', () => {
+  assertEquals(
+    `${new RubyBlockCall({ subject: 'items', method: 'map', parameter: 'item', body: 'item.as_json' })}`,
+    'items.map { |item| item.as_json }'
+  )
+  assertEquals(
+    `${new RubyBlockCall({ subject: 'items', nilable: true, method: 'map', parameter: 'item', body: 'item' })}`,
+    'items&.map { |item| item }'
+  )
+})
+
+Deno.test('the small expressions render one form each', () => {
+  const read = new RubyHashRead({ receiver: 'hash', key: 'ship#{to}' })
+
+  assertEquals(`${read}`, 'hash["ship\\#{to}"]')
+  assertEquals(`${new RubyGuarded({ subject: read, value: 'x' })}`, 'hash["ship\\#{to}"] && x')
+  assertEquals(`${new RubyAssignment({ target: 'response', value: 'x' })}`, 'response = x')
+  assertEquals(`${new RubyMemoized({ name: 'pets', value: 'x' })}`, '@pets ||= x')
+  assertEquals(`${new RubyNil()}`, 'nil')
+  assertEquals(`${new RubySuper()}`, 'super')
+  assertEquals(`${new RubyArray(['A', undefined, 'B'])}`, '[\n  A,\n  B\n]')
+  assertEquals(`${new RubyArray([])}`, '[]')
+})
+
+Deno.test('the YARD types render an array, a hash and a value that can be nil', () => {
+  assertEquals(`${new RubyYardArray('Pet')}`, 'Array<Pet>')
+  assertEquals(`${new RubyYardHash('Integer')}`, 'Hash{String => Integer}')
+  assertEquals(`${new RubyYardNilable({ type: 'Pet', nilable: true })}`, 'Pet, nil')
+  assertEquals(`${new RubyYardNilable({ type: 'Pet', nilable: false })}`, 'Pet')
+  assertEquals(
+    `${new RubyYardAttribute({ name: 'id', type: 'String', description: 'The id.' })}`,
+    '@!attribute [r] id\n  @return [String] The id.'
   )
 })

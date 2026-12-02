@@ -5,7 +5,7 @@
  */
 import { assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
-import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
@@ -107,7 +107,7 @@ require "date"
 require "time"
 
 module PetStore
-  autoload :PetStatus, File.join(__dir__, "pet_status.rb")
+  autoload :PetStatus, ::File.expand_path("pet_status.rb", __dir__)
 
   # A pet.
   Pet = Data.define(:id, :status)

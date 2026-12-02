@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyBody } from '@/src/RubyBody.ts'
 import { RubyComment } from '@/src/RubyComment.ts'
 import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
@@ -136,5 +136,15 @@ export class RubyKeywordParameter {
 
   toString(): string {
     return this.defaultValue === undefined ? `${this.name}:` : `${this.name}: ${this.defaultValue}`
+  }
+}
+
+/**
+ * The call of the method of the same name in the class above. With no
+ * argument and no parentheses, it passes each parameter on.
+ */
+export class RubySuper {
+  toString(): string {
+    return 'super'
   }
 }

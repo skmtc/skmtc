@@ -15,13 +15,20 @@
  *   {@link RubyKeywordParameter}, {@link RubyPositionalParameter},
  *   {@link RubyPathTemplate},
  *   {@link RubyArguments}, {@link RubyCall}, {@link RubyKeywordArgument},
- *   {@link RubySymbol}, {@link RubyYardParam}, {@link RubyYardReturn}, {@link RubyHash},
- *   {@link RubyPair}, {@link RubyReceiver}, {@link RubyIndented},
- *   {@link RubyList} and {@link RubyComment}. Each is a class that stores
- *   its parts and renders them in `toString()`.
+ *   {@link RubySymbol}, {@link RubyYardParam}, {@link RubyYardReturn},
+ *   {@link RubyYardAttribute}, {@link RubyYardArray}, {@link RubyYardHash},
+ *   {@link RubyYardNilable}, {@link RubyHash}, {@link RubyPair},
+ *   {@link RubyArray}, {@link RubyReceiver}, {@link RubySend},
+ *   {@link RubyBlockCall}, {@link RubyGuarded}, {@link RubyHashRead},
+ *   {@link RubyLocal}, {@link RubyInstanceVariable}, {@link RubyNil},
+ *   {@link RubyAssignment}, {@link RubyMemoized}, {@link RubyTopConstant},
+ *   {@link RubyConstantRef}, {@link RubyIndented}, {@link RubyList} and
+ *   {@link RubyComment}. Each is a class that stores its parts and
+ *   renders them in `toString()`.
  * - Names and literals: {@link RubyName}, {@link RubyNameScope},
- *   {@link toInlineConstantName}, {@link findInlineDefinition},
- *   {@link toStringLiteral} and {@link toNamespaceName}.
+ *   {@link RubyNamespace}, {@link RubyRootNamespace},
+ *   {@link toInlineConstantName}, {@link findInlineDefinition} and
+ *   {@link toStringLiteral}.
  *
  * Each module also has an export path of its own
  * (`@skmtc/lang-ruby/RubyName`). A generator imports from those paths.
@@ -39,16 +46,40 @@ export { ruby } from '@/src/RubyLang.ts'
 export { RubySnippet } from '@/src/RubySnippet.ts'
 export {
   RubyFile,
-  FROZEN_STRING_LITERAL,
-  GENERATED_NOTICE,
+  RubyFrozenStringLiteral,
+  RubyGeneratedNotice,
   type RubyFileArgs
 } from '@/src/RubyFile.ts'
 export {
+  RubyAutoload,
   RubyImport,
+  RubyRequire,
+  type RubyAutoloadArgs,
   type RubyImportArg,
   type RubyImportArgs,
   type RubyImportGroup
 } from '@/src/RubyImport.ts'
+export { RubyNamespace, RubyRootNamespace, DEFAULT_NAMESPACE } from '@/src/RubyNamespace.ts'
+export { RubyConstantRef, RubyTopConstant, type RubyConstantRefArgs } from '@/src/RubyConstant.ts'
+export {
+  RubyAssignment,
+  RubyBlockCall,
+  RubyGuarded,
+  RubyHashRead,
+  RubyInlineArguments,
+  RubyInstanceVariable,
+  RubyLocal,
+  RubyMemoized,
+  RubyNil,
+  RubySend,
+  type RubyAssignmentArgs,
+  type RubyBlockCallArgs,
+  type RubyGuardedArgs,
+  type RubyHashReadArgs,
+  type RubyMemoizedArgs,
+  type RubySendArgs
+} from '@/src/RubyExpression.ts'
+export { RubyArray } from '@/src/RubyArray.ts'
 export {
   RubyIdentifier,
   isRubyIdentifier,
@@ -92,6 +123,7 @@ export {
   RubyParameters,
   RubyKeywordParameter,
   RubyPositionalParameter,
+  RubySuper,
   type RubyMethodArgs,
   type RubyMethodValueArgs,
   type RubyKeywordParameterArgs,
@@ -107,9 +139,15 @@ export {
 } from '@/src/RubyArguments.ts'
 export { RubySymbol } from '@/src/RubySymbol.ts'
 export {
+  RubyYardArray,
+  RubyYardAttribute,
+  RubyYardHash,
+  RubyYardNilable,
   RubyYardParam,
   RubyYardReturn,
   RubyYardText,
+  type RubyYardAttributeArgs,
+  type RubyYardNilableArgs,
   type RubyYardParamArgs,
   type RubyYardReturnArgs
 } from '@/src/RubyYard.ts'
@@ -121,5 +159,4 @@ export { RubyNameScope } from '@/src/RubyNameScope.ts'
 export { toInlineConstantName } from '@/src/toInlineConstantName.ts'
 export { findInlineDefinition, type FindInlineDefinitionArgs } from '@/src/findInlineDefinition.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
-export { DEFAULT_NAMESPACE, toNamespaceFolder, toNamespaceName } from '@/src/toNamespaceName.ts'
 export { rubyKeywords, rubyObjectMethods } from '@/src/keywords.ts'

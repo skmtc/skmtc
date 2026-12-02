@@ -1,5 +1,5 @@
-import { IdentifierBase } from '@skmtc/core/dsl'
-import type { IdentifierType } from '@skmtc/core/dsl'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import type { RubyEntityType } from '@/src/createIdentifier.ts'
 
 /**

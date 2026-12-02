@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyList } from '@/src/RubyList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 

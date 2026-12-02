@@ -24,12 +24,11 @@ export class RubyNameScope {
   }
 
   #toNumbered(name: string): string {
-    let number = 2
+    // One of the first `size + 1` numbers is free.
+    const number = Array.from(this.#taken, (_taken, index) => index + 2).find(
+      candidate => !this.#taken.has(`${name}${candidate}`)
+    )
 
-    while (this.#taken.has(`${name}${number}`)) {
-      number += 1
-    }
-
-    return `${name}${number}`
+    return `${name}${number ?? this.#taken.size + 2}`
   }
 }

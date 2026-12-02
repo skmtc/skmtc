@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
 import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 
@@ -32,23 +32,28 @@ ${new RubyIndented(this.values)}
 
 /** Constructor arguments for {@link RubyCall}. */
 export type RubyCallArgs = {
-  /** What is called: `new`, `Pet.new`. */
+  /** What is called: `new`, `escape`. */
   name: string
-  values: RubyListItem<Stringable>[]
+  /**
+   * The arguments: a {@link RubyArguments} for one on each line, or a
+   * {@link import('@/src/RubyExpression.ts').RubyInlineArguments} for
+   * all on one line.
+   */
+  arguments: Stringable
 }
 
-/** A call with one argument on each line: the name, then its {@link RubyArguments}. */
+/** A call with no receiver: the name, then its arguments. `escape(pet_id)`. */
 export class RubyCall {
   name: string
-  values: RubyArguments
+  arguments: Stringable
 
-  constructor({ name, values }: RubyCallArgs) {
+  constructor({ name, arguments: values }: RubyCallArgs) {
     this.name = name
-    this.values = new RubyArguments(values)
+    this.arguments = values
   }
 
   toString(): string {
-    return `${this.name}${this.values}`
+    return `${this.name}${this.arguments}`
   }
 }
 

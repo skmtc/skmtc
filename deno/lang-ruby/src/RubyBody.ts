@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
 import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 

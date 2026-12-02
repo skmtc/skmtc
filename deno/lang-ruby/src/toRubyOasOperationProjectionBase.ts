@@ -1,6 +1,7 @@
-// No own-path export in core for OasOperationProjectionBaseConfig.
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
-import { toOasOperationProjectionBase } from '@skmtc/core/dsl'
+import {
+  toOasOperationProjectionBase,
+  type OasOperationProjectionBaseConfig
+} from '@skmtc/core/toOasOperationProjectionBase'
 import { RubySnippet } from '@/src/RubySnippet.ts'
 import { register, type RubyRegisterArgs } from '@/src/register.ts'
 import type { RubyIdentifierType } from '@/src/RubyIdentifier.ts'

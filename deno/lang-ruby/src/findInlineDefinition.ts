@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant'
-import { SnippetBase } from '@skmtc/core/dsl'
-import type { DefinitionBase } from '@skmtc/core/dsl'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { StackTrail } from '@skmtc/core/StackTrail'
 
@@ -45,10 +45,7 @@ export const findInlineDefinition = (
     !stackTrail.isEmpty() &&
       definition.value instanceof SnippetBase &&
       definition.value.stackTrail.toSchemaPointer() === pointer,
-    `'${destinationPath}' has two schemas for the constant '${name}': ${toSource(definition)}, ` +
-      `and the inline schema at '${pointer}'. Their places in the document give the same name. ` +
-      `Move one of them to components.schemas under a name of its own: in the document, ` +
-      `or with an overlay when the document is not yours. Or clone the generator and change the name.`
+    `'${destinationPath}' has two schemas for the constant '${name}': ${toSource(definition)}, and the inline schema at '${pointer}'. Their places in the document give the same name. Move one of them to components.schemas under a name of its own: in the document, or with an overlay when the document is not yours. Or clone the generator and change the name.`
   )
 
   return definition

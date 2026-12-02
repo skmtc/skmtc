@@ -1,5 +1,4 @@
-// No own-path export in core for Lang.
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import invariant from 'tiny-invariant'
 import { dirname } from '@std/path/posix/dirname'
 import { RubyFile } from '@/src/RubyFile.ts'

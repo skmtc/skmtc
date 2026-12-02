@@ -32,7 +32,10 @@
     "./RubyNameScope": "./src/RubyNameScope.ts",
     "./keywords": "./src/keywords.ts",
     "./toStringLiteral": "./src/toStringLiteral.ts",
-    "./toNamespaceName": "./src/toNamespaceName.ts",
+    "./RubyNamespace": "./src/RubyNamespace.ts",
+    "./RubyConstant": "./src/RubyConstant.ts",
+    "./RubyExpression": "./src/RubyExpression.ts",
+    "./RubyArray": "./src/RubyArray.ts",
     "./toInlineConstantName": "./src/toInlineConstantName.ts",
     "./findInlineDefinition": "./src/findInlineDefinition.ts"
   },
@@ -42,7 +45,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.64.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.2",
     "@std/path": "jsr:@std/path@^1.0.9",
     "tiny-invariant": "npm:tiny-invariant@1.3.3"
   },

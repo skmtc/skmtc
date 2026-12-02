@@ -1,6 +1,6 @@
-// No own-path export in core for Lang.
-import type { Lang } from '@skmtc/core'
-import { SnippetBase, type GeneratedValue } from '@skmtc/core/dsl'
+import type { Lang } from '@skmtc/core/Lang'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
 import { ruby } from '@/src/RubyLang.ts'
 import {
   register,

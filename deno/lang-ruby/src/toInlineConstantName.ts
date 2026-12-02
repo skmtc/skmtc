@@ -42,6 +42,23 @@ const toKeyPart = (key: string, keyOf: string): string =>
   new RubyName(key).words.length > 0 || (keyOf === 'paths' && key === '/') ? key : toSignPart(key)
 
 /**
+ * The place of an inline schema in the document, as the frames that name
+ * it. For a schema inside its owner, the frames of the owner are left
+ * out: the owner's own name stands in front of the name.
+ */
+class RubyInlinePointer {
+  pointer: string
+
+  constructor(stackTrail: StackTrail, owner: StackTrail | undefined) {
+    const pointer = stackTrail.toSchemaPointer()
+    const prefix = `${(owner ?? stackTrail).toSchemaPointer()}/`
+
+    // A schema is not inside itself, so with no owner the whole pointer stays.
+    this.pointer = pointer.startsWith(prefix) ? pointer.slice(prefix.length) : pointer
+  }
+}
+
+/**
  * The name of the constant of an inline schema, from its place in the
  * document: the property `shipTo` of the component `Order` gives
  * `OrderShipTo`.
@@ -50,11 +67,14 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * object gets a declaration of its own. Its place in the document is the
  * one thing that names it, and one schema gives one name from any file
  * that reaches it.
+ *
+ * With an `owner`, the name is the one inside the owner: the property
+ * `shipTo` gives `ShipTo`, for the constant `Order::ShipTo`. A component
+ * cannot have that name, so the two never clash.
  */
-export const toInlineConstantName = (stackTrail: StackTrail): string =>
+export const toInlineConstantName = (stackTrail: StackTrail, owner?: StackTrail): string =>
   new RubyName(
-    stackTrail
-      .toSchemaPointer()
+    new RubyInlinePointer(stackTrail, owner).pointer
       .split('/')
       .map(frame => frame.replaceAll('~1', '/').replaceAll('~0', '~'))
       .reduce<InlineName>(

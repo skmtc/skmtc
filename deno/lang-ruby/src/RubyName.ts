@@ -1,4 +1,4 @@
-import { rubyKeywords } from '@/src/keywords.ts'
+import { rubyKeywords, rubyObjectMethods } from '@/src/keywords.ts'
 
 /**
  * One word of a name: letters with their capitals, or letters of a script
@@ -81,6 +81,17 @@ export class RubyName {
     }
 
     return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `x_${name}`
+  }
+
+  /**
+   * The name of a member of a value: {@link toSnake}, and a trailing
+   * underscore for a name that a method of every Ruby value has
+   * (`class_`, `hash_`). A member `class` would replace `order.class`.
+   */
+  toMember(): string {
+    const name = this.toSnake()
+
+    return rubyObjectMethods.has(name) ? `${name}_` : name
   }
 
   /**

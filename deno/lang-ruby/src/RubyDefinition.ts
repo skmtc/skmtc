@@ -1,5 +1,6 @@
-import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue, Stringable } from '@skmtc/core/dsl'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { RubyComment } from '@/src/RubyComment.ts'
 import type { RubyIdentifier } from '@/src/RubyIdentifier.ts'

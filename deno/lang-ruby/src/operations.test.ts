@@ -5,8 +5,8 @@
 import { assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 // No own-path export in core for OasOperationIndexConstructorArgs.
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core'
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
@@ -182,7 +182,7 @@ Deno.test('each operation adds a method to one class, with its comment above it'
 require "json"
 
 module PetStore
-  autoload :Service, File.join(__dir__, "client.rb")
+  autoload :Service, ::File.expand_path("client.rb", __dir__)
 
   # The pets of the store.
   class PetsService < Service

@@ -1,7 +1,7 @@
-// No own-path export in core for ImportBase.
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import { basename } from '@std/path/posix/basename'
+import { RubyTopConstant } from '@/src/RubyConstant.ts'
 import { RubySymbol } from '@/src/RubySymbol.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -26,10 +26,9 @@ export type RubyImportArgs = {
  * Ruby's import. It has two forms:
  *
  * - a library, from the standard library or a gem, which the file loads
- *   at its top: `require "time"`;
+ *   at its top: `require "time"` ({@link RubyRequire});
  * - a constant of another file of the project, which Ruby loads the
- *   first time that code reads the constant:
- *   `autoload :Address, File.join(__dir__, "address.rb")`.
+ *   first time that code reads the constant ({@link RubyAutoload}).
  *
  * `autoload` is used for a file of the project because two models can
  * refer to each other. Two files that `require` each other give a
@@ -38,6 +37,8 @@ export type RubyImportArgs = {
  * a method, after both files are complete.
  *
  * The engine passes the second form for a definition in another file.
+ * {@link import('@/src/RubyFile.ts').RubyFile} writes each `autoload`
+ * in the module of the constant, with the path from its own folder.
  */
 export class RubyImport extends ImportBase {
   path: string
@@ -75,12 +76,54 @@ export class RubyImport extends ImportBase {
   }
 
   /**
-   * One line: `require "time"`, or an `autoload` of the constant from the
-   * file, which is in the folder of the file that reads it.
+   * One line: the `require` of a library, or the `autoload` of a
+   * constant from a file in the folder of the file that reads it.
    */
   override toString(): string {
     return this.name === undefined
-      ? `require ${toStringLiteral(this.path)}`
-      : `autoload ${new RubySymbol(this.name)}, File.join(__dir__, ${toStringLiteral(basename(this.path))})`
+      ? `${new RubyRequire(this.path)}`
+      : `${new RubyAutoload({ name: this.name, path: basename(this.path) })}`
+  }
+}
+
+/** The line that loads a library: `require "time"`. */
+export class RubyRequire {
+  library: string
+
+  constructor(library: string) {
+    this.library = library
+  }
+
+  toString(): string {
+    return `require ${toStringLiteral(this.library)}`
+  }
+}
+
+/** Constructor arguments for {@link RubyAutoload}. */
+export type RubyAutoloadArgs = {
+  /** The constant that the file declares. */
+  name: string
+  /** The path of the file, from the folder of the file that holds the line. */
+  path: string
+}
+
+/**
+ * The line that names the file of a constant, which Ruby loads on the
+ * first read of the constant:
+ * `autoload :Address, ::File.expand_path("address.rb", __dir__)`.
+ */
+export class RubyAutoload {
+  symbol: RubySymbol
+  file: RubyTopConstant
+  path: string
+
+  constructor({ name, path }: RubyAutoloadArgs) {
+    this.symbol = new RubySymbol(name)
+    this.file = new RubyTopConstant('File')
+    this.path = path
+  }
+
+  toString(): string {
+    return `autoload ${this.symbol}, ${this.file}.expand_path(${toStringLiteral(this.path)}, __dir__)`
   }
 }

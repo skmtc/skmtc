@@ -1,6 +1,4 @@
-// No own-path export in core for ModelProjectionBaseConfig.
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
-import { toModelProjectionBase } from '@skmtc/core/dsl'
+import { toModelProjectionBase, type ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { RubySnippet } from '@/src/RubySnippet.ts'
 import { register, type RubyRegisterArgs } from '@/src/register.ts'
 import type { RubyIdentifierType } from '@/src/RubyIdentifier.ts'
