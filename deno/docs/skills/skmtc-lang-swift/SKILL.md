@@ -480,6 +480,9 @@ with these conventions before you change what it writes.
   parameter of the initializer is `needed: String?`. The reference
   gives every optional field the default `nil` (convention 5). A caller
   thus always gives a value for a property that the document requires.
+  A struct with such a property has its own `encode(to:)`, which
+  writes `null` for a `nil` value of that property. The encoder that
+  Swift writes leaves out the key.
 
 ### Not for a default generator
 
