@@ -16,5 +16,5 @@ pub mod session;
 pub mod walk;
 pub mod yaml;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "wasm-exports"))]
 mod wasm;

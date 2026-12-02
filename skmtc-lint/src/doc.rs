@@ -431,7 +431,7 @@ impl Document {
     }
 
     /// `parse` without its `$ref`s.
-    pub(crate) fn read(source: String) -> Result<Document, ParseError> {
+    pub fn read(source: String) -> Result<Document, ParseError> {
         match Parser::read(&source) {
             Ok(Parsed { nodes, items, entries, root, plain_keys: true }) => Ok(Document::build(source, nodes, items, entries, root, None)),
             _ => yaml::parse(source),

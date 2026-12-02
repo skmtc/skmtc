@@ -1,0 +1,13 @@
+# Changes all through the document: every descendant is looked at.
+overlay: 1.0.0
+info:
+  title: Sweep
+  version: 1.0.0
+actions:
+  - target: $..[?(@.deprecated == true)]
+    update:
+      x-deprecated: true
+  - target: $..examples
+    remove: true
+  - target: $..description
+    remove: true

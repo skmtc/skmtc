@@ -1,0 +1,84 @@
+//! The wasm exports, with no wasm-bindgen, in the way of `skmtc-lint`.
+//!
+//! A host calls `start` with the document, `apply` with each Overlay
+//! document in order, and `finish` for the JSON of the result.
+
+use std::cell::RefCell;
+
+use crate::overlay::{OverlayReport, apply_overlay};
+use crate::value::Value;
+
+thread_local! {
+    static DOCUMENT: RefCell<Option<Value>> = const { RefCell::new(None) };
+}
+
+/// Allocates `len` bytes for the host to copy text into.
+#[unsafe(no_mangle)]
+pub extern "C" fn alloc(len: usize) -> *mut u8 {
+    let mut buf = Vec::<u8>::with_capacity(len);
+    let ptr = buf.as_mut_ptr();
+    std::mem::forget(buf);
+    ptr
+}
+
+/// The text the host wrote to `len` bytes at `ptr`, which it has from
+/// `alloc(len)`. `None` when it is not UTF-8.
+fn text(ptr: *mut u8, len: usize) -> Option<String> {
+    // SAFETY: `ptr` came from `alloc(len)` and the host wrote `len` bytes.
+    let bytes = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    String::from_utf8(bytes).ok()
+}
+
+/// A buffer for the host: `[len: u32 little-endian][text]`. It frees it with
+/// `free(ptr, len + 4)`.
+fn give(text: &str) -> *mut u8 {
+    let mut out = Vec::with_capacity(text.len() + 4);
+    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    out.extend_from_slice(text.as_bytes());
+    let mut out = out.into_boxed_slice();
+    let ptr = out.as_mut_ptr();
+    std::mem::forget(out);
+    ptr
+}
+
+/// Starts with a document: `len` bytes of JSON or YAML at `ptr` (taking
+/// ownership). Returns 0, or -1 for input that is not UTF-8 or that the
+/// parser gives up on.
+#[unsafe(no_mangle)]
+pub extern "C" fn start(ptr: *mut u8, len: usize) -> i32 {
+    let document = text(ptr, len).and_then(|source| Value::parse(source).ok());
+    let code = if document.is_some() { 0 } else { -1 };
+    DOCUMENT.set(document);
+    code
+}
+
+/// Applies an Overlay document: `len` bytes of JSON or YAML at `ptr` (taking
+/// ownership). Returns a buffer with `OverlayReport::to_json`, or null when
+/// there is no document.
+#[unsafe(no_mangle)]
+pub extern "C" fn apply(ptr: *mut u8, len: usize) -> *mut u8 {
+    let overlay = text(ptr, len).ok_or_else(|| "The overlay is not UTF-8.".to_string()).and_then(Value::parse);
+    DOCUMENT.with_borrow_mut(|document| match (document, overlay) {
+        (None, _) => std::ptr::null_mut(),
+        (Some(document), Ok(overlay)) => give(&apply_overlay(document, &overlay).to_json()),
+        (Some(_), Err(error)) => give(&OverlayReport::failed(error).to_json()),
+    })
+}
+
+/// Returns a buffer with the document as JSON, with lines and `indent`
+/// spaces for each level when `indent` is above 0. Null when there is no
+/// document. The document is gone after this.
+#[unsafe(no_mangle)]
+pub extern "C" fn finish(indent: usize) -> *mut u8 {
+    match DOCUMENT.take() {
+        Some(document) => give(&document.to_json(indent)),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// Frees a buffer from here.
+#[unsafe(no_mangle)]
+pub extern "C" fn free(ptr: *mut u8, len: usize) {
+    // SAFETY: `ptr` and `len` describe a boxed slice `give` leaked.
+    drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) });
+}
