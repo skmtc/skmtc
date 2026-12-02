@@ -1,6 +1,6 @@
 # Skmtc
 
-Skmtc writes idiomatic source code from an OpenAPI document, in TypeScript or in [another language](reference/languages.md). Types, validators, query hooks, mocks, forms, and server routes — all from one schema, in one run, all consistent with each other.
+Skmtc writes idiomatic source code from an OpenAPI document. For TypeScript, it writes types, validators, query hooks, mocks, forms, and server routes — all from one schema, in one run, all consistent with each other. For the other languages, [Languages and generators](reference/languages.md) gives what each released generator writes.
 
 ```bash
 curl -fsSL https://skmtc.dev/install | sh

@@ -186,7 +186,7 @@ Engine = `@skmtc/core`. CLI = `@skmtc/cli`. Stock generators = `@skmtc/gen-*`.
 - **Not a templating engine.** Template literals inside TS classes, not Mustache/Handlebars/EJS files.
 - **Not a plugin framework with a registry.** Generators are JSR packages or local TS files listed in `deno.json#imports`.
 - **Not configurable like most codegen tools.** Customization model is *clone the source*, not *pass a flag*.
-- **Not TypeScript-only.** The engine is language-blind; language enters via lang packages (fact 6). Stock generators write TypeScript and other languages. [reference/languages.md](reference/languages.md) lists each lang package and generator, with its release status.
+- **Not TypeScript-only.** The engine is language-blind; language enters through lang packages (fact 6). Stock generators write TypeScript and other languages. [reference/languages.md](reference/languages.md) lists each lang package and generator, with its release status.
 - **Not always local.** `GenerateArtifacts.generateWithSandboxApi` posts to a remote service; default is local Worker.
 
 ---

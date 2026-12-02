@@ -230,7 +230,7 @@ language, template-driven. Its TypeScript output tends to feel
 mechanical and generic — adequate for "ship something" but not
 calibrated to TS idioms the way TS-native tools are.
 
-Skmtc also writes languages other than TypeScript. For each of
+Skmtc also writes code in languages other than TypeScript. For each of
 them, the released generators write models and an HTTP client only:
 no server code, mocks or forms. The list is in
 [Languages and generators](../reference/languages.md).
@@ -249,7 +249,8 @@ The decision shorthand:
 - **"I want types + hooks + minimum setup"** → `orval` or `hey-api`
 - **"I want plugins + community"** → `kubb` (or `hey-api`)
 - **"I want to own my generators as source code"** → Skmtc
-- **"I need a language or a kind of output that no Skmtc generator writes"** → `openapi-generator`
+- **"I need a language or a kind of output that no released Skmtc generator writes"** → `openapi-generator`
+
 Skmtc isn't "better" than these tools — it's positioned
 differently. The clone-to-customize bet is the central
 distinction. If that bet fits your team, Skmtc is the right tool.

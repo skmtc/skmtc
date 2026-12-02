@@ -405,7 +405,7 @@ pipeline. **Generated output is unformatted.** Consumers run their own formatter
 as a separate step (typically a pre-commit hook or build script).
 
 This is a deliberate architectural choice, not an omission: formatting is the
-consumer's concern. Generators produce syntactically valid code and trust
+consumer's concern. Generators make syntactically valid code and trust
 the consumer's toolchain to handle aesthetics.
 
 ### Output structure

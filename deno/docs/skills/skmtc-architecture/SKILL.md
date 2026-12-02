@@ -144,7 +144,7 @@ another host of the same engine.**
 |---|---|
 | **Strong fit** | An OpenAPI document is the contract; you need *multiple* artifact types from it; you want generated code committed to the repo. |
 | **Overkill** | You only need types (`openapi-typescript`); you only need a typed fetch client (`@hey-api/openapi-ts`); schemas are dynamic at runtime (use a runtime renderer). |
-| **Wrong tool** | Can't run Deno *and* won't use the hosted Sandbox API; no released generator writes your language, or you need more than models and an HTTP client in a language other than TypeScript (see [`reference/languages.md`](../../reference/languages.md)). Use `openapi-generator`, or write a generator. |
+| **Wrong tool** | Can't run Deno *and* won't use the hosted Sandbox API; no released generator writes your language, or the kind of code you need in it (see the "Writes" column of [`reference/languages.md`](../../reference/languages.md)). Use `openapi-generator`, or write a generator. |
 
 Skmtc's closest peer is `kubb` — multi-target, TypeScript-native.
 The distinguishing bet is the **customization model**: clones (source
