@@ -34,15 +34,6 @@ const silentKeywords: readonly string[] = [
   'anyOf'
 ]
 
-/** What each keyword of the document adds to a type name, with the words of the generator. */
-const toKeywordNames = ({ item, value, body, response }: SwiftInlineWords): Map<string, string> =>
-  new Map([
-    ...silentKeywords.map((keyword): [string, string] => [keyword, '']),
-    ['requestBody', body],
-    ['responses', response],
-    ['items', item],
-    ['additionalProperties', value]
-  ])
 
 /**
  * The keywords whose next frame is a key that the author of the document
@@ -111,7 +102,14 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * the `words` of the generator: this package chooses none.
  */
 export const toInlineTypeName = (stackTrail: StackTrail, words: SwiftInlineWords): string => {
-  const keywordNames = toKeywordNames(words)
+  // What each keyword of the document adds to a type name.
+  const keywordNames = new Map([
+    ...silentKeywords.map((keyword): [string, string] => [keyword, '']),
+    ['requestBody', words.body],
+    ['responses', words.response],
+    ['items', words.item],
+    ['additionalProperties', words.value]
+  ])
 
   return new SwiftName(
     stackTrail
