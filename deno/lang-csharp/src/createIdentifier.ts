@@ -4,7 +4,7 @@ import { CsIdentifier } from '@/src/CsIdentifier.ts'
  * Single source of truth for the vocabulary: {@link CsEntityType} derives
  * from it, so the type and the {@link isCsEntityType} guard cannot differ.
  */
-const csEntityTypes = ['record', 'enum', 'class', 'interface', 'alias'] as const
+const csEntityTypes = ['record', 'enum', 'class', 'interface', 'alias', 'method'] as const
 
 /**
  * The kinds of declaration that C# output has:
@@ -20,6 +20,8 @@ const csEntityTypes = ['record', 'enum', 'class', 'interface', 'alias'] as const
  *   assembly has `string`, and code outside the project does not see the
  *   name. C# has no other form for a second name of `string`, of a number
  *   or of a struct, which no class can extend.
+ * - `'method'`: `public Task<Pet> GetPetAsync(…) { … }`. A member of a
+ *   class, which an Index holds.
  *
  * The kind does not change an import: C# imports a namespace, and never a
  * name.
@@ -60,3 +62,11 @@ export const createInterface = (name: string): CsIdentifier =>
 
 /** An alias identifier: `global using PetId = `. */
 export const createAlias = (name: string): CsIdentifier => new CsIdentifier({ name, type: 'alias' })
+
+/**
+ * A method identifier: `public Task<Pet> GetPetAsync`. `returnType` is a
+ * return type that is known as text. A definition whose value has a
+ * `returnType` writes that one.
+ */
+export const createMethod = (name: string, returnType?: string): CsIdentifier =>
+  new CsIdentifier({ name, type: 'method', typeName: returnType })

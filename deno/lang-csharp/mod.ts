@@ -9,12 +9,14 @@
  * - The language seam: {@link csharp} (the `Lang`), {@link CsSnippet},
  *   {@link CsFile}, {@link CsImport}, {@link CsIdentifier},
  *   {@link CsDefinition}, the `register` functions and the projection
- *   base.
+ *   bases.
  * - Producers for C# syntax: {@link CsRecord}, {@link CsProperty},
  *   {@link CsEnum}, {@link CsEnumMember}, {@link CsAttribute},
  *   {@link CsHeritage}, {@link CsAliasTarget}, {@link CsGeneric},
- *   {@link CsNullable}, {@link CsQualifiedName}, {@link CsBlock},
- *   {@link CsIndented}, {@link CsList} and {@link CsDocComment}. Each is
+ *   {@link CsNullable}, {@link CsQualifiedName}, {@link CsParameter},
+ *   {@link CsMethodValue}, {@link CsMethodHead}, {@link CsClassValue},
+ *   {@link CsCallChain}, {@link CsBlock}, {@link CsIndented},
+ *   {@link CsList} and {@link CsDocComment}. Each is
  *   a class that stores its parts and renders them in `toString()`.
  * - Names and literals: {@link CsName}, {@link CsNameScope},
  *   {@link toInlineTypeName}, {@link findInlineType},
@@ -46,15 +48,18 @@ export {
   CsDefinition,
   isCsAttributed,
   isCsDocumented,
+  isCsTyped,
   type CsAttributed,
   type CsDefinitionArgs,
-  type CsDocumented
+  type CsDocumented,
+  type CsTyped
 } from '@/src/CsDefinition.ts'
 export {
   createAlias,
   createClass,
   createEnum,
   createInterface,
+  createMethod,
   createRecord,
   isCsEntityType,
   toCsEntityType,
@@ -67,6 +72,8 @@ export {
   type CsDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toCsModelProjectionBase } from '@/src/toCsModelProjectionBase.ts'
+export { toCsOasOperationProjectionBase } from '@/src/toCsOasOperationProjectionBase.ts'
+export { toCsOasOperationIndexBase } from '@/src/toCsOasOperationIndexBase.ts'
 
 export { CsList, type CsListItem, type CsListOptions } from '@/src/CsList.ts'
 export { CsIndented } from '@/src/CsIndented.ts'
@@ -81,6 +88,11 @@ export { CsAliasTarget } from '@/src/CsAliasTarget.ts'
 export { CsGeneric, type CsGenericArgs } from '@/src/CsGeneric.ts'
 export { CsNullable, type CsNullableArgs } from '@/src/CsNullable.ts'
 export { CsQualifiedName, type CsQualifiedNameArgs } from '@/src/CsQualifiedName.ts'
+export { CsParameter, type CsParameterArgs } from '@/src/CsParameter.ts'
+export { CsMethodValue, type CsMethodValueArgs } from '@/src/CsMethodValue.ts'
+export { CsMethodHead, CsVisibility, type CsMethodHeadArgs } from '@/src/CsMethodHead.ts'
+export { CsClassValue, type CsClassValueArgs } from '@/src/CsClassValue.ts'
+export { CsCallChain, type CsCallChainArgs } from '@/src/CsCallChain.ts'
 
 export { CsName } from '@/src/CsName.ts'
 export { CsNameScope } from '@/src/CsNameScope.ts'

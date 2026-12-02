@@ -1,9 +1,10 @@
 import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue } from '@skmtc/core/dsl'
+import type { GeneratedValue, Stringable } from '@skmtc/core/dsl'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { CsAttributes } from '@/src/CsAttribute.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
 import type { CsIdentifier } from '@/src/CsIdentifier.ts'
+import { CsMethodHead } from '@/src/CsMethodHead.ts'
 
 /** Constructor arguments for {@link CsDefinition}. */
 export type CsDefinitionArgs<Value extends GeneratedValue> = {
@@ -43,6 +44,20 @@ export const isCsAttributed = (value: unknown): value is CsAttributed =>
   value.attributes instanceof CsAttributes
 
 /**
+ * A value that gives the return type of its method. C# writes the return
+ * type before the name, where the value cannot render it. A value with a
+ * `returnType` field gives it to its definition.
+ */
+export type CsTyped = {
+  returnType: Stringable
+}
+
+/** Whether a definition's value carries the return type of its method. */
+export const isCsTyped = (value: unknown): value is CsTyped =>
+  typeof value === 'object' && value !== null && 'returnType' in value &&
+  value.returnType !== undefined && value.returnType !== null
+
+/**
  * C#'s definition: the comment of the declaration, its attributes, the
  * head that the identifier renders, and the value.
  *
@@ -61,6 +76,9 @@ export const isCsAttributed = (value: unknown): value is CsAttributed =>
  * it: see {@link CsDocumented} and {@link CsAttributed}. A `description`
  * argument comes first. An alias has no comment: C# has no documentation
  * for a `using`.
+ *
+ * The head of a method has its return type, which the value can carry
+ * too: see {@link CsTyped}.
  */
 export class CsDefinition<
   Value extends GeneratedValue = GeneratedValue
@@ -68,6 +86,7 @@ export class CsDefinition<
   declare identifier: CsIdentifier
   comment: CsDocComment
   attributes: CsAttributes
+  head: CsIdentifier | CsMethodHead
 
   constructor({ context, identifier, value, description }: CsDefinitionArgs<Value>) {
     super({ context, identifier, value })
@@ -79,9 +98,14 @@ export class CsDefinition<
       identifier.type === 'alias' ? undefined : description ?? valueDescription
     )
     this.attributes = isCsAttributed(value) ? value.attributes : new CsAttributes([])
+
+    this.head =
+      identifier.type === 'method' && isCsTyped(value)
+        ? new CsMethodHead({ identifier, returnType: value.returnType })
+        : identifier
   }
 
   override toString(): string {
-    return `${this.comment}${this.attributes}${this.identifier}${this.value}`
+    return `${this.comment}${this.attributes}${this.head}${this.value}`
   }
 }

@@ -3,18 +3,28 @@ import { assertEquals } from '@std/assert'
 import { CsAliasTarget } from '@/src/CsAliasTarget.ts'
 import { CsAttribute, CsAttributes } from '@/src/CsAttribute.ts'
 import { CsBlock } from '@/src/CsBlock.ts'
-import { CsDefinition, isCsAttributed, isCsDocumented } from '@/src/CsDefinition.ts'
+import { CsCallChain } from '@/src/CsCallChain.ts'
+import { CsClassValue } from '@/src/CsClassValue.ts'
+import { CsDefinition, isCsAttributed, isCsDocumented, isCsTyped } from '@/src/CsDefinition.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
 import { CsEnum, CsEnumMember } from '@/src/CsEnum.ts'
 import { CsGeneric } from '@/src/CsGeneric.ts'
 import { CsHeritage } from '@/src/CsHeritage.ts'
 import { CsIndented } from '@/src/CsIndented.ts'
 import { CsList } from '@/src/CsList.ts'
+import { CsMethodValue } from '@/src/CsMethodValue.ts'
 import { CsNullable } from '@/src/CsNullable.ts'
+import { CsParameter } from '@/src/CsParameter.ts'
 import { CsProperty } from '@/src/CsProperty.ts'
 import { CsQualifiedName } from '@/src/CsQualifiedName.ts'
 import { CsRecord } from '@/src/CsRecord.ts'
-import { createAlias, createClass, createEnum, createRecord } from '@/src/createIdentifier.ts'
+import {
+  createAlias,
+  createClass,
+  createEnum,
+  createMethod,
+  createRecord
+} from '@/src/createIdentifier.ts'
 
 // A definition reads one flag of the context when it is made. The engine
 // is not a part of these tests, so the context is a claim here.
@@ -225,5 +235,97 @@ Deno.test('an alias has no comment above it', () => {
       description: 'The id of a pet.'
     })}`,
     'global using PetId = string;'
+  )
+})
+
+Deno.test('CsParameter writes a default value only when it has one', () => {
+  assertEquals(`${new CsParameter({ name: 'petId', type: 'long' })}`, 'long petId')
+  assertEquals(
+    `${new CsParameter({
+      name: 'limit',
+      type: 'long?',
+      defaultValue: 'null'
+    })}`,
+    'long? limit = null'
+  )
+})
+
+Deno.test('CsMethodValue renders the parameters and the body below them', () => {
+  assertEquals(
+    `${new CsMethodValue({
+      parameters: [new CsParameter({ name: 'petId', type: 'long' }), undefined, 'string name'],
+      statements: ['var pet = Find(petId);', undefined, 'return pet;']
+    })}`,
+    `(long petId, string name)
+{
+    var pet = Find(petId);
+
+    return pet;
+}`
+  )
+})
+
+Deno.test('CsCallChain puts each call on a line, and is the value with no calls', () => {
+  assertEquals(
+    `${new CsCallChain({
+      target: 'new Request()',
+      calls: ['.With(1)', undefined, '.With(2)']
+    })}`,
+    `new Request()
+    .With(1)
+    .With(2)`
+  )
+  assertEquals(`${new CsCallChain({ target: 'new Request()', calls: [] })}`, 'new Request()')
+})
+
+Deno.test('CsClassValue reads its members when it renders', () => {
+  const members: string[] = []
+  const value = new CsClassValue({ parameters: ['ApiClient client'], members })
+
+  members.push('public void First() { }', 'public void Second() { }')
+
+  assertEquals(
+    `${value}`,
+    `(ApiClient client)
+{
+    public void First() { }
+
+    public void Second() { }
+}`
+  )
+})
+
+Deno.test('a method takes its return type from its value, then from its identifier', () => {
+  const value = { returnType: 'Task<Pet>', toString: () => '() { }' }
+
+  assertEquals(isCsTyped(value), true)
+  assertEquals(isCsTyped({ returnType: undefined }), false)
+
+  assertEquals(
+    `${new CsDefinition({
+      context,
+      identifier: createMethod('GetPetAsync', 'Task'),
+      value
+    })}`,
+    'public Task<Pet> GetPetAsync() { }'
+  )
+  assertEquals(
+    `${new CsDefinition({
+      context,
+      identifier: createMethod('Ping', 'bool'),
+      value: '() { }'
+    })}`,
+    'public bool Ping() { }'
+  )
+  assertEquals(`${createMethod('Ping')}`, 'public void Ping')
+})
+
+Deno.test('a value gives a return type to a method only', () => {
+  // The trap: a record whose value has a field named `returnType`.
+  const value = { returnType: 'string', toString: () => ';' }
+
+  assertEquals(
+    `${new CsDefinition({ context, identifier: createRecord('Pet'), value })}`,
+    'public sealed partial record Pet;'
   )
 })

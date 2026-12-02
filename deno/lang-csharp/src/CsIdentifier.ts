@@ -3,6 +3,7 @@ import type { IdentifierBaseArgs } from '@skmtc/core'
 import { IdentifierBase } from '@skmtc/core/dsl'
 import type { IdentifierType } from '@skmtc/core/dsl'
 import type { CsEntityType } from '@/src/createIdentifier.ts'
+import { CsMethodHead, CsVisibility } from '@/src/CsMethodHead.ts'
 
 /**
  * What a C# projection's `toIdentifierType` returns: core's
@@ -28,9 +29,13 @@ export type CsIdentifierArgs = IdentifierBaseArgs & {
  * | `class` | `public sealed partial class Tags` |
  * | `interface` | `public partial interface IPetsClient` |
  * | `alias` | `global using PetId = ` |
+ * | `method` | `public Task<Pet> GetPetAsync` |
  *
  * {@link import('@/src/CsDefinition.ts').CsDefinition} puts the value
  * after it. To write the name into generated code, read `.name`.
+ *
+ * The `typeName` of a method is its return type. With none, the method
+ * returns `void`.
  *
  * A record, a class and an interface are `partial`: a hand-written file
  * of the project can add members to the generated type.
@@ -47,7 +52,7 @@ export class CsIdentifier extends IdentifierBase {
   }
 
   override toString(): string {
-    const visibility = this.exported ? 'public' : 'internal'
+    const visibility = new CsVisibility(this.exported)
 
     switch (this.type) {
       case 'record':
@@ -60,6 +65,8 @@ export class CsIdentifier extends IdentifierBase {
         return `${visibility} partial interface ${this.name}`
       case 'alias':
         return `global using ${this.name} = `
+      case 'method':
+        return `${new CsMethodHead({ identifier: this })}`
     }
   }
 }
