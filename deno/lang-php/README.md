@@ -6,7 +6,7 @@ writes PHP.
 
 Renders: `'.php'`. Generated code targets PHP 8.2 or later.
 
-**Status:** new in 0.1.0. Two generators in `skmtc-generators` use it:
+**Status:** new in 0.2.0. Two generators in `skmtc-generators` use it:
 `@skmtc/gen-php-dto` and `@skmtc/gen-php-guzzle`.
 
 ## What is in it
@@ -15,9 +15,10 @@ Renders: `'.php'`. Generated code targets PHP 8.2 or later.
 |---|---|
 | The language seam | `php`, `PhpSnippet`, `PhpFile`, `PhpImport`, `PhpIdentifier`, `PhpDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toPhpModelProjectionBase`, `toPhpOasOperationProjectionBase`, `toPhpOasOperationIndexBase` |
-| Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait`, `createMethod` |
-| Producers | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpFunctionValue`, `PhpMethodSet`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpCall`, `PhpNamedArgument`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpReturn`, `PhpVariable`, `PhpPathFormat`, `PhpDocBlock`, `PhpDocTag` |
-| Names and literals | `PhpName`, `PhpNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toNamespace` |
+| Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait`, `createMethod`, `finalReadonlyClass` |
+| Producers of declarations | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpFunctionValue`, `PhpMethodSet`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpDocBlock`, `PhpDocTag`, `PhpDocParam`, `PhpDocList`, `PhpDocMap` |
+| Producers of code | `PhpCall`, `PhpNew`, `PhpStaticCall`, `PhpMethodCall`, `PhpNamedArgument`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpReturn`, `PhpVariable`, `PhpPropertyAccess`, `PhpArrayAccess`, `PhpString`, `PhpOrNull`, `PhpWhenSet`, `PhpIsNotNull`, `PhpArrowFunction`, `PhpPathFormat`, `PhpPathLiteral` |
+| Names and literals | `PhpName`, `PhpClassName`, `PhpNameScope`, `PhpVariableNames`, `PhpCaseNames`, `findInlineType`, `toGeneratedPath`, `toStringLiteral`, `toNamespace` |
 
 Each module has an export path of its own. Import a module by that path:
 
@@ -36,10 +37,18 @@ import { PhpList } from '@skmtc/lang-php/PhpList'
   its namespace from its folders below `basePath`, and a file at the top
   is in the global namespace.
 - **A `use` line names a class.** `register` takes the full names of
-  classes: `imports: ['JsonSerializable', 'GuzzleHttp\\Client']`. The
+  classes: `imports: ['JsonException', 'GuzzleHttp\\Client']`. The
   code then names a class by its short name. A file reads a class of its
   own namespace with no `use` line, so the import that the engine
   registers for a definition in the same namespace renders nothing.
+- **One short name is one class in a file.** PHP reports nothing when a
+  `use` line gives the name of a class of the file's own namespace to
+  another class, and the code then reads the wrong class. So a file fails
+  the run for an import that gives one of its short names to a second
+  class, and the message names both.
+- **Target code is in `toString()` only.** Each producer stores its
+  parts, and a string of the document stays text until it renders
+  (`PhpString`).
 - **The name of a file is the name of its class.** PSR-4 finds `Order` in
   `Order.php`. The engine adds `.generated` to each file name by default.
   A project that loads classes by PSR-4 sets `settings.generatedSuffix`
