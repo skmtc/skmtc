@@ -1,7 +1,7 @@
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { toStringLiteral } from "@/src/toStringLiteral.ts";
 
 /** A `{name}` part of an OpenAPI path. */
-const PLACEHOLDER = /{([^}]*)}/g
+const PLACEHOLDER = /{([^}]*)}/g;
 
 /**
  * An OpenAPI path as the format string of `fmt.Sprintf`:
@@ -14,19 +14,25 @@ const PLACEHOLDER = /{([^}]*)}/g
  *   URL that ends in one.
  */
 export class GoPathFormat {
-  path: string
+  path: string;
 
   /** The names of the `{name}` parts, in the order of the path. */
-  placeholders: string[]
+  placeholders: string[];
 
   constructor(path: string) {
-    this.path = path
-    this.placeholders = Array.from(path.matchAll(PLACEHOLDER), ([, name]) => name)
+    this.path = path;
+    this.placeholders = Array.from(
+      path.matchAll(PLACEHOLDER),
+      ([, name]) => name,
+    );
   }
 
   toString(): string {
     return toStringLiteral(
-      this.path.replace(/^\/+/, '').replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%v')
-    )
+      this.path.replace(/^\/+/, "").replaceAll("%", "%%").replaceAll(
+        PLACEHOLDER,
+        "%v",
+      ),
+    );
   }
 }

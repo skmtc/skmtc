@@ -1,8 +1,8 @@
-import { toModelProjectionBase } from '@skmtc/core'
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
-import { GoSnippet } from '@/src/GoSnippet.ts'
-import { register, type GoRegisterArgs } from '@/src/register.ts'
-import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
+import { toModelProjectionBase } from "@skmtc/core/toModelProjectionBase";
+import type { ModelProjectionBaseConfig } from "@skmtc/core/toModelProjectionBase";
+import { GoSnippet } from "@/src/GoSnippet.ts";
+import { type GoRegisterArgs, register } from "@/src/register.ts";
+import type { GoIdentifierType } from "@/src/GoIdentifier.ts";
 
 /**
  * Builds the base class of a Go model projection.
@@ -14,16 +14,26 @@ import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
  *   (`settings.exportPath`).
  * - `registerInto(destinationPath, args)` writes into the file you name.
  */
-export const toGoModelProjectionBase = <EnrichmentType = undefined, ProjectionOptions = undefined>(
-  config: ModelProjectionBaseConfig<EnrichmentType, GoIdentifierType, ProjectionOptions>
+export const toGoModelProjectionBase = <
+  EnrichmentType = undefined,
+  ProjectionOptions = undefined,
+>(
+  config: ModelProjectionBaseConfig<
+    EnrichmentType,
+    GoIdentifierType,
+    ProjectionOptions
+  >,
 ) => {
   return class extends toModelProjectionBase(GoSnippet, config) {
     register(args: GoRegisterArgs): void {
-      register(this.context, { ...args, destinationPath: this.settings.exportPath })
+      register(this.context, {
+        ...args,
+        destinationPath: this.settings.exportPath,
+      });
     }
 
     registerInto(destinationPath: string, args: GoRegisterArgs): void {
-      register(this.context, { ...args, destinationPath })
+      register(this.context, { ...args, destinationPath });
     }
-  }
-}
+  };
+};

@@ -15,23 +15,23 @@
  * into a description, so both are left out.
  */
 export class GoComment {
-  text: string | undefined
+  text: string | undefined;
 
   constructor(text: string | undefined) {
-    this.text = text
+    this.text = text;
   }
 
   toString(): string {
-    const text = (this.text ?? '').replaceAll(/[\0\uFEFF]/g, '').trim()
+    const text = (this.text ?? "").replaceAll(/[\0\uFEFF]/g, "").trim();
 
-    if (text === '') {
-      return ''
+    if (text === "") {
+      return "";
     }
 
     const lines = text
       .split(/\r?\n/)
-      .map(line => `//${line.trim() === '' ? '' : ` ${line.trimEnd()}`}`)
+      .map((line) => `//${line.trim() === "" ? "" : ` ${line.trimEnd()}`}`);
 
-    return `${lines.join('\n')}\n`
+    return `${lines.join("\n")}\n`;
   }
 }

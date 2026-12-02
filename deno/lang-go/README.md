@@ -1,48 +1,47 @@
 # @skmtc/lang-go
 
-The Go target-language layer for Skmtc generators. A generator that
-imports its snippet base and its projection bases from this package
-writes Go.
+The Go target-language layer for Skmtc generators. A generator that imports its
+snippet base and its projection bases from this package writes Go.
 
 Renders: `'.go'`. Generated code targets Go 1.24 or later.
 
-**Status:** published on JSR from 0.2.0. Two generators in
-`skmtc-generators` use it: `@skmtc/gen-go-json` and `@skmtc/gen-go-http`.
+**Status:** published on JSR from 0.2.0. Two generators in `skmtc-generators`
+use it: `@skmtc/gen-go-json` and `@skmtc/gen-go-http`.
 
 ## What is in it
 
-| Group | Exports |
-|---|---|
-| The language seam | `go`, `GoSnippet`, `GoFile`, `GoImport`, `GoIdentifier`, `GoDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toGoModelProjectionBase`, `toGoOasOperationProjectionBase`, `toGoOasOperationIndexBase` |
-| Identifier kinds | `createType`, `createAlias`, `createFunction`, `createMethod` |
-| Producers | `GoStruct`, `GoField`, `GoTag`, `GoOmitTag`, `GoTags`, `GoFunctionValue`, `GoParameter`, `GoResults`, `GoBlock`, `GoIf`, `GoIndented`, `GoList`, `GoPointer`, `GoConstBlock`, `GoConstant`, `GoMethodSet`, `GoPathFormat`, `GoComment` |
-| Names and literals | `GoName`, `GoNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `isJsonTagName`, `toPackageName` |
+| Group              | Exports                                                                                                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The language seam  | `go`, `GoSnippet`, `GoFile`, `GoImport`, `GoIdentifier`, `GoDefinition`, `register`, `defineAndRegister`                                                                                                                               |
+| Projection bases   | `toGoModelProjectionBase`, `toGoOasOperationProjectionBase`, `toGoOasOperationIndexBase`                                                                                                                                               |
+| Identifier kinds   | `createType`, `createAlias`, `createFunction`, `createMethod`                                                                                                                                                                          |
+| Producers          | `GoStruct`, `GoField`, `GoTag`, `GoOmitTag`, `GoTags`, `GoFunctionValue`, `GoParameter`, `GoResults`, `GoBlock`, `GoIf`, `GoIndented`, `GoList`, `GoPointer`, `GoConstBlock`, `GoConstant`, `GoMethodSet`, `GoPathFormat`, `GoComment` |
+| Names and literals | `GoName`, `GoNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `isJsonTagName`, `toPackageName`                                                                                                                     |
 
 ## What Go changes
 
-- **A folder is a package.** Every file of one folder is one Go package,
-  and a file reads a name of its package with no import. So a generator
-  puts its files in one folder, and the import that the engine registers
-  for a definition in another file renders nothing. The `package` line
-  comes from the folder of the file.
-- **Go imports a package, never a name.** `register` takes a list of
-  package paths: `imports: ['context', 'net/http']`. Go refuses a file
-  that imports a package and does not read it, so the producer that
-  writes a name of a package registers its import.
+- **A folder is a package.** Every file of one folder is one Go package, and a
+  file reads a name of its package with no import. So a generator puts its files
+  in one folder, and the import that the engine registers for a definition in
+  another file renders nothing. The `package` line comes from the folder of the
+  file.
+- **Go imports a package, never a name.** `register` takes a list of package
+  paths: `imports: ['context', 'net/http']`. Go refuses a file that imports a
+  package and does not read it, so the producer that writes a name of a package
+  registers its import.
 - **The case of a name is its visibility.** `GoName` writes a name of the
-  document as an exported name (`PetID`), an unexported name (`petID`)
-  or a file name (`pet_id`), with Go's initialisms.
-- **A method is declared outside its type.** An Index is a type, and its
-  members are methods that render after it. The receiver of a method is
-  the `typeName` of its identifier.
-- **A comment is above its declaration.** A definition reads the
-  `description` field of its value and writes it as a comment.
+  document as an exported name (`PetID`), an unexported name (`petID`) or a file
+  name (`pet_id`), with Go's initialisms.
+- **A method is declared outside its type.** An Index is a type, and its members
+  are methods that render after it. The receiver of a method is the `typeName`
+  of its identifier.
+- **A comment is above its declaration.** A definition reads the `description`
+  field of its value and writes it as a comment.
 - **A generated file says so.** Each file starts with
-  `// Code generated by Skmtc. DO NOT EDIT.`, the line that Go tools
-  read as the mark of generated code.
-- **No formatter runs.** A producer writes tabs and does not align
-  columns. A project sets `settings.formatter` to `"gofmt -w"`.
+  `// Code generated by Skmtc. DO NOT EDIT.`, the line that Go tools read as the
+  mark of generated code.
+- **No formatter runs.** A producer writes tabs and does not align columns. A
+  project sets `settings.formatter` to `"gofmt -w"`.
 
-The skill `skmtc-lang-go` in `docs/skills/` has the rules for a
-generator author.
+The skill `skmtc-lang-go` in `docs/skills/` has the rules for a generator
+author.

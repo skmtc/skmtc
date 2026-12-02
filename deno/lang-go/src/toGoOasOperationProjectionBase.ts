@@ -1,8 +1,8 @@
-import { toOasOperationProjectionBase } from '@skmtc/core'
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
-import { GoSnippet } from '@/src/GoSnippet.ts'
-import { register, type GoRegisterArgs } from '@/src/register.ts'
-import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
+import { toOasOperationProjectionBase } from "@skmtc/core/toOasOperationProjectionBase";
+import type { OasOperationProjectionBaseConfig } from "@skmtc/core/toOasOperationProjectionBase";
+import { GoSnippet } from "@/src/GoSnippet.ts";
+import { type GoRegisterArgs, register } from "@/src/register.ts";
+import type { GoIdentifierType } from "@/src/GoIdentifier.ts";
 
 /**
  * Builds the base class of a Go operation projection.
@@ -17,17 +17,24 @@ import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
  */
 export const toGoOasOperationProjectionBase = <
   EnrichmentType = undefined,
-  ProjectionOptions = undefined
+  ProjectionOptions = undefined,
 >(
-  config: OasOperationProjectionBaseConfig<EnrichmentType, GoIdentifierType, ProjectionOptions>
+  config: OasOperationProjectionBaseConfig<
+    EnrichmentType,
+    GoIdentifierType,
+    ProjectionOptions
+  >,
 ) => {
   return class extends toOasOperationProjectionBase(GoSnippet, config) {
     register(args: GoRegisterArgs): void {
-      register(this.context, { ...args, destinationPath: this.settings.exportPath })
+      register(this.context, {
+        ...args,
+        destinationPath: this.settings.exportPath,
+      });
     }
 
     registerInto(destinationPath: string, args: GoRegisterArgs): void {
-      register(this.context, { ...args, destinationPath })
+      register(this.context, { ...args, destinationPath });
     }
-  }
-}
+  };
+};

@@ -3,39 +3,37 @@
  * struct with a comment, one that is an alias, and an Index type that
  * gets a method for each operation.
  */
-import {
-  GenerateContext,
-  OasDocument,
-  OasInfo,
-  OasOperation,
-  emptyEnrichmentSchema,
-  toModelEntry,
-  toOasOperationEntry,
-  toSchemaComponentRef
-} from '@skmtc/core'
+import { emptyEnrichmentSchema } from "@skmtc/core/Enrichments";
+import { GenerateContext } from "@skmtc/core/GenerateContext";
+import { OasDocument } from "@skmtc/core/OasDocument";
+import { OasInfo } from "@skmtc/core/OasInfo";
+import { OasOperation } from "@skmtc/core/OasOperation";
+import { toSchemaComponentRef } from "@skmtc/core/refFns";
+import { toModelEntry } from "@skmtc/core/toModelEntry";
+import { toOasOperationEntry } from "@skmtc/core/toOasOperationEntry";
+import type { EmptyEnrichments } from "@skmtc/core/Enrichments";
 import type {
-  EmptyEnrichments,
   GeneratorEntry,
   GeneratorsMapContainer,
-  ModelProjectionConstructorArgs,
-  OasOperationIndexConstructorArgs,
-  OasOperationProjectionConstructorArgs,
-  RefName
-} from '@skmtc/core'
-import { Logger } from '@std/log'
-import { assertEquals, assertThrows } from '@std/assert'
-import { GoField, GoStruct, GoTag } from '@/src/GoStruct.ts'
-import { GoFunctionValue, GoParameter } from '@/src/GoFunctionValue.ts'
-import { go } from '@/src/GoLang.ts'
-import { GoMethodSet } from '@/src/GoMethodSet.ts'
-import { GoName } from '@/src/GoName.ts'
-import { toGoModelProjectionBase } from '@/src/toGoModelProjectionBase.ts'
-import { toGoOasOperationIndexBase } from '@/src/toGoOasOperationIndexBase.ts'
-import { toGoOasOperationProjectionBase } from '@/src/toGoOasOperationProjectionBase.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+} from "@skmtc/core/GeneratorType";
+import type { ModelProjectionConstructorArgs } from "@skmtc/core/modelTypes";
+import type { OasOperationProjectionConstructorArgs } from "@skmtc/core/oasOperationTypes";
+import type { RefName } from "@skmtc/core/RefName";
+import type { OasOperationIndexConstructorArgs } from "@skmtc/core/toOasOperationIndexBase";
+import { Logger } from "@std/log";
+import { assertEquals, assertThrows } from "@std/assert";
+import { GoField, GoStruct, GoTag } from "@/src/GoStruct.ts";
+import { GoFunctionValue, GoParameter } from "@/src/GoFunctionValue.ts";
+import { go } from "@/src/GoLang.ts";
+import { GoMethodSet } from "@/src/GoMethodSet.ts";
+import { GoName } from "@/src/GoName.ts";
+import { toGoModelProjectionBase } from "@/src/toGoModelProjectionBase.ts";
+import { toGoOasOperationIndexBase } from "@/src/toGoOasOperationIndexBase.ts";
+import { toGoOasOperationProjectionBase } from "@/src/toGoOasOperationProjectionBase.ts";
+import { toStringLiteral } from "@/src/toStringLiteral.ts";
 
-const ID = '@test/gen-go'
-const MODELS_ID = '@test/gen-go-models'
+const ID = "@test/gen-go";
+const MODELS_ID = "@test/gen-go-models";
 
 /**
  * The stack of this test: an entry, which transforms nothing, for each
@@ -46,86 +44,99 @@ const toStack = () => {
     [MODELS_ID]: toModelEntry({
       id: MODELS_ID,
       toEnrichmentSchema: () => emptyEnrichmentSchema,
-      transform: () => {}
+      transform: () => {},
     }),
     [ID]: toOasOperationEntry({
       id: ID,
       toEnrichmentSchema: () => emptyEnrichmentSchema,
-      transform: () => {}
-    })
-  }
+      transform: () => {},
+    }),
+  };
 
   // One test stack serves every enrichment type the run asks for, so the
   // type is a claim here.
-  return <EnrichmentType = undefined>() => stack as GeneratorsMapContainer<EnrichmentType>
-}
+  return <EnrichmentType = undefined>() =>
+    stack as GeneratorsMapContainer<EnrichmentType>;
+};
 
-const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+const toOperation = (method: "get" | "post", path: string) =>
+  new OasOperation({
+    path,
+    method,
+    pathItem: undefined,
+    tags: ["Pets"],
+    responses: {},
+  });
 
 const toContext = (operations: OasOperation[] = []) =>
   new GenerateContext({
     document: {
-      type: 'oas',
+      type: "oas",
       value: new OasDocument({
-        openapi: '3.0.0',
-        info: new OasInfo({ title: 'Test', version: '1.0.0' }),
-        operations
-      })
+        openapi: "3.0.0",
+        info: new OasInfo({ title: "Test", version: "1.0.0" }),
+        operations,
+      }),
     },
-    settings: { basePath: './petstore', generatedSuffix: '' },
-    logger: new Logger('test', 'CRITICAL'),
+    settings: { basePath: "./petstore", generatedSuffix: "" },
+    logger: new Logger("test", "CRITICAL"),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: toStack()
-  })
+    toGeneratorConfigMap: toStack(),
+  });
 
 const ModelBase = toGoModelProjectionBase<EmptyEnrichments>({
   id: MODELS_ID,
   toIdentifierName: ({ ref }) => ref.refName,
-  toIdentifierType: ({ refName }) => ({ type: refName === 'Timestamp' ? 'alias' : 'type' }),
-  toExportPath: ({ ref }) => `@/${new GoName(ref.refName).toFileName()}.go`
-})
+  toIdentifierType: ({ refName }) => ({
+    type: refName === "Timestamp" ? "alias" : "type",
+  }),
+  toExportPath: ({ ref }) => `@/${new GoName(ref.refName).toFileName()}.go`,
+});
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
-  value: GoStruct
+  description = "A pet.";
+  value: GoStruct;
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
-    super(args)
+    super(args);
 
     this.value = new GoStruct([
-      new GoField({ name: 'ID', type: 'int64', tags: [new GoTag({ key: 'json', name: 'id' })] }),
-      new GoField({ name: 'BornAt', type: 'Timestamp' })
-    ])
+      new GoField({
+        name: "ID",
+        type: "int64",
+        tags: [new GoTag({ key: "json", name: "id" })],
+      }),
+      new GoField({ name: "BornAt", type: "Timestamp" }),
+    ]);
 
     // A file of the same folder: Go reads its names with no import.
-    this.register({ imports: ['@/timestamp.go'] })
+    this.register({ imports: ["@/timestamp.go"] });
   }
 
   override toString(): string {
-    return `${this.value}`
+    return `${this.value}`;
   }
 }
 
 class TimestampModel extends ModelBase {
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
-    super(args)
+    super(args);
 
-    this.register({ imports: ['time'] })
+    this.register({ imports: ["time"] });
   }
 
   override toString(): string {
-    return 'time.Time'
+    return "time.Time";
   }
 }
 
-Deno.test('a struct model renders its comment, and no import of a file of its package', () => {
-  const context = toContext()
+Deno.test("a struct model renders its comment, and no import of a file of its package", () => {
+  const context = toContext();
 
-  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
+  context.insertModel(PetModel, toSchemaComponentRef("Pet" as RefName));
 
   assertEquals(
-    `${context.getFile('@/pet.go')}`,
+    `${context.getFile("@/pet.go")}`,
     `// Code generated by Skmtc. DO NOT EDIT.
 
 package petstore
@@ -135,28 +146,41 @@ type Pet struct {
 	ID int64 \`json:"id"\`
 	BornAt Timestamp
 }
-`
-  )
-})
+`,
+  );
+});
 
-Deno.test('a description argument comes before the description of the value', () => {
-  const context = toContext()
-  const identifier = go.toIdentifier({ name: 'Pet', type: 'type' })
-
-  assertEquals(
-    `${go.toDefinition({ context, identifier, value: 'struct{}', description: 'A pet.' })}`,
-    '// A pet.\ntype Pet struct{}'
-  )
-  assertEquals(`${go.toDefinition({ context, identifier, value: 'struct{}' })}`, 'type Pet struct{}')
-})
-
-Deno.test('an alias renders with its import', () => {
-  const context = toContext()
-
-  context.insertModel(TimestampModel, toSchemaComponentRef('Timestamp' as RefName))
+Deno.test("a description argument comes before the description of the value", () => {
+  const context = toContext();
+  const identifier = go.toIdentifier({ name: "Pet", type: "type" });
 
   assertEquals(
-    `${context.getFile('@/timestamp.go')}`,
+    `${
+      go.toDefinition({
+        context,
+        identifier,
+        value: "struct{}",
+        description: "A pet.",
+      })
+    }`,
+    "// A pet.\ntype Pet struct{}",
+  );
+  assertEquals(
+    `${go.toDefinition({ context, identifier, value: "struct{}" })}`,
+    "type Pet struct{}",
+  );
+});
+
+Deno.test("an alias renders with its import", () => {
+  const context = toContext();
+
+  context.insertModel(
+    TimestampModel,
+    toSchemaComponentRef("Timestamp" as RefName),
+  );
+
+  assertEquals(
+    `${context.getFile("@/timestamp.go")}`,
     `// Code generated by Skmtc. DO NOT EDIT.
 
 package petstore
@@ -166,87 +190,93 @@ import (
 )
 
 type Timestamp = time.Time
-`
-  )
-})
+`,
+  );
+});
 
 const ServiceBase = toGoOasOperationIndexBase<EmptyEnrichments>({
   id: ID,
-  toIdentifierName: () => 'PetsService',
-  toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: () => '@/pets_service.go'
-})
+  toIdentifierName: () => "PetsService",
+  toIdentifierType: () => ({ type: "type" }),
+  toExportPath: () => "@/pets_service.go",
+});
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
-  value: GoMethodSet
+  description = "The pets of the store.";
+  value: GoMethodSet;
 
   constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
-    super(args)
+    super(args);
 
-    this.value = new GoMethodSet({ underlying: 'service', methods: this.definitions })
+    this.value = new GoMethodSet({
+      underlying: "service",
+      methods: this.definitions,
+    });
   }
 
   override toString(): string {
-    return `${this.value}`
+    return `${this.value}`;
   }
 }
 
 const MethodBase = toGoOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
-  toIdentifierName: ({ operation }) => new GoName(`${operation.method} pets`).toExported(),
-  toIdentifierType: () => ({ type: 'method', typeName: '*PetsService' }),
-  toIndex: () => PetsService
-})
+  toIdentifierName: ({ operation }) =>
+    new GoName(`${operation.method} pets`).toExported(),
+  toIdentifierType: () => ({ type: "method", typeName: "*PetsService" }),
+  toIndex: () => PetsService,
+});
 
 /** The method body: a request of the operation's path with its method. */
 class RequestStatement {
-  method: string
-  path: string
+  method: string;
+  path: string;
 
   constructor({ method, path }: { method: string; path: string }) {
-    this.method = method
-    this.path = path
+    this.method = method;
+    this.path = path;
   }
 
   toString(): string {
-    return `return s.client.Do(ctx, ${toStringLiteral(this.method)}, ${toStringLiteral(this.path)})`
+    return `return s.client.Do(ctx, ${toStringLiteral(this.method)}, ${
+      toStringLiteral(this.path)
+    })`;
   }
 }
 
 class ServiceMethod extends MethodBase {
-  description: string
-  value: GoFunctionValue
+  description: string;
+  value: GoFunctionValue;
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
-    super(args)
+    super(args);
 
-    this.description = `${this.operation.method} ${this.operation.path}`
+    this.description = `${this.operation.method} ${this.operation.path}`;
 
     this.value = new GoFunctionValue({
-      parameters: [new GoParameter({ name: 'ctx', type: 'context.Context' })],
-      results: ['error'],
-      statements: [new RequestStatement(this.operation)]
-    })
+      parameters: [new GoParameter({ name: "ctx", type: "context.Context" })],
+      results: ["error"],
+      statements: [new RequestStatement(this.operation)],
+    });
 
-    this.register({ imports: ['context'] })
+    this.register({ imports: ["context"] });
   }
 
   override toString(): string {
-    return `${this.value}`
+    return `${this.value}`;
   }
 }
 
-Deno.test('each operation adds a method below one type', () => {
-  const getPets = toOperation('get', '/pets')
-  const postPets = toOperation('post', '/pets')
-  const context = toContext([getPets, postPets])
+Deno.test("each operation adds a method below one type", () => {
+  const getPets = toOperation("get", "/pets");
+  const postPets = toOperation("post", "/pets");
+  const context = toContext([getPets, postPets]);
 
-  context.insertOperation({ projection: ServiceMethod, operation: getPets })
-  context.insertOperation({ projection: ServiceMethod, operation: postPets })
+  context.insertOperation({ projection: ServiceMethod, operation: getPets });
+  context.insertOperation({ projection: ServiceMethod, operation: postPets });
 
   assertEquals(
-    `${context.getFile('@/pets_service.go')}`,
+    `${context.getFile("@/pets_service.go")}`,
     `// Code generated by Skmtc. DO NOT EDIT.
 
 package petstore
@@ -267,30 +297,31 @@ func (s *PetsService) GetPets(ctx context.Context) error {
 func (s *PetsService) PostPets(ctx context.Context) error {
 	return s.client.Do(ctx, "post", "/pets")
 }
-`
-  )
-})
+`,
+  );
+});
 
-Deno.test('a type Index holds no declaration that is not a method', () => {
-  const getPets = toOperation('get', '/pets')
-  const context = toContext([getPets])
+Deno.test("a type Index holds no declaration that is not a method", () => {
+  const getPets = toOperation("get", "/pets");
+  const context = toContext([getPets]);
 
   const NestedTypeBase = toGoOasOperationProjectionBase<EmptyEnrichments>({
     id: ID,
-    toIdentifierName: () => 'Nested',
-    toIdentifierType: () => ({ type: 'type' }),
-    toIndex: () => PetsService
-  })
+    toIdentifierName: () => "Nested",
+    toIdentifierType: () => ({ type: "type" }),
+    toIndex: () => PetsService,
+  });
 
   class NestedType extends NestedTypeBase {
     override toString(): string {
-      return 'struct{}'
+      return "struct{}";
     }
   }
 
   assertThrows(
-    () => context.insertOperation({ projection: NestedType, operation: getPets }),
+    () =>
+      context.insertOperation({ projection: NestedType, operation: getPets }),
     Error,
-    'this Index does not hold that kind of declaration'
-  )
-})
+    "this Index does not hold that kind of declaration",
+  );
+});

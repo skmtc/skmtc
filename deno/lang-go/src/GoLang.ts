@@ -1,11 +1,11 @@
-import type { Lang } from '@skmtc/core'
-import invariant from 'npm:tiny-invariant@1.3.3'
-import { dirname } from '@std/path/posix/dirname'
-import { GoFile } from '@/src/GoFile.ts'
-import { GoDefinition } from '@/src/GoDefinition.ts'
-import { GoImport } from '@/src/GoImport.ts'
-import { GoIdentifier, isGoIdentifier } from '@/src/GoIdentifier.ts'
-import { toGoEntityType } from '@/src/createIdentifier.ts'
+import type { Lang } from "@skmtc/core/Lang";
+import invariant from "npm:tiny-invariant@1.3.3";
+import { dirname } from "@std/path/posix/dirname";
+import { GoFile } from "@/src/GoFile.ts";
+import { GoDefinition } from "@/src/GoDefinition.ts";
+import { GoImport } from "@/src/GoImport.ts";
+import { GoIdentifier, isGoIdentifier } from "@/src/GoIdentifier.ts";
+import { toGoEntityType } from "@/src/createIdentifier.ts";
 
 /**
  * The Go {@link Lang}: the static `lang` of
@@ -25,10 +25,10 @@ export const go: Lang = {
   toDefinition: ({ context, identifier, value, description }) => {
     invariant(
       isGoIdentifier(identifier),
-      `GoDefinition needs a GoIdentifier to render '${identifier.name}', got a foreign identifier`
-    )
+      `GoDefinition needs a GoIdentifier to render '${identifier.name}', got a foreign identifier`,
+    );
 
-    return new GoDefinition({ context, identifier, value, description })
+    return new GoDefinition({ context, identifier, value, description });
   },
 
   // Go imports a package and never a name, so the identifier is not read.
@@ -38,5 +38,5 @@ export const go: Lang = {
     new GoIdentifier({ name, typeName, exported, type: toGoEntityType(type) }),
 
   // A name is one definition in a package, which is a folder.
-  toNameScope: ({ path }) => dirname(path)
-}
+  toNameScope: ({ path }) => dirname(path),
+};

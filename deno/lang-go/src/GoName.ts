@@ -1,7 +1,12 @@
-import { goBuildTargets, goInitialisms, goKeywords, goPredeclared } from '@/src/keywords.ts'
+import {
+  goBuildTargets,
+  goInitialisms,
+  goKeywords,
+  goPredeclared,
+} from "@/src/keywords.ts";
 
 /** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu;
 
 /**
  * A name of the document, as Go writes it.
@@ -22,10 +27,10 @@ const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
  * makes the names of one list unique.
  */
 export class GoName {
-  words: string[]
+  words: string[];
 
   constructor(text: string) {
-    this.words = text.match(WORD) ?? []
+    this.words = text.match(WORD) ?? [];
   }
 
   /**
@@ -34,9 +39,9 @@ export class GoName {
    * an exported name starts with a capital letter. A text with no letter and no digit gives `X`.
    */
   toExported(): string {
-    const name = this.words.map(word => new GoWord(word).toTitle()).join('')
+    const name = this.words.map((word) => new GoWord(word).toTitle()).join("");
 
-    return /^\p{Lu}/u.test(name) ? name : `X${name}`
+    return /^\p{Lu}/u.test(name) ? name : `X${name}`;
   }
 
   /**
@@ -47,19 +52,22 @@ export class GoName {
    * which code cannot read.
    */
   toUnexported(): string {
-    const [first = '', ...rest] = this.words
+    const [first = "", ...rest] = this.words;
 
-    const name = [new GoWord(first).toLower(), ...rest.map(word => new GoWord(word).toTitle())].join('')
+    const name = [
+      new GoWord(first).toLower(),
+      ...rest.map((word) => new GoWord(word).toTitle()),
+    ].join("");
 
     if (goKeywords.has(name) || goPredeclared.has(name)) {
-      return `${name}_`
+      return `${name}_`;
     }
 
-    if (name === '') {
-      return 'x'
+    if (name === "") {
+      return "x";
     }
 
-    return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `_${name}`
+    return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `_${name}`;
   }
 
   /**
@@ -72,19 +80,20 @@ export class GoName {
    * `maintenance_windows_file`. A name of one word has no rule.
    */
   toFileName(): string {
-    const words = this.words.map(word => new GoWord(word).toLower())
-    const last = words.at(-1) ?? ''
+    const words = this.words.map((word) => new GoWord(word).toLower());
+    const last = words.at(-1) ?? "";
 
-    const isRule = words.length > 1 && (goBuildTargets.has(last) || last === 'test')
+    const isRule = words.length > 1 &&
+      (goBuildTargets.has(last) || last === "test");
 
-    const name = [...words, ...(isRule ? ['file'] : [])].join('_')
+    const name = [...words, ...(isRule ? ["file"] : [])].join("_");
 
-    return name === '' ? 'x' : name
+    return name === "" ? "x" : name;
   }
 }
 
 /** A character that a change of case can add, and that a Go name cannot have. */
-const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{Nd}]/gu
+const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{Nd}]/gu;
 
 /**
  * One word of a name.
@@ -95,25 +104,27 @@ const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{Nd}]/gu
  * digit.
  */
 class GoWord {
-  text: string
+  text: string;
 
   constructor(text: string) {
-    this.text = text
+    this.text = text;
   }
 
   /** The word in lower case. */
   toLower(): string {
-    return this.text.toLowerCase().replaceAll(NOT_LETTER_OR_DIGIT, '')
+    return this.text.toLowerCase().replaceAll(NOT_LETTER_OR_DIGIT, "");
   }
 
   /** The word as a part of a name: an initialism in capitals, or a capital and lower case. */
   toTitle(): string {
-    const upper = this.text.toUpperCase()
+    const upper = this.text.toUpperCase();
     // By code point: a letter outside the Basic Multilingual Plane is two units.
-    const [first = '', ...rest] = Array.from(this.text)
+    const [first = "", ...rest] = Array.from(this.text);
 
     return goInitialisms.has(upper)
       ? upper
-      : `${first.toUpperCase().replaceAll(NOT_LETTER_OR_DIGIT, '')}${new GoWord(rest.join('')).toLower()}`
+      : `${first.toUpperCase().replaceAll(NOT_LETTER_OR_DIGIT, "")}${
+        new GoWord(rest.join("")).toLower()
+      }`;
   }
 }

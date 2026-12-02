@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from "@skmtc/core/Stringable";
 
 /**
  * Content one level deeper: each line that is not empty gets a tab, which
@@ -8,16 +8,16 @@ import type { Stringable } from '@skmtc/core'
  * holds it indents them, so blocks nest to any depth.
  */
 export class GoIndented {
-  content: Stringable
+  content: Stringable;
 
   constructor(content: Stringable) {
-    this.content = content
+    this.content = content;
   }
 
   toString(): string {
     return `${this.content}`
-      .split('\n')
-      .map(line => (line === '' ? '' : `\t${line}`))
-      .join('\n')
+      .split("\n")
+      .map((line) => (line === "" ? "" : `\t${line}`))
+      .join("\n");
   }
 }

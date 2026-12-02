@@ -1,8 +1,8 @@
-import type { Stringable } from '@skmtc/core'
-import { GoBlock } from '@/src/GoBlock.ts'
-import { GoComment } from '@/src/GoComment.ts'
-import { GoList, type GoListItem } from '@/src/GoList.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import type { Stringable } from "@skmtc/core/Stringable";
+import { GoBlock } from "@/src/GoBlock.ts";
+import { GoComment } from "@/src/GoComment.ts";
+import { GoList, type GoListItem } from "@/src/GoList.ts";
+import { toStringLiteral } from "@/src/toStringLiteral.ts";
 
 /**
  * A struct type: what follows the name in `type Pet struct { … }`.
@@ -17,25 +17,25 @@ import { toStringLiteral } from '@/src/toStringLiteral.ts'
  * The columns are not aligned: `gofmt` does that.
  */
 export class GoStruct {
-  body: GoBlock
+  body: GoBlock;
 
   constructor(fields: GoListItem<Stringable>[]) {
-    this.body = new GoBlock(fields, { separator: '\n' })
+    this.body = new GoBlock(fields, { separator: "\n" });
   }
 
   toString(): string {
-    return `struct ${this.body}`
+    return `struct ${this.body}`;
   }
 }
 
 /** Constructor arguments for {@link GoField}. */
 export type GoFieldArgs = {
   /** The Go name. An exported name starts with a capital. */
-  name: string
-  type: Stringable
-  tags?: GoListItem<GoTag | GoOmitTag>[]
-  description?: string
-}
+  name: string;
+  type: Stringable;
+  tags?: GoListItem<GoTag | GoOmitTag>[];
+  description?: string;
+};
 
 /**
  * One field of a struct, with its comment above it:
@@ -46,45 +46,45 @@ export type GoFieldArgs = {
  * ```
  */
 export class GoField {
-  name: string
-  type: Stringable
-  tags: GoTags
-  comment: GoComment
+  name: string;
+  type: Stringable;
+  tags: GoTags;
+  comment: GoComment;
 
   constructor({ name, type, tags = [], description }: GoFieldArgs) {
-    this.name = name
-    this.type = type
-    this.tags = new GoTags(tags)
-    this.comment = new GoComment(description)
+    this.name = name;
+    this.type = type;
+    this.tags = new GoTags(tags);
+    this.comment = new GoComment(description);
   }
 
   toString(): string {
-    return `${this.comment}${this.name} ${this.type}${this.tags}`
+    return `${this.comment}${this.name} ${this.type}${this.tags}`;
   }
 }
 
 /** Constructor arguments for {@link GoTag}. */
 export type GoTagArgs = {
   /** The package that reads the tag: `json`, `url`. */
-  key: string
+  key: string;
   /** The name on the wire. */
-  name: string
+  name: string;
   /** What follows the name: `omitzero`, `omitempty`. */
-  options?: string[]
-}
+  options?: string[];
+};
 
 /**
  * A name that a struct tag can hold, for any package: no comma, quote,
  * backslash or backtick.
  */
-const TAG_NAME = /^[^,"\\`]*$/
+const TAG_NAME = /^[^,"\\`]*$/;
 
 /**
  * A name that `encoding/json` reads from a tag (`isValidTag` in its
  * source): not empty, and each character is a letter, a digit, a space or
  * one of a fixed list of signs.
  */
-const JSON_TAG_NAME = /^[\p{L}\p{Nd} !#$%&()*+\-./:;<=>?@[\]^_{|}~]+$/u
+const JSON_TAG_NAME = /^[\p{L}\p{Nd} !#$%&()*+\-./:;<=>?@[\]^_{|}~]+$/u;
 
 /**
  * Whether `encoding/json` reads this name from a `json` tag. For a name
@@ -96,7 +96,8 @@ const JSON_TAG_NAME = /^[\p{L}\p{Nd} !#$%&()*+\-./:;<=>?@[\]^_{|}~]+$/u
  * raw property name in its router case for an object, where it holds the
  * `stackTrail`, and throws there with the pointer of the schema.
  */
-export const isJsonTagName = (name: string): boolean => JSON_TAG_NAME.test(name)
+export const isJsonTagName = (name: string): boolean =>
+  JSON_TAG_NAME.test(name);
 
 /**
  * One key of a struct tag: `json:"name,omitzero"`.
@@ -111,29 +112,31 @@ export const isJsonTagName = (name: string): boolean => JSON_TAG_NAME.test(name)
  *   `encoding/json` does not read, see {@link isJsonTagName}.
  */
 export class GoTag {
-  key: string
-  name: string
-  options: string[]
+  key: string;
+  name: string;
+  options: string[];
 
   constructor({ key, name, options = [] }: GoTagArgs) {
     if (!TAG_NAME.test(name)) {
       throw new Error(
-        `The name ${JSON.stringify(name)} cannot be in a '${key}' struct tag: it has a comma, a ` +
+        `The name ${
+          JSON.stringify(name)
+        } cannot be in a '${key}' struct tag: it has a comma, a ` +
           `quote, a backslash or a backtick, and Go would read another name. Clone the ` +
-          `generator and write the marshal code for this field.`
-      )
+          `generator and write the marshal code for this field.`,
+      );
     }
 
-    this.key = key
-    this.name = name
-    this.options = options
+    this.key = key;
+    this.name = name;
+    this.options = options;
   }
 
   toString(): string {
-    const value = [this.name, ...this.options].join(',')
+    const value = [this.name, ...this.options].join(",");
 
     // `-` alone leaves the field out: the comma makes it a name.
-    return `${this.key}:${toStringLiteral(value === '-' ? '-,' : value)}`
+    return `${this.key}:${toStringLiteral(value === "-" ? "-," : value)}`;
   }
 }
 
@@ -142,15 +145,15 @@ export class GoTag {
  * name and no option, because `-` with an option is a field named `-`.
  */
 export class GoOmitTag {
-  key: string
+  key: string;
 
   /** @param key The package that reads the tag: `json`, `url`. */
   constructor({ key }: { key: string }) {
-    this.key = key
+    this.key = key;
   }
 
   toString(): string {
-    return `${this.key}:"-"`
+    return `${this.key}:"-"`;
   }
 }
 
@@ -161,13 +164,13 @@ export class GoOmitTag {
  * A tag is a raw string, in backticks. No {@link GoTag} holds a backtick.
  */
 export class GoTags {
-  tags: GoList<GoTag | GoOmitTag>
+  tags: GoList<GoTag | GoOmitTag>;
 
   constructor(tags: GoListItem<GoTag | GoOmitTag>[]) {
-    this.tags = new GoList(tags, { separator: ' ' })
+    this.tags = new GoList(tags, { separator: " " });
   }
 
   toString(): string {
-    return this.tags.values.length === 0 ? '' : ` \`${this.tags}\``
+    return this.tags.values.length === 0 ? "" : ` \`${this.tags}\``;
   }
 }

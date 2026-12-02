@@ -7,29 +7,29 @@
  * so the second one gets a number: `UserID2`.
  */
 export class GoNameScope {
-  #taken: Set<string>
+  #taken: Set<string>;
 
   /** `reserved` holds the names that the list has before the first claim. */
   constructor(reserved: Iterable<string> = []) {
-    this.#taken = new Set(reserved)
+    this.#taken = new Set(reserved);
   }
 
   /** Returns `name`, or `name` with the first free number, and takes it. */
   claim(name: string): string {
-    const free = this.#taken.has(name) ? this.#toNumbered(name) : name
+    const free = this.#taken.has(name) ? this.#toNumbered(name) : name;
 
-    this.#taken.add(free)
+    this.#taken.add(free);
 
-    return free
+    return free;
   }
 
   #toNumbered(name: string): string {
-    let number = 2
+    let number = 2;
 
     while (this.#taken.has(`${name}${number}`)) {
-      number += 1
+      number += 1;
     }
 
-    return `${name}${number}`
+    return `${name}${number}`;
   }
 }
