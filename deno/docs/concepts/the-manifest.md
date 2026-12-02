@@ -249,8 +249,9 @@ The full diagnostic stream from the Parse phase. Includes:
 - Type-inference warnings (`MISSING_OBJECT_TYPE`, etc.)
 - Unknown-property warnings (`UNEXPECTED_PROPERTY`)
 - One warning from the `generate` phase, `DUPLICATE_NAME`, for each
-  model that got a counter because another model has its name. Its
-  `location` is the generator key of the model.
+  model or operation that got a counter. Another definition has its
+  name. Its `location` is the generator key of the definition. An
+  inline definition that got a counter has one too.
 
 For the full list of `type` values, see
 [reference/error-codes.md](../reference/error-codes.md).

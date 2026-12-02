@@ -457,22 +457,24 @@ removes each item that refers to that schema
 
 ### `settings.generate` (optional)
 
-Sets how a run resolves two models that claim one name, and two export
-paths that differ only in case. All fields are optional. The default of
+Sets how a run resolves two definitions that claim one name, and two
+export paths that differ only in case. All fields are optional. The default of
 each field lets the run go on. The other value fails the subject, for a
 project that fixes the names. Default: `{}`. In core, the type is
 `GenerateSettings` and the Valibot schema is `generateSettings`.
 
 - **`deduplicate`** — `"increment"` (default) or `"none"`. With
-  `increment`, the second model that claims a name in a scope gets a
-  counter: `AuditLog2`, then `AuditLog3`. Each reference to a model has
-  the name of that model. Each model in use that got a counter logs one
-  `DUPLICATE_NAME` warning. With `none`, the second model fails with
+  `increment`, the second model or operation that claims a name in a
+  scope gets a counter: `AuditLog2`, then `AuditLog3`. Each reference
+  to a definition has the name of that definition. Each definition in
+  use that got a counter logs one `DUPLICATE_NAME` warning. With
+  `none`, the second definition fails with
   `Registered definition mismatch`.
 
   The scope is where the language takes a name as one definition. It is
   the file for TypeScript and Python. It is the folder for Go, Kotlin
   and C#, where a name is one definition in a package or a namespace.
+  A definition in an Index has the Index as its scope.
 
   The order of the document decides which model gets the counter. Core
   names the component models of a generator together, in the order of
@@ -482,16 +484,34 @@ project that fixes the names. Default: `{}`. In core, the type is
   never gets the name that another component asks for: with `Pet`,
   `pet` and `Pet2`, the names are `Pet`, `Pet3` and `Pet2`.
 
-  The names do not depend on `include`, on `skip`, or on the order in
-  which a run gets to the models. A model can thus have a counter
-  because of a model that is in no output.
+  Operations get their names in the same way. The first time a run
+  names an operation, core names each operation of the document, for
+  each operation projection class that a generator declares. The order
+  is the order of `paths`, then the order of the methods of a path.
+  Two paths that differ only in punctuation or case can give one name:
+  `POST /orders` and `POST /orders.` give `createApiOrders` and
+  `createApiOrders2`. An Index is one definition for all its
+  operations, and gets no counter.
 
-  To choose the names, give one of the two models another name. Use the
-  name enrichment of the generator if it has one, or change
+  The names do not depend on `include`, on `skip`, or on the order in
+  which a run gets to the models and the operations. A definition can
+  thus have a counter because of one that is in no output.
+
+  To choose the names, give one of the two definitions another name.
+  Use the name enrichment of the generator if it has one, or change
   `toIdentifierName` in a clone of the generator.
 
-  That first step names each variant of each component model. Two
-  kinds of name are not in it. The run names them when it gets to them,
+  The name with the counter goes to `toExportPath` of the generator, as
+  the argument `name`. A generator that builds its path from `name`
+  writes the second model `Interval` to `Interval2.java`. A generator
+  that builds its path from the subject writes the same path as
+  before. A language can state that a file holds one declaration, which
+  has the name of the file (`oneDeclarationPerFile` of its `Lang`).
+  Then a definition whose file another definition has gets a counter
+  also. See [`fileCase`](#settingsgenerate-optional) below.
+
+  That first step names each variant of each component model and of
+  each operation. Two kinds of name are not in it. The run names them when it gets to them,
   after the components. Thus, if two of them ask for one name in one
   scope, the order of the run decides which one gets the counter:
 
@@ -499,10 +519,27 @@ project that fixes the names. Default: `{}`. In core, the type is
     document
   - a name that a generator asks for with options
 
-  The counter is for models. Two operations or two webhooks with one
-  name fail with `Registered definition mismatch`, with each value. An
-  inline model that a generator inserts with a `fallbackName` gets no
-  counter.
+  An inline definition is a definition that a generator names itself,
+  for a schema that is no component. The generator inserts it with a
+  `fallbackName`, or gets its name from `context.claimInlineName`. Two
+  rules give it a counter, and neither depends on the order of the run:
+
+  - A component always has its name. A model or an operation can have
+    the name in the scope. The inline definition then gets the first
+    counter that none of them has, and one `DUPLICATE_NAME` warning.
+  - An inline definition belongs to the definition that the engine
+    builds when the generator makes it. When that definition has a
+    counter, the inline definition gets the same counter: the body of
+    `createApiOrders2` is `CreateApiOrdersBody2`.
+
+  Two inline schemas at two places of the document can ask for one
+  name in one scope. No rule gives one of them a counter, because the
+  run knows them only when it gets to them. `insertNormalizedModel`
+  then gives the definition of the first one, and a language package
+  that compares the two places stops the run.
+
+  Two webhooks with one name fail with
+  `Registered definition mismatch`, with each value.
 - **`fileCase`** — `"merge"` (default) or `"strict"`. With `merge`, an
   export path that differs from an earlier one only in case is that
   earlier path. The definitions of both go into one file, and each
@@ -510,6 +547,13 @@ project that fixes the names. Default: `{}`. In core, the type is
   With `strict`,
   the second file fails, because a file system that ignores case sees
   one file. macOS and Windows ignore case by default.
+
+  In a language whose file holds one declaration
+  (`oneDeclarationPerFile` of its `Lang`), `merge` does not put two
+  declarations into one file. The second definition gets a counter by
+  `deduplicate`, and the file of its name: `SEGMENT.java` and
+  `Segment2.java`. This applies when the generator builds its path
+  from the argument `name` of `toExportPath`.
 
   `merge` is for export paths: the paths that `toExportPath` gives.
   A path that a generator gives as written, to `registerInto`,
