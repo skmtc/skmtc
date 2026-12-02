@@ -15,10 +15,10 @@ metadata:
 
 # The C# layer (@skmtc/lang-csharp)
 
-Read `skmtc-generator` first. The two worked examples are
-`@skmtc/gen-csharp-stj` (a model generator for `System.Text.Json`) and
-`@skmtc/gen-csharp-http` (an SDK on `HttpClient`: an Index for each
-service, and an accumulator for the client). Generated code targets
+Read `skmtc-generator` first. There are two worked examples.
+`@skmtc/gen-csharp-stj` is a model generator for `System.Text.Json`.
+`@skmtc/gen-csharp-http` is an SDK on `HttpClient`, with an Index for
+each service and an accumulator for the client. Generated code targets
 C# 12 or later, on .NET 9 or later. The style of both follows the
 Square .NET SDK: see "The reference SDK" at the end.
 
@@ -67,7 +67,7 @@ own namespace with no `using`.
   `CsFile` renders it as the `using` of that file's namespace. It
   renders nothing when the two files are in one namespace.
 - **Each name is in the whole namespace.** Two files cannot each
-  declare `Pet`. The scope of a name (`toNameScope`) is the folder, so
+  declare `Pet`. The scope of a name (`toNameScope`) is the folder. Thus
   core gives the second model of one name a counter (`Pet2`).
 - **A model can hide a type of .NET.** In the namespace of the models, a
   model named `Task` is the `Task` that a method returns. Real documents
@@ -116,7 +116,7 @@ own namespace with no `using`.
 
 - The head has the visibility. An identifier with `exported: false` is
   `internal`.
-- A class and an interface are `partial`: a hand-written file and a
+- A class and an interface are `partial`. A hand-written file and a
   generated file can each declare a part of the type. A record has one
   declaration.
 - **C# has no kind for a second name of a type.** `using PetId = string;`
@@ -129,10 +129,14 @@ own namespace with no `using`.
 ## 5. Head and value
 
 The identifier renders the head of a declaration, and the value renders
-all that follows. The value of a `record` is a `CsRecord`, the value of
-an `enum` is a `CsEnum`, the value of a `class` that is an Index is a
-`CsClassValue`, and the value of a `method` is a `CsMethodValue`. A
-projection holds one and renders it.
+all that follows. Each kind has its value:
+
+- a `record` has a `CsRecord`;
+- an `enum` has a `CsEnum`;
+- a `class` that is an Index has a `CsClassValue`;
+- a `method` has a `CsMethodValue`.
+
+A projection holds one and renders it.
 
 **C# writes four parts of a declaration where the value cannot render
 them.** A definition reads them from fields of its value. The type
@@ -184,7 +188,7 @@ the kind `method`, and no `toExportPath`. An Index holds methods only.
 Put the name and the kind of both bases in `base.ts`. The class of the
 Index extends a base of `base.ts`, so `base.ts` cannot import that
 class. Make the base of the member a function of `base.ts` that takes
-`toIndex`, and give it the class where the member is declared:
+`toIndex`. The file that declares the member gives it the class:
 
 ```ts fragment
 // base.ts
@@ -208,9 +212,9 @@ a property that the JSON sets to `null` are both `T?`.
 - `System.Text.Json` writes or leaves out a `null` as the serializer
   options of the caller say. An attribute on the property comes before
   those options. `gen-csharp-stj` decides it in one class
-  (`CsStjJsonIgnore`): `WhenWritingNull` for a property that can be
-  absent, `Never` for a required property that can be `null`, and none
-  for a required property that cannot.
+  (`CsStjJsonIgnore`). A property that can be absent gets
+  `WhenWritingNull`. A required property that can be `null` gets
+  `Never`. A required property that cannot be `null` gets none.
 - Decide the mark in one class (`CsStjOptional` in `gen-csharp-stj`).
 - A record is a reference type, so a model can hold itself.
 - A generic method cannot tell `Pet` from `Pet?` when it runs. The
@@ -265,11 +269,12 @@ that knows the library gives the name and registers its namespace.
   lower case letters after them are one word: `2nd line` gives
   `_2ndLine`.
 - `new CsNameScope(reserved).claim(name)` makes the names of one list
-  unique: the properties of a record, the members of an enum, the
-  parameters of a method. Two keys can give one C# name (`user-id` and
-  `user_id`), and the second gets a number. Put in `reserved` the names
-  that the list has already: the name of the record, the members of
-  every record (`csRecordMembers`), the names that a method declares.
+  unique. A list is the properties of a record, the members of an enum
+  or the parameters of a method. Two keys can give one C# name
+  (`user-id` and `user_id`), and the second gets a number. Put in
+  `reserved` the names that the list has already. These are the name of
+  the record, the members of every record (`csRecordMembers`) and the
+  names that a method declares.
 - `new CsStringLiteral(value)` writes a string of the document as a C#
   string. Use it for each key, path and enum value. It escapes the
   characters that end a line in C#.
@@ -278,8 +283,8 @@ that knows the library gives the name and registers its namespace.
 
 ## 11. A declaration and a type position differ
 
-An object with properties is the body of a record where it is declared,
-and only a name where a type is written. The router contract has no
+An object with properties is the body of a record in its declaration,
+and only a name in a type position. The router contract has no
 argument for the position. `gen-csharp-stj` solves this as follows:
 
 - `toCsStjValue({ declares: typeName })` returns the router for the
@@ -287,20 +292,20 @@ argument for the position. `gen-csharp-stj` solves this as follows:
   position.
 - **One class says which schemas have a declaration**:
   `CsStjDeclarationKind` in `base.ts`. An object with properties is a
-  record, a string with an `enum` is an enum, and any other schema has
+  record, and a string with an `enum` is an enum. Any other schema has
   none. `isSupported` of the entry, `toIdentifierType`, the router and
   the class of an object in a type position all read it. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` only inside
-  `isSupported` and `toIdentifierType`, so the class has a
+  `isSupported` and `toIdentifierType`. Thus the class has a
   `deno-lint-ignore` line with the reason.
 - For a `$ref`, the router reads the class to know if the component is
-  a model. It writes the name of a model, and for any other component
-  it renders the schema of the component in place.
+  a model. It writes the name of a model. For any other component it
+  renders the schema of the component in place.
 - The router does not import the entry, and no module of `src/` imports
-  `mod.ts`. A generator that imports the router by its own path
-  (`@skmtc/gen-csharp-stj/CsStj`) loads it first, and a cycle of imports
-  through the entry then fails with `Cannot access … before
-  initialization`.
+  `mod.ts`. A generator can import the router by its own path
+  (`@skmtc/gen-csharp-stj/CsStj`), and then it loads the router first.
+  A cycle of imports through the entry then fails with
+  `Cannot access … before initialization`.
 - In a type position, an inline object declares a record in a file of
   its own and renders its name. The name comes from the schema's
   `stackTrail`.
@@ -319,7 +324,7 @@ argument for the position. `gen-csharp-stj` solves this as follows:
   is the record of another schema fails the run. Make the value of the
   record with `stackTrail: objectSchema.stackTrail.clone()`.
 - A generator that writes types of its own (the parameters of a method)
-  calls `toCsStjType`, which it imports by its own path:
+  calls `toCsStjType`. It imports that router by its own path:
   `@skmtc/gen-csharp-stj/CsStj`.
 
 ## 12. Pitfalls
@@ -365,31 +370,34 @@ are relative to `src/Square/` in the repo.
    type.** A file-scoped namespace, and `using` lines at the top
    (`Types/Customer.cs`).
 2. **Layout.** Models are in one flat folder in the root namespace. Each
-   resource has a client class. The shared runtime is written once.
+   resource has a client class. The SDK has one copy of the shared
+   runtime.
 3. **A model is a `public record` with one property for each field.**
    Properties are in Pascal case. Each property has
-   `[JsonPropertyName("wire_name")]` with the exact wire name, so no
-   naming policy is needed.
+   `[JsonPropertyName("wire_name")]` with the exact wire name, so the
+   SDK needs no naming policy.
 4. **A required field has the `required` modifier and a type with no
    mark** (`Types/Folder.cs`).
 5. **An optional field and a nullable field are both `T?`, with no
-   `required`.** Value types become `long?` and `bool?`. A `null` is not
-   written. The SDK does not tell "absent" from "null". On read,
-   `System.Text.Json` throws when a `required` property is missing.
+   `required`.** Value types become `long?` and `bool?`. The SDK does
+   not write a `null`. The SDK does not tell "absent" from "null". On
+   read, `System.Text.Json` throws when the JSON has no value for a
+   `required` property.
 6. **A string enum.** With the default settings Fern writes a C# `enum`.
    Square sets an option that writes a `readonly record struct` around
-   the string, which keeps a value that the SDK does not know.
+   the string. That struct keeps a value that the SDK does not know.
 7. **A union with a discriminator** is one record with `Type` and
-   `Value` and a nested converter (a non-default setting of Fern).
+   `Value`. It has a nested converter (a non-default setting of Fern).
 8. **A union without a discriminator** is `OneOf<A, B, C>` from a
    third-party package.
 9. **Arrays are `IEnumerable<T>`, and maps are `Dictionary<string, T>`.**
 10. **Dates.** A `date-time` field is `DateTime`, and a `date` field is
     `DateOnly`.
 11. **Doc comments are XML `/// <summary>` blocks from the description
-    of the schema.** The text is kept as written, with the signs of XML
-    as entities. No comment is made when the description is missing.
-12. **A read-only field is marked, not removed.**
+    of the schema.** The SDK keeps the text as the document has it, with
+    the signs of XML as entities. A schema with no description gets no
+    comment.
+12. **A read-only field keeps its place and gets a mark.**
 13. **One root client, with one property for each resource client.** The
     root client makes each resource client with the shared runtime
     (`SquareClient.cs`).
@@ -404,10 +412,11 @@ are relative to `src/Square/` in the repo.
     `ContentType = "application/json"`.**
 18. **Each method decodes the response with the same block**, with one
     shared set of serializer options.
-19. **Two exception types.** One is the base of everything the SDK
-    throws. One is thrown for each status that is not a success, and has
-    `StatusCode` and `Body`.
-20. **The runtime is written once, and the code for each API is thin.**
+19. **Two exception types.** One is the base of each exception of the
+    SDK. The SDK throws the other for each status that is not a success.
+    It has `StatusCode` and `Body`.
+20. **The SDK has one copy of the runtime, and the code for each API is
+    thin.**
     The request, the send, the JSON options and the exceptions are
     hand-written files.
 21. **Scalars.** `integer` is `int`, `int64` is `long`, `number` is
@@ -428,12 +437,13 @@ shapes some of its code. The generators target .NET 9 or later, and
   `IReadOnlyDictionary<string, T>`, not `IEnumerable<T>` and
   `Dictionary`. A required array is `required IReadOnlyList<T>`. A
   record compares a collection property by reference.
-- **Optional and nullable.** A property that is not required has
+- **Optional and nullable.** A property with no `required` has
   `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`. A
-  property that is required and nullable is `required T?` with
-  `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`, and is written
-  as `null`. The two attributes come before the options of the caller,
-  so the record writes the same JSON with any serializer options.
+  nullable property with `required` is `required T?` with
+  `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`, and the
+  serializer writes its `null`. The two attributes come before the
+  options of the caller. Thus the record writes the same JSON with any
+  serializer options.
 - **Enums.** A component that is an enum is a C# `enum` with
   `JsonStringEnumConverter` and `[JsonStringEnumMemberName("wire")]`
   (.NET 9 or later). A value that the enum does not have throws on
@@ -457,7 +467,7 @@ shapes some of its code. The generators target .NET 9 or later, and
   `sealed partial` classes. The hand-written `ApiClient` and the
   generated `ApiClientServices` must be two parts of one class. So a
   file of the project can add members to the client and to a service.
-- **A service is made once.** The client keeps each service in a field,
+- **The client makes a service once.** The client keeps each service in a field,
   and gives the same object at each read. The constructor of a service
   is public: a class with a primary constructor cannot make it
   `internal`.
@@ -465,12 +475,12 @@ shapes some of its code. The generators target .NET 9 or later, and
   `<summary>`, with the route below it. With a `description` too, that
   is the `<remarks>`.
 - **The request body has a length.** The hand-written request writes
-  the JSON before it sends, so the request has a `Content-Length` and
-  is not sent in chunks.
+  the JSON before it sends. Thus the request has a `Content-Length`,
+  and `HttpClient` does not send it in chunks.
 - **Parameters.** A method takes each path parameter, the body, each
   query parameter and each header as its own parameter. There is no
   request record.
-- **Sending and decoding.** The hand-written client calls `HttpClient`
+- **Send and decode.** The hand-written client calls `HttpClient`
   directly, tests `response.IsSuccessStatusCode` (200 to 299), and
   decodes with `ReadFromJsonAsync<T>` with the cancellation token.
 - **Client construction.** The client takes the `HttpClient` in its
