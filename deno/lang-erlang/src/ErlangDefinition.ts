@@ -25,8 +25,9 @@ export type ErlangDefinitionArgs<Value extends GeneratedValue> = {
  * By kind:
  *
  * - A `type` is one form, and the definition closes it with a period.
- * - A `function` has a value that renders its own clauses and their last
- *   period.
+ * - A `function` has a value that renders its spec and its clauses, each
+ *   with its own period:
+ *   {@link import('@/src/ErlangFunction.ts').ErlangFunction}.
  * - A `module` has a value that renders every form of the module, each
  *   with its own period. Its documentation is a `-moduledoc`.
  */

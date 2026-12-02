@@ -53,6 +53,6 @@ export type CreateFunctionArgs = {
   arity: number
 }
 
-/** A function identifier: `decode`, exported as `decode/1`. */
+/** A function identifier: the file or the module exports it as `decode/1`. */
 export const createFunction = (name: string, { arity }: CreateFunctionArgs): ErlangIdentifier =>
   new ErlangIdentifier({ name, typeName: `${arity}`, type: 'function' })

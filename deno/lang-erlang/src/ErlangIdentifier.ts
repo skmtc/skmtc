@@ -28,7 +28,7 @@ export type ErlangIdentifierArgs = {
  * |---|---|
  * | `module` | nothing: the file writes the `-module` line |
  * | `type` | `-type order_id() :: ` |
- * | `function` | `decode` |
+ * | `function` | nothing: the value writes the spec and the clauses, and the name is in both |
  *
  * {@link import('@/src/ErlangDefinition.ts').ErlangDefinition} puts the
  * value after it. To write the name into generated code, read `.name`.
@@ -73,11 +73,10 @@ export class ErlangIdentifier extends IdentifierBase {
   override toString(): string {
     switch (this.type) {
       case 'module':
+      case 'function':
         return ''
       case 'type':
         return `-type ${this.name}() :: `
-      case 'function':
-        return this.name
     }
   }
 }

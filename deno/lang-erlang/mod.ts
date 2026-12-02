@@ -8,12 +8,13 @@
  *
  * - The language seam: {@link erlang} (the `Lang`), {@link ErlangSnippet},
  *   {@link ErlangFile}, {@link ErlangImport}, {@link ErlangIdentifier},
- *   {@link ErlangDefinition}, the `register` functions and the model
- *   projection base.
+ *   {@link ErlangDefinition}, the `register` functions and the projection
+ *   bases for a model, an operation and an Index.
  * - Producers for Erlang syntax: {@link ErlangList},
  *   {@link ErlangIndented}, {@link ErlangComment}, {@link ErlangDoc},
  *   {@link ErlangAtom}, {@link ErlangClause}, {@link ErlangCase},
- *   {@link ErlangFun} and {@link ErlangMapType}. Each is a class that
+ *   {@link ErlangFun}, {@link ErlangFunction}, {@link ErlangModule} and
+ *   {@link ErlangMapType}. Each is a class that
  *   stores its parts and renders them in `toString()`.
  * - Names and literals: {@link ErlangName}, {@link toModuleName},
  *   {@link toStringLiteral}, {@link toBinaryLiteral} and the reserved
@@ -65,6 +66,8 @@ export {
   type ErlangDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toErlangModelProjectionBase } from '@/src/toErlangModelProjectionBase.ts'
+export { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationProjectionBase.ts'
+export { toErlangOasOperationIndexBase } from '@/src/toErlangOasOperationIndexBase.ts'
 
 export { ErlangList, type ErlangListItem, type ErlangListOptions } from '@/src/ErlangList.ts'
 export { ErlangIndented } from '@/src/ErlangIndented.ts'
@@ -74,6 +77,12 @@ export { ErlangAtom } from '@/src/ErlangAtom.ts'
 export { ErlangClause, type ErlangClauseArgs } from '@/src/ErlangClause.ts'
 export { ErlangCase, type ErlangCaseArgs } from '@/src/ErlangCase.ts'
 export { ErlangFun } from '@/src/ErlangFun.ts'
+export {
+  ErlangFunction,
+  type ErlangFunctionArgs,
+  type ErlangParameter
+} from '@/src/ErlangFunction.ts'
+export { ErlangModule, type ErlangModuleArgs } from '@/src/ErlangModule.ts'
 export { ErlangMapType } from '@/src/ErlangMapType.ts'
 
 export { ErlangName } from '@/src/ErlangName.ts'

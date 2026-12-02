@@ -5,6 +5,7 @@ import { ErlangComment } from '@/src/ErlangComment.ts'
 import { ErlangDoc } from '@/src/ErlangDoc.ts'
 import { ErlangExport } from '@/src/ErlangFile.ts'
 import { ErlangFun } from '@/src/ErlangFun.ts'
+import { ErlangFunction } from '@/src/ErlangFunction.ts'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
 import { ErlangList } from '@/src/ErlangList.ts'
 import { ErlangMapType } from '@/src/ErlangMapType.ts'
@@ -104,4 +105,34 @@ Deno.test('ErlangExport lists names with their arity', () => {
     `${new ErlangExport({ attribute: 'export_type', signatures: ['t/0'] })}`,
     '-export_type([t/0]).'
   )
+})
+
+Deno.test('ErlangFunction renders its documentation, its spec and its clause', () => {
+  const getPet = new ErlangFunction({
+    name: 'get_pet',
+    description: 'Find a pet.',
+    parameters: [
+      { name: 'Client', type: 'api_client:client()' },
+      undefined,
+      { name: 'PetId', type: 'integer()' }
+    ],
+    result: '{ok, pet_model:t()} | {error, api_client:error()}',
+    expressions: ['Request = #{}', undefined, 'api_client:request(Client, Request)']
+  })
+
+  assertEquals(
+    `${getPet}`,
+    `-doc "Find a pet.".
+-spec get_pet(api_client:client(), integer()) ->
+    {ok, pet_model:t()} | {error, api_client:error()}.
+get_pet(Client, PetId) ->
+    Request = #{},
+    api_client:request(Client, Request).`
+  )
+})
+
+Deno.test('ErlangFunction with no description and no parameter', () => {
+  const ping = new ErlangFunction({ name: 'ping', parameters: [], result: 'ok', expressions: ['ok'] })
+
+  assertEquals(`${ping}`, '-spec ping() ->\n    ok.\nping() ->\n    ok.')
 })

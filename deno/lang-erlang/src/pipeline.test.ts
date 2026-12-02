@@ -74,7 +74,7 @@ class TestModel extends ModelBase {
 
     defineAndRegister(context, {
       identifier: createFunction(`${settings.identifier.name}_id`, { arity: 1 }),
-      value: '(Id) ->\n    Id.',
+      value: `${settings.identifier.name}_id(Id) ->\n    Id.`,
       destinationPath: '@/ids.erl'
     })
   }

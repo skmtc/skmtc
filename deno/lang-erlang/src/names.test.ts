@@ -89,7 +89,7 @@ Deno.test('toModuleName refuses a file that cannot be a module', () => {
 Deno.test('an identifier renders the head of its declaration', () => {
   assertEquals(`${createModule('order_model')}`, '')
   assertEquals(`${createType('order_id')}`, '-type order_id() :: ')
-  assertEquals(`${createFunction('decode', { arity: 1 })}`, 'decode')
+  assertEquals(`${createFunction('decode', { arity: 1 })}`, '')
 })
 
 Deno.test('an identifier is keyed by its kind, its name and its arity', () => {

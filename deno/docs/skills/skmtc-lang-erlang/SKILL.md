@@ -3,11 +3,12 @@ name: skmtc-lang-erlang
 version: 0.1.0
 description: >
   The Erlang target-language layer for Skmtc generators
-  (@skmtc/lang-erlang). It covers the model projection base factory,
+  (@skmtc/lang-erlang). It covers the projection base factories,
   ErlangSnippet, the register shape with no imports, the three identifier
   kinds, one file as one module, module names in one scope, the head and
-  value render model, atoms and binaries for text of the document, and the
-  producers for clauses, case expressions, funs and map types. Use
+  value render model, a module of functions as an Index, atoms and
+  binaries for text of the document, and the producers for functions,
+  clauses, case expressions, funs and map types. Use
   ALONGSIDE skmtc-generator whenever a generator writes Erlang.
 metadata:
   internal: true
@@ -15,8 +16,9 @@ metadata:
 
 # The Erlang layer (@skmtc/lang-erlang)
 
-Read `skmtc-generator` first. The worked example is
-`@skmtc/gen-erlang-json` (a model generator). Generated code targets
+Read `skmtc-generator` first. The two worked examples are
+`@skmtc/gen-erlang-json` (a model generator) and
+`@skmtc/gen-erlang-httpc` (an SDK: an Index for each service). Generated code targets
 Erlang/OTP 27 or later: it uses the `json` module and the `-doc`
 attribute.
 
@@ -42,8 +44,8 @@ export const ErlangJsonBase = toErlangModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-The one factory is `toErlangModelProjectionBase`. There is no base for
-an operation projection yet.
+The factories are `toErlangModelProjectionBase`,
+`toErlangOasOperationProjectionBase` and `toErlangOasOperationIndexBase`.
 
 ## 2. A file is a module
 
@@ -93,7 +95,7 @@ of `@skmtc/lang-erlang/register`.
 |---|---|---|
 | `module` | `createModule(name)` | Every form of a module below the `-module` line |
 | `type` | `createType(name)` | `-type name() :: … .` |
-| `function` | `createFunction(name, { arity })` | `name(…) -> … .` |
+| `function` | `createFunction(name, { arity })` | The spec and the clauses of one function |
 
 - A model generator has one `module` definition for each model. Its
   `toString()` writes the `-export` attributes, the type and the
@@ -114,11 +116,57 @@ writes, and the value.
 |---|---|---|---|
 | `module` | nothing | each form, with its own period | nothing |
 | `type` | `-type name() :: ` | the type | the definition writes `.` |
-| `function` | `name` | the clauses, from `(`, with the last period | nothing |
+| `function` | nothing | the spec and the clauses, each with its own period | nothing |
 
 A description is a `-doc` attribute above the declaration, and a
 `-moduledoc` for a module. Inside a `module` definition, the generator
 writes `${new ErlangDoc({ text })}` above its own type.
+
+The spec and the clause of a function both write its name, so the value
+of a `function` definition holds the name and the identifier renders
+nothing. `ErlangFunction` is that value: give it
+`this.settings.identifier.name`, the parameters, the type of the result
+and the expressions of the body. The engine passes no description for a
+projection, so `ErlangFunction` and `ErlangModule` take one and write the
+`-doc` or `-moduledoc` attribute themselves.
+
+## 5a. A function is a member of a module
+
+An SDK has a module for each tag, with a function for each operation.
+The module is an Index, and its members are the functions:
+
+```ts fragment
+const ServiceBase = toErlangOasOperationIndexBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation }) => toServiceName(operation),
+  toIdentifierType: () => ({ type: 'module' }),
+  toExportPath: ({ operation }) => toServicePath(operation),
+})
+
+export class Service extends ServiceBase {
+  value: ErlangModule
+
+  constructor(args: OasOperationIndexConstructorArgs<EnrichmentSchema>) {
+    super(args)
+
+    this.value = new ErlangModule({ functions: this.definitions })
+  }
+}
+```
+
+- `ErlangModule` renders the `-export` attribute with each function, and
+  then each function. Give it the `definitions` array of the Index
+  itself: the functions arrive after the constructor, and the module
+  reads the array when it renders.
+- A member projection states `toIndex: () => Service` and no
+  `toExportPath`. Its `toIdentifierType` gives the arity:
+  `{ type: 'function', typeName: '2' }`. Compute the arity from the
+  operation, in one class that the value of the function reads too
+  (`OperationInputs` in `gen-erlang-httpc`).
+- The Index holds functions only. A type that a function needs is a
+  definition of the file: `insertNormalizedModel` puts it there, and the
+  file lists it in `-export_type`. Erlang accepts a `-type` below the
+  functions that read it.
 
 ## 6. Text of the document
 
@@ -145,6 +193,8 @@ writes `${new ErlangDoc({ text })}` above its own type.
 | `ErlangClause` | `head ->` and the body one level deeper |
 | `ErlangCase` | `case Subject of … end` |
 | `ErlangFun` | `fun … end` with a clause for each case |
+| `ErlangFunction` | A function with one clause: its `-doc`, its `-spec` and its body |
+| `ErlangModule` | A module of functions: its `-moduledoc`, its `-export` attribute and each function |
 | `ErlangMapType` | `#{ … }` with one association on each line |
 | `ErlangDoc` | `-doc "…".` or `-moduledoc "…".` |
 | `ErlangComment` | `%% …` above a field |
@@ -167,6 +217,7 @@ variable at each level, so give each level its own names: `Value`, then
 | `cannot be an Erlang module: … 'pet.generated' is not a plain atom` | The default suffix of generated files | Set `settings.generatedSuffix` to `""` |
 | `The module 'pet_model2' cannot be in '@/pet_model.erl'` | Two models asked for one name | Give one another name in `toIdentifierName` |
 | `The function 'decode' has no arity` | A `function` identifier with no `typeName` | Use `createFunction(name, { arity })` |
-| erlc: `function f/1 undefined` in `-export` | A `function` definition is exported and its value does not define it | Write the clauses in the value, from `(` |
+| erlc: `function f/1 undefined` in `-export` | The value of a `function` definition does not define that name with that arity | Use `ErlangFunction` with the name of the identifier, and give `toIdentifierType` the number of its parameters |
+| `this Index does not hold that kind of declaration` | A member of a module Index is not a `function` | Register a type in the file, with `register` or `insertNormalizedModel` |
 | A wrong byte in a key that is not ASCII | A binary with no `/utf8` | Use `toBinaryLiteral` |
 | erlc: `variable 'Value' shadowed in 'fun'` | One name at two depths | Section 8 |

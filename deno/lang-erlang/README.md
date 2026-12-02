@@ -6,17 +6,17 @@ writes Erlang.
 
 Renders: `'.erl'`. Generated code targets Erlang/OTP 27 or later.
 
-**Status:** not on JSR yet. One generator in `skmtc-generators` uses it:
-`@skmtc/gen-erlang-json`.
+**Status:** not on JSR yet. Two generators in `skmtc-generators` use it:
+`@skmtc/gen-erlang-json` and `@skmtc/gen-erlang-httpc`.
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `erlang`, `ErlangSnippet`, `ErlangFile`, `ErlangImport`, `ErlangIdentifier`, `ErlangDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toErlangModelProjectionBase` |
+| Projection bases | `toErlangModelProjectionBase`, `toErlangOasOperationProjectionBase`, `toErlangOasOperationIndexBase` |
 | Identifier kinds | `createModule`, `createType`, `createFunction` |
-| Producers | `ErlangList`, `ErlangIndented`, `ErlangComment`, `ErlangDoc`, `ErlangAtom`, `ErlangClause`, `ErlangCase`, `ErlangFun`, `ErlangMapType`, `ErlangExport` |
+| Producers | `ErlangList`, `ErlangIndented`, `ErlangComment`, `ErlangDoc`, `ErlangAtom`, `ErlangClause`, `ErlangCase`, `ErlangFun`, `ErlangFunction`, `ErlangModule`, `ErlangMapType`, `ErlangExport` |
 | Names and literals | `ErlangName`, `toModuleName`, `toStringLiteral`, `toBinaryLiteral`, `isPlainAtom`, `erlangReservedWords` |
 
 Each module has an export path of its own. Import a module by that path,
@@ -46,9 +46,14 @@ import { ErlangAtom } from '@skmtc/lang-erlang/ErlangAtom'
   another file renders nothing.
 - **A declaration is a module, a type or a function.** A `module`
   definition is every form of a module below the `-module` line: a model
-  generator has one for each model. A `type` and a `function` are one
-  form each, and the file lists the exported ones in `-export_type` and
-  `-export`.
+  generator has one for each model. A `type` is one form, and a
+  `function` is its spec and its clauses. The file lists the exported
+  ones in `-export_type` and `-export`.
+- **A module of functions is an Index.** An SDK has a module for each
+  tag and a function for each operation. The module is an Index
+  (`toErlangOasOperationIndexBase`), and each function is a member of
+  it. `ErlangModule` renders the `-export` attribute and then the
+  functions.
 - **A function is known by its name and its arity.** The arity of a
   `function` identifier is its `typeName`, as text:
   `{ type: 'function', typeName: '1' }`. `createFunction(name, { arity })`
