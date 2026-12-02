@@ -1250,7 +1250,7 @@
       },
       "lang-erlang": {
         "dependencies": [
-          "jsr:@skmtc/core@~0.64.2",
+          "jsr:@skmtc/core@~0.64.3",
           "jsr:@std/path@^1.0.9"
         ]
       },
