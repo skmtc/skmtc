@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-go",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -12,7 +12,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.63.5",
+    "@skmtc/core": "jsr:@skmtc/core@^0.63.6",
     "@std/path": "jsr:@std/path@^1.0.9"
   }
 }
