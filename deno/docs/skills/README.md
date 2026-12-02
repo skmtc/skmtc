@@ -27,9 +27,9 @@ The published skills ship as two Claude Code plugins. `skmtc` (this folder's
 `.claude-plugin/plugin.json`) carries the generator-authoring skill and the Python layer
 skill, and is the plugin submitted to the Claude directory. `skmtc-cli` is a plugin of its
 own: a `marketplace.json` entry whose source is the `skmtc-cli/` folder, with no
-`plugin.json`. It stays out of `skmtc` because its CI deploy steps read
-`$SKMTC_HUB_TOKEN` and its install step runs `curl … | sh`, which the directory
-holds for review. So `skmtc-cli/` must not link to files outside its folder: an
+`plugin.json`. It stays out of `skmtc` because its CI deploy steps read a hub
+token from the environment and its install step runs `curl … | sh`, which the
+directory holds for review. So `skmtc-cli/` must not link to files outside its folder: an
 install copies only that folder. The `skmtc` marketplace entry lists
 `skmtc-cli` under `dependencies`, so installing `skmtc` installs both. The
 dependency is in `marketplace.json`, not `plugin.json`, so the directory copy
