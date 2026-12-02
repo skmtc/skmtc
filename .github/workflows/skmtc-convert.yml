@@ -1,0 +1,65 @@
+name: skmtc-convert
+
+# The Rust crate that converts OpenAPI documents between versions, and the
+# build of it that the CLI ships (`deno/cli/convert/skmtc_convert.wasm`). The
+# job checks that the crate passes its tests, and that the file in the CLI is
+# a build of this crate. The crate has its JSON value from the crate in
+# `skmtc-overlays/`, which reads YAML with the crate in `skmtc-lint/`, so a
+# change to either changes the build too.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skmtc-convert/**'
+      - 'skmtc-overlays/**'
+      - 'skmtc-lint/**'
+      - 'deno/cli/convert/**'
+      - '.github/workflows/skmtc-convert.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'skmtc-convert/**'
+      - 'skmtc-overlays/**'
+      - 'skmtc-lint/**'
+      - 'deno/cli/convert/**'
+      - '.github/workflows/skmtc-convert.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: skmtc-convert
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The version that built the wasm file in the CLI (deno/cli/convert/README.md).
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy
+          rustup default 1.100.0
+
+      - name: Run tests
+        run: cargo test --release
+
+      - name: Run clippy
+        run: cargo clippy --release --all-targets -- -D warnings
+
+      # A change to the crate with no new build in the CLI fails here, and so
+      # does a file in the CLI that is not a build of the crate. The script
+      # builds in a container, so the bytes are those of any other machine.
+      - name: Check that the CLI ships a build of this crate
+        run: |
+          ./build-wasm.sh
+          built=$(sha256sum target/wasm-out/skmtc_convert.wasm | cut -d' ' -f1)
+          shipped=$(sha256sum ../deno/cli/convert/skmtc_convert.wasm | cut -d' ' -f1)
+          stated=$(grep -o 'SHA-256: `[0-9a-f]*`' ../deno/cli/convert/README.md | grep -o '[0-9a-f]\{64\}')
+          echo "built:   $built"
+          echo "shipped: $shipped"
+          echo "stated:  $stated"
+          test "$built" = "$shipped"
+          test "$built" = "$stated"

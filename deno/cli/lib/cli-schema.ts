@@ -316,6 +316,39 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
     agentMode: 'json-only'
   },
   {
+    name: 'convert',
+    description:
+      'Convert an OpenAPI document (JSON or YAML, a path or a URL) to another version of OpenAPI: 2.0, 3.0, 3.1 or 3.2, up or down. Prints the document, and on stderr a note for each thing that the target version cannot say. Exit 1 with --strict when something was lost, 2 for every other failure. Read-only.',
+    args: ['[document]'],
+    flags: [
+      {
+        flag: '--json',
+        description:
+          'Print one JSON object: the two versions, the notes of the conversion, and the document. Cannot be used with --format or --output.'
+      },
+      {
+        flag: '--to <version>',
+        description: 'The version of OpenAPI to convert to: 2.0, 3.0, 3.1 or 3.2. Required.'
+      },
+      {
+        flag: '--project <project>',
+        description: 'Use the schema source that the project stores, in place of the [document] argument.'
+      },
+      {
+        flag: '--format <format>',
+        description: 'How to write the document: yaml or json. Defaults to the format of the document.'
+      },
+      { flag: '--output <path>', description: 'Write the document to a file, not to stdout.' },
+      {
+        flag: '--strict',
+        description:
+          'Exit 1, and write no document, when the conversion has a warning: something of the document was lost. With --json, `document` is then null.'
+      },
+      { flag: '--quiet', description: 'Write the document and nothing else.' }
+    ],
+    agentMode: 'json-only'
+  },
+  {
     name: 'eject',
     description:
       'Take ownership of a generated file: rename it to drop the generated suffix, add it to settings.ejected, and record provenance. Generators stop writing it, peer imports follow the owned path on the next generate, and it is never overwritten or deleted.',

@@ -1,0 +1,221 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Petstore",
+    "description": "A small store, for the comparison of the converters.",
+    "version": "1.0.0",
+    "license": { "name": "MIT" }
+  },
+  "host": "petstore.example.com",
+  "basePath": "/v1",
+  "schemes": ["https", "http"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "tags": [{ "name": "pets", "description": "The pets of the store" }],
+  "securityDefinitions": {
+    "apiKey": { "type": "apiKey", "name": "X-API-Key", "in": "header" },
+    "basic": { "type": "basic" },
+    "oauth": {
+      "type": "oauth2",
+      "flow": "accessCode",
+      "authorizationUrl": "https://petstore.example.com/oauth/authorize",
+      "tokenUrl": "https://petstore.example.com/oauth/token",
+      "scopes": { "read:pets": "Read pets", "write:pets": "Change pets" }
+    },
+    "implicit": {
+      "type": "oauth2",
+      "flow": "implicit",
+      "authorizationUrl": "https://petstore.example.com/oauth/authorize",
+      "scopes": { "read:pets": "Read pets" }
+    }
+  },
+  "security": [{ "apiKey": [] }],
+  "parameters": {
+    "limit": {
+      "name": "limit",
+      "in": "query",
+      "description": "How many pets to return",
+      "type": "integer",
+      "format": "int32",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 20
+    }
+  },
+  "responses": {
+    "NotFound": {
+      "description": "No such pet",
+      "schema": { "$ref": "#/definitions/Error" }
+    }
+  },
+  "paths": {
+    "/pets": {
+      "parameters": [
+        { "name": "X-Request-Id", "in": "header", "type": "string", "format": "uuid" }
+      ],
+      "get": {
+        "operationId": "listPets",
+        "summary": "List pets",
+        "tags": ["pets"],
+        "parameters": [
+          { "$ref": "#/parameters/limit" },
+          {
+            "name": "tags",
+            "in": "query",
+            "type": "array",
+            "items": { "type": "string" },
+            "collectionFormat": "csv"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "array",
+            "items": { "type": "string", "enum": ["available", "sold"] },
+            "collectionFormat": "multi"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of pets",
+            "headers": {
+              "X-Next": { "type": "string", "description": "The link to the next page" }
+            },
+            "schema": { "type": "array", "items": { "$ref": "#/definitions/Pet" } },
+            "examples": {
+              "application/json": [{ "id": 1, "name": "Rex" }]
+            }
+          },
+          "default": {
+            "description": "An error",
+            "schema": { "$ref": "#/definitions/Error" }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPet",
+        "summary": "Create a pet",
+        "tags": ["pets"],
+        "consumes": ["application/json", "application/xml"],
+        "produces": ["application/json", "application/xml"],
+        "security": [{ "oauth": ["write:pets"] }],
+        "parameters": [
+          {
+            "name": "pet",
+            "in": "body",
+            "description": "The pet to create",
+            "required": true,
+            "schema": { "$ref": "#/definitions/NewPet" }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The pet that was created",
+            "schema": { "$ref": "#/definitions/Pet" }
+          },
+          "default": {
+            "description": "An error",
+            "schema": { "$ref": "#/definitions/Error" }
+          }
+        }
+      }
+    },
+    "/pets/{petId}": {
+      "parameters": [
+        { "name": "petId", "in": "path", "required": true, "type": "integer", "format": "int64" }
+      ],
+      "get": {
+        "operationId": "getPet",
+        "tags": ["pets"],
+        "security": [{ "basic": [] }, { "implicit": ["read:pets"] }],
+        "responses": {
+          "200": {
+            "description": "The pet",
+            "schema": { "$ref": "#/definitions/Pet" }
+          },
+          "404": { "$ref": "#/responses/NotFound" }
+        }
+      },
+      "post": {
+        "operationId": "updatePetWithForm",
+        "tags": ["pets"],
+        "consumes": ["application/x-www-form-urlencoded"],
+        "parameters": [
+          { "name": "name", "in": "formData", "type": "string", "description": "The new name" },
+          { "name": "status", "in": "formData", "type": "string", "required": true }
+        ],
+        "responses": {
+          "204": { "description": "The pet was changed" }
+        }
+      },
+      "delete": {
+        "operationId": "deletePet",
+        "tags": ["pets"],
+        "deprecated": true,
+        "responses": {
+          "204": { "description": "The pet was deleted" },
+          "404": { "$ref": "#/responses/NotFound" }
+        }
+      }
+    },
+    "/pets/{petId}/photo": {
+      "post": {
+        "operationId": "uploadPhoto",
+        "tags": ["pets"],
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          { "name": "petId", "in": "path", "required": true, "type": "integer", "format": "int64" },
+          { "name": "caption", "in": "formData", "type": "string" },
+          { "name": "file", "in": "formData", "type": "file", "required": true }
+        ],
+        "responses": {
+          "200": {
+            "description": "The photo",
+            "schema": { "type": "file" }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "NewPet": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "x-nullable": true },
+        "status": { "type": "string", "enum": ["available", "sold"], "default": "available" }
+      }
+    },
+    "Pet": {
+      "allOf": [
+        { "$ref": "#/definitions/NewPet" },
+        {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "integer", "format": "int64", "readOnly": true },
+            "owner": { "$ref": "#/definitions/Owner" }
+          }
+        }
+      ]
+    },
+    "Owner": {
+      "type": "object",
+      "discriminator": "kind",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string" },
+        "name": { "type": "string" }
+      },
+      "example": { "kind": "person", "name": "Ann" }
+    },
+    "Error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "integer", "format": "int32" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

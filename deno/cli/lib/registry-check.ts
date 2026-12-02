@@ -25,6 +25,9 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // overlay reads the documents and the overlays it is given. The module
   // that applies overlays is part of the binary.
   'overlay',
+  // convert reads only the document it is given. The module that converts
+  // documents is part of the binary.
+  'convert',
   // eject/adopt move files between engine and user ownership — pure
   // local filesystem + config operations.
   'eject',

@@ -1,0 +1,243 @@
+import * as v from 'valibot'
+import { isAbsolute } from '@std/path/is-absolute'
+import { join } from '@std/path/join'
+import { convertDocument, ConvertError, OPENAPI_VERSIONS, toOpenApiVersion } from '@/lib/convert-headless.ts'
+import { SchemaFile, toSchemaSource } from '@/lib/schema-file.ts'
+import { failWithInvalidArg, failWithRecipe } from '@/lib/strict-mode.ts'
+
+const USAGE = 'skmtc convert [document] --to <version>'
+const EXAMPLE = 'skmtc convert swagger.yaml --to 3.1'
+
+const CONVERT_FORMATS = ['yaml', 'json'] as const
+
+type ConvertFormat = (typeof CONVERT_FORMATS)[number]
+
+export type RenderConvertArgs = {
+  /** The OpenAPI document: a path or a URL. */
+  document?: string
+  /** `--to`: the version to convert to. */
+  to?: string
+  projectName?: string
+  format?: string
+  output?: string
+  strict?: boolean
+  jsonFlag?: boolean
+  quiet?: boolean
+}
+
+const isConvertFormat = (format: string): format is ConvertFormat =>
+  CONVERT_FORMATS.some(candidate => candidate === format)
+
+const invalid = (message: string): never =>
+  failWithInvalidArg({ message, usage: USAGE, example: EXAMPLE })
+
+/** All of `text`: one `Deno.stdout.write` can stop before the end. */
+const writeStdout = async (text: string): Promise<void> => {
+  const writer = Deno.stdout.writable.getWriter()
+
+  await writer.write(new TextEncoder().encode(text))
+
+  writer.releaseLock()
+}
+
+const configSource = v.object({ source: v.optional(v.string()) })
+
+/**
+ * The schema source that a project stores, with a relative path made
+ * absolute. `undefined` when the config has none.
+ *
+ * It reads the config file of that one project, and not the workspace:
+ * `SkmtcRoot.open` reads the config of every project and prints a line for
+ * each deprecated name it finds, which `--quiet` and `--json` must not have.
+ */
+const toProjectDocument = async (projectName: string): Promise<string | undefined> => {
+  // Only `--project` needs these, so only it loads this code.
+  const { isProjectName, toProjectPath } = await import('@/lib/to-project-path.ts')
+  const { toAbsoluteRootPath } = await import('@/lib/to-root-path.ts')
+  const { toConfigLocation } = await import('@/lib/project-config.ts')
+
+  // Only a folder directly under the root is a project: `..` or a nested
+  // path would read a config from outside the workspace.
+  const path = isProjectName(projectName) ? toConfigLocation(toProjectPath(projectName)).path : undefined
+
+  const config: unknown =
+    path === undefined
+      ? undefined
+      : await Deno.readTextFile(path)
+          .then(text => JSON.parse(text))
+          .catch(() => undefined)
+
+  if (path === undefined || config === undefined) {
+    return failWithInvalidArg({
+      message:
+        path === undefined
+          ? `there is no project "${projectName}"`
+          : `there is no project "${projectName}" with a config that can be read (${path})`,
+      usage: 'skmtc convert --project <project> --to <version>',
+      example: 'skmtc convert --project my-api --to 3.1',
+      discover: 'ls .skmtc/  (list existing projects)'
+    })
+  }
+
+  const parsed = v.safeParse(configSource, config)
+  const source = parsed.success ? parsed.output.source?.trim() : undefined
+
+  if (source === undefined || source === '') {
+    return undefined
+  }
+
+  // A stored relative path is read from the folder that holds `.skmtc/`.
+  const isLocalPath = !/^https?:\/\//.test(source) && !isAbsolute(source)
+
+  return isLocalPath ? join(toAbsoluteRootPath(), source) : source
+}
+
+/**
+ * `skmtc convert` takes an OpenAPI document from one version of OpenAPI to
+ * another (2.0, 3.0, 3.1 and 3.2, up and down) and prints the result. Like
+ * `overlay` it has no Ink variant.
+ *
+ * - The document can be the first argument, a URL, or the schema source of
+ *   `--project`. The overlays of a project config are not applied.
+ * - The output has the format of the document. `--format` sets it.
+ * - Notes for the reader go to stderr, so stdout holds only the document.
+ *
+ * Exit codes: 0, 1 with `--strict` when the conversion lost something, and
+ * 2 for every other failure.
+ */
+export const renderConvert = async (args: RenderConvertArgs): Promise<void> => {
+  try {
+    await runConvert(args)
+  } catch (error) {
+    // Exit 2, never 1: exit 1 means that the command ran and, with
+    // `--strict`, the conversion lost something. So nothing here may reach
+    // mod.ts, which exits 1 for an error: not a file of `--output` that
+    // cannot be written, and not a closed stdout.
+    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`)
+
+    Deno.exit(2)
+  }
+}
+
+const runConvert = async ({
+  document,
+  to,
+  projectName,
+  format,
+  output,
+  strict = false,
+  jsonFlag = false,
+  quiet = false
+}: RenderConvertArgs): Promise<void> => {
+  if (to === undefined) {
+    return failWithRecipe({
+      command: 'convert',
+      arg: '--to <version>',
+      usage: USAGE,
+      example: EXAMPLE,
+      discover: `one of ${OPENAPI_VERSIONS.join(', ')}`
+    })
+  }
+
+  const target = toOpenApiVersion(to)
+
+  if (target === undefined) {
+    return invalid(`--to must be one of ${OPENAPI_VERSIONS.join(', ')}`)
+  }
+
+  if (format !== undefined && !isConvertFormat(format)) {
+    return invalid(`--format must be one of ${CONVERT_FORMATS.join(', ')}`)
+  }
+
+  if (jsonFlag && (format !== undefined || output !== undefined)) {
+    return invalid(
+      '--json cannot be used with --format or --output. For the document as JSON, use --format json'
+    )
+  }
+
+  if (document !== undefined && projectName !== undefined) {
+    return invalid('give the document once: as the first argument or with --project')
+  }
+
+  const documentSource =
+    document ?? (projectName === undefined ? undefined : await toProjectDocument(projectName))
+
+  if (documentSource === undefined) {
+    return projectName === undefined
+      ? failWithRecipe({
+          command: 'convert',
+          arg: '[document]',
+          usage: USAGE,
+          example: EXAMPLE,
+          discover: 'skmtc convert -h  (a path, a URL, or --project <project>)'
+        })
+      : failWithInvalidArg({
+          message: `project "${projectName}" stores no schema source`,
+          usage: USAGE,
+          example: `skmtc generate ${projectName} openapi.yaml --save`,
+          discover: 'skmtc guide pin-source'
+        })
+  }
+
+  const schema = await SchemaFile.getFromSource(toSchemaSource(documentSource)).catch(error => {
+    throw new ConvertError(error instanceof Error ? error.message : String(error))
+  })
+
+  const outputFormat = jsonFlag ? 'json' : (format ?? schema.fileType)
+
+  const converted = await convertDocument({ document: schema.contents, to: target, indent: 2 })
+
+  // A warning is for something that the target version cannot say.
+  const failed = strict && converted.notes.some(({ level }) => level === 'warning')
+
+  if (!quiet) {
+    converted.notes.forEach(({ level, pointer, message }) =>
+      console.error(`${level === 'warning' ? 'Warning' : 'Note'}: ${pointer}: ${message}`)
+    )
+  }
+
+  if (jsonFlag) {
+    // Not `printJsonResult`: this command reads no config through the code
+    // that reports deprecated names, so there is nothing to add.
+    await writeStdout(
+      `${JSON.stringify(
+        {
+          from: converted.from,
+          to: converted.to,
+          notes: converted.notes,
+          // With `--strict`, a document that lost something is not a result.
+          document: failed ? null : JSON.parse(converted.json)
+        },
+        null,
+        2
+      )}\n`
+    )
+
+    return Deno.exit(failed ? 1 : 0)
+  }
+
+  // With `--strict`, a document that lost something is not a result.
+  if (failed) {
+    return Deno.exit(1)
+  }
+
+  const text =
+    outputFormat === 'json'
+      ? `${converted.json}\n`
+      : await toYaml(converted.typed ?? JSON.parse(converted.json))
+
+  if (output === undefined) {
+    await writeStdout(text)
+  } else {
+    await Deno.writeTextFile(output, text)
+  }
+
+  Deno.exit(0)
+}
+
+/** The document as YAML. Only this output loads the YAML code. */
+const toYaml = async (document: unknown): Promise<string> => {
+  const { stringify } = await import('@std/yaml/stringify')
+
+  return stringify(document)
+}

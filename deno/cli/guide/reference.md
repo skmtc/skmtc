@@ -466,6 +466,24 @@ json`: an array in Spectral's shape, with positions from 0.
 Exit `1` when `failed` is true, `0` when it is not, `2` when the
 command did not run.
 
+### `convert`
+
+```jsonc
+{
+  "from": "2.0",               // the version that the document had
+  "to": "3.1",                 // the version of --to
+  "notes": [
+    // level: "info", or "warning" when something of the document was lost.
+    // pointer: where in the document, as a JSON pointer.
+    { "level": "warning", "pointer": "#/paths/~1pets/get", "message": "..." }
+  ],
+  "document": { "openapi": "3.1.2" }   // the converted document; null with --strict when a note is a warning
+}
+```
+
+Exit `1` with `--strict` when a note is a warning, `0` when the
+document is there, `2` when the command did not run.
+
 ### `deploy`
 
 ```jsonc

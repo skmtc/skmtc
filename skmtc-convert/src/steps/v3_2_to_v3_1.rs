@@ -1,4 +1,12 @@
-//! STUB: the step is not written yet. It sets only the version field.
+//! OpenAPI 3.2 to 3.1.
+//!
+//! OpenAPI 3.1 cannot say the things that 3.2 added. Each of them moves to an
+//! `x-` extension with a warning, so nothing is lost and the 3.1 to 3.2 step
+//! can put it back. The few that have an exact 3.1 form use that form.
+//!
+//! The pointer of a note is the place in the source document, before a move.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use skmtc_overlays::value::Value;
 
@@ -6,11 +14,1462 @@ use crate::note::Note;
 use crate::util;
 use crate::version::Version;
 
-pub fn convert(document: &mut Value, _notes: &mut Vec<Note>) {
+/// A document can nest as deep as it likes, and a deep one must not use up
+/// the stack. The parts below this depth stay as they are.
+const MAX_DEPTH: usize = 1024;
+
+/// How many references a chain of references can have before we stop
+/// following it. A chain in a real document has one or two.
+const MAX_HOPS: usize = 64;
+
+/// How many references to `components.mediaTypes` we replace with a copy. A
+/// document where entries hold references to each other could grow without
+/// end, so the ones after this number keep their reference.
+const MAX_INLINES: usize = 10_000;
+
+const PARAMETERS: &str = "#/components/parameters/";
+const QUERYSTRING_COMPONENTS: &str = "#/components/x-querystring-parameters/";
+const QUERYSTRING_PARAMETERS: &str = "x-querystring-parameters";
+const MEDIA_TYPES: &str = "#/components/mediaTypes/";
+const X_MEDIA_TYPES: &str = "#/components/x-mediaTypes/";
+
+/// The OAuth flows that 3.1 has.
+const FLOWS: [&str; 4] = ["implicit", "password", "clientCredentials", "authorizationCode"];
+
+/// The schema keywords whose value is one schema.
+const SCHEMA_SINGLE: [&str; 12] = [
+    "additionalProperties",
+    "unevaluatedProperties",
+    "unevaluatedItems",
+    "additionalItems",
+    "contains",
+    "propertyNames",
+    "not",
+    "if",
+    "then",
+    "else",
+    "contentSchema",
+    "items",
+];
+
+/// The schema keywords whose value is a map of names to schemas.
+const SCHEMA_MAPS: [&str; 5] = ["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"];
+
+/// The schema keywords whose value is a list of schemas. `items` was a list
+/// in old JSON Schema, so it is in the two lists.
+const SCHEMA_LISTS: [&str; 5] = ["allOf", "anyOf", "oneOf", "prefixItems", "items"];
+
+pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     util::remove(document, "swagger");
     util::remove(document, "openapi");
-    let key = if Version::V3_1 == Version::V2_0 { "swagger" } else { "openapi" };
-    if let Value::Object(members) = document {
-        members.insert(0, (key.into(), util::string(Version::V3_1.text())));
+    let Value::Object(members) = document else {
+        return;
+    };
+    members.insert(0, ("openapi".into(), util::string(Version::V3_1.text())));
+
+    let mut cx = Cx {
+        notes,
+        querystring: querystring_components(document),
+        media_types: media_type_components(document),
+        inlining: Vec::new(),
+        inlines_left: MAX_INLINES,
+    };
+
+    move_fields(&mut cx, document, "#", "root", &[("$self", "x-self")]);
+    list_field(&mut cx, document, "servers", "#", 0, server);
+    list_field(&mut cx, document, "tags", "#", 0, tag);
+    map_field(&mut cx, document, "paths", "#", 0, true, path_item);
+    map_field(&mut cx, document, "webhooks", "#", 0, false, path_item);
+    field(&mut cx, document, "components", "#", 0, components);
+}
+
+/// What the walk carries with it.
+struct Cx<'a> {
+    notes: &'a mut Vec<Note>,
+    /// The names in `components.parameters` of the parameters with
+    /// `in: querystring`, and of the references to them.
+    querystring: BTreeSet<String>,
+    /// A copy of `components.mediaTypes` as the source has it.
+    media_types: BTreeMap<String, Value>,
+    /// The names of the `components.mediaTypes` entries we are inside a copy
+    /// of. An entry that holds a reference to itself must not be copied again.
+    inlining: Vec<String>,
+    inlines_left: usize,
+}
+
+impl Cx<'_> {
+    fn warn(&mut self, pointer: &str, message: String) {
+        self.notes.push(Note::warning(pointer, message));
+    }
+
+    /// The name and a copy of the Media Type Object that `reference` leads
+    /// to, through other references in `components.mediaTypes` if needed.
+    fn media_type_target(&self, reference: &str) -> Option<(String, Value)> {
+        let mut name = component_name(reference, MEDIA_TYPES)?;
+        for _ in 0..MAX_HOPS {
+            let target = self.media_types.get(&name)?;
+            match util::str_at(target, "$ref") {
+                Some(next) => name = component_name(next, MEDIA_TYPES)?,
+                None => return util::members(target).map(|_| (name, target.clone())),
+            }
+        }
+        None
+    }
+
+    /// For a reference to a component parameter with `in: querystring`:
+    /// points it to the place the parameter moves to, and returns true.
+    fn rewrite_querystring_ref(&self, parameter: &mut Value) -> bool {
+        let Some(reference) = util::str_at(parameter, "$ref") else {
+            return false;
+        };
+        let Some(tail) = reference.strip_prefix(PARAMETERS) else {
+            return false;
+        };
+        if !component_name(reference, PARAMETERS).is_some_and(|name| self.querystring.contains(&name)) {
+            return false;
+        }
+        let moved = format!("{QUERYSTRING_COMPONENTS}{tail}");
+        util::set(parameter, "$ref", util::string(&moved));
+        true
+    }
+}
+
+/// The name of the component that `reference` points to, when it points to
+/// an entry of the component map `prefix`.
+fn component_name(reference: &str, prefix: &str) -> Option<String> {
+    let tail = reference.strip_prefix(prefix)?;
+    if tail.is_empty() || tail.contains('/') {
+        return None;
+    }
+    Some(tail.replace("~1", "/").replace("~0", "~"))
+}
+
+/// The names in `components.parameters` that are, or lead to, a parameter
+/// with `in: querystring`.
+fn querystring_components(document: &Value) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    let Some(parameters) = document.get("components").and_then(|components| components.get("parameters")) else {
+        return names;
+    };
+    let Some(members) = util::members(parameters) else {
+        return names;
+    };
+    let by_name: BTreeMap<&str, &Value> = members.iter().map(|(name, value)| (&**name, value)).collect();
+    for (name, parameter) in members {
+        let mut at = parameter;
+        for _ in 0..MAX_HOPS {
+            let Some(reference) = util::str_at(at, "$ref") else {
+                if util::str_at(at, "in") == Some("querystring") {
+                    names.insert(name.to_string());
+                }
+                break;
+            };
+            let next = component_name(reference, PARAMETERS).and_then(|target| by_name.get(&*target).copied());
+            match next {
+                Some(next) => at = next,
+                None => break,
+            }
+        }
+    }
+    names
+}
+
+fn media_type_components(document: &Value) -> BTreeMap<String, Value> {
+    document
+        .get("components")
+        .and_then(|components| components.get("mediaTypes"))
+        .and_then(util::members)
+        .map(|members| members.iter().map(|(name, value)| (name.to_string(), value.clone())).collect())
+        .unwrap_or_default()
+}
+
+fn is_reference(value: &Value) -> bool {
+    util::str_at(value, "$ref").is_some()
+}
+
+/// True for a value that the walk must not go into: it is too deep, or it is
+/// not an object.
+fn skip(value: &Value, depth: usize) -> bool {
+    depth > MAX_DEPTH || util::members(value).is_none()
+}
+
+type Visit = fn(&mut Cx, &mut Value, &str, usize);
+
+/// Visits the value at `key` of `parent`.
+fn field(cx: &mut Cx, parent: &mut Value, key: &str, pointer: &str, depth: usize, visit: Visit) {
+    if let Some(child) = util::get_mut(parent, key) {
+        visit(cx, child, &util::child_pointer(pointer, key), depth + 1);
+    }
+}
+
+/// Visits each value of the map at `key` of `parent`. `skip_extensions` is
+/// for the maps where a key that starts with `x-` is an extension, not an
+/// entry.
+fn map_field(
+    cx: &mut Cx,
+    parent: &mut Value,
+    key: &str,
+    pointer: &str,
+    depth: usize,
+    skip_extensions: bool,
+    visit: Visit,
+) {
+    if let Some(Value::Object(members)) = util::get_mut(parent, key) {
+        let map_pointer = util::child_pointer(pointer, key);
+        for (name, child) in members.iter_mut() {
+            if !(skip_extensions && name.starts_with("x-")) {
+                visit(cx, child, &util::child_pointer(&map_pointer, name), depth + 2);
+            }
+        }
+    }
+}
+
+/// Visits each item of the list at `key` of `parent`.
+fn list_field(cx: &mut Cx, parent: &mut Value, key: &str, pointer: &str, depth: usize, visit: Visit) {
+    if let Some(Value::Array(items)) = util::get_mut(parent, key) {
+        let list_pointer = util::child_pointer(pointer, key);
+        for (index, child) in items.iter_mut().enumerate() {
+            visit(cx, child, &format!("{list_pointer}/{index}"), depth + 2);
+        }
+    }
+}
+
+/// Gives the member `from` the name `to`, in its place. An old member `to`
+/// goes away, because an object cannot have a name two times. Returns
+/// `None` when there is no `from`, else whether a different old value went.
+fn move_field(value: &mut Value, from: &str, to: &str) -> Option<bool> {
+    value.get(from)?;
+    let old = util::remove(value, to);
+    util::rename(value, from, to);
+    Some(old.is_some_and(|old| value.get(to) != Some(&old)))
+}
+
+/// Moves each field of 3.2 that `value` has to its `x-` extension, and adds
+/// one warning for the object.
+fn move_fields(cx: &mut Cx, value: &mut Value, pointer: &str, what: &str, fields: &[(&str, &str)]) {
+    let mut from = Vec::new();
+    let mut to = Vec::new();
+    let mut replaced = Vec::new();
+    for (source, target) in fields {
+        if let Some(lost_old) = move_field(value, source, target) {
+            from.push(format!("`{source}`"));
+            to.push(format!("`{target}`"));
+            if lost_old {
+                replaced.push(format!("`{target}`"));
+            }
+        }
+    }
+    if from.is_empty() {
+        return;
+    }
+    let mut message = format!("OpenAPI 3.1 has no {what} field {}: kept as {}.", from.join(", "), to.join(", "));
+    if !replaced.is_empty() {
+        message.push_str(&format!(" The old value of {} is replaced.", replaced.join(", ")));
+    }
+    cx.warn(pointer, message);
+}
+
+fn server(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    move_fields(cx, value, pointer, "Server", &[("name", "x-name")]);
+}
+
+fn tag(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    // `x-displayName` is the name that tools know for the short title of a
+    // tag. A tag that has one already keeps it.
+    let summary = if value.get("x-displayName").is_some() { "x-summary" } else { "x-displayName" };
+    move_fields(cx, value, pointer, "Tag", &[("parent", "x-parent"), ("kind", "x-kind"), ("summary", summary)]);
+}
+
+fn components(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    map_field(cx, value, "schemas", pointer, depth, false, schema);
+    map_field(cx, value, "responses", pointer, depth, false, response);
+    map_field(cx, value, "examples", pointer, depth, false, example);
+    map_field(cx, value, "requestBodies", pointer, depth, false, request_body);
+    map_field(cx, value, "headers", pointer, depth, false, header);
+    map_field(cx, value, "securitySchemes", pointer, depth, false, security_scheme);
+    map_field(cx, value, "links", pointer, depth, false, link);
+    map_field(cx, value, "callbacks", pointer, depth, false, callback);
+    map_field(cx, value, "pathItems", pointer, depth, false, path_item);
+    map_field(cx, value, "parameters", pointer, depth, false, component_parameter);
+    map_field(cx, value, "mediaTypes", pointer, depth, false, component_media_type);
+
+    // A parameter with `in: querystring` is not a valid entry of
+    // `components.parameters` in 3.1, so these get a map of their own.
+    let mut moved = Vec::new();
+    if let Some(Value::Object(members)) = util::get_mut(value, "parameters") {
+        let (querystring, kept) =
+            std::mem::take(members).into_iter().partition(|(name, _)| cx.querystring.contains(&**name));
+        *members = kept;
+        moved = querystring;
+    }
+    if !moved.is_empty() {
+        let count = moved.len();
+        match util::get_mut(value, QUERYSTRING_PARAMETERS) {
+            Some(Value::Object(existing)) => existing.extend(moved),
+            _ => util::set(value, QUERYSTRING_PARAMETERS, Value::Object(moved)),
+        }
+        cx.warn(
+            &util::child_pointer(pointer, "parameters"),
+            format!(
+                "OpenAPI 3.1 has no `in: querystring` parameter: {count} moved to `{QUERYSTRING_PARAMETERS}` of the components."
+            ),
+        );
+    }
+
+    if util::rename(value, "mediaTypes", "x-mediaTypes") {
+        cx.warn(
+            &util::child_pointer(pointer, "mediaTypes"),
+            "OpenAPI 3.1 has no `mediaTypes` components: kept as `x-mediaTypes`, and each reference to an entry is replaced with a copy of the entry.".to_string(),
+        );
+    }
+}
+
+fn component_parameter(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if !cx.rewrite_querystring_ref(value) {
+        parameter(cx, value, pointer, depth);
+    }
+}
+
+/// An entry of `components.mediaTypes`. It stays in the components, so a
+/// reference to another entry stays a reference, to the new place.
+fn component_media_type(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    match util::str_at(value, "$ref").and_then(|reference| reference.strip_prefix(MEDIA_TYPES)) {
+        Some(tail) => {
+            let moved = format!("{X_MEDIA_TYPES}{tail}");
+            util::set(value, "$ref", util::string(&moved));
+        }
+        None => media_type(cx, value, pointer, depth),
+    }
+}
+
+fn path_item(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    parameters(cx, value, pointer, depth);
+    list_field(cx, value, "servers", pointer, depth, server);
+    for method in util::METHODS {
+        field(cx, value, method, pointer, depth, operation);
+    }
+    // The operations that 3.1 has no place for are converted too, so the
+    // document is the same kind all through, and then they move as a whole.
+    field(cx, value, "query", pointer, depth, operation);
+    map_field(cx, value, "additionalOperations", pointer, depth, false, operation);
+    move_fields(
+        cx,
+        value,
+        pointer,
+        "Path Item",
+        &[("query", "x-query"), ("additionalOperations", "x-additionalOperations")],
+    );
+}
+
+fn operation(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    parameters(cx, value, pointer, depth);
+    field(cx, value, "requestBody", pointer, depth, request_body);
+    map_field(cx, value, "responses", pointer, depth, true, response);
+    map_field(cx, value, "callbacks", pointer, depth, false, callback);
+    list_field(cx, value, "servers", pointer, depth, server);
+}
+
+fn callback(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    if let Value::Object(members) = value {
+        for (expression, child) in members.iter_mut() {
+            if !expression.starts_with("x-") {
+                path_item(cx, child, &util::child_pointer(pointer, expression), depth + 1);
+            }
+        }
+    }
+}
+
+/// The `parameters` list of an operation or a path item. To give a
+/// querystring parameter `in: query` would change what it means, so each one
+/// moves out of the list to `x-querystring-parameters` of the same object.
+fn parameters(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
+    let Some(Value::Array(items)) = util::get_mut(owner, "parameters") else {
+        return;
+    };
+    let list_pointer = util::child_pointer(pointer, "parameters");
+    let mut kept = Vec::with_capacity(items.len());
+    let mut moved = Vec::new();
+    for (index, mut item) in std::mem::take(items).into_iter().enumerate() {
+        let querystring = if is_reference(&item) {
+            cx.rewrite_querystring_ref(&mut item)
+        } else {
+            parameter(cx, &mut item, &format!("{list_pointer}/{index}"), depth + 2);
+            util::members(&item).is_some() && util::str_at(&item, "in") == Some("querystring")
+        };
+        if querystring { moved.push(item) } else { kept.push(item) }
+    }
+    let none_left = kept.is_empty();
+    *items = kept;
+    if moved.is_empty() {
+        return;
+    }
+    let count = moved.len();
+    if none_left {
+        util::remove(owner, "parameters");
+    }
+    match util::get_mut(owner, QUERYSTRING_PARAMETERS) {
+        Some(Value::Array(existing)) => existing.extend(moved),
+        _ => util::set(owner, QUERYSTRING_PARAMETERS, Value::Array(moved)),
+    }
+    cx.warn(
+        &list_pointer,
+        format!(
+            "OpenAPI 3.1 has no `in: querystring` parameter: {count} moved from `parameters` to `{QUERYSTRING_PARAMETERS}`."
+        ),
+    );
+}
+
+fn parameter(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    // 3.2 added the style `cookie`. With no `style`, a cookie parameter of
+    // 3.1 has the style `form`, which is the nearest one.
+    if util::str_at(value, "style") == Some("cookie") {
+        move_field(value, "style", "x-style");
+        cx.warn(
+            pointer,
+            "OpenAPI 3.1 has no parameter style `cookie`: kept as `x-style`, and the parameter has the default style `form`.".to_string(),
+        );
+    }
+    field(cx, value, "schema", pointer, depth, schema);
+    content(cx, value, pointer, depth);
+    map_field(cx, value, "examples", pointer, depth, false, example);
+}
+
+fn header(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    field(cx, value, "schema", pointer, depth, schema);
+    content(cx, value, pointer, depth);
+    map_field(cx, value, "examples", pointer, depth, false, example);
+}
+
+fn request_body(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    content(cx, value, pointer, depth);
+}
+
+fn response(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    move_fields(cx, value, pointer, "Response", &[("summary", "x-summary")]);
+    // 3.1 requires `description`, 3.2 does not. An empty one says the same
+    // as none.
+    if let Value::Object(members) = value
+        && !members.iter().any(|(name, _)| &**name == "description")
+    {
+        members.insert(0, ("description".into(), util::string("")));
+    }
+    map_field(cx, value, "headers", pointer, depth, false, header);
+    content(cx, value, pointer, depth);
+    map_field(cx, value, "links", pointer, depth, false, link);
+}
+
+fn link(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    field(cx, value, "server", pointer, depth, server);
+}
+
+/// The `content` map of a parameter, header, request body or response. In
+/// 3.2 an entry can be a reference to `components.mediaTypes`. 3.1 allows no
+/// reference there, so the entry becomes a copy of what it points to.
+fn content(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
+    let Some(Value::Object(members)) = util::get_mut(owner, "content") else {
+        return;
+    };
+    let map_pointer = util::child_pointer(pointer, "content");
+    for (name, entry) in members.iter_mut() {
+        let entry_pointer = util::child_pointer(&map_pointer, name);
+        let Some(reference) = util::str_at(entry, "$ref").map(str::to_string) else {
+            media_type(cx, entry, &entry_pointer, depth + 2);
+            continue;
+        };
+        let target = cx
+            .media_type_target(&reference)
+            .filter(|(target, _)| cx.inlines_left > 0 && !cx.inlining.contains(target));
+        match target {
+            Some((target, copy)) => {
+                *entry = copy;
+                cx.inlines_left -= 1;
+                cx.inlining.push(target);
+                media_type(cx, entry, &entry_pointer, depth + 2);
+                cx.inlining.pop();
+            }
+            None => match reference.strip_prefix(MEDIA_TYPES) {
+                Some(tail) => {
+                    let moved = format!("{X_MEDIA_TYPES}{tail}");
+                    util::set(entry, "$ref", util::string(&moved));
+                    cx.warn(
+                        &entry_pointer,
+                        "OpenAPI 3.1 allows no reference in place of a Media Type Object, and this one could not be replaced with a copy: it points to `x-mediaTypes` of the components now.".to_string(),
+                    );
+                }
+                None => cx.warn(
+                    &entry_pointer,
+                    "OpenAPI 3.1 allows no reference in place of a Media Type Object: the reference is not changed.".to_string(),
+                ),
+            },
+        }
+    }
+}
+
+fn media_type(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    field(cx, value, "schema", pointer, depth, schema);
+    field(cx, value, "itemSchema", pointer, depth, schema);
+    map_field(cx, value, "examples", pointer, depth, false, example);
+    encodings(cx, value, pointer, depth);
+    move_fields(
+        cx,
+        value,
+        pointer,
+        "Media Type",
+        &[("itemSchema", "x-itemSchema"), ("prefixEncoding", "x-prefixEncoding"), ("itemEncoding", "x-itemEncoding")],
+    );
+}
+
+/// The three fields of a Media Type Object or an Encoding Object that hold
+/// Encoding Objects.
+fn encodings(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    map_field(cx, value, "encoding", pointer, depth, false, encoding);
+    list_field(cx, value, "prefixEncoding", pointer, depth, encoding);
+    field(cx, value, "itemEncoding", pointer, depth, encoding);
+}
+
+fn encoding(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    map_field(cx, value, "headers", pointer, depth, false, header);
+    // In 3.2 an Encoding Object can say how the parts of its own value are
+    // encoded.
+    encodings(cx, value, pointer, depth);
+    move_fields(
+        cx,
+        value,
+        pointer,
+        "Encoding",
+        &[("encoding", "x-encoding"), ("prefixEncoding", "x-prefixEncoding"), ("itemEncoding", "x-itemEncoding")],
+    );
+}
+
+fn example(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    let has_value = value.get("value").is_some();
+    let has_external = value.get("externalValue").is_some();
+    let mut has_data = false;
+
+    if value.get("dataValue").is_some() {
+        // `dataValue` is the data before it is serialized, which is what
+        // `value` of 3.1 is for most media types. 3.1 allows `value` only
+        // where there is no `externalValue`.
+        if !has_value && !has_external {
+            util::rename(value, "dataValue", "value");
+            has_data = true;
+            cx.notes.push(Note::info(pointer, "The Example field `dataValue` is `value` in OpenAPI 3.1."));
+        } else {
+            move_fields(cx, value, pointer, "Example", &[("dataValue", "x-dataValue")]);
+        }
+    }
+
+    if let Some(lost_old) = move_field(value, "serializedValue", "x-serializedValue") {
+        let mut message =
+            "OpenAPI 3.1 has no Example field `serializedValue`: kept as `x-serializedValue`.".to_string();
+        if !has_value && !has_data && !has_external {
+            message.push_str(" The example has no value in OpenAPI 3.1.");
+        }
+        if lost_old {
+            message.push_str(" The old value of `x-serializedValue` is replaced.");
+        }
+        cx.warn(pointer, message);
+    }
+}
+
+fn security_scheme(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) || is_reference(value) {
+        return;
+    }
+    move_fields(
+        cx,
+        value,
+        pointer,
+        "Security Scheme",
+        &[("deprecated", "x-deprecated"), ("oauth2MetadataUrl", "x-oauth2MetadataUrl")],
+    );
+    let Some(flows) = util::get_mut(value, "flows") else {
+        return;
+    };
+    if let Some(lost_old) = move_field(flows, "deviceAuthorization", "x-deviceAuthorization") {
+        let mut message =
+            "OpenAPI 3.1 has no OAuth flow `deviceAuthorization`: kept as `x-deviceAuthorization`.".to_string();
+        if !FLOWS.iter().any(|flow| flows.get(flow).is_some()) {
+            message.push_str(" It was the only flow, so the security scheme has no flow in OpenAPI 3.1.");
+        }
+        if lost_old {
+            message.push_str(" The old value of `x-deviceAuthorization` is replaced.");
+        }
+        cx.warn(&util::child_pointer(pointer, "flows"), message);
+    }
+}
+
+fn schema(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    if let Some(discriminator) = util::get_mut(value, "discriminator")
+        && util::members(discriminator).is_some()
+    {
+        move_fields(
+            cx,
+            discriminator,
+            &util::child_pointer(pointer, "discriminator"),
+            "Discriminator",
+            &[("defaultMapping", "x-defaultMapping")],
+        );
+    }
+    xml(cx, value, pointer);
+    for key in SCHEMA_SINGLE {
+        field(cx, value, key, pointer, depth, schema);
+    }
+    for key in SCHEMA_MAPS {
+        map_field(cx, value, key, pointer, depth, false, schema);
+    }
+    for key in SCHEMA_LISTS {
+        list_field(cx, value, key, pointer, depth, schema);
+    }
+}
+
+/// `xml.nodeType` of a schema. 3.1 has `attribute` and `wrapped` in its
+/// place, and they can say only some of what `nodeType` says.
+fn xml(cx: &mut Cx, schema: &mut Value, pointer: &str) {
+    // What `element` and `none` mean depends on whether the schema is of an
+    // array. `None` is for a schema that does not say so in a plain way.
+    let is_array = util::str_at(schema, "type").map(|kind| kind == "array");
+    let Some(xml) = util::get_mut(schema, "xml") else {
+        return;
+    };
+    if util::members(xml).is_none() {
+        return;
+    }
+    let Some(node_type) = util::str_at(xml, "nodeType").map(str::to_string) else {
+        return;
+    };
+    match (node_type.as_str(), is_array) {
+        ("attribute", _) => replace_with_true(xml, "attribute"),
+        // An array that is an element of its own is a wrapped array.
+        ("element", Some(true)) => replace_with_true(xml, "wrapped"),
+        // These are what 3.1 does when it has no field: a schema that is not
+        // of an array is an element, and an array has no element of its own.
+        ("element", Some(false)) | ("none", Some(true)) => {
+            util::remove(xml, "nodeType");
+        }
+        _ => {
+            let lost_old = move_field(xml, "nodeType", "x-nodeType").unwrap_or(false);
+            let mut message =
+                format!("OpenAPI 3.1 cannot say the XML `nodeType: {node_type}` here: kept as `x-nodeType`.");
+            if lost_old {
+                message.push_str(" The old value of `x-nodeType` is replaced.");
+            }
+            cx.warn(&util::child_pointer(pointer, "xml"), message);
+        }
+    }
+}
+
+/// Puts `key: true` in the place of `nodeType`.
+fn replace_with_true(xml: &mut Value, key: &str) {
+    util::remove(xml, key);
+    util::rename(xml, "nodeType", key);
+    util::set(xml, key, Value::Bool(true));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note::Level;
+
+    fn parse(json: &str) -> Value {
+        Value::parse(json.to_string()).unwrap()
+    }
+
+    fn run(source: &str) -> (String, Vec<Note>) {
+        let mut document = parse(source);
+        let mut notes = Vec::new();
+        convert(&mut document, &mut notes);
+        (document.to_json(0), notes)
+    }
+
+    /// Converts `source` and compares with `expected`. Gives the notes.
+    fn check(source: &str, expected: &str) -> Vec<Note> {
+        let (converted, notes) = run(source);
+        assert_eq!(converted, parse(expected).to_json(0));
+        notes
+    }
+
+    fn pointers(notes: &[Note]) -> Vec<(Level, &str)> {
+        notes.iter().map(|note| (note.level, note.pointer.as_str())).collect()
+    }
+
+    /// A document with one schema `S`.
+    fn with_schema(schema: &str) -> String {
+        format!(r#"{{"openapi":"3.1.2","components":{{"schemas":{{"S":{schema}}}}}}}"#)
+    }
+
+    /// A document with one response `R`.
+    fn with_response(response: &str) -> String {
+        format!(r#"{{"openapi":"3.1.2","components":{{"responses":{{"R":{response}}}}}}}"#)
+    }
+
+    /// A document with one example `E`.
+    fn with_example(example: &str) -> String {
+        format!(r#"{{"openapi":"3.1.2","components":{{"examples":{{"E":{example}}}}}}}"#)
+    }
+
+    #[test]
+    fn sets_the_version_first() {
+        let notes = check(
+            r#"{"info":{"title":"T","version":"1"},"openapi":"3.2.0","paths":{}}"#,
+            r#"{"openapi":"3.1.2","info":{"title":"T","version":"1"},"paths":{}}"#,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_document_with_nothing_to_convert_changes_only_the_version() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","info":{"title":"T","version":"1"},"servers":[{"url":"https://a"}],
+            "tags":[{"name":"pets","description":"d","x-displayName":"Pets"}],
+            "paths":{"/pets":{"x-note":{"query":1},"parameters":[{"name":"a","in":"query","schema":{"type":"string"}}],
+            "get":{"parameters":[{"$ref":"#/components/parameters/P"}],
+            "responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pet"}}}}}}}},
+            "components":{"parameters":{"P":{"name":"p","in":"header","schema":{"type":"string"}}},
+            "schemas":{"Pet":{"type":"object","discriminator":{"propertyName":"kind","mapping":{"a":"#/components/schemas/Pet"}},
+            "xml":{"name":"pet","attribute":false},"properties":{"kind":{"type":"string"}}}},
+            "securitySchemes":{"o":{"type":"oauth2","flows":{"implicit":{"authorizationUrl":"https://a","scopes":{}}}}}}}"##,
+            r##"{"openapi":"3.1.2","info":{"title":"T","version":"1"},"servers":[{"url":"https://a"}],
+            "tags":[{"name":"pets","description":"d","x-displayName":"Pets"}],
+            "paths":{"/pets":{"x-note":{"query":1},"parameters":[{"name":"a","in":"query","schema":{"type":"string"}}],
+            "get":{"parameters":[{"$ref":"#/components/parameters/P"}],
+            "responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pet"}}}}}}}},
+            "components":{"parameters":{"P":{"name":"p","in":"header","schema":{"type":"string"}}},
+            "schemas":{"Pet":{"type":"object","discriminator":{"propertyName":"kind","mapping":{"a":"#/components/schemas/Pet"}},
+            "xml":{"name":"pet","attribute":false},"properties":{"kind":{"type":"string"}}}},
+            "securitySchemes":{"o":{"type":"oauth2","flows":{"implicit":{"authorizationUrl":"https://a","scopes":{}}}}}}}"##,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn moves_self_of_the_root() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","$self":"https://example.com/api","info":{}}"#,
+            r#"{"openapi":"3.1.2","x-self":"https://example.com/api","info":{}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning("#", "OpenAPI 3.1 has no root field `$self`: kept as `x-self`.")]
+        );
+    }
+
+    #[test]
+    fn moves_the_name_of_a_server_in_every_place() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","servers":[{"url":"/a","name":"A"},{"url":"/b"}],
+            "paths":{"/p":{"servers":[{"url":"/c","name":"C"}],"get":{"servers":[{"url":"/d","name":"D"}],
+            "responses":{"200":{"description":"","links":{"l":{"operationId":"o","server":{"url":"/e","name":"E"}}}}}}}}}"#,
+            r#"{"openapi":"3.1.2","servers":[{"url":"/a","x-name":"A"},{"url":"/b"}],
+            "paths":{"/p":{"servers":[{"url":"/c","x-name":"C"}],"get":{"servers":[{"url":"/d","x-name":"D"}],
+            "responses":{"200":{"description":"","links":{"l":{"operationId":"o","server":{"url":"/e","x-name":"E"}}}}}}}}}"#,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/servers/0"),
+                (Level::Warning, "#/paths/~1p/servers/0"),
+                (Level::Warning, "#/paths/~1p/get/responses/200/links/l/server"),
+                (Level::Warning, "#/paths/~1p/get/servers/0"),
+            ]
+        );
+        assert_eq!(notes[0].message, "OpenAPI 3.1 has no Server field `name`: kept as `x-name`.");
+    }
+
+    #[test]
+    fn moves_the_fields_of_a_tag_with_one_note() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","tags":[{"name":"cats","summary":"Cats","parent":"pets","kind":"nav"}]}"#,
+            r#"{"openapi":"3.1.2","tags":[{"name":"cats","x-displayName":"Cats","x-parent":"pets","x-kind":"nav"}]}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/tags/0",
+                "OpenAPI 3.1 has no Tag field `parent`, `kind`, `summary`: kept as `x-parent`, `x-kind`, `x-displayName`."
+            )]
+        );
+    }
+
+    #[test]
+    fn a_tag_with_a_display_name_keeps_it() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","tags":[{"name":"cats","summary":"Cats","x-displayName":"Felines"}]}"#,
+            r#"{"openapi":"3.1.2","tags":[{"name":"cats","x-summary":"Cats","x-displayName":"Felines"}]}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning("#/tags/0", "OpenAPI 3.1 has no Tag field `summary`: kept as `x-summary`.")]
+        );
+    }
+
+    #[test]
+    fn an_extension_with_the_same_name_is_replaced_and_the_note_says_so() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","servers":[{"x-name":"old","url":"/a","name":"A"},{"x-name":"B","url":"/b","name":"B"}]}"#,
+            r#"{"openapi":"3.1.2","servers":[{"url":"/a","x-name":"A"},{"url":"/b","x-name":"B"}]}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![
+                Note::warning(
+                    "#/servers/0",
+                    "OpenAPI 3.1 has no Server field `name`: kept as `x-name`. The old value of `x-name` is replaced."
+                ),
+                Note::warning("#/servers/1", "OpenAPI 3.1 has no Server field `name`: kept as `x-name`."),
+            ]
+        );
+    }
+
+    #[test]
+    fn moves_the_query_operation_and_additional_operations() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{"get":{"responses":{}},
+            "query":{"responses":{"200":{"summary":"S"}}},
+            "additionalOperations":{"COPY":{"servers":[{"url":"/a","name":"A"}]}}}},
+            "webhooks":{"w":{"query":{}}},
+            "components":{"pathItems":{"I":{"query":{}}},"callbacks":{"C":{"{$url}":{"query":{}}}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{"get":{"responses":{}},
+            "x-query":{"responses":{"200":{"description":"","x-summary":"S"}}},
+            "x-additionalOperations":{"COPY":{"servers":[{"url":"/a","x-name":"A"}]}}}},
+            "webhooks":{"w":{"x-query":{}}},
+            "components":{"pathItems":{"I":{"x-query":{}}},"callbacks":{"C":{"{$url}":{"x-query":{}}}}}}"#,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/paths/~1p/query/responses/200"),
+                (Level::Warning, "#/paths/~1p/additionalOperations/COPY/servers/0"),
+                (Level::Warning, "#/paths/~1p"),
+                (Level::Warning, "#/webhooks/w"),
+                (Level::Warning, "#/components/callbacks/C/{$url}"),
+                (Level::Warning, "#/components/pathItems/I"),
+            ]
+        );
+        assert_eq!(
+            notes[2].message,
+            "OpenAPI 3.1 has no Path Item field `query`, `additionalOperations`: kept as `x-query`, `x-additionalOperations`."
+        );
+    }
+
+    #[test]
+    fn converts_the_callbacks_of_an_operation() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{"post":{"callbacks":{"done":{"{$request.body#/url}":{
+            "query":{},"post":{"responses":{"200":{"summary":"S","description":"d"}}}}}}}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{"post":{"callbacks":{"done":{"{$request.body#/url}":{
+            "x-query":{},"post":{"responses":{"200":{"x-summary":"S","description":"d"}}}}}}}}}}"#,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/paths/~1p/post/callbacks/done/{$request.body#~1url}/post/responses/200"),
+                (Level::Warning, "#/paths/~1p/post/callbacks/done/{$request.body#~1url}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn moves_querystring_parameters_out_of_the_list() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{
+            "parameters":[{"name":"q","in":"querystring","content":{"application/json":{"itemSchema":{}}}}],
+            "get":{"parameters":[{"name":"a","in":"query"},{"name":"q","in":"querystring"},{"name":"b","in":"path"}]}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{
+            "get":{"parameters":[{"name":"a","in":"query"},{"name":"b","in":"path"}],
+            "x-querystring-parameters":[{"name":"q","in":"querystring"}]},
+            "x-querystring-parameters":[{"name":"q","in":"querystring","content":{"application/json":{"x-itemSchema":{}}}}]}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![
+                Note::warning(
+                    "#/paths/~1p/parameters/0/content/application~1json",
+                    "OpenAPI 3.1 has no Media Type field `itemSchema`: kept as `x-itemSchema`."
+                ),
+                Note::warning(
+                    "#/paths/~1p/parameters",
+                    "OpenAPI 3.1 has no `in: querystring` parameter: 1 moved from `parameters` to `x-querystring-parameters`."
+                ),
+                Note::warning(
+                    "#/paths/~1p/get/parameters",
+                    "OpenAPI 3.1 has no `in: querystring` parameter: 1 moved from `parameters` to `x-querystring-parameters`."
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn adds_querystring_parameters_to_a_list_that_is_there() {
+        check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{"get":{"x-querystring-parameters":[{"name":"old"}],
+            "parameters":[{"name":"q","in":"querystring"}]}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{"get":{"x-querystring-parameters":[{"name":"old"},{"name":"q","in":"querystring"}]}}}}"#,
+        );
+    }
+
+    #[test]
+    fn moves_querystring_components_and_rewrites_the_references_to_them() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","paths":{"/p":{"get":{"parameters":[
+            {"$ref":"#/components/parameters/Q"},{"$ref":"#/components/parameters/Alias"},
+            {"$ref":"#/components/parameters/P"},{"$ref":"other.yaml#/components/parameters/Q"}]}}},
+            "components":{"parameters":{"Q":{"name":"q","in":"querystring"},
+            "P":{"name":"p","in":"query"},"Alias":{"$ref":"#/components/parameters/Q"}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/p":{"get":{"parameters":[
+            {"$ref":"#/components/parameters/P"},{"$ref":"other.yaml#/components/parameters/Q"}],
+            "x-querystring-parameters":[{"$ref":"#/components/x-querystring-parameters/Q"},
+            {"$ref":"#/components/x-querystring-parameters/Alias"}]}}},
+            "components":{"parameters":{"P":{"name":"p","in":"query"}},
+            "x-querystring-parameters":{"Q":{"name":"q","in":"querystring"},
+            "Alias":{"$ref":"#/components/x-querystring-parameters/Q"}}}}"##,
+        );
+        assert_eq!(
+            notes,
+            vec![
+                Note::warning(
+                    "#/paths/~1p/get/parameters",
+                    "OpenAPI 3.1 has no `in: querystring` parameter: 2 moved from `parameters` to `x-querystring-parameters`."
+                ),
+                Note::warning(
+                    "#/components/parameters",
+                    "OpenAPI 3.1 has no `in: querystring` parameter: 2 moved to `x-querystring-parameters` of the components."
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reference_to_a_component_with_an_escaped_name_is_rewritten() {
+        check(
+            r##"{"openapi":"3.2.0","paths":{"/p":{"get":{"parameters":[{"$ref":"#/components/parameters/a~1b"}]}}},
+            "components":{"parameters":{"a/b":{"name":"q","in":"querystring"}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/p":{"get":{
+            "x-querystring-parameters":[{"$ref":"#/components/x-querystring-parameters/a~1b"}]}}},
+            "components":{"parameters":{},"x-querystring-parameters":{"a/b":{"name":"q","in":"querystring"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn moves_the_cookie_style_of_a_parameter() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"parameters":{"C":{"name":"c","in":"cookie","style":"cookie"},
+            "F":{"name":"f","in":"cookie","style":"form"}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"parameters":{"C":{"name":"c","in":"cookie","x-style":"cookie"},
+            "F":{"name":"f","in":"cookie","style":"form"}}}}"#,
+        );
+        assert_eq!(pointers(&notes), vec![(Level::Warning, "#/components/parameters/C")]);
+    }
+
+    #[test]
+    fn moves_the_fields_of_a_media_type() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"requestBodies":{"B":{"content":{"application/jsonl":{
+            "itemSchema":{"type":"object","xml":{"nodeType":"attribute"}},
+            "prefixEncoding":[{"contentType":"text/plain"}],"itemEncoding":{"contentType":"image/png"}}}}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"requestBodies":{"B":{"content":{"application/jsonl":{
+            "x-itemSchema":{"type":"object","xml":{"attribute":true}},
+            "x-prefixEncoding":[{"contentType":"text/plain"}],"x-itemEncoding":{"contentType":"image/png"}}}}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/requestBodies/B/content/application~1jsonl",
+                "OpenAPI 3.1 has no Media Type field `itemSchema`, `prefixEncoding`, `itemEncoding`: kept as `x-itemSchema`, `x-prefixEncoding`, `x-itemEncoding`."
+            )]
+        );
+    }
+
+    #[test]
+    fn moves_the_nested_fields_of_an_encoding() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"requestBodies":{"B":{"content":{"multipart/form-data":{
+            "encoding":{"part":{"contentType":"multipart/mixed","headers":{"H":{"schema":{"xml":{"nodeType":"attribute"}}}},
+            "encoding":{"inner":{}},"prefixEncoding":[{}],"itemEncoding":{}}}}}}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"requestBodies":{"B":{"content":{"multipart/form-data":{
+            "encoding":{"part":{"contentType":"multipart/mixed","headers":{"H":{"schema":{"xml":{"attribute":true}}}},
+            "x-encoding":{"inner":{}},"x-prefixEncoding":[{}],"x-itemEncoding":{}}}}}}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/requestBodies/B/content/multipart~1form-data/encoding/part",
+                "OpenAPI 3.1 has no Encoding field `encoding`, `prefixEncoding`, `itemEncoding`: kept as `x-encoding`, `x-prefixEncoding`, `x-itemEncoding`."
+            )]
+        );
+    }
+
+    #[test]
+    fn moves_the_summary_of_a_response() {
+        let notes = check(
+            &with_response(r#"{"summary":"S","description":"d","headers":{"H":{"examples":{"e":{"dataValue":1}}}}}"#),
+            &with_response(r#"{"x-summary":"S","description":"d","headers":{"H":{"examples":{"e":{"value":1}}}}}"#),
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![(Level::Warning, "#/components/responses/R"), (Level::Info, "#/components/responses/R/headers/H/examples/e")]
+        );
+        assert_eq!(notes[0].message, "OpenAPI 3.1 has no Response field `summary`: kept as `x-summary`.");
+    }
+
+    #[test]
+    fn a_response_with_no_description_gets_an_empty_one() {
+        let notes = check(&with_response(r#"{"content":{}}"#), &with_response(r#"{"description":"","content":{}}"#));
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_reference_to_a_response_is_not_changed() {
+        let source = with_response(r##"{"$ref":"#/components/responses/Other","summary":"S"}"##);
+        let notes = check(&source, &source);
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn data_value_becomes_value() {
+        let notes = check(&with_example(r#"{"summary":"s","dataValue":{"a":1}}"#), &with_example(r#"{"summary":"s","value":{"a":1}}"#));
+        assert_eq!(
+            notes,
+            vec![Note::info("#/components/examples/E", "The Example field `dataValue` is `value` in OpenAPI 3.1.")]
+        );
+    }
+
+    #[test]
+    fn data_value_next_to_a_value_is_kept_as_an_extension() {
+        let notes = check(&with_example(r#"{"value":1,"dataValue":2}"#), &with_example(r#"{"value":1,"x-dataValue":2}"#));
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/examples/E",
+                "OpenAPI 3.1 has no Example field `dataValue`: kept as `x-dataValue`."
+            )]
+        );
+    }
+
+    #[test]
+    fn data_value_next_to_an_external_value_is_kept_as_an_extension() {
+        let notes = check(
+            &with_example(r#"{"dataValue":2,"externalValue":"https://a"}"#),
+            &with_example(r#"{"x-dataValue":2,"externalValue":"https://a"}"#),
+        );
+        assert_eq!(pointers(&notes), vec![(Level::Warning, "#/components/examples/E")]);
+    }
+
+    #[test]
+    fn serialized_value_is_kept_as_an_extension() {
+        let notes = check(
+            &with_example(r#"{"dataValue":{"a":1},"serializedValue":"a=1"}"#),
+            &with_example(r#"{"value":{"a":1},"x-serializedValue":"a=1"}"#),
+        );
+        assert_eq!(
+            notes,
+            vec![
+                Note::info("#/components/examples/E", "The Example field `dataValue` is `value` in OpenAPI 3.1."),
+                Note::warning(
+                    "#/components/examples/E",
+                    "OpenAPI 3.1 has no Example field `serializedValue`: kept as `x-serializedValue`."
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_serialized_value_alone_leaves_an_example_with_no_value() {
+        let notes = check(&with_example(r#"{"serializedValue":"a=1"}"#), &with_example(r#"{"x-serializedValue":"a=1"}"#));
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/examples/E",
+                "OpenAPI 3.1 has no Example field `serializedValue`: kept as `x-serializedValue`. The example has no value in OpenAPI 3.1."
+            )]
+        );
+    }
+
+    #[test]
+    fn converts_the_examples_of_parameters_and_media_types() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{"get":{"parameters":[{"name":"a","in":"query","examples":{"e":{"dataValue":1}}}],
+            "requestBody":{"content":{"application/json":{"examples":{"e":{"dataValue":2}}}}}}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{"get":{"parameters":[{"name":"a","in":"query","examples":{"e":{"value":1}}}],
+            "requestBody":{"content":{"application/json":{"examples":{"e":{"value":2}}}}}}}}}"#,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Info, "#/paths/~1p/get/parameters/0/examples/e"),
+                (Level::Info, "#/paths/~1p/get/requestBody/content/application~1json/examples/e"),
+            ]
+        );
+    }
+
+    #[test]
+    fn moves_the_default_mapping_of_a_discriminator_at_any_depth() {
+        let notes = check(
+            &with_schema(
+                r##"{"discriminator":{"propertyName":"k","defaultMapping":"#/components/schemas/S"},
+                "properties":{"x-inner":{"items":{"oneOf":[{"discriminator":{"defaultMapping":"A"}}]}}}}"##,
+            ),
+            &with_schema(
+                r##"{"discriminator":{"propertyName":"k","x-defaultMapping":"#/components/schemas/S"},
+                "properties":{"x-inner":{"items":{"oneOf":[{"discriminator":{"x-defaultMapping":"A"}}]}}}}"##,
+            ),
+        );
+        assert_eq!(
+            notes,
+            vec![
+                Note::warning(
+                    "#/components/schemas/S/discriminator",
+                    "OpenAPI 3.1 has no Discriminator field `defaultMapping`: kept as `x-defaultMapping`."
+                ),
+                Note::warning(
+                    "#/components/schemas/S/properties/x-inner/items/oneOf/0/discriminator",
+                    "OpenAPI 3.1 has no Discriminator field `defaultMapping`: kept as `x-defaultMapping`."
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn converts_schemas_under_every_keyword() {
+        let attribute = r#"{"xml":{"nodeType":"attribute"}}"#;
+        let converted = r#"{"xml":{"attribute":true}}"#;
+        let keywords = |inner: &str| {
+            format!(
+                r#"{{"additionalProperties":{inner},"unevaluatedProperties":{inner},"unevaluatedItems":{inner},
+                "contains":{inner},"propertyNames":{inner},"not":{inner},"if":{inner},"then":{inner},"else":{inner},
+                "contentSchema":{inner},"items":{inner},"properties":{{"a":{inner}}},"patternProperties":{{"^a":{inner}}},
+                "$defs":{{"a":{inner}}},"dependentSchemas":{{"a":{inner}}},"allOf":[{inner}],"anyOf":[{inner}],
+                "oneOf":[{inner}],"prefixItems":[{inner}],
+                "example":{inner},"default":{inner},"const":{inner},"enum":[{inner}],"examples":[{inner}]}}"#
+            )
+        };
+        // The last line of keywords holds data, not schemas: it does not change.
+        let expected = keywords(converted).replace(
+            r#""example":{"xml":{"attribute":true}},"default":{"xml":{"attribute":true}},"const":{"xml":{"attribute":true}},"enum":[{"xml":{"attribute":true}}],"examples":[{"xml":{"attribute":true}}]"#,
+            r#""example":{"xml":{"nodeType":"attribute"}},"default":{"xml":{"nodeType":"attribute"}},"const":{"xml":{"nodeType":"attribute"}},"enum":[{"xml":{"nodeType":"attribute"}}],"examples":[{"xml":{"nodeType":"attribute"}}]"#,
+        );
+        let notes = check(&with_schema(&keywords(attribute)), &with_schema(&expected));
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn converts_the_schemas_of_parameters_headers_and_media_types() {
+        check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{"get":{"parameters":[{"name":"a","in":"query","schema":{"xml":{"nodeType":"attribute"}}}],
+            "responses":{"200":{"description":"d","headers":{"H":{"schema":{"xml":{"nodeType":"attribute"}}}},
+            "content":{"application/xml":{"schema":{"xml":{"nodeType":"attribute"}}}}}}}}},
+            "components":{"headers":{"H":{"content":{"text/plain":{"schema":{"xml":{"nodeType":"attribute"}}}}}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{"get":{"parameters":[{"name":"a","in":"query","schema":{"xml":{"attribute":true}}}],
+            "responses":{"200":{"description":"d","headers":{"H":{"schema":{"xml":{"attribute":true}}}},
+            "content":{"application/xml":{"schema":{"xml":{"attribute":true}}}}}}}}},
+            "components":{"headers":{"H":{"content":{"text/plain":{"schema":{"xml":{"attribute":true}}}}}}}}"#,
+        );
+    }
+
+    #[test]
+    fn xml_node_type_attribute_is_attribute_true() {
+        let notes = check(
+            &with_schema(r#"{"type":"string","xml":{"name":"id","nodeType":"attribute","attribute":false}}"#),
+            &with_schema(r#"{"type":"string","xml":{"name":"id","attribute":true}}"#),
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn xml_node_type_element_of_an_array_is_wrapped_true() {
+        let notes = check(
+            &with_schema(r#"{"type":"array","xml":{"nodeType":"element","name":"pets"},"items":{"type":"string"}}"#),
+            &with_schema(r#"{"type":"array","xml":{"wrapped":true,"name":"pets"},"items":{"type":"string"}}"#),
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn xml_node_types_that_are_the_default_of_3_1_go_away() {
+        let notes = check(
+            &with_schema(
+                r#"{"type":"object","xml":{"nodeType":"element","name":"pet"},
+                "properties":{"list":{"type":"array","xml":{"nodeType":"none"}}}}"#,
+            ),
+            &with_schema(r#"{"type":"object","xml":{"name":"pet"},"properties":{"list":{"type":"array","xml":{}}}}"#),
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn xml_node_types_with_no_exact_form_are_kept_as_an_extension() {
+        let notes = check(
+            &with_schema(
+                r##"{"properties":{"a":{"type":"string","xml":{"nodeType":"text"}},"b":{"type":"string","xml":{"nodeType":"cdata"}},
+                "c":{"type":"string","xml":{"nodeType":"none"}},"d":{"xml":{"nodeType":"element"}},
+                "e":{"type":["array","null"],"xml":{"nodeType":"none"}},"f":{"$ref":"#/components/schemas/S","xml":{"nodeType":"element"}}}}"##,
+            ),
+            &with_schema(
+                r##"{"properties":{"a":{"type":"string","xml":{"x-nodeType":"text"}},"b":{"type":"string","xml":{"x-nodeType":"cdata"}},
+                "c":{"type":"string","xml":{"x-nodeType":"none"}},"d":{"xml":{"x-nodeType":"element"}},
+                "e":{"type":["array","null"],"xml":{"x-nodeType":"none"}},"f":{"$ref":"#/components/schemas/S","xml":{"x-nodeType":"element"}}}}"##,
+            ),
+        );
+        assert_eq!(notes.len(), 6);
+        assert_eq!(
+            notes[0],
+            Note::warning(
+                "#/components/schemas/S/properties/a/xml",
+                "OpenAPI 3.1 cannot say the XML `nodeType: text` here: kept as `x-nodeType`."
+            )
+        );
+    }
+
+    #[test]
+    fn moves_the_fields_of_a_security_scheme() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"securitySchemes":{"o":{"type":"oauth2","deprecated":true,
+            "oauth2MetadataUrl":"https://a/.well-known","flows":{"deviceAuthorization":{"deviceAuthorizationUrl":"https://a","tokenUrl":"https://b","scopes":{}},
+            "clientCredentials":{"tokenUrl":"https://b","scopes":{}}}}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"securitySchemes":{"o":{"type":"oauth2","x-deprecated":true,
+            "x-oauth2MetadataUrl":"https://a/.well-known","flows":{"x-deviceAuthorization":{"deviceAuthorizationUrl":"https://a","tokenUrl":"https://b","scopes":{}},
+            "clientCredentials":{"tokenUrl":"https://b","scopes":{}}}}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![
+                Note::warning(
+                    "#/components/securitySchemes/o",
+                    "OpenAPI 3.1 has no Security Scheme field `deprecated`, `oauth2MetadataUrl`: kept as `x-deprecated`, `x-oauth2MetadataUrl`."
+                ),
+                Note::warning(
+                    "#/components/securitySchemes/o/flows",
+                    "OpenAPI 3.1 has no OAuth flow `deviceAuthorization`: kept as `x-deviceAuthorization`."
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_scheme_with_only_the_device_flow_has_no_flow_left() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"securitySchemes":{"o":{"type":"oauth2","flows":{"deviceAuthorization":{"scopes":{}}}}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"securitySchemes":{"o":{"type":"oauth2","flows":{"x-deviceAuthorization":{"scopes":{}}}}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/securitySchemes/o/flows",
+                "OpenAPI 3.1 has no OAuth flow `deviceAuthorization`: kept as `x-deviceAuthorization`. It was the only flow, so the security scheme has no flow in OpenAPI 3.1."
+            )]
+        );
+    }
+
+    #[test]
+    fn replaces_references_to_media_type_components_with_a_copy() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","paths":{"/p":{"get":{"responses":{"200":{"description":"d","content":{
+            "application/json":{"$ref":"#/components/mediaTypes/Alias"},"text/plain":{"schema":{"type":"string"}}}}}}}},
+            "components":{"mediaTypes":{"Pets":{"schema":{"type":"array"},"itemSchema":{"type":"object"}},
+            "Alias":{"$ref":"#/components/mediaTypes/Pets"}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/p":{"get":{"responses":{"200":{"description":"d","content":{
+            "application/json":{"schema":{"type":"array"},"x-itemSchema":{"type":"object"}},"text/plain":{"schema":{"type":"string"}}}}}}}},
+            "components":{"x-mediaTypes":{"Pets":{"schema":{"type":"array"},"x-itemSchema":{"type":"object"}},
+            "Alias":{"$ref":"#/components/x-mediaTypes/Pets"}}}}"##,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/paths/~1p/get/responses/200/content/application~1json"),
+                (Level::Warning, "#/components/mediaTypes/Pets"),
+                (Level::Warning, "#/components/mediaTypes"),
+            ]
+        );
+        assert_eq!(
+            notes[2].message,
+            "OpenAPI 3.1 has no `mediaTypes` components: kept as `x-mediaTypes`, and each reference to an entry is replaced with a copy of the entry."
+        );
+    }
+
+    #[test]
+    fn a_media_type_reference_with_no_target_points_to_the_extension() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","components":{"requestBodies":{"B":{"content":{
+            "a/b":{"$ref":"#/components/mediaTypes/Missing"},"c/d":{"$ref":"other.yaml#/components/mediaTypes/M"}}}}}}"##,
+            r##"{"openapi":"3.1.2","components":{"requestBodies":{"B":{"content":{
+            "a/b":{"$ref":"#/components/x-mediaTypes/Missing"},"c/d":{"$ref":"other.yaml#/components/mediaTypes/M"}}}}}}"##,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/components/requestBodies/B/content/a~1b"),
+                (Level::Warning, "#/components/requestBodies/B/content/c~1d"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_media_type_that_holds_a_reference_to_itself_is_copied_one_time() {
+        let (converted, notes) = run(
+            r##"{"openapi":"3.2.0","components":{"requestBodies":{"B":{"content":{"multipart/mixed":{"$ref":"#/components/mediaTypes/M"}}}},
+            "mediaTypes":{"M":{"encoding":{"part":{"headers":{"H":{"content":{"multipart/mixed":{"$ref":"#/components/mediaTypes/M"}}}}}}}}}}"##,
+        );
+        assert_eq!(
+            converted,
+            parse(
+                r##"{"openapi":"3.1.2","components":{"requestBodies":{"B":{"content":{"multipart/mixed":
+                {"encoding":{"part":{"headers":{"H":{"content":{"multipart/mixed":{"$ref":"#/components/x-mediaTypes/M"}}}}}}}}}},
+                "x-mediaTypes":{"M":{"encoding":{"part":{"headers":{"H":{"content":{"multipart/mixed":
+                {"encoding":{"part":{"headers":{"H":{"content":{"multipart/mixed":{"$ref":"#/components/x-mediaTypes/M"}}}}}}}}}}}}}}}}"##
+            )
+            .to_json(0)
+        );
+        assert_eq!(notes.len(), 3);
+    }
+
+    #[test]
+    fn extensions_pass_through() {
+        let source = r#"{"openapi":"3.2.0","x-root":{"query":{},"$self":"a"},
+            "paths":{"x-paths":{"query":{}},"/p":{"x-item":{"name":"n"},"get":{"x-op":{"summary":"s"},
+            "responses":{"x-responses":{"summary":"s"}}}}},
+            "components":{"x-things":{"A":{"dataValue":1}}}}"#;
+        let notes = check(source, &source.replace("3.2.0", "3.1.2"));
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn schema_references_are_not_changed() {
+        let source = with_schema(
+            r##"{"allOf":[{"$ref":"#/components/schemas/Other"}],"properties":{"a":{"$ref":"other.yaml#/components/mediaTypes/M"}}}"##,
+        );
+        let notes = check(&source, &source);
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn wrong_types_do_not_change() {
+        let source = r#"{"openapi":"3.2.0","servers":{"name":"n"},"tags":["a",{"name":"t","summary":1}],
+            "paths":{"/a":[{"query":{}}],"/b":{"query":"q","parameters":{"in":"querystring"},"get":[],
+            "post":{"parameters":["x",7,null,{"in":["querystring"]}],"requestBody":"b","responses":[{"summary":"s"}],"callbacks":{"c":[]}}}},
+            "webhooks":[],
+            "components":{"schemas":{"A":true,"B":[{"xml":{"nodeType":"attribute"}}],
+            "C":{"xml":"x","discriminator":"d","properties":[],"allOf":{"xml":{}},"items":7},"D":{"xml":{"nodeType":7}}},
+            "responses":{"R":"r"},"parameters":["p"],"examples":{"E":[]},"requestBodies":{"B":{"content":[]}},
+            "headers":{"H":null},"securitySchemes":{"S":{"flows":"f"}},"callbacks":"c","pathItems":7,"mediaTypes":{"M":"m"}}}"#;
+        let expected = source
+            .replace("3.2.0", "3.1.2")
+            .replace(r#"{"name":"t","summary":1}"#, r#"{"name":"t","x-displayName":1}"#)
+            .replace(r#""query":"q""#, r#""x-query":"q""#)
+            .replace(r#""mediaTypes":{"M":"m"}"#, r#""x-mediaTypes":{"M":"m"}"#);
+        let notes = check(source, &expected);
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/tags/1"),
+                (Level::Warning, "#/paths/~1b"),
+                (Level::Warning, "#/components/mediaTypes"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_document_that_is_not_an_object_does_not_change() {
+        for source in ["[]", "\"text\"", "7", "null"] {
+            let (converted, notes) = run(source);
+            assert_eq!(converted, parse(source).to_json(0));
+            assert!(notes.is_empty());
+        }
+    }
+
+    #[test]
+    fn components_that_are_not_an_object_do_not_change() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":[{"mediaTypes":{}}],"paths":"p"}"#,
+            r#"{"openapi":"3.1.2","components":[{"mediaTypes":{}}],"paths":"p"}"#,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_schema_deeper_than_the_limit_does_not_trap() {
+        // Built by hand: the parser has a depth limit of its own.
+        let mut schema = parse(r#"{"xml":{"nodeType":"attribute"}}"#);
+        for _ in 0..3000 {
+            schema = util::object(vec![("xml", parse(r#"{"nodeType":"attribute"}"#)), ("not", schema)]);
+        }
+        let mut document = util::object(vec![
+            ("openapi", util::string("3.2.0")),
+            ("components", util::object(vec![("schemas", util::object(vec![("S", schema)]))])),
+        ]);
+        let mut notes = Vec::new();
+        convert(&mut document, &mut notes);
+
+        let mut at = document.get("components").and_then(|c| c.get("schemas")).and_then(|s| s.get("S")).unwrap();
+        let mut converted = 0;
+        let mut left = 0;
+        loop {
+            match at.get("xml").map(|xml| xml.to_json(0)).as_deref() {
+                Some(r#"{"attribute":true}"#) => converted += 1,
+                _ => left += 1,
+            }
+            match at.get("not") {
+                Some(next) => at = next,
+                None => break,
+            }
+        }
+        assert!(converted > 1000 && left > 1000, "{converted} converted, {left} left");
+        // A value this deep must not be dropped by recursion in the test.
+        std::mem::forget(document);
+    }
+
+    #[test]
+    fn a_long_chain_of_parameter_references_ends() {
+        let mut parameters = Vec::new();
+        for index in 0..200 {
+            parameters.push(format!(r##""P{index}":{{"$ref":"#/components/parameters/P{}"}}"##, (index + 1) % 200));
+        }
+        let source = format!(r#"{{"openapi":"3.2.0","components":{{"parameters":{{{}}}}}}}"#, parameters.join(","));
+        let notes = check(&source, &source.replace("3.2.0", "3.1.2"));
+        assert!(notes.is_empty());
     }
 }

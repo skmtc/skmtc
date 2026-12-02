@@ -1,0 +1,228 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Petstore",
+    "summary": "A small store",
+    "description": "A small store, for the comparison of the converters.",
+    "version": "1.0.0",
+    "license": { "name": "MIT", "identifier": "MIT" }
+  },
+  "servers": [{ "url": "https://petstore.example.com/v1" }],
+  "tags": [{ "name": "pets", "description": "The pets of the store" }],
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/pets": {
+      "get": {
+        "operationId": "listPets",
+        "summary": "List pets",
+        "tags": ["pets"],
+        "parameters": [
+          { "$ref": "#/components/parameters/limit" },
+          {
+            "name": "tags",
+            "in": "query",
+            "style": "form",
+            "explode": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": { "type": ["string", "null"], "examples": ["pet_10"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of pets",
+            "headers": {
+              "X-Next": { "description": "The link to the next page", "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Pet" } }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createPet",
+        "summary": "Create a pet",
+        "tags": ["pets"],
+        "security": [{ "oauth": ["write:pets"] }, { "bearer": [] }],
+        "requestBody": {
+          "description": "The pet to create",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewPet" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The pet that was created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/pets/{petId}": {
+      "parameters": [
+        { "name": "petId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }
+      ],
+      "get": {
+        "operationId": "getPet",
+        "tags": ["pets"],
+        "responses": {
+          "200": {
+            "description": "The pet",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/pets/{petId}/photo": {
+      "post": {
+        "operationId": "uploadPhoto",
+        "tags": ["pets"],
+        "parameters": [
+          { "name": "petId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {},
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": { "type": "string", "contentEncoding": "base64", "contentMediaType": "image/png" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "The photo was stored" }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "petSold": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } }
+          }
+        },
+        "responses": { "200": { "description": "Received" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "description": "How many pets to return",
+        "schema": { "type": "integer", "format": "int32", "minimum": 1, "exclusiveMaximum": 101, "default": 20 }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "An error",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "apiKey": { "type": "apiKey", "name": "X-API-Key", "in": "header" },
+      "bearer": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "oauth": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://petstore.example.com/oauth/authorize",
+            "tokenUrl": "https://petstore.example.com/oauth/token",
+            "scopes": { "read:pets": "Read pets", "write:pets": "Change pets" }
+          }
+        }
+      },
+      "mutualTls": { "type": "mutualTLS" }
+    },
+    "schemas": {
+      "NewPet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "tag": { "type": ["string", "null"] },
+          "weight": { "type": ["number", "integer"], "exclusiveMinimum": 0 },
+          "status": { "const": "available" },
+          "kind": { "type": "string", "enum": ["cat", "dog"], "examples": ["cat", "dog"] },
+          "owner": {
+            "oneOf": [{ "$ref": "#/components/schemas/Owner" }, { "type": "null" }]
+          },
+          "vet": {
+            "anyOf": [{ "$ref": "#/components/schemas/Owner" }, { "type": "null" }]
+          },
+          "previousOwner": {
+            "$ref": "#/components/schemas/Owner",
+            "description": "The owner before this one"
+          },
+          "notes": {
+            "$comment": "Free text, not shown to buyers",
+            "type": "string"
+          }
+        }
+      },
+      "Pet": {
+        "allOf": [
+          { "$ref": "#/components/schemas/NewPet" },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "integer", "format": "int64", "readOnly": true },
+              "born": { "type": ["string", "null"], "format": "date" }
+            }
+          }
+        ]
+      },
+      "Owner": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "pets": { "type": "array", "prefixItems": [{ "type": "string" }], "items": { "type": "string" } }
+        },
+        "unevaluatedProperties": false,
+        "examples": [{ "name": "Ann" }]
+      },
+      "Error": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "integer", "format": "int32" },
+          "message": { "type": "string" },
+          "detail": { "type": "null" }
+        }
+      }
+    }
+  }
+}
