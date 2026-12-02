@@ -494,7 +494,9 @@ clones the generator.
   `additionalProperties` has one more property,
   `array $additionalProperties = []`. `from()` reads it with
   `array_diff_key`, and `jsonSerialize` adds it with `array_replace`. A
-  spread (`...`) gives a new number to a key that is a number.
+  spread (`...`) gives a new number to a key that is a number. Thus
+  `jsonSerialize` also adds the properties that can be absent with
+  `array_replace`, and never with a spread.
 - **Unknown enum values.** `Enum::from()` throws `\ValueError`, which is
   an `\Error` and not an exception.
 - **Query values.** `http_build_query` writes `true` as `1` and a list
