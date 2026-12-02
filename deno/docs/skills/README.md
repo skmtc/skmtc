@@ -36,6 +36,16 @@ dependency is in `marketplace.json`, not `plugin.json`, so the directory copy
 of `skmtc` depends on nothing. Both plugins share one version, which
 `deno task bump-plugin` moves together.
 
+The Claude directory reads `skmtc` from `deno/docs/directory-plugin`, not from
+this folder. The directory refuses `.ts` and lock files, `allowed-tools` and
+frontmatter beyond plain `key: value` lines from an organization it has not
+verified. `deno task build-directory-plugin` writes that folder from the skills
+in `plugin.json`: their Markdown only, `name` and `description` as the
+frontmatter, and links to the skeleton and `scripts/complexity.ts` on GitHub.
+`verify-docs` fails when the folder is stale, so run the task in the PR that
+edits one of those skills. A marketplace install still reads this folder and
+gets the skeleton.
+
 ### Published
 
 | Skill | Purpose | Version |
