@@ -135,7 +135,7 @@ new ErlangDefinition({ context, identifier: decode.identifier, value: decode })
 The file is the module, so the file owns its order and its export
 attributes. `ErlangFile` renders, in this order:
 
-1. `custom`, or the notice that the file is generated.
+1. `custom`, or the notice of a generated file.
 2. `-module(name).`, from the name of the file.
 3. Each `module` definition: the `-moduledoc`.
 4. `-export([…]).` with each exported `function`, and `-export_type([…]).`
@@ -220,16 +220,16 @@ the producers inside it.
 
 - `new ErlangName(text).toAtom()` for a module, a function and a type:
   `PetStatus` gives `pet_status`. It is a plain atom in ASCII for any
-  text. A reserved word gets a trailing underscore (`end_`), and a name
+  text. A reserved word gets an underscore at its end (`end_`). A name
   that would start with a digit starts with `x`.
-- `new ErlangName(text).toVariable()` for a variable that has the name
-  of a part of the document, such as a path parameter: `petId` gives
+- `new ErlangName(text).toVariable()` for a variable with the name
+  of a part of the document: `petId`, a path parameter, gives
   `PetId`. A name that would start with a digit starts with `X`.
 - **Two texts can give one name.** `pet-id` and `pet_id` give `pet_id`,
   and `Segment` and `SEGMENT` give `segment`. See the pitfalls.
 - `new ErlangAtom(text)` for a key of a map and a value of an enum. The
   atom is the text itself, with quotes where Erlang needs them
-  (`'in-progress'`, `'end'`), so `json:encode/1` writes the same text
+  (`'in-progress'`, `'end'`). Thus `json:encode/1` writes the same text
   back. Do not change the case of a key.
 - **An atom holds 255 characters.** `ErlangAtom` stops the run for a
   longer text. An emoji is one character, as Erlang counts it, and two
@@ -256,17 +256,18 @@ JSON. `gen-erlang-json` solves this as follows:
 
 - `toErlangJsonValue` is the one router. Each producer renders the type
   in `toString()`, and holds the code that reads the same schema as its
-  `decoder`. A schema is walked one time.
+  `decoder`. The router reads a schema one time.
 - A `decoder` is an expression over a variable (`subject`). Its
-  `identity` says that the value is the same in JSON and in Erlang, so
-  the producer that holds it writes the variable and no code around it.
+  `identity` says that the value is the same in JSON and in Erlang.
+  The producer that holds it then writes the variable and no code
+  around it.
 - A generator that only sends a schema (parameters, a body) makes
   `new ErlangJsonType({ context, destinationPath, schema, fallbackName })`.
-  It renders `pet_model:t()` for a `$ref`, and the name of a type in the
-  file of the generator for a schema with no name.
+  It renders `pet_model:t()` for a `$ref`. For a schema with no name,
+  it renders the name of a type in the file of the generator.
 - A generator that reads a schema (a response) makes
   `new ErlangJsonReader(…)` with the same arguments. Its `type` is the
-  type, and its `decoder` is a function as a value:
+  type. Its `decoder` is a function as a value:
   `fun pet_model:from_json/1`, or `fun get_pets_response_from_json/1` for
   a schema with no name. The function is beside the type, and the module
   does not export it.
@@ -323,8 +324,8 @@ What the generators take from it:
     and does not raise for an answer of the server. An answer with a
     status of an error is `{http_error, Status, Body}`. `Body` is the
     decoded JSON when it is JSON, and the bytes when it is not.
-14. **JSON is decoded inside `try … catch`**, so a bad body is an error
-    value and not a crash. A bare `catch` is deprecated.
+14. **The client decodes JSON inside `try … catch`**, so a bad body is
+    an error value and not a crash. Erlang deprecates a bare `catch`.
 15. **Runtime apart from the code of one API.** The request function,
     the status check and the JSON decode are hand-written
     (`base-files/api_client.erl`). The generated code is the types and
@@ -334,26 +335,27 @@ Where the generators differ from it, and why:
 
 - **Typed maps, not records.** A model is a map type in its own module,
   with no `.hrl` file.
-- **Nullable is `T | null`.** oidcc has no nullable field. An absent key
-  is left out of the map, and is not `undefined`.
+- **Nullable is `T | null`.** oidcc has no nullable field. The map does
+  not have an absent key, and the key is not `undefined`.
 - **An enum keeps a value that it does not have, as a binary**
   (`active | inactive | binary()`). oidcc refuses it. An API can add a
-  value, and a client that was generated before that still reads the
+  value, and a client from an earlier run still reads the
   response.
-- **Keys are the names of the document** (`petId`, and not `pet_id`), so
-  `json:encode/1` writes a value of the type as it is.
+- **Keys are the names of the document** (`petId`, and not `pet_id`).
+  Thus `json:encode/1` writes a value of the type as it is.
 - **A client value.** oidcc has no client: it has no base URL and no
   API key to keep. The client of the generators is a plain map, and it
   is the first argument of each function.
 - **The transport error has a tag**: `{transport_error, Reason}`. In
-  oidcc it is a term with no tag (`httpc_error() :: term()`), which takes
-  the place of every other member of the error type.
+  oidcc it is a term with no tag (`httpc_error() :: term()`). That term
+  takes the place of every other member of the error type.
 - **The arguments of an operation.** oidcc has no path parameter. A
-  function takes one argument for each path parameter, then the body,
-  then one map with the query parameters and the headers. When each key
+  function takes one argument for each path parameter, and then the
+  body. The last argument is one map with the query parameters and the
+  headers. When each key
   of that map is optional, a second function with one argument less
   passes `#{}`. The pair of arities is the form of `aws-beam/aws-erlang`.
-- **The body of an error is read with its schema**, when the operation
+- **The schema of an error reads its body**, when the operation
   documents one. oidcc has one shape for the body of each error.
-- **`httpc` is called directly**, with no adapter behavior, no telemetry,
+- **The client calls `httpc` directly**, with no adapter behavior, no telemetry,
   no retry and no cache.

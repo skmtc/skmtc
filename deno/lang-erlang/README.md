@@ -49,13 +49,13 @@ import { ErlangAtom } from '@skmtc/lang-erlang/ErlangAtom'
 - **A declaration is a module, a type or a function.** A `module` definition renders the attributes
   of the module, such as its `-moduledoc`. A `type` is one form. A `function` is its documentation,
   its spec and its clause (`ErlangFunction`).
-- **A function is known by its name and its arity.** The arity of a `function` identifier is its
+- **A function has a name and an arity, and the two identify it.** The arity of a `function` identifier is its
   `typeName`, as text: `{ type: 'function', typeName: '1' }`. `ErlangFunction` has an `identifier`
   with the number of its parameters.
 - **A description is a `-doc` attribute.** A definition writes its description above the
   declaration. A comment (`ErlangComment`) is for a field inside a type.
 - **The text of the document is an atom or a binary.** `ErlangAtom` writes the key of a property or
-  a value of an enum as an atom of the same text, with quotes where Erlang needs them
+  a value of an enum as an atom of the same text. It adds quotes where Erlang needs them
   (`'in-progress'`). `ErlangBinary` writes it as the binary that `json:decode/1` gives
   (`<<"in-progress">>`). An atom holds 255 characters, and `ErlangAtom` stops the run for a longer
   text. An emoji is one character there (`ErlangAtom.toLength`).
@@ -66,10 +66,10 @@ import { ErlangAtom } from '@skmtc/lang-erlang/ErlangAtom'
 ## Limits
 
 - Two names of the document can give one module name: `Segment` and `SEGMENT` both give `segment`.
-  The run gives the second model a counter (`segment_model2`), and the file `segment_model.erl`
+  The run gives the second model a counter (`segment_model2`). The file `segment_model.erl`
   cannot hold that module, so the run stops. The `DUPLICATE_NAME` warning of the run names both
-  schemas. Give one of the two another name in the document or with an overlay, or in
-  `toIdentifierName` of a clone of the generator.
+  schemas. Give one of the two another name in the document or with an overlay. A clone of the
+  generator can also change `toIdentifierName`.
 - `ErlangFunction` writes a function with one parameter or more.
 
 The skill `skmtc-lang-erlang` in `docs/skills/` has the rules for a generator author.
