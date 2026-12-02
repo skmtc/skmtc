@@ -5,8 +5,9 @@ its projection bases from this package writes Scala.
 
 Renders: `'.scala'`. Generated code targets Scala 3.3 or later.
 
-**Status:** not published. Two generators in `skmtc-generators` use it: `@skmtc/gen-scala-circe`
-(models) and `@skmtc/gen-scala-sttp` (an SDK).
+Two generators in `skmtc-generators` use it: `@skmtc/gen-scala-circe` (models) and
+`@skmtc/gen-scala-sttp` (an SDK). The skill `skmtc-lang-scala` in `docs/skills/` has the rules for
+a generator that writes Scala.
 
 ## What is in it
 
@@ -18,8 +19,8 @@ package root.
 | The language seam  | `scala`, `ScalaSnippet`, `ScalaFile`, `ScalaImport`, `ScalaIdentifier`, `ScalaDefinition`, `register`, `defineAndRegister`                                                                                                                      |
 | Projection bases   | `toScalaModelProjectionBase`, `toScalaOasOperationProjectionBase`, `toScalaOasOperationIndexBase`                                                                                                                                               |
 | Identifier kinds   | `createCaseClass`, `createEnum`, `createType`, `createClass`, `createTrait`, `createDef`                                                                                                                                                        |
-| Producers          | `ScalaCaseClass`, `ScalaField`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaGeneric`, `ScalaIndented`, `ScalaList`, `ScalaDoc`, `ScalaClass`, `ScalaTrait`, `ScalaMembers`, `ScalaMethod`, `ScalaParameter`, `ScalaChain` |
-| Names and literals | `ScalaName`, `ScalaNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toPackageName`                                                                                                                                         |
+| Producers          | `ScalaCaseClass`, `ScalaParameter`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaGeneric`, `ScalaQualified`, `ScalaIndented`, `ScalaList`, `ScalaDoc`, `ScalaClass`, `ScalaTrait`, `ScalaMembers`, `ScalaMethod`, `ScalaChain` |
+| Names and literals | `ScalaName`, `ScalaNameScope`, `scalaTypes`, `toStringLiteral`, `toPackageName`, `toGeneratedPath`                                                                                                                                              |
 
 ## What Scala changes
 
@@ -42,8 +43,11 @@ package root.
   that is a member of every case class gets another name (`notifyValue`).
 - **Indentation is syntax.** Scala 3 reads the indentation of a line as the block it belongs to. A
   producer renders its lines from column 0, and `ScalaIndented` adds two spaces for each level.
-- **A comment is above its declaration.** A definition reads the `description` field of its value
-  and writes it as a documentation comment.
+- **A comment is above its declaration.** A definition reads the `doc` field of its value, which is
+  a `ScalaDoc`. The fields of a class and the parameters of a method are `@param` lines of that
+  comment.
+- **An inline type is a member of a companion.** `ScalaQualified` writes `Order.ShipTo`: the type
+  of an inline property, which the companion of its class declares. No model can have that name.
 - **A method is a member of a class.** An Index is a class, and its members are the methods: give
   the `definitions` array of the Index to a `ScalaClass`, which reads it when it renders. A member
   projection states `toIndex: () => TheIndex` and no `toExportPath`.
