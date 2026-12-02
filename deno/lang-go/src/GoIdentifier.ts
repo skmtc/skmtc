@@ -1,5 +1,6 @@
-import { IdentifierBase } from '@skmtc/core'
-import type { IdentifierBaseArgs, IdentifierType } from '@skmtc/core'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import type { GoEntityType } from '@/src/createIdentifier.ts'
 
 /**

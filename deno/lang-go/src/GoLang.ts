@@ -1,4 +1,4 @@
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import invariant from 'npm:tiny-invariant@1.3.3'
 import { dirname } from '@std/path/posix/dirname'
 import { GoFile } from '@/src/GoFile.ts'

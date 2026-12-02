@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { GoList } from '@/src/GoList.ts'
 
 /** Constructor arguments for {@link GoMethodSet}. */

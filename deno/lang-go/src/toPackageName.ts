@@ -1,7 +1,7 @@
 import { basename } from '@std/path/posix/basename'
 import { dirname } from '@std/path/posix/dirname'
-import { toWorkspacePath } from '@skmtc/core'
-import type { ClientSettings } from '@skmtc/core'
+import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
+import type { ClientSettings } from '@skmtc/core/Settings'
 import { goKeywords } from '@/src/keywords.ts'
 
 /** The package of a file whose folder has no name that Go can use. */

@@ -1,4 +1,6 @@
-import { SnippetBase, type GeneratedValue, type Lang } from '@skmtc/core'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Lang } from '@skmtc/core/Lang'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
 import { go } from '@/src/GoLang.ts'
 import {
   register,

@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core'
+import { StackTrail } from '@skmtc/core/StackTrail'
 import { GoFile } from '@/src/GoFile.ts'
 import { GoIdentifier } from '@/src/GoIdentifier.ts'
 import { GoImport } from '@/src/GoImport.ts'

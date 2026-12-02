@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** An item of a {@link GoList}. `undefined` and `null` are absent items. */
 export type GoListItem<Item extends Stringable> = Item | undefined | null
