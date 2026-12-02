@@ -1,0 +1,24 @@
+[package]
+name = "skmtc-convert"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "skmtc-convert"
+path = "src/bin/skmtc-convert.rs"
+
+# `skmtc-overlays` has the JSON value that can change, its JSON reader and
+# writer, and the YAML reader of `skmtc-lint`.
+[dependencies]
+skmtc-overlays = { path = "../skmtc-overlays", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
