@@ -23,7 +23,7 @@
  * Each module has an export path of its own
  * (`@skmtc/lang-csharp/CsSnippet`). A generator imports from those paths.
  *
- * Generated code targets C# 12 and .NET 8 or later.
+ * Generated code targets C# 12 or later.
  */
 
 /** The language id this package targets. */

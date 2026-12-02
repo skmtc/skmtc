@@ -59,7 +59,8 @@ export const isCsAttributed = (value: unknown): value is CsAttributed =>
  *
  * The engine passes no description for a projection, so the value carries
  * it: see {@link CsDocumented} and {@link CsAttributed}. A `description`
- * argument comes first.
+ * argument comes first. An alias has no comment: C# has no documentation
+ * for a `using`.
  */
 export class CsDefinition<
   Value extends GeneratedValue = GeneratedValue
@@ -73,7 +74,10 @@ export class CsDefinition<
 
     const valueDescription = isCsDocumented(value) ? value.description : undefined
 
-    this.comment = new CsDocComment(description ?? valueDescription)
+    // The compiler warns about a documentation comment above a `using`.
+    this.comment = new CsDocComment(
+      identifier.type === 'alias' ? undefined : description ?? valueDescription
+    )
     this.attributes = isCsAttributed(value) ? value.attributes : new CsAttributes([])
   }
 

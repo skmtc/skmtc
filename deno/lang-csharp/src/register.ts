@@ -16,9 +16,10 @@ export type CsRegisterArgs = {
   /**
    * The namespaces that the file imports:
    * `['System', 'System.Text.Json.Serialization']`. The producer that
-   * writes a name of a namespace registers its import.
+   * writes a name of a namespace registers its import. A namespace that
+   * is `undefined` is no import: a keyword (`string`) has none.
    */
-  imports?: string[]
+  imports?: (string | undefined)[]
   /** Definitions to add to the file. */
   definitions?: (DefinitionBase | undefined)[]
   /**
@@ -57,9 +58,12 @@ export const register = (
 
   context.register({
     // An export path has more than one spelling, and the engine registers the normalized one.
-    imports: (args.imports ?? []).map(
-      path => new CsImport({ path: hasWorkspaceAnchor(path) ? normalizeWorkspacePath(path) : path })
-    ),
+    imports: (args.imports ?? [])
+      .filter(path => path !== undefined)
+      .map(
+        path =>
+          new CsImport({ path: hasWorkspaceAnchor(path) ? normalizeWorkspacePath(path) : path })
+      ),
     definitions: args.definitions,
     custom: args.custom,
     destinationPath: file.path

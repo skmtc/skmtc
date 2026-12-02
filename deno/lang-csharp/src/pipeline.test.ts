@@ -86,7 +86,8 @@ class TagsModel extends ModelBase {
 
     this.value = new CsHeritage([new CsGeneric({ name: 'List', arguments: ['string'] })])
 
-    this.register({ imports: ['System.Collections.Generic'] })
+    // A namespace that is undefined is no import.
+    this.register({ imports: ['System.Collections.Generic', undefined] })
   }
 
   override toString(): string {

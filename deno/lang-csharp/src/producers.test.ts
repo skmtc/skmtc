@@ -214,3 +214,16 @@ Deno.test('a description argument comes before the description of the value', ()
     '/// <summary>\n/// From the argument.\n/// </summary>\npublic sealed partial record Pet;'
   )
 })
+
+Deno.test('an alias has no comment above it', () => {
+  // The trap: the compiler warns about a documentation comment above a using.
+  assertEquals(
+    `${new CsDefinition({
+      context,
+      identifier: createAlias('PetId'),
+      value: new CsAliasTarget('string'),
+      description: 'The id of a pet.'
+    })}`,
+    'global using PetId = string;'
+  )
+})
