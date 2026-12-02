@@ -114,6 +114,22 @@ Deno.test('ScalaCaseClass renders a field on each line, and None for one that ca
   )
 })
 
+Deno.test('ScalaParameter writes the default that it is given, and None for no value', () => {
+  assertEquals(
+    `${new ScalaParameter({ name: 'kind', type: 'Kind', defaultValue: 'Kind.Cat' })}`,
+    'kind: Kind = Kind.Cat',
+  )
+  assertEquals(
+    `${new ScalaParameter({ name: 'tag', type: 'Option[String]', required: false })}`,
+    'tag: Option[String] = None',
+  )
+  // A falsy default is a value.
+  assertEquals(
+    `${new ScalaParameter({ name: 'count', type: 'Int', defaultValue: 0 })}`,
+    'count: Int = 0',
+  )
+})
+
 Deno.test('ScalaParameter writes val before a member of a class', () => {
   assertEquals(
     `${new ScalaParameter({ name: 'value', type: 'String', member: true })}`,

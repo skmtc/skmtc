@@ -171,6 +171,8 @@ Scala has no `null` in its own types. A value that can be absent or
   for a field or a parameter with `required: false`:
   `limit: Option[Long] = None`. A required value that can be `null` is
   an `Option` with no default.
+- `ScalaParameter({ name, type, defaultValue })` writes the default that
+  you give: `kind: Kind = Kind.Cat`.
 - A case class can hold itself, so a reference inside a cycle has the
   same form as any other.
 - Decide the `Option` in one class (`ScalaCirceOptional` in
@@ -194,7 +196,7 @@ generation.
 | `ScalaList.toArguments(items)`, `.toParameters`, `.toLines`, `.toParagraphs` | `a, b`, one item on each line with a comma, one item on each line, a blank line between items |
 | `ScalaIndented(content, { levels? })` | The content some levels deeper |
 | `ScalaCaseClass(fields)` | `(`, a field on each line, `)` |
-| `ScalaParameter({ name, type, required?, member? })` | `petId: Long`, `limit: Option[Long] = None`, `val value: String` |
+| `ScalaParameter({ name, type, required?, defaultValue?, member? })` | `petId: Long`, `limit: Option[Long] = None`, `kind: Kind = Kind.Cat`, `val value: String` |
 | `ScalaEnum({ parameters, cases })`, `ScalaEnumCase({ name, parent, arguments })` | `(val value: String):` and `case Sold extends PetStatus("sold")` |
 | `ScalaObject({ name, members })` | `object Pet:` and its members. With the name of a class of the file, it is the companion |
 | `ScalaClass({ parameters, members })` | `(client: Client):` and each member |
@@ -237,7 +239,8 @@ An item that is `undefined` or `null` is absent. `ScalaClass`,
 
 An object with properties is a case class in its declaration, and only a
 name in a type position. A string with values is an enum in its
-declaration, and only a name in a type position. The router contract has
+declaration, and only a name in a type position. A union with a
+discriminator is an enum of the same two forms. The router contract has
 no argument for the position. `gen-scala-circe` solves this as follows:
 
 - `toScalaCirceValue(place)` returns the router for one place. A
@@ -247,6 +250,10 @@ no argument for the position. `gen-scala-circe` solves this as follows:
   position, `declares` is absent.
 - In a type position, an inline object or an inline enum declares its
   type in the scope. It renders the name that the scope gives.
+- A case of a union has the name of its model (`Pet.Cat`). Inside the
+  enum that name is the case. Thus the type of its value has the package
+  before it: `case Cat(value: orders.Cat)`. `toPackageName` gives the
+  package of the file of the model.
 - **The scope of a property is the companion of its class**
   (`CompanionScope`). The type of the inline property `ship_to` of
   `Order` is `Order.ShipTo`. No component can have that name, so an
@@ -279,6 +286,7 @@ A model projection of this shape declares no `schemaToValueFn` and no
 | `… does not take type parameters`, in every file | A model has the name of a type that the files read with no package (`Either`, `Option`). Add the name to `reservedNames` |
 | `value values is not a member of …` | A case of an enum has the name of the enum, and hides it in the companion. Put the name of the enum in the `ScalaNameScope` of its cases |
 | A type in a companion is read in place of a model | An inline type of a class has the name of a model that the same class refers to (`Order.Address` and `Address`). Move the inline schema to `components.schemas`, or change `toPropertyTypeName` in a clone |
+| `type Cat is not a member of <root>` | The files are in no package, and a case of a union cannot name its model there. Add a folder below `scala` to `basePath` |
 | A class renders with no methods | `ScalaClass` got a copy of `definitions`. Give it the array itself |
 | A body is one level too shallow, and the compiler reads it as another block | The template wrote the indentation. Wrap the nested producer in `ScalaIndented` |
 | A comment before a field does not show in the documentation | Scaladoc reads `@param` in the comment of the class. Pass `params` to `ScalaDoc` |

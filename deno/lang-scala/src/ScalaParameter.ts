@@ -13,6 +13,12 @@ export type ScalaParameterArgs = {
    */
   required?: boolean
   /**
+   * The value that the parameter has when the caller gives none:
+   * `kind: Kind = Kind.Cat`. With none, a parameter that is not required
+   * has `None`, and a required one has no default.
+   */
+  defaultValue?: Stringable
+  /**
    * Whether the parameter is a member that other code reads:
    * `val value: String`. A field of a case class is one with no `val`.
    */
@@ -25,6 +31,7 @@ export type ScalaParameterArgs = {
  * ```scala
  * petId: Long
  * limit: Option[Long] = None
+ * kind: Kind = Kind.Cat
  * val value: String
  * ```
  */
@@ -32,13 +39,15 @@ export class ScalaParameter {
   member: Stringable
   name: string
   type: Stringable
-  defaultValue: Stringable
+  defaultValue: ScalaDefault
 
-  constructor({ name, type, required = true, member = false }: ScalaParameterArgs) {
+  constructor(
+    { name, type, required = true, member = false, defaultValue }: ScalaParameterArgs,
+  ) {
     this.member = member ? new ScalaMemberModifier() : ''
     this.name = name
     this.type = type
-    this.defaultValue = required ? '' : new ScalaAbsentDefault()
+    this.defaultValue = new ScalaDefault(defaultValue ?? (required ? undefined : ABSENT))
   }
 
   toString(): string {
@@ -53,9 +62,18 @@ class ScalaMemberModifier {
   }
 }
 
-/** The default of a parameter that a caller can leave out: the absent value. */
-class ScalaAbsentDefault {
+/** The absent value, which is the default of a parameter that a caller can leave out. */
+const ABSENT = 'None'
+
+/** The default of a parameter after its type: ` = None`, or nothing for a parameter with none. */
+class ScalaDefault {
+  value: Stringable | undefined
+
+  constructor(value: Stringable | undefined) {
+    this.value = value
+  }
+
   toString(): string {
-    return ' = None'
+    return this.value === undefined ? '' : ` = ${this.value}`
   }
 }
