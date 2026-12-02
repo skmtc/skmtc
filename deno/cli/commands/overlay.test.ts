@@ -252,5 +252,12 @@ Deno.test('skmtc overlay --project prints the schema that generate reads', async
 
     assertEquals(noOverlays.code, 2)
     assertStringIncludes(noOverlays.stderr, 'project "plain" lists no overlays in its config')
+
+    // Only a folder directly under the root is a project: a path that leaves
+    // the workspace reads no config.
+    const outside = await runOverlay(['--project', '../pets'], tempRoot)
+
+    assertEquals(outside.code, 2)
+    assertStringIncludes(outside.stderr, 'there is no project "../pets"')
   })
 })

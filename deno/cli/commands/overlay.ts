@@ -62,20 +62,28 @@ const configSource = v.object({ source: v.optional(v.string()) })
  */
 const toProjectInputs = async (projectName: string): Promise<ProjectInputs> => {
   // Only `--project` needs these, so only it loads this code.
-  const { toProjectPath } = await import('@/lib/to-project-path.ts')
+  const { isProjectName, toProjectPath } = await import('@/lib/to-project-path.ts')
   const { toAbsoluteRootPath } = await import('@/lib/to-root-path.ts')
   const { toConfigLocation } = await import('@/lib/project-config.ts')
   const { toConfigOverlays } = await import('@/lib/config-overlays.ts')
 
-  const { path } = toConfigLocation(toProjectPath(projectName))
+  // Only a folder directly under the root is a project: `..` or a nested
+  // path would read a config from outside the workspace.
+  const path = isProjectName(projectName) ? toConfigLocation(toProjectPath(projectName)).path : undefined
 
-  const config: unknown = await Deno.readTextFile(path)
-    .then(text => JSON.parse(text))
-    .catch(() => undefined)
+  const config: unknown =
+    path === undefined
+      ? undefined
+      : await Deno.readTextFile(path)
+          .then(text => JSON.parse(text))
+          .catch(() => undefined)
 
-  if (config === undefined) {
+  if (path === undefined || config === undefined) {
     return failWithInvalidArg({
-      message: `there is no project "${projectName}" with a config that can be read (${path})`,
+      message:
+        path === undefined
+          ? `there is no project "${projectName}"`
+          : `there is no project "${projectName}" with a config that can be read (${path})`,
       usage: 'skmtc overlay --project <project>',
       example: 'skmtc overlay --project my-api',
       discover: 'ls .skmtc/  (list existing projects)'
