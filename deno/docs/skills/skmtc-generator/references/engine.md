@@ -62,6 +62,12 @@ an order, a priority or a pass before generation.
   cycle) goes through `toModelRef`. See `model.md`.
 - Two generators that claim one name at one path fail the run with
   `Registered definition mismatch`.
+- Two models of one generator with one name do not fail. The second
+  gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning, unless
+  `settings.generate.deduplicate` is `none`. The model that asks first
+  keeps the name. Read a peer's name from the insert, or call its
+  static `toIdentifierName` in the run: both give the name with the
+  counter.
 - **A hit is by name and path, never by input.** The cache returns
   what the first caller built, so everything your output depends on
   must be in the name or the path: the subject, the variant, the
@@ -317,6 +323,7 @@ rules are in `typescript.md`.
 | An import is missing, or is in the middle of a file | Register it. A string held a producer |
 | A shared model has two definitions | Refer to the peer through `insertModel`, not by its name |
 | `Registered definition mismatch` | Pass `variant` on. Or two generators claim one name and path |
+| A model has a name with a counter (`AuditLog2`) | Two models have one name. Read the `DUPLICATE_NAME` warning in the manifest, and give one of them another name in `toIdentifierName` |
 | `Registered definition mismatch` that names `Cached options` | The peer's output depends on its options and its name does not. Put the options in `toIdentifierName` |
 | A peer's name is wrong in your output | Read `.identifier.name` or `.toName()` from the result of the insert |
 | `insertResult.identifier` is a type error | You hold an `Inserted` handle from `insertModel`. Use `.toName()` or `.definition` |

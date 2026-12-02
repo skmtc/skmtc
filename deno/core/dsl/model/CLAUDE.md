@@ -9,9 +9,12 @@ The model half of the projection machinery, symmetric with
   `@skmtc/lang-typescript`) and builds a class on it carrying the
   projection machinery (`settings`, `ref`, `generatorKey`
   injection, `insertModel` / `insertNormalizedModel` with optional
-  `variant`) plus the statics `toIdentifier` / `toExportPath` /
-  `id` / `type` / the inherited
-  `lang`. It has no `isSupported` and no enrichment schema: only an
+  `variant`) plus the statics `toIdentifierName` / `toIdentifierType` /
+  `toExportPath` / `id` / `type` / the inherited
+  `lang`. In a run, the static `toIdentifierName` answers with the name
+  the run gave the model, with its counter
+  (`settings.generate.deduplicate`, `dsl/activeRun.ts`); the config's
+  own `toIdentifierName` stays the name as the generator wrote it. It has no `isSupported` and no enrichment schema: only an
   entry has them. The entry's `toEnrichments` gives the enrichments.
   Defines NO register — that's the veneer's. The constructor
   reads `args.settings.variant` and threads it into the
@@ -59,13 +62,13 @@ The model half of the projection machinery, symmetric with
 **Variants-aware vs unaware (mirrors the OAS-operation patterns):**
 
 - *Unaware*: destructure `variant` in `toExportPath` (since the body
-  calls `this.toIdentifier({…, variant})`), ignore it in
-  `toIdentifier`. Engine still dispatches with `variant: 'main'` for
+  calls `this.toIdentifierName({…, variant})`), ignore it in
+  `toIdentifierName`. Engine still dispatches with `variant: 'main'` for
   every refName.
-- *Aware*: `toIdentifier` folds variant into the name via
+- *Aware*: `toIdentifierName` folds variant into the name via
   `withVariant(base, variant)` from `@/helpers/withVariant.ts`.
   `toExportPath` inherits the suffix through the
-  `this.toIdentifier({…, variant})` call.
+  `this.toIdentifierName({…, variant})` call.
 
 **Cross-generator insertion**: callers compose with the peer's
 `'main'` Definition by default — `context.insertModel(Peer, ref)`

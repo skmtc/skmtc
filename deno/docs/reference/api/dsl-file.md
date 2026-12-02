@@ -259,6 +259,8 @@ filter.
 | Registering the same declaration slot twice in one file | First call wins; second is silently dropped via `Map.has` |
 | Registering the same import name twice in one file | `TsImport.merge` collapses; one import line is rendered |
 | Same definition name registered by two *different* generators | Driver's [`affirmDefinition`](../glossary.md#affirmdefinition) throws "Registered definition mismatch" before `register` is reached |
+| Two models with one name in one file | By default the second gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning. With `settings.generate.deduplicate: none` it throws as above |
+| Two export paths that differ only in case | By default both definitions go into the file of the first path. With `settings.generate.fileCase: strict` the second file throws |
 | Same name registered under two declaration types | Both render — TypeScript declaration merging (`class Foo` + `declare namespace Foo`), companion laid after the primary |
 | Path `./pkg/X.ts` rendering as `@/X.ts` in some files | Same-package translation via `toImportModule` — expected |
 

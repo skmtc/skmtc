@@ -69,6 +69,10 @@ individual fields.
     // Optional. How the OpenAPI parser reads schemas it cannot read faithfully.
     "parse": { "allOf": "latestWins" },
 
+    // Optional. How a run resolves two models with one name, and two
+    // export paths that differ only in case.
+    "generate": { "deduplicate": "increment", "fileCase": "merge" },
+
     // Optional. Preview/hub concern; ignored by the engine.
     "inputDirs": ["src/fields"]
   }
@@ -420,6 +424,46 @@ with `not`, fails with an `INVALID_SCHEMA` error. The parser then
 removes each item that refers to that schema
 (`INVALID_DEPENDENCY_REF`). See
 [error codes](../error-codes.md).
+
+### `settings.generate` (optional)
+
+Sets how a run resolves two models that claim one name, and two export
+paths that differ only in case. All fields are optional. The default of
+each field lets the run go on. The other value fails the subject, for a
+project that fixes the names. Default: `{}`. In core, the type is
+`GenerateSettings` and the Valibot schema is `generateSettings`.
+
+- **`deduplicate`** — `"increment"` (default) or `"none"`. With
+  `increment`, the second model that claims a name in a scope gets a
+  counter: `AuditLog2`, then `AuditLog3`. The model that asks for its
+  name first keeps the name. Each reference to a model has the name of
+  that model. Each model that got a counter logs one `DUPLICATE_NAME`
+  warning. With `none`, the second model fails with
+  `Registered definition mismatch`.
+
+  The scope is where the language takes a name as one definition. It is
+  the file for TypeScript and Python. It is the folder for Go, Kotlin
+  and C#, where a name is one definition in a package or a namespace.
+
+  A change to the document or to the stack can change which model asks
+  first, and thus which one gets the counter. To choose the names, give
+  one of the two models another name. Use the name enrichment of the
+  generator if it has one, or change `toIdentifierName` in a clone of
+  the generator.
+
+  The counter is for models. Two operations or two webhooks with one
+  name fail with `Registered definition mismatch`, with each value. An
+  inline model that a generator inserts with a `fallbackName` gets no
+  counter.
+- **`fileCase`** — `"merge"` (default) or `"strict"`. With `merge`, an
+  export path that differs from an earlier one only in case is that
+  earlier path. The definitions of both go into one file, and each
+  import has the path of that file. Core changes the name of no file.
+  With `strict`,
+  the second file fails, because a file system that ignores case sees
+  one file. macOS and Windows ignore case by default.
+
+See [error codes](../error-codes.md#duplicate_name--warning).
 
 ### `settings.inputDirs` (optional)
 

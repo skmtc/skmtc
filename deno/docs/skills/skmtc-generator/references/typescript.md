@@ -196,8 +196,10 @@ out, and say so in the output with `withDescription` (gen-effect-schema's
 `EffectString` does this).
 
 Sanitizing is lossy: `default` and `defaultValue` give one binding. In one
-file the second insert throws `Registered definition mismatch`, naming both
-schemas, and the run fails.
+file the engine gives the second model a counter (`defaultValue2`) and a
+`DUPLICATE_NAME` warning that names both schemas. With
+`settings.generate.deduplicate: none`, the second insert throws
+`Registered definition mismatch`, and the run fails.
 
 ## 7. Files
 

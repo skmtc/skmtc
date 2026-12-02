@@ -115,6 +115,12 @@ matches the source type (`OasOperationProjectionBaseConfig` in
   `{ ref | operation, enrichments, variant }`. A model's `ref` is
   `{ refName, refPath }` (`RefParts`). Read `ref.refName` for the name.
   Read `ref.refPath` only to tell deep targets apart.
+
+  For a model, the engine adds a counter to the name when another
+  model has it in the same scope (`settings.generate.deduplicate`). In
+  a run, the static `toIdentifierName` of a model projection class
+  returns the name with that counter. Outside a run it returns the
+  name as the config gives it.
 - **`toIdentifierType`** returns the *non-name* parts of the
   identifier — `{ type, typeName?, exported? }`
   (`core/dsl/IdentifierType.ts`). It is context-aware and runs only
