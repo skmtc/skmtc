@@ -31,21 +31,23 @@ type Rewrite = { from: string; to: string }
  * them.
  */
 const REWRITES: ReadonlyArray<Rewrite> = [
-  // The directory refuses a command that downloads code and runs it, so the
-  // copy runs a saved file and links to where it comes from.
+  // The directory's security scan refuses a skill that tells the agent to
+  // fetch a program and run it, so the copy measures with the lint rule.
   {
-    from: '## 1. Measure\n\n```',
-    to:
-      `## 1. Measure\n\nSave [\`scripts/complexity.ts\`](${SKILL_SOURCE_URL}/scripts/complexity.ts) from this skill's source as \`complexity.ts\`, then run:\n\n\`\`\``,
+    from:
+      '```\ndeno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src\n```',
+    to: '```\ndeno lint <generator>/src\n```\n\nThe rule `skmtc/complexity` of `@skmtc/lint-plugin` 0.1.3 or newer\nreports each function over the limit.',
   },
   {
-    from: '3. **Measure.**\n',
+    from:
+      'Run the script too: it gives the numbers for your report, it\nlists the functions outside a class, and it works with an older plugin.',
     to:
-      `3. **Measure.** With [\`scripts/complexity.ts\`](${SKILL_SOURCE_URL}/scripts/complexity.ts) from this skill's source saved as \`complexity.ts\`,\n`,
+      `The script [\`scripts/complexity.ts\`](${SKILL_SOURCE_URL}/scripts/complexity.ts)\nin this skill's source holds the same limit.`,
   },
   {
-    from: '<this skill>/scripts/complexity.ts',
-    to: 'complexity.ts',
+    from:
+      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`\n   exits 0.',
+    to: '3. **Measure.** The `skmtc/complexity` rule of step 2 reports no\n   function over the limit.',
   },
   {
     from: '`scripts/complexity.ts` in this skill',

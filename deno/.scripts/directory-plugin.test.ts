@@ -43,14 +43,26 @@ Deno.test('rewriteCodeLinks fails when a rewrite finds no text', () => {
   )
 })
 
-Deno.test('rewriteCodeLinks links the complexity script and runs a saved copy', () => {
+Deno.test('rewriteCodeLinks leaves no command that runs the complexity script', () => {
   const files = new Map([
+    ['a.md', '`scripts/complexity.ts` in this skill'],
     [
-      'a.md',
-      'deno run <this skill>/scripts/complexity.ts src and `scripts/complexity.ts` in this skill',
+      'finish.md',
+      [
+        '## 1. Measure',
+        '',
+        '```',
+        'deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src',
+        '```',
+        '',
+        'Run the script too: it gives the numbers for your report, it',
+        'lists the functions outside a class, and it works with an older plugin.',
+      ].join('\n'),
     ],
-    ['finish.md', '## 1. Measure\n\n```\ndeno run <this skill>/scripts/complexity.ts src\n```'],
-    ['SKILL.md', '3. **Measure.**\n   `deno run <this skill>/scripts/complexity.ts src`'],
+    [
+      'SKILL.md',
+      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`\n   exits 0.',
+    ],
     [
       'b.md',
       '`skeleton/` in this skill (`../skeleton/` from this file) and `skeleton/` in this skill.',
@@ -64,14 +76,11 @@ Deno.test('rewriteCodeLinks links the complexity script and runs a saved copy', 
   const rewritten = rewriteCodeLinks(files)
 
   for (const text of rewritten.values()) {
-    assertEquals(text.includes('raw.githubusercontent.com'), false)
+    assertEquals(text.includes('deno run'), false)
     assertEquals(text.includes('<this skill>'), false)
+    assertEquals(text.includes('Run the script'), false)
   }
-  assertStringIncludes(rewritten.get('finish.md') ?? '', 'deno run complexity.ts src')
-  assertStringIncludes(
-    rewritten.get('finish.md') ?? '',
-    '(https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts)',
-  )
-  assertStringIncludes(rewritten.get('SKILL.md') ?? '', 'saved as `complexity.ts`')
+  assertStringIncludes(rewritten.get('finish.md') ?? '', 'deno lint <generator>/src')
+  assertStringIncludes(rewritten.get('SKILL.md') ?? '', '`skmtc/complexity` rule')
   assertEquals((rewritten.get('b.md') ?? '').includes('../skeleton/'), false)
 })
