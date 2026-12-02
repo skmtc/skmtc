@@ -50,5 +50,4 @@ export type SwiftAttributed = {
 
 /** Whether a definition's value carries attributes for its declaration. */
 export const isSwiftAttributed = (value: unknown): value is SwiftAttributed =>
-  typeof value === 'object' && value !== null && 'attributes' in value &&
-  value.attributes instanceof SwiftAttributes
+  Reflect.get(Object(value), 'attributes') instanceof SwiftAttributes
