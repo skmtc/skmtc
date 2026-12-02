@@ -1,4 +1,5 @@
 import type { Stringable } from '@skmtc/core/dsl'
+import { RubyList } from '@/src/RubyList.ts'
 
 /**
  * A comment above a declaration, a method or a constant, with a line
@@ -31,10 +32,10 @@ export class RubyComment {
       return ''
     }
 
-    const lines = text
-      .split(/\r\n|\r|\n/)
-      .map(line => (line.trim() === '' ? '#' : `# ${line.trimEnd()}`))
+    const lines = RubyList.toLines(
+      text.split(/\r\n|\r|\n/).map(line => (line.trim() === '' ? '#' : `# ${line.trimEnd()}`))
+    )
 
-    return `${lines.join('\n')}\n`
+    return `${lines}\n`
   }
 }
