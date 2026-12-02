@@ -160,4 +160,10 @@ Deno.test('toInlineTypeName names an inline schema from its place in the documen
     'OrderValue'
   )
   assertEquals(toName(['components', 'schemas', 'Order', 'properties', '_']), 'OrderU95')
+  // A union has the name of its place, and a member has its number too.
+  assertEquals(
+    toName(['components', 'schemas', 'Order', 'properties', 'payment', 'oneOf']),
+    'OrderPayment'
+  )
+  assertEquals(toName(['components', 'schemas', 'Answer', 'anyOf', '3']), 'Answer3')
 })

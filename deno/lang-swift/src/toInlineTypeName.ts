@@ -3,7 +3,9 @@ import { SwiftName } from '@/src/SwiftName.ts'
 
 /**
  * What a keyword of the document adds to a type name. A keyword that is
- * not here adds itself (`get`, `anyOf`).
+ * not here adds itself (`get`, `allOf`). A `oneOf` and an `anyOf` add
+ * nothing: the union has the name of its place, and a member has that
+ * name and its number.
  */
 const keywordNames: ReadonlyMap<string, string> = new Map([
   ['components', ''],
@@ -13,6 +15,8 @@ const keywordNames: ReadonlyMap<string, string> = new Map([
   ['content', ''],
   ['schema', ''],
   ['application/json', ''],
+  ['oneOf', ''],
+  ['anyOf', ''],
   ['requestBody', 'Body'],
   ['responses', 'Response'],
   ['items', 'Item'],
@@ -65,6 +69,8 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * - `components/schemas/Order/properties/lines/items` → `OrderLinesItem`
  * - `paths/~1pets/post/requestBody/content/application~1json/schema` →
  *   `PetsPostBody`
+ * - `components/schemas/Order/properties/payment/oneOf` → `OrderPayment`,
+ *   and its member `…/oneOf/2` → `OrderPayment2`
  * - `components/schemas/Order/properties/_` → `OrderU95`: a property with
  *   no letter and no digit adds its code points, and the empty property
  *   adds `Empty`

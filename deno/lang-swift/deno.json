@@ -39,5 +39,10 @@
   "imports": {
     "@/": "./",
     "@skmtc/core": "jsr:@skmtc/core@^0.64.0"
+  },
+  "lint": {
+    "rules": {
+      "exclude": ["no-slow-types"]
+    }
   }
 }

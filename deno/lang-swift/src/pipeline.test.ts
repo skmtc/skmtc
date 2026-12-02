@@ -3,7 +3,7 @@
  * projection that is a struct with a comment, one that is a type alias
  * with an import, and the definition that a snippet registers.
  */
-import { assertEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
@@ -31,8 +31,8 @@ const ModelBase = toSwiftModelProjectionBase<EmptyEnrichments>({
 class PetKind extends SwiftSnippet {
   value: SwiftTypeBody
 
-  constructor({ context }: Pick<ModelProjectionConstructorArgs, 'context'>) {
-    super({ context, stackTrail: new StackTrail(['components', 'schemas', 'Pet', 'properties', 'kind']) })
+  constructor({ context, owner }: { context: ModelProjectionConstructorArgs['context']; owner: string }) {
+    super({ context, stackTrail: new StackTrail(['components', 'schemas', owner, 'properties', 'kind']) })
 
     this.value = new SwiftTypeBody({
       inherits: ['String', 'Codable'],
@@ -94,7 +94,16 @@ const entry = toModelEntry<EmptyEnrichments>({
   transform({ context, ref }) {
     context.insertModel(Model, ref)
 
-    new PetKind({ context })
+    new PetKind({ context, owner: 'Pet' })
+  }
+})
+
+/** An entry whose two models each declare `PetKind` for a schema of their own. */
+const clashEntry = toModelEntry<EmptyEnrichments>({
+  id: ID,
+  toEnrichmentSchema: () => emptyEnrichmentSchema,
+  transform({ context, ref }) {
+    new PetKind({ context, owner: ref.refName })
   }
 })
 
@@ -110,7 +119,7 @@ const document = {
   }
 }
 
-const generate = () =>
+const generate = (stackEntry: typeof entry = entry) =>
   toArtifacts({
     traceId: 'swift-test',
     spanId: 'swift-test',
@@ -121,7 +130,7 @@ const generate = () =>
     stackTrail: new StackTrail(['swift', 'test']),
     // One test stack serves every enrichment type the run asks for, so
     // the type is a claim here.
-    toGeneratorConfigMap: (() => ({ [ID]: entry })) as Parameters<
+    toGeneratorConfigMap: (() => ({ [ID]: stackEntry })) as Parameters<
       typeof toArtifacts
     >[0]['toGeneratorConfigMap'],
     startAt: Date.now(),
@@ -184,6 +193,16 @@ public enum PetKind: String, Codable {
     case cat = "cat"
 }
 `
+  )
+})
+
+Deno.test('a type name that two schemas give stops the run, and names both schemas', () => {
+  const { artifacts, manifest } = generate(clashEntry)
+
+  assertEquals(Object.keys(artifacts), [])
+  assertStringIncludes(
+    JSON.stringify(manifest.parseIssues),
+    "has two schemas for the type 'PetKind': the schema at '#/components/schemas/Pet/properties/kind', and the inline schema at '#/components/schemas/Timestamp/properties/kind'"
   )
 })
 

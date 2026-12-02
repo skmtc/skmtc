@@ -1,4 +1,4 @@
-import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { DefinitionBase, GeneratedValue, Stringable } from '@skmtc/core/dsl'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { SwiftFile } from '@/src/SwiftFile.ts'
@@ -52,11 +52,7 @@ export const register = (
   }
 
   context.register({
-    // An export path has more than one spelling, and the engine registers the normalized one.
-    imports: (args.imports ?? []).map(
-      module =>
-        new SwiftImport({ module: hasWorkspaceAnchor(module) ? normalizeWorkspacePath(module) : module })
-    ),
+    imports: (args.imports ?? []).map(module => new SwiftImport({ module })),
     definitions: args.definitions,
     custom: args.custom,
     destinationPath: file.path
