@@ -66,6 +66,7 @@ export const ViewManager = () => {
           schemaSourceString={view.schemaSourceString}
           watchMode={view.watchMode}
           countTokens={view.countTokens}
+          overlays={view.overlays}
         />
       )
     }

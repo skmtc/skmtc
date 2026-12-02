@@ -3,7 +3,7 @@ import { Manager } from '@/lib/manager.ts'
 import { Project } from '@/lib/project.ts'
 import { createBundle } from '@/lib/create-bundle.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
-import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import { toOverlayWatchPaths, toSchemaContents } from '@/lib/to-schema-contents.ts'
 import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 import { toManifestPath } from '@/lib/to-manifest-path.ts'
 import { basename } from '@std/path/basename'
@@ -68,7 +68,9 @@ export const dev = async ({ projectName, schemaSourceString }: DevArgs) => {
       log(`bundled in ${bundleMs}ms · generating…`)
 
       const generateStart = performance.now()
-      const schemaContents = await toSchemaContents(schemaSource)
+      const schemaContents = await toSchemaContents(schemaSource, {
+        overlays: project.clientJson.overlays
+      })
       const { stats } = await generateLocal({
         bundlePath,
         manifestPath,
@@ -100,7 +102,11 @@ export const dev = async ({ projectName, schemaSourceString }: DevArgs) => {
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
-  const watcher: FSWatcher = chokidar.watch(projectPath, {
+  // The project folder, and each overlay file of the config: an overlay can
+  // be outside the project folder.
+  const watched = [projectPath, ...toOverlayWatchPaths(project.clientJson.overlays)]
+
+  const watcher: FSWatcher = chokidar.watch(watched, {
     ignored: (path: string) => shouldIgnore(path),
     ignoreInitial: true,
     persistent: true

@@ -1,3 +1,4 @@
+import { toHubOverlaysWarning } from '@/lib/config-overlays.ts'
 import { printJsonResult } from '@/lib/project-config.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
@@ -103,6 +104,15 @@ export const renderProjectCreate = async ({
   const baseFiles = baseFilesFlag
     ? await collectProjectBaseFiles(skmtcRoot, projectName)
     : undefined
+
+  // On stderr, so that the result on stdout stays as it is.
+  const overlaysWarning = toHubOverlaysWarning(
+    skmtcRoot.lookupProject(projectName)?.clientJson.overlays
+  )
+
+  if (overlaysWarning !== undefined) {
+    console.error(overlaysWarning)
+  }
 
   const result = await createHeadless({
     skmtcRoot,

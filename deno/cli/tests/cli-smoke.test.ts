@@ -1,3 +1,4 @@
+import * as v from 'valibot'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { dirname, fromFileUrl, join, relative, resolve } from '@std/path'
 
@@ -277,6 +278,19 @@ const runGenerateAgainstServer = async (
 /** A line of a printed stack trace, such as `    at toV3Document (…)`. */
 const STACK_LINE = /^\s+at /m
 
+const failedResult = v.object({
+  type: v.literal('failed'),
+  projectName: v.string(),
+  stage: v.string(),
+  reason: v.string()
+})
+
+/**
+ * The one object that `generate --json` prints on stdout when it cannot read
+ * the schema. An agent parses stdout, so a failure has JSON there too.
+ */
+const toFailedResult = (stdout: string) => v.parse(failedResult, JSON.parse(stdout))
+
 Deno.test({
   name: 'CLI smoke - generate --json with a schema URL that answers 404 fails with the URL and the status',
   sanitizeResources: false,
@@ -290,7 +304,12 @@ Deno.test({
     assertEquals(code, 1)
     assertStringIncludes(stderr, `could not fetch the schema from ${url}: 404 Not Found`)
     assertEquals(STACK_LINE.test(stderr), false, stderr)
-    assertEquals(stdout, '')
+    assertEquals(toFailedResult(stdout), {
+      type: 'failed',
+      projectName: 'cli-smoke',
+      stage: 'schema',
+      reason: `could not fetch the schema from ${url}: 404 Not Found`
+    })
   }
 })
 
@@ -307,7 +326,7 @@ Deno.test({
     assertEquals(code, 1)
     assertStringIncludes(stderr, `the answer from ${url} is not a schema`)
     assertEquals(STACK_LINE.test(stderr), false, stderr)
-    assertEquals(stdout, '')
+    assertStringIncludes(toFailedResult(stdout).reason, `the answer from ${url} is not a schema`)
   }
 })
 

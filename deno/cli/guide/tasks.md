@@ -380,6 +380,63 @@ Key facts:
 - **Formats:** `stylish` (default), `json`, `text`, `github-actions`.
   One format in a run.
 
+<!-- topic overlays: Change the schema with OpenAPI Overlays before generation -->
+## Applying overlays to the schema
+
+```bash
+skmtc overlay openapi.yaml --overlay fixes.yaml --strict   # check an overlay
+skmtc overlay --project <project> --json                   # the schema that generate reads
+skmtc generate <project> --overlay fixes.yaml --json       # other overlays for one run
+```
+
+An OpenAPI Overlay is a JSON or YAML file with a list of actions. Each
+action has a JSONPath `target`, and an `update` to merge into each
+value that the target finds, or `remove: true`. Use one when the
+OpenAPI document is wrong and you cannot change it.
+
+To apply overlays on each run, list them in the project config, next
+to `source`:
+
+```jsonc
+{
+  "source": "https://api.example.com/openapi.json",
+  "overlays": ["./.skmtc/<project>/overlays/fixes.yaml"]
+}
+```
+
+Key facts:
+
+- **Paths are as for `source`.** An entry is an http(s) URL or a path.
+  A relative path starts at the folder that holds `.skmtc/`. For
+  `skmtc overlay`, a path of `--overlay` starts at the current folder.
+- **Order matters.** The overlays apply in the order of the list, each
+  to the result of the one before it.
+- **`--overlay` on `generate` takes the place of the list** for that
+  run.
+- **Targets are for the document as its author wrote it.** For a
+  Swagger 2 document, write Swagger 2 paths.
+- **`generate` stops when an action fails**, with exit `1`: it never
+  generates from a schema with a part of its overlays. An `update` on
+  a string or a number fails. Point the target at the object that
+  holds the value.
+- **A target that finds nothing is a warning** on stderr. The usual
+  cause is that the vendor renamed the value.
+- **`skmtc overlay` exits `0`** when it wrote the document, `1` with
+  `--strict` when an action failed, and `2` for every other failure.
+  `--json` gives `{ failed, overlays: [{ source, error, actions:
+  [{ target, matches, error }] }], document }`. `document` is `null`
+  when `failed` is `true`.
+- **A change to a local overlay file starts a new run** in
+  `skmtc dev`.
+- **`generate --json` prints `{ type: "failed", projectName, stage:
+  "schema", reason }`** and exits `1` when it cannot read the schema or
+  apply an overlay. `status` and `clean` print a warning for an overlay
+  that fails, and go on.
+- **skmtc-hub does not apply overlays yet.** `push` and
+  `project create` do not send `overlays`, and print a warning.
+- **JSONPath:** `$.a.b`, `['a/b']`, `.*`, `..name`, `[0]`, `[-1]`,
+  `['a','b']`, and filters such as `[?(@.deprecated == true)]`.
+
 <!-- topic migrate-config: Move a project off client.json and settings.system -->
 ## Migrating a project off the deprecated config names
 

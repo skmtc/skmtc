@@ -1,3 +1,4 @@
+import { OverlayError } from '@/lib/overlay-headless.ts'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toSchemaContents } from '@/lib/to-schema-contents.ts'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
@@ -20,11 +21,14 @@ import type { ReadOnlyBundle } from '@/lib/create-bundle.ts'
  */
 export const resolveFreshArtifacts = async ({
   schemaSourceString,
+  overlays,
   clientSettings,
   stackUrl,
   buildBundle
 }: {
   schemaSourceString: string | undefined
+  /** The `overlays` of the project config: applied to the schema, as `generate` does. */
+  overlays?: string[]
   clientSettings: ClientSettings | undefined
   stackUrl: string | undefined
   /**
@@ -40,7 +44,7 @@ export const resolveFreshArtifacts = async ({
   try {
     // Resolve the schema before building, so an unreachable source costs
     // no build.
-    const schemaContents = await toSchemaContents(schemaSourceString)
+    const schemaContents = await toSchemaContents(schemaSourceString, { overlays })
 
     // A stack server renders remotely; a local project needs its bundle.
     await using bundle = stackUrl ? undefined : await buildBundle?.()
@@ -57,7 +61,13 @@ export const resolveFreshArtifacts = async ({
     })
 
     return artifacts
-  } catch (_error) {
+  } catch (error) {
+    // A broken overlay is the user's to repair, so it is named: without the
+    // line, `status` and `clean` would compare by lock hash and say nothing.
+    if (error instanceof OverlayError) {
+      console.error(`Warning: ${error.message}`)
+    }
+
     return null
   }
 }

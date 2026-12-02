@@ -22,6 +22,9 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   'status',
   // lint reads the documents it is given. The linter is part of the binary.
   'lint',
+  // overlay reads the documents and the overlays it is given. The module
+  // that applies overlays is part of the binary.
+  'overlay',
   // eject/adopt move files between engine and user ownership — pure
   // local filesystem + config operations.
   'eject',

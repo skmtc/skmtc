@@ -1,0 +1,24 @@
+[package]
+name = "skmtc-overlays"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "skmtc-overlays"
+path = "src/bin/skmtc-overlays.rs"
+
+# The linter's crate reads the documents (JSON and YAML). Without its
+# `wasm-exports`, so that this crate's wasm module has only its own exports.
+[dependencies]
+skmtc-lint = { path = "../skmtc-lint", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

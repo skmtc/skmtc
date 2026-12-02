@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/cli",
-  "version": "0.17.9",
+  "version": "0.17.10",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "imports": {
@@ -10,6 +10,7 @@
     "@skmtc/core": "jsr:@skmtc/core@^0.64.1",
     "@skmtc/convert": "jsr:@skmtc/convert@^0.1.21",
     "@skmtc/server": "jsr:@skmtc/server@^0.6.5",
+    "@std/yaml": "jsr:@std/yaml@^1.1.0",
     "chokidar": "npm:chokidar@^4.0.3",
     "ink": "npm:ink@^8.0.0",
     "@inkjs/ui": "npm:@inkjs/ui@^2.0.0",
@@ -57,7 +58,7 @@
     "test": "deno test --allow-all",
     "test:watch": "deno test --allow-all --watch",
     "test:coverage": "deno test --allow-all --coverage=coverage",
-    "coverage:report": "deno coverage coverage --lcov > coverage.lcov",
+    "coverage:report": "deno coverage coverage --lcov '--exclude=test\\.(js|mjs|ts|jsx|tsx)$' '--exclude=\\.wasm$' > coverage.lcov",
     "coverage:html": "deno coverage coverage --html"
   }
 }

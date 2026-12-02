@@ -49,6 +49,7 @@ version and exits.
 | Command | Purpose                                                                                              | Reference       |
 | ------- | ---------------------------------------------------------------------------------------------------- | --------------- |
 | `lint`  | Check OpenAPI documents with Spectral's `spectral:oas` rules; a drop-in for `spectral lint` (read-only) | [lint](lint.md) |
+| `overlay` | Apply OpenAPI Overlay documents to an OpenAPI document and print the result (read-only) | [overlay](overlay.md) |
 
 ### Ejected files
 

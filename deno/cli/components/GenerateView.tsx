@@ -18,7 +18,12 @@ import { isHttp } from '@/lib/is-http.ts'
 import { existsSync } from '@std/fs/exists'
 import { GenerateBundleTask } from '@/tasks/GenerateBundleTask.tsx'
 import { SchemaLocationTask } from '@/tasks/SchemaLocationTask.tsx'
-import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import {
+  toOverlayWatchPaths,
+  toRunOverlays,
+  toSchemaContents,
+  withOverlays
+} from '@/lib/to-schema-contents.ts'
 import { join } from '@std/path/join'
 import { GenerateWorkerTask } from '../tasks/GenerateWorkerTask.tsx'
 
@@ -27,14 +32,22 @@ type GenerateProps = {
   schemaSourceString: string | undefined
   watchMode: boolean | undefined
   countTokens?: boolean
+  /** `--overlay`: the overlays for this run, in place of `overlays` in the project config. */
+  overlays?: string[]
 }
 
 export const GenerateView = ({
   project,
   schemaSourceString,
   watchMode,
-  countTokens
+  countTokens,
+  overlays: overlayFlags
 }: GenerateProps) => {
+  const overlays = useMemo(
+    () => toRunOverlays({ flags: overlayFlags, config: project.clientJson?.overlays }),
+    [overlayFlags, project]
+  )
+
   const { dispatch, state } = useSkmtc()
 
   const basePath = useMemo(() => {
@@ -99,7 +112,9 @@ export const GenerateView = ({
           taskKey: 'generate-view-content-task',
           include: true,
           state: undefined,
-          render: () => <GenerateTask project={project} countTokens={countTokens} />
+          render: () => (
+            <GenerateTask project={project} countTokens={countTokens} overlays={overlays} />
+          )
         }
       ]}
       leave={() => {
@@ -118,9 +133,11 @@ export const GenerateView = ({
 type GenerateTaskProps = {
   project: Project
   countTokens?: boolean
+  /** The overlays of the run: see `toRunOverlays`. */
+  overlays: string[]
 }
 
-const GenerateTask = ({ project, countTokens }: GenerateTaskProps) => {
+const GenerateTask = ({ project, countTokens, overlays }: GenerateTaskProps) => {
   const { state: taskState } = useTask()
 
   const {
@@ -141,6 +158,7 @@ const GenerateTask = ({ project, countTokens }: GenerateTaskProps) => {
       bundlePath={bundlePath}
       schemaSourceString={schemaLocation}
       countTokens={countTokens}
+      overlays={overlays}
     />
   ) : (
     <RunGenerateTask
@@ -148,6 +166,7 @@ const GenerateTask = ({ project, countTokens }: GenerateTaskProps) => {
       bundlePath={bundlePath}
       schemaSourceString={schemaLocation}
       countTokens={countTokens}
+      overlays={overlays}
     />
   )
 }
@@ -157,13 +176,16 @@ type RunGenerateProps = {
   bundlePath: string
   schemaSourceString: string
   countTokens?: boolean
+  /** The overlays of the run: see `toRunOverlays`. */
+  overlays: string[]
 }
 
 const RunGenerateTask = ({
   project,
   bundlePath,
   schemaSourceString,
-  countTokens
+  countTokens,
+  overlays
 }: RunGenerateProps) => {
   const { state, dispatchMessage } = useSkmtc()
   const { state: taskState, leave } = useTask()
@@ -179,7 +201,7 @@ const RunGenerateTask = ({
   })
 
   useEffect(() => {
-    toSchemaContents(schemaSourceString).then(
+    toSchemaContents(schemaSourceString, { overlays }).then(
       schemaContents =>
         generate({
           project,
@@ -223,13 +245,16 @@ type WatchGenerateProps = {
   bundlePath: string
   schemaSourceString: string
   countTokens?: boolean
+  /** The overlays of the run: see `toRunOverlays`. */
+  overlays: string[]
 }
 
 const WatchGenerateTask = ({
   project,
   bundlePath,
   schemaSourceString,
-  countTokens
+  countTokens,
+  overlays
 }: WatchGenerateProps) => {
   const { state, dispatchMessage } = useSkmtc()
   const { state: taskState, leave } = useTask()
@@ -249,12 +274,13 @@ const WatchGenerateTask = ({
   })
 
   useEffect(() => {
-    setWatcher(chokidar.watch(schemaSourceString))
+    // A change to an overlay file also starts a run.
+    setWatcher(chokidar.watch([schemaSourceString, ...toOverlayWatchPaths(overlays)]))
 
     return () => {
       setWatcher(undefined)
     }
-  }, [schemaSourceString])
+  }, [schemaSourceString, overlays])
 
   useEffect(() => {
     if (activity === 'watching') {
@@ -267,7 +293,9 @@ const WatchGenerateTask = ({
       leave({ state: tasksToState(taskState.tasks) })
     }
 
-    SchemaFile.getFromSource(toSchemaSource(schemaSourceString)).then(
+    SchemaFile.getFromSource(toSchemaSource(schemaSourceString))
+      .then(schema => withOverlays(schema, overlays))
+      .then(
       ({ contents, fileType }) =>
         generate({
           project,

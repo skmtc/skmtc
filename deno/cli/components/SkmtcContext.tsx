@@ -70,6 +70,8 @@ export type ViewStateGenerate = {
   watchMode?: boolean
   /** `true` from `generate --count-tokens`. */
   countTokens?: boolean
+  /** `generate --overlay`: the overlays for this run, in place of `overlays` in the project config. */
+  overlays?: string[]
 }
 
 export type ViewStateDeploy = {

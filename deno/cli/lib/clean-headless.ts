@@ -45,6 +45,8 @@ type CleanHeadlessArgs = {
    *  formatter-config change from a hand edit in the `modified` report.
    *  Absent, or unreachable, degrades to lock-hash-only comparison. */
   schemaSourceString: string | undefined
+  /** The `overlays` of the project config. */
+  overlays?: string[]
   /** `skmtc.config.json#serverUrl` — generate against a deployed stack
    *  server instead of the local bundle, when set. */
   stackUrl: string | undefined
@@ -92,6 +94,7 @@ export const cleanHeadless = async ({
   dryRun,
   clientSettings,
   schemaSourceString,
+  overlays,
   stackUrl,
   buildBundle,
   skmtcRootPath = toRootPath()
@@ -141,6 +144,7 @@ export const cleanHeadless = async ({
   const loadFreshArtifacts = once(() =>
     resolveFreshArtifacts({
       schemaSourceString,
+      overlays,
       clientSettings,
       stackUrl,
       buildBundle: buildProjectBundle

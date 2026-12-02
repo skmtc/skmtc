@@ -54,7 +54,7 @@
     "check": "deno task verify-docs && deno task check-work && deno test --allow-all",
     "test:watch": "deno test --allow-all --watch",
     "test:coverage": "deno test --allow-all --coverage=coverage",
-    "coverage:report": "deno coverage coverage --lcov > coverage.lcov",
+    "coverage:report": "deno coverage coverage --lcov '--exclude=test\\.(js|mjs|ts|jsx|tsx)$' '--exclude=\\.wasm$' > coverage.lcov",
     "coverage:html": "deno coverage coverage --html",
     "verify-docs": "deno run --allow-read --allow-env --allow-run=deno,git docs/verify-docs.ts && deno run --allow-read --allow-run docs/friction-log/verify-catalog.ts && deno run --allow-read --allow-write --allow-run --allow-env docs/doc-test.ts"
   },

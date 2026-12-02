@@ -36,6 +36,10 @@ individual fields.
   // When set, `skmtc generate <project>` works without a schema arg.
   "source": "./openapi.json",
 
+  // Optional. OpenAPI Overlay documents: Skmtc applies them to the
+  // schema, in this order, before it generates.
+  "overlays": ["./.skmtc/my-api/overlays/fixes.yaml"],
+
   // Optional hub bindings (see the top-level field entries below):
   // `project` is the `skmtc push`/`pull` destination, `api` the
   // registered hub schema, `serverUrl` switches `generate` to run
@@ -104,6 +108,32 @@ Supported file types:
 
 The file type is inferred from the URL extension first, then the
 `Content-Type` response header for URLs, then content sniffing.
+
+### `overlays` (top-level, optional)
+
+A list of [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
+documents, in JSON or YAML. Each entry is a path or an http(s) URL, as
+for `source`. A relative path starts at the Skmtc root.
+
+Each command that reads the schema of the project applies the overlays
+first: `generate`, `dev`, `describe`, `status` and `clean`. The overlays
+apply in the order of the list, each to the result of the one before
+it. They apply to the document as its author wrote it, before Skmtc
+converts a Swagger 2 document.
+
+`skmtc generate <project> --overlay <overlay>` uses the overlays of
+its flags for one run, and not this list.
+
+`generate`, `dev` and `describe` stop when Skmtc cannot read an
+overlay, or when an action fails. `status` and `clean` print a warning
+for that overlay and go on: they then compare files by their recorded
+hashes only. A target that finds nothing gives a warning on stderr, and
+the run goes on.
+
+skmtc-hub does not apply overlays yet. `skmtc push` and
+`skmtc project create` do not send `overlays`, and print a warning. `skmtc overlay --project <project>` prints the schema
+after the overlays. See [`skmtc overlay`](../cli/overlay.md) for what
+an action does.
 
 ### `project` (top-level, optional)
 

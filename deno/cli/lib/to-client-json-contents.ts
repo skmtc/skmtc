@@ -2,16 +2,43 @@ import { basename } from '@std/path/basename'
 import { skmtcClientConfig } from '@skmtc/core/Settings'
 import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { reportConfigDeprecations, toConfigLocation } from '@/lib/project-config.ts'
+import { toConfigOverlays } from '@/lib/config-overlays.ts'
 
-/** The config of the project at `projectPath`; `undefined` when it has none, or it does not parse. */
-export const toClientJsonContents = (projectPath: string) => {
+type ReadConfig = { config: unknown; context: string }
+
+/** The JSON of the config file, with the name the file has in an error. */
+const readConfig = (projectPath: string): ReadConfig | undefined => {
   try {
     const location = toConfigLocation(projectPath)
     const config: unknown = JSON.parse(Deno.readTextFileSync(location.path))
 
     reportConfigDeprecations({ projectPath, location, config })
 
-    return parseOrExplain(skmtcClientConfig, config, `${basename(location.path)} at ${location.path}`)
+    return { config, context: `${basename(location.path)} at ${location.path}` }
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/**
+ * The config of the project at `projectPath`, with its `overlays`;
+ * `undefined` when it has none, or it does not parse.
+ *
+ * Throws a `ConfigValidationError` for `overlays` that is not a list of
+ * strings. A run that reads the config as if it had none would generate
+ * with no overlays and say nothing.
+ */
+export const toClientJsonContents = (projectPath: string) => {
+  const read = readConfig(projectPath)
+
+  if (read === undefined) {
+    return undefined
+  }
+
+  const overlays = toConfigOverlays(read.config, read.context)
+
+  try {
+    return { ...parseOrExplain(skmtcClientConfig, read.config, read.context), overlays }
   } catch (_error) {
     return undefined
   }

@@ -15,7 +15,7 @@ import type { generateLocal } from '@/lib/generate-local.ts'
 import { runTypecheck } from '@/lib/typecheck.ts'
 import { offerConfigMigrations } from '@/lib/config-migration-offer.ts'
 import { saveSource, type SaveReport, toSaveBlocker } from '@/lib/save-source.ts'
-import { toConfigLocation } from '@/lib/project-config.ts'
+import { printJsonResult, toConfigLocation } from '@/lib/project-config.ts'
 import { resolve } from '@std/path'
 
 type GenerateSwitchArgs = {
@@ -47,6 +47,8 @@ type GenerateSwitchArgs = {
   saveFlag?: boolean
   /** `true` from `--count-tokens`: count the GPT tokens of the output and report them. */
   countTokens?: boolean
+  /** `--overlay`: the overlays for this run, in place of `overlays` in the project config. */
+  overlays?: string[]
   /** Override for the generation run — tests stub this to skip the worker. */
   generateLocalFn?: typeof generateLocal
 }
@@ -112,6 +114,7 @@ export const generateSwitch = async ({
   anchorsFlag,
   saveFlag,
   countTokens,
+  overlays,
   generateLocalFn
 }: GenerateSwitchArgs) => {
   // `--save` stores the schema argument, so it needs one. This is a wrong
@@ -156,11 +159,22 @@ export const generateSwitch = async ({
   const generateLocalArgs = await toGenerateLocalArgs({
     projectName,
     schemaSourceString,
-    watch
+    watch,
+    overlays
   }).catch(error => {
-    // A schema that cannot be read (an unreachable URL, an error page) is a
-    // failed generate, not a crash.
-    console.error(`Error: ${error instanceof Error ? error.message : String(error)}\n`)
+    // A schema that cannot be read (an unreachable URL, an error page) and an
+    // overlay that cannot be applied are a failed generate, not a crash.
+    const reason = error instanceof Error ? error.message : String(error)
+
+    console.error(`Error: ${reason}\n`)
+
+    // With --json, a failure of this stage has an object on stdout too: an
+    // agent parses stdout before it reads the exit code. A bundle that does
+    // not build and a `--save` with no config still print on stderr only.
+    if (jsonFlag) {
+      printJsonResult({ type: 'failed', projectName, stage: 'schema', reason })
+    }
+
     return Deno.exit(1)
   })
 
@@ -268,7 +282,7 @@ export const generateSwitch = async ({
   // Interactive mode + no resolvable args → mount Ink for the user
   // to fill in the gaps.
   const { renderGenerate } = await import('@/commands/generate.tsx')
-  return await renderGenerate({ projectName, schemaSourceString, watch, countTokens })
+  return await renderGenerate({ projectName, schemaSourceString, watch, countTokens, overlays })
 }
 
 /** The error for a name that is not a project. Exits 2. */

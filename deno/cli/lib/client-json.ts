@@ -7,6 +7,7 @@ import { ConfigValidationError, parseOrExplain } from '@/lib/parse-or-explain.ts
 import { writeFileOrThrow, writeFileSafeDir } from '@/lib/file.ts'
 import type { ProjectKey } from '@/lib/project.ts'
 import { validateBasePath } from '@/lib/validate-base-path.ts'
+import { toConfigOverlays, withConfigOverlays } from '@/lib/config-overlays.ts'
 import {
   reportConfigDeprecations,
   toConfigFileText,
@@ -40,6 +41,12 @@ type ToPathArgs = {
  */
 export class ClientJson {
   contents: SkmtcClientConfig | null
+  /**
+   * `overlays` of the file: the OpenAPI Overlay documents to apply to
+   * `source`. Beside `contents`, because the schema of `contents` does not
+   * have the key (see `config-overlays.ts`). `write` puts it back.
+   */
+  overlays: string[] | undefined
   path: string
   /**
    * The contents as last read from the file, serialized. A command that only
@@ -60,14 +67,13 @@ export class ClientJson {
   async refresh() {
     try {
       const contents = await Deno.readTextFile(this.path)
+      const json: unknown = JSON.parse(contents)
+      const context = `${basename(this.path)} at ${this.path}`
 
-      const parsed = parseOrExplain(
-        skmtcClientConfig,
-        JSON.parse(contents),
-        `${basename(this.path)} at ${this.path}`
-      )
+      const parsed = parseOrExplain(skmtcClientConfig, json, context)
 
       this.contents = parsed
+      this.overlays = toConfigOverlays(json, context)
       this.#readContents = JSON.stringify(parsed)
     } catch (error) {
       // A file that is missing or mid-write keeps the previous contents; a
@@ -99,6 +105,7 @@ export class ClientJson {
     reportConfigDeprecations({ projectPath, location: toConfigLocation(projectPath), config: json })
 
     const clientJson = new ClientJson({ path, contents: parsed })
+    clientJson.overlays = toConfigOverlays(json, `${basename(path)} at ${path}`)
     clientJson.#readContents = JSON.stringify(parsed)
 
     manager.cleanupActions.push(async () => await clientJson.writeIfChanged())
@@ -160,7 +167,10 @@ export class ClientJson {
 
   /** Writes the config to the file it was read from, with its settings keys as they are (see `toConfigFileText`). */
   async write() {
-    await writeFileSafeDir(this.path, toConfigFileText(this.contents))
+    await writeFileSafeDir(
+      this.path,
+      toConfigFileText(withConfigOverlays(this.contents, this.overlays))
+    )
     this.#readContents = JSON.stringify(this.contents)
   }
 

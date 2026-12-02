@@ -431,6 +431,16 @@ The runtime tag on parsed OAS items (`'schema'`, `'parameter'`,
 `'response'`, etc.), used by `OasRef.resolveOnce` for the
 type-integrity check.
 
+### Overlay
+
+An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
+document: a list of actions that change an OpenAPI document. Each
+action has a JSONPath `target`, and an `update` to merge or
+`remove: true`. A project lists its overlays in `overlays` of
+`skmtc.config.json`, and Skmtc applies them to the schema before it
+generates. `skmtc overlay` applies them and prints the result. See
+[How to apply overlays](../using/how-to/apply-overlays.md).
+
 ### Options (caller options)
 
 Typed data the calling generator passes on an insert — `{ options }`

@@ -89,6 +89,8 @@ type StatusHeadlessArgs = {
    *  files against current generated output. Absent, or unreachable,
    *  degrades gracefully (see module doc comment). */
   schemaSourceString: string | undefined
+  /** The `overlays` of the project config. */
+  overlays?: string[]
   /** `skmtc.config.json#serverUrl` — generate against a deployed stack
    *  server instead of the local bundle, when set. */
   stackUrl: string | undefined
@@ -105,6 +107,7 @@ export const statusHeadless = async ({
   projectName,
   clientSettings,
   schemaSourceString,
+  overlays,
   stackUrl,
   buildBundle,
   skmtcRootPath = toRootPath()
@@ -147,6 +150,7 @@ export const statusHeadless = async ({
 
   const freshArtifacts = await resolveFreshArtifacts({
     schemaSourceString,
+    overlays,
     clientSettings,
     stackUrl,
     buildBundle: buildProjectBundle

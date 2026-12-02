@@ -12,6 +12,13 @@ crate-type = ["rlib", "cdylib"]
 name = "skmtc-lint"
 path = "src/bin/skmtc-lint.rs"
 
+# `wasm-exports`: the exports of `src/wasm.rs`. A crate that only reads
+# documents with this one (`skmtc-overlays`) turns it off, so that its own
+# wasm module does not get the linter.
+[features]
+default = ["wasm-exports"]
+wasm-exports = []
+
 [dependencies]
 regress = { version = "0.12.0", features = ["utf16"] }
 url = "2.5.9"
