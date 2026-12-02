@@ -126,8 +126,10 @@ export class RubyFile extends CodeFileBase {
     })
 
     const body = new RubyBody([
-      ...Array.from(namespaces.values(), namespace => this.#toModules(namespace, project, [])),
-      this.#toModules(this.namespace, project, Array.from(this.index.definitions.values()))
+      ...Array.from(namespaces.values()).flatMap(namespace =>
+        this.#toStatements(namespace, project, [])
+      ),
+      ...this.#toStatements(this.namespace, project, Array.from(this.index.definitions.values()))
     ])
 
     return `${header}
@@ -136,12 +138,16 @@ module ${this.root.name}${body}
 `
   }
 
-  /** The modules of one folder, with the `autoload` lines of its constants. */
-  #toModules(
+  /**
+   * The `autoload` lines of the constants of one folder, and then the
+   * definitions, inside the modules of the folder. The top folder has no
+   * module below the root, so its statements stand in the root module.
+   */
+  #toStatements(
     namespace: RubyNamespace,
     imports: RubyImport[],
     definitions: Stringable[]
-  ): RubyModules {
+  ): RubyListItem<Stringable>[] {
     const folder = dirname(toWorkspacePath(this.path))
 
     const autoloads = imports
@@ -151,10 +157,14 @@ module ${this.root.name}${body}
           new RubyAutoload({ name, path: relative(folder, toWorkspacePath(path)) })
       )
 
-    return new RubyModules({
-      names: namespace.names,
-      statements: [autoloads.length === 0 ? undefined : RubyList.toLines(autoloads), ...definitions]
-    })
+    const statements = [
+      autoloads.length === 0 ? undefined : RubyList.toLines(autoloads),
+      ...definitions
+    ]
+
+    const [name, ...rest] = namespace.names
+
+    return name === undefined ? statements : [new RubyModules({ name, rest, statements })]
   }
 }
 
@@ -201,8 +211,10 @@ export class RubyGeneratedNotice {
 }
 
 type RubyModulesArgs = {
-  /** The modules from the outside in. With none, the statements stand alone. */
-  names: string[]
+  /** The outer module. */
+  name: string
+  /** The modules inside it, from the outside in. */
+  rest: string[]
   statements: RubyListItem<Stringable>[]
 }
 
@@ -217,21 +229,20 @@ type RubyModulesArgs = {
  * ```
  */
 class RubyModules {
-  name: string | undefined
-  inner: RubyBody | RubyList
+  name: string
+  body: RubyBody
 
-  constructor({ names, statements }: RubyModulesArgs) {
-    const [name, ...rest] = names
+  constructor({ name, rest, statements }: RubyModulesArgs) {
+    const [next, ...inner] = rest
 
     this.name = name
 
-    this.inner =
-      name === undefined
-        ? RubyList.toParagraphs(statements)
-        : new RubyBody([new RubyModules({ names: rest, statements })])
+    this.body = new RubyBody(
+      next === undefined ? statements : [new RubyModules({ name: next, rest: inner, statements })]
+    )
   }
 
   toString(): string {
-    return this.name === undefined ? `${this.inner}` : `module ${this.name}${this.inner}`
+    return `module ${this.name}${this.body}`
   }
 }

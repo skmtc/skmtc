@@ -27,7 +27,7 @@ import { RubyComment } from '@/src/RubyComment.ts'
 import { RubyDoBlock } from '@/src/RubyDoBlock.ts'
 import { RubyHash, RubyPair } from '@/src/RubyHash.ts'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyList } from '@/src/RubyList.ts'
+import { RubyLateList, RubyList } from '@/src/RubyList.ts'
 import {
   RubyKeywordParameter,
   RubyMethod,
@@ -231,7 +231,7 @@ Deno.test('the small expressions render one form each', () => {
   const read = new RubyHashRead({ receiver: 'hash', key: 'ship#{to}' })
 
   assertEquals(`${read}`, 'hash["ship\\#{to}"]')
-  assertEquals(`${new RubyGuarded({ subject: read, value: 'x' })}`, 'hash["ship\\#{to}"] && x')
+  assertEquals(`${new RubyGuarded({ subject: read, value: 'x', nilable: true })}`, 'hash["ship\\#{to}"] && x')
   assertEquals(`${new RubyAssignment({ target: 'response', value: 'x' })}`, 'response = x')
   assertEquals(`${new RubyMemoized({ name: 'pets', value: 'x' })}`, '@pets ||= x')
   assertEquals(`${new RubyNil()}`, 'nil')
@@ -249,4 +249,13 @@ Deno.test('the YARD types render an array, a hash and a value that can be nil', 
     `${new RubyYardAttribute({ name: 'id', type: 'String', description: 'The id.' })}`,
     '@!attribute [r] id\n  @return [String] The id.'
   )
+})
+
+Deno.test('RubyLateList reads its items when it renders', () => {
+  const items: string[] = []
+  const list = new RubyLateList(items, { separator: ', ' })
+
+  items.push('a', 'b')
+
+  assertEquals(`${list}`, 'a, b')
 })

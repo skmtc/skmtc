@@ -60,7 +60,13 @@ export {
   type RubyImportGroup
 } from '@/src/RubyImport.ts'
 export { RubyNamespace, RubyRootNamespace, DEFAULT_NAMESPACE } from '@/src/RubyNamespace.ts'
-export { RubyConstantRef, RubyTopConstant, type RubyConstantRefArgs } from '@/src/RubyConstant.ts'
+export {
+  RubyConstantRef,
+  RubyNestedConstant,
+  RubyTopConstant,
+  type RubyConstantRefArgs,
+  type RubyNestedConstantArgs
+} from '@/src/RubyConstant.ts'
 export {
   RubyAssignment,
   RubyBlockCall,
@@ -112,7 +118,12 @@ export { toRubyModelProjectionBase } from '@/src/toRubyModelProjectionBase.ts'
 export { toRubyOasOperationProjectionBase } from '@/src/toRubyOasOperationProjectionBase.ts'
 export { toRubyOasOperationIndexBase } from '@/src/toRubyOasOperationIndexBase.ts'
 
-export { RubyList, type RubyListItem, type RubyListOptions } from '@/src/RubyList.ts'
+export {
+  RubyLateList,
+  RubyList,
+  type RubyListItem,
+  type RubyListOptions
+} from '@/src/RubyList.ts'
 export { RubyIndented } from '@/src/RubyIndented.ts'
 export { RubyComment } from '@/src/RubyComment.ts'
 export { RubyBody, type RubyBodyOptions } from '@/src/RubyBody.ts'
@@ -123,6 +134,7 @@ export {
   RubyParameters,
   RubyKeywordParameter,
   RubyPositionalParameter,
+  RubySplat,
   RubySuper,
   type RubyMethodArgs,
   type RubyMethodValueArgs,

@@ -153,24 +153,28 @@ export type RubyGuardedArgs = {
   subject: Stringable
   /** The expression that reads the subject. It runs only when the subject is there. */
   value: Stringable
+  /** Whether the subject can be `nil`. A subject that cannot be has no guard. */
+  nilable: boolean
 }
 
 /**
  * An expression that runs only when a value is there:
  * `hash["placedAt"] && ::Time.iso8601(hash["placedAt"])`. For `nil` it
- * gives `nil`.
+ * gives `nil`. A subject that cannot be `nil` has the expression alone.
  */
 export class RubyGuarded {
   subject: Stringable
   value: Stringable
+  nilable: boolean
 
-  constructor({ subject, value }: RubyGuardedArgs) {
+  constructor({ subject, value, nilable }: RubyGuardedArgs) {
     this.subject = subject
     this.value = value
+    this.nilable = nilable
   }
 
   toString(): string {
-    return `${this.subject} && ${this.value}`
+    return this.nilable ? `${this.subject} && ${this.value}` : `${this.value}`
   }
 }
 

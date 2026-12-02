@@ -48,3 +48,22 @@ export class RubyList<Item extends Stringable = Stringable> {
     return this.values.join(this.separator)
   }
 }
+
+/**
+ * A list that reads its items when it renders, for an array that grows
+ * after the constructor: the classes that a class holds arrive while its
+ * members are built. `undefined` and `null` are absent items.
+ */
+export class RubyLateList<Item extends Stringable = Stringable> {
+  items: RubyListItem<Item>[]
+  separator: string
+
+  constructor(items: RubyListItem<Item>[], { separator }: RubyListOptions) {
+    this.items = items
+    this.separator = separator
+  }
+
+  toString(): string {
+    return `${new RubyList(this.items, { separator: this.separator })}`
+  }
+}

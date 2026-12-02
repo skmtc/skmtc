@@ -76,3 +76,25 @@ class RubyModulePrefix {
     return `${this.name}::`
   }
 }
+
+/** Constructor arguments for {@link RubyNestedConstant}. */
+export type RubyNestedConstantArgs = {
+  /** The class or the module that holds the constant. */
+  owner: { toString(): string }
+  name: string
+}
+
+/** A constant that a class or a module holds, read through it: `Order::Gift`. */
+export class RubyNestedConstant {
+  owner: { toString(): string }
+  name: string
+
+  constructor({ owner, name }: RubyNestedConstantArgs) {
+    this.owner = owner
+    this.name = name
+  }
+
+  toString(): string {
+    return `${this.owner}::${this.name}`
+  }
+}

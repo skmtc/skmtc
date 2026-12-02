@@ -5,8 +5,9 @@ import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 
 /** Constructor arguments for {@link RubyMethod}. */
 export type RubyMethodArgs = {
-  /** The name as the head writes it: `to_h`, or `self.from_hash` for a method of the class. */
   name: string
+  /** Whether the method is one of the class itself: `def self.from_hash`. */
+  singleton?: boolean
   parameters?: RubyListItem<Stringable>[]
   statements: RubyListItem<Stringable>[]
   /** The comment above the method: its description and its YARD tags. */
@@ -27,17 +28,21 @@ export type RubyMethodArgs = {
  */
 export class RubyMethod {
   name: string
+  singleton: boolean
   value: RubyMethodValue
   comment: RubyComment
 
-  constructor({ name, parameters, statements, documentation }: RubyMethodArgs) {
+  constructor({ name, singleton = false, parameters, statements, documentation }: RubyMethodArgs) {
     this.name = name
+    this.singleton = singleton
     this.value = new RubyMethodValue({ parameters, statements })
     this.comment = new RubyComment(documentation)
   }
 
   toString(): string {
-    return `${this.comment}def ${this.name}${this.value}`
+    return this.singleton
+      ? `${this.comment}def self.${this.name}${this.value}`
+      : `${this.comment}def ${this.name}${this.value}`
   }
 }
 
@@ -146,5 +151,22 @@ export class RubyKeywordParameter {
 export class RubySuper {
   toString(): string {
     return 'super'
+  }
+}
+
+/**
+ * The parameter that takes every other argument by its place, and the
+ * argument that passes them on: `*args`, or `*` alone for arguments that
+ * the method does not read.
+ */
+export class RubySplat {
+  name: string
+
+  constructor(name: string = '') {
+    this.name = name
+  }
+
+  toString(): string {
+    return `*${this.name}`
   }
 }
