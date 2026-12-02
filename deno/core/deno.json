@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.64.2",
+  "version": "0.64.3",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -112,7 +112,22 @@
     "./toSchemasV3": "./parse/v3-0/schema/toSchemasV3.ts",
     "./GeneratorType": "./types/GeneratorType.ts",
     "./matchPackage": "./helpers/matchPackage.ts",
-    "./OasParameterTypes": "./oas/parameter/parameter-types.ts"
+    "./OasParameterTypes": "./oas/parameter/parameter-types.ts",
+    "./Index": "./dsl/Index.ts",
+    "./MarkdownFile": "./dsl/MarkdownFile.ts",
+    "./readEnrichments": "./enrichments/readEnrichments.ts",
+    "./collateExamples": "./helpers/collateExamples.ts",
+    "./OasExample": "./oas/example/Example.ts",
+    "./OasHeader": "./oas/header/Header.ts",
+    "./OasLink": "./oas/link/Link.ts",
+    "./OasMediaType": "./oas/mediaType/MediaType.ts",
+    "./jsonMediaType": "./oas/mediaType/jsonMediaType.ts",
+    "./OasRefData": "./oas/ref/ref-types.ts",
+    "./OasRequestBody": "./oas/requestBody/RequestBody.ts",
+    "./OasSecurityRequirement": "./oas/securityRequirement/SecurityRequirement.ts",
+    "./OasSecurityScheme": "./oas/securitySchemes/SecurityScheme.ts",
+    "./OasUnknown": "./oas/unknown/Unknown.ts",
+    "./ModuleSelect": "./types/ModuleSelect.ts"
   },
   "tasks": {
     "publish": "deno task publish:deno",
