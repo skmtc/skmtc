@@ -65,7 +65,9 @@ its own package with no import.
   `basePath`. The packages start below the last folder of `basePath`
   with the name `scala` or `scala-…`: `./src/main/scala/com/acme/petstore`
   gives `package com.acme.petstore`. With no such folder, the last folder
-  of `basePath` is the package, and `api` when there is none.
+  of `basePath` is the first part of the package. With no `basePath`,
+  it is `api`. Each folder below `'@/'` adds a part: with no `basePath`,
+  `'@/models/Pet.scala'` gives `package api.models`.
   `toPackageName(path, settings)` gives the name.
 - **Two files of the package can declare one name, and the engine does
   not see it.** A file knows its own definitions only. The compiler
@@ -360,6 +362,12 @@ Where the generated code differs, and why:
   each member. The reference has a sealed trait that each member
   extends. A member can then be in two unions, and the generator needs
   no search of the document.
+- The value of each case of such an `enum` comes from the `enum` of the
+  discriminator property in the member. The reference takes it from
+  `discriminator.mapping`. The encoder of the member then writes the
+  value that the decoder reads. A member with no such `enum` makes the
+  union `Json`, because core's `OasUnion.isDiscriminable()` does not
+  read `mapping`.
 - A union with no discriminator is `Json`. The reference has a sealed
   trait for each union.
 - The name of a method comes from its HTTP method and its path
