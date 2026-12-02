@@ -14,7 +14,7 @@
  *   projection base.
  * - Producers for Scala syntax: {@link ScalaCaseClass}, {@link ScalaField},
  *   {@link ScalaEnum}, {@link ScalaEnumCase}, {@link ScalaObject},
- *   {@link ScalaOption}, {@link ScalaIndented}, {@link ScalaList} and
+ *   {@link ScalaOption}, {@link ScalaGeneric}, {@link ScalaIndented}, {@link ScalaList} and
  *   {@link ScalaDoc}. Each is a class that stores its parts and renders
  *   them in `toString()`.
  * - Names and literals: {@link ScalaName}, {@link ScalaNameScope},
@@ -69,9 +69,10 @@ export {
 export { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
 
 export { ScalaList, type ScalaListItem, type ScalaListOptions } from '@/src/ScalaList.ts'
-export { ScalaIndented } from '@/src/ScalaIndented.ts'
+export { ScalaIndented, type ScalaIndentedOptions } from '@/src/ScalaIndented.ts'
 export { ScalaDoc } from '@/src/ScalaDoc.ts'
 export { ScalaOption, type ScalaOptionArgs } from '@/src/ScalaOption.ts'
+export { ScalaGeneric, type ScalaGenericArgs } from '@/src/ScalaGeneric.ts'
 export { ScalaCaseClass, ScalaField, type ScalaFieldArgs } from '@/src/ScalaCaseClass.ts'
 export {
   ScalaEnum,

@@ -19,7 +19,7 @@ Each module has an export path of its own. Import
 | The language seam | `scala`, `ScalaSnippet`, `ScalaFile`, `ScalaImport`, `ScalaIdentifier`, `ScalaDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toScalaModelProjectionBase` |
 | Identifier kinds | `createCaseClass`, `createEnum`, `createType` |
-| Producers | `ScalaCaseClass`, `ScalaField`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaIndented`, `ScalaList`, `ScalaDoc` |
+| Producers | `ScalaCaseClass`, `ScalaField`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaGeneric`, `ScalaIndented`, `ScalaList`, `ScalaDoc` |
 | Names and literals | `ScalaName`, `ScalaNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toPackageName` |
 
 ## What Scala changes

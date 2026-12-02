@@ -6,6 +6,7 @@ import { ScalaIndented } from '@/src/ScalaIndented.ts'
 import { ScalaList } from '@/src/ScalaList.ts'
 import { ScalaObject } from '@/src/ScalaObject.ts'
 import { ScalaOption } from '@/src/ScalaOption.ts'
+import { ScalaGeneric } from '@/src/ScalaGeneric.ts'
 
 Deno.test('ScalaList leaves out an absent item and keeps a falsy value', () => {
   assertEquals(`${ScalaList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
@@ -16,6 +17,7 @@ Deno.test('ScalaList leaves out an absent item and keeps a falsy value', () => {
 
 Deno.test('ScalaIndented puts two spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new ScalaIndented('a\n\nb')}`, '  a\n\n  b')
+  assertEquals(`${new ScalaIndented('a\nb', { levels: 3 })}`, '      a\n      b')
 })
 
 Deno.test('ScalaDoc renders one line, several lines, and nothing for no text', () => {
@@ -36,6 +38,14 @@ Deno.test('ScalaDoc keeps the text from the end of the comment and from a commen
 Deno.test('ScalaOption wraps a type whose value can be absent', () => {
   assertEquals(`${new ScalaOption({ type: 'String', optional: true })}`, 'Option[String]')
   assertEquals(`${new ScalaOption({ type: 'String', optional: false })}`, 'String')
+})
+
+Deno.test('ScalaGeneric renders a type with its type arguments', () => {
+  assertEquals(`${new ScalaGeneric({ name: 'List', arguments: ['Pet'] })}`, 'List[Pet]')
+  assertEquals(
+    `${new ScalaGeneric({ name: 'Map', arguments: ['String', undefined, 'Json'] })}`,
+    'Map[String, Json]'
+  )
 })
 
 Deno.test('ScalaCaseClass renders a field on each line, with its comment and its default', () => {

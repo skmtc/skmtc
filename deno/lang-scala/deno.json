@@ -18,6 +18,7 @@
     "./ScalaIndented": "./src/ScalaIndented.ts",
     "./ScalaDoc": "./src/ScalaDoc.ts",
     "./ScalaOption": "./src/ScalaOption.ts",
+    "./ScalaGeneric": "./src/ScalaGeneric.ts",
     "./ScalaCaseClass": "./src/ScalaCaseClass.ts",
     "./ScalaEnum": "./src/ScalaEnum.ts",
     "./ScalaObject": "./src/ScalaObject.ts",
@@ -32,6 +33,11 @@
   "tasks": {
     "publish": "deno publish --allow-slow-types --allow-dirty",
     "test": "deno test --allow-all"
+  },
+  "lint": {
+    "rules": {
+      "exclude": ["no-slow-types"]
+    }
   },
   "imports": {
     "@/": "./",

@@ -1,8 +1,14 @@
 import type { Stringable } from '@skmtc/core/dsl'
 
+/** Options for {@link ScalaIndented}. */
+export type ScalaIndentedOptions = {
+  /** How many levels deeper the content is. Defaults to 1. */
+  levels?: number
+}
+
 /**
- * Content one level deeper: each line that is not empty gets two spaces,
- * which is what `scalafmt` writes.
+ * Content some levels deeper: each line that is not empty gets two spaces
+ * for each level, which is what `scalafmt` writes.
  *
  * Scala 3 reads the indentation of a line as the block it belongs to. A
  * producer renders its own lines from column 0, and the producer that
@@ -10,15 +16,19 @@ import type { Stringable } from '@skmtc/core/dsl'
  */
 export class ScalaIndented {
   content: Stringable
+  levels: number
 
-  constructor(content: Stringable) {
+  constructor(content: Stringable, { levels = 1 }: ScalaIndentedOptions = {}) {
     this.content = content
+    this.levels = levels
   }
 
   toString(): string {
+    const indent = '  '.repeat(this.levels)
+
     return `${this.content}`
       .split('\n')
-      .map(line => (line === '' ? '' : `  ${line}`))
+      .map(line => (line === '' ? '' : `${indent}${line}`))
       .join('\n')
   }
 }
