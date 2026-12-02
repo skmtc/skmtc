@@ -67,6 +67,9 @@ Deno.test('RsName keeps a type apart from the names that Rust code reads with no
   assertEquals(new RsName('hash_map').toPascal(), 'HashMap_')
   // The trap: only the whole name is reserved.
   assertEquals(new RsName('ResultPage').toPascal(), 'ResultPage')
+  // A variant is read after the name of its enum.
+  assertEquals(new RsName('string').toVariant(), 'String')
+  assertEquals(new RsName('self').toVariant(), 'Self_')
 })
 
 Deno.test('RsName gives a module a plain name, and no module is named mod', () => {

@@ -15,9 +15,10 @@ const WORD = /\p{Lu}+(?!\p{Ll})\p{Nd}*|\p{Lu}?[\p{Ll}\p{Nd}]+|\p{Lo}+/gu
  * function and a module are in snake case. An acronym is one word: `petID`
  * is `PetId` or `pet_id`.
  *
- * The three forms are:
+ * The forms are:
  *
- * - {@link toPascal}: a struct, an enum, a variant, an alias (`PetId`);
+ * - {@link toPascal}: a struct, an enum, an alias (`PetId`), and
+ *   {@link toVariant} for a variant of an enum;
  * - {@link toSnake}: a field, a function, a parameter (`pet_id`);
  * - {@link toModuleName}: a module and its file (`pet_id`).
  *
@@ -41,9 +42,21 @@ export class RsName {
    * (`Option`, `Result`) get a trailing underscore.
    */
   toPascal(): string {
+    const name = this.toVariant()
+
+    return rustReservedTypeNames.has(name) ? `${name}_` : name
+  }
+
+  /**
+   * The form of a variant of an enum: `InTransit`. It is the form of a
+   * type, but a variant is read after the name of its enum
+   * (`Value::String`), so it can have a name that Rust code reads with no
+   * path.
+   */
+  toVariant(): string {
     const name = this.words.map(word => new RsWord(word).toTitle()).join('')
 
-    if (rustKeywords.has(name) || rustReservedTypeNames.has(name)) {
+    if (rustKeywords.has(name)) {
       return `${name}_`
     }
 

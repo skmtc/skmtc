@@ -7,19 +7,19 @@ writes Rust.
 Renders: `'.rs'`. Generated code targets the 2021 edition of Rust or
 later.
 
-**Status:** the language layer is new in 0.2.0, and not on JSR yet. Two
-generators in `skmtc-generators` use it: `@skmtc/gen-rust-serde` (models)
-and `@skmtc/gen-rust-reqwest` (an SDK).
+**Status:** the language layer is new in 0.2.0. Two generators in
+`skmtc-generators` use it: `@skmtc/gen-rust-serde` (models) and
+`@skmtc/gen-rust-reqwest` (an SDK).
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
-| The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsIdentifier`, `RsDefinition`, `register`, `defineAndRegister` |
+| The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsModulePath`, `RsIdentifier`, `RsDefinition`, `register`, `registerModule`, `defineAndRegister` |
 | Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsOasOperationIndexBase` |
-| Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction` |
-| Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsImpl`, `RsChain`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment` |
-| Names and literals | `RsName`, `RsNameScope`, `toInlineTypeName`, `findInlineType`, `toModuleName`, `toModuleFilePath`, `toStringLiteral` |
+| Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction`, `createImpl` |
+| Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsDerive`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsOption`, `RsVec`, `RsBox`, `RsUnit`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsReceiver`, `RsChain`, `RsAwait`, `RsTraitImpl`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment`, `RsStringLiteral` |
+| Names and literals | `RsName`, `RsNameScope`, `toInlineTypeName`, `defineInlineType`, `toModuleName`, `toModuleFilePath`, `toStringLiteral`, `rustKeywords`, `rustReservedTypeNames` |
 
 Each module has an export path of its own. Import from that path, and
 not from the root of the package:
@@ -35,34 +35,44 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
   compiles a file only when a `mod` line names it. So each projection
   with a file of its own adds a line to the `mod.rs` of its folder, and
   makes its name public from there: `pub mod order;` and
-  `pub use order::Order;`. An Index does the same for its file, and a
-  member of an Index adds nothing. Your crate declares the folder once,
-  by hand: `pub mod models;`.
-- **A function of a type is in an `impl` block.** An Index is a struct
-  that gets one function for each operation. Give its `definitions` to
-  an `RsImpl`, which renders them in the block after the struct. The
-  block holds the kinds `fn` and `asyncFn`, and no other kind.
+  `pub use order::Order;`. A folder is a module too, and the `mod.rs` of
+  the folder above declares it: `pub mod types;`. An Index declares its
+  file, and a member of an Index adds nothing. Your crate declares the
+  root folder once, by hand: `pub mod api;`.
+- **A function of a type is in an `impl` block.** An Index is that
+  block: its kind is `impl`, and its `typeName` is the type that gets
+  the functions (`client::Client`). Give its `definitions` to an
+  `RsBlock`. The block holds the kinds `fn` and `asyncFn`, and no other
+  kind.
 - **The engine adds `.generated` to the name of a file.** Rust looks for
   the module `order` in `order.rs`, so the `mod.rs` then says where the
   file is: `#[path = "order.generated.rs"]`. Set
   `settings.generatedSuffix` to `""` to get `order.rs` and a plain
   `pub mod order;`.
 - **A `use` names an item of a module.** `register` takes the names by
-  module: `imports: { serde: ['Serialize', 'Deserialize'] }`. A
-  definition in another file of the folder is
-  `use super::order::Order;`, and the engine registers it. A file in
-  another folder stops the run: its path starts at the root of the
-  crate, which the engine does not know.
+  module: `imports: { serde: ['Serialize', 'Deserialize'] }`. The engine
+  registers a definition in another file, and the file writes the path
+  from itself to that file: `use super::order::Order;` in the same
+  folder, and `use super::types::order::Order;` from the folder above.
+  The path never names the root of the crate, which the engine does not
+  know.
 - **A name is one definition in a folder.** The `mod.rs` makes each model
   public from the folder, so `toNameScope` is the folder of the file.
 - **The case of a name is a rule of style.** `RsName` writes a name of
   the document as a type (`PetId`), a field (`pet_id`) or a module
-  (`pet_id`). A field that is a keyword is in its raw form (`r#type`).
+  (`pet_id`). A name that Rust keeps gets a trailing underscore: the
+  field `type_`, the type `Result_`.
 - **A comment and the attributes are above the declaration.** A
   definition reads the `description` field and the `attributes` field of
   its value, and writes them above the head: `/// A pet.`, then
   `#[derive(…)]`. The description is a string, or a producer that the
-  comment reads when it renders.
+  comment reads when it renders. It reads the `implementations` field
+  too, and writes each one after the declaration:
+  `impl<'de> Deserialize<'de> for Pet { … }`.
+- **An inline schema needs a declaration with a name.**
+  `defineInlineType` declares it beside the definition that uses it,
+  named from its place in the document (`OrderShipTo`). The second
+  schema of a name in a file gets a number.
 - **An alias and a constant end with a semicolon.** The definition
   writes it, so the value of an alias is only its type.
 - **A generated file says so.** Each file starts with

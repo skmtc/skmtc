@@ -40,3 +40,20 @@ export const toStringLiteral = (value: string): string => {
 
   return `"${text}"`
 }
+
+/**
+ * A text of the document as a Rust string literal, for a producer that
+ * holds it: the field keeps the text, and the literal is written when the
+ * producer renders.
+ */
+export class RsStringLiteral {
+  value: string
+
+  constructor(value: string) {
+    this.value = value
+  }
+
+  toString(): string {
+    return toStringLiteral(this.value)
+  }
+}

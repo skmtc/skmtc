@@ -151,5 +151,5 @@ export {
   toModuleFilePath,
   toModuleName
 } from '@/src/toModuleName.ts'
-export { toStringLiteral } from '@/src/toStringLiteral.ts'
+export { RsStringLiteral, toStringLiteral } from '@/src/toStringLiteral.ts'
 export { rustKeywords, rustReservedTypeNames, rustStandardCrates } from '@/src/keywords.ts'

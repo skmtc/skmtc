@@ -49,7 +49,7 @@ export type RsFieldArgs = {
  * pub pet_name: String,
  * ```
  *
- * A field that is not `exported` is private to its module: `client: ApiClient,`.
+ * A field that is not `exported` is private to its module: `client: reqwest::Client,`.
  */
 export class RsField {
   name: string
