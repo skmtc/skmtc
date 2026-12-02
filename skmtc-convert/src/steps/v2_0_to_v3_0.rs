@@ -74,7 +74,7 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
 
     // Read before the keys go: they decide the media types of the bodies.
     let has_produces = document_has_produces(document);
-    let root_has_produces = document.get("produces").is_some();
+    let root_has_produces = is_list(document.get("produces"));
     let consumes = string_list(document.get("consumes"));
     let produces = string_list(document.get("produces"));
 
@@ -104,8 +104,8 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         }
     }
     if let Some(Value::Object(schemes)) = &mut security_schemes {
-        for (_, scheme) in schemes.iter_mut() {
-            convert_security_scheme(scheme);
+        for (name, scheme) in schemes.iter_mut() {
+            convert_security_scheme(scheme, &util::child_pointer("#/securityDefinitions", name), notes);
         }
     }
 
@@ -137,7 +137,6 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         bodies: &bodies,
         consumes: consumes.as_deref(),
         produces: produces.as_deref(),
-        has_produces,
         root_has_produces,
         origin: &origin,
         security: &names.security,
@@ -155,15 +154,15 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     for key in ["paths", "x-ms-paths"] {
         if let Some(Value::Object(paths)) = util::get_mut(document, key) {
             let pointer = format!("#/{}", util::pointer_part(key));
-            for (path, item) in paths.iter_mut() {
+            // An `x-` key among the paths is an extension, not a path.
+            for (path, item) in paths.iter_mut().filter(|(path, _)| !path.starts_with("x-")) {
                 convert_path_item(item, &util::child_pointer(&pointer, path), &context, notes);
             }
         }
     }
 
     rename_security(util::get_mut(document, "security"), &names.security);
-    util::remove(document, "consumes");
-    util::remove(document, "produces");
+    remove_media_lists(document);
 
     // After the paths: the choice of a media type reads `type: file` through
     // a `$ref`.
@@ -183,7 +182,7 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     if let Some(components) = util::get_mut(document, "components") {
         for (key, section) in sections {
             if let Some(section) = section.filter(|section| !section.is_empty()) {
-                util::set(components, key, section);
+                merge_section(components, key, section, notes);
             }
         }
     }
@@ -202,8 +201,6 @@ struct Context<'a> {
     /// `consumes` of the root, when it is a list.
     consumes: Option<&'a [String]>,
     produces: Option<&'a [String]>,
-    /// Whether the root or any operation has a `produces` key.
-    has_produces: bool,
     /// Whether the root has a `produces` key, of any type.
     root_has_produces: bool,
     origin: &'a Origin,
@@ -228,6 +225,21 @@ fn string_list(value: Option<&Value>) -> Option<Vec<String>> {
         }
     }
     Some(list)
+}
+
+fn is_list(value: Option<&Value>) -> bool {
+    matches!(value, Some(Value::Array(_)))
+}
+
+/// Takes `consumes` and `produces` out of an object, as their media types
+/// are now in `content`. One that is not a list says nothing that was read,
+/// so it stays as it is.
+fn remove_media_lists(value: &mut Value) {
+    for key in ["consumes", "produces"] {
+        if is_list(value.get(key)) {
+            util::remove(value, key);
+        }
+    }
 }
 
 /// Takes the keys `old` and `key` out of an object, and puts `key` with the
@@ -379,10 +391,9 @@ fn rewrite_ref(text: &str, names: &Names) -> Option<String> {
         (rest, &names.parameters, "#/components/parameters/")
     } else if let Some(rest) = text.strip_prefix("#/responses/") {
         (rest, &names.responses, "#/components/responses/")
-    } else if let Some(rest) = text.strip_prefix("#/securityDefinitions/") {
-        (rest, &names.security, "#/components/securitySchemes/")
     } else {
-        return None;
+        let rest = text.strip_prefix("#/securityDefinitions/")?;
+        (rest, &names.security, "#/components/securitySchemes/")
     };
     let (part, tail) = match rest.find('/') {
         Some(at) => rest.split_at(at),
@@ -401,27 +412,106 @@ fn rewrite_ref(text: &str, names: &Names) -> Option<String> {
     Some(format!("{target}{name}{tail}"))
 }
 
-/// Gives every `$ref` in the document its new place. Not recursive, so the
-/// depth of the document does not matter.
+/// What the keys of an object are, for the walk that rewrites `$ref`.
+#[derive(Clone, Copy, PartialEq)]
+enum Keys {
+    /// The root of the document.
+    Root,
+    /// Keywords, as in a schema or an operation. An `x-` key here is an
+    /// extension, and `example`, `enum` and `default` hold data.
+    Keywords,
+    /// Names chosen by the author, as in `properties` or `definitions`. Any
+    /// name can be here, `x-foo` and `default` too.
+    Names,
+    /// Paths or response codes. An `x-` key here is an extension.
+    Codes,
+}
+
+/// The extensions that this step turns into keywords of 3.0, or converts
+/// like keywords. Their references must move with the rest.
+const CONVERTED_EXTENSIONS: [&str; 6] =
+    ["x-ms-paths", "x-oneOf", "x-anyOf", "x-not", "x-trace", "x-amazon-apigateway-any-method"];
+
+/// The keys of an object of `Keys::Keywords` that hold data, not schemas.
+const DATA_KEYS: [&str; 4] = ["example", "examples", "enum", "default"];
+
+/// Gives every `$ref` in the document its new place. Extensions and example
+/// data are left as they are: a `$ref` there is data, not a reference.
+/// Not recursive, so the depth of the document does not matter.
 fn rewrite_refs(document: &mut Value, names: &Names) {
-    let mut stack = vec![document];
-    while let Some(value) = stack.pop() {
+    let mut stack = vec![(document, Keys::Root)];
+    while let Some((value, keys)) = stack.pop() {
         match value {
-            Value::Array(items) => stack.extend(items.iter_mut()),
+            Value::Array(items) => stack.extend(items.iter_mut().map(|item| (item, Keys::Keywords))),
             Value::Object(members) => {
                 for (key, child) in members.iter_mut() {
+                    let key = &**key;
+                    if keys != Keys::Names {
+                        if key.starts_with("x-") && !CONVERTED_EXTENSIONS.contains(&key) {
+                            continue;
+                        }
+                        if keys != Keys::Codes && DATA_KEYS.contains(&key) {
+                            continue;
+                        }
+                    }
+                    let child_keys = match (keys, key) {
+                        (Keys::Names | Keys::Codes, _) => Keys::Keywords,
+                        (Keys::Root, "parameters" | "responses") => Keys::Names,
+                        (_, "properties" | "patternProperties" | "definitions" | "headers" | "securityDefinitions") => Keys::Names,
+                        (_, "paths" | "x-ms-paths" | "responses") => Keys::Codes,
+                        _ => Keys::Keywords,
+                    };
                     match child {
-                        Value::String(text) if &**key == "$ref" => {
+                        Value::String(text) if key == "$ref" && keys != Keys::Names => {
                             if let Some(new) = rewrite_ref(text, names) {
                                 *text = new.into();
                             }
                         }
-                        _ => stack.push(child),
+                        _ => stack.push((child, child_keys)),
                     }
                 }
             }
             _ => {}
         }
+    }
+}
+
+/// Puts a converted section into `components`. A 2.0 document has no
+/// `components`, but one that has it keeps what is there: an entry of the
+/// same name gives its place to the 2.0 one and is kept under `x-<section>`.
+fn merge_section(components: &mut Value, key: &str, section: Value, notes: &mut Vec<Note>) {
+    let Value::Object(new) = section else {
+        return;
+    };
+    let Some(Value::Object(old)) = util::get_mut(components, key) else {
+        // Nothing there, or a value of a wrong type that cannot hold entries.
+        if let Some(wrong) = util::remove(components, key) {
+            let extension = format!("x-{key}");
+            notes.push(Note::warning(
+                util::child_pointer("#/components", key),
+                format!("`components.{key}` is not an object. It is kept as `{extension}`."),
+            ));
+            util::set(components, &extension, wrong);
+        }
+        util::set(components, key, Value::Object(new));
+        return;
+    };
+    let mut lost: Members = Vec::new();
+    for (name, value) in new {
+        match old.iter_mut().find(|(known, _)| *known == name) {
+            Some((_, existing)) => lost.push((name, std::mem::replace(existing, value))),
+            None => old.push((name, value)),
+        }
+    }
+    if !lost.is_empty() {
+        let extension = format!("x-{key}");
+        for (name, _) in &lost {
+            notes.push(Note::warning(
+                util::child_pointer(&util::child_pointer("#/components", key), name),
+                format!("The 2.0 document has an entry of this name too, which takes its place. This one is kept under `{extension}`."),
+            ));
+        }
+        util::set(components, &extension, Value::Object(lost));
     }
 }
 
@@ -633,6 +723,16 @@ fn fix_one_schema(schema: &mut Value) {
     for (from, to) in [("x-oneOf", "oneOf"), ("x-anyOf", "anyOf"), ("x-not", "not")] {
         rename_if_free(schema, from, to);
     }
+    // `x-required` adds names to `required`, as in swagger2openapi.
+    if matches!(schema.get("x-required"), Some(Value::Array(_)))
+        && matches!(schema.get("required"), None | Some(Value::Array(_)))
+        && let Some(Value::Array(extra)) = util::remove(schema, "x-required")
+    {
+        match util::get_mut(schema, "required") {
+            Some(Value::Array(required)) => required.extend(extra),
+            _ => util::set(schema, "required", Value::Array(extra)),
+        }
+    }
 
     if let Some(discriminator) = util::get_mut(schema, "discriminator")
         && let Value::String(property) = discriminator
@@ -704,7 +804,7 @@ fn binary_schema() -> Value {
 
 // --- security -----------------------------------------------------------------
 
-fn convert_security_scheme(scheme: &mut Value) {
+fn convert_security_scheme(scheme: &mut Value, pointer: &str, notes: &mut Vec<Note>) {
     match util::str_at(scheme, "type") {
         Some("basic") => {
             util::set(scheme, "type", util::string("http"));
@@ -716,8 +816,15 @@ fn convert_security_scheme(scheme: &mut Value) {
                 Some("password") => "password",
                 Some("application") => "clientCredentials",
                 Some("accessCode") => "authorizationCode",
-                // No flow that 3.0 knows: the scheme stays as it is.
-                _ => return,
+                // No flow that 3.0 knows: the scheme stays as it is, which
+                // 3.0 does not accept, so the reader must know.
+                _ => {
+                    notes.push(Note::warning(
+                        pointer,
+                        "The OAuth2 scheme has no `flow` that OpenAPI 3.0 knows, so it gets no `flows`. It is kept as it is.",
+                    ));
+                    return;
+                }
             };
             let mut flow: Members = Vec::new();
             for key in ["authorizationUrl", "tokenUrl"] {
@@ -846,6 +953,9 @@ fn lift_schema(holder: &mut Value, in_query: bool, pointer: &str, notes: &mut Ve
         notes.push(Note::warning(pointer, NESTED_FORMAT));
     }
     fix_schema(&mut schema);
+    // 2.0 allows `type: file` only on a form field, but 3.0 has no `file`
+    // anywhere, so a stray one becomes the bytes of a string too.
+    walk_schema(&mut schema, 0, &mut file_to_binary);
 
     // `collectionFormat` says something only for an array.
     let mut extra: Members = Vec::new();
@@ -957,6 +1067,7 @@ fn build_request_body(sources: &[&BodySource], consumes: &[String], notes: &mut 
         }
         let mut schema = body.value.get("schema").cloned().unwrap_or(Value::Object(Vec::new()));
         fix_schema(&mut schema);
+        walk_schema(&mut schema, 0, &mut file_to_binary);
         let json = ["application/json".to_string()];
         for media_type in if consumes.is_empty() { &json[..] } else { consumes } {
             content.push((media_type.as_str().into(), util::object(vec![("schema", schema.clone())])));
@@ -1223,6 +1334,8 @@ fn convert_response(response: &mut Value, listed: Option<&[String]>, pointer: &s
             Some(_) => None,
             None => Some(schema_kind(&schema, context.schemas, &mut Vec::new(), 0)),
         };
+        // After the kind is known: it reads `type: file` at the top.
+        walk_schema(&mut schema, 0, &mut file_to_binary);
         let media_types: Vec<String> = match (listed, kind) {
             (Some([]), _) => vec!["*/*".to_string()],
             (Some(list), _) => list.to_vec(),
@@ -1270,9 +1383,9 @@ fn document_has_produces(document: &Value) -> bool {
     let in_paths = |key: &str| {
         let items = document.get(key).and_then(util::members).into_iter().flatten();
         let mut operations = items.flat_map(|(_, item)| util::members(item).into_iter().flatten());
-        operations.any(|(_, operation)| operation.get("produces").is_some())
+        operations.any(|(_, operation)| is_list(operation.get("produces")))
     };
-    document.get("produces").is_some() || in_paths("paths") || in_paths("x-ms-paths")
+    is_list(document.get("produces")) || in_paths("paths") || in_paths("x-ms-paths")
 }
 
 fn is_operation_key(key: &str) -> bool {
@@ -1284,6 +1397,16 @@ fn convert_path_item(item: &mut Value, pointer: &str, context: &Context, notes: 
         return;
     }
     x_servers(item);
+    // These `x-` keys are how a 2.0 document says a thing that only a Path
+    // Item of 3.0 has, as swagger2openapi reads them.
+    if matches!(item.get("x-trace"), Some(Value::Object(_))) {
+        rename_if_free(item, "x-trace", "trace");
+    }
+    for (from, to) in [("x-summary", "summary"), ("x-description", "description")] {
+        if matches!(item.get(from), Some(Value::String(_))) {
+            rename_if_free(item, from, to);
+        }
+    }
 
     // A body or form parameter of the path is part of the request body of
     // each operation.
@@ -1328,7 +1451,7 @@ fn convert_operation(operation: &mut Value, of_path: &[BodySource], pointer: &st
     // The shared request body was made with `consumes` of the root. It is
     // right for an operation with no `consumes` of its own.
     let shared = match sources.as_slice() {
-        [only] if operation.get("consumes").is_none() => only.shared.as_deref(),
+        [only] if !is_list(operation.get("consumes")) => only.shared.as_deref(),
         _ => None,
     };
     let request_body = match shared {
@@ -1356,18 +1479,692 @@ fn convert_operation(operation: &mut Value, of_path: &[BodySource], pointer: &st
     // `produces` of the operation, or of the root. With neither key the
     // media type is chosen for each response.
     let own_produces = string_list(operation.get("produces"));
-    let has_produces = operation.get("produces").is_some() || context.root_has_produces;
+    let has_produces = is_list(operation.get("produces")) || context.root_has_produces;
     let listed = has_produces.then(|| own_produces.as_deref().or(context.produces).unwrap_or(&[]));
     if let Some(Value::Object(responses)) = util::get_mut(operation, "responses") {
         let pointer = util::child_pointer(pointer, "responses");
-        for (code, response) in responses.iter_mut() {
+        // An `x-` key among the codes is an extension, not a response.
+        for (code, response) in responses.iter_mut().filter(|(code, _)| !code.starts_with("x-")) {
             convert_response(response, listed, &util::child_pointer(&pointer, code), context, notes);
         }
     }
 
     convert_operation_schemes(operation, pointer, context, notes);
     x_servers(operation);
-    util::remove(operation, "consumes");
-    util::remove(operation, "produces");
+    remove_media_lists(operation);
     rename_security(util::get_mut(operation, "security"), context.security);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note::Level;
+
+    fn parse(json: &str) -> Value {
+        Value::parse(json.to_string()).unwrap()
+    }
+
+    fn run(json: &str) -> (String, Vec<Note>) {
+        let mut document = parse(json);
+        let mut notes = Vec::new();
+        convert(&mut document, &mut notes);
+        (document.to_json(0), notes)
+    }
+
+    /// Converts `input` and compares with `expected`. Returns the notes.
+    fn check(input: &str, expected: &str) -> Vec<Note> {
+        let (output, notes) = run(input);
+        assert_eq!(output, parse(expected).to_json(0));
+        notes
+    }
+
+    /// A document with one operation `GET /p` that has `operation`.
+    fn with_operation(operation: &str) -> String {
+        format!(r#"{{"swagger":"2.0","paths":{{"/p":{{"get":{operation}}}}}}}"#)
+    }
+
+    fn with_operation_3(operation: &str) -> String {
+        format!(r#"{{"openapi":"3.0.4","paths":{{"/p":{{"get":{operation}}}}}}}"#)
+    }
+
+    /// Converts a document with one response of `GET /p` and gives back the
+    /// `content` of that response.
+    fn response_content(extra_root: &str, operation_extra: &str, response: &str) -> String {
+        let input = format!(
+            r#"{{"swagger":"2.0"{extra_root},"paths":{{"/p":{{"get":{{{operation_extra}"responses":{{"200":{response}}}}}}}}}}}"#
+        );
+        let (output, _) = run(&input);
+        let document = parse(&output);
+        let content = document
+            .get("paths")
+            .and_then(|paths| paths.get("/p"))
+            .and_then(|item| item.get("get"))
+            .and_then(|operation| operation.get("responses"))
+            .and_then(|responses| responses.get("200"))
+            .and_then(|response| response.get("content"));
+        content.map(|content| content.to_json(0)).unwrap_or_default()
+    }
+
+    fn json(text: &str) -> String {
+        parse(text).to_json(0)
+    }
+
+    fn warnings(notes: &[Note]) -> usize {
+        notes.iter().filter(|note| note.level == Level::Warning).count()
+    }
+
+    // --- version and nothing to convert ---
+
+    #[test]
+    fn sets_the_version_first_and_changes_nothing_else() {
+        let notes = check(
+            r##"{"info":{"title":"T","version":"1"},"swagger":"2.0","paths":{},"x-a":{"$ref":"#/x"}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"x-a":{"$ref":"#/x"}}"##,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_document_that_is_not_an_object_does_not_change() {
+        let mut document = parse("[1,2]");
+        let mut notes = Vec::new();
+        convert(&mut document, &mut notes);
+        assert_eq!(document.to_json(0), "[1,2]");
+    }
+
+    // --- servers ---
+
+    #[test]
+    fn host_base_path_and_schemes_become_servers() {
+        let notes = check(
+            r#"{"swagger":"2.0","host":"api.example.com","basePath":"/v1","schemes":["https","http"],"paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"https://api.example.com/v1"},{"url":"http://api.example.com/v1"}],"paths":{}}"#,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_host_with_no_schemes_is_a_relative_server() {
+        check(
+            r#"{"swagger":"2.0","host":"api.example.com","basePath":"/","paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"//api.example.com"}],"paths":{}}"#,
+        );
+    }
+
+    #[test]
+    fn a_base_path_with_no_host_is_a_relative_server() {
+        check(
+            r#"{"swagger":"2.0","basePath":"/v1","paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"/v1"}],"paths":{}}"#,
+        );
+    }
+
+    #[test]
+    fn schemes_with_no_host_are_kept_as_an_extension() {
+        let notes = check(
+            r#"{"swagger":"2.0","schemes":["https"],"paths":{}}"#,
+            r#"{"openapi":"3.0.4","x-schemes":["https"],"paths":{}}"#,
+        );
+        assert_eq!(notes, vec![Note::warning(
+            "#/schemes",
+            "`schemes` with no `host` has no place in OpenAPI 3.0. It is kept as `x-schemes`."
+        )]);
+    }
+
+    #[test]
+    fn a_variable_in_the_host_gets_a_default_and_a_warning() {
+        let notes = check(
+            r#"{"swagger":"2.0","host":"{region}.example.com","schemes":["https"],"paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"https://{region}.example.com","variables":{"region":{"default":"unknown"}}}],"paths":{}}"#,
+        );
+        assert_eq!(warnings(&notes), 1);
+        assert_eq!(notes[0].pointer, "#/host");
+    }
+
+    #[test]
+    fn operation_schemes_that_differ_become_operation_servers() {
+        check(
+            r#"{"swagger":"2.0","host":"h","schemes":["https"],"paths":{"/p":{"get":{"schemes":["http"],"responses":{}},"put":{"schemes":["https"],"responses":{}}}}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"https://h"}],"paths":{"/p":{"get":{"servers":[{"url":"http://h"}],"responses":{}},"put":{"responses":{}}}}}"#,
+        );
+    }
+
+    #[test]
+    fn x_servers_becomes_servers() {
+        check(
+            r#"{"swagger":"2.0","x-servers":[{"url":"https://a"}],"paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"https://a"}],"paths":{}}"#,
+        );
+    }
+
+    // --- definitions and $ref ---
+
+    #[test]
+    fn definitions_become_component_schemas_and_refs_follow() {
+        check(
+            r##"{"swagger":"2.0","paths":{},"definitions":{"Pet":{"type":"object","properties":{"tag":{"$ref":"#/definitions/Tag"}}},"Tag":{"type":"string"}}}"##,
+            r##"{"openapi":"3.0.4","paths":{},"components":{"schemas":{"Pet":{"type":"object","properties":{"tag":{"$ref":"#/components/schemas/Tag"}}},"Tag":{"type":"string"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_name_that_is_not_valid_is_changed_and_its_refs_follow() {
+        let notes = check(
+            r##"{"swagger":"2.0","paths":{},"definitions":{"Pet List":{"type":"array","items":{"$ref":"#/definitions/Pet%20List"}},"Map[]":{"$ref":"#/definitions/Pet List"}}}"##,
+            r##"{"openapi":"3.0.4","paths":{},"components":{"schemas":{"Pet_List":{"type":"array","items":{"$ref":"#/components/schemas/Pet_List"}},"MapArray":{"$ref":"#/components/schemas/Pet_List"}}}}"##,
+        );
+        assert_eq!(notes.len(), 2);
+        assert!(notes.iter().all(|note| note.level == Level::Info));
+        assert_eq!(notes[0].pointer, "#/definitions/Pet List");
+    }
+
+    #[test]
+    fn a_new_name_that_is_taken_gets_a_number() {
+        check(
+            r#"{"swagger":"2.0","paths":{},"definitions":{"a_b":{},"a b":{}}}"#,
+            r#"{"openapi":"3.0.4","paths":{},"components":{"schemas":{"a_b":{},"a_b2":{}}}}"#,
+        );
+    }
+
+    #[test]
+    fn refs_to_shared_parameters_and_responses_follow() {
+        check(
+            r##"{"swagger":"2.0","parameters":{"limit":{"name":"limit","in":"query","type":"integer"}},"responses":{"NotFound":{"description":"nf"}},"paths":{"/p":{"get":{"parameters":[{"$ref":"#/parameters/limit"}],"responses":{"404":{"$ref":"#/responses/NotFound"}}}}}}"##,
+            r##"{"openapi":"3.0.4","components":{"responses":{"NotFound":{"description":"nf"}},"parameters":{"limit":{"name":"limit","in":"query","schema":{"type":"integer"}}}},"paths":{"/p":{"get":{"parameters":[{"$ref":"#/components/parameters/limit"}],"responses":{"404":{"$ref":"#/components/responses/NotFound"}}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn other_refs_and_extensions_pass_through() {
+        check(
+            r##"{"swagger":"2.0","paths":{"/p":{"x-ms-x":{"$ref":"#/foo"},"get":{"x-ms-pageable":{"nextLinkName":"next"},"responses":{"200":{"$ref":"other.json#/responses/X"}}}}}}"##,
+            r##"{"openapi":"3.0.4","paths":{"/p":{"x-ms-x":{"$ref":"#/foo"},"get":{"x-ms-pageable":{"nextLinkName":"next"},"responses":{"200":{"$ref":"other.json#/responses/X"}}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn x_ms_paths_are_converted_too() {
+        check(
+            r#"{"swagger":"2.0","paths":{},"x-ms-paths":{"/p?a":{"get":{"parameters":[{"name":"q","in":"query","type":"string"}],"responses":{}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{},"x-ms-paths":{"/p?a":{"get":{"parameters":[{"name":"q","in":"query","schema":{"type":"string"}}],"responses":{}}}}}"#,
+        );
+    }
+
+    // --- schemas ---
+
+    fn check_definition(input: &str, expected: &str) -> Vec<Note> {
+        check(
+            &format!(r#"{{"swagger":"2.0","paths":{{}},"definitions":{{"S":{input}}}}}"#),
+            &format!(r#"{{"openapi":"3.0.4","paths":{{}},"components":{{"schemas":{{"S":{expected}}}}}}}"#),
+        )
+    }
+
+    #[test]
+    fn x_nullable_becomes_nullable() {
+        check_definition(
+            r#"{"type":"object","properties":{"a":{"type":"string","x-nullable":true}}}"#,
+            r#"{"type":"object","properties":{"a":{"type":"string","nullable":true}}}"#,
+        );
+    }
+
+    #[test]
+    fn a_discriminator_string_becomes_an_object() {
+        check_definition(r#"{"type":"object","discriminator":"kind"}"#, r#"{"type":"object","discriminator":{"propertyName":"kind"}}"#);
+    }
+
+    #[test]
+    fn x_one_of_x_any_of_x_not_and_x_required_become_keywords() {
+        check_definition(
+            r#"{"x-oneOf":[{"type":"string"}],"x-anyOf":[{"type":"integer"}],"x-not":{"type":"null"},"required":["a"],"x-required":["b"]}"#,
+            r#"{"oneOf":[{"type":"string"}],"anyOf":[{"type":"integer"}],"not":{"nullable":true},"required":["a","b"]}"#,
+        );
+    }
+
+    #[test]
+    fn a_list_of_types_and_a_list_of_items_are_fixed() {
+        check_definition(r#"{"type":["string","null"]}"#, r#"{"type":"string","nullable":true}"#);
+        check_definition(r#"{"type":["string","integer"]}"#, r#"{"oneOf":[{"type":"string"},{"type":"integer"}]}"#);
+        check_definition(r#"{"type":"array","items":[{"type":"string"}]}"#, r#"{"type":"array","items":{"type":"string"}}"#);
+        check_definition(r#"{"type":"array"}"#, r#"{"type":"array","items":{}}"#);
+    }
+
+    #[test]
+    fn a_file_definition_is_a_binary_string_and_keeps_its_siblings() {
+        check_definition(
+            r#"{"type":"object","properties":{"data":{"type":"file","x-kind":"upload"},"list":{"type":"array","items":{"type":"file"}}}}"#,
+            r#"{"type":"object","properties":{"data":{"type":"string","x-kind":"upload","format":"binary"},"list":{"type":"array","items":{"type":"string","format":"binary"}}}}"#,
+        );
+    }
+
+    #[test]
+    fn a_very_deep_schema_does_not_overflow() {
+        let mut schema = String::from(r#"{"type":"string"}"#);
+        // The reader stops at 1024 levels, so this is as deep as a document goes.
+        for _ in 0..1015 {
+            schema = format!(r#"{{"type":"array","items":{schema}}}"#);
+        }
+        let (output, _) = run(&format!(r#"{{"swagger":"2.0","definitions":{{"S":{schema}}}}}"#));
+        assert!(output.starts_with(r#"{"openapi":"3.0.4","components":{"schemas":{"S":"#));
+    }
+
+    // --- parameters ---
+
+    #[test]
+    fn a_query_parameter_moves_its_schema_keys_under_schema() {
+        check(
+            &with_operation(
+                r#"{"parameters":[{"name":"n","in":"query","description":"d","required":false,"type":"integer","format":"int32","minimum":1,"maximum":10,"default":5,"enum":[1,5,10],"x-example":5,"x-ms-client-name":"N"}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"parameters":[{"name":"n","in":"query","description":"d","required":false,"schema":{"type":"integer","format":"int32","minimum":1,"maximum":10,"default":5,"enum":[1,5,10]},"example":5,"x-ms-client-name":"N"}],"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn collection_formats_become_style_and_explode() {
+        let query = |format: &str| {
+            let (output, notes) = run(&with_operation(&format!(
+                r#"{{"parameters":[{{"name":"a","in":"query","type":"array","items":{{"type":"string"}}{format}}}],"responses":{{}}}}"#
+            )));
+            let document = parse(&output);
+            let parameter = document.get("paths").and_then(|p| p.get("/p")).and_then(|p| p.get("get")).and_then(|o| o.get("parameters")).and_then(|p| p.child(0)).cloned();
+            (parameter.map(|p| p.to_json(0)).unwrap_or_default(), notes)
+        };
+        let base = r#""name":"a","in":"query","schema":{"type":"array","items":{"type":"string"}}"#;
+        assert_eq!(query("").0, format!(r#"{{{base},"style":"form","explode":false}}"#));
+        assert_eq!(query(r#","collectionFormat":"csv""#).0, format!(r#"{{{base},"style":"form","explode":false}}"#));
+        assert_eq!(query(r#","collectionFormat":"ssv""#).0, format!(r#"{{{base},"style":"spaceDelimited"}}"#));
+        assert_eq!(query(r#","collectionFormat":"pipes""#).0, format!(r#"{{{base},"style":"pipeDelimited"}}"#));
+        assert_eq!(query(r#","collectionFormat":"multi""#).0, format!(r#"{{{base},"style":"form","explode":true}}"#));
+        let (tsv, notes) = query(r#","collectionFormat":"tsv""#);
+        assert_eq!(tsv, format!(r#"{{{base},"x-collectionFormat":"tsv"}}"#));
+        assert_eq!(notes, vec![Note::warning(
+            "#/paths/~1p/get/parameters/0",
+            "OpenAPI 3.0 has no style for `collectionFormat: tsv` here. It is kept as `x-collectionFormat`."
+        )]);
+    }
+
+    #[test]
+    fn path_and_header_arrays_use_simple() {
+        check(
+            &with_operation(
+                r#"{"parameters":[{"name":"id","in":"path","required":true,"type":"array","items":{"type":"integer"},"collectionFormat":"csv"},{"name":"h","in":"header","type":"array","items":{"type":"string"}}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"array","items":{"type":"integer"}},"style":"simple"},{"name":"h","in":"header","schema":{"type":"array","items":{"type":"string"}}}],"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn a_nested_collection_format_is_kept_as_an_extension() {
+        let notes = check(
+            &with_operation(
+                r#"{"parameters":[{"name":"a","in":"query","type":"array","collectionFormat":"pipes","items":{"type":"array","collectionFormat":"csv","items":{"type":"string"}}}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"parameters":[{"name":"a","in":"query","schema":{"type":"array","items":{"type":"array","x-collectionFormat":"csv","items":{"type":"string"}}},"style":"pipeDelimited"}],"responses":{}}"#,
+            ),
+        );
+        assert_eq!(notes, vec![Note::warning("#/paths/~1p/get/parameters/0", NESTED_FORMAT)]);
+    }
+
+    #[test]
+    fn path_level_parameters_are_converted() {
+        check(
+            r#"{"swagger":"2.0","paths":{"/p/{id}":{"parameters":[{"name":"id","in":"path","required":true,"type":"string"}],"get":{"responses":{}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p/{id}":{"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"get":{"responses":{}}}}}"#,
+        );
+    }
+
+    // --- request bodies ---
+
+    #[test]
+    fn a_body_parameter_becomes_a_request_body_with_each_consumes() {
+        check(
+            r##"{"swagger":"2.0","consumes":["application/json","application/xml"],"paths":{"/p":{"post":{"parameters":[{"name":"q","in":"query","type":"string"},{"name":"pet","in":"body","description":"A pet","required":true,"schema":{"$ref":"#/definitions/Pet"}}],"responses":{}}}},"definitions":{"Pet":{"type":"object"}}}"##,
+            r##"{"openapi":"3.0.4","paths":{"/p":{"post":{"parameters":[{"name":"q","in":"query","schema":{"type":"string"}}],"requestBody":{"description":"A pet","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pet"}},"application/xml":{"schema":{"$ref":"#/components/schemas/Pet"}}},"required":true,"x-codegen-request-body-name":"pet"},"responses":{}}}},"components":{"schemas":{"Pet":{"type":"object"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_body_with_no_consumes_is_json_and_takes_the_place_of_parameters() {
+        check(
+            &with_operation(r#"{"parameters":[{"name":"b","in":"body","schema":{"type":"string"}}],"responses":{}}"#),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"application/json":{"schema":{"type":"string"}}},"x-codegen-request-body-name":"b"},"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn operation_consumes_wins_over_the_root() {
+        check(
+            r#"{"swagger":"2.0","consumes":["application/json"],"paths":{"/p":{"post":{"consumes":["text/plain"],"parameters":[{"name":"b","in":"body","schema":{"type":"string"}}],"responses":{}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p":{"post":{"requestBody":{"content":{"text/plain":{"schema":{"type":"string"}}},"x-codegen-request-body-name":"b"},"responses":{}}}}}"#,
+        );
+    }
+
+    #[test]
+    fn form_parameters_become_a_url_encoded_body() {
+        check(
+            &with_operation(
+                r#"{"parameters":[{"name":"name","in":"formData","type":"string","required":true,"description":"d"},{"name":"tags","in":"formData","type":"array","items":{"type":"string"},"collectionFormat":"pipes"}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"application/x-www-form-urlencoded":{"schema":{"type":"object","properties":{"name":{"type":"string","description":"d"},"tags":{"type":"array","items":{"type":"string"}}},"required":["name"]},"encoding":{"tags":{"style":"pipeDelimited"}}}},"required":true},"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn a_file_form_parameter_makes_a_multipart_body() {
+        check(
+            &with_operation(r#"{"parameters":[{"name":"file","in":"formData","type":"file"},{"name":"note","in":"formData","type":"string"}],"responses":{}}"#),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"file":{"type":"string","format":"binary"},"note":{"type":"string"}}}}}},"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn consumes_chooses_the_form_media_types() {
+        check(
+            &with_operation(
+                r#"{"consumes":["multipart/form-data","application/x-www-form-urlencoded"],"parameters":[{"name":"a","in":"formData","type":"string"}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"a":{"type":"string"}}}},"application/x-www-form-urlencoded":{"schema":{"type":"object","properties":{"a":{"type":"string"}}}}}},"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn a_form_key_that_is_not_a_schema_key_is_kept_as_an_extension() {
+        let notes = check(
+            &with_operation(r#"{"parameters":[{"name":"a","in":"formData","type":"string","allowEmptyValue":true}],"responses":{}}"#),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"application/x-www-form-urlencoded":{"schema":{"type":"object","properties":{"a":{"type":"string","x-allowEmptyValue":true}}}}}},"responses":{}}"#,
+            ),
+        );
+        assert_eq!(warnings(&notes), 1);
+    }
+
+    #[test]
+    fn a_second_body_parameter_is_lost_with_a_warning() {
+        let notes = check(
+            &with_operation(
+                r#"{"parameters":[{"name":"a","in":"body","schema":{"type":"string"}},{"name":"b","in":"body","schema":{"type":"integer"}}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"application/json":{"schema":{"type":"string"}}},"x-codegen-request-body-name":"a"},"responses":{}}"#,
+            ),
+        );
+        assert_eq!(notes, vec![Note::warning(
+            "#/paths/~1p/get/parameters/1",
+            "An operation has one request body. This second body parameter is lost."
+        )]);
+    }
+
+    #[test]
+    fn shared_body_and_form_parameters_become_request_bodies() {
+        check(
+            r##"{"swagger":"2.0","parameters":{"PetBody":{"name":"pet","in":"body","schema":{"$ref":"#/definitions/Pet"}},"Q":{"name":"q","in":"query","type":"string"}},"paths":{"/p":{"post":{"parameters":[{"$ref":"#/parameters/PetBody"},{"$ref":"#/parameters/Q"}],"responses":{}}}},"definitions":{"Pet":{"type":"object"}}}"##,
+            r##"{"openapi":"3.0.4","components":{"schemas":{"Pet":{"type":"object"}},"parameters":{"Q":{"name":"q","in":"query","schema":{"type":"string"}}},"requestBodies":{"PetBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pet"}}},"x-codegen-request-body-name":"pet"}}},"paths":{"/p":{"post":{"parameters":[{"$ref":"#/components/parameters/Q"}],"requestBody":{"$ref":"#/components/requestBodies/PetBody"},"responses":{}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_path_level_body_goes_to_each_operation() {
+        check(
+            r#"{"swagger":"2.0","paths":{"/p":{"parameters":[{"name":"b","in":"body","schema":{"type":"string"}}],"put":{"responses":{}},"post":{"responses":{}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p":{"put":{"requestBody":{"content":{"application/json":{"schema":{"type":"string"}}},"x-codegen-request-body-name":"b"},"responses":{}},"post":{"requestBody":{"content":{"application/json":{"schema":{"type":"string"}}},"x-codegen-request-body-name":"b"},"responses":{}}}}}"#,
+        );
+    }
+
+    // --- responses ---
+
+    #[test]
+    fn a_response_schema_goes_under_produces() {
+        assert_eq!(
+            response_content(r#","produces":["application/xml"]"#, "", r#"{"description":"ok","schema":{"type":"object"}}"#),
+            json(r#"{"application/xml":{"schema":{"type":"object"}}}"#)
+        );
+        assert_eq!(
+            response_content(r#","produces":["application/xml"]"#, r#""produces":[],"#, r#"{"description":"ok","schema":{"type":"object"}}"#),
+            json(r#"{"*/*":{"schema":{"type":"object"}}}"#)
+        );
+    }
+
+    #[test]
+    fn with_no_produces_the_schema_chooses_the_media_type() {
+        let content = |schema: &str| response_content("", "", &format!(r#"{{"description":"ok","schema":{schema}}}"#));
+        assert_eq!(content(r#"{"type":"object"}"#), json(r#"{"application/json":{"schema":{"type":"object"}}}"#));
+        assert_eq!(content(r#"{"items":{"type":"string"}}"#), json(r#"{"application/json":{"schema":{"items":{"type":"string"}}}}"#));
+        assert_eq!(content(r#"{"type":"string"}"#), json(r#"{"*/*":{"schema":{"type":"string"}}}"#));
+        assert_eq!(
+            content(r#"{"type":"file"}"#),
+            json(r#"{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}"#)
+        );
+        assert_eq!(
+            content(r#"{"x-oneOf":[{"type":"string"},{"type":"array"}]}"#),
+            json(r#"{"application/json":{"schema":{"oneOf":[{"type":"string"},{"type":"array","items":{}}]}}}"#)
+        );
+    }
+
+    #[test]
+    fn a_ref_is_followed_to_choose_the_media_type() {
+        let content = |definitions: &str, schema: &str| {
+            response_content(&format!(r#","definitions":{definitions}"#), "", &format!(r#"{{"description":"ok","schema":{schema}}}"#))
+        };
+        assert_eq!(
+            content(r##"{"A":{"$ref":"#/definitions/B"},"B":{"type":"array","items":{}}}"##, r##"{"$ref":"#/definitions/A"}"##),
+            json(r##"{"application/json":{"schema":{"$ref":"#/components/schemas/A"}}}"##)
+        );
+        assert_eq!(
+            content(r##"{"A":{"$ref":"#/definitions/B"},"B":{"$ref":"#/definitions/A"}}"##, r##"{"$ref":"#/definitions/A"}"##),
+            json(r##"{"*/*":{"schema":{"$ref":"#/components/schemas/A"}}}"##)
+        );
+        assert_eq!(
+            content(r#"{"Photo":{"type":"file"}}"#, r##"{"$ref":"#/definitions/Photo"}"##),
+            json(r#"{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}"#)
+        );
+        assert_eq!(
+            content(r#"{"Rate":{"type":"object"}}"#, r##"{"$ref":"#/definitions/Rate/properties/50%"}"##),
+            json(r##"{"*/*":{"schema":{"$ref":"#/components/schemas/Rate/properties/50%"}}}"##)
+        );
+        assert_eq!(
+            content(r#"{"S":{"type":"string"}}"#, r##"{"allOf":[{"$ref":"#/definitions/S"}],"description":"x"}"##),
+            json(r##"{"*/*":{"schema":{"allOf":[{"$ref":"#/components/schemas/S"}],"description":"x"}}}"##)
+        );
+    }
+
+    #[test]
+    fn response_examples_go_into_content() {
+        assert_eq!(
+            response_content(
+                "",
+                "",
+                r#"{"description":"ok","schema":{"type":"object"},"examples":{"application/xml":"<a/>","text/plain":"a"}}"#
+            ),
+            json(
+                r#"{"application/xml":{"schema":{"type":"object"},"examples":{"response":{"value":"<a/>"}}},"text/plain":{"schema":{"type":"object"},"examples":{"response":{"value":"a"}}}}"#
+            )
+        );
+        assert_eq!(
+            response_content(r#","produces":["application/json"]"#, "", r#"{"description":"ok","examples":{"application/json":{"a":1}}}"#),
+            json(r#"{"application/json":{"examples":{"response":{"value":{"a":1}}}}}"#)
+        );
+    }
+
+    #[test]
+    fn response_headers_get_a_schema() {
+        check(
+            &with_operation(
+                r#"{"responses":{"200":{"description":"ok","headers":{"X-Rate":{"type":"integer","description":"r"},"X-List":{"type":"array","items":{"type":"string"},"collectionFormat":"csv"}}}}}"#,
+            ),
+            &with_operation_3(
+                r#"{"responses":{"200":{"description":"ok","headers":{"X-Rate":{"schema":{"type":"integer"},"description":"r"},"X-List":{"schema":{"type":"array","items":{"type":"string"}},"style":"simple"}}}}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn shared_responses_are_converted() {
+        check(
+            r#"{"swagger":"2.0","paths":{},"responses":{"Err":{"description":"e","schema":{"type":"object"}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{},"components":{"responses":{"Err":{"description":"e","content":{"application/json":{"schema":{"type":"object"}}}}}}}"#,
+        );
+        // An operation with `produces` may use the shared response, so nothing
+        // is chosen for it.
+        check(
+            r#"{"swagger":"2.0","paths":{"/p":{"get":{"produces":["text/csv"],"responses":{}}}},"responses":{"Err":{"description":"e","schema":{"type":"object"}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p":{"get":{"responses":{}}}},"components":{"responses":{"Err":{"description":"e","content":{"*/*":{"schema":{"type":"object"}}}}}}}"#,
+        );
+    }
+
+    // --- security ---
+
+    #[test]
+    fn security_definitions_become_security_schemes() {
+        check(
+            r#"{"swagger":"2.0","paths":{},"securityDefinitions":{"basic":{"type":"basic"},"key":{"type":"apiKey","name":"k","in":"header"},"imp":{"type":"oauth2","flow":"implicit","authorizationUrl":"https://a","scopes":{"r":"read"}},"pw":{"type":"oauth2","flow":"password","tokenUrl":"https://t","scopes":{}},"app":{"type":"oauth2","flow":"application","tokenUrl":"https://t","scopes":{}},"code":{"type":"oauth2","flow":"accessCode","authorizationUrl":"https://a","tokenUrl":"https://t","scopes":{"w":"write"},"x-x":1}}}"#,
+            r#"{"openapi":"3.0.4","paths":{},"components":{"securitySchemes":{"basic":{"type":"http","scheme":"basic"},"key":{"type":"apiKey","name":"k","in":"header"},"imp":{"type":"oauth2","flows":{"implicit":{"authorizationUrl":"https://a","scopes":{"r":"read"}}}},"pw":{"type":"oauth2","flows":{"password":{"tokenUrl":"https://t","scopes":{}}}},"app":{"type":"oauth2","flows":{"clientCredentials":{"tokenUrl":"https://t","scopes":{}}}},"code":{"type":"oauth2","flows":{"authorizationCode":{"authorizationUrl":"https://a","tokenUrl":"https://t","scopes":{"w":"write"}}},"x-x":1}}}}"#,
+        );
+    }
+
+    #[test]
+    fn security_requirements_follow_a_new_scheme_name() {
+        check(
+            r#"{"swagger":"2.0","security":[{"my key":[]}],"paths":{"/p":{"get":{"security":[{"my key":[]}],"responses":{}}}},"securityDefinitions":{"my key":{"type":"apiKey","name":"k","in":"query"}}}"#,
+            r#"{"openapi":"3.0.4","security":[{"my_key":[]}],"paths":{"/p":{"get":{"security":[{"my_key":[]}],"responses":{}}}},"components":{"securitySchemes":{"my_key":{"type":"apiKey","name":"k","in":"query"}}}}"#,
+        );
+    }
+
+    // --- malformed input ---
+
+    #[test]
+    fn wrong_types_do_not_panic_and_stay_as_they_are() {
+        let inputs = [
+            r#"{"swagger":"2.0","paths":[]}"#,
+            r#"{"swagger":"2.0","paths":{"/p":1}}"#,
+            r#"{"swagger":"2.0","paths":{"/p":{"get":"x"}}}"#,
+            r#"{"swagger":"2.0","paths":{"/p":{"get":{"parameters":{},"responses":[]}}}}"#,
+            r#"{"swagger":"2.0","paths":{"/p":{"get":{"parameters":[1,null,{"in":"formData"}],"responses":{"200":5}}}}}"#,
+            r#"{"swagger":"2.0","definitions":[],"parameters":"x","responses":3,"securityDefinitions":{"a":1}}"#,
+            r#"{"swagger":"2.0","definitions":{"A":{"type":["null"],"items":5,"properties":3,"discriminator":7}}}"#,
+            r#"{"swagger":"2.0","host":5,"basePath":[],"schemes":"https","consumes":"x","produces":{}}"#,
+            r#"{"swagger":"2.0","components":4}"#,
+        ];
+        for input in inputs {
+            let (output, _) = run(input);
+            assert!(output.starts_with(r#"{"openapi":"3.0.4""#), "{input}");
+        }
+        check(
+            r#"{"swagger":"2.0","paths":{"/p":1,"/q":{"get":"x"}},"securityDefinitions":{"a":1}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p":1,"/q":{"get":"x"}},"components":{"securitySchemes":{"a":1}}}"#,
+        );
+        check(
+            r#"{"swagger":"2.0","definitions":[],"host":5}"#,
+            r#"{"openapi":"3.0.4","definitions":[],"host":5}"#,
+        );
+        let notes = check(
+            r#"{"swagger":"2.0","components":4}"#,
+            r#"{"openapi":"3.0.4","x-components":4}"#,
+        );
+        assert_eq!(warnings(&notes), 1);
+    }
+
+    // --- regressions found in review ---
+
+    #[test]
+    fn x_keys_among_paths_and_response_codes_are_extensions() {
+        let notes = check(
+            r#"{"swagger":"2.0","paths":{"x-p":{"get":{"parameters":[{"in":"body","name":"b","schema":{}}],"responses":{}}},"/p":{"get":{"responses":{"x-r":{"schema":{"type":"string"}},"200":{"description":"d"}}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"x-p":{"get":{"parameters":[{"in":"body","name":"b","schema":{}}],"responses":{}}},"/p":{"get":{"responses":{"x-r":{"schema":{"type":"string"}},"200":{"description":"d"}}}}}}"#,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn refs_in_extensions_and_example_data_stay() {
+        check(
+            r##"{"swagger":"2.0","x-top":{"$ref":"#/definitions/A"},"paths":{"/p":{"x-e":{"$ref":"#/definitions/A"},"get":{"x-e":{"$ref":"#/definitions/A"},"parameters":[{"in":"query","name":"q","type":"string","x-example":{"$ref":"#/definitions/A"}}],"responses":{"default":{"$ref":"#/responses/R"},"200":{"description":"d","schema":{"$ref":"#/definitions/A"},"examples":{"application/json":{"$ref":"#/definitions/A"}}}}}}},"responses":{"R":{"description":"r"}},"definitions":{"A":{"type":"object","example":{"$ref":"#/definitions/A"},"enum":[{"$ref":"#/definitions/A"}],"default":{"$ref":"#/definitions/A"},"x-e":{"$ref":"#/definitions/A"},"properties":{"example":{"$ref":"#/definitions/A"},"default":{"$ref":"#/definitions/A"},"x-p":{"$ref":"#/definitions/A"}},"x-anyOf":[{"$ref":"#/definitions/A"}]},"x-B":{"$ref":"#/definitions/A"}}}"##,
+            r##"{"openapi":"3.0.4","x-top":{"$ref":"#/definitions/A"},"paths":{"/p":{"x-e":{"$ref":"#/definitions/A"},"get":{"x-e":{"$ref":"#/definitions/A"},"parameters":[{"in":"query","name":"q","schema":{"type":"string"},"example":{"$ref":"#/definitions/A"}}],"responses":{"default":{"$ref":"#/components/responses/R"},"200":{"description":"d","content":{"application/json":{"schema":{"$ref":"#/components/schemas/A"},"examples":{"response":{"value":{"$ref":"#/definitions/A"}}}}}}}}}},"components":{"schemas":{"A":{"type":"object","example":{"$ref":"#/definitions/A"},"enum":[{"$ref":"#/definitions/A"}],"default":{"$ref":"#/definitions/A"},"x-e":{"$ref":"#/definitions/A"},"properties":{"example":{"$ref":"#/components/schemas/A"},"default":{"$ref":"#/components/schemas/A"},"x-p":{"$ref":"#/components/schemas/A"}},"anyOf":[{"$ref":"#/components/schemas/A"}]},"x-B":{"$ref":"#/components/schemas/A"}},"responses":{"R":{"description":"r"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn header_names_that_start_with_x_keep_their_refs_moving() {
+        // A response header is often named `x-...`: it is a name, not an
+        // extension, and its schema can be a `$ref`.
+        let mut document = parse(
+            r##"{"swagger":"2.0","paths":{"/p":{"get":{"responses":{"200":{"description":"d","headers":{"x-rate":{"type":"array","items":{"$ref":"#/definitions/A"}}}}}}}},"definitions":{"A":{"type":"integer"}}}"##,
+        );
+        convert(&mut document, &mut Vec::new());
+        assert!(document.to_json(0).contains(r##""x-rate":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/A"}}}"##));
+    }
+
+    #[test]
+    fn x_summary_x_description_and_x_trace_become_path_item_keys() {
+        check(
+            r##"{"swagger":"2.0","paths":{"/p":{"x-summary":"S","x-description":"D","x-trace":{"parameters":[{"$ref":"#/parameters/q"}],"responses":{"200":{"description":"d","schema":{"type":"object"}}}}}},"parameters":{"q":{"in":"query","name":"q","type":"integer"}}}"##,
+            r##"{"openapi":"3.0.4","paths":{"/p":{"summary":"S","description":"D","trace":{"parameters":[{"$ref":"#/components/parameters/q"}],"responses":{"200":{"description":"d","content":{"application/json":{"schema":{"type":"object"}}}}}}}},"components":{"parameters":{"q":{"in":"query","name":"q","schema":{"type":"integer"}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn an_existing_components_object_keeps_its_entries() {
+        let notes = check(
+            r#"{"swagger":"2.0","components":{"schemas":{"X":{"type":"string"},"A":{"type":"integer"}}},"definitions":{"A":{"type":"object"}}}"#,
+            r#"{"openapi":"3.0.4","components":{"schemas":{"X":{"type":"string"},"A":{"type":"object"}},"x-schemas":{"A":{"type":"integer"}}}}"#,
+        );
+        assert_eq!(notes, vec![Note::warning(
+            "#/components/schemas/A",
+            "The 2.0 document has an entry of this name too, which takes its place. This one is kept under `x-schemas`."
+        )]);
+        let notes = check(
+            r#"{"swagger":"2.0","components":{"schemas":3},"definitions":{"A":{}}}"#,
+            r#"{"openapi":"3.0.4","components":{"x-schemas":3,"schemas":{"A":{}}}}"#,
+        );
+        assert_eq!(warnings(&notes), 1);
+    }
+
+    #[test]
+    fn consumes_and_produces_that_are_not_lists_stay() {
+        check(
+            r#"{"swagger":"2.0","consumes":"application/json","produces":{"a":1},"paths":{"/p":{"get":{"produces":"x","responses":{"200":{"description":"d","schema":{"type":"object"}}}}}}}"#,
+            r#"{"openapi":"3.0.4","consumes":"application/json","produces":{"a":1},"paths":{"/p":{"get":{"produces":"x","responses":{"200":{"description":"d","content":{"application/json":{"schema":{"type":"object"}}}}}}}}}"#,
+        );
+    }
+
+    #[test]
+    fn an_oauth2_scheme_with_an_unknown_flow_gets_a_warning() {
+        let notes = check(
+            r#"{"swagger":"2.0","securityDefinitions":{"o":{"type":"oauth2","flow":"device"}}}"#,
+            r#"{"openapi":"3.0.4","components":{"securitySchemes":{"o":{"type":"oauth2","flow":"device"}}}}"#,
+        );
+        assert_eq!(warnings(&notes), 1);
+        assert_eq!(notes[0].pointer, "#/securityDefinitions/o");
+    }
+
+    #[test]
+    fn a_file_parameter_outside_a_form_is_a_binary_string() {
+        check(
+            &with_operation(r#"{"parameters":[{"in":"query","name":"f","type":"file"}],"responses":{}}"#),
+            &with_operation_3(r#"{"parameters":[{"in":"query","name":"f","schema":{"type":"string","format":"binary"}}],"responses":{}}"#),
+        );
+    }
+
+    #[test]
+    fn converting_a_converted_document_again_changes_nothing() {
+        let source = r##"{"swagger":"2.0","info":{"title":"T","version":"1"},"host":"h","basePath":"/v1","schemes":["https"],"consumes":["application/json"],"produces":["application/json"],"paths":{"/p/{id}":{"parameters":[{"$ref":"#/parameters/Id"}],"post":{"parameters":[{"in":"body","name":"b","required":true,"schema":{"$ref":"#/definitions/A"}},{"in":"query","name":"q","type":"array","items":{"type":"string"},"collectionFormat":"multi"}],"responses":{"200":{"description":"d","schema":{"$ref":"#/definitions/A"},"headers":{"X-N":{"type":"integer"}}},"default":{"$ref":"#/responses/E"}}},"put":{"consumes":["multipart/form-data"],"parameters":[{"in":"formData","name":"f","type":"file"}],"responses":{"204":{"description":"n"}}}}},"parameters":{"Id":{"in":"path","name":"id","required":true,"type":"string"}},"responses":{"E":{"description":"e","schema":{"type":"object"}}},"definitions":{"A":{"type":"object","x-nullable":true,"discriminator":"k","properties":{"k":{"type":"string"}}}},"securityDefinitions":{"b":{"type":"basic"},"o":{"type":"oauth2","flow":"password","tokenUrl":"https://t","scopes":{}}},"security":[{"b":[]}]}"##;
+        let (once, _) = run(source);
+        let mut document = parse(&once);
+        let mut notes = Vec::new();
+        convert(&mut document, &mut notes);
+        assert_eq!(document.to_json(0), once);
+        assert!(notes.is_empty(), "{notes:?}");
+    }
 }

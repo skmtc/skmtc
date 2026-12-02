@@ -43,8 +43,13 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         members.insert(0, ("openapi".into(), util::string(Version::V3_2.text())));
     }
 
-    let mut walker =
-        Walker { notes, pointer: String::from("#"), querystring: HashSet::new(), media_types: HashSet::new() };
+    let mut walker = Walker {
+        notes,
+        pointer: String::from("#"),
+        querystring: HashSet::new(),
+        media_types: HashSet::new(),
+        querystring_fits: true,
+    };
     walker.document(document);
 }
 
@@ -75,6 +80,10 @@ struct Walker<'n> {
     /// The names of the entries that moved from `components.x-mediaTypes`
     /// back to `components.mediaTypes`.
     media_types: HashSet<String>,
+    /// Whether the parameter list that is visited now can take a parameter
+    /// with `in: querystring`. 3.2 allows at most one such parameter in a
+    /// list, and none next to a parameter with `in: query`.
+    querystring_fits: bool,
 }
 
 fn is_string(value: &Value) -> bool {
@@ -151,6 +160,36 @@ fn is_querystring_parameter(item: &Value) -> bool {
         Some(reference) => reference.starts_with(QUERYSTRING_REFS),
         None => util::str_at(item, "in") == Some("querystring"),
     }
+}
+
+/// Whether a parameter with `x-in: querystring` could have `in: querystring`
+/// in this list of parameters: it is the only one, and no other parameter
+/// of the list is in `query`. A reference is not followed.
+fn list_fits_querystring(owner: &Value) -> bool {
+    let Some(Value::Array(items)) = owner.get("parameters") else {
+        return true;
+    };
+    let is_candidate =
+        |item: &Value| util::str_at(item, "x-in") == Some("querystring") || util::str_at(item, "in") == Some("querystring");
+    let candidates = items.iter().filter(|item| is_candidate(item)).count();
+    let queries = items.iter().filter(|item| !is_candidate(item) && util::str_at(item, "in") == Some("query")).count();
+    candidates <= 1 && queries == 0
+}
+
+/// 3.2 says a parameter with `in: querystring` has `content` with exactly
+/// one media type, and no `schema`.
+fn has_querystring_shape(parameter: &Value) -> bool {
+    parameter.get("schema").is_none() && matches!(parameter.get("content"), Some(Value::Object(entries)) if entries.len() == 1)
+}
+
+/// 3.2 has no entry of `additionalOperations` for a method that a fixed field
+/// of the Path Item holds, such as `POST`.
+fn fits_additional_operations(value: &Value) -> bool {
+    util::members(value).is_some_and(|members| {
+        members.iter().all(|(method, _)| {
+            !util::METHODS.iter().chain(["query"].iter()).any(|fixed| method.eq_ignore_ascii_case(fixed))
+        })
+    })
 }
 
 /// The keys of a schema that hold a map of name to schema.
@@ -326,12 +365,52 @@ impl<'n> Walker<'n> {
         self.each_member(root, "webhooks", 0, true, Self::path_item);
         self.at(root, "components", 0, Self::components);
         self.each_item(root, "tags", 0, Self::tag);
+        self.tag_parents(root);
         self.tag_groups(root);
+    }
+
+    /// `x-parent` of a tag becomes `parent`. 3.2 says `parent` is the name of
+    /// a tag of the document and that parents make no circle, so an
+    /// `x-parent` that does not keep to that stays an extension.
+    fn tag_parents(&mut self, root: &mut Value) {
+        let Some(Value::Array(tags)) = util::get_mut(root, "tags") else {
+            return;
+        };
+        let mut places: HashMap<String, usize> = HashMap::new();
+        for (index, tag) in tags.iter().enumerate() {
+            if let Some(name) = util::str_at(tag, "name") {
+                places.entry(name.to_string()).or_insert(index);
+            }
+        }
+        for index in 0..tags.len() {
+            let Some(tag) = tags.get(index) else {
+                continue;
+            };
+            let (Some(name), Some(parent)) = (util::str_at(tag, "name"), util::str_at(tag, "x-parent")) else {
+                continue;
+            };
+            if tag.get("parent").is_some()
+                || places.get(name) != Some(&index)
+                || !places.contains_key(parent)
+                || leads_to(tags, &places, parent, name)
+            {
+                continue;
+            }
+            if let Some(tag) = tags.get_mut(index) {
+                util::rename(tag, "x-parent", "parent");
+            }
+            self.notes.push(Note::info(
+                format!("#/tags/{index}/parent"),
+                "The extension `x-parent` is now the 3.2 field `parent`.",
+            ));
+        }
     }
 
     fn components(&mut self, components: &mut Value, depth: usize) {
         self.each_member(components, "schemas", depth, true, Self::schema);
         self.each_member(components, "responses", depth, true, Self::response);
+        // A component parameter is in no list, so only its own shape counts.
+        self.querystring_fits = true;
         self.each_member(components, "parameters", depth, true, Self::parameter);
         self.each_member(components, "examples", depth, true, Self::example);
         self.each_member(components, "requestBodies", depth, true, Self::request_body);
@@ -349,8 +428,9 @@ impl<'n> Walker<'n> {
 
     fn path_item(&mut self, path_item: &mut Value, depth: usize) {
         self.upgrade(path_item, "x-query", "query", is_object);
-        self.upgrade(path_item, "x-additionalOperations", "additionalOperations", is_object);
+        self.upgrade(path_item, "x-additionalOperations", "additionalOperations", fits_additional_operations);
         self.restore_querystring(path_item);
+        self.querystring_fits = list_fits_querystring(path_item);
         self.each_item(path_item, "parameters", depth, Self::parameter);
         self.each_item(path_item, "servers", depth, Self::server);
         for method in util::METHODS {
@@ -362,6 +442,7 @@ impl<'n> Walker<'n> {
 
     fn operation(&mut self, operation: &mut Value, depth: usize) {
         self.restore_querystring(operation);
+        self.querystring_fits = list_fits_querystring(operation);
         self.each_item(operation, "parameters", depth, Self::parameter);
         self.at(operation, "requestBody", depth, Self::request_body);
         self.each_member(operation, "responses", depth, false, Self::response);
@@ -403,7 +484,12 @@ impl<'n> Walker<'n> {
     /// 3.1 has no `in: querystring`. The 3.2 to 3.1 step keeps such a
     /// parameter with `x-in: querystring`.
     fn querystring(&mut self, parameter: &mut Value) {
-        if util::str_at(parameter, "x-in") != Some("querystring") {
+        // A parameter that 3.2 would not allow in `querystring` keeps the
+        // extension, so the document stays valid.
+        if util::str_at(parameter, "x-in") != Some("querystring")
+            || !self.querystring_fits
+            || !has_querystring_shape(parameter)
+        {
             return;
         }
         match parameter.get("in") {
@@ -463,8 +549,7 @@ impl<'n> Walker<'n> {
             return;
         }
         self.upgrade(media_type, "x-itemSchema", "itemSchema", is_schema);
-        self.upgrade(media_type, "x-prefixEncoding", "prefixEncoding", is_array);
-        self.upgrade(media_type, "x-itemEncoding", "itemEncoding", is_object);
+        self.upgrade_positional_encodings(media_type);
         self.at(media_type, "schema", depth, Self::schema);
         self.at(media_type, "itemSchema", depth, Self::schema);
         self.each_member(media_type, "examples", depth, true, Self::example);
@@ -481,19 +566,39 @@ impl<'n> Walker<'n> {
 
     fn encoding(&mut self, encoding: &mut Value, depth: usize) {
         // In 3.2 an Encoding Object can have Encoding Objects of its own.
-        self.upgrade(encoding, "x-encoding", "encoding", is_object);
-        self.upgrade(encoding, "x-prefixEncoding", "prefixEncoding", is_array);
-        self.upgrade(encoding, "x-itemEncoding", "itemEncoding", is_object);
+        // `encoding` cannot be next to `prefixEncoding` or `itemEncoding`.
+        if encoding.get("prefixEncoding").is_none() && encoding.get("itemEncoding").is_none() {
+            self.upgrade(encoding, "x-encoding", "encoding", is_object);
+        }
+        self.upgrade_positional_encodings(encoding);
         self.each_member(encoding, "headers", depth, true, Self::header);
         self.encodings(encoding, depth);
     }
 
+    /// `prefixEncoding` and `itemEncoding` of a Media Type or an Encoding
+    /// Object. 3.2 does not allow them next to `encoding`, so then the
+    /// extensions stay.
+    fn upgrade_positional_encodings(&mut self, parent: &mut Value) {
+        if parent.get("encoding").is_some() {
+            return;
+        }
+        self.upgrade(parent, "x-prefixEncoding", "prefixEncoding", is_array);
+        self.upgrade(parent, "x-itemEncoding", "itemEncoding", is_object);
+    }
+
+    /// 3.2 does not allow `dataValue` next to `value`, nor `serializedValue`
+    /// next to `value` or `externalValue`. In those cases the extension stays.
     fn example(&mut self, example: &mut Value, _depth: usize) {
         if is_reference(example) {
             return;
         }
+        if example.get("value").is_some() {
+            return;
+        }
         self.upgrade(example, "x-dataValue", "dataValue", is_any);
-        self.upgrade(example, "x-serializedValue", "serializedValue", is_string);
+        if example.get("externalValue").is_none() {
+            self.upgrade(example, "x-serializedValue", "serializedValue", is_string);
+        }
     }
 
     fn security_scheme(&mut self, scheme: &mut Value, depth: usize) {
@@ -531,7 +636,7 @@ impl<'n> Walker<'n> {
     }
 
     fn tag(&mut self, tag: &mut Value, _depth: usize) {
-        self.upgrade(tag, "x-parent", "parent", is_string);
+        // `x-parent` needs the other tags, so `tag_parents` moves it.
         self.upgrade(tag, "x-kind", "kind", is_string);
         // The 3.2 to 3.1 step writes `x-summary` for a tag that has an
         // `x-displayName` of its own, so `x-summary` goes first.
@@ -875,19 +980,44 @@ mod tests {
     fn encoding_extensions_become_the_encodings_of_an_encoding() {
         let notes = check_in_document(
             r#""components":{"requestBodies":{"B":{"content":{"multipart/form-data":{"encoding":{"part":{"x-encoding":{"inner":{"x-itemEncoding":{}}},"x-prefixEncoding":[{"x-encoding":{}}],"x-itemEncoding":[]}}}}}}}"#,
-            r#""components":{"requestBodies":{"B":{"content":{"multipart/form-data":{"encoding":{"part":{"encoding":{"inner":{"itemEncoding":{}}},"prefixEncoding":[{"encoding":{}}],"x-itemEncoding":[]}}}}}}}"#,
+            r#""components":{"requestBodies":{"B":{"content":{"multipart/form-data":{"encoding":{"part":{"encoding":{"inner":{"itemEncoding":{}}},"x-prefixEncoding":[{"x-encoding":{}}],"x-itemEncoding":[]}}}}}}}"#,
         );
+        // `prefixEncoding` cannot be next to `encoding` in 3.2, so it stays
+        // an extension, and the walk does not go into it.
         let base = "#/components/requestBodies/B/content/multipart~1form-data/encoding/part";
         let pointers: Vec<&str> = notes.iter().map(|note| note.pointer.as_str()).collect();
-        assert_eq!(
-            pointers,
-            vec![
-                format!("{base}/encoding"),
-                format!("{base}/prefixEncoding"),
-                format!("{base}/encoding/inner/itemEncoding"),
-                format!("{base}/prefixEncoding/0/encoding"),
-            ]
+        assert_eq!(pointers, vec![format!("{base}/encoding"), format!("{base}/encoding/inner/itemEncoding")]);
+
+        let notes = check_in_document(
+            r#""components":{"requestBodies":{"B":{"content":{"multipart/mixed":{"x-prefixEncoding":[{"x-encoding":{}}],"x-itemEncoding":{"x-itemEncoding":{}}}}}}}"#,
+            r#""components":{"requestBodies":{"B":{"content":{"multipart/mixed":{"prefixEncoding":[{"encoding":{}}],"itemEncoding":{"itemEncoding":{}}}}}}}"#,
         );
+        assert_eq!(notes.len(), 4);
+    }
+
+    #[test]
+    fn positional_encodings_stay_extensions_next_to_encoding() {
+        // 3.2 does not allow `encoding` next to `prefixEncoding` or
+        // `itemEncoding`, in a Media Type or in an Encoding Object.
+        let body = r#""components":{"requestBodies":{"B":{"content":{"multipart/mixed":{"encoding":{"a":{"prefixEncoding":[],"x-encoding":{}}},"x-prefixEncoding":[],"x-itemEncoding":{}}}}}}"#;
+        assert!(check_in_document(body, body).is_empty());
+    }
+
+    #[test]
+    fn example_extensions_that_conflict_with_value_fields_stay() {
+        // `dataValue` cannot be next to `value`, and `serializedValue`
+        // cannot be next to `value` or `externalValue`.
+        let notes = check_in_document(
+            r#""components":{"examples":{"A":{"value":1,"x-dataValue":1,"x-serializedValue":"1"},"B":{"externalValue":"https://a.test/b","x-dataValue":2,"x-serializedValue":"2"}}}"#,
+            r#""components":{"examples":{"A":{"value":1,"x-dataValue":1,"x-serializedValue":"1"},"B":{"externalValue":"https://a.test/b","dataValue":2,"x-serializedValue":"2"}}}"#,
+        );
+        assert_eq!(notes, vec![info("#/components/examples/B/dataValue", "x-dataValue", "dataValue")]);
+    }
+
+    #[test]
+    fn additional_operations_with_a_fixed_method_stay_an_extension() {
+        let body = r#""paths":{"/a":{"x-additionalOperations":{"COPY":{},"POST":{}}},"/b":{"x-additionalOperations":{"Query":{}}}}"#;
+        assert!(check_in_document(body, body).is_empty());
     }
 
     #[test]
@@ -945,7 +1075,7 @@ mod tests {
         // with `in: querystring` come back at the end of their list, and a
         // list of only such parameters comes back as the last key, so the
         // source has them there.
-        let source = r##"{"openapi":"3.2.0","$self":"https://a.test/api","info":{"title":"T","version":"1"},"servers":[{"url":"/","name":"main"}],"tags":[{"name":"a","summary":"A","parent":"b","kind":"nav"},{"name":"b","x-displayName":"Bee","summary":"B"}],"paths":{"/a":{"parameters":[{"name":"h","in":"header","schema":{"type":"string"}},{"$ref":"#/components/parameters/Q"}],"get":{"parameters":[{"name":"c","in":"cookie","style":"cookie","schema":{"type":"string"}}],"responses":{"200":{"description":"ok","summary":"OK","content":{"application/jsonl":{"itemSchema":{"type":"object","discriminator":{"propertyName":"t","defaultMapping":"A"},"properties":{"t":{"type":"string","xml":{"nodeType":"cdata"}}}},"itemEncoding":{"contentType":"application/json","encoding":{"p":{"prefixEncoding":[{}]}}}},"multipart/mixed":{"prefixEncoding":[{"itemEncoding":{}}],"examples":{"e":{"serializedValue":"a=1","externalValue":"https://a.test/e","dataValue":{"a":1}}}}}}},"callbacks":{"x-cb":{"{$url}":{"query":{"responses":{"200":{"description":"d","summary":"S"}}}}}}},"query":{"responses":{"200":{"description":"ok"}},"parameters":[{"name":"q","in":"querystring","content":{"application/x-www-form-urlencoded":{"schema":{"type":"object"}}}}]},"additionalOperations":{"PURGE":{"responses":{"204":{"description":"gone"}}}}}},"components":{"parameters":{"P":{"name":"p","in":"path","required":true,"schema":{"type":"string"}},"Q":{"name":"q","in":"querystring","content":{"application/x-www-form-urlencoded":{"schema":{"type":"object"}}}}},"securitySchemes":{"o":{"type":"oauth2","deprecated":true,"oauth2MetadataUrl":"https://a.test/m","flows":{"deviceAuthorization":{"deviceAuthorizationUrl":"https://a.test/d","tokenUrl":"https://a.test/t","scopes":{}}}}},"mediaTypes":{"M":{"itemSchema":{"type":"string"}},"N":{"$ref":"#/components/mediaTypes/M"}}}}"##;
+        let source = r##"{"openapi":"3.2.0","$self":"https://a.test/api","info":{"title":"T","version":"1"},"servers":[{"url":"/","name":"main"}],"tags":[{"name":"a","summary":"A","parent":"b","kind":"nav"},{"name":"b","x-displayName":"Bee","summary":"B"}],"paths":{"/a":{"parameters":[{"name":"h","in":"header","schema":{"type":"string"}},{"$ref":"#/components/parameters/Q"}],"get":{"parameters":[{"name":"c","in":"cookie","style":"cookie","schema":{"type":"string"}}],"responses":{"200":{"description":"ok","summary":"OK","content":{"application/jsonl":{"itemSchema":{"type":"object","discriminator":{"propertyName":"t","defaultMapping":"A"},"properties":{"t":{"type":"string","xml":{"nodeType":"cdata"}}}},"itemEncoding":{"contentType":"application/json","encoding":{"p":{"prefixEncoding":[{}]}}}},"multipart/mixed":{"prefixEncoding":[{"itemEncoding":{}}],"examples":{"e":{"externalValue":"https://a.test/e","dataValue":{"a":1}},"f":{"serializedValue":"a=1"}}}}}},"callbacks":{"x-cb":{"{$url}":{"query":{"responses":{"200":{"description":"d","summary":"S"}}}}}}},"query":{"responses":{"200":{"description":"ok"}},"parameters":[{"name":"q","in":"querystring","content":{"application/x-www-form-urlencoded":{"schema":{"type":"object"}}}}]},"additionalOperations":{"PURGE":{"responses":{"204":{"description":"gone"}}}}}},"components":{"parameters":{"P":{"name":"p","in":"path","required":true,"schema":{"type":"string"}},"Q":{"name":"q","in":"querystring","content":{"application/x-www-form-urlencoded":{"schema":{"type":"object"}}}}},"securitySchemes":{"o":{"type":"oauth2","deprecated":true,"oauth2MetadataUrl":"https://a.test/m","flows":{"deviceAuthorization":{"deviceAuthorizationUrl":"https://a.test/d","tokenUrl":"https://a.test/t","scopes":{}}}}},"mediaTypes":{"M":{"itemSchema":{"type":"string"}},"N":{"$ref":"#/components/mediaTypes/M"}}}}"##;
         let mut document = parse(source);
         let mut notes = Vec::new();
         crate::steps::v3_2_to_v3_1::convert(&mut document, &mut notes);
@@ -959,8 +1089,8 @@ mod tests {
     #[test]
     fn x_in_querystring_becomes_in_querystring() {
         let notes = check_in_document(
-            r#""paths":{"/a":{"parameters":[{"name":"q","in":"query","x-in":"querystring","content":{}}],"get":{"parameters":[{"name":"r","x-in":"querystring","content":{}},{"name":"s","in":"querystring","x-in":"querystring"}]}}},"components":{"parameters":{"Q":{"name":"q","x-in":"querystring","in":"query"}}}"#,
-            r#""paths":{"/a":{"parameters":[{"name":"q","in":"querystring","content":{}}],"get":{"parameters":[{"name":"r","in":"querystring","content":{}},{"name":"s","in":"querystring"}]}}},"components":{"parameters":{"Q":{"name":"q","in":"querystring"}}}"#,
+            r#""paths":{"/a":{"parameters":[{"name":"q","in":"query","x-in":"querystring","content":{"a/b":{}}}],"get":{"parameters":[{"name":"r","x-in":"querystring","content":{"a/b":{}}},{"name":"h","in":"header"}]},"put":{"parameters":[{"name":"s","in":"querystring","x-in":"querystring","content":{"a/b":{}}}]}}},"components":{"parameters":{"Q":{"name":"q","x-in":"querystring","in":"query","content":{"a/b":{}}}}}"#,
+            r#""paths":{"/a":{"parameters":[{"name":"q","in":"querystring","content":{"a/b":{}}}],"get":{"parameters":[{"name":"r","in":"querystring","content":{"a/b":{}}},{"name":"h","in":"header"}]},"put":{"parameters":[{"name":"s","in":"querystring","content":{"a/b":{}}}]}}},"components":{"parameters":{"Q":{"name":"q","in":"querystring","content":{"a/b":{}}}}}"#,
         );
         let pointers: Vec<&str> = notes.iter().map(|note| note.pointer.as_str()).collect();
         assert_eq!(
@@ -968,11 +1098,26 @@ mod tests {
             vec![
                 "#/paths/~1a/parameters/0/in",
                 "#/paths/~1a/get/parameters/0/in",
-                "#/paths/~1a/get/parameters/1/in",
+                "#/paths/~1a/put/parameters/0/in",
                 "#/components/parameters/Q/in",
             ]
         );
         assert!(notes.iter().all(|note| note.level == Level::Info));
+    }
+
+    #[test]
+    fn x_in_stays_where_3_2_would_not_allow_a_querystring_parameter() {
+        for body in [
+            // No `content`, `content` with two media types, or a `schema`.
+            r#""components":{"parameters":{"A":{"name":"a","in":"query","x-in":"querystring","schema":{}}}}"#,
+            r#""components":{"parameters":{"A":{"name":"a","in":"query","x-in":"querystring","content":{"a/b":{},"c/d":{}}}}}"#,
+            r#""components":{"parameters":{"A":{"name":"a","in":"query","x-in":"querystring","content":{"a/b":{}},"schema":{}}}}"#,
+            // Next to a parameter in `query`, or next to another one.
+            r#""paths":{"/a":{"get":{"parameters":[{"name":"a","in":"query","x-in":"querystring","content":{"a/b":{}}},{"name":"b","in":"query"}]}}}"#,
+            r#""paths":{"/a":{"parameters":[{"name":"a","x-in":"querystring","content":{"a/b":{}}},{"name":"b","x-in":"querystring","content":{"a/b":{}}}]}}"#,
+        ] {
+            assert!(check_in_document(body, body).is_empty(), "{body}");
+        }
     }
 
     #[test]
@@ -1110,11 +1255,23 @@ mod tests {
         assert_eq!(
             notes,
             vec![
-                info("#/tags/0/parent", "x-parent", "parent"),
                 info("#/tags/0/kind", "x-kind", "kind"),
                 info("#/tags/0/summary", "x-displayName", "summary"),
+                info("#/tags/0/parent", "x-parent", "parent"),
             ]
         );
+    }
+
+    #[test]
+    fn x_parent_stays_when_the_parent_is_not_a_tag_or_makes_a_circle() {
+        // `parent` must name a tag of the document, and parents must not
+        // make a circle. The first `x-parent` of a circle moves, and the one
+        // that would close the circle stays.
+        let notes = check_in_document(
+            r#""tags":[{"name":"a","x-parent":"missing"},{"name":"b","x-parent":"c"},{"name":"c","x-parent":"b"},{"name":"d","x-parent":"d"}]"#,
+            r#""tags":[{"name":"a","x-parent":"missing"},{"name":"b","parent":"c"},{"name":"c","x-parent":"b"},{"name":"d","x-parent":"d"}]"#,
+        );
+        assert_eq!(notes, vec![info("#/tags/1/parent", "x-parent", "parent")]);
     }
 
     #[test]

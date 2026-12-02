@@ -73,6 +73,8 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         media_types: media_type_components(document),
         inlining: Vec::new(),
         inlines_left: MAX_INLINES,
+        copy_budget: COPY_BUDGET.saturating_add(node_count(document).saturating_mul(4)),
+        moves: BTreeMap::new(),
     };
 
     move_fields(&mut cx, document, "#", "root", &[("$self", "x-self")]);
@@ -81,6 +83,81 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     map_field(&mut cx, document, "paths", "#", 0, true, path_item);
     map_field(&mut cx, document, "webhooks", "#", 0, false, path_item);
     field(&mut cx, document, "components", "#", 0, components);
+
+    // A reference can point into a place that moved, such as
+    // `#/components/mediaTypes/M/schema`. It can only be fixed once every
+    // move is known, so this is a second pass over the whole document.
+    rewrite_references(document, &cx.moves);
+}
+
+/// How many values the copies of `components.mediaTypes` entries can add,
+/// over four times the size of the document. A small document whose entries
+/// copy each other many times must not grow to a huge one.
+const COPY_BUDGET: usize = 2_000_000;
+
+/// How many values `value` holds, itself included. Iterative, so a deep
+/// value does not use up the stack.
+fn node_count(value: &Value) -> usize {
+    let mut count = 0;
+    let mut stack = vec![value];
+    while let Some(value) = stack.pop() {
+        count += 1;
+        match value {
+            Value::Array(items) => stack.extend(items.iter()),
+            Value::Object(members) => stack.extend(members.iter().map(|(_, child)| child)),
+            _ => {}
+        }
+    }
+    count
+}
+
+/// Points each local reference (`$ref`, and `operationRef` of a Link) that
+/// leads into a place that moved to the new place. Iterative, so a deep
+/// document does not use up the stack.
+fn rewrite_references(document: &mut Value, moves: &BTreeMap<String, Vec<String>>) {
+    if moves.is_empty() {
+        return;
+    }
+    let mut stack = vec![document];
+    while let Some(value) = stack.pop() {
+        match value {
+            Value::Object(members) => {
+                for (key, child) in members.iter_mut() {
+                    match child {
+                        Value::String(text) if &**key == "$ref" || &**key == "operationRef" => {
+                            if let Some(moved) = moved_reference(text, moves) {
+                                *text = moved.into();
+                            }
+                        }
+                        _ => stack.push(child),
+                    }
+                }
+            }
+            Value::Array(items) => stack.extend(items.iter_mut()),
+            _ => {}
+        }
+    }
+}
+
+/// The new text of a local reference that leads into a place that moved.
+/// Each part of the pointer is checked, so a reference into a moved place
+/// inside another moved place gets both changes.
+fn moved_reference(reference: &str, moves: &BTreeMap<String, Vec<String>>) -> Option<String> {
+    let path = reference.strip_prefix("#/")?;
+    let mut source = String::from("#");
+    let mut parts: Vec<&str> = Vec::new();
+    let mut changed = false;
+    for part in path.split('/') {
+        source.push('/');
+        source.push_str(part);
+        parts.push(part);
+        if let Some(replacement) = moves.get(&source) {
+            parts.truncate(parts.len().saturating_sub(replacement.len()));
+            parts.extend(replacement.iter().map(String::as_str));
+            changed = true;
+        }
+    }
+    changed.then(|| format!("#/{}", parts.join("/")))
 }
 
 /// What the walk carries with it.
@@ -95,11 +172,27 @@ struct Cx<'a> {
     /// of. An entry that holds a reference to itself must not be copied again.
     inlining: Vec<String>,
     inlines_left: usize,
+    /// How many more values the copies of media types can add.
+    copy_budget: usize,
+    /// The places that moved: the source pointer of each one, and the new
+    /// parts (in pointer form) for that many parts at the end of the pointer.
+    moves: BTreeMap<String, Vec<String>>,
 }
 
 impl Cx<'_> {
     fn warn(&mut self, pointer: &str, message: String) {
         self.notes.push(Note::warning(pointer, message));
+    }
+
+    /// Notes that the member `from` of the object at `pointer` is now `to`.
+    fn moved(&mut self, pointer: &str, from: &str, to: &str) {
+        self.moves.insert(util::child_pointer(pointer, from), vec![util::pointer_part(to)]);
+    }
+
+    /// Notes that the member `from` of the object at `pointer` is now the
+    /// member `to` of its sibling `parent`.
+    fn moved_to(&mut self, pointer: &str, from: &str, parent: &str, to: &str) {
+        self.moves.insert(util::child_pointer(pointer, from), vec![util::pointer_part(parent), util::pointer_part(to)]);
     }
 
     /// The name and a copy of the Media Type Object that `reference` leads
@@ -252,6 +345,7 @@ fn move_fields(cx: &mut Cx, value: &mut Value, pointer: &str, what: &str, fields
     let mut replaced = Vec::new();
     for (source, target) in fields {
         if let Some(lost_old) = move_field(value, source, target) {
+            cx.moved(pointer, source, target);
             from.push(format!("`{source}`"));
             to.push(format!("`{target}`"));
             if lost_old {
@@ -304,7 +398,7 @@ fn components(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
 
     // A parameter with `in: querystring` is not a valid entry of
     // `components.parameters` in 3.1, so these get a map of their own.
-    let mut moved = Vec::new();
+    let mut moved: Vec<(Box<str>, Value)> = Vec::new();
     if let Some(Value::Object(members)) = util::get_mut(value, "parameters") {
         let (querystring, kept) =
             std::mem::take(members).into_iter().partition(|(name, _)| cx.querystring.contains(&**name));
@@ -313,23 +407,43 @@ fn components(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     }
     if !moved.is_empty() {
         let count = moved.len();
-        match util::get_mut(value, QUERYSTRING_PARAMETERS) {
-            Some(Value::Object(existing)) => existing.extend(moved),
-            _ => util::set(value, QUERYSTRING_PARAMETERS, Value::Object(moved)),
+        let parameters_pointer = util::child_pointer(pointer, "parameters");
+        for (name, _) in &moved {
+            cx.moved_to(&parameters_pointer, name, QUERYSTRING_PARAMETERS, name);
         }
-        cx.warn(
-            &util::child_pointer(pointer, "parameters"),
-            format!(
-                "OpenAPI 3.1 has no `in: querystring` parameter: {count} moved to `{QUERYSTRING_PARAMETERS}` of the components."
-            ),
+        // An object cannot have a name two times, so a moved parameter takes
+        // the place of an old entry with its name.
+        let mut replaced = false;
+        match util::get_mut(value, QUERYSTRING_PARAMETERS) {
+            Some(existing) if util::members(existing).is_some() => {
+                for (name, parameter) in moved {
+                    replaced |= existing.get(&name).is_some();
+                    util::set(existing, &name, parameter);
+                }
+            }
+            Some(existing) => {
+                replaced = true;
+                *existing = Value::Object(moved);
+            }
+            None => util::set(value, QUERYSTRING_PARAMETERS, Value::Object(moved)),
+        }
+        let mut message = format!(
+            "OpenAPI 3.1 has no `in: querystring` parameter: {count} moved to `{QUERYSTRING_PARAMETERS}` of the components."
         );
+        if replaced {
+            message.push_str(&format!(" An old value in `{QUERYSTRING_PARAMETERS}` is replaced."));
+        }
+        cx.warn(&parameters_pointer, message);
     }
 
-    if util::rename(value, "mediaTypes", "x-mediaTypes") {
-        cx.warn(
-            &util::child_pointer(pointer, "mediaTypes"),
-            "OpenAPI 3.1 has no `mediaTypes` components: kept as `x-mediaTypes`, and each reference to an entry is replaced with a copy of the entry.".to_string(),
-        );
+    if value.get("mediaTypes").is_some() {
+        let lost_old = move_field(value, "mediaTypes", "x-mediaTypes").unwrap_or(false);
+        cx.moved(pointer, "mediaTypes", "x-mediaTypes");
+        let mut message = "OpenAPI 3.1 has no `mediaTypes` components: kept as `x-mediaTypes`, and each reference to an entry is replaced with a copy of the entry.".to_string();
+        if lost_old {
+            message.push_str(" The old value of `x-mediaTypes` is replaced.");
+        }
+        cx.warn(&util::child_pointer(pointer, "mediaTypes"), message);
     }
 }
 
@@ -401,12 +515,20 @@ fn callback(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
 /// querystring parameter `in: query` would change what it means, so each one
 /// moves out of the list to `x-querystring-parameters` of the same object.
 fn parameters(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
+    // The moved parameters go after the ones an old list has. A value that
+    // is not a list is replaced, with a note.
+    let (moved_from, replaces_old) = match owner.get(QUERYSTRING_PARAMETERS) {
+        Some(Value::Array(existing)) => (existing.len(), false),
+        Some(_) => (0, true),
+        None => (0, false),
+    };
     let Some(Value::Array(items)) = util::get_mut(owner, "parameters") else {
         return;
     };
     let list_pointer = util::child_pointer(pointer, "parameters");
     let mut kept = Vec::with_capacity(items.len());
     let mut moved = Vec::new();
+    let mut moves = Vec::new();
     for (index, mut item) in std::mem::take(items).into_iter().enumerate() {
         let querystring = if is_reference(&item) {
             cx.rewrite_querystring_ref(&mut item)
@@ -414,12 +536,25 @@ fn parameters(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
             parameter(cx, &mut item, &format!("{list_pointer}/{index}"), depth + 2);
             util::members(&item).is_some() && util::str_at(&item, "in") == Some("querystring")
         };
-        if querystring { moved.push(item) } else { kept.push(item) }
+        // A reference to an item of the list must follow it to its new
+        // place, in the other list or at a new position in this one.
+        if querystring {
+            moves.push((index, QUERYSTRING_PARAMETERS, moved_from + moved.len()));
+            moved.push(item);
+        } else {
+            moves.push((index, "parameters", kept.len()));
+            kept.push(item);
+        }
     }
     let none_left = kept.is_empty();
     *items = kept;
     if moved.is_empty() {
         return;
+    }
+    for (index, list, at) in moves {
+        if list != "parameters" || index != at {
+            cx.moved_to(&list_pointer, &index.to_string(), list, &at.to_string());
+        }
     }
     let count = moved.len();
     if none_left {
@@ -429,12 +564,13 @@ fn parameters(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
         Some(Value::Array(existing)) => existing.extend(moved),
         _ => util::set(owner, QUERYSTRING_PARAMETERS, Value::Array(moved)),
     }
-    cx.warn(
-        &list_pointer,
-        format!(
-            "OpenAPI 3.1 has no `in: querystring` parameter: {count} moved from `parameters` to `{QUERYSTRING_PARAMETERS}`."
-        ),
+    let mut message = format!(
+        "OpenAPI 3.1 has no `in: querystring` parameter: {count} moved from `parameters` to `{QUERYSTRING_PARAMETERS}`."
     );
+    if replaces_old {
+        message.push_str(&format!(" The old value of `{QUERYSTRING_PARAMETERS}` is replaced."));
+    }
+    cx.warn(&list_pointer, message);
 }
 
 fn parameter(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
@@ -444,11 +580,13 @@ fn parameter(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     // 3.2 added the style `cookie`. With no `style`, a cookie parameter of
     // 3.1 has the style `form`, which is the nearest one.
     if util::str_at(value, "style") == Some("cookie") {
-        move_field(value, "style", "x-style");
-        cx.warn(
-            pointer,
-            "OpenAPI 3.1 has no parameter style `cookie`: kept as `x-style`, and the parameter has the default style `form`.".to_string(),
-        );
+        let lost_old = move_field(value, "style", "x-style").unwrap_or(false);
+        cx.moved(pointer, "style", "x-style");
+        let mut message = "OpenAPI 3.1 has no parameter style `cookie`: kept as `x-style`, and the parameter has the default style `form`.".to_string();
+        if lost_old {
+            message.push_str(" The old value of `x-style` is replaced.");
+        }
+        cx.warn(pointer, message);
     }
     field(cx, value, "schema", pointer, depth, schema);
     content(cx, value, pointer, depth);
@@ -509,13 +647,16 @@ fn content(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
             media_type(cx, entry, &entry_pointer, depth + 2);
             continue;
         };
-        let target = cx
-            .media_type_target(&reference)
-            .filter(|(target, _)| cx.inlines_left > 0 && !cx.inlining.contains(target));
+        let target = cx.media_type_target(&reference).and_then(|(target, copy)| {
+            let size = node_count(&copy);
+            (cx.inlines_left > 0 && size <= cx.copy_budget && !cx.inlining.contains(&target))
+                .then_some((target, copy, size))
+        });
         match target {
-            Some((target, copy)) => {
+            Some((target, copy, size)) => {
                 *entry = copy;
                 cx.inlines_left -= 1;
+                cx.copy_budget -= size;
                 cx.inlining.push(target);
                 media_type(cx, entry, &entry_pointer, depth + 2);
                 cx.inlining.pop();
@@ -594,6 +735,7 @@ fn example(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
         // where there is no `externalValue`.
         if !has_value && !has_external {
             util::rename(value, "dataValue", "value");
+            cx.moved(pointer, "dataValue", "value");
             has_data = true;
             cx.notes.push(Note::info(pointer, "The Example field `dataValue` is `value` in OpenAPI 3.1."));
         } else {
@@ -602,6 +744,7 @@ fn example(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     }
 
     if let Some(lost_old) = move_field(value, "serializedValue", "x-serializedValue") {
+        cx.moved(pointer, "serializedValue", "x-serializedValue");
         let mut message =
             "OpenAPI 3.1 has no Example field `serializedValue`: kept as `x-serializedValue`.".to_string();
         if !has_value && !has_data && !has_external {
@@ -629,6 +772,8 @@ fn security_scheme(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) 
         return;
     };
     if let Some(lost_old) = move_field(flows, "deviceAuthorization", "x-deviceAuthorization") {
+        let flows_pointer = util::child_pointer(pointer, "flows");
+        cx.moved(&flows_pointer, "deviceAuthorization", "x-deviceAuthorization");
         let mut message =
             "OpenAPI 3.1 has no OAuth flow `deviceAuthorization`: kept as `x-deviceAuthorization`.".to_string();
         if !FLOWS.iter().any(|flow| flows.get(flow).is_some()) {
@@ -637,7 +782,7 @@ fn security_scheme(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) 
         if lost_old {
             message.push_str(" The old value of `x-deviceAuthorization` is replaced.");
         }
-        cx.warn(&util::child_pointer(pointer, "flows"), message);
+        cx.warn(&flows_pointer, message);
     }
 }
 
@@ -694,12 +839,14 @@ fn xml(cx: &mut Cx, schema: &mut Value, pointer: &str) {
         }
         _ => {
             let lost_old = move_field(xml, "nodeType", "x-nodeType").unwrap_or(false);
+            let xml_pointer = util::child_pointer(pointer, "xml");
+            cx.moved(&xml_pointer, "nodeType", "x-nodeType");
             let mut message =
                 format!("OpenAPI 3.1 cannot say the XML `nodeType: {node_type}` here: kept as `x-nodeType`.");
             if lost_old {
                 message.push_str(" The old value of `x-nodeType` is replaced.");
             }
-            cx.warn(&util::child_pointer(pointer, "xml"), message);
+            cx.warn(&xml_pointer, message);
         }
     }
 }
@@ -1470,6 +1617,148 @@ mod tests {
         }
         let source = format!(r#"{{"openapi":"3.2.0","components":{{"parameters":{{{}}}}}}}"#, parameters.join(","));
         let notes = check(&source, &source.replace("3.2.0", "3.1.2"));
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn references_into_moved_places_follow_them() {
+        check(
+            r##"{"openapi":"3.2.0","paths":{"/p":{"query":{"responses":{}},
+            "get":{"parameters":[{"name":"q","in":"querystring","schema":{"type":"string"}},{"name":"a","in":"query"},
+            {"name":"b","in":"header","schema":{"$ref":"#/paths/~1p/get/parameters/0/schema"}},
+            {"name":"c","in":"header","schema":{"$ref":"#/paths/~1p/get/parameters/1"}}],
+            "responses":{"200":{"description":"d","links":{"l":{"operationRef":"#/paths/~1p/query"}},
+            "content":{"a/json":{"schema":{"properties":{
+            "x":{"$ref":"#/components/parameters/Q/schema"},"y":{"$ref":"#/components/mediaTypes/M/schema"},
+            "z":{"$ref":"#/components/mediaTypes/M/itemSchema"},"e":{"$ref":"#/components/examples/E/dataValue"},
+            "o":{"$ref":"other.yaml#/components/mediaTypes/M/schema"}}}}}}}}}},
+            "components":{"parameters":{"Q":{"name":"q","in":"querystring","schema":{"type":"string"}}},
+            "examples":{"E":{"dataValue":{"type":"string"}}},
+            "mediaTypes":{"M":{"schema":{"type":"string"},"itemSchema":{"type":"integer"}}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/p":{"x-query":{"responses":{}},
+            "get":{"parameters":[{"name":"a","in":"query"},
+            {"name":"b","in":"header","schema":{"$ref":"#/paths/~1p/get/x-querystring-parameters/0/schema"}},
+            {"name":"c","in":"header","schema":{"$ref":"#/paths/~1p/get/parameters/0"}}],
+            "responses":{"200":{"description":"d","links":{"l":{"operationRef":"#/paths/~1p/x-query"}},
+            "content":{"a/json":{"schema":{"properties":{
+            "x":{"$ref":"#/components/x-querystring-parameters/Q/schema"},"y":{"$ref":"#/components/x-mediaTypes/M/schema"},
+            "z":{"$ref":"#/components/x-mediaTypes/M/x-itemSchema"},"e":{"$ref":"#/components/examples/E/value"},
+            "o":{"$ref":"other.yaml#/components/mediaTypes/M/schema"}}}}}}},
+            "x-querystring-parameters":[{"name":"q","in":"querystring","schema":{"type":"string"}}]}}},
+            "components":{"parameters":{},"examples":{"E":{"value":{"type":"string"}}},
+            "x-mediaTypes":{"M":{"schema":{"type":"string"},"x-itemSchema":{"type":"integer"}}},
+            "x-querystring-parameters":{"Q":{"name":"q","in":"querystring","schema":{"type":"string"}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_reference_into_a_place_that_did_not_move_is_not_changed() {
+        assert_eq!(moved_reference("#/components/parameters/QQ", &BTreeMap::new()), None);
+        let mut moves = BTreeMap::new();
+        moves.insert("#/components/parameters/Q".to_string(), vec!["x-querystring-parameters".to_string(), "Q".to_string()]);
+        assert_eq!(moved_reference("#/components/parameters/QQ", &moves), None);
+        assert_eq!(moved_reference("#", &moves), None);
+        assert_eq!(moved_reference("#/components/parameters/Q", &moves).as_deref(), Some("#/components/x-querystring-parameters/Q"));
+    }
+
+    #[test]
+    fn a_moved_component_parameter_replaces_an_old_entry_with_its_name() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"parameters":{"Q":{"name":"q","in":"querystring"}},
+            "x-querystring-parameters":{"Q":{"old":1},"Other":{"old":2}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"parameters":{},
+            "x-querystring-parameters":{"Q":{"name":"q","in":"querystring"},"Other":{"old":2}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/parameters",
+                "OpenAPI 3.1 has no `in: querystring` parameter: 1 moved to `x-querystring-parameters` of the components. An old value in `x-querystring-parameters` is replaced."
+            )]
+        );
+    }
+
+    #[test]
+    fn an_old_querystring_value_that_is_not_a_list_is_replaced_with_a_note() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","paths":{"/p":{"get":{"x-querystring-parameters":"old","parameters":[{"name":"q","in":"querystring"}]}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/p":{"get":{"x-querystring-parameters":[{"name":"q","in":"querystring"}]}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/paths/~1p/get/parameters",
+                "OpenAPI 3.1 has no `in: querystring` parameter: 1 moved from `parameters` to `x-querystring-parameters`. The old value of `x-querystring-parameters` is replaced."
+            )]
+        );
+    }
+
+    #[test]
+    fn media_type_components_replace_an_old_extension_with_a_note() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"x-mediaTypes":{"old":{}},"mediaTypes":{"M":{}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"x-mediaTypes":{"M":{}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/mediaTypes",
+                "OpenAPI 3.1 has no `mediaTypes` components: kept as `x-mediaTypes`, and each reference to an entry is replaced with a copy of the entry. The old value of `x-mediaTypes` is replaced."
+            )]
+        );
+    }
+
+    #[test]
+    fn the_cookie_style_replaces_an_old_extension_with_a_note() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","components":{"parameters":{"C":{"x-style":"old","name":"c","in":"cookie","style":"cookie"}}}}"#,
+            r#"{"openapi":"3.1.2","components":{"parameters":{"C":{"name":"c","in":"cookie","x-style":"cookie"}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/components/parameters/C",
+                "OpenAPI 3.1 has no parameter style `cookie`: kept as `x-style`, and the parameter has the default style `form`. The old value of `x-style` is replaced."
+            )]
+        );
+    }
+
+    #[test]
+    fn copies_of_media_types_that_copy_each_other_stay_within_a_budget() {
+        // Each entry holds 30 references to the next one, and the last one is
+        // large: copying all of them would make billions of values.
+        let large: Vec<String> = (0..2000).map(|index| format!(r#""p{index}":{{"type":"string"}}"#)).collect();
+        let refs = |next: &str| {
+            let entries: Vec<String> =
+                (0..30).map(|index| format!(r##""t/{index}":{{"$ref":"#/components/mediaTypes/{next}"}}"##)).collect();
+            format!(r#"{{"encoding":{{"e":{{"headers":{{"H":{{"content":{{{}}}}}}}}}}}}}"#, entries.join(","))
+        };
+        let source = format!(
+            r##"{{"openapi":"3.2.0","components":{{"requestBodies":{{"B":{{"content":{{"a/b":{{"$ref":"#/components/mediaTypes/A"}}}}}}}},
+            "mediaTypes":{{"A":{},"B":{},"C":{},"D":{{"schema":{{"properties":{{{}}}}}}}}}}}}}"##,
+            refs("B"),
+            refs("C"),
+            refs("D"),
+            large.join(",")
+        );
+        let mut document = parse(&source);
+        let budget = COPY_BUDGET + node_count(&document) * 4;
+        let before = node_count(&document);
+        let mut notes = Vec::new();
+        convert(&mut document, &mut notes);
+        assert!(node_count(&document) <= before + budget + 10);
+        assert!(notes.iter().any(|note| note.message.contains("could not be replaced with a copy")));
+    }
+
+    #[test]
+    fn converting_a_second_time_changes_nothing_more() {
+        let source = r##"{"openapi":"3.2.0","$self":"s","tags":[{"name":"t","summary":"S"}],
+            "paths":{"/p":{"query":{},"get":{"parameters":[{"name":"q","in":"querystring"},{"$ref":"#/components/parameters/Q"}],
+            "responses":{"200":{"summary":"s","content":{"a/b":{"$ref":"#/components/mediaTypes/M"}}}}}}},
+            "components":{"parameters":{"Q":{"name":"q","in":"querystring"}},"mediaTypes":{"M":{"itemSchema":{}}}}}"##;
+        let (once, _) = run(source);
+        let (twice, notes) = run(&once);
+        assert_eq!(twice, once);
         assert!(notes.is_empty());
     }
 }

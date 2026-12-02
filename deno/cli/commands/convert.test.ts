@@ -152,6 +152,51 @@ Deno.test('skmtc convert writes a document that has the version already with no 
   })
 })
 
+Deno.test('skmtc convert writes a document that has the version already as it was read', async () => {
+  const yaml = '# The pets API\nopenapi: 3.1.0\ninfo:\n  title: Pets # the name\n  version: "1"\npaths: {}\nx-date: 2017-07-21\n'
+  const json = '{\n    "openapi": "3.1.0",\n    "info": { "title": "Pets", "version": "1" },\n    "paths": {}\n}\n'
+
+  await withDocuments(async dir => {
+    await Deno.writeTextFile(join(dir, 'same.yaml'), yaml)
+    await Deno.writeTextFile(join(dir, 'same.json'), json)
+
+    const fromYaml = await runConvert(['same.yaml', '--to', '3.1'], dir)
+    const fromJson = await runConvert(['same.json', '--to', '3.1.0'], dir)
+    // Another format is a new text.
+    const toJson = await runConvert(['same.yaml', '--to', '3.1', '-f', 'json'], dir)
+
+    assertEquals([fromYaml.code, fromYaml.stdout], [0, yaml])
+    assertEquals([fromJson.code, fromJson.stdout], [0, json])
+    assertEquals(v.parse(versionFields, JSON.parse(toJson.stdout)).openapi, '3.1.0')
+  })
+})
+
+Deno.test('skmtc convert keeps each number of a JSON document as it was written', async () => {
+  const document =
+    '{"openapi":"3.0.3","info":{"title":"Pets","version":"1"},"paths":{},"components":{"schemas":{"Id":{"type":"integer","format":"int64","maximum":9223372036854775807}}},"x-scale":1.0}'
+
+  await withDocuments(async dir => {
+    await Deno.writeTextFile(join(dir, 'int64.json'), document)
+
+    const plain = await runConvert(['int64.json', '--to', '3.1'], dir)
+    const json = await runConvert(['int64.json', '--to', '3.1', '--json'], dir)
+
+    assertEquals([plain.code, json.code], [0, 0])
+
+    // A double has no `9223372036854775807`: JSON.parse reads 9223372036854775808.
+    assertStringIncludes(plain.stdout, '"maximum": 9223372036854775807\n')
+    assertStringIncludes(json.stdout, '"maximum": 9223372036854775807\n')
+    assertStringIncludes(json.stdout, '"x-scale": 1.0')
+
+    // The result is one JSON object, with the document one level in.
+    const parsed = v.parse(result, JSON.parse(json.stdout))
+
+    assertEquals(Object.keys(parsed), ['from', 'to', 'notes', 'document'])
+    assertStringIncludes(json.stdout, '\n  "document": {\n    "openapi": "3.1.')
+    assertEquals(json.stdout.endsWith('\n  }\n}\n'), true)
+  })
+})
+
 Deno.test('skmtc convert --json prints the versions, the notes and the document', async () => {
   await withDocuments(async dir => {
     const { code, stdout } = await runConvert(['swagger.yaml', '--to', '3.1', '--json'], dir)

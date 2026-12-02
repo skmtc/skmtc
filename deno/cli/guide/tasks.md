@@ -471,7 +471,8 @@ Key facts:
   document }`.** `document` is `null` with `--strict` when a note is a
   warning. `--json` does not go with `--format` or `--output`.
 - **A document that has the version already** comes back with no
-  change, with exit `0`.
+  change, with exit `0`: the same text, with its comments, when the
+  output has the format of the document.
 - **`--project` reads the schema source that the project stores.** It
   does not apply the `overlays` of the config, and it does not change
   the project.

@@ -68,7 +68,7 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     let components = document.get("components").cloned().unwrap_or(Value::Null);
     let mut ctx = Context {
         notes,
-        cookie_parameters: cookie_parameters(&components),
+        cookie_parameters: Vec::new(),
         components,
         dropped_schemes: Vec::new(),
         used_request_bodies: Vec::new(),
@@ -77,6 +77,7 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     };
     // A callback stays in its 3.0 form and can refer to any request body.
     ctx.keep_request_bodies = ctx.components.get("callbacks").is_some_and(|callbacks| !callbacks.is_empty());
+    ctx.cookie_parameters = cookie_parameters(&ctx);
 
     convert_servers(document, &mut ctx);
     convert_components(document, &mut ctx);
@@ -156,6 +157,34 @@ impl Context<'_> {
         None
     }
 
+    /// Whether a parameter, or what its `$ref` leads to, is in a cookie.
+    fn is_cookie_parameter(&self, parameter: &Value) -> bool {
+        match self.resolve(parameter, "parameters") {
+            Some(target) => is_cookie(&target),
+            None => is_cookie(parameter),
+        }
+    }
+
+    /// The names of the request bodies that a `$ref` leads through, in
+    /// order. A request body that refers to another one uses both.
+    fn request_body_names(&self, body: &Value) -> Vec<String> {
+        let mut names = Vec::new();
+        let mut current = body;
+        for _ in 0..REF_HOPS {
+            let Some(name) = util::str_at(current, "$ref").and_then(|reference| component_name(reference, "requestBodies"))
+            else {
+                break;
+            };
+            let next = self.components.get("requestBodies").and_then(|bodies| bodies.get(&name));
+            names.push(name);
+            match next {
+                Some(next) => current = next,
+                None => break,
+            }
+        }
+        names
+    }
+
     /// A copy of `schema` with its references replaced, when it is a simple
     /// type or an array of simple types: the only schemas that a parameter,
     /// a header or a form field of Swagger 2.0 can have.
@@ -203,11 +232,14 @@ fn pointer_name(part: &str) -> String {
     part.replace("~1", "/").replace("~0", "~")
 }
 
-fn cookie_parameters(components: &Value) -> Vec<Box<str>> {
-    let Some(parameters) = components.get("parameters").and_then(util::members) else {
+/// The names of the shared parameters that are cookies, also the ones that
+/// are a `$ref` to a cookie: such a reference would lead to a cookie from
+/// `parameters` of Swagger 2.0.
+fn cookie_parameters(ctx: &Context) -> Vec<Box<str>> {
+    let Some(parameters) = ctx.components.get("parameters").and_then(util::members) else {
         return Vec::new();
     };
-    parameters.iter().filter(|(_, parameter)| is_cookie(parameter)).map(|(name, _)| name.clone()).collect()
+    parameters.iter().filter(|(_, parameter)| ctx.is_cookie_parameter(parameter)).map(|(name, _)| name.clone()).collect()
 }
 
 fn is_cookie(parameter: &Value) -> bool {
@@ -257,8 +289,40 @@ fn to_extension(value: &mut Value, from: &str, to: &str) -> bool {
     util::rename(value, from, to)
 }
 
+/// The members of an object.
+type Members = Vec<(Box<str>, Value)>;
+
 fn is_object(value: &Value) -> bool {
     matches!(value, Value::Object(_))
+}
+
+/// Adds `new` to the object extension `key` of `root`, which the source
+/// document can have already: a member it has stays, and the new one with
+/// that name is kept under a name with `_` at the end. A `key` that is not
+/// an object is kept as `<key>_`. Returns the position after the extension.
+fn merge_extension(root: &mut Value, at: usize, key: &str, new: Members) -> usize {
+    match root.get(key) {
+        None => return insert(root, at, key, Value::Object(new)),
+        Some(Value::Object(_)) => {}
+        Some(_) => {
+            let mut other = format!("{key}_");
+            while root.get(&other).is_some() {
+                other.push('_');
+            }
+            return insert(root, at, &other, Value::Object(new));
+        }
+    }
+    let after = root.position(key).map_or(at, |at| at + 1);
+    if let Some(Value::Object(members)) = util::get_mut(root, key) {
+        for (name, value) in new {
+            let mut name = name.to_string();
+            while members.iter().any(|(taken, _)| **taken == *name) {
+                name.push('_');
+            }
+            members.push((name.into(), value));
+        }
+    }
+    after
 }
 
 // --- servers ----------------------------------------------------------------------
@@ -289,12 +353,11 @@ fn convert_servers(root: &mut Value, ctx: &mut Context) {
     // What the three fields of Swagger 2.0 do not say.
     let mut lost = has_variables;
     let mut quiet = first.len() > 1 + usize::from(has_variables);
-    match target.scheme.as_deref() {
-        Some(scheme) => match known_scheme(scheme) {
+    if let Some(scheme) = target.scheme.as_deref() {
+        match known_scheme(scheme) {
             Some(scheme) => schemes.push(scheme),
             None => lost = true,
-        },
-        None => {}
+        }
     }
     for server in &list[1..] {
         let other = util::str_at(server, "url").filter(|_| server.len() == 1).map(parse_url);
@@ -422,7 +485,7 @@ fn convert_components(root: &mut Value, ctx: &mut Context) {
             "parameters" => {
                 for (key, mut parameter) in std::mem::take(members) {
                     let pointer = child_pointer(&pointer, &key);
-                    if is_cookie(&parameter) {
+                    if ctx.cookie_parameters.contains(&key) {
                         ctx.warn(&pointer, "Swagger 2.0 has no cookie parameters. It is kept in `x-cookie-parameters`.");
                         cookies.push((key, parameter));
                     } else {
@@ -459,10 +522,10 @@ fn convert_components(root: &mut Value, ctx: &mut Context) {
     }
 
     if !cookies.is_empty() {
-        next = insert(root, next, "x-cookie-parameters", Value::Object(cookies));
+        next = merge_extension(root, next, "x-cookie-parameters", cookies);
     }
     if !kept.is_empty() {
-        insert(root, next, "x-components", Value::Object(kept));
+        merge_extension(root, next, "x-components", kept);
     }
 }
 
@@ -489,12 +552,7 @@ fn keep_request_bodies(root: &mut Value, ctx: &mut Context) {
     if kept.is_empty() {
         return;
     }
-    if root.get("x-components").is_none() {
-        push(root, "x-components", Value::Object(Vec::new()));
-    }
-    if let Some(holder) = util::get_mut(root, "x-components") {
-        push(holder, "requestBodies", Value::Object(kept));
-    }
+    merge_extension(root, usize::MAX, "x-components", vec![("requestBodies".into(), Value::Object(kept))]);
 }
 
 // --- security ---------------------------------------------------------------------
@@ -544,10 +602,13 @@ fn convert_security_schemes(
             }
             Some("apiKey") if is_cookie(&scheme) => Some("no API key in a cookie"),
             Some("openIdConnect") => Some("no OpenID Connect"),
-            Some("oauth2") => {
-                convert_oauth2(&name, scheme, &pointer, &mut names, &mut definitions, ctx);
-                continue;
-            }
+            Some("oauth2") => match convert_oauth2(&name, scheme, &pointer, &mut names, &mut definitions, ctx) {
+                Some(back) => {
+                    scheme = back;
+                    Some("none of these OAuth2 flows")
+                }
+                None => continue,
+            },
             _ => None,
         };
         match reason {
@@ -581,6 +642,9 @@ fn flow_name(flow: &str) -> Option<&'static str> {
 /// An OAuth2 definition of Swagger 2.0 has one flow, so a scheme gives one
 /// definition for each flow. The first has the name of the scheme: the
 /// security requirements that name it stay right.
+///
+/// Gives the scheme back when its `flows` has no flow that Swagger 2.0
+/// knows: such a definition would have no `flow`.
 fn convert_oauth2(
     name: &str,
     mut scheme: Value,
@@ -588,19 +652,24 @@ fn convert_oauth2(
     names: &mut Vec<Box<str>>,
     definitions: &mut Vec<(Box<str>, Value)>,
     ctx: &mut Context,
-) {
+) -> Option<Value> {
     let (at, flows) = match take(&mut scheme, "flows") {
         Some((at, Value::Object(flows))) if flows.iter().any(|(flow, value)| flow_name(flow).is_some() && is_object(value)) => {
             (at, flows)
         }
+        Some((at, Value::Object(flows))) => {
+            insert(&mut scheme, at, "flows", Value::Object(flows));
+            return Some(scheme);
+        }
+        // A `flows` of the wrong type stays as it is.
         Some((at, other)) => {
             insert(&mut scheme, at, "flows", other);
             definitions.push((name.into(), scheme));
-            return;
+            return None;
         }
         None => {
             definitions.push((name.into(), scheme));
-            return;
+            return None;
         }
     };
 
@@ -662,6 +731,7 @@ fn convert_oauth2(
         push(definition, "x-flows", Value::Object(unknown));
         ctx.warn(pointer, "Swagger 2.0 does not know some of the flows. They are kept as `x-flows`.");
     }
+    None
 }
 
 /// Takes the schemes that Swagger 2.0 cannot say out of `security`. The
@@ -788,11 +858,7 @@ fn convert_parameter_list(holder: &mut Value, pointer: &str, ctx: &mut Context) 
     let mut kept = Vec::new();
     for (index, mut parameter) in std::mem::take(parameters).into_iter().enumerate() {
         let pointer = child_pointer(&pointer, &index.to_string());
-        let cookie = match util::str_at(&parameter, "$ref") {
-            Some(reference) => ctx.lookup(reference, "parameters").is_some_and(is_cookie),
-            None => is_cookie(&parameter),
-        };
-        if cookie {
+        if ctx.is_cookie_parameter(&parameter) {
             ctx.warn(&pointer, "Swagger 2.0 has no cookie parameters. It is kept in `x-cookie-parameters`.");
             cookies.push(parameter);
         } else {
@@ -809,11 +875,21 @@ fn convert_parameter_list(holder: &mut Value, pointer: &str, ctx: &mut Context) 
 
 /// A parameter of Swagger 2.0 has the keys of its schema on itself.
 fn convert_parameter(parameter: &mut Value, pointer: &str, ctx: &mut Context) {
-    if !is_object(parameter) || parameter.get("$ref").is_some() {
+    // OpenAPI 3.0 has no `in: body`. A body parameter is in its 2.0 form
+    // already, and its `schema` must stay.
+    if !is_object(parameter) || parameter.get("$ref").is_some() || util::str_at(parameter, "in") == Some("body") {
         return;
     }
-    let style = util::remove(parameter, "style");
-    let explode = util::remove(parameter, "explode");
+    // A `style` that is not a string, or an `explode` that is not a bool,
+    // stays as it is: the step cannot read it.
+    let style = match parameter.get("style") {
+        Some(Value::String(_)) => util::remove(parameter, "style"),
+        _ => None,
+    };
+    let explode = match parameter.get("explode") {
+        Some(Value::Bool(_)) => util::remove(parameter, "explode"),
+        _ => None,
+    };
     if to_extension(parameter, "allowReserved", "x-allowReserved") {
         ctx.warn(pointer, "Swagger 2.0 has no `allowReserved`. It is kept as `x-allowReserved`.");
     }
@@ -865,7 +941,14 @@ fn convert_header(header: &mut Value, pointer: &str, ctx: &mut Context) {
     if let Some(target) = ctx.resolve(header, "headers") {
         *header = target;
     }
-    if !is_object(header) || header.get("$ref").is_some() {
+    if !is_object(header) {
+        return;
+    }
+    if header.get("$ref").is_some() {
+        ctx.warn(
+            pointer,
+            "Swagger 2.0 has no shared headers, and this reference leads to nothing in the document. It stays as it is.",
+        );
         return;
     }
     // A header of 3.0 has only the style `simple`, which is `csv`.
@@ -975,12 +1058,22 @@ fn simple_members(schema: Value, pointer: &str, ctx: &mut Context) -> Vec<(Box<s
         }
     }
     if !rest.is_empty() {
-        let names: Vec<String> = rest.iter().map(|(key, _)| format!("`{key}`")).collect();
-        ctx.warn(pointer, format!("Swagger 2.0 cannot say {} here. It is kept in `x-schema`.", names.join(", ")));
+        // Keys that only describe the value change nothing that a client
+        // sends or gets, so they are counted, not warned about one by one.
+        let names: Vec<String> =
+            rest.iter().filter(|(key, _)| !DOC_KEYS.contains(&&**key)).map(|(key, _)| format!("`{key}`")).collect();
+        if names.is_empty() {
+            ctx.count("`title`, `description`, `readOnly` and the like of a simple schema in `x-schema`");
+        } else {
+            ctx.warn(pointer, format!("Swagger 2.0 cannot say {} here. It is kept in `x-schema`.", names.join(", ")));
+        }
         out.push(("x-schema".into(), Value::Object(rest)));
     }
     out
 }
+
+/// The keys of a schema that only describe it.
+const DOC_KEYS: [&str; 6] = ["title", "description", "readOnly", "writeOnly", "xml", "externalDocs"];
 
 // --- content ----------------------------------------------------------------------
 
@@ -1087,10 +1180,11 @@ fn convert_request_body(operation: &mut Value, pointer: &str, ctx: &mut Context)
         return;
     };
     let pointer = child_pointer(pointer, "requestBody");
-    if let Some(name) = util::str_at(&body, "$ref").and_then(|reference| component_name(reference, "requestBodies")) {
-        ctx.used_request_bodies.push(name);
-    }
-    if let Some(target) = ctx.resolve(&body, "requestBodies") {
+    // A reference to a request body of the wrong type stays a reference,
+    // and what it points to must stay in `x-components`.
+    if let Some(target) = ctx.resolve(&body, "requestBodies").filter(is_object) {
+        let names = ctx.request_body_names(&body);
+        ctx.used_request_bodies.extend(names);
         body = target;
     }
     if body.get("$ref").is_some() {
@@ -1146,8 +1240,8 @@ fn convert_request_body(operation: &mut Value, pointer: &str, ctx: &mut Context)
         Some(Value::String(name)) => name,
         _ => "body".into(),
     };
-    let examples = (!split.examples.is_empty()).then(|| Value::Object(split.examples));
-    let rest = (!split.rest.is_empty()).then(|| Value::Object(split.rest));
+    let examples = (!split.examples.is_empty()).then_some(Value::Object(split.examples));
+    let rest = (!split.rest.is_empty()).then_some(Value::Object(split.rest));
     if split.lossy {
         ctx.warn(&content_pointer, CONTENT_LOST);
     }
@@ -1161,11 +1255,17 @@ fn convert_request_body(operation: &mut Value, pointer: &str, ctx: &mut Context)
     }
 
     let parameters = match fields {
-        Some(fields) => {
+        Some((fields, schema_rest)) => {
             // Form parameters have no place for what is said of the body
             // as a whole.
             let mut whole: Vec<(Box<str>, Value)> = Vec::new();
             whole.extend(description.map(|description| ("description".into(), description)));
+            whole.extend(required.map(|required| ("required".into(), required)));
+            if !schema_rest.is_empty() {
+                let mut schema = Value::Object(schema_rest);
+                convert_schema(&mut schema, &schema_pointer, ctx, 0);
+                whole.push(("schema".into(), schema));
+            }
             whole.extend(examples.map(|examples| ("examples".into(), examples)));
             whole.extend(rest.map(|rest| ("content".into(), rest)));
             whole.extend(extensions);
@@ -1200,9 +1300,20 @@ fn convert_request_body(operation: &mut Value, pointer: &str, ctx: &mut Context)
 }
 
 /// One `in: formData` parameter for each property of the schema of a
-/// form. `None` for a schema that is not an object with properties.
-fn form_parameters(schema: &Value, pointer: &str, ctx: &mut Context) -> Option<Vec<Value>> {
+/// form, and the keys of an inline schema that the parameters do not say
+/// (such as `additionalProperties`). `None` for a schema that is not an
+/// object with properties.
+fn form_parameters(schema: &Value, pointer: &str, ctx: &mut Context) -> Option<(Vec<Value>, Members)> {
     let resolved = ctx.resolve(schema, "schemas");
+    // A schema in `definitions` stays there, so only an inline one can lose keys.
+    let rest: Members = match (&resolved, util::members(schema)) {
+        (None, Some(members)) => members
+            .iter()
+            .filter(|(key, _)| !["type", "properties", "required"].contains(&&**key))
+            .cloned()
+            .collect(),
+        _ => Vec::new(),
+    };
     let schema = resolved.as_ref().unwrap_or(schema);
     if schema.get("$ref").is_some() {
         return None;
@@ -1228,7 +1339,7 @@ fn form_parameters(schema: &Value, pointer: &str, ctx: &mut Context) -> Option<V
         }
         parameters.push(parameter);
     }
-    Some(parameters)
+    Some((parameters, rest))
 }
 
 // --- responses --------------------------------------------------------------------
@@ -1671,7 +1782,19 @@ mod tests {
             r#""paths":{"/a/{id}":{"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^a","minLength":1,"x-s":1}}],"get":{"parameters":[{"name":"n","in":"query","description":"N","schema":{"type":"integer","format":"int64","minimum":0,"maximum":9,"default":1,"enum":[1,2],"nullable":true,"example":2,"description":"lost"},"deprecated":true,"example":1},{"name":"h","in":"header"}],"responses":{}}}}"#,
             r#""paths":{"/a/{id}":{"parameters":[{"name":"id","in":"path","required":true,"type":"string","pattern":"^a","minLength":1,"x-s":1}],"get":{"parameters":[{"name":"n","in":"query","description":"N","type":"integer","format":"int64","minimum":0,"maximum":9,"default":1,"enum":[1,2],"x-nullable":true,"x-schema":{"description":"lost"},"x-deprecated":true,"x-example":1},{"name":"h","in":"header","type":"string"}],"responses":{}}}}"#,
         );
-        assert_eq!(warnings(&notes), ["#/paths/~1a~1{id}/get/parameters/0/schema"]);
+        // A `description` alone in `x-schema` is counted, not warned about.
+        assert_eq!(warnings(&notes), Vec::<&str>::new());
+        assert!(infos(&notes)[0].contains("`readOnly` and the like of a simple schema in `x-schema` (1)"), "{notes:?}");
+    }
+
+    #[test]
+    fn a_key_that_changes_the_value_in_x_schema_gets_a_warning() {
+        let notes = check(
+            r#""paths":{},"components":{"parameters":{"P":{"name":"p","in":"query","schema":{"type":"string","title":"T","nullable":false,"maxProperties":2}}}}"#,
+            r#""paths":{},"parameters":{"P":{"name":"p","in":"query","type":"string","x-nullable":false,"x-schema":{"title":"T","maxProperties":2}}}"#,
+        );
+        assert_eq!(warnings(&notes), ["#/components/parameters/P/schema"]);
+        assert!(notes[0].message.contains("`maxProperties`") && !notes[0].message.contains("`title`"), "{}", notes[0].message);
     }
 
     #[test]
@@ -1805,7 +1928,7 @@ mod tests {
     fn a_form_body_is_form_data_parameters() {
         let notes = check(
             r##""paths":{"/a":{"post":{"requestBody":{"required":true,"content":{"multipart/form-data":{"schema":{"type":"object","required":["file"],"properties":{"file":{"type":"string","format":"binary","description":"The file"},"tags":{"type":"array","items":{"type":"string"}},"kind":{"$ref":"#/components/schemas/Kind"},"meta":{"type":"object"}}}}}},"responses":{}}}},"components":{"schemas":{"Kind":{"type":"string","enum":["a"]}}}"##,
-            r##""paths":{"/a":{"post":{"consumes":["multipart/form-data"],"parameters":[{"name":"file","in":"formData","required":true,"description":"The file","type":"file"},{"name":"tags","in":"formData","type":"array","items":{"type":"string"},"collectionFormat":"multi"},{"name":"kind","in":"formData","type":"string","enum":["a"]},{"name":"meta","in":"formData","type":"string","x-schema":{"type":"object"}}],"responses":{}}}},"definitions":{"Kind":{"type":"string","enum":["a"]}}"##,
+            r##""paths":{"/a":{"post":{"consumes":["multipart/form-data"],"x-requestBody":{"required":true},"parameters":[{"name":"file","in":"formData","required":true,"description":"The file","type":"file"},{"name":"tags","in":"formData","type":"array","items":{"type":"string"},"collectionFormat":"multi"},{"name":"kind","in":"formData","type":"string","enum":["a"]},{"name":"meta","in":"formData","type":"string","x-schema":{"type":"object"}}],"responses":{}}}},"definitions":{"Kind":{"type":"string","enum":["a"]}}"##,
         );
         assert_eq!(
             warnings(&notes),
@@ -1950,7 +2073,83 @@ mod tests {
         );
     }
 
+    // --- regressions found in review ---
+
+    #[test]
+    fn an_x_components_of_the_source_is_kept_and_added_to() {
+        let notes = check(
+            r##""x-components":{"mine":1,"links":2},"paths":{},"components":{"links":{"L":{"operationId":"a"}},"requestBodies":{"B":{"content":{}}}},"x-cookie-parameters":5"##,
+            r##""x-components":{"mine":1,"links":2,"links_":{"L":{"operationId":"a"}},"requestBodies":{"B":{"content":{}}}},"paths":{},"x-cookie-parameters":5"##,
+        );
+        assert_eq!(warnings(&notes), ["#/components/links", "#/components/requestBodies/B"]);
+    }
+
+    #[test]
+    fn a_shared_parameter_that_refers_to_a_cookie_is_a_cookie_too() {
+        let notes = check(
+            r##""paths":{"/a":{"get":{"parameters":[{"$ref":"#/components/parameters/Alias"}],"responses":{}}}},"components":{"parameters":{"Alias":{"$ref":"#/components/parameters/Cookie"},"Cookie":{"name":"c","in":"cookie","schema":{"type":"string"}}}}"##,
+            r##""paths":{"/a":{"get":{"parameters":[],"x-cookie-parameters":[{"$ref":"#/x-cookie-parameters/Alias"}],"responses":{}}}},"parameters":{},"x-cookie-parameters":{"Alias":{"$ref":"#/x-cookie-parameters/Cookie"},"Cookie":{"name":"c","in":"cookie","schema":{"type":"string"}}}"##,
+        );
+        assert_eq!(
+            warnings(&notes),
+            ["#/components/parameters/Alias", "#/components/parameters/Cookie", "#/paths/~1a/get/parameters/0"]
+        );
+    }
+
+    #[test]
+    fn a_request_body_reached_through_another_one_is_used() {
+        let notes = check(
+            r##""paths":{"/a":{"post":{"requestBody":{"$ref":"#/components/requestBodies/B1"},"responses":{}}}},"components":{"requestBodies":{"B1":{"$ref":"#/components/requestBodies/B2"},"B2":{"content":{"application/json":{"schema":{"type":"string"}}}}}}"##,
+            r##""paths":{"/a":{"post":{"consumes":["application/json"],"parameters":[{"name":"body","in":"body","schema":{"type":"string"}}],"responses":{}}}}"##,
+        );
+        assert_eq!(notes, Vec::new());
+    }
+
+    #[test]
+    fn a_header_reference_that_leads_nowhere_gets_a_warning() {
+        let notes = check(
+            r##""paths":{"/a":{"get":{"responses":{"200":{"description":"OK","headers":{"X":{"$ref":"#/components/headers/Gone"}}}}}}}"##,
+            r##""paths":{"/a":{"get":{"responses":{"200":{"description":"OK","headers":{"X":{"$ref":"#/x-components/headers/Gone"}}}}}}}"##,
+        );
+        assert_eq!(warnings(&notes), ["#/paths/~1a/get/responses/200/headers/X"]);
+    }
+
+    #[test]
+    fn an_oauth2_scheme_with_no_flow_that_swagger_knows_is_kept_in_x_components() {
+        let notes = check(
+            r#""security":[{"o":[]}],"paths":{},"components":{"securitySchemes":{"o":{"type":"oauth2","flows":{"deviceCode":{"tokenUrl":"t"}}}}}"#,
+            r#""x-security":[{"o":[]}],"paths":{},"securityDefinitions":{},"x-components":{"securitySchemes":{"o":{"type":"oauth2","flows":{"deviceCode":{"tokenUrl":"t"}}}}}"#,
+        );
+        assert_eq!(warnings(&notes), ["#/components/securitySchemes/o", "#/security"]);
+    }
+
+    #[test]
+    fn what_a_form_says_of_the_whole_body_is_kept_in_x_request_body() {
+        let notes = check(
+            r#""paths":{"/f":{"post":{"requestBody":{"required":true,"content":{"application/x-www-form-urlencoded":{"schema":{"type":"object","description":"Form","additionalProperties":{"type":"string","nullable":true},"properties":{"a":{"type":"string"}}}}}},"responses":{}}}}"#,
+            r#""paths":{"/f":{"post":{"consumes":["application/x-www-form-urlencoded"],"x-requestBody":{"required":true,"schema":{"description":"Form","additionalProperties":{"type":"string","x-nullable":true}}},"parameters":[{"name":"a","in":"formData","type":"string"}],"responses":{}}}}"#,
+        );
+        assert_eq!(warnings(&notes), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_body_parameter_of_a_document_converted_already_stays() {
+        let source = r##"{"swagger":"2.0","paths":{"/a":{"post":{"parameters":[{"name":"body","in":"body","schema":{"$ref":"#/definitions/A"}},{"name":"f","in":"formData","type":"string"}],"responses":{"200":{"description":"ok","schema":{"$ref":"#/definitions/A"}}}}}},"definitions":{"A":{"type":"object","x-nullable":true,"discriminator":"k"}}}"##;
+        let (out, notes) = run(source);
+        assert_eq!(out, parse(source).to_json(0));
+        assert_eq!(notes, Vec::new());
+    }
+
     // --- malformed input ---
+
+    #[test]
+    fn a_style_or_an_explode_of_the_wrong_type_stays() {
+        let notes = check(
+            r##""paths":{"/a":{"get":{"parameters":[{"name":"q","in":"query","style":5,"explode":"yes","schema":{"type":"string"}}],"requestBody":{"$ref":"#/components/requestBodies/R"},"responses":{}}}},"components":{"requestBodies":{"R":null}}"##,
+            r##""paths":{"/a":{"get":{"parameters":[{"name":"q","in":"query","style":5,"explode":"yes","type":"string"}],"x-requestBody":{"$ref":"#/x-components/requestBodies/R"},"responses":{}}}},"x-components":{"requestBodies":{"R":null}}"##,
+        );
+        assert_eq!(warnings(&notes), ["#/paths/~1a/get/requestBody", "#/components/requestBodies/R"]);
+    }
 
     #[test]
     fn parts_of_the_wrong_type_stay_as_they_are() {

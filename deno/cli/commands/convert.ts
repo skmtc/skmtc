@@ -2,6 +2,7 @@ import * as v from 'valibot'
 import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
 import { convertDocument, ConvertError, OPENAPI_VERSIONS, toOpenApiVersion } from '@/lib/convert-headless.ts'
+import type { ConvertNote, OpenApiVersion } from '@/lib/convert-headless.ts'
 import { SchemaFile, toSchemaSource } from '@/lib/schema-file.ts'
 import { failWithInvalidArg, failWithRecipe } from '@/lib/strict-mode.ts'
 
@@ -200,17 +201,13 @@ const runConvert = async ({
     // Not `printJsonResult`: this command reads no config through the code
     // that reports deprecated names, so there is nothing to add.
     await writeStdout(
-      `${JSON.stringify(
-        {
-          from: converted.from,
-          to: converted.to,
-          notes: converted.notes,
-          // With `--strict`, a document that lost something is not a result.
-          document: failed ? null : JSON.parse(converted.json)
-        },
-        null,
-        2
-      )}\n`
+      toJsonResult({
+        from: converted.from,
+        to: converted.to,
+        notes: converted.notes,
+        // With `--strict`, a document that lost something is not a result.
+        document: failed ? null : converted.json
+      })
     )
 
     return Deno.exit(failed ? 1 : 0)
@@ -221,8 +218,14 @@ const runConvert = async ({
     return Deno.exit(1)
   }
 
-  const text =
-    outputFormat === 'json'
+  // A document that has the version already is written as it was read,
+  // with its comments, its layout and each number as it was written, when
+  // the output has the format of its text.
+  const unchanged = converted.from === converted.to && outputFormat === toTextFormat(schema.contents)
+
+  const text = unchanged
+    ? schema.contents
+    : outputFormat === 'json'
       ? `${converted.json}\n`
       : await toYaml(converted.typed ?? JSON.parse(converted.json))
 
@@ -233,6 +236,31 @@ const runConvert = async ({
   }
 
   Deno.exit(0)
+}
+
+/** The format of a document's text: the module reads text that starts with `{` as JSON. */
+const toTextFormat = (contents: string): ConvertFormat => (contents.trimStart().startsWith('{') ? 'json' : 'yaml')
+
+type JsonResult = {
+  from: OpenApiVersion
+  to: OpenApiVersion
+  notes: ConvertNote[]
+  /** The converted document as the JSON text of the module, or `null`. */
+  document: string | null
+}
+
+/**
+ * The `--json` result, with `document` put in as the text that the module
+ * wrote. `JSON.parse` and `JSON.stringify` would change a number that a
+ * double cannot hold, such as `9223372036854775807`, and `1.0`.
+ */
+const toJsonResult = ({ from, to, notes, document }: JsonResult): string => {
+  const head = JSON.stringify({ from, to, notes }, null, 2).slice(0, -'\n}'.length)
+  // A JSON string has no line break in it, so each line break is a new line
+  // of the document, one level in.
+  const value = document === null ? 'null' : document.replaceAll('\n', '\n  ')
+
+  return `${head},\n  "document": ${value}\n}\n`
 }
 
 /** The document as YAML. Only this output loads the YAML code. */

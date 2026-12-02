@@ -1,0 +1,119 @@
+{
+  "openapi": "3.2.0",
+  "$self": "https://example.com/openapi.json",
+  "info": { "title": "Pet store", "version": "1.0.0" },
+  "servers": [{ "url": "https://api.example.com/v1", "name": "production", "description": "Production" }],
+  "tags": [
+    { "name": "animals", "summary": "Animals", "kind": "nav" },
+    { "name": "pets", "summary": "Pets", "parent": "animals", "kind": "nav" }
+  ],
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/pets": {
+      "parameters": [{ "$ref": "#/components/parameters/TraceId" }],
+      "get": {
+        "tags": ["pets"],
+        "operationId": "listPets",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "session", "in": "cookie", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "summary": "A page",
+            "description": "A page of pets",
+            "headers": { "X-Next": { "schema": { "type": "string" } } },
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Pet" } },
+                "examples": { "one": { "summary": "One pet", "dataValue": [{ "id": 1, "name": "Rex" }] } }
+              },
+              "application/jsonl": { "itemSchema": { "$ref": "#/components/schemas/Pet" } }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "query": {
+        "operationId": "searchPets",
+        "parameters": [{ "$ref": "#/components/parameters/Search" }],
+        "requestBody": { "content": { "application/json": { "$ref": "#/components/mediaTypes/PetQuery" } } },
+        "responses": { "200": { "description": "Matches", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } } }
+      },
+      "additionalOperations": {
+        "PURGE": { "operationId": "purgePets", "responses": { "204": { "description": "Purged" } } }
+      },
+      "post": {
+        "operationId": "createPet",
+        "requestBody": {
+          "content": {
+            "multipart/mixed": {
+              "schema": { "type": "array" },
+              "prefixEncoding": [{ "contentType": "application/json" }],
+              "itemEncoding": { "contentType": "application/octet-stream" }
+            },
+            "application/json": { "schema": { "$ref": "#/components/schemas/NewPet" } }
+          }
+        },
+        "responses": { "201": { "description": "Created" } },
+        "security": [{ "oauth": ["write:pets"] }, { "device": [] }]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NewPet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" }, "tag": { "type": ["string", "null"] } },
+        "xml": { "nodeType": "element" }
+      },
+      "Pet": {
+        "allOf": [
+          { "$ref": "#/components/schemas/NewPet" },
+          { "type": "object", "properties": { "id": { "type": "integer" } } }
+        ]
+      },
+      "Animal": {
+        "oneOf": [{ "$ref": "#/components/schemas/Pet" }, { "$ref": "#/components/schemas/Error" }],
+        "discriminator": { "propertyName": "kind", "defaultMapping": "#/components/schemas/Pet" }
+      },
+      "Error": { "type": "object", "properties": { "code": { "type": "integer" }, "message": { "type": "string" } } }
+    },
+    "parameters": {
+      "Limit": { "name": "limit", "in": "query", "schema": { "type": "integer" } },
+      "TraceId": { "name": "X-Trace-Id", "in": "header", "schema": { "type": "string" } },
+      "Search": { "name": "q", "in": "querystring", "content": { "application/x-www-form-urlencoded": { "schema": { "type": "object" } } } }
+    },
+    "mediaTypes": {
+      "PetQuery": { "schema": { "type": "object", "properties": { "name": { "type": "string" } } } }
+    },
+    "responses": {
+      "Error": { "description": "Error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "securitySchemes": {
+      "apiKey": { "type": "apiKey", "name": "key", "in": "header", "deprecated": true },
+      "oauth": {
+        "type": "oauth2",
+        "oauth2MetadataUrl": "https://example.com/.well-known/oauth-authorization-server",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://example.com/authorize",
+            "tokenUrl": "https://example.com/token",
+            "scopes": { "write:pets": "Write pets" }
+          }
+        }
+      },
+      "device": {
+        "type": "oauth2",
+        "flows": {
+          "deviceAuthorization": {
+            "deviceAuthorizationUrl": "https://example.com/device",
+            "tokenUrl": "https://example.com/token",
+            "scopes": {}
+          }
+        }
+      }
+    }
+  }
+}

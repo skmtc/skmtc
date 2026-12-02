@@ -20,7 +20,8 @@ const MAX_DEPTH: usize = 1024;
 
 /// Schema keywords of JSON Schema 2020-12 that the Schema Object of 3.0 does
 /// not have, each with the extension that keeps it.
-const MOVED_KEYWORDS: [(&str, &str); 20] = [
+const MOVED_KEYWORDS: [(&str, &str); 21] = [
+    ("$comment", "x-comment"),
     ("$id", "x-id"),
     ("$anchor", "x-anchor"),
     ("$dynamicAnchor", "x-dynamicAnchor"),
@@ -51,8 +52,34 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     };
     members.insert(0, ("openapi".into(), util::string(Version::V3_0.text())));
 
-    let mut step = Step { notes, mutual_tls: Vec::new() };
+    let moves = Moves::of(document);
+    let mut step = Step { notes, mutual_tls: Vec::new(), moves };
     step.document(document);
+}
+
+/// The places that the step moves, so that a `$ref` to them can follow.
+/// A place moves only when its extension is free: when the extension is in
+/// use, the place stays and so must the references to it.
+struct Moves {
+    webhooks: bool,
+    path_items: bool,
+    /// The pointers of the objects that have `$defs` and `x-defs` both. Their
+    /// `$defs` stays.
+    defs_stay: Vec<String>,
+}
+
+impl Moves {
+    fn of(document: &Value) -> Moves {
+        let components = document.get("components");
+        let moves = |parent: Option<&Value>, key: &str, extension: &str| {
+            parent.is_some_and(|parent| parent.get(key).is_some() && parent.get(extension).is_none())
+        };
+        Moves {
+            webhooks: moves(Some(document), "webhooks", "x-webhooks"),
+            path_items: moves(components, "pathItems", "x-pathItems"),
+            defs_stay: defs_that_stay(document),
+        }
+    }
 }
 
 struct Step<'a> {
@@ -60,6 +87,7 @@ struct Step<'a> {
     /// The names of the `mutualTLS` security schemes. The step takes them out
     /// of each security requirement.
     mutual_tls: Vec<Box<str>>,
+    moves: Moves,
 }
 
 impl Step<'_> {
@@ -88,7 +116,8 @@ impl Step<'_> {
             util::set(document, "paths", Value::Object(Vec::new()));
         }
 
-        self.each(document, "webhooks", ROOT, |step, item, at| step.path_item(item, at, 0));
+        // The names of webhooks are free, as are those of components.
+        self.each_named(document, "webhooks", ROOT, |step, item, at| step.path_item(item, at, 0));
         self.keep_as_extension(document, "webhooks", "x-webhooks", ROOT);
 
         if let Some(components) = util::get_mut(document, "components") {
@@ -127,7 +156,7 @@ impl Step<'_> {
         }
         // A Path Item of 3.0 can have operations next to its `$ref`, so the
         // other keys stay.
-        rewrite_ref_at(item, "$ref");
+        rewrite_ref_at(item, "$ref", &self.moves);
         self.each_item(item, "parameters", pointer, |step, parameter, at| step.parameter(parameter, at, depth));
         for method in util::METHODS {
             if let Some(operation) = util::get_mut(item, method) {
@@ -153,7 +182,8 @@ impl Step<'_> {
             ));
         }
         self.each(operation, "responses", pointer, |step, response, at| step.response(response, at, depth));
-        self.each(operation, "callbacks", pointer, |step, callback, at| step.callback(callback, at, depth + 1));
+        // The names of callbacks are free, so `x-done` is a callback too.
+        self.each_named(operation, "callbacks", pointer, |step, callback, at| step.callback(callback, at, depth + 1));
         self.strip_security(operation);
     }
 
@@ -179,6 +209,7 @@ impl Step<'_> {
             self.schema(schema, &util::child_pointer(pointer, "schema"), depth + 1);
         }
         self.each_named(parameter, "content", pointer, |step, media, at| step.media_type(media, at, depth));
+        self.examples_map(parameter, pointer);
     }
 
     fn request_body(&mut self, body: &mut Value, pointer: &str, depth: usize) {
@@ -204,11 +235,20 @@ impl Step<'_> {
         self.each_named(media, "encoding", pointer, |step, encoding, at| {
             step.each_named(encoding, "headers", at, |step, header, at| step.parameter(header, at, depth));
         });
+        self.examples_map(media, pointer);
+    }
+
+    /// The `examples` map of a Media Type, a Parameter or a Header: each
+    /// entry can be a Reference Object.
+    fn examples_map(&mut self, parent: &mut Value, pointer: &str) {
+        self.each_named(parent, "examples", pointer, |step, example, at| {
+            step.reference(example, at);
+        });
     }
 
     fn link(&mut self, link: &mut Value, pointer: &str) {
         if !self.reference(link, pointer) {
-            rewrite_ref_at(link, "operationRef");
+            rewrite_ref_at(link, "operationRef", &self.moves);
         }
     }
 
@@ -221,7 +261,7 @@ impl Step<'_> {
         if !matches!(value.get("$ref"), Some(Value::String(_))) {
             return false;
         }
-        rewrite_ref_at(value, "$ref");
+        rewrite_ref_at(value, "$ref", &self.moves);
         let mut moved = false;
         for (key, extension) in [("summary", "x-summary"), ("description", "x-description")] {
             if value.get(extension).is_none() {
@@ -262,7 +302,7 @@ impl Step<'_> {
             self.mutual_tls.push(name.clone());
             self.notes.push(Note::warning(
                 util::child_pointer("#/components/securitySchemes", name),
-                "OpenAPI 3.0 has no `mutualTLS` security scheme. The scheme is kept in `components.x-securitySchemes`, and the security requirements no longer name it.",
+                "OpenAPI 3.0 has no `mutualTLS` security scheme. The scheme is kept in `components.x-securitySchemes`, and the security requirements no longer name it. Each `security` that named it is kept as `x-security`.",
             ));
         }
         match util::get_mut(components, "x-securitySchemes").and_then(util::members_mut) {
@@ -274,9 +314,24 @@ impl Step<'_> {
     /// Takes the `mutualTLS` schemes out of the `security` of the document
     /// or of an operation. A requirement that named only such schemes goes
     /// away: as an empty object it would say that a call needs no security.
+    /// The `security` of the source is kept as `x-security`, as the
+    /// requirements without the scheme say less than the source did.
     fn strip_security(&mut self, parent: &mut Value) {
         if self.mutual_tls.is_empty() {
             return;
+        }
+        let Some(Value::Array(requirements)) = parent.get("security") else {
+            return;
+        };
+        let names_scheme = requirements.iter().any(|requirement| {
+            util::members(requirement).is_some_and(|members| members.iter().any(|(name, _)| self.mutual_tls.contains(name)))
+        });
+        if !names_scheme {
+            return;
+        }
+        if parent.get("x-security").is_none() {
+            let source = Value::Array(requirements.clone());
+            util::set(parent, "x-security", source);
         }
         let Some(Value::Array(requirements)) = util::get_mut(parent, "security") else {
             return;
@@ -320,14 +375,20 @@ impl Step<'_> {
         exclusive_bound(schema, "maximum", "exclusiveMaximum", false);
         self.examples(schema, pointer);
         self.content(schema, pointer);
-        self.prefix_items(schema, pointer);
+        let has_items = self.prefix_items(schema, pointer, depth);
 
         // The nested schemas come before the renames, so that the pointers of
-        // their notes are places of the source document.
-        for key in ["properties", "$defs"] {
+        // their notes are places of the source document. The schemas in the
+        // keywords that become extensions are converted too: a reader of the
+        // extension gets schemas of 3.0, and their references follow the
+        // places that move.
+        for key in ["properties", "$defs", "patternProperties", "dependentSchemas"] {
             self.each_named(schema, key, pointer, |step, child, at| step.schema(child, at, depth + 1));
         }
         for key in ["items", "not", "additionalProperties"] {
+            if key == "items" && has_items {
+                continue;
+            }
             // `additionalProperties: true` and `false` are valid in 3.0.
             let keeps_boolean = key == "additionalProperties";
             if let Some(child) = util::get_mut(schema, key)
@@ -336,12 +397,43 @@ impl Step<'_> {
                 self.schema(child, &util::child_pointer(pointer, key), depth + 1);
             }
         }
-        for key in ["allOf", "oneOf", "anyOf"] {
+        // An extension keeps a boolean schema as it is: no 3.0 tool reads it
+        // as a schema, and `x-unevaluatedProperties: false` says the most.
+        for key in
+            ["if", "then", "else", "contains", "propertyNames", "unevaluatedProperties", "unevaluatedItems", "contentSchema"]
+        {
+            if let Some(child) = util::get_mut(schema, key)
+                && !matches!(child, Value::Bool(_))
+            {
+                self.schema(child, &util::child_pointer(pointer, key), depth + 1);
+            }
+        }
+        for key in ["allOf", "oneOf", "anyOf", "prefixItems"] {
             self.each_item(schema, key, pointer, |step, child, at| step.schema(child, at, depth + 1));
         }
+        self.discriminator(schema);
 
         self.keywords(schema, pointer);
-        schema_ref(schema);
+        schema_ref(schema, &self.moves);
+    }
+
+    /// The values of `discriminator.mapping` can be references.
+    fn discriminator(&mut self, schema: &mut Value) {
+        let Some(mapping) =
+            util::get_mut(schema, "discriminator").and_then(|discriminator| util::get_mut(discriminator, "mapping"))
+        else {
+            return;
+        };
+        let Some(members) = util::members_mut(mapping) else {
+            return;
+        };
+        for (_, target) in members.iter_mut() {
+            if let Value::String(text) = target
+                && let Some(moved) = rewrite_ref(text, &self.moves)
+            {
+                *text = moved.into();
+            }
+        }
     }
 
     /// `type: [..]` and `type: "null"` become one `type` and `nullable`.
@@ -510,21 +602,38 @@ impl Step<'_> {
     /// 3.0 cannot give a schema to each position of an array. `items` gets
     /// the nearest thing it can say: each item is valid for one of the
     /// schemas. The schemas with their positions are kept as `x-prefixItems`.
-    fn prefix_items(&mut self, schema: &mut Value, pointer: &str) {
-        let Some(Value::Array(prefix)) = schema.get("prefixItems") else {
-            return;
-        };
-        if schema.get("x-prefixItems").is_some() {
-            return;
+    ///
+    /// Returns whether it gave `items` its value of 3.0, so that the caller
+    /// does not convert it again.
+    fn prefix_items(&mut self, schema: &mut Value, pointer: &str, depth: usize) -> bool {
+        if !matches!(schema.get("prefixItems"), Some(Value::Array(_))) || schema.get("x-prefixItems").is_some() {
+            return false;
         }
+        // In 3.1 `items` is for the items after the prefix. Any other value
+        // than a schema is left as it is.
+        let closed = match schema.get("items") {
+            None | Some(Value::Object(_)) | Some(Value::Bool(true)) => false,
+            Some(Value::Bool(false)) => true,
+            Some(_) => return false,
+        };
+
+        // The schemas are converted before they are copied into `items`.
+        self.each_item(schema, "prefixItems", pointer, |step, child, at| step.schema(child, at, depth + 1));
+        if let Some(rest) = util::get_mut(schema, "items")
+            && !closed
+        {
+            self.schema(rest, &util::child_pointer(pointer, "items"), depth + 1);
+        }
+
+        let Some(Value::Array(prefix)) = schema.get("prefixItems") else {
+            return false;
+        };
         let count = prefix.len();
         let mut choices = prefix.clone();
-
-        // In 3.1 `items` is for the items after the prefix.
         let rest = schema.get("items");
-        let closed = matches!(rest, Some(Value::Bool(false)));
+        // After the conversion `items: true` is `{}`.
         let open = match rest {
-            None | Some(Value::Bool(true)) => true,
+            None => true,
             Some(Value::Object(members)) => members.is_empty(),
             _ => false,
         };
@@ -539,7 +648,8 @@ impl Step<'_> {
         } else if choices.len() > 1 {
             util::object(vec![("anyOf", Value::Array(choices))])
         } else {
-            choices.pop().unwrap_or(Value::Bool(false))
+            // No prefix and no other items: no item is valid.
+            choices.pop().unwrap_or_else(|| util::object(vec![("not", Value::Object(Vec::new()))]))
         };
         util::set(schema, "items", items);
 
@@ -560,6 +670,7 @@ impl Step<'_> {
             util::child_pointer(pointer, "prefixItems"),
             "OpenAPI 3.0 has no `prefixItems`. `items` now takes each of its schemas at any position. The schemas are kept as `x-prefixItems`.",
         ));
+        true
     }
 
     /// The keywords that only JSON Schema 2020-12 has.
@@ -571,13 +682,6 @@ impl Step<'_> {
             self.notes.push(Note::info(
                 util::child_pointer(pointer, "$schema"),
                 "OpenAPI 3.0 has one schema dialect, so `$schema` is removed.",
-            ));
-        }
-        if schema.get("$comment").is_some() && schema.get("x-comment").is_none() {
-            util::rename(schema, "$comment", "x-comment");
-            self.notes.push(Note::info(
-                util::child_pointer(pointer, "$comment"),
-                "OpenAPI 3.0 has no `$comment`. It is kept as `x-comment`.",
             ));
         }
     }
@@ -719,7 +823,7 @@ fn exclusive_bound(schema: &mut Value, inclusive: &str, exclusive: &str, is_mini
 /// 3.0 ignores the keywords next to a `$ref` in a schema, and 3.1 does not.
 /// `{$ref, ...}` becomes `{allOf: [{$ref}], ...}`, which says in 3.0 what the
 /// source said. Extensions alone are no reason for that.
-fn schema_ref(schema: &mut Value) {
+fn schema_ref(schema: &mut Value, moves: &Moves) {
     let Value::Object(members) = schema else {
         return;
     };
@@ -729,7 +833,7 @@ fn schema_ref(schema: &mut Value) {
     let Some((_, Value::String(target))) = members.get_mut(at) else {
         return;
     };
-    if let Some(moved) = rewrite_ref(target) {
+    if let Some(moved) = rewrite_ref(target, moves) {
         *target = moved.into();
     }
     let reference = util::object(vec![("$ref", Value::String(target.clone()))]);
@@ -754,9 +858,9 @@ fn schema_ref(schema: &mut Value) {
 }
 
 /// Rewrites the reference at `key` when the place it points to moves.
-fn rewrite_ref_at(parent: &mut Value, key: &str) {
+fn rewrite_ref_at(parent: &mut Value, key: &str, moves: &Moves) {
     if let Some(Value::String(target)) = util::get_mut(parent, key)
-        && let Some(moved) = rewrite_ref(target)
+        && let Some(moved) = rewrite_ref(target, moves)
     {
         *target = moved.into();
     }
@@ -764,22 +868,67 @@ fn rewrite_ref_at(parent: &mut Value, key: &str) {
 
 /// The new text of a reference into this document, when the step moves the
 /// place it points to. `None` when the reference stays as it is.
-fn rewrite_ref(target: &str) -> Option<String> {
-    if !target.starts_with('#') {
-        return None;
-    }
-    let mut moved = target.to_string();
-    for (from, to) in [("#/components/pathItems", "#/components/x-pathItems"), ("#/webhooks", "#/x-webhooks")] {
-        if let Some(rest) = moved.strip_prefix(from)
-            && (rest.is_empty() || rest.starts_with('/'))
-        {
-            moved = format!("{to}{rest}");
-        }
-    }
-    if moved.contains("/$defs/") {
-        moved = moved.replace("/$defs/", "/x-defs/");
+fn rewrite_ref(target: &str, moves: &Moves) -> Option<String> {
+    let path = target.strip_prefix("#/")?;
+    // `source` is the pointer of the source document up to the part, which
+    // is what `defs_stay` holds.
+    let mut source = String::from("#");
+    let mut moved = String::from("#");
+    for (index, part) in path.split('/').enumerate() {
+        let new = match part {
+            "webhooks" if index == 0 && moves.webhooks => "x-webhooks",
+            "pathItems" if index == 1 && source == "#/components" && moves.path_items => "x-pathItems",
+            "$defs" if !moves.defs_stay.contains(&source) => "x-defs",
+            _ => part,
+        };
+        moved.push('/');
+        moved.push_str(new);
+        source.push('/');
+        source.push_str(part);
     }
     (moved != target).then_some(moved)
+}
+
+/// The pointers of the objects that have both `$defs` and `x-defs`. The walk
+/// keeps its own stack, so a deep document cannot use up the call stack.
+fn defs_that_stay(document: &Value) -> Vec<String> {
+    enum Part<'a> {
+        Name(&'a str),
+        Index(usize),
+    }
+    let mut found = Vec::new();
+    let mut path: Vec<Part> = Vec::new();
+    let mut stack: Vec<(usize, Option<Part>, &Value)> = vec![(0, None, document)];
+    while let Some((depth, part, value)) = stack.pop() {
+        path.truncate(depth.saturating_sub(1));
+        if let Some(part) = part {
+            path.push(part);
+        }
+        match value {
+            Value::Object(members) => {
+                if value.get("$defs").is_some() && value.get("x-defs").is_some() {
+                    let mut pointer = String::from("#");
+                    for part in &path {
+                        match part {
+                            Part::Name(name) => pointer = util::child_pointer(&pointer, name),
+                            Part::Index(index) => pointer = format!("{pointer}/{index}"),
+                        }
+                    }
+                    found.push(pointer);
+                }
+                for (name, child) in members.iter().filter(|(_, child)| child.is_container()) {
+                    stack.push((depth + 1, Some(Part::Name(name)), child));
+                }
+            }
+            Value::Array(items) => {
+                for (index, child) in items.iter().enumerate().filter(|(_, child)| child.is_container()) {
+                    stack.push((depth + 1, Some(Part::Index(index)), child));
+                }
+            }
+            _ => {}
+        }
+    }
+    found
 }
 
 #[cfg(test)]
@@ -888,15 +1037,56 @@ mod tests {
 
     #[test]
     fn rewrites_refs_to_webhooks_and_to_defs() {
-        assert_eq!(rewrite_ref("#/webhooks/newPet"), Some("#/x-webhooks/newPet".to_string()));
-        assert_eq!(rewrite_ref("#/webhooks"), Some("#/x-webhooks".to_string()));
-        assert_eq!(rewrite_ref("#/webhooksOther/a"), None);
+        let moves = Moves { webhooks: true, path_items: true, defs_stay: Vec::new() };
+        let rewrite = |target: &str| rewrite_ref(target, &moves);
+        assert_eq!(rewrite("#/webhooks/newPet"), Some("#/x-webhooks/newPet".to_string()));
+        assert_eq!(rewrite("#/webhooks"), Some("#/x-webhooks".to_string()));
+        assert_eq!(rewrite("#/webhooksOther/a"), None);
+        assert_eq!(rewrite("#/components/pathItems/P"), Some("#/components/x-pathItems/P".to_string()));
+        assert_eq!(rewrite("#/paths/pathItems"), None);
         assert_eq!(
-            rewrite_ref("#/components/schemas/A/$defs/B/$defs/C"),
+            rewrite("#/components/schemas/A/$defs/B/$defs/C"),
             Some("#/components/schemas/A/x-defs/B/x-defs/C".to_string())
         );
-        assert_eq!(rewrite_ref("#/components/schemas/Pet"), None);
-        assert_eq!(rewrite_ref("other.yaml#/$defs/B"), None);
+        assert_eq!(rewrite("#/components/schemas/Pet"), None);
+        assert_eq!(rewrite("other.yaml#/$defs/B"), None);
+        assert_eq!(rewrite("#"), None);
+        assert_eq!(rewrite("#anchor"), None);
+    }
+
+    #[test]
+    fn a_ref_follows_only_the_places_that_move() {
+        let moves = Moves {
+            webhooks: false,
+            path_items: false,
+            defs_stay: vec!["#/components/schemas/A".to_string()],
+        };
+        let rewrite = |target: &str| rewrite_ref(target, &moves);
+        assert_eq!(rewrite("#/webhooks/newPet"), None);
+        assert_eq!(rewrite("#/components/pathItems/P"), None);
+        assert_eq!(rewrite("#/components/schemas/A/$defs/B"), None);
+        assert_eq!(
+            rewrite("#/components/schemas/A/$defs/B/$defs/C"),
+            Some("#/components/schemas/A/$defs/B/x-defs/C".to_string())
+        );
+    }
+
+    #[test]
+    fn a_ref_into_a_place_that_stays_is_not_rewritten() {
+        // Regression: each extension is in use, so nothing moves and the
+        // references kept pointing at the old places only by luck before.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"webhooks":{"w":{"post":{"responses":{"200":{"description":"ok"}}}}},"x-webhooks":{"old":1},"paths":{"/a":{"$ref":"#/webhooks/w"},"/b":{"$ref":"#/components/pathItems/P"}},"components":{"pathItems":{"P":{}},"x-pathItems":1,"schemas":{"A":{"$defs":{"B":{"type":"string"}},"x-defs":{"mine":1},"properties":{"b":{"$ref":"#/components/schemas/A/$defs/B"}}}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"webhooks":{"w":{"post":{"responses":{"200":{"description":"ok"}}}}},"x-webhooks":{"old":1},"paths":{"/a":{"$ref":"#/webhooks/w"},"/b":{"$ref":"#/components/pathItems/P"}},"components":{"pathItems":{"P":{}},"x-pathItems":1,"schemas":{"A":{"$defs":{"B":{"type":"string"}},"x-defs":{"mine":1},"properties":{"b":{"$ref":"#/components/schemas/A/$defs/B"}}}}}}"##,
+        );
+        assert_eq!(notes.len(), 3);
+        assert!(notes.iter().all(|note| note.level == Level::Warning));
+    }
+
+    #[test]
+    fn finds_the_objects_whose_defs_stay() {
+        let document = parse(r#"{"a":{"b~/c":[{"$defs":{},"x-defs":{}}]},"$defs":{},"d":{"$defs":{}}}"#);
+        assert_eq!(defs_that_stay(&document), ["#/a/b~0~1c/0"]);
     }
 
     #[test]
@@ -945,7 +1135,7 @@ mod tests {
     fn moves_mutual_tls_schemes_and_takes_them_out_of_the_requirements() {
         let notes = document_case(
             r#"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"security":[{"mtls":[]},{"key":[]},{"mtls":[],"key":[]},{}],"paths":{"/a":{"get":{"security":[{"mtls":[]}],"responses":{"200":{"description":"ok"}}}}},"components":{"securitySchemes":{"mtls":{"type":"mutualTLS","description":"Client cert"},"key":{"type":"apiKey","in":"header","name":"X-Key"}}}}"#,
-            r#"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"security":[{"key":[]},{"key":[]},{}],"paths":{"/a":{"get":{"security":[],"responses":{"200":{"description":"ok"}}}}},"components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"X-Key"}},"x-securitySchemes":{"mtls":{"type":"mutualTLS","description":"Client cert"}}}}"#,
+            r#"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"security":[{"key":[]},{"key":[]},{}],"paths":{"/a":{"get":{"security":[],"responses":{"200":{"description":"ok"}},"x-security":[{"mtls":[]}]}}},"components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"X-Key"}},"x-securitySchemes":{"mtls":{"type":"mutualTLS","description":"Client cert"}}},"x-security":[{"mtls":[]},{"key":[]},{"mtls":[],"key":[]},{}]}"#,
         );
         assert_eq!(notes.len(), 1);
         assert_eq!(notes[0].level, Level::Warning);
@@ -1172,7 +1362,7 @@ mod tests {
         assert_eq!(notes.len(), 1);
         let notes = schema_case(
             r#"{"type":"string","contentMediaType":"application/json","contentSchema":{"type":["object","null"]}}"#,
-            r#"{"type":"string","x-contentMediaType":"application/json","x-contentSchema":{"type":["object","null"]}}"#,
+            r#"{"type":"string","x-contentMediaType":"application/json","x-contentSchema":{"type":"object","nullable":true}}"#,
         );
         assert_eq!(notes.len(), 2);
     }
@@ -1209,7 +1399,7 @@ mod tests {
     fn array_keywords_of_json_schema_2020_12_are_kept_as_extensions() {
         let notes = schema_case(
             r#"{"type":"array","items":{"type":"string"},"contains":{"const":"a"},"minContains":1,"maxContains":2,"unevaluatedItems":false}"#,
-            r#"{"type":"array","items":{"type":"string"},"x-contains":{"const":"a"},"x-minContains":1,"x-maxContains":2,"x-unevaluatedItems":false}"#,
+            r#"{"type":"array","items":{"type":"string"},"x-contains":{"enum":["a"]},"x-minContains":1,"x-maxContains":2,"x-unevaluatedItems":false}"#,
         );
         assert_eq!(notes.len(), 4);
     }
@@ -1233,9 +1423,9 @@ mod tests {
         assert_eq!(
             got,
             [
-                (Level::Info, "#/components/schemas/A/properties/a/$comment"),
+                (Level::Warning, "#/components/schemas/A/properties/a/$comment"),
+                (Level::Warning, "#/components/schemas/A/$comment"),
                 (Level::Info, "#/components/schemas/A/$schema"),
-                (Level::Info, "#/components/schemas/A/$comment"),
             ]
         );
     }
@@ -1255,7 +1445,7 @@ mod tests {
         // A closed tuple.
         let notes = schema_case(
             r#"{"type":"array","prefixItems":[{"type":"string"},{"type":["number","null"]}],"items":false}"#,
-            r#"{"type":"array","x-prefixItems":[{"type":"string"},{"type":["number","null"]}],"items":{"anyOf":[{"type":"string"},{"type":"number","nullable":true}]},"maxItems":2}"#,
+            r#"{"type":"array","x-prefixItems":[{"type":"string"},{"type":"number","nullable":true}],"items":{"anyOf":[{"type":"string"},{"type":"number","nullable":true}]},"maxItems":2}"#,
         );
         assert_eq!(notes, vec![warning("#/components/schemas/A/prefixItems", message)]);
 
@@ -1274,7 +1464,7 @@ mod tests {
         // A closed tuple of one item, with a `maxItems` that is too high.
         schema_case(
             r#"{"type":"array","maxItems":4,"prefixItems":[{"const":1}],"items":false}"#,
-            r#"{"type":"array","maxItems":1,"x-prefixItems":[{"const":1}],"items":{"enum":[1]}}"#,
+            r#"{"type":"array","maxItems":1,"x-prefixItems":[{"enum":[1]}],"items":{"enum":[1]}}"#,
         );
     }
 
@@ -1372,15 +1562,142 @@ mod tests {
 
     #[test]
     fn a_schema_that_is_too_deep_does_not_stop_the_step() {
-        let depth = 3000;
-        let source = with_schema("3.1.0", &format!("{}{}{}", r#"{"not":"#.repeat(depth), r#"{"type":["string","null"]}"#, "}".repeat(depth)));
-        // The reader of the test value can have its own limit: the test is
-        // only for a value that it can read.
-        if let Ok(mut document) = Value::parse(source) {
+        // The reader of JSON stops at 1024 levels, so the value is built here.
+        // Each level is a schema in `not` and in `properties`, and the step
+        // runs on a stack of 1 MiB, the stack of a wasm module.
+        let level = |inner: Value| {
+            util::object(vec![
+                ("type", parse(r#"["object","null"]"#)),
+                ("properties", util::object(vec![("a", inner.clone())])),
+                ("not", inner),
+            ])
+        };
+        let mut schema = parse(r#"{"type":["string","null"]}"#);
+        for _ in 0..12 {
+            schema = level(schema);
+        }
+        // Past 12 levels the copies above grow too fast, so the rest is a
+        // chain.
+        for _ in 0..3000 {
+            schema = util::object(vec![("type", parse(r#"["object","null"]"#)), ("not", schema)]);
+        }
+        let mut document = parse(&with_schema("3.1.0", "{}"));
+        if let Some(components) = util::get_mut(&mut document, "components")
+            && let Some(schemas) = util::get_mut(components, "schemas")
+        {
+            util::set(schemas, "A", schema);
+        }
+        let worker = std::thread::Builder::new().stack_size(1 << 20).spawn(move || {
             let mut notes = Vec::new();
             convert(&mut document, &mut notes);
-            assert_eq!(Version::of(&document), Some(Version::V3_0));
-        }
+            let top = document.get("components").and_then(|c| c.get("schemas")).and_then(|s| s.get("A"));
+            let result = top.map(|top| (util::str_at(top, "type").map(str::to_string), top.get("nullable").cloned()));
+            // Dropping a value 3000 levels deep is recursive too: that is a
+            // limit of `Value`, not of this step, so the test leaks it.
+            std::mem::forget(document);
+            result
+        });
+        let result = worker.unwrap().join().unwrap();
+        assert_eq!(result, Some((Some("object".to_string()), Some(Value::Bool(true)))));
+    }
+
+    // --- Regressions --------------------------------------------------------
+
+    #[test]
+    fn schemas_in_keywords_kept_as_extensions_are_converted_and_their_refs_follow() {
+        // Regression: the schemas under `patternProperties`, `if` and the
+        // like stayed 3.1, and a `$ref` in them to `$defs` broke.
+        let notes = schema_case(
+            r##"{"$defs":{"B":{"type":"string"}},"patternProperties":{"^a":{"$ref":"#/components/schemas/A/$defs/B","description":"d"}},"if":{"type":["string","null"]},"then":true,"dependentSchemas":{"a":{"const":1}},"unevaluatedProperties":false,"propertyNames":{"examples":["a","b"]}}"##,
+            r##"{"x-defs":{"B":{"type":"string"}},"x-patternProperties":{"^a":{"allOf":[{"$ref":"#/components/schemas/A/x-defs/B"}],"description":"d"}},"x-if":{"type":"string","nullable":true},"x-then":true,"x-dependentSchemas":{"a":{"enum":[1]}},"x-unevaluatedProperties":false,"x-propertyNames":{"example":"a","x-examples":["a","b"]}}"##,
+        );
+        assert_eq!(notes.len(), 8);
+    }
+
+    #[test]
+    fn a_comment_stays_with_a_warning_when_x_comment_is_in_use() {
+        // Regression: the `$comment` stayed with no note.
+        let notes = schema_case(r#"{"$comment":"a","x-comment":"b"}"#, r#"{"$comment":"a","x-comment":"b"}"#);
+        assert_eq!(
+            notes,
+            vec![warning(
+                "#/components/schemas/A/$comment",
+                "OpenAPI 3.0 has no `$comment`. `x-comment` is in use, so `$comment` stays."
+            )]
+        );
+    }
+
+    #[test]
+    fn a_closed_tuple_with_no_prefix_takes_no_items() {
+        // Regression: `items: false` was set and never converted.
+        schema_case(
+            r#"{"type":"array","prefixItems":[],"items":false}"#,
+            r#"{"type":"array","x-prefixItems":[],"items":{"not":{}},"maxItems":0}"#,
+        );
+    }
+
+    #[test]
+    fn prefix_items_next_to_items_that_are_not_a_schema_are_kept_as_an_extension() {
+        let notes = schema_case(
+            r#"{"type":"array","prefixItems":[{"const":1}],"items":[1]}"#,
+            r#"{"type":"array","x-prefixItems":[{"enum":[1]}],"items":[1]}"#,
+        );
+        assert_eq!(notes, vec![kept("#/components/schemas/A/prefixItems", "prefixItems", "x-prefixItems")]);
+    }
+
+    #[test]
+    fn references_in_example_maps_keep_their_summary_as_extensions() {
+        // Regression: the `examples` of a media type and of a parameter were
+        // not visited.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"parameters":[{"name":"q","in":"query","schema":{"type":"string"},"examples":{"e":{"$ref":"#/components/examples/E","summary":"S"}}}],"responses":{"200":{"description":"ok","content":{"application/json":{"examples":{"e":{"$ref":"#/components/examples/E","description":"D"},"f":{"value":{"summary":1}}}}}}}}}},"components":{"examples":{"E":{"value":1}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"parameters":[{"name":"q","in":"query","schema":{"type":"string"},"examples":{"e":{"$ref":"#/components/examples/E","x-summary":"S"}}}],"responses":{"200":{"description":"ok","content":{"application/json":{"examples":{"e":{"$ref":"#/components/examples/E","x-description":"D"},"f":{"value":{"summary":1}}}}}}}}}},"components":{"examples":{"E":{"value":1}}}}"##,
+        );
+        let pointers: Vec<&str> = notes.iter().map(|note| note.pointer.as_str()).collect();
+        assert_eq!(
+            pointers,
+            ["#/paths/~1a/get/parameters/0/examples/e", "#/paths/~1a/get/responses/200/content/application~1json/examples/e"]
+        );
+    }
+
+    #[test]
+    fn discriminator_mappings_follow_the_defs() {
+        schema_case(
+            r##"{"$defs":{"B":{"type":"object"}},"oneOf":[{"$ref":"#/components/schemas/A/$defs/B"}],"discriminator":{"propertyName":"k","mapping":{"b":"#/components/schemas/A/$defs/B","c":"C"}}}"##,
+            r##"{"x-defs":{"B":{"type":"object"}},"oneOf":[{"$ref":"#/components/schemas/A/x-defs/B"}],"discriminator":{"propertyName":"k","mapping":{"b":"#/components/schemas/A/x-defs/B","c":"C"}}}"##,
+        );
+    }
+
+    #[test]
+    fn callbacks_and_webhooks_with_names_that_start_with_x_are_converted() {
+        // Regression: the names of callbacks and of webhooks are free, but
+        // the step skipped those that start with `x-`.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok"}},"callbacks":{"x-done":{"{$url}":{"post":{"requestBody":{"content":{"a/b":{"schema":{"const":1}}}},"responses":{"200":{"description":"ok"}}}}}}}}},"webhooks":{"x-new":{"post":{"requestBody":{"content":{"a/b":{"schema":{"const":2}}}},"responses":{"200":{"description":"ok"}}}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok"}},"callbacks":{"x-done":{"{$url}":{"post":{"requestBody":{"content":{"a/b":{"schema":{"enum":[1]}}}},"responses":{"200":{"description":"ok"}}}}}}}}},"x-webhooks":{"x-new":{"post":{"requestBody":{"content":{"a/b":{"schema":{"enum":[2]}}}},"responses":{"200":{"description":"ok"}}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_ref_with_examples_becomes_an_all_of_with_one_example() {
+        // Ported from the reference: "resolves $ref schema examples to a
+        // single example".
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"a":{"type":"string","examples":["foo","bar"]},"b":{"description":"a B string","title":"a B string","$ref":"#/components/schemas/a","examples":["Foo","Bar"]}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"a":{"type":"string","example":"foo","x-examples":["foo","bar"]},"b":{"description":"a B string","title":"a B string","allOf":[{"$ref":"#/components/schemas/a"}],"example":"Foo","x-examples":["Foo","Bar"]}}}}"##,
+        );
+        assert_eq!(notes.len(), 2);
+    }
+
+    #[test]
+    fn converting_a_converted_document_changes_nothing_more() {
+        let source = r##"{"openapi":"3.1.0","info":{"title":"T","version":"1","summary":"S"},"paths":{"/a":{"get":{"security":[{"m":[]}],"responses":{"200":{"description":"ok","content":{"a/b":{"schema":{"$ref":"#/components/schemas/A/$defs/B","description":"d"}}}}}}}},"webhooks":{"w":{}},"components":{"securitySchemes":{"m":{"type":"mutualTLS"}},"schemas":{"A":{"$defs":{"B":{"type":["string","integer","null"],"examples":[1,2],"exclusiveMinimum":0,"$comment":"c"}},"prefixItems":[{"const":1}],"items":false}}}}"##;
+        let (once, _) = run(source);
+        let mut twice = once.clone();
+        let mut notes = Vec::new();
+        convert(&mut twice, &mut notes);
+        assert_eq!(twice.to_json(0), once.to_json(0));
+        assert_eq!(notes, Vec::new());
     }
 
     // --- A larger document -------------------------------------------------
@@ -1395,7 +1712,7 @@ mod tests {
             notes,
             vec![
                 kept("#/info/license/identifier", "identifier", "x-identifier"),
-                Note::info("#/components/schemas/Pet/properties/id/$comment", "OpenAPI 3.0 has no `$comment`. It is kept as `x-comment`."),
+                kept("#/components/schemas/Pet/properties/id/$comment", "$comment", "x-comment"),
             ]
         );
     }
