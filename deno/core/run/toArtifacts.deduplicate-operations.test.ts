@@ -188,13 +188,27 @@ type OperationNaming = {
   toPath: (name: string) => string
   /** The model generator that renders the inline body of the operation, under the name of the path with `Body`. */
   body?: ModelClass
+  /** What the name of the inline body is built from: the path (default), or the name of the run, as the stock generators do. */
+  bodyFrom?: 'path' | 'identifier'
+  id?: string
+  /** The name the generator asks for. By default it drops the punctuation and the case of the path. */
+  toName?: (operation: OasOperation) => string
 }
 
+const toOperationName = ({ method, path }: OasOperation) => `${method}${toPathName(path)}`
+
 /** An operation generator whose name drops the punctuation and the case of the path. */
-const toOperationProjection = ({ base, toPath, body }: OperationNaming) => {
+const toOperationProjection = ({
+  base,
+  toPath,
+  body,
+  bodyFrom = 'path',
+  id = 'operations',
+  toName = toOperationName
+}: OperationNaming) => {
   const Base = toOasOperationProjectionBase<Enrichments>(base, {
-    id: 'operations',
-    toIdentifierName: ({ operation }) => `${operation.method}${toPathName(operation.path)}`,
+    id,
+    toIdentifierName: ({ operation }) => toName(operation),
     toIdentifierType: () => ({ type: 'entity' }),
     toExportPath: ({ name }) => toPath(name)
   })
@@ -212,8 +226,11 @@ const toOperationProjection = ({ base, toPath, body }: OperationNaming) => {
           ? undefined
           : this.insertNormalizedModel(body, {
               schema,
-              // From the path, and not from the name of the run: two operations ask for one name.
-              fallbackName: `${toPathName(args.operation.path)}Body`
+              // From the path, two operations ask for one name. From the name of the run, none do.
+              fallbackName:
+                bodyFrom === 'path'
+                  ? `${toPathName(args.operation.path)}Body`
+                  : `${args.settings.identifier.name}Body`
             }).identifier.name
     }
 
@@ -291,6 +308,10 @@ type Result = ReturnType<typeof run>
 const toIssues = (result: Result, type: string) =>
   result.manifest.parseIssues.filter(issue => issue.type === type)
 
+/** The issues of a type, in a fixed order: a run reports a counter when it first uses the definition. */
+const toSortedIssues = (result: Result, type: string) =>
+  toIssues(result, type).toSorted((first, second) => first.message.localeCompare(second.message))
+
 /**
  * A plain run, after a run that gives each file when it is complete was
  * checked against it: the same files, and the same warnings.
@@ -303,7 +324,7 @@ const runBothWays = (args: Omit<RunArgs, 'onArtifact'>): Result => {
   assertEquals(toIssues(plain, 'RUN_FAILED'), [])
   assertEquals(toIssues(released, 'RUN_FAILED'), [])
   assertEquals(given, plain.artifacts)
-  assertEquals(toIssues(released, 'DUPLICATE_NAME'), toIssues(plain, 'DUPLICATE_NAME'))
+  assertEquals(toSortedIssues(released, 'DUPLICATE_NAME'), toSortedIssues(plain, 'DUPLICATE_NAME'))
 
   return plain
 }
@@ -785,4 +806,121 @@ Deno.test('generate.deduplicate - an operation that the generator does not take 
     }),
     expected
   )
+})
+
+// A component, and operations whose name is the name of the component, in one folder.
+const modelAndOperations = toDocument({
+  paths: { '/orders': post(), '/orders.': post() },
+  schemas: { postorders: { type: 'string' } }
+})
+
+Deno.test('generate.deduplicate - a model and an operation in one scope: the model keeps its name in any run order', () => {
+  const result = runBothWays({
+    input: modelAndOperations,
+    model: toModel({ base: FolderSnippet, toPath: () => '@/api/models.txt' }),
+    operation: toOperationProjection({ base: FolderSnippet, toPath: () => '@/api/ops.txt' })
+  })
+
+  assertEquals(result.artifacts, {
+    'src/api/models.generated.txt': 'def postorders = postorders()',
+    'src/api/ops.generated.txt': 'def postorders2 = post /orders\n\ndef postorders3 = post /orders.'
+  })
+})
+
+Deno.test('Lang.oneDeclarationPerFile - models and operations whose files differ only in case: the models keep their names in any run order', () => {
+  const result = runBothWays({
+    input: toDocument({
+      paths: { '/orders': post(), '/Orders': post() },
+      schemas: { Postorders: { type: 'string' }, postorders: { type: 'string' } }
+    }),
+    model: toModel({ base: OneDeclarationSnippet, toPath: (_refName, name) => `@/api/${name}.java` }),
+    operation: toOperationProjection({ base: OneDeclarationSnippet, toPath: name => `@/api/${name}.java` })
+  })
+
+  assertEquals(Object.values(result.artifacts).toSorted(), [
+    'def Postorders = Postorders()',
+    'def postorders2 = postorders()',
+    'def postorders3 = post /orders',
+    'def postorders4 = post /Orders'
+  ])
+})
+
+Deno.test('generate.deduplicate - an inline definition and an operation in one scope: the operation keeps its name in any run order', () => {
+  const result = runBothWays({
+    input: toDocument({
+      paths: { '/orders': post() },
+      schemas: { Holder: { type: 'object', properties: { orders: { type: 'object', properties: {} } } } }
+    }),
+    model: toModel({ base: FolderSnippet, toName: () => 'post', toPath: () => '@/api/models.txt', inline: 'claimInlineName' }),
+    operation: toOperationProjection({
+      base: FolderSnippet,
+      toPath: () => '@/api/ops.txt',
+      toName: ({ method, path }) => `${method}${capitalize(toPathName(path))}`
+    })
+  })
+
+  assertEquals(result.artifacts, {
+    'src/api/models.generated.txt': 'def postOrders2 = \n\ndef post = Holder(postOrders2)',
+    'src/api/ops.generated.txt': 'def postOrders = post /orders'
+  })
+})
+
+Deno.test('generate.deduplicate - an inline name built from the name of the run does not get the counter twice', () => {
+  const model = toModel({ base: FileSnippet, toPath: refName => `@/models/${refName}.txt` })
+
+  const result = runBothWays({
+    input: operationClash,
+    model,
+    operation: toOperationProjection({ base: FileSnippet, toPath: () => '@/operations/all.txt', body: model, bodyFrom: 'identifier' })
+  })
+
+  const file = result.artifacts['src/operations/all.generated.txt']
+
+  assertStringIncludes(file, 'def postorders = post /orders postordersBody')
+  assertStringIncludes(file, 'def postorders2 = post /orders. postorders2Body')
+  assertStringIncludes(file, 'def postorders3 = post /Orders/ postorders3Body')
+  assertStringIncludes(file, 'def postusers = post /users postusersBody')
+  assertEquals(toIssues(result, 'DUPLICATE_NAME').length, 2)
+})
+
+Deno.test('generate.deduplicate - a generator that settings.skip removes claims no name', () => {
+  const client = toOperationProjection({ base: FolderSnippet, id: 'client', toPath: () => '@/api/client.txt' })
+  const server = toOperationProjection({ base: FolderSnippet, id: 'server', toPath: () => '@/api/server.txt' })
+
+  const toEntry = (projection: OperationClass) =>
+    toOasOperationEntry({
+      id: projection.id,
+      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      projections: [projection],
+      transform: ({ context, operation }) => {
+        context.insertOperation({ projection, operation })
+      }
+    })
+
+  const stack = { client: toEntry(client), server: toEntry(server) }
+
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
+  const generators = <E = undefined>(): GeneratorsMapContainer<E> => stack
+
+  const toRun = (onArtifact?: (path: string, content: string) => void) =>
+    toArtifacts({
+      traceId: 'trace',
+      spanId: 'span',
+      document: { type: 'oas', value: toDocument({ paths: { '/orders': post() } }) },
+      settings: { basePath: './src', skip: ['client'] },
+      toGeneratorConfigMap: generators,
+      startAt: 0,
+      silent: true,
+      stackTrail: new StackTrail(['TEST']),
+      onArtifact
+    })
+
+  const given: Record<string, string> = {}
+  const released = toRun((path, content) => (given[path] = content))
+  const plain = toRun()
+
+  assertEquals(plain.artifacts, { 'src/api/server.generated.txt': 'def postorders = post /orders' })
+  assertEquals(given, plain.artifacts)
+  assertEquals(toIssues(plain, 'DUPLICATE_NAME'), [])
+  assertEquals(toIssues(released, 'DUPLICATE_NAME'), [])
 })

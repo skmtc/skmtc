@@ -190,16 +190,14 @@ export const toModelProjectionBase = <
       this: unknown,
       args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>
     ): string {
-      const run = isNamedModelProjection(this) ? findActiveRun() : undefined
-      const named =
-        run !== undefined && isNamedModelProjection(this)
-          ? run.findModelName({
-              projection: this,
-              ref: args.ref,
-              variant: args.variant,
-              options: args.options
-            })
-          : undefined
+      const named = isNamedModelProjection(this)
+        ? findActiveRun()?.findModelName({
+            projection: this,
+            ref: args.ref,
+            variant: args.variant,
+            options: args.options
+          })
+        : undefined
 
       return named ?? config.toIdentifierName(args)
     }

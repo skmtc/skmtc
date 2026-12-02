@@ -304,11 +304,15 @@ The name has a counter in two cases
 
 - A model or an operation has `name` in the scope of
   `destinationPath` (`lang.toNameScope`). The engine first names the
-  component models of `projection`. Without `projection`, it names
-  those of the model that it builds now. A component thus always has
-  its name. The run adds one `DUPLICATE_NAME` warning.
+  models and the operations of each declared projection class. It also
+  names the component models of `projection`. Without
+  `projection`, it names those of the model that it builds now. A
+  model or an operation thus always has its name. The run adds one
+  `DUPLICATE_NAME` warning.
 - The definition that the engine builds now has a counter. The inline
-  definition gets the same counter.
+  definition gets the same counter. A `name` that contains the name of
+  that definition (in any case) has the counter already. Thus
+  `${settings.identifier.name}Body` gets no other counter.
 
 Two inline schemas that ask for one name get that one name: the
 caller decides what that is. With `deduplicate: none`, the method

@@ -497,6 +497,14 @@ project that fixes the names. Default: `{}`. In core, the type is
   `createApiOrders2`. An Index is one definition for all its
   operations, and gets no counter.
 
+  The first time a run names a definition, core names all declared
+  definitions. First it names the component models of each declared
+  model projection class. Then it names the operations of each
+  declared operation projection class. So when a
+  model and an operation ask for one name in one scope, the model keeps
+  the name and the operation gets the counter. A generator that `skip`
+  removes completely claims no name.
+
   The names of the operations do not depend on the order in which a
   run gets to them. They do depend on which operations the generator
   takes. An operation claims no name when `isSupported` of the
@@ -532,13 +540,16 @@ project that fixes the names. Default: `{}`. In core, the type is
   `fallbackName`, or gets its name from `context.claimInlineName`. Two
   rules give it a counter, and neither depends on the order of the run:
 
-  - A component always has its name. A model or an operation can have
-    the name in the scope. The inline definition then gets the first
-    counter that none of them has, and one `DUPLICATE_NAME` warning.
+  - A model or an operation always has its name. Core names them before
+    any inline definition. One of them can have the name in the scope.
+    The inline definition then gets the first counter that none of them
+    has, and one `DUPLICATE_NAME` warning.
   - An inline definition belongs to the definition that the engine
     builds when the generator makes it. When that definition has a
     counter, the inline definition gets the same counter: the body of
-    `createApiOrders2` is `CreateApiOrdersBody2`.
+    `createApiOrders2` is `CreateApiOrdersBody2`. A name can contain
+    the name of that definition. It then has the counter already: the
+    body `CreateApiOrders2Body` keeps its name.
 
   Two inline schemas at two places of the document can ask for one
   name in one scope. No rule gives one of them a counter, because the

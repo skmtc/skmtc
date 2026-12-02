@@ -34,7 +34,10 @@ The engine lives here. Three context classes, one per pipeline phase:
 - `NameClaims.ts` — gives the second definition that claims a name in
   a scope a counter (`deduplicate: increment`). A claimant asks with a
   candidate for each counter: a name, and each slot that the name
-  needs. `GenerateContext`
+  needs. At the first name of a run, `#nameDeclared` names the
+  definitions of every declared projection class of a generator that
+  `settings.skip` does not remove: the models first, then the
+  operations. Inline definitions come after them. `GenerateContext`
   names the component models of a projection together, in document
   order, in `#nameComponentModels` (first use of the projection), and
   any other model in `#toModelIdentity`. `#nameOperations` names each
@@ -47,8 +50,9 @@ The engine lives here. Three context classes, one per pipeline phase:
   a counter (the argument `name` of `toExportPath`). It adds the file
   as a slot when the language states `Lang.oneDeclarationPerFile`.
   `claimInlineName` names a definition that a generator names itself.
-  It names the component models first. It adds the counter of the
-  definition that a Driver builds now (`whileBuilding`).
+  It names the declared models and operations first. It adds the
+  counter of the definition that a Driver builds now (`whileBuilding`),
+  unless the name contains the name of that definition.
   `#reportCounter` logs a
   `DUPLICATE_NAME` warning for a definition in use. `#toMergedPath` merges
   export paths that differ only in case
