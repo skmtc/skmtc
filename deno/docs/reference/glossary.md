@@ -439,8 +439,7 @@ action has a JSONPath `target`, and an `update` to merge or
 `remove: true`. A project lists its overlays in `overlays` of
 `skmtc.config.json`, and Skmtc applies them to the schema before it
 generates. `skmtc overlay` applies them and prints the result. See
-[How to apply overlays before
-generation](../using/how-to/apply-overlays.md).
+[How to apply overlays](../using/how-to/apply-overlays.md).
 
 ### Options (caller options)
 
