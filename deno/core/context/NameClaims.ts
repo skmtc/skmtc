@@ -6,7 +6,7 @@
 
 /** How a user fixes a name that two models have, for the message of the warning and of the error. */
 export const DUPLICATE_NAME_FIX =
-  "To choose the names, give one of the two another name: with the generator's enrichment for a name, if it has one, or in `toIdentifierName` of a clone of the generator. `settings.generate.deduplicate` in skmtc.config.json is `increment` (the default: the second gets a counter) or `none` (the second fails)."
+  "To choose the names, give one of the two another name: with the generator's enrichment for a name, if it has one, or in `toIdentifierName` of a clone of the generator. `settings.generate.deduplicate` in skmtc.config.json is `increment` (the default: the second model gets a counter) or `none` (the second model fails)."
 
 type ClaimArgs = {
   /** Where the name must be the only one: the path of a file, or of a folder. */
@@ -59,11 +59,29 @@ export class NameClaims {
   #byScope = new Map<string, Map<string, string>>()
 
   claim({ scope, name, claimant }: ClaimArgs): NameClaim {
+    return toFreeClaim({ names: this.#toNames(scope), name, claimant, counter: 1 })
+  }
+
+  /**
+   * Gives `claimant` the name it asks for when no other claimant has it,
+   * and no counter when one has. Models that are known together each take
+   * their name this way first, so that a counter does not get a name that
+   * one of them asks for.
+   */
+  take({ scope, name, claimant }: ClaimArgs): void {
+    const names = this.#toNames(scope)
+
+    if (!names.has(name)) {
+      names.set(name, claimant)
+    }
+  }
+
+  #toNames(scope: string): Map<string, string> {
     const names = this.#byScope.get(scope) ?? new Map<string, string>()
 
     this.#byScope.set(scope, names)
 
-    return toFreeClaim({ names, name, claimant, counter: 1 })
+    return names
   }
 
   /** Lets the names of `scope` go: nothing claims a name in it again. */

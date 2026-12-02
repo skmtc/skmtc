@@ -28,6 +28,7 @@ import type { SkmtcParsedDocument, SkmtcDocumentInput } from '@/types/SkmtcDocum
 import type { AttributionState } from '@/types/AttributionState.ts'
 import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import type { EnrichmentDefaults } from '@/types/EnrichmentDefaults.ts'
+import { whileGenerating } from '@/dsl/activeRun.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
@@ -266,6 +267,11 @@ export class CoreContext {
    * render still returns them: a misaddressed enrichment is often the cause.
    */
   #enrichmentWarnings: EnrichmentWarning[] = []
+  /**
+   * The issues of the generate phase of the run: the list of its context, so
+   * what the phase adds is here also when the run then fails.
+   */
+  #generateIssues: ParseIssue[] = []
 
   /**
    * Creates a new CoreContext instance.
@@ -475,6 +481,7 @@ export class CoreContext {
       this.#phaseName = 'parse'
       this.#parseIssues = []
       this.#enrichmentWarnings = []
+      this.#generateIssues = []
 
       // A capturing render and an inspection read every file at the end
       // of the run, so such a run gives no file before then. A run that
@@ -504,7 +511,7 @@ export class CoreContext {
       const givenFiles: FilesRenderResult['files'] = {}
       let givenBytes = 0
 
-      const { files, previews, inspection, enrichmentWarnings, issues } = stackTrail.trace(
+      const { files, previews, inspection, enrichmentWarnings, generateRun } = stackTrail.trace(
         'generate',
         st => {
           this.#phaseName = 'generate'
@@ -515,6 +522,7 @@ export class CoreContext {
             captureChannel
           })
           this.#phase = generatePhase
+          this.#generateIssues = generatePhase.context.issues
 
           const generated = generatePhase.context.toArtifacts(
             st,
@@ -556,6 +564,7 @@ export class CoreContext {
           // it and before render replaces the phase. Off unless `inspect` is set.
           return {
             ...generated,
+            generateRun: generatePhase.context,
             inspection: inspect ? toInspection(generatePhase.context.inspectedFiles) : undefined
           }
         }
@@ -568,18 +577,22 @@ export class CoreContext {
       // post-pass, no re-render — the old `_rendered` cache that faked
       // "render once" across two passes is gone.
       const renderStartedAt = performance.now()
-      const renderOutput = stackTrail.trace('render', st => {
-        this.#phaseName = 'render'
-        this.#phase = this.#setupRenderPhase({
-          files,
-          previews,
-          basePath: settings?.basePath,
-          attribution,
-          captureChannel
-        })
+      // A naming static that a `toString()` calls has the name of the run
+      // too: the run that generated is the one that names while it renders.
+      const renderOutput = whileGenerating(generateRun, () =>
+        stackTrail.trace('render', st => {
+          this.#phaseName = 'render'
+          this.#phase = this.#setupRenderPhase({
+            files,
+            previews,
+            basePath: settings?.basePath,
+            attribution,
+            captureChannel
+          })
 
-        return this.#phase.context.render(st)
-      })
+          return this.#phase.context.render(st)
+        })
+      )
 
       if (this.#logsPhaseLines) {
         // The render line counts what the render phase rendered. The run's
@@ -595,7 +608,7 @@ export class CoreContext {
         )
         this.logger.info(
           `toArtifacts: ${toCountPhrase(Object.keys(toGeneratorConfigMap()).length, 'generator')}, ` +
-            `${fileCount}, ${byteCount}, ${toIssueCounts(phase.context.issues)}, ` +
+            `${fileCount}, ${byteCount}, ${toIssueCounts([...phase.context.issues, ...this.#generateIssues])}, ` +
             `${toElapsedMs(runStartedAt)} ms`
         )
       }
@@ -610,7 +623,7 @@ export class CoreContext {
           ? { artifacts: {}, files: { ...givenFiles, ...renderOutput.files } }
           : {}),
         results: this.#results.toTree(),
-        parseIssues: [...phase.context.issues, ...issues],
+        parseIssues: [...phase.context.issues, ...this.#generateIssues],
         enrichmentWarnings,
         inspection,
         logs: [...this.#logLines.lines]
@@ -638,11 +651,8 @@ export class CoreContext {
         files: {},
         previews: {},
         results: this.#results.toTree(),
-        parseIssues: [
-          ...priorIssues,
-          ...(error instanceof GenerationFailure ? error.issues : []),
-          fatalIssue
-        ],
+        // What the generate phase resolved is kept too, whichever phase failed.
+        parseIssues: [...priorIssues, ...this.#generateIssues, fatalIssue],
         enrichmentWarnings:
           error instanceof GenerationFailure ? error.enrichmentWarnings : this.#enrichmentWarnings,
         logs: [...this.#logLines.lines]

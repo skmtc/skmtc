@@ -718,8 +718,9 @@ where the language takes a name as one definition. The scope is a file
 for TypeScript and Python, and a folder for Go, Kotlin and C#. With
 `settings.generate.deduplicate` set to `increment` (the default), the
 second model gets a counter, and the run goes on. There is one issue
-for each model that got a counter. Its `location` is the generator key
-of that model, for example `@skmtc/gen-typescript|audit_log|main`.
+for each model that got a counter and that the run uses. Its `location`
+is the generator key of that model, for example
+`@skmtc/gen-typescript|audit_log|main`.
 
 This issue comes from the `generate` phase and not from the parse. The
 manifest lists it after the parse issues.
@@ -728,9 +729,10 @@ manifest lists it after the parse issues.
 `'@skmtc/gen-typescript|audit_log|main' and '@skmtc/gen-typescript|AuditLog|main' both have the name 'AuditLog' in '@/types/auditLog.generated.ts', so '@skmtc/gen-typescript|audit_log|main' has the name 'AuditLog2'. …`
 
 **Remediation:** If the names with the counter are acceptable, no
-action is necessary. The model that asks for its name first keeps it.
-Thus a change to the document or to the stack can move the counter to
-the other model.
+action is necessary. The order of `components.schemas` in the document
+decides which model gets the counter. The other model can be one that
+is in no output, because of `include` or `skip`: the names come from
+the document.
 
 To choose the names, give one of the two models
 another name. Use the name enrichment of the generator if it has one,
@@ -790,10 +792,16 @@ mismatch. Check `skmtc.config.json` variant keys first.
 On a file system that ignores case, as macOS's and Windows' do by
 default, they are one file. …`
 
-**When:** `settings.generate.fileCase` is `strict`, and two files of
-the run have paths that differ only in case. On a file system that
-ignores case, the second file replaces the first. The message ends
-with the ways to fix the paths.
+**When:** Two files of the run have paths that differ only in case. On
+a file system that ignores case, the second file replaces the first.
+The message ends with the way to fix the paths. There are two cases:
+
+- `settings.generate.fileCase` is `strict`, and the two paths are
+  export paths.
+- A generator gave one of the paths as written, to `registerInto`,
+  `registerJson`, `registerMarkdown` or as a `destinationPath`. This
+  case fails with each value of `fileCase`. The fix is to write that
+  path in the same case as the other.
 
 With `merge` (the default), core gives no error for two export paths
 that differ only in case. The second path is the first one, and the

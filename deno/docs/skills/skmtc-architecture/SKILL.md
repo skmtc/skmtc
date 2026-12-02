@@ -261,8 +261,9 @@ generator order**. A `generatorKey` integrity check throws
 `"Registered definition mismatch"` if two different
 generator-and-input pairs collide on one cache key. Two models with
 one name are the exception: the second gets a counter and a
-`DUPLICATE_NAME` warning (`settings.generate.deduplicate`), and the
-model that asks first keeps the name.
+`DUPLICATE_NAME` warning (`settings.generate.deduplicate`). The order
+of `components.schemas` decides which one, so the names do not depend
+on the order of a run.
 
 **Why this matters for infra:** order-independence means there is
 nothing to schedule or sequence. Determinism means the *correct
@@ -331,7 +332,7 @@ type ManifestContent = {
   files:    Record<path, { lines, characters, destinationPath }>
   results:  ResultsItem     // nested tree of per-(generator × item) outcomes
   previews, mappings        // optional UI metadata (per-Definition source descriptors)
-  parseIssues: ParseIssue[] // every Parse-phase diagnostic
+  parseIssues: ParseIssue[] // every Parse-phase diagnostic, then the DUPLICATE_NAME warnings of the Generate phase
   startAt, endAt: number    // unix ms; endAt - startAt = worker wall time
 }
 ```

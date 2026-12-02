@@ -30,7 +30,7 @@ import type {
   ToModelExportPathArgs
 } from '@/dsl/model/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
-import { findActiveRun } from '@/dsl/activeRun.ts'
+import { findActiveRun, isNamedModelProjection } from '@/dsl/activeRun.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -167,39 +167,34 @@ export const toModelProjectionBase = <
   base: LangSnippetConstructor,
   config: ModelProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
 ): ModelProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
-  // The naming static names the class here and not through `this`, so a
-  // call of it away from its class has the same answer.
-  const Projection = class extends base {
+  return class extends base {
     static id = config.id
     static type = 'model' as const
 
     /**
-     * The name of a model. In a run it is the name the run gives the model:
+     * The name of a model. In a run it is the name the run gave the model:
      * the config's name, or that name with a counter when another model has
-     * it (`settings.generate.deduplicate`). The run itself, and any call
-     * outside a run, gets the config's name.
+     * it (`settings.generate.deduplicate`). The static only reads that name.
+     * It is the config's name when the run has not named the model, for the
+     * run itself, outside a run, and when the static is called away from its
+     * class (`const { toIdentifierName } = Projection`).
      */
     static toIdentifierName(
+      this: unknown,
       args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>
     ): string {
-      const run = findActiveRun()
+      const run = isNamedModelProjection(this) ? findActiveRun() : undefined
+      const named =
+        run !== undefined && isNamedModelProjection(this)
+          ? run.findModelName({
+              projection: this,
+              ref: args.ref,
+              variant: args.variant,
+              options: args.options
+            })
+          : undefined
 
-      if (run === undefined) {
-        return config.toIdentifierName(args)
-      }
-
-      return run.toNameInRun({
-        projection: Projection,
-        lang: Projection.lang,
-        generatorId: config.id,
-        ref: args.ref,
-        variant: args.variant,
-        options: args.options,
-        toBase: () => ({
-          name: config.toIdentifierName(args),
-          exportPath: config.toExportPath(args)
-        })
-      })
+      return named ?? config.toIdentifierName(args)
     }
 
     static toIdentifierType = config.toIdentifierType.bind(config)
@@ -273,6 +268,4 @@ export const toModelProjectionBase = <
       )
     }
   }
-
-  return Projection
 }

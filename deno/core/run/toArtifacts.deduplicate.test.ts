@@ -19,10 +19,12 @@ import type { Enrichments } from '@/types/Enrichments.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import type { ModelProjectionConstructorArgs } from '@/dsl/model/types.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
-import type { GenerateSettings } from '@/types/Settings.ts'
+import type { ClientSettings, GenerateSettings } from '@/types/Settings.ts'
+import type { GenerateContextType } from '@/context/generateTypes.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
@@ -101,10 +103,13 @@ const asWritten: Naming = {
   toPath: refName => `@/models/${refName}.txt`
 }
 
+/** The models whose definition throws when it is rendered. A test adds to it and clears it. */
+const brokenModels = new Set<string>()
+
 /** A model generator whose definition names its model and each model it refers to, with the path of each. */
-const toModel = (base: typeof FileSnippet, { toName, toPath }: Naming) => {
+const toModel = (base: typeof FileSnippet, { toName, toPath }: Naming, id = 'models') => {
   const Base = toModelProjectionBase<Enrichments>(base, {
-    id: 'models',
+    id,
     toIdentifierName: ({ ref }) => toName(ref.refName),
     toIdentifierType: () => ({ type: 'entity' }),
     toExportPath: ({ ref }) => toPath(ref.refName)
@@ -136,6 +141,10 @@ const toModel = (base: typeof FileSnippet, { toName, toPath }: Naming) => {
     }
 
     override toString(): string {
+      if (brokenModels.has(this.ref.refName)) {
+        throw new Error('toString broke')
+      }
+
       return `${this.ref.refName}(${this.refs.join(', ')})`
     }
   }
@@ -144,12 +153,15 @@ const toModel = (base: typeof FileSnippet, { toName, toPath }: Naming) => {
 type RunArgs = {
   input: ReturnType<typeof toDocument>
   model: ReturnType<typeof toModel>
+  /** A second model generator, `others`, that runs after `models`. */
+  other?: ReturnType<typeof toModel>
   generate?: GenerateSettings
-  onTransform?: (refName: string) => void
+  settings?: Pick<ClientSettings, 'include' | 'skip'>
+  onTransform?: (refName: string, context: GenerateContextType) => void
   onArtifact?: (path: string, content: string) => void
 }
 
-const run = ({ input, model, generate, onTransform, onArtifact }: RunArgs) => {
+const run = ({ input, model, other, generate, settings, onTransform, onArtifact }: RunArgs) => {
   const generators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
     models: toModelEntry({
@@ -158,16 +170,28 @@ const run = ({ input, model, generate, onTransform, onArtifact }: RunArgs) => {
       projections: [model],
       transform: ({ context, ref }) => {
         context.insertModel(model, ref)
-        onTransform?.(ref.refName)
+        onTransform?.(ref.refName, context)
       }
-    })
+    }),
+    ...(other === undefined
+      ? {}
+      : {
+          others: toModelEntry({
+            id: 'others',
+            toEnrichmentSchema: () => emptyEnrichmentSchema,
+            projections: [other],
+            transform: ({ context, ref }) => {
+              context.insertModel(other, ref)
+            }
+          })
+        })
   })
 
   return toArtifacts({
     traceId: 'trace',
     spanId: 'span',
     document: { type: 'oas', value: input },
-    settings: { basePath: './src', generate },
+    settings: { basePath: './src', generate, ...settings },
     toGeneratorConfigMap: generators,
     startAt: 0,
     silent: true,
@@ -231,39 +255,261 @@ Deno.test('generate.deduplicate - none: the second model fails the run, and the 
   assertEquals(toIssues(result, 'DUPLICATE_NAME'), [])
 })
 
-Deno.test('generate.deduplicate - a naming static called in a run answers with the name of the run, and with the name of the generator outside one', () => {
+const auditLogRef = toSchemaComponentRef('audit_log' as RefName)
+
+Deno.test('generate.deduplicate - with increment, a clash that the counter does not resolve fails with no advice to set it', () => {
   const model = toModel(FileSnippet, lowerNames)
-  const ref = toSchemaComponentRef('audit_log' as RefName)
-  // Read off its class, as a generator that keeps the static in a variable has it.
-  const { toIdentifierName } = model
-  const toName = () => toIdentifierName({ ref, enrichments: noEnrichments, variant: 'main' })
+
+  const result = run({
+    input: nameClash,
+    model,
+    onTransform: (refName, context) => {
+      if (refName !== 'AuditLog') {
+        return
+      }
+
+      // A definition of another kind has the name of the model `Holder`, in its file.
+      const path = normalizeWorkspacePath('@/models/holder.generated.txt')
+
+      context.addFile(new MockFile({ path }))
+      context.register({
+        destinationPath: path,
+        definitions: [
+          new MockDefinition({
+            context,
+            identifier: new IdentifierBase({ name: 'holder' }),
+            value: new FileSnippet({ context })
+          })
+        ]
+      })
+    }
+  })
+  const [failed] = toIssues(result, 'RUN_FAILED')
+
+  assert(failed !== undefined)
+  assertStringIncludes(failed.message, "Registered definition mismatch: 'holder'")
+  assertEquals(failed.message.includes('settings.generate.deduplicate'), false)
+})
+
+Deno.test('generate.deduplicate - a naming static called on its class in a run answers with the name of the run, also before the model is built', () => {
+  const model = toModel(FileSnippet, lowerNames)
+  const toName = () =>
+    model.toIdentifierName({ ref: auditLogRef, enrichments: noEnrichments, variant: 'main' })
   const inRun: Record<string, string> = {}
 
   run({ input: nameClash, model, onTransform: refName => (inRun[refName] = toName()) })
 
-  // `audit_log` has its counter from the time `AuditLog` had the name: also
-  // while `AuditLog` is the subject, before `audit_log` is built.
+  // `audit_log` has its counter while `AuditLog` is the subject: the run
+  // names each component model when it first names one.
   assertEquals(inRun, { AuditLog: 'auditlog2', audit_log: 'auditlog2', Holder: 'auditlog2' })
+  // Outside a run, the name is the generator's.
   assertEquals(toName(), 'auditlog')
 })
 
-Deno.test('generate.deduplicate - a naming static called first gives the model its name for the whole run', () => {
+Deno.test('generate.deduplicate - a naming static called away from its class answers with the name of the generator', () => {
   const model = toModel(FileSnippet, lowerNames)
-  const ref = toSchemaComponentRef('audit_log' as RefName)
-  const named: string[] = []
+  const { toIdentifierName } = model
+  const inRun: string[] = []
 
-  // The static is asked for `audit_log` before the run has named `AuditLog`.
-  const early = class Early extends model {
-    constructor(args: ModelProjectionConstructorArgs<Enrichments>) {
-      named.push(model.toIdentifierName({ ref, enrichments: noEnrichments, variant: 'main' }))
-      super(args)
+  run({
+    input: nameClash,
+    model,
+    onTransform: () =>
+      inRun.push(toIdentifierName({ ref: auditLogRef, enrichments: noEnrichments, variant: 'main' }))
+  })
+
+  assertEquals(new Set(inRun), new Set(['auditlog']))
+})
+
+Deno.test('generate.deduplicate - a naming static reads the name of the run: the arguments of its caller do not change it, and it calls no toExportPath', () => {
+  const pathCalls: unknown[] = []
+  // A generator whose path reads a part of the enrichments that a caller of the naming static can leave out.
+  const Base = toModelProjectionBase<Enrichments>(FileSnippet, {
+    id: 'models',
+    toIdentifierName: ({ ref, enrichments }) =>
+      // The trap: a name that the caller's enrichments could change.
+      `${lowerNames.toName(ref.refName)}${enrichments === undefined ? 'NoEnrichments' : ''}`,
+    toIdentifierType: () => ({ type: 'entity' }),
+    toExportPath: ({ ref, enrichments }) => {
+      pathCalls.push(enrichments)
+
+      if (enrichments === undefined) {
+        throw new Error('toExportPath needs its enrichments')
+      }
+
+      return lowerNames.toPath(ref.refName)
+    }
+  })
+
+  class Model extends Base {
+    refs: string[] = []
+
+    override toString(): string {
+      return this.ref.refName
     }
   }
 
-  const result = run({ input: nameClash, model: early })
+  const named: string[] = []
+
+  const result = run({
+    input: nameClash,
+    model: Model,
+    onTransform: () => {
+      const pathCallsBefore = pathCalls.length
+
+      // @ts-expect-error a caller that passes less than the statics read
+      named.push(Model.toIdentifierName({ ref: auditLogRef, enrichments: undefined, variant: 'main' }))
+
+      assertEquals(pathCalls.length, pathCallsBefore)
+    }
+  })
 
   assertEquals(toIssues(result, 'RUN_FAILED'), [])
-  assertEquals(new Set(named).size, 1)
+  assertEquals(new Set(named), new Set(['auditlog2']))
+})
+
+Deno.test('generate.deduplicate - a naming static of a subclass that has its own toExportPath answers with the name of the definition', () => {
+  // The base puts each model in its own file. The subclass puts both in one.
+  const base = toModel(FileSnippet, ownFiles)
+
+  class Sub extends base {
+    static override toExportPath = ({ ref }: { ref: { refName: string } }) => lowerNames.toPath(ref.refName)
+  }
+
+  const named: string[] = []
+
+  const result = run({
+    input: nameClash,
+    model: Sub,
+    onTransform: () =>
+      named.push(Sub.toIdentifierName({ ref: auditLogRef, enrichments: noEnrichments, variant: 'main' }))
+  })
+
+  assertEquals(toIssues(result, 'RUN_FAILED'), [])
+  assertStringIncludes(result.artifacts['src/models/auditlog.generated.txt'], 'def auditlog2 = audit_log()')
+  assertEquals(new Set(named), new Set(['auditlog2']))
+})
+
+Deno.test('generate.deduplicate - a naming static has the name of the run after the file of the model was given to the host, and while a file renders', () => {
+  const model = toModel(FileSnippet, lowerNames)
+  const toName = () =>
+    model.toIdentifierName({ ref: auditLogRef, enrichments: noEnrichments, variant: 'main' })
+  const afterTransform: Record<string, string> = {}
+  const atRender: string[] = []
+
+  const rendering = class Rendering extends model {
+    override toString(): string {
+      atRender.push(toName())
+
+      return super.toString()
+    }
+  }
+
+  const given: string[] = []
+  const givenBeforeLast: string[] = []
+
+  // `Last` reaches no other model: the file of the two models is given before it runs.
+  run({
+    input: toDocument({
+      AuditLog: { type: 'string' },
+      audit_log: { type: 'string' },
+      Last: { type: 'string' }
+    }),
+    model,
+    onTransform: refName => {
+      afterTransform[refName] = toName()
+
+      if (refName === 'Last') {
+        givenBeforeLast.push(...given)
+      }
+    },
+    onArtifact: path => given.push(path)
+  })
+
+  assertEquals(givenBeforeLast, ['src/models/auditlog.generated.txt'])
+  assertEquals(afterTransform.Last, 'auditlog2')
+
+  // A run with no `onArtifact` renders after the generate phase.
+  run({ input: nameClash, model: rendering })
+
+  assertEquals(new Set(atRender), new Set(['auditlog2']))
+})
+
+Deno.test('generate.deduplicate - the names come from the document: a model keeps its counter when the model before it is left out, and only a model in use has a warning', () => {
+  const onlySecond = run({
+    input: nameClash,
+    model: toModel(FileSnippet, lowerNames),
+    settings: { include: [{ models: { audit_log: [] } }] }
+  })
+
+  assertEquals(onlySecond.artifacts, {
+    'src/models/auditlog.generated.txt': 'def auditlog2 = audit_log()'
+  })
+  assertEquals(toIssues(onlySecond, 'DUPLICATE_NAME').length, 1)
+
+  const onlyFirst = run({
+    input: nameClash,
+    model: toModel(FileSnippet, lowerNames),
+    settings: { include: [{ models: { AuditLog: [] } }] }
+  })
+
+  assertEquals(onlyFirst.artifacts, {
+    'src/models/auditlog.generated.txt': 'def auditlog = AuditLog()'
+  })
+  // The model with the counter is in no output, so nothing is reported.
+  assertEquals(toIssues(onlyFirst, 'DUPLICATE_NAME'), [])
+})
+
+Deno.test('generate.deduplicate - a counter does not get the name that a later model asks for', () => {
+  // The trap: the first free counter for `pet` is `pet2`, which is the name of the component `Pet2`.
+  const numbered = toDocument({
+    Pet: { type: 'string' },
+    pet: { type: 'string' },
+    Pet2: { type: 'string' }
+  })
+
+  const result = run({ input: numbered, model: toModel(FileSnippet, ownFiles) })
+  const folder = run({ input: numbered, model: toModel(FolderSnippet, ownFiles) })
+
+  assertEquals(result.artifacts['src/models/Pet2.generated.txt'], 'def pet2 = Pet2()')
+  // `Pet` and `pet` have paths that differ only in case, so they are one file.
+  assertEquals(folder.artifacts, {
+    'src/models/Pet.generated.txt': 'def pet = Pet()\n\ndef pet3 = pet()',
+    'src/models/Pet2.generated.txt': 'def pet2 = Pet2()'
+  })
+})
+
+Deno.test('generate.deduplicate - two model generators that share a scope get the same names in a run that gives each file when it is complete', () => {
+  const toRun = (onArtifact?: (path: string, content: string) => void) =>
+    run({
+      input: nameClash,
+      model: toModel(FolderSnippet, ownFiles),
+      other: toModel(FolderSnippet, { toName: lowerNames.toName, toPath: refName => `@/models/${refName}.other.txt` }, 'others'),
+      onArtifact
+    })
+
+  const plain = toRun()
+  const given: Record<string, string> = {}
+  const released = toRun((path, content) => (given[path] = content))
+
+  assertEquals(toIssues(released, 'RUN_FAILED'), [])
+  // The trap: such a run takes both generators for each model in turn, and
+  // any other run takes all the models of one generator first.
+  assertEquals(given, plain.artifacts)
+  assertEquals(plain.artifacts['src/models/audit_log.other.generated.txt'], 'def auditlog4 = audit_log()')
+})
+
+Deno.test('generate.deduplicate - a warning of the generate phase is kept when the render phase fails', () => {
+  brokenModels.add('Holder')
+
+  try {
+    const result = run({ input: nameClash, model: toModel(FileSnippet, lowerNames) })
+
+    assertEquals(toIssues(result, 'RUN_FAILED').length, 1)
+    assertEquals(toIssues(result, 'DUPLICATE_NAME').length, 1)
+  } finally {
+    brokenModels.clear()
+  }
 })
 
 Deno.test('generate.deduplicate - the scope of a name is the language\'s: a folder holds one definition of a name, a file of another language holds its own', () => {
@@ -322,6 +568,51 @@ Deno.test('generate.fileCase - a run that gives each file when it is complete gi
 
   assertEquals(toIssues(released, 'RUN_FAILED'), [])
   assertEquals(given, plain.artifacts)
+})
+
+Deno.test('generate.fileCase - a path that a model reaches through another model has the same spelling in a run that gives each file when it is complete', () => {
+  // The trap: a file plan asks for the paths of what a subject reaches, level
+  // by level: `WebAuthn` before `Webauthn`. A run that builds `Holder` first
+  // gets to `Webauthn` first, through `A`.
+  const nested = toDocument({
+    Holder: { type: 'object', properties: { a: schema('A'), x: schema('WebAuthn') } },
+    A: { type: 'object', properties: { y: schema('Webauthn') } },
+    WebAuthn: { type: 'string' },
+    Webauthn: { type: 'string' }
+  })
+
+  const plain = run({ input: nested, model: toModel(FileSnippet, asWritten) })
+  const given: Record<string, string> = {}
+
+  const released = run({
+    input: nested,
+    model: toModel(FileSnippet, asWritten),
+    onArtifact: (path, content) => (given[path] = content)
+  })
+
+  assertEquals(toIssues(released, 'RUN_FAILED'), [])
+  assertEquals(given, plain.artifacts)
+  assertEquals(Object.keys(plain.artifacts).filter(path => /webauthn/i.test(path)), [
+    'src/models/WebAuthn.generated.txt'
+  ])
+})
+
+Deno.test('generate.fileCase - merge is for export paths: two files that a generator names as written, in two cases, fail the run', () => {
+  const result = run({
+    input: toDocument({ Pet: { type: 'string' } }),
+    model: toModel(FileSnippet, asWritten),
+    onTransform: (_refName, context) => {
+      context.registerMarkdown({ destinationPath: '@/docs/Pets.md', markdown: 'first page' })
+      // The trap: a lookup that ignores case would find the first page and replace it.
+      context.registerMarkdown({ destinationPath: '@/docs/pets.md', markdown: 'second page' })
+    }
+  })
+  const [failed] = toIssues(result, 'RUN_FAILED')
+
+  assert(failed !== undefined)
+  assertStringIncludes(failed.message, "File '@/docs/pets.md' differs from '@/docs/Pets.md' only in case")
+  assertStringIncludes(failed.message, 'joins export paths only')
+  assertEquals(result.artifacts, {})
 })
 
 Deno.test('generate.fileCase - strict: the second file fails the run, and the error says how to fix the paths', () => {

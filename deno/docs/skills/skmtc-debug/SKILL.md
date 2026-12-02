@@ -86,7 +86,7 @@ the listed investigation steps in order.
 | `INVALID_DEPENDENCY_REF` | Find the upstream `INVALID_SCHEMA` | Fix the upstream schema; dependent issues should heal |
 | `Registered definition mismatch: 'X' in 'Y'` | Read the two `generatorKey` values from the error | Clone one generator and disambiguate `toIdentifierName` |
 | A model has a name with a counter (`AuditLog2`), or a `DUPLICATE_NAME` warning in `manifest.parseIssues` | Read the warning: it names the two models with one name, and its `location` is the generator key of the one with the counter | Give one of the two another name: the generator's name enrichment, or `toIdentifierName` in a clone. `settings.generate.deduplicate: none` makes the second fail |
-| `File 'X' differs from 'Y' only in case` | `settings.generate.fileCase` is `strict` | Give one of the two another path in `toExportPath`, or set `fileCase` to `merge` (the default) |
+| `File 'X' differs from 'Y' only in case` | `settings.generate.fileCase` is `strict`, or a generator gave one of the paths as written (`registerInto`, `registerJson`, `registerMarkdown`, a `destinationPath`) | For two export paths: give one another path in `toExportPath`, or set `fileCase` to `merge` (the default). For a path given as written: write it in the same case as the other |
 | `generate` exits 1 with `Failed to create bundle` | Read the `deno bundle` error it prints (also in `.settings/error-logs.txt`) | Fix the import or pin it names in the project's `deno.json`, then re-run `generate` |
 | `DANGLING_REF` whose message says `leads into a loop of $refs (…)` | A chain of `$ref`s comes back to one it has passed (`A` → `B` → `A`), so it names no component | Point one `$ref` of the loop at a real component. To keep it, list its kind in `parse.danglingRefs`; `resolve()` then throws `DanglingRefError` for it |
 | Module not found in generated code | Read the unresolved import path in the generated file | Either implement the consumer-side path, or clone the generator and change the import target |
@@ -391,8 +391,9 @@ caller.
      `settings.generate.deduplicate: none`. With the default,
      `increment`, the second model gets a counter (`AuditLog2`) and a
      `DUPLICATE_NAME` warning in `manifest.parseIssues`, and the run
-     goes on. The model that asks for its name first keeps it, so read
-     the warning to see which model has which name.
+     goes on. The order of `components.schemas` decides which model
+     gets the counter, so read the warning to see which model has
+     which name.
 4. The error is raised by `OasOperationDriver.affirmDefinition` —
    the cache key uniqueness invariant is enforced strictly for
    Driver-path insertions. (The `insertNormalizedModel`

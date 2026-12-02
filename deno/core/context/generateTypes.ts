@@ -319,11 +319,6 @@ export type GenerateResult = {
    * generated output.
    */
   enrichmentWarnings: EnrichmentWarning[]
-  /**
-   * What the generate phase resolved and a user can want to change: each
-   * `DUPLICATE_NAME`. The run puts them after the issues of the parse.
-   */
-  issues: ParseIssue[]
 }
 
 /**

@@ -49,3 +49,17 @@ Deno.test('NameClaims - a name is claimed in its scope only, and a released scop
 
   assertEquals(claims.claim({ scope: 'a.ts', name: 'Pet', claimant: 'third' }), { name: 'Pet' })
 })
+
+Deno.test('NameClaims - take gives a free name and no counter, so a counter passes over each name that was taken', () => {
+  const claims = new NameClaims()
+  const scope = 'a.ts'
+
+  claims.take({ scope, name: 'Pet', claimant: 'Pet' })
+  // `pet` asks for a name that `Pet` has: it takes nothing.
+  claims.take({ scope, name: 'Pet', claimant: 'pet' })
+  claims.take({ scope, name: 'Pet2', claimant: 'Pet2' })
+
+  assertEquals(claims.claim({ scope, name: 'Pet', claimant: 'Pet' }), { name: 'Pet' })
+  assertEquals(claims.claim({ scope, name: 'Pet', claimant: 'pet' }), { name: 'Pet3', heldBy: 'Pet' })
+  assertEquals(claims.claim({ scope, name: 'Pet2', claimant: 'Pet2' }), { name: 'Pet2' })
+})

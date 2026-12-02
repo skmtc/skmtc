@@ -1,5 +1,4 @@
 import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
-import type { ParseIssue } from '@/context/ParseIssue.ts'
 
 /** A subject whose generation threw: its trail and the error message. */
 export type FailedItem = {
@@ -39,17 +38,10 @@ export const toGenerationFailure = (failedItems: readonly FailedItem[]): string 
  */
 export class GenerationFailure extends Error {
   enrichmentWarnings: EnrichmentWarning[]
-  /** The issues of the generate phase up to the failure. */
-  issues: ParseIssue[]
 
-  constructor(
-    failedItems: readonly FailedItem[],
-    enrichmentWarnings: EnrichmentWarning[],
-    issues: ParseIssue[]
-  ) {
+  constructor(failedItems: readonly FailedItem[], enrichmentWarnings: EnrichmentWarning[]) {
     super(toGenerationFailure(failedItems))
     this.name = 'GenerationFailure'
     this.enrichmentWarnings = enrichmentWarnings
-    this.issues = issues
   }
 }

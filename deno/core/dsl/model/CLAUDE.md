@@ -11,9 +11,10 @@ The model half of the projection machinery, symmetric with
   injection, `insertModel` / `insertNormalizedModel` with optional
   `variant`) plus the statics `toIdentifierName` / `toIdentifierType` /
   `toExportPath` / `id` / `type` / the inherited
-  `lang`. In a run, the static `toIdentifierName` answers with the name
+  `lang`. In a run, the static `toIdentifierName` reads the name
   the run gave the model, with its counter
-  (`settings.generate.deduplicate`, `dsl/activeRun.ts`); the config's
+  (`settings.generate.deduplicate`, `dsl/activeRun.ts`). It claims no
+  name and calls no `toExportPath`; the config's
   own `toIdentifierName` stays the name as the generator wrote it. It has no `isSupported` and no enrichment schema: only an
   entry has them. The entry's `toEnrichments` gives the enrichments.
   Defines NO register — that's the veneer's. The constructor

@@ -139,7 +139,8 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
         exportPath,
         generatorKey,
         options: this.options,
-        projection: this.projection
+        projection: this.projection,
+        context: this.context
       })
 
       throw new Error(
@@ -199,7 +200,8 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
         name: identifier.name,
         exportPath,
         cachedKey: taken.generatorKey,
-        generatorKey
+        generatorKey,
+        context: this.context
       })
     }
 
@@ -226,7 +228,8 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
       name: definition.identifier.name,
       exportPath,
       cachedKey: definition.generatorKey,
-      generatorKey: currentKey
+      generatorKey: currentKey,
+      context: this.context
     })
 
     if (!(definition.value instanceof this.projection)) {
@@ -251,13 +254,26 @@ type AssertSameKeyArgs = {
   exportPath: string
   cachedKey: string | undefined
   generatorKey: string
+  context: GenerateContextType
 }
 
 /** Two generators, subjects or variants that claim one name in one file collide: `Registered definition mismatch`. */
-const assertSameKey = ({ name, exportPath, cachedKey, generatorKey }: AssertSameKeyArgs): void => {
+const assertSameKey = ({
+  name,
+  exportPath,
+  cachedKey,
+  generatorKey,
+  context
+}: AssertSameKeyArgs): void => {
   if (cachedKey !== generatorKey) {
+    // With `increment` the run gave a second model its counter already, so
+    // this clash is one that the setting does not resolve: an inline model,
+    // a definition of another kind, or a name with options.
+    const fix =
+      context.settings?.generate?.deduplicate === 'none' ? ` ${DUPLICATE_NAME_FIX}` : ''
+
     throw new Error(
-      `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached key '${cachedKey}' does not match new key '${generatorKey}'. ${DUPLICATE_NAME_FIX}`
+      `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached key '${cachedKey}' does not match new key '${generatorKey}'.${fix}`
     )
   }
 }
@@ -329,6 +345,7 @@ type AssertSamePendingArgs = {
   generatorKey: string
   options: unknown
   projection: unknown
+  context: GenerateContextType
 }
 
 /** A model under construction is this model only with the same key, projection class and options. */
@@ -338,9 +355,10 @@ const assertSamePending = ({
   exportPath,
   generatorKey,
   options,
-  projection
+  projection,
+  context
 }: AssertSamePendingArgs): void => {
-  assertSameKey({ name, exportPath, cachedKey: pending.generatorKey, generatorKey })
+  assertSameKey({ name, exportPath, cachedKey: pending.generatorKey, generatorKey, context })
 
   if (pending.projection !== projection) {
     throw new Error(
@@ -472,7 +490,8 @@ export const toModelRef = <V extends GeneratedValue, EnrichmentType, ProjectionO
       exportPath: settings.exportPath,
       generatorKey: toModelGeneratorKey({ generatorId: projection.id, ref, variant }),
       options: readProjectionOptions<ProjectionOptions>(args),
-      projection
+      projection,
+      context
     })
 
     pending.backReferences++

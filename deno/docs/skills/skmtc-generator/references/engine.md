@@ -64,10 +64,13 @@ an order, a priority or a pass before generation.
   `Registered definition mismatch`.
 - Two models of one generator with one name do not fail. The second
   gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning, unless
-  `settings.generate.deduplicate` is `none`. The model that asks first
-  keeps the name. Read a peer's name from the insert, or call its
-  static `toIdentifierName` in the run: both give the name with the
-  counter.
+  `settings.generate.deduplicate` is `none`. The order of
+  `components.schemas` decides which one gets the counter. Read a
+  peer's name from the insert, or call the static `toIdentifierName` on
+  the peer's class in the run: both give the name with the counter.
+  The static only reads the name. It gives the generator's own name
+  outside a run, for a name with options, and when you call it away
+  from its class (`const { toIdentifierName } = Peer`).
 - **A hit is by name and path, never by input.** The cache returns
   what the first caller built, so everything your output depends on
   must be in the name or the path: the subject, the variant, the

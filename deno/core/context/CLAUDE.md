@@ -33,9 +33,14 @@ The engine lives here. Three context classes, one per pipeline phase:
 
 - `NameClaims.ts` — gives the second model that claims a name in a
   scope a counter (`deduplicate: increment`). `GenerateContext`
-  claims in `#toModelIdentity`, logs a `DUPLICATE_NAME` warning, and
-  merges export paths that differ only in case in `#toMergedPath`
-  (`fileCase: merge`, on `helpers/FoldedPaths.ts`). The scope of a
+  names the component models of a projection together, in document
+  order, in `#nameComponentModels` (first use of the projection), and
+  any other model in `#toModelIdentity`. Only the engine claims: the
+  naming static reads (`findModelName`). `#reportCounter` logs a
+  `DUPLICATE_NAME` warning for a model in use. `#toMergedPath` merges
+  export paths that differ only in case
+  (`fileCase: merge`, on `helpers/FoldedPaths.ts`); a path given as
+  written is not merged, and the file plan keeps its own spellings. The scope of a
   name is `Lang.toNameScope`. Tests:
   `core/run/toArtifacts.deduplicate.test.ts`, `NameClaims.test.ts`.
 

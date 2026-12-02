@@ -435,21 +435,38 @@ project that fixes the names. Default: `{}`. In core, the type is
 
 - **`deduplicate`** — `"increment"` (default) or `"none"`. With
   `increment`, the second model that claims a name in a scope gets a
-  counter: `AuditLog2`, then `AuditLog3`. The model that asks for its
-  name first keeps the name. Each reference to a model has the name of
-  that model. Each model that got a counter logs one `DUPLICATE_NAME`
-  warning. With `none`, the second model fails with
+  counter: `AuditLog2`, then `AuditLog3`. Each reference to a model has
+  the name of that model. Each model in use that got a counter logs one
+  `DUPLICATE_NAME` warning. With `none`, the second model fails with
   `Registered definition mismatch`.
 
   The scope is where the language takes a name as one definition. It is
   the file for TypeScript and Python. It is the folder for Go, Kotlin
   and C#, where a name is one definition in a package or a namespace.
 
-  A change to the document or to the stack can change which model asks
-  first, and thus which one gets the counter. To choose the names, give
-  one of the two models another name. Use the name enrichment of the
-  generator if it has one, or change `toIdentifierName` in a clone of
-  the generator.
+  The order of the document decides which model gets the counter. Core
+  names the component models of a generator together, in the order of
+  `components.schemas`. First, each model takes the name it asks for,
+  if no model before it asks for the same name. Then each other model
+  gets its name with the first counter that is free. Thus a counter
+  never gets the name that another component asks for: with `Pet`,
+  `pet` and `Pet2`, the names are `Pet`, `Pet3` and `Pet2`.
+
+  The names do not depend on `include`, on `skip`, or on the order in
+  which a run gets to the models. A model can thus have a counter
+  because of a model that is in no output.
+
+  To choose the names, give one of the two models another name. Use the
+  name enrichment of the generator if it has one, or change
+  `toIdentifierName` in a clone of the generator.
+
+  Three kinds of name are not in that first step. The run names them
+  when it gets to them, after the components:
+
+  - a model that is not a component: a `$ref` to another place in the
+    document
+  - a variant other than `main`
+  - a name that a generator asks for with options
 
   The counter is for models. Two operations or two webhooks with one
   name fail with `Registered definition mismatch`, with each value. An
@@ -462,6 +479,12 @@ project that fixes the names. Default: `{}`. In core, the type is
   With `strict`,
   the second file fails, because a file system that ignores case sees
   one file. macOS and Windows ignore case by default.
+
+  `merge` is for export paths: the paths that `toExportPath` gives.
+  A path that a generator gives as written, to `registerInto`,
+  `registerJson`, `registerMarkdown` or as a `destinationPath`, stays as
+  written. Two such files whose paths differ only in case fail with each
+  value.
 
 See [error codes](../error-codes.md#duplicate_name--warning).
 
