@@ -11,7 +11,7 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { toSchemaComponentRef } from '@skmtc/core/refFns'
 import type { RefName } from '@skmtc/core/RefName'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import { JavaAnnotation } from '@/src/JavaAnnotation.ts'
 import { JavaDoc } from '@/src/JavaDoc.ts'
 import { JavaEnum, JavaEnumConstant } from '@/src/JavaEnum.ts'
@@ -20,7 +20,7 @@ import { JavaNestedType } from '@/src/JavaNestedType.ts'
 import { JavaComponent, JavaRecord } from '@/src/JavaRecord.ts'
 import { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
 import { JavaTypeName } from '@/src/JavaTypeName.ts'
-import { toNestedTypes } from '@/src/register.ts'
+import { claimNestedName, toNestedTypes } from '@/src/register.ts'
 import { toJavaModelProjectionBase } from '@/src/toJavaModelProjectionBase.ts'
 
 const ID = '@test/gen-java-models'
@@ -83,7 +83,10 @@ class PetModel extends PetBase {
       new JavaNestedType({
         context,
         destinationPath,
-        declaration: new JavaRecord({ name: 'PetOwner', components: ['String name'] })
+        declaration: new JavaRecord({
+          name: claimNestedName(context, { destinationPath, name: 'Owner', hidden: new Set(['Size']) }),
+          components: ['String name']
+        })
       })
 
     this.declaration = new JavaRecord({
@@ -101,14 +104,18 @@ class PetModel extends PetBase {
         }),
         new JavaComponent({ name: 'status', type: status.toName() }),
         new JavaComponent({ name: 'owner', type: toOwner() }),
-        // A second nested type of the same name: the first one stays.
+        // A second nested type that asks for the same name gets a number.
         new JavaComponent({ name: 'keeper', type: toOwner() }),
         new JavaComponent({
           name: 'size',
           type: new JavaNestedType({
             context,
             destinationPath,
-            declaration: new JavaEnum({ name: 'PetSize', constants: ['SMALL', 'LARGE'] })
+            declaration: new JavaEnum({
+              // `Size` is a name that the file cannot hide, and `Pet` is the type of the file.
+              name: claimNestedName(context, { destinationPath, name: 'Size', hidden: new Set(['Size']) }),
+              constants: [claimNestedName(context, { destinationPath, name: 'Pet' }), 'LARGE']
+            })
           })
         })
       ],
@@ -144,7 +151,40 @@ const document = {
   }
 }
 
-const generate = () =>
+/** A record that declares two nested types of one name. */
+class ClashModel extends PetBase {
+  constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
+    super(args)
+
+    const { context, settings } = args
+    const destinationPath = settings.exportPath
+
+    new JavaNestedType({
+      context,
+      destinationPath,
+      declaration: new JavaRecord({ name: 'Owner', components: ['String name'] })
+    })
+
+    new JavaNestedType({
+      context,
+      destinationPath,
+      declaration: new JavaEnum({ name: 'Owner', constants: ['SMALL'] })
+    })
+  }
+}
+
+const clashEntry = toModelEntry<EmptyEnrichments>({
+  id: ID,
+  toEnrichmentSchema: () => emptyEnrichmentSchema,
+  projections: [ClashModel],
+  transform({ context, ref }) {
+    if (ref.refName === 'pet') {
+      context.insertModel(ClashModel, ref)
+    }
+  }
+})
+
+const generate = (generator: typeof entry = entry) =>
   toArtifacts({
     traceId: 'java-test',
     spanId: 'java-test',
@@ -153,7 +193,7 @@ const generate = () =>
     settings: { basePath: './src/main/java/com/acme', generatedSuffix: '' },
     stackTrail: new StackTrail(['java', 'test']),
     // The cast bridges the config map's caller-chosen EnrichmentType generic.
-    toGeneratorConfigMap: (() => ({ [entry.id]: entry })) as Parameters<
+    toGeneratorConfigMap: (() => ({ [generator.id]: generator })) as Parameters<
       typeof toArtifacts
     >[0]['toGeneratorConfigMap'],
     startAt: Date.now(),
@@ -194,20 +234,35 @@ public record Pet(
   @JsonProperty("id") Long id,
   List tags,
   PetStatus status,
-  PetOwner owner,
-  PetOwner keeper,
-  PetSize size
+  Owner owner,
+  Owner2 keeper,
+  Size2 size
 ) {
-  public record PetOwner(
+  public record Owner(
     String name
   ) {}
 
-  public enum PetSize {
-    SMALL,
+  public record Owner2(
+    String name
+  ) {}
+
+  public enum Size2 {
+    Pet2,
     LARGE
   }
 }
 `
+  )
+})
+
+Deno.test('two nested types of one name in a file stop the model, and name the file', () => {
+  const { artifacts, manifest } = generate(clashEntry)
+
+  assertEquals(Object.keys(artifacts), [])
+
+  assertStringIncludes(
+    JSON.stringify(manifest),
+    "Cannot declare the nested type 'Owner' in '@/models/Pet.java'"
   )
 })
 

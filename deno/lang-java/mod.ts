@@ -12,11 +12,11 @@
  *   bases: for a model, for an operation, and for an Index that is a
  *   class with a method for each operation.
  * - Producers for Java syntax. A declaration: {@link JavaRecord},
- *   {@link JavaEnum}, {@link JavaClass}, {@link JavaMethod},
+ *   {@link JavaEnum}, {@link JavaClass}, {@link JavaSealedInterface}, {@link JavaMethod},
  *   {@link JavaConstructor}, {@link JavaField}. A part of one:
  *   {@link JavaComponent}, {@link JavaEnumConstant},
  *   {@link JavaParameter}, {@link JavaAnnotation}, {@link JavaDoc},
- *   {@link JavaAssignment}, {@link JavaReturn}, {@link JavaNew},
+ *   {@link JavaClause}, {@link JavaAssignment}, {@link JavaReturn}, {@link JavaNew},
  *   {@link JavaChain}. A type or a value where code writes it:
  *   {@link JavaTypeName}, {@link JavaNestedType}, {@link JavaMember},
  *   {@link JavaStringLiteral}, {@link JavaPathTemplate}. Layout:
@@ -57,6 +57,8 @@ export {
   register,
   defineAndRegister,
   toNestedTypes,
+  claimNestedName,
+  type ClaimNestedNameArgs,
   type JavaRegisterArgs,
   type JavaDefineAndRegisterArgs
 } from '@/src/register.ts'
@@ -69,7 +71,11 @@ export { JavaIndented, INDENT } from '@/src/JavaIndented.ts'
 export { JavaBlock, type JavaBlockItem, type JavaBlockOptions } from '@/src/JavaBlock.ts'
 export {
   JavaDoc,
+  JavaDocLines,
+  JavaDocParagraph,
   JavaDocParam,
+  JavaDocParts,
+  JavaDocReturn,
   JavaDocText,
   type JavaDocArgs,
   type JavaDocParamArgs
@@ -77,6 +83,7 @@ export {
 export {
   JavaAnnotation,
   JavaAnnotations,
+  JavaElementArray,
   JavaElementValue,
   type JavaAnnotationArgs,
   type JavaElementValueArgs
@@ -102,6 +109,8 @@ export {
   type JavaEnumConstantArgs
 } from '@/src/JavaEnum.ts'
 export { JavaClass, type JavaClassArgs } from '@/src/JavaClass.ts'
+export { JavaClause, type JavaClauseArgs } from '@/src/JavaClause.ts'
+export { JavaSealedInterface, type JavaSealedInterfaceArgs } from '@/src/JavaSealedInterface.ts'
 export { JavaField, type JavaFieldArgs } from '@/src/JavaField.ts'
 export {
   JavaConstructor,

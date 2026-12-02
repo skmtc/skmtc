@@ -1,9 +1,10 @@
 import { assertEquals } from '@std/assert'
-import { JavaAnnotation, JavaAnnotations, JavaElementValue } from '@/src/JavaAnnotation.ts'
+import { JavaAnnotation, JavaAnnotations, JavaElementArray, JavaElementValue } from '@/src/JavaAnnotation.ts'
 import { JavaBlock } from '@/src/JavaBlock.ts'
 import { JavaChain } from '@/src/JavaChain.ts'
 import { JavaClass } from '@/src/JavaClass.ts'
 import { JavaCompactConstructor, JavaConstructor } from '@/src/JavaConstructor.ts'
+import { JavaClause } from '@/src/JavaClause.ts'
 import { JavaDoc, JavaDocParam, JavaDocText } from '@/src/JavaDoc.ts'
 import { JavaEnum, JavaEnumConstant } from '@/src/JavaEnum.ts'
 import { JavaField } from '@/src/JavaField.ts'
@@ -12,6 +13,7 @@ import { JavaList } from '@/src/JavaList.ts'
 import { JavaMethod, JavaParameter } from '@/src/JavaMethod.ts'
 import { JavaPathTemplate } from '@/src/JavaPathTemplate.ts'
 import { JavaComponent, JavaRecord } from '@/src/JavaRecord.ts'
+import { JavaSealedInterface } from '@/src/JavaSealedInterface.ts'
 import { JavaAssignment, JavaNew, JavaReturn } from '@/src/JavaStatement.ts'
 import { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
 import { JavaMember } from '@/src/JavaTypeName.ts'
@@ -69,6 +71,29 @@ Deno.test('JavaDoc describes each component that has a description', () => {
   )
 })
 
+Deno.test('JavaDoc starts each later paragraph with <p>, and says what a method returns', () => {
+  const doc = new JavaDoc({
+    text: 'Find a pet.',
+    paragraphs: ['GET /pets/{petId}', undefined, '  '],
+    params: [new JavaDocParam({ name: 'petId', text: 'The id.' })],
+    returns: 'The <pet>.'
+  })
+
+  assertEquals(
+    `${doc}`,
+    '/**\n * Find a pet.\n *\n * <p>GET /pets/{petId}\n *\n * @param petId The id.\n * @return The &lt;pet&gt;.\n */\n'
+  )
+
+  // A part with no text leaves no line.
+  assertEquals(`${new JavaDoc({ returns: 'The pet.' })}`, '/**\n * @return The pet.\n */\n')
+  assertEquals(`${new JavaDoc({ paragraphs: ['Only.'], returns: undefined })}`, '/**\n * <p>Only.\n */\n')
+})
+
+Deno.test('JavaClause lists types after its keyword, and renders nothing for none', () => {
+  assertEquals(`${new JavaClause({ keyword: 'throws', types: ['IOException', undefined, 'E'] })}`, ' throws IOException, E')
+  assertEquals(`${new JavaClause({ keyword: 'implements', types: [] })}`, '')
+})
+
 Deno.test('JavaDocText keeps text from ending the comment or starting a tag', () => {
   assertEquals(`${new JavaDocText('ends */ here')}`, 'ends *&#47; here')
   assertEquals(`${new JavaDocText('@deprecated <b>&</b>')}`, '&#64;deprecated &lt;b&gt;&amp;&lt;/b&gt;')
@@ -98,6 +123,38 @@ Deno.test('JavaAnnotation renders with and without arguments', () => {
   )
   // The trap: `0` and `false` are arguments, and not the absent argument.
   assertEquals(`${new JavaAnnotation({ name: 'Min', arguments: 0 })}`, '@Min(0)')
+})
+
+Deno.test('JavaAnnotation takes several elements, and an element with several values', () => {
+  assertEquals(
+    `${new JavaAnnotation({
+      name: 'JsonTypeInfo',
+      arguments: JavaList.toArguments([
+        new JavaElementValue({ name: 'property', value: new JavaStringLiteral('kind') }),
+        new JavaElementValue({ name: 'names', value: new JavaElementArray(['"a"', undefined, '"b"']) })
+      ])
+    })}`,
+    '@JsonTypeInfo(property = "kind", names = {"a", "b"})'
+  )
+})
+
+Deno.test('JavaSealedInterface names each type that implements it', () => {
+  assertEquals(
+    `${new JavaSealedInterface({
+      name: 'Pet',
+      javadoc: new JavaDoc({ text: 'A pet.' }),
+      annotations: ['@A'],
+      permits: ['Cat', undefined, 'Dog'],
+      members: ['record Unknown() implements Pet {}']
+    })}`,
+    `/**
+ * A pet.
+ */
+@A
+public sealed interface Pet permits Cat, Dog {
+  record Unknown() implements Pet {}
+}`
+  )
 })
 
 Deno.test('JavaAnnotations puts its separator after each annotation, and renders nothing for none', () => {
@@ -250,6 +307,18 @@ public void deletePet(Long petId, String reason) {
   )
 
   assertEquals(`${new JavaMethod({ name: 'ping', statements: [] })}`, 'public void ping() {}')
+
+  assertEquals(
+    `${new JavaMethod({ name: 'ping', exceptions: ['IOException', 'InterruptedException'], statements: [] })}`,
+    'public void ping() throws IOException, InterruptedException {}'
+  )
+})
+
+Deno.test('JavaRecord names the interfaces that it implements', () => {
+  assertEquals(
+    `${new JavaRecord({ name: 'Cat', components: [], interfaces: ['Pet', undefined] })}`,
+    'public record Cat() implements Pet {}'
+  )
 })
 
 Deno.test('JavaChain puts each call on a line two levels deeper, and renders the receiver alone with no call', () => {

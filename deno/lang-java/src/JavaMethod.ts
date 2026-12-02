@@ -1,6 +1,7 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
+import { JavaClause } from '@/src/JavaClause.ts'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaParameter}. */
@@ -35,6 +36,8 @@ export type JavaMethodArgs = {
   /** The type that the method returns. With none, the method is `void`. */
   returnType?: Stringable
   parameters?: JavaListItem<Stringable>[]
+  /** The checked exceptions that the method can throw: a string, or a `JavaTypeName`. */
+  exceptions?: JavaListItem<Stringable>[]
   statements: JavaBlockItem[]
 }
 
@@ -48,7 +51,7 @@ export const VOID = 'void'
  * /**
  *  * Find a pet by its id.
  *  *\/
- * public Pet getApiPetsPetId(Long petId) {
+ * public Pet getApiPetsPetId(Long petId) throws IOException {
  *   ApiRequest request = new ApiRequest("GET", "/pets/{petId}");
  *
  *   return client.send(request, new TypeReference<Pet>() {});
@@ -61,6 +64,7 @@ export class JavaMethod {
   annotations: JavaAnnotations
   returnType: Stringable
   parameters: JavaList
+  exceptions: JavaClause
   body: JavaBlock
 
   constructor({
@@ -69,6 +73,7 @@ export class JavaMethod {
     annotations = [],
     returnType = VOID,
     parameters = [],
+    exceptions = [],
     statements
   }: JavaMethodArgs) {
     this.name = name
@@ -76,10 +81,11 @@ export class JavaMethod {
     this.annotations = JavaAnnotations.toLines(annotations)
     this.returnType = returnType
     this.parameters = JavaList.toArguments(parameters)
+    this.exceptions = new JavaClause({ keyword: 'throws', types: exceptions })
     this.body = new JavaBlock(statements)
   }
 
   toString(): string {
-    return `${this.javadoc}${this.annotations}public ${this.returnType} ${this.name}(${this.parameters}) ${this.body}`
+    return `${this.javadoc}${this.annotations}public ${this.returnType} ${this.name}(${this.parameters})${this.exceptions} ${this.body}`
   }
 }

@@ -31,8 +31,9 @@ export type JavaNestedTypeArgs = {
  * The type of the file renders its nested types: give it `toNestedTypes`
  * of `register.ts`.
  *
- * The first declaration of a name in a file stays. Give each nested type
- * of one file a name of its own.
+ * Each nested type of one file needs a name of its own: take it with
+ * `claimNestedName` of `register.ts` before you make the declaration. A
+ * second declaration of one name in a file throws.
  */
 export class JavaNestedType extends JavaSnippet {
   name: string

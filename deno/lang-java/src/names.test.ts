@@ -26,12 +26,22 @@ Deno.test('JavaName keeps the capitals that the document gave a word', () => {
 })
 
 Deno.test('JavaName gives a valid name for any text', () => {
-  assertEquals(new JavaName('2fa').toTypeName(), '_2Fa')
-  assertEquals(new JavaName('2fa').toMemberName(), '_2Fa')
+  assertEquals(new JavaName('2fa').toTypeName(), '_2fa')
+  assertEquals(new JavaName('2fa').toMemberName(), '_2fa')
   assertEquals(new JavaName('+1').toConstantName(), '_1')
   assertEquals(new JavaName('').toTypeName(), 'X')
   assertEquals(new JavaName('--').toMemberName(), 'x')
   assertEquals(new JavaName('').toConstantName(), 'X')
+})
+
+Deno.test('JavaName keeps the letters after a digit in the word of the digit', () => {
+  assertEquals(new JavaName('2nd line').toMemberName(), '_2ndLine')
+  assertEquals(new JavaName('2nd line').toTypeName(), '_2ndLine')
+  assertEquals(new JavaName('3d_model').toMemberName(), '_3dModel')
+  assertEquals(new JavaName('3d_model').toConstantName(), '_3D_MODEL')
+  // A capital after a digit starts a word, as it does after a letter.
+  assertEquals(new JavaName('oauth2Token').toMemberName(), 'oauth2Token')
+  assertEquals(new JavaName('sha256sum').toTypeName(), 'Sha256sum')
 })
 
 Deno.test('JavaName keeps a member from being a reserved word or a method of Object', () => {

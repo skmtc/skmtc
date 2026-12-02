@@ -119,3 +119,38 @@ export const toNestedTypes = (
   context: GenerateContextType,
   destinationPath: string
 ): DefinitionBase[] => toJavaFile(context, destinationPath).nestedTypes
+
+/** Arguments for {@link claimNestedName}. */
+export type ClaimNestedNameArgs = {
+  /** The file whose type declares the nested type. */
+  destinationPath: string
+  /** The name that the nested type asks for. */
+  name: string
+  /**
+   * The simple names of the other types that the file can read: the
+   * types of its package, and the types it imports. A nested type of one
+   * of these names would hide that type in the file.
+   */
+  hidden?: ReadonlySet<string>
+}
+
+/**
+ * Takes the name of a nested type of the file at `destinationPath`:
+ * `name`, or `name` with a number when the file cannot have it.
+ *
+ * The nested types of a file are in one body, so each needs a name of
+ * its own. A nested type also cannot have the name of the type of the
+ * file, or a name in `hidden`.
+ *
+ * Call it once for each nested type, before you make its declaration:
+ *
+ * ```ts fragment
+ * const name = claimNestedName(context, { destinationPath, name: 'ShipTo' })
+ *
+ * new JavaNestedType({ context, destinationPath, declaration: new JavaRecord({ name, components }) })
+ * ```
+ */
+export const claimNestedName = (
+  context: GenerateContextType,
+  { destinationPath, name, hidden }: ClaimNestedNameArgs
+): string => toJavaFile(context, destinationPath).nestedNames.claim(name, hidden)

@@ -26,6 +26,8 @@
     "./JavaRecord": "./src/JavaRecord.ts",
     "./JavaEnum": "./src/JavaEnum.ts",
     "./JavaClass": "./src/JavaClass.ts",
+    "./JavaClause": "./src/JavaClause.ts",
+    "./JavaSealedInterface": "./src/JavaSealedInterface.ts",
     "./JavaField": "./src/JavaField.ts",
     "./JavaConstructor": "./src/JavaConstructor.ts",
     "./JavaMethod": "./src/JavaMethod.ts",

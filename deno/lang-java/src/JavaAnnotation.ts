@@ -7,8 +7,9 @@ export type JavaAnnotationArgs = {
   name: Stringable
   /**
    * What is between the parentheses: a `JavaStringLiteral`, a
-   * {@link JavaElementValue}, a `JavaMember`. With none, the annotation
-   * has no parentheses.
+   * {@link JavaElementValue}, a `JavaMember`, a {@link JavaElementArray},
+   * or a `JavaList` of arguments for several elements. With none, the
+   * annotation has no parentheses.
    */
   arguments?: Stringable
 }
@@ -58,6 +59,22 @@ export class JavaElementValue {
 
   toString(): string {
     return `${this.name} = ${this.value}`
+  }
+}
+
+/**
+ * The values of one element of an annotation that takes several:
+ * `{"a", "b"}`. It reads its values when it renders.
+ */
+export class JavaElementArray {
+  values: JavaListItem<Stringable>[]
+
+  constructor(values: JavaListItem<Stringable>[]) {
+    this.values = values
+  }
+
+  toString(): string {
+    return `{${JavaList.toArguments(this.values)}}`
   }
 }
 

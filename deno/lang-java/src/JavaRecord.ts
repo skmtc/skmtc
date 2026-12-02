@@ -1,6 +1,7 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
+import { JavaClause } from '@/src/JavaClause.ts'
 import { JavaIndented } from '@/src/JavaIndented.ts'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
@@ -12,6 +13,8 @@ export type JavaRecordArgs = {
   javadoc?: Stringable
   annotations?: JavaListItem<Stringable>[]
   components: JavaListItem<Stringable>[]
+  /** The interfaces that the record implements: the sealed interface of a union. */
+  interfaces?: JavaListItem<Stringable>[]
   /** What the body of the record declares: a constructor, the nested types of its file. */
   members?: JavaBlockItem[]
 }
@@ -37,18 +40,27 @@ export class JavaRecord {
   javadoc: Stringable
   annotations: JavaAnnotations
   components: JavaComponents
+  interfaces: JavaClause
   body: JavaBlock
 
-  constructor({ name, javadoc = '', annotations = [], components, members = [] }: JavaRecordArgs) {
+  constructor({
+    name,
+    javadoc = '',
+    annotations = [],
+    components,
+    interfaces = [],
+    members = []
+  }: JavaRecordArgs) {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)
     this.components = new JavaComponents(components)
+    this.interfaces = new JavaClause({ keyword: 'implements', types: interfaces })
     this.body = new JavaBlock(members)
   }
 
   toString(): string {
-    return `${this.javadoc}${this.annotations}public record ${this.name}${this.components} ${this.body}`
+    return `${this.javadoc}${this.annotations}public record ${this.name}${this.components}${this.interfaces} ${this.body}`
   }
 }
 

@@ -1,4 +1,5 @@
 import invariant from 'tiny-invariant'
+import { basename } from '@std/path/posix/basename'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
@@ -8,6 +9,7 @@ import type { ClientSettings } from '@skmtc/core/Settings'
 import { isJavaIdentifier } from '@/src/JavaIdentifier.ts'
 import { JavaImport } from '@/src/JavaImport.ts'
 import { JavaList } from '@/src/JavaList.ts'
+import { JavaNameScope } from '@/src/JavaNameScope.ts'
 import { JavaPackage } from '@/src/JavaPackage.ts'
 
 /** Constructor arguments for {@link JavaFile}: the `Lang.createFile` shape. */
@@ -68,7 +70,7 @@ export class JavaFile extends CodeFileBase {
   packageName: string
   settings: ClientSettings | undefined
 
-  /** The definitions of the file, by name. The first one of a name stays. */
+  /** The definitions of the file, by name. The first one of a name stays: see {@link addDefinition}. */
   index: FileIndex<DefinitionBase> = new FileIndex<DefinitionBase>({
     typeOf: identifier => (isJavaIdentifier(identifier) ? identifier.type : undefined)
   })
@@ -79,6 +81,14 @@ export class JavaFile extends CodeFileBase {
    */
   nestedTypes: DefinitionBase[] = []
 
+  /**
+   * The names of the nested types of the file: see `claimNestedName` in
+   * `register.ts`. The type of the file has its name before the first
+   * claim, because a nested type cannot have the name of the type that
+   * holds it.
+   */
+  nestedNames: JavaNameScope
+
   /** Imports by the full name of their type. */
   imports: Map<string, JavaImport> = new Map()
 
@@ -87,16 +97,31 @@ export class JavaFile extends CodeFileBase {
 
     this.settings = settings
     this.packageName = `${new JavaPackage({ path, settings })}`
+    // `Order.java` and `Order.generated.java` both hold the type `Order`.
+    this.nestedNames = new JavaNameScope(basename(path).split('.').slice(0, 1))
   }
 
+  /**
+   * Adds a definition. The first definition of a name stays, and the same
+   * definition can arrive again.
+   *
+   * It throws when a nested type has the name of another declaration of
+   * the file. The code that wrote the name of the second type would read
+   * the first one, and `javac` accepts that.
+   */
   override addDefinition(definition: DefinitionBase): void {
-    const { identifier } = definition
+    const { name } = definition.identifier
+    const [held] = this.index.findDefinitions({ name }) ?? []
+    const nestedType = new NestedTypeArrival(definition, held)
 
-    const isNew = this.index.findDefinitions({ name: identifier.name }) === undefined
+    invariant(
+      !nestedType.isClash,
+      `Cannot declare the nested type '${name}' in '${this.path}': the file has another declaration of that name. Take the name of each nested type with claimNestedName.`
+    )
 
     super.addDefinition(definition)
 
-    if (isNew && isJavaIdentifier(identifier) && identifier.type === 'nestedType') {
+    if (nestedType.isNew) {
       this.nestedTypes.push(definition)
     }
   }
@@ -142,6 +167,25 @@ export class JavaFile extends CodeFileBase {
     ])
 
     return `${sections}\n`
+  }
+}
+
+/**
+ * What a definition that arrives in a file is, as a nested type, beside
+ * the definition that the file has under its name.
+ */
+class NestedTypeArrival {
+  /** A nested type that the file does not have: it goes into the list of nested types. */
+  isNew: boolean
+  /** A nested type with the name of another declaration of the file. */
+  isClash: boolean
+
+  constructor(definition: DefinitionBase, held: DefinitionBase | undefined) {
+    const { identifier } = definition
+    const isNestedType = isJavaIdentifier(identifier) && identifier.type === 'nestedType'
+
+    this.isNew = isNestedType && held === undefined
+    this.isClash = isNestedType && held !== undefined && held.value !== definition.value
   }
 }
 

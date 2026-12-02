@@ -3,9 +3,10 @@ import { javaKeywords, javaObjectMethods } from '@/src/keywords.ts'
 /**
  * The words of a name: a run of capitals (`HTTP`), a word with or
  * without its capital (`Server`, `id`), letters of a script with no case,
- * or digits. Any other character stands between two words.
+ * or digits with the lower-case letters after them (`2nd`, `3d`). Any
+ * other character stands between two words.
  */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+\p{Ll}*/gu
 
 /**
  * A name of the document, as Java writes it.
