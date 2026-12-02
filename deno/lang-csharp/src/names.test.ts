@@ -30,13 +30,27 @@ Deno.test('CsName writes each word with a capital, and an abbreviation as a word
 })
 
 Deno.test('CsName gives a valid name for any text', () => {
-  assertEquals(new CsName('2fa').toPascal(), '_2Fa')
-  assertEquals(new CsName('2fa').toCamel(), '_2Fa')
+  // The letters right after the first digits are one word with them.
+  assertEquals(new CsName('2fa').toPascal(), '_2fa')
+  assertEquals(new CsName('2fa').toCamel(), '_2fa')
+  assertEquals(new CsName('2nd line').toPascal(), '_2ndLine')
+  assertEquals(new CsName('1st').toPascal(), '_1st')
+  assertEquals(new CsName('-2nd_line').toCamel(), '_2ndLine')
+  // Digits inside a name are a word of their own.
+  assertEquals(new CsName('oauth2client').toPascal(), 'Oauth2Client')
   assertEquals(new CsName('+1').toPascal(), '_1')
   assertEquals(new CsName('').toPascal(), '_')
   assertEquals(new CsName('').toCamel(), '_')
   // A script with no capitals is a name as it is.
   assertEquals(new CsName('名前').toPascal(), '名前')
+})
+
+Deno.test('CsName writes a private field with an underscore, and a keyword with no @', () => {
+  assertEquals(new CsName('pets').toField(), '_pets')
+  assertEquals(new CsName('Pet-Owners').toField(), '_petOwners')
+  assertEquals(new CsName('class').toField(), '_class')
+  assertEquals(new CsName('2fa').toField(), '_2fa')
+  assertEquals(new CsName('').toField(), '_')
 })
 
 Deno.test('CsName writes a keyword as a name with @, and only in camel case', () => {

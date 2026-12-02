@@ -121,6 +121,8 @@ class CsDeclarations {
   }
 
   toString(): string {
+    // The list is made here, and not in the constructor: the definitions
+    // arrive after the constructor.
     return `${CsList.toParagraphs(Array.from(this.index.definitions.values()))}`
   }
 }

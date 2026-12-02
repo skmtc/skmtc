@@ -61,6 +61,26 @@ Deno.test('CsDocComment renders a summary, and nothing for no text', () => {
   assertEquals(`${new CsDocComment('  ')}`, '')
 })
 
+Deno.test('CsDocComment renders remarks below the summary, and nothing for none', () => {
+  assertEquals(
+    `${new CsDocComment('List the pets.', 'Line one.\n\na < b')}`,
+    '/// <summary>\n/// List the pets.\n/// </summary>\n/// <remarks>\n/// Line one.\n///\n/// a &lt; b\n/// </remarks>\n'
+  )
+  assertEquals(
+    `${new CsDocComment('List the pets.', ' ')}`,
+    '/// <summary>\n/// List the pets.\n/// </summary>\n'
+  )
+})
+
+Deno.test('CsDefinition reads the remarks of its value', () => {
+  const value = { description: 'A pet.', remarks: 'It has an owner.', toString: () => ';' }
+
+  assertEquals(
+    `${new CsDefinition({ context, identifier: createRecord('Pet'), value })}`,
+    '/// <summary>\n/// A pet.\n/// </summary>\n/// <remarks>\n/// It has an owner.\n/// </remarks>\npublic sealed record Pet;'
+  )
+})
+
 Deno.test('CsDocComment writes the signs of XML as entities', () => {
   assertEquals(
     `${new CsDocComment('a < b && List<Pet>')}`,
@@ -244,6 +264,7 @@ Deno.test('CsCallChain puts each call on a line, and is the value with no calls'
     .With(2)`
   )
   assertEquals(`${new CsCallChain({ target: 'new Request()', calls: [] })}`, 'new Request()')
+  assertEquals(`${new CsCallChain({ target: 'new Request()', calls: [undefined] })}`, 'new Request()')
 })
 
 Deno.test('CsClassValue reads its members when it renders', () => {

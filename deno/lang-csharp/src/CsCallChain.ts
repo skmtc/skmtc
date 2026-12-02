@@ -24,17 +24,20 @@ export type CsCallChainArgs = {
  */
 export class CsCallChain {
   target: Stringable
-  calls: CsList
+  /** The calls, one level deeper. `undefined` when the chain has none. */
+  body: CsIndented | undefined
 
   constructor({ target, calls }: CsCallChainArgs) {
+    const lines = CsList.toLines(calls)
+
     this.target = target
-    this.calls = CsList.toLines(calls)
+    this.body = lines.values.length === 0 ? undefined : new CsIndented(lines)
   }
 
   toString(): string {
-    return this.calls.values.length === 0
+    return this.body === undefined
       ? `${this.target}`
       : `${this.target}
-${new CsIndented(this.calls)}`
+${this.body}`
   }
 }

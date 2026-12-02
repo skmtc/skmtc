@@ -17,21 +17,23 @@ export type CsDefinitionArgs<Value extends GeneratedValue> = {
 }
 
 /**
- * What a value gives to its definition. C# writes three parts of a
+ * What a value gives to its definition. C# writes four parts of a
  * declaration where the value cannot render them: above the declaration,
  * and before the name. A projection that has one of them states it in a
  * field of this name:
  *
  * - `description`: the text of the `/// <summary>` comment above the
  *   declaration;
+ * - `remarks`: the text of the `/// <remarks>` comment below the summary;
  * - `attributes`: the attributes above the declaration;
  * - `returnType`: the type before the name of a method.
  *
- * The engine passes none of the three for a projection, so the value
+ * The engine passes none of the four for a projection, so the value
  * carries them.
  */
 export type CsDeclared = {
   description?: Stringable
+  remarks?: Stringable
   attributes?: CsAttributes
   returnType?: Stringable
 }
@@ -59,8 +61,8 @@ export const isCsDeclared = (value: unknown): value is CsDeclared =>
  * }
  * ```
  *
- * The value states the comment, the attributes and the return type of a
- * method in the fields of {@link CsDeclared}. A `description` argument
+ * The value states the comment, its remarks, the attributes and the return
+ * type of a method in the fields of {@link CsDeclared}. A `description` argument
  * comes before the one of the value. A method whose value has no
  * `returnType` gets the head that its identifier renders.
  */
@@ -77,7 +79,7 @@ export class CsDefinition<
 
     const declared: CsDeclared = isCsDeclared(value) ? value : {}
 
-    this.comment = new CsDocComment(description ?? declared.description)
+    this.comment = new CsDocComment(description ?? declared.description, declared.remarks)
     this.attributes = declared.attributes ?? new CsAttributes([])
     this.head =
       identifier.type !== 'method' || declared.returnType === undefined

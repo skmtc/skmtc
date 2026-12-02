@@ -1,7 +1,12 @@
 import { csKeywords } from '@/src/keywords.ts'
 
-/** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+/**
+ * One word of a name: letters with their capitals, letters of a script
+ * with no case, or digits. The digits that a name starts with are one word
+ * with the lower case letters after them, so `2nd line` is `_2ndLine`.
+ */
+const WORD =
+  /(?<=^[^\p{L}\p{Nd}]*)\p{Nd}+\p{Ll}*|\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
 
 /** A character above U+FFFF. C# refuses one in a name, even when it is a letter. */
 const ABOVE_BASIC_PLANE = /[\u{10000}-\u{10FFFF}]/gu
@@ -12,11 +17,12 @@ const ABOVE_BASIC_PLANE = /[\u{10000}-\u{10FFFF}]/gu
  * C# writes each word of a name with a capital, and an abbreviation as a
  * word: `petId` is `PetId`, and `api_url` is `ApiUrl`.
  *
- * The two forms are:
+ * The three forms are:
  *
  * - {@link toPascal}: a type, a property, a member of an enum, a
  *   namespace, a file (`PetId`);
- * - {@link toCamel}: a parameter, a local variable (`petId`).
+ * - {@link toCamel}: a parameter, a local variable (`petId`);
+ * - {@link toField}: a private field (`_petId`).
  *
  * Each form is a valid C# name for any text. Two texts can give one name
  * (`user-id` and `user_id`): a
@@ -50,15 +56,28 @@ export class CsName {
    * letter and no digit gives `_`.
    */
   toCamel(): string {
-    const [first = '', ...rest] = this.words
-
-    const name = `${new CsWord(first).toLower()}${rest.map(word => new CsWord(word).toTitle()).join('')}`
+    const name = this.#toLowerFirst()
 
     if (csKeywords.has(name)) {
       return `@${name}`
     }
 
     return /^\p{L}/u.test(name) ? name : `_${name}`
+  }
+
+  /**
+   * The form of a private field: `_petId`. The underscore makes it a name
+   * for any text, and no keyword starts with one.
+   */
+  toField(): string {
+    return `_${this.#toLowerFirst()}`
+  }
+
+  /** The first word in lower case, and each other word with a capital. */
+  #toLowerFirst(): string {
+    const [first = '', ...rest] = this.words
+
+    return `${new CsWord(first).toLower()}${rest.map(word => new CsWord(word).toTitle()).join('')}`
   }
 }
 

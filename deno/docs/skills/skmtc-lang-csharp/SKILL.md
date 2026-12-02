@@ -19,7 +19,7 @@ Read `skmtc-generator` first. The two worked examples are
 `@skmtc/gen-csharp-stj` (a model generator for `System.Text.Json`) and
 `@skmtc/gen-csharp-http` (an SDK on `HttpClient`: an Index for each
 service, and an accumulator for the client). Generated code targets
-C# 12 or later, on .NET 8 or later. The style of both follows the
+C# 12 or later, on .NET 9 or later. The style of both follows the
 Square .NET SDK: see "The reference SDK" at the end.
 
 ## 1. Declare the language
@@ -38,7 +38,9 @@ export const CsStjBase = toCsModelProjectionBase<EnrichmentSchema>({
     return new CsName(toModelName(ref)).toPascal()
   },
   toIdentifierType(ref, context) {
-    return { type: context.resolveSchemaRefOnce(ref).type === 'string' ? 'enum' : 'record' }
+    const { kind = 'record' } = new CsStjDeclarationKind(context.resolveSchemaRefOnce(ref))
+
+    return { type: kind }
   },
   toExportPath({ ref, enrichments, variant }) {
     return `@/${this.toIdentifierName({ ref, enrichments, variant })}.cs`
@@ -70,9 +72,10 @@ own namespace with no `using`.
 - **A model can hide a type of .NET.** In the namespace of the models, a
   model named `Task` is the `Task` that a method returns. Real documents
   have a component `Task`, so `gen-csharp-stj` gives a model another name
-  when the signatures of the SDK have it (`RESERVED_NAMES` in
-  `gen-csharp-stj/src/base.ts`): `TaskModel`. For any other type of
-  .NET the compiler reports the clash: see section 12.
+  when it is a type of .NET in the signatures of the SDK
+  (`RESERVED_NAMES` in `gen-csharp-stj/src/base.ts`): `TaskModel`. For
+  any other type of .NET, and for a hand-written class of the SDK
+  (`ApiClient`), the compiler reports the clash: see section 12.
 - **A hand-written file states its own namespace.** The files in
   `gen-csharp-http/base-files` say `namespace Api;`. A project with
   another folder name changes that line in each copy.
@@ -131,7 +134,7 @@ an `enum` is a `CsEnum`, the value of a `class` that is an Index is a
 `CsClassValue`, and the value of a `method` is a `CsMethodValue`. A
 projection holds one and renders it.
 
-**C# writes three parts of a declaration where the value cannot render
+**C# writes four parts of a declaration where the value cannot render
 them.** A definition reads them from fields of its value. The type
 `CsDeclared` names the fields, and a projection that has one implements
 it:
@@ -139,12 +142,14 @@ it:
 | Field | Type | Renders |
 |---|---|---|
 | `description` | `Stringable` | The `/// <summary>` comment above the declaration |
+| `remarks` | `Stringable` | The `/// <remarks>` comment below the summary |
 | `attributes` | `CsAttributes` | Each attribute on a line above the head |
 | `returnType` | `Stringable` | The type before the name of a method |
 
 ```ts fragment
-export class ServiceMethod extends ServiceMethodBase implements CsDeclared {
-  description: CsList
+export class ServiceMethod extends toServiceMethodBase(() => Service) implements CsDeclared {
+  description: MethodSummary
+  remarks: string | undefined
   returnType: Stringable
   value: CsMethodValue
   …
@@ -176,6 +181,20 @@ the methods arrive after the constructor, and the class reads the array
 when it renders. A member projection states `toIndex: () => TheIndex`,
 the kind `method`, and no `toExportPath`. An Index holds methods only.
 
+Put the name and the kind of both bases in `base.ts`. The class of the
+Index extends a base of `base.ts`, so `base.ts` cannot import that
+class. Make the base of the member a function of `base.ts` that takes
+`toIndex`, and give it the class where the member is declared:
+
+```ts fragment
+// base.ts
+export const toServiceMethodBase = (toIndex: ToIndex) =>
+  toCsOasOperationProjectionBase<EnrichmentSchema>({ id, toIdentifierName, toIdentifierType, toIndex })
+
+// ServiceMethod.ts
+export class ServiceMethod extends toServiceMethodBase(() => Service) implements CsDeclared { … }
+```
+
 ## 7. Nullable types
 
 C# has one absent value, `null`. A property that the JSON leaves out and
@@ -186,6 +205,12 @@ a property that the JSON sets to `null` are both `T?`.
   On a struct (`long`, `DateTimeOffset`) it makes `Nullable<T>`.
 - A required property has the `required` modifier and no mark. A
   required property that can be `null` is `required T?`.
+- `System.Text.Json` writes or leaves out a `null` as the serializer
+  options of the caller say. An attribute on the property comes before
+  those options. `gen-csharp-stj` decides it in one class
+  (`CsStjJsonIgnore`): `WhenWritingNull` for a property that can be
+  absent, `Never` for a required property that can be `null`, and none
+  for a required property that cannot.
 - Decide the mark in one class (`CsStjOptional` in `gen-csharp-stj`).
 - A record is a reference type, so a model can hold itself.
 - A generic method cannot tell `Pet` from `Pet?` when it runs. The
@@ -217,7 +242,7 @@ to a command such as `dotnet format`.
 | `CsMethodValue({ parameters, statements })` | `(long petId) { … }` |
 | `CsClassValue({ parameters, members })` | `(ApiClient client) { … }` |
 | `CsCallChain({ target, calls })` | A value and the calls on it, each on a line |
-| `CsDocComment(text)` | `/// <summary>` and the text, or nothing |
+| `CsDocComment(summary, remarks?)` | `/// <summary>` and the text, then `/// <remarks>` and its text. A text that is absent or empty renders nothing |
 | `CsStringLiteral(value)` | `"pet_id"`, a string of the document as a C# string |
 
 An item that is `undefined` or `null` is absent. `CsBlock`, `CsRecord`
@@ -230,11 +255,15 @@ that knows the library gives the name and registers its namespace.
 
 - `new CsName(text).toPascal()` for a type, a property, a member of an
   enum and a method: `pet_id` gives `PetId`. `.toCamel()` for a
-  parameter and a variable: `petId`. Each form is a valid C# name for
-  any text. C# writes an abbreviation as a word: `HTTPServer` gives
-  `HttpServer`.
+  parameter and a variable: `petId`. `.toField()` for a private field:
+  `_petId`. Each form is a valid C# name for any text. C# writes an
+  abbreviation as a word: `HTTPServer` gives `HttpServer`.
 - No keyword has a capital, so the Pascal form is never a keyword. In
-  the camel form a keyword gets `@`: `@class`.
+  the camel form a keyword gets `@`: `@class`. No keyword starts with an
+  underscore, so the field form is never one.
+- A name that starts with a digit gets an underscore. The digits and the
+  lower case letters after them are one word: `2nd line` gives
+  `_2ndLine`.
 - `new CsNameScope(reserved).claim(name)` makes the names of one list
   unique: the properties of a record, the members of an enum, the
   parameters of a method. Two keys can give one C# name (`user-id` and
@@ -253,14 +282,25 @@ An object with properties is the body of a record where it is declared,
 and only a name where a type is written. The router contract has no
 argument for the position. `gen-csharp-stj` solves this as follows:
 
-- `toCsStjDeclaration(typeName)` returns the router for the declaration
-  of a type. `toCsStjType` is the router for a type position.
-- **`isSupported` of the entry says which components are models**: an
-  object with properties and a string with an `enum`. The lint rule
-  `skmtc/single-dispatch` allows a test of `schema.type` there and in
-  `toIdentifierType`. The router asks the same function for a `$ref`.
-  It writes the name of a model, and for any other component it renders
-  the schema of the component in place.
+- `toCsStjValue({ declares: typeName })` returns the router for the
+  declaration of a type. `toCsStjType` is the router for a type
+  position.
+- **One class says which schemas have a declaration**:
+  `CsStjDeclarationKind` in `base.ts`. An object with properties is a
+  record, a string with an `enum` is an enum, and any other schema has
+  none. `isSupported` of the entry, `toIdentifierType`, the router and
+  the class of an object in a type position all read it. The lint rule
+  `skmtc/single-dispatch` allows a test of `schema.type` only inside
+  `isSupported` and `toIdentifierType`, so the class has a
+  `deno-lint-ignore` line with the reason.
+- For a `$ref`, the router reads the class to know if the component is
+  a model. It writes the name of a model, and for any other component
+  it renders the schema of the component in place.
+- The router does not import the entry, and no module of `src/` imports
+  `mod.ts`. A generator that imports the router by its own path
+  (`@skmtc/gen-csharp-stj/CsStj`) loads it first, and a cycle of imports
+  through the entry then fails with `Cannot access … before
+  initialization`.
 - In a type position, an inline object declares a record in a file of
   its own and renders its name. The name comes from the schema's
   `stackTrail`.
@@ -279,7 +319,8 @@ argument for the position. `gen-csharp-stj` solves this as follows:
   is the record of another schema fails the run. Make the value of the
   record with `stackTrail: objectSchema.stackTrail.clone()`.
 - A generator that writes types of its own (the parameters of a method)
-  calls the exported `toCsStjType`.
+  calls `toCsStjType`, which it imports by its own path:
+  `@skmtc/gen-csharp-stj/CsStj`.
 
 ## 12. Pitfalls
 
@@ -292,7 +333,7 @@ reports. A row with a compiler code is such a fault.
 | `CS0117: 'String' does not contain a definition for …`, or `CS1983: The return type of an async method must be … Task` | A model has the name of a .NET type (`String`, `Uri`, `Task`), and hides it in the namespace of the models. Give the component another name with an overlay, or add the name to `RESERVED_NAMES` in a clone of the generator |
 | `CS0102: The type 'ApiClient' already contains a definition for 'Pets'` | Two tags give one property of the client, or two services give one member. Give one tag another name with an overlay |
 | `CS0108: 'ApiClient.ToString' hides inherited member` | A tag has the name of a member of every object (`ToString`, `Equals`). Give the tag another name with an overlay |
-| `CS0101: The namespace 'Api' already contains a definition for 'Pet'` | Two files of the namespace declare one name. Change the name in `base.ts` |
+| `CS0101: The namespace 'Api' already contains a definition for 'Pet'` | Two files of the namespace declare one name. Change the name in `base.ts`. For a model named as a hand-written class (`ApiClient`), give the class another name in your copy of the file |
 | `CS8618: Non-nullable property must contain a non-null value` | A property with no `required` has no mark. Decide the mark in one class (section 7) |
 | `Registered definition mismatch: 'PetsService' in file '@/PetsService.generated.cs'` | A component and a service have one name, or two operations give one method name. Change the name in the document with an overlay, or in a clone of the generator |
 | `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name, or an inline schema has the name of a component (section 11). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
@@ -300,6 +341,8 @@ reports. A row with a compiler code is such a fault.
 | A class renders with no methods | `CsClassValue` got a copy of `definitions`. Give it the array itself |
 | A comment is missing above a declaration | The projection has no `description` field. State it as `CsDeclared` says (section 5) |
 | A `null` is written for a property that was not set | The property has no `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`. `gen-csharp-stj` writes it on each property that is not required |
+| The key of a required property is not in the JSON | The serializer options leave out each `null`, and the property has no `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`. `gen-csharp-stj` writes it on each required property that can be `null` |
+| `NotSupportedException: The JSON payload for polymorphic interface or abstract type … must specify a type discriminator` | A hand-written `[JsonPolymorphic]` type read JSON whose discriminator is not the first key. Set `AllowOutOfOrderMetadataProperties` in the serializer options |
 | `JsonException` for an enum value | The API sent a value that the enum does not have. A C# enum is a closed set. Change the component to a string with an overlay |
 
 ## The reference SDK
@@ -374,7 +417,7 @@ are relative to `src/Square/` in the repo.
 ### Where the generators differ
 
 Square's SDK also builds for .NET Framework and .NET Standard, and that
-shapes some of its code. The generators target .NET 8 or later, and
+shapes some of its code. The generators target .NET 9 or later, and
 `System.Text.Json` and `HttpClient` only.
 
 - **Immutable records.** `public sealed record Customer` with
@@ -386,20 +429,44 @@ shapes some of its code. The generators target .NET 8 or later, and
   `Dictionary`. A required array is `required IReadOnlyList<T>`. A
   record compares a collection property by reference.
 - **Optional and nullable.** A property that is not required has
-  `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`, so
-  the record is correct with any serializer options. A property that is
-  required and nullable is `required T?`, and is written as `null`.
+  `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`. A
+  property that is required and nullable is `required T?` with
+  `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`, and is written
+  as `null`. The two attributes come before the options of the caller,
+  so the record writes the same JSON with any serializer options.
 - **Enums.** A component that is an enum is a C# `enum` with
   `JsonStringEnumConverter` and `[JsonStringEnumMemberName("wire")]`
   (.NET 9 or later). A value that the enum does not have throws on
   read. An inline enum is a `string`.
-- **Unions.** A `oneOf` and an `anyOf` are `JsonElement`. The generators
-  write no union type yet.
+- **Unions.** A `oneOf` and an `anyOf` are `JsonElement`, with a
+  `discriminator` too. The generators write no union type yet. The
+  `[JsonPolymorphic]` form of .NET writes no discriminator for a member
+  that is written as its own type, and .NET 9 reads the discriminator
+  only as the first key unless the options set
+  `AllowOutOfOrderMetadataProperties`.
 - **Integers.** An `integer` with no format is `long`, because the
   document sets no limit. `int32` is `int`.
 - **A schema with no type** is `JsonElement`, not `object`.
-- **Unknown fields.** No `[JsonExtensionData]` field.
-  `System.Text.Json` ignores a property that the record does not have.
+- **Unknown fields.** `System.Text.Json` ignores a key that the record
+  has no property for, so a record has no `[JsonExtensionData]` member.
+  The one exception is an object with `additionalProperties` beside its
+  properties. Its record has
+  `[JsonExtensionData] public IDictionary<string, JsonElement>? AdditionalProperties { get; init; }`,
+  which keeps those keys on read and writes them back.
+- **`partial` types.** `ApiClient` and each service are
+  `sealed partial` classes. The hand-written `ApiClient` and the
+  generated `ApiClientServices` must be two parts of one class. So a
+  file of the project can add members to the client and to a service.
+- **A service is made once.** The client keeps each service in a field,
+  and gives the same object at each read. The constructor of a service
+  is public: a class with a primary constructor cannot make it
+  `internal`.
+- **A method comment.** The `summary` of an operation is the
+  `<summary>`, with the route below it. With a `description` too, that
+  is the `<remarks>`.
+- **The request body has a length.** The hand-written request writes
+  the JSON before it sends, so the request has a `Content-Length` and
+  is not sent in chunks.
 - **Parameters.** A method takes each path parameter, the body, each
   query parameter and each header as its own parameter. There is no
   request record.
@@ -419,6 +486,7 @@ shapes some of its code. The generators target .NET 8 or later, and
 ### Not for a default generator
 
 Retries, pagination helpers, per-request options, telemetry headers, an
-interface for each client, `<example>` blocks in comments, the
+interface for each client, `partial` methods as hooks for hand-written
+code, `<example>` blocks in comments, the
 `Match`/`Visit` helpers on unions, typed error bodies, webhook helpers,
 multipart requests, and builds for old .NET targets.

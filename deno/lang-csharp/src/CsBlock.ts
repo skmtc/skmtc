@@ -34,6 +34,8 @@ export class CsBlock {
   }
 
   toString(): string {
+    // The list is made here, and not in the constructor: the members
+    // arrive after the constructor.
     const members = new CsList(this.members, { separator: this.separator })
 
     return members.values.length === 0
