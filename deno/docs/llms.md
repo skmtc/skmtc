@@ -13,6 +13,7 @@ A primer for AI coding assistants and agents working with Skmtc code. **Flat and
 | Where is the engine? | `skmtc/deno/core/` — `@skmtc/core` on JSR |
 | Where is the CLI? | `skmtc/deno/cli/` — `@skmtc/cli` on JSR |
 | Where are stock generators? | `skmtc-generators/gen-*/` — `@skmtc/gen-*` on JSR |
+| Which output languages and generators exist? | [reference/languages.md](reference/languages.md): each language package and generator, its library, and its release status |
 | Engine entry point | `core/run/toArtifacts.ts` |
 | Pipeline phases | Parse, Generate, Render (engine) wrapped by Bootstrap, Spawn, Persist (CLI) |
 | Phase boundary | Worker boundary; host converts OAS to a JSON-cloneable v3 document |

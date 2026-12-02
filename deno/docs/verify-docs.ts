@@ -92,6 +92,11 @@
  *      topic is a registered command, each `skmtc guide <topic>` in
  *      the docs and skills is a topic, and the skmtc-cli skill points
  *      at `skmtc guide`.
+ *  21. LANGUAGES PAGE — reference/languages.md: each status has one of
+ *      three forms, each workspace `lang-*` package has a row, and each
+ *      language section links its READMEs (JSR when released, GitHub
+ *      otherwise) and its skill. `deno task check-languages` compares the
+ *      statuses with JSR over the network.
  *
  *   exit 0 — all checks hold.
  *   exit 1 — one or more failed; each failure names file + expectation.
@@ -132,6 +137,7 @@ import {
   toMinor,
   type ApiSurface
 } from '../.scripts/api-surface.ts'
+import { findPageProblems, LANGUAGES_PAGE, readLanguagePage } from '../.scripts/languages.ts'
 
 const docsDir = dirname(fromFileUrl(import.meta.url))
 const denoDir = join(docsDir, '..')
@@ -1868,6 +1874,44 @@ if (cliReference !== undefined) {
     )
   }
 }
+
+// ---------------------------------------------------------------------
+// 22. Languages page — reference/languages.md is the one list of language
+//     packages and generators. Without the network: each status is
+//     `released [x.y.z](JSR URL)`, `in review [repo#n](PR URL)` or
+//     `not released`; each `deno/lang-*` package has a row; each language
+//     has a section that links each README on JSR when the package is
+//     released and on GitHub when it is not, and links its
+//     `skmtc-lang-*` skill when one is in docs/skills. Whether a status
+//     matches JSR is `deno task check-languages`, a network read.
+// ---------------------------------------------------------------------
+
+const toDirNames = async (dir: string, prefix: string): Promise<string[]> => {
+  const names: string[] = []
+  for await (const entry of Deno.readDir(dir)) {
+    if (entry.isDirectory && entry.name.startsWith(prefix)) names.push(entry.name)
+  }
+  return names
+}
+
+try {
+  const languagePage = readLanguagePage({
+    text: await Deno.readTextFile(join(docsDir, LANGUAGES_PAGE))
+  })
+  const languageProblems = findPageProblems({
+    page: languagePage,
+    workspacePackages: await toDirNames(denoDir, 'lang-'),
+    skills: await toDirNames(join(docsDir, 'skills'), 'skmtc-lang-')
+  })
+  languageProblems.forEach(problem => fail(`${LANGUAGES_PAGE}: ${problem}`))
+  if (languageProblems.length === 0) {
+    pass(
+      `${LANGUAGES_PAGE}: ${languagePage.packages.length} language packages and ` +
+        `${languagePage.generators.length} generators, each status well formed and each README linked`
+    )
+  }
+} catch (error) {
+  fail(`${LANGUAGES_PAGE}: ${error instanceof Error ? error.message : String(error)}`)}
 
 // ---------------------------------------------------------------------
 
