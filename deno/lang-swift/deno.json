@@ -52,7 +52,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.64.2"
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.3"
   },
   "lint": {
     "rules": {
