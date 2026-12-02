@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.63.6",
+  "version": "0.63.7",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -49,6 +49,8 @@
     "./SkmtcDocument": "./types/SkmtcDocument.ts",
     "./SupportedSubjects": "./types/SupportedSubjects.ts",
     "./toArtifacts": "./run/toArtifacts.ts",
+    "./toModelEntry": "./dsl/model/toModelEntry.ts",
+    "./toOasOperationEntry": "./dsl/operation/oas/toOasOperationEntry.ts",
     "./TypeSystem": "./types/TypeSystem.ts",
     "./refFns": "./helpers/refFns.ts",
     "./dsl": "./dsl/mod.ts",
