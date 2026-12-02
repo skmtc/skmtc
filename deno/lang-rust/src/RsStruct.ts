@@ -1,42 +1,67 @@
-import type { Stringable } from '@skmtc/core'
-
-/** A single field of a {@link RsStruct}. */
-export type RsFieldArgs = {
-  /** The field name — used verbatim (Rust DTO fields are snake_case by convention). */
-  name: string
-  type: Stringable
-  /**
-   * Whether the field is exposed. Rust has no casing-based visibility:
-   * an exposed field gets the **`pub` keyword**, an unexposed one gets
-   * nothing — the name is unchanged either way. Defaults to `pub`
-   * (DTO fields are serialized). Contrast Go, where the case of a name is its
-   * visibility: the generator writes it into the name.
-   */
-  exported?: boolean
-}
+import type { Stringable } from '@skmtc/core/dsl'
+import { RsAttributes } from '@/src/RsAttribute.ts'
+import { RsBlock } from '@/src/RsBlock.ts'
+import { RsDocComment } from '@/src/RsDocComment.ts'
+import type { RsListItem } from '@/src/RsList.ts'
 
 /**
- * Renders a Rust `struct { … }` body — the value an {@link
- * import('./RsDefinition.ts').RsDefinition} wraps for an object DTO.
+ * The body of a struct: what follows the name in `pub struct Pet { … }`.
  *
- * Demonstrates Rust's **visibility-via-`pub`-keyword**: a contrast to Go's
- * visibility-via-casing, both driven from the same neutral `exported`
- * fact. Output is unformatted (tab-indented, no column alignment) —
- * `rustfmt` is the consumer's concern, never the pipeline's.
+ * ```rust
+ * {
+ *     pub id: i64,
+ *     pub name: Option<String>,
+ * }
+ * ```
+ *
+ * It reads its fields when it renders. The columns are not aligned.
  */
 export class RsStruct {
-  fields: RsFieldArgs[]
+  body: RsBlock
 
-  constructor(fields: RsFieldArgs[]) {
-    this.fields = fields
+  constructor(fields: RsListItem<Stringable>[]) {
+    this.body = new RsBlock(fields)
   }
 
   toString(): string {
-    const lines = this.fields.map(field => {
-      const vis = field.exported === false ? '' : 'pub '
-      return `\t${vis}${field.name}: ${field.type},`
-    })
+    return `${this.body}`
+  }
+}
 
-    return `{\n${lines.join('\n')}\n}`
+/** Constructor arguments for {@link RsField}. */
+export type RsFieldArgs = {
+  /** The Rust name, in snake case. */
+  name: string
+  type: Stringable
+  /** The attributes of the field, each a producer that ends with its own line break. */
+  attributes?: RsListItem<Stringable>[]
+  description?: string
+}
+
+/**
+ * One public field of a struct, with its comment and its attributes
+ * above it:
+ *
+ * ```rust
+ * /// The name of the pet.
+ * #[serde(rename = "petName")]
+ * pub pet_name: String,
+ * ```
+ */
+export class RsField {
+  name: string
+  type: Stringable
+  attributes: RsAttributes
+  comment: RsDocComment
+
+  constructor({ name, type, attributes, description }: RsFieldArgs) {
+    this.name = name
+    this.type = type
+    this.attributes = new RsAttributes(attributes)
+    this.comment = new RsDocComment(description)
+  }
+
+  toString(): string {
+    return `${this.comment}${this.attributes}pub ${this.name}: ${this.type},`
   }
 }

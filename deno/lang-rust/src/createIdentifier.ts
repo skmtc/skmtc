@@ -1,0 +1,64 @@
+import { RsIdentifier } from '@/src/RsIdentifier.ts'
+
+/**
+ * Single source of truth for the vocabulary: {@link RsEntityType} derives
+ * from it, so the type and the {@link isRsEntityType} guard cannot differ.
+ */
+const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn'] as const
+
+/**
+ * The kinds of declaration that Rust output has:
+ *
+ * - `'struct'`: `pub struct Pet { … }`
+ * - `'enum'`: `pub enum Status { … }`
+ * - `'type'`: an alias, `pub type Tags = Vec<String>;`. It is a second
+ *   name of one type.
+ * - `'const'`: `pub const LIMIT: u32 = 100;`. Its `typeName` is the type
+ *   of the constant.
+ * - `'fn'`: `pub fn list_pets(…) -> … { … }`
+ *
+ * The kind does not change an import: `use` names an item of any kind.
+ */
+export type RsEntityType = (typeof rsEntityTypes)[number]
+
+const rsEntityTypeSet: ReadonlySet<string> = new Set(rsEntityTypes)
+
+/** Whether an opaque `type` string is one that Rust output has. */
+export const isRsEntityType = (type: string): type is RsEntityType => rsEntityTypeSet.has(type)
+
+/**
+ * Narrows the engine's opaque `type: string` to {@link RsEntityType}.
+ * Throws on any other type: an identifier that was made for another
+ * language reached the Rust renderer.
+ */
+export const toRsEntityType = (type: string): RsEntityType => {
+  if (!isRsEntityType(type)) {
+    throw new Error(`Unknown Rust entity type: ${type}`)
+  }
+
+  return type
+}
+
+/** A struct identifier: `pub struct Pet `. */
+export const createStruct = (name: string): RsIdentifier =>
+  new RsIdentifier({ name, type: 'struct' })
+
+/** An enum identifier: `pub enum Status `. */
+export const createEnum = (name: string): RsIdentifier => new RsIdentifier({ name, type: 'enum' })
+
+/** An alias identifier: `pub type Tags = `. */
+export const createAlias = (name: string): RsIdentifier => new RsIdentifier({ name, type: 'type' })
+
+/** Arguments for {@link createConst}. */
+export type CreateConstArgs = {
+  /** The type of the constant, as the head writes it: `u32`, `&str`. */
+  typeName: string
+}
+
+/** A constant identifier: `pub const LIMIT: u32 = `. */
+export const createConst = (name: string, { typeName }: CreateConstArgs): RsIdentifier =>
+  new RsIdentifier({ name, typeName, type: 'const' })
+
+/** A function identifier: `pub fn list_pets`. */
+export const createFunction = (name: string): RsIdentifier =>
+  new RsIdentifier({ name, type: 'fn' })

@@ -1,25 +1,29 @@
 /**
  * @module @skmtc/lang-rust
  *
- * SKMTC language package for **rust** (Stress-test).
+ * The Rust target-language layer for Skmtc generators.
  *
- * Tests / exercises: native tagged enums (matches oneOf), `use` paths, `pub` visibility
+ * A generator that imports its snippet base and its projection base from
+ * this package writes Rust. The package has three groups of exports:
  *
- * Planned contents (see ../../notes/lang/03-architecture.md):
- *   - concrete `File` / `Import` / `Identifier` / `Definition`
- *     subclasses of the abstract bases in `@skmtc/core` — each renders
- *     itself in its own `toString()`
- *   - the `register` family (`register`, `defineAndRegister`)
- *   - this language's `EntityType` vocabulary
- *   - `sanitizePropertyName` + identifier/casing/visibility rules
- *   - syntax helpers
+ * - The language seam: {@link rust} (the `Lang`), {@link RsSnippet},
+ *   {@link RsFile}, {@link RsImport}, {@link RsModule},
+ *   {@link RsIdentifier}, {@link RsDefinition}, the `register` functions
+ *   and the model projection base.
+ * - Producers for Rust syntax: {@link RsStruct}, {@link RsField},
+ *   {@link RsEnum}, {@link RsUnitVariant}, {@link RsTupleVariant},
+ *   {@link RsAttribute}, {@link RsNameValue}, {@link RsGeneric},
+ *   {@link RsBlock}, {@link RsIndented}, {@link RsList}, {@link RsUse}
+ *   and {@link RsDocComment}. Each is a class that stores its parts and
+ *   renders them in `toString()`.
+ * - Names and literals: {@link RsName}, {@link RsNameScope},
+ *   {@link toInlineTypeName}, {@link findInlineType},
+ *   {@link toModuleName}, {@link toStringLiteral}.
  *
- * Status: **early spike.** `RsFile`/`RsDefinition`/`RsStruct`/`RsEnum`
- * prove the core `FileBase`/`DefinitionBase` seam reaches a language whose
- * declaration vocabulary (`struct`/`enum`/`type`) outgrows the binary
- * `EntityType` — the forcing case for the opaque `Identifier.type`. Native
- * tagged enums exercise the `oneOf` distinctive constraint. Not yet wired
- * into the engine.
+ * Each module has an export path of its own (`@skmtc/lang-rust/RsStruct`).
+ * A generator imports from those paths, and not from this file.
+ *
+ * Generated code targets the 2021 edition of Rust or later.
  */
 
 /** The language id this package targets. */
@@ -28,8 +32,76 @@ export const langId = 'rust' as const
 /** File extensions this language package renders. */
 export const fileExtensions = ['.rs'] as const
 
-export { RsFile, type RsFileArgs } from './src/RsFile.ts'
-export { RsDefinition } from './src/RsDefinition.ts'
-export { RsIdentifier, isRsIdentifier, type RsEntityType } from './src/RsIdentifier.ts'
-export { RsStruct, type RsFieldArgs } from './src/RsStruct.ts'
-export { RsEnum, type RsVariantArgs } from './src/RsEnum.ts'
+export { rust } from '@/src/RsLang.ts'
+export { RsSnippet } from '@/src/RsSnippet.ts'
+export { RsFile, GENERATED_NOTICE, type RsFileArgs } from '@/src/RsFile.ts'
+export { RsImport, type RsImportArgs, type RsImportGroup } from '@/src/RsImport.ts'
+export {
+  RsModule,
+  RsModuleDeclaration,
+  type RsModuleArgs,
+  type RsModuleDeclarationArgs
+} from '@/src/RsModule.ts'
+export { RsUse, RsUseNames, type RsUseArgs } from '@/src/RsUse.ts'
+export {
+  RsIdentifier,
+  isRsIdentifier,
+  type RsIdentifierArgs,
+  type RsIdentifierType
+} from '@/src/RsIdentifier.ts'
+export {
+  RsDefinition,
+  RsTerminator,
+  isRsAttributed,
+  isRsDocumented,
+  type RsAttributed,
+  type RsDefinitionArgs,
+  type RsDocumented
+} from '@/src/RsDefinition.ts'
+export {
+  createAlias,
+  createConst,
+  createEnum,
+  createFunction,
+  createStruct,
+  isRsEntityType,
+  toRsEntityType,
+  type CreateConstArgs,
+  type RsEntityType
+} from '@/src/createIdentifier.ts'
+export {
+  register,
+  defineAndRegister,
+  type RsRegisterArgs,
+  type RsDefineAndRegisterArgs
+} from '@/src/register.ts'
+export { toRsModelProjectionBase } from '@/src/toRsModelProjectionBase.ts'
+
+export { RsList, type RsListItem, type RsListOptions } from '@/src/RsList.ts'
+export { RsIndented } from '@/src/RsIndented.ts'
+export { RsBlock, type RsBlockOptions } from '@/src/RsBlock.ts'
+export { RsDocComment, RsDocLine } from '@/src/RsDocComment.ts'
+export {
+  RsAttribute,
+  RsAttributes,
+  RsNameValue,
+  type RsAttributeArgs,
+  type RsNameValueArgs
+} from '@/src/RsAttribute.ts'
+export { RsStruct, RsField, type RsFieldArgs } from '@/src/RsStruct.ts'
+export {
+  RsEnum,
+  RsTupleVariant,
+  RsUnitVariant,
+  type RsTupleVariantArgs,
+  type RsUnitVariantArgs
+} from '@/src/RsEnum.ts'
+export { RsGeneric, type RsGenericArgs } from '@/src/RsGeneric.ts'
+
+export { RsName } from '@/src/RsName.ts'
+export { RsNameScope } from '@/src/RsNameScope.ts'
+export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
+export { MODULE_FILE, toModuleFilePath, toModuleName } from '@/src/toModuleName.ts'
+export { toStringLiteral } from '@/src/toStringLiteral.ts'
+export { rustKeywords, rustPathKeywords, rustStandardCrates } from '@/src/keywords.ts'

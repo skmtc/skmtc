@@ -1,44 +1,101 @@
-import { DefinitionBase } from '@skmtc/core'
-import invariant from 'npm:tiny-invariant@1.3.3'
-import { isRsIdentifier } from './RsIdentifier.ts'
+import { DefinitionBase, type GeneratedValue, type Stringable } from '@skmtc/core/dsl'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import { RsAttributes } from '@/src/RsAttribute.ts'
+import { RsDocComment } from '@/src/RsDocComment.ts'
+import type { RsEntityType } from '@/src/createIdentifier.ts'
+import type { RsIdentifier } from '@/src/RsIdentifier.ts'
+import type { RsListItem } from '@/src/RsList.ts'
+
+/** Constructor arguments for {@link RsDefinition}. */
+export type RsDefinitionArgs<Value extends GeneratedValue> = {
+  context: GenerateContextType
+  identifier: RsIdentifier
+  value: Value
+  /** The doc comment above the declaration. With none, it is the `description` of the value. */
+  description?: string
+}
 
 /**
- * Rust rendering of a {@link DefinitionBase} — a `pub struct X { … }`,
- * `pub enum X { … }`, or `pub type X = …;` declaration.
- *
- * The forcing case for the per-language `RsIdentifier` `type`. TypeScript's
- * binary `entityType` (`const`/`type`) and Go's uniform `type` keyword both
- * let the `Definition` pick its keyword without extra metadata. Rust cannot:
- * `struct`, `enum`, and `type` alias are all *type* entities, so the
- * keyword is recoverable only from a per-language discriminant the
- * engine never interprets — `RsIdentifier.type`.
- *
- * Visibility comes from the neutral `exported` fact, rendered as Rust's
- * `pub` keyword (leaving the name untouched — unlike Go's casing).
- *
- * `type` is a fixed {@link import('./RsIdentifier.ts').RsEntityType} union,
- * so the switch has a real `default` (the `type`-alias fallback) rather
- * than a `never` exhaustiveness guard: the language package, not core, owns
- * the keyword vocabulary.
+ * A value that has a doc comment above its declaration. Rust writes the
+ * description of a declaration above it, where the value cannot render it.
+ * A value with a `description` field gives it to its definition.
  */
-export class RsDefinition extends DefinitionBase {
+export type RsDocumented = {
+  description: string | undefined
+}
+
+/** Whether a definition's value carries a description for its declaration. */
+export const isRsDocumented = (value: unknown): value is RsDocumented =>
+  typeof value === 'object' && value !== null && 'description' in value &&
+  (typeof value.description === 'string' || value.description === undefined)
+
+/**
+ * A value that has attributes above its declaration: `#[derive(…)]`,
+ * `#[serde(…)]`. They are above the head, where the value cannot render
+ * them. A value with an `attributes` field gives them to its definition.
+ * Each attribute is a producer that ends with its own line break.
+ */
+export type RsAttributed = {
+  attributes: RsListItem<Stringable>[]
+}
+
+/** Whether a definition's value carries attributes for its declaration. */
+export const isRsAttributed = (value: unknown): value is RsAttributed =>
+  typeof value === 'object' && value !== null && 'attributes' in value &&
+  Array.isArray(value.attributes)
+
+/**
+ * Rust's definition: the doc comment and the attributes of the
+ * declaration, the head that the identifier renders, the value, and the
+ * semicolon of an alias or a constant.
+ *
+ * ```rust
+ * /// A pet in the store.                 the comment, from the value
+ * #[derive(Debug, Clone)]                 the attributes, from the value
+ * pub struct Pet {                        the head, then the value
+ *     pub id: i64,
+ * }
+ * ```
+ *
+ * The engine passes no description for a projection, so the value
+ * carries it: see {@link RsDocumented}. A `description` argument comes
+ * first.
+ */
+export class RsDefinition<
+  Value extends GeneratedValue = GeneratedValue
+> extends DefinitionBase<Value> {
+  declare identifier: RsIdentifier
+  comment: RsDocComment
+  attributes: RsAttributes
+  terminator: RsTerminator
+
+  constructor({ context, identifier, value, description }: RsDefinitionArgs<Value>) {
+    super({ context, identifier, value })
+
+    const valueDescription = isRsDocumented(value) ? value.description : undefined
+
+    this.comment = new RsDocComment(description ?? valueDescription)
+    this.attributes = new RsAttributes(isRsAttributed(value) ? value.attributes : [])
+    this.terminator = new RsTerminator(identifier.type)
+  }
+
   override toString(): string {
-    const identifier = this.identifier
-    invariant(
-      isRsIdentifier(identifier),
-      `RsDefinition needs an RsIdentifier to render '${identifier.name}'`
-    )
+    return `${this.comment}${this.attributes}${this.identifier}${this.value}${this.terminator}`
+  }
+}
 
-    const vis = identifier.exported ? 'pub ' : ''
-    const name = identifier.name
+/**
+ * What ends a declaration: a semicolon for an alias and a constant, and
+ * nothing for a declaration that ends with its own block.
+ */
+export class RsTerminator {
+  type: RsEntityType
 
-    switch (identifier.type) {
-      case 'struct':
-        return `${vis}struct ${name} ${this.value}`
-      case 'enum':
-        return `${vis}enum ${name} ${this.value}`
-      default:
-        return `${vis}type ${name} = ${this.value};`
-    }
+  constructor(type: RsEntityType) {
+    this.type = type
+  }
+
+  toString(): string {
+    return this.type === 'type' || this.type === 'const' ? ';' : ''
   }
 }
