@@ -279,9 +279,9 @@ When `transform` calls `context.insertOperation({ projection: TanstackQuery, ope
 4. **Cache hit + `affirmDefinition` passes:** Driver returns the cached
    `Definition`. No work done.
 5. **Cache hit + `generatorKey` mismatch:** Driver throws
-   `Registered definition mismatch`. Loud failure. Two models with one
-   name do not get here by default. The second one has a counter in its
-   name (`settings.generate.deduplicate`).
+   `Registered definition mismatch`. Loud failure. Two models or two
+   operations with one name do not get here by default. The second one
+   has a counter in its name (`settings.generate.deduplicate`).
 6. **Cache miss:** Driver instantiates
    `new projection({ context, operation, settings })`. The Projection's
    _constructor_ runs — which may call `register({ imports, ... })`,

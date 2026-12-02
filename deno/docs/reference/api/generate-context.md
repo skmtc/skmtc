@@ -42,6 +42,7 @@ class GenerateContext implements GenerateContextType {
   insertOperation<V, E, P>(args: InsertOperationArgs<V, E, P>): Inserted<V, E>
   insertModel<V, E, P>(projection: ModelProjection<V, E, P>, ref: RefParts, ...rest: ProjectionOptionsRest<InsertModelOptions<P>, P>): Inserted<V, E>
   insertNormalizedModel<V, S, E, P>(projection: NormalizedModelProjection<V, E, P>, args: InsertNormalizedModelArgs<S>, ...rest: ProjectionOptionsRest<InsertNormalizedModelOptions<P>, P>): InsertNormalizedModelReturn<V, S>
+  claimInlineName(args: ClaimInlineNameArgs): string
   findDefinition(args: PickArgs): DefinitionBase | undefined
   toOperationContentSettings<V, E, P>(args: ToOperationSettingsArgs<V, E, P>): ContentSettings<E>
   toModelContentSettings<V, E, P>(args: BuildModelSettingsArgs<V, E, P>): ContentSettings<E>
@@ -218,9 +219,10 @@ your template.
 
 Throws `"Registered definition mismatch"` if the cache contains a
 definition at the same `(name, exportPath)` from a different
-generator. For two models with one name, `insertModel` throws only
-when `settings.generate.deduplicate` is `none`. By default the second
-model gets a counter in its name, and `.toName()` returns that name.
+generator. For two models or two operations with one name,
+`insertModel` and `insertOperation` throw only when
+`settings.generate.deduplicate` is `none`. By default the second one
+gets a counter in its name, and `.toName()` returns that name.
 
 Generators typically call this through the projection-base wrapper
 (`this.insertOperation(Peer, op)`) which auto-fills `destinationPath`
@@ -276,9 +278,41 @@ Branches:
 
 - **`schema.isRef()` is true**: routes through `insertModel` with the
   `OasRef` as its `ref`. Strict integrity check.
-- **`schema.isRef()` is false** (inline schema): caches by
-  `(fallbackName, destinationPath)`. **Name-only check** — does not
-  verify generator identity (a known integrity gap).
+- **`schema.isRef()` is false** (inline schema): asks
+  `claimInlineName` for the name, and caches by that name and
+  `destinationPath`. **Name-only check** — does not verify generator
+  identity (a known integrity gap). Read the name from the definition
+  it returns: the name can have a counter.
+
+### `claimInlineName({ name, destinationPath, lang, projection? }): string`
+
+The name in the run of a definition that a generator names itself: an
+inline schema. Call it before you make the identifier, and use the
+name it returns.
+
+```ts
+claimInlineName(args: {
+  name: string
+  destinationPath: string
+  lang: Lang
+  projection?: unknown
+}): string
+```
+
+The name has a counter in two cases
+(`settings.generate.deduplicate: increment`):
+
+- A model or an operation has `name` in the scope of
+  `destinationPath` (`lang.toNameScope`). The engine first names the
+  component models of `projection`. Without `projection`, it names
+  those of the model that it builds now. A component thus always has
+  its name. The run adds one `DUPLICATE_NAME` warning.
+- The definition that the engine builds now has a counter. The inline
+  definition gets the same counter.
+
+Two inline schemas that ask for one name get that one name: the
+caller decides what that is. With `deduplicate: none`, the method
+returns `name`.
 
 ### `findDefinition({ name, exportPath }): DefinitionBase | undefined`
 

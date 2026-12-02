@@ -146,9 +146,10 @@ operation produced it. On a cache hit the engine compares keys:
 - **Different key** — two different generator-and-input pairs landed
   on the same name in the same file: a real naming collision. The
   engine throws `Registered definition mismatch` rather than silently
-  keeping one and dropping the other. For two models, the engine by
-  default gives the second one a counter (`AuditLog2`) and a
-  `DUPLICATE_NAME` warning (`settings.generate.deduplicate`).
+  keeping one and dropping the other. Two models or two operations are the
+  exception. By default the engine gives the second one a counter
+  (`AuditLog2`) and a `DUPLICATE_NAME` warning
+  (`settings.generate.deduplicate`).
 
 That distinction — duplication is reuse, collision is an error — is
 what lets first-write-wins dedup stay safe. The full integrity story,

@@ -16,7 +16,8 @@ The code-generation DSL. The vocabulary:
   value. Stamped with `generatorKey` for the integrity check.
 - **`ContentSettings`** — the bundle of `(identifier, exportPath,
   enrichments, variant)` computed by the engine and threaded into
-  every Projection.
+  every Projection. `counter` is the counter of the name, when the
+  run gave it one (`settings.generate.deduplicate`).
 - **`Identifier`** — neutral naming data: `name` + opaque per-language
   `kind` + `exported` + opaque `typeName`. Built via a language
   package's factories (`createVariable(name)` / `createType(name)`

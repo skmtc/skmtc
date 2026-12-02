@@ -536,6 +536,8 @@ export class GenerateContext implements GenerateContextType {
   #reportedCounters = new WeakSet<RunIdentity>()
   /** The counter of each definition whose projection is built now, the innermost last: `undefined` for a name with none. */
   #building: (number | undefined)[] = []
+  /** By a destination path as a generator gives it: the file of its inline definitions. */
+  #inlinePaths = new Map<string, WorkspacePath>()
   /** The operations of a run that builds them on read. */
   #builtOnRead: BuiltOnRead | undefined
   /**
@@ -2607,7 +2609,7 @@ export class GenerateContext implements GenerateContextType {
 
     const counter = this.#building.at(-1)
     const asked = counter === undefined ? name : `${name}${counter}`
-    const path = this.#toKeptPath(normalizeWorkspacePath(destinationPath))
+    const path = this.#toInlinePath(destinationPath)
     const scope = lang.toNameScope?.({ path }) ?? path
 
     const { candidate, clash } = this.#nameClaims.claim({
@@ -2630,6 +2632,21 @@ export class GenerateContext implements GenerateContextType {
     }
 
     return candidate.name
+  }
+
+  /** The file of an inline definition as the run spells it. A generator gives the same path many times, so each is worked out once. */
+  #toInlinePath(destinationPath: string): WorkspacePath {
+    const kept = this.#inlinePaths.get(destinationPath)
+
+    if (kept !== undefined) {
+      return kept
+    }
+
+    const path = this.#toKeptPath(normalizeWorkspacePath(destinationPath))
+
+    this.#inlinePaths.set(destinationPath, path)
+
+    return path
   }
 
   /**

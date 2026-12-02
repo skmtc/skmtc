@@ -15,7 +15,12 @@ The model half of the projection machinery, symmetric with
   the run gave the model, with its counter
   (`settings.generate.deduplicate`, `dsl/activeRun.ts`). It claims no
   name and calls no `toExportPath`; the config's
-  own `toIdentifierName` stays the name as the generator wrote it. It has no `isSupported` and no enrichment schema: only an
+  own `toIdentifierName` stays the name as the generator wrote it.
+  The static `toExportPath` gives the config the argument `name`. It
+  is the caller's `name`, or else the answer of `toIdentifierName` of
+  the class. The static asks for it only when the config reads it. The
+  engine passes the name with its counter. A path built from `name` is
+  thus the file of that name (#602). It has no `isSupported` and no enrichment schema: only an
   entry has them. The entry's `toEnrichments` gives the enrichments.
   Defines NO register — that's the veneer's. The constructor
   reads `args.settings.variant` and threads it into the

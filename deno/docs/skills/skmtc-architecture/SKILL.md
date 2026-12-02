@@ -259,11 +259,12 @@ asks first triggers construction and everyone after gets a cache
 hit — so the output `Map<path, File>` is **identical regardless of
 generator order**. A `generatorKey` integrity check throws
 `"Registered definition mismatch"` if two different
-generator-and-input pairs collide on one cache key. Two models with
-one name are the exception: the second gets a counter and a
-`DUPLICATE_NAME` warning (`settings.generate.deduplicate`). The order
-of `components.schemas` decides which one, so the names do not depend
-on the order of a run.
+generator-and-input pairs collide on one cache key. Two models or two
+operations with one name are the exception: the second gets a counter
+and a `DUPLICATE_NAME` warning (`settings.generate.deduplicate`). The
+order of the document decides which one: `components.schemas` for
+models, `paths` and then the methods for operations. The names thus do
+not depend on the order of a run.
 
 **Why this matters for infra:** order-independence means there is
 nothing to schedule or sequence. Determinism means the *correct
