@@ -71,6 +71,27 @@ Deno.test('RsDocComment gives a code fence with no language the language `text`'
   )
 })
 
+Deno.test('RsDocComment gives a Rust code block of a description the language `text`', () => {
+  // The trap: Rust in a description is for another crate. rustdoc compiles a
+  // block that says `rust`, or only names its attributes, as a doc test.
+  assertEquals(
+    `${new RsDocComment('```rust\nlet x = sdk::Item::default();\n```')}`,
+    '/// ```text\n/// let x = sdk::Item::default();\n/// ```\n'
+  )
+  assertEquals(`${new RsDocComment('```no_run\nx\n```')}`, '/// ```text\n/// x\n/// ```\n')
+  assertEquals(`${new RsDocComment('```rust,should_panic\nx\n```')}`, '/// ```text\n/// x\n/// ```\n')
+  assertEquals(`${new RsDocComment('~~~ edition2021\nx\n~~~')}`, '/// ~~~text\n/// x\n/// ~~~\n')
+  // A language that rustdoc does not compile stays as it is.
+  assertEquals(`${new RsDocComment('```rust,json\n{}\n```')}`, '/// ```rust,json\n/// {}\n/// ```\n')
+})
+
+Deno.test('RsDocComment keeps a fence inside a longer fence as text of the block', () => {
+  assertEquals(
+    `${new RsDocComment('````markdown\n```\nx\n```\n````')}`,
+    '/// ````markdown\n/// ```\n/// x\n/// ```\n/// ````\n'
+  )
+})
+
 Deno.test('RsStringLiteral writes its text as a Rust string when it renders', () => {
   assertEquals(`${new RsStringLiteral('a "b"')}`, String.raw`"a \"b\""`)
   // The text can be a producer: the message of an error.

@@ -32,18 +32,23 @@ export class RsDocComment {
   }
 }
 
-/** A line that opens or closes a code block: three or more backticks or tildes, and what follows them. */
-const FENCE = /^(`{3,}|~{3,})/
+/** A line that opens a code block: three or more backticks or tildes, and the info string after them. */
+const FENCE = /^(`{3,}|~{3,})(.*)$/
 
-/** The lines that are read so far, and whether a code block is open after them. */
-type RsDocLinesState = { lines: (RsDocLine | RsDocFenceStart)[]; open: boolean }
+/** A line that closes a code block: backticks or tildes, and nothing after them. */
+const CLOSING_FENCE = /^(`{3,}|~{3,})$/
+
+/** The lines that are read so far, and the fence of the code block that is open after them. */
+type RsDocLinesState = { lines: (RsDocLine | RsDocFenceStart)[]; open: string | undefined }
 
 /**
  * The lines of a description, with each code block that it has.
  *
- * A fence opens a code block when none is open, and closes the one that
- * is open. The line that opens a block is a {@link RsDocFenceStart}, and
- * every other line is a {@link RsDocLine}.
+ * A fence opens a code block when none is open. As in CommonMark, only a
+ * fence of the same character, at least as long and with no info string
+ * closes it, so a shorter fence inside a block is text of the block. The
+ * line that opens a block is a {@link RsDocFenceStart}, and every other
+ * line is a {@link RsDocLine}.
  */
 export class RsDocLines {
   lines: (RsDocLine | RsDocFenceStart)[]
@@ -51,45 +56,57 @@ export class RsDocLines {
   constructor(text: string) {
     this.lines = text.split(LINE_BREAK).reduce<RsDocLinesState>(
       ({ lines, open }, line) => {
-        const isFence = FENCE.test(line.trim())
+        const fence = FENCE.exec(line.trim())?.[1]
+        const closes = open !== undefined && line.trim().startsWith(open) && CLOSING_FENCE.test(line.trim())
 
-        return {
-          lines: [...lines, isFence && !open ? new RsDocFenceStart(line) : new RsDocLine(line)],
-          // A fence changes the state, and any other line keeps it.
-          open: isFence !== open
+        if (open === undefined && fence !== undefined) {
+          return { lines: [...lines, new RsDocFenceStart(line)], open: fence }
         }
+
+        return { lines: [...lines, new RsDocLine(line)], open: closes ? undefined : open }
       },
-      { lines: [], open: false }
+      { lines: [], open: undefined }
     ).lines
   }
 }
 
-/** A fence with nothing after it: the block names no language. */
-const BARE_FENCE = /^(`{3,}|~{3,})$/
+/**
+ * A word of an info string that `rustdoc` reads as a Rust block: `rust`,
+ * or an attribute of a doc test.
+ */
+const RUSTDOC_WORD =
+  /^(rust|ignore(-.+)?|no_run|should_panic|compile_fail|test_harness|standalone_crate|edition\d{4})$/
 
 /**
  * The line that opens a code block of a description.
  *
- * `rustdoc` reads a block with no language as Rust code, and `cargo test`
- * compiles it as a doc test. A block of a description is JSON or a shell
- * command, so a block with no language gets the language `text`. A block
- * that names its language stays as it is.
+ * `rustdoc` reads a block with no language as Rust code, and so is a
+ * block whose info string has only `rust` and the attributes of a doc
+ * test (`no_run`, `should_panic`, `edition2021`). `cargo test` compiles
+ * each one as a doc test of the crate. A block of a description is JSON,
+ * a shell command, or Rust for another crate, so such a block gets the
+ * language `text`. A block that names another language stays as it is.
  *
  * ````rust
  * /// ```text
  * ````
  */
 export class RsDocFenceStart {
+  /** The backticks or tildes of the fence. */
   fence: string
-  hasLanguage: boolean
+  /** The info string after the fence, or `text` for a block that rustdoc compiles. */
+  language: string
 
   constructor(text: string) {
-    this.fence = text.trim()
-    this.hasLanguage = !BARE_FENCE.test(this.fence)
+    const [, fence = '', info = ''] = FENCE.exec(text.trim()) ?? []
+    const words = info.split(/[\s,]+/).filter((word) => word !== '')
+
+    this.fence = fence
+    this.language = words.every((word) => RUSTDOC_WORD.test(word)) ? 'text' : info.trim()
   }
 
   toString(): string {
-    return this.hasLanguage ? `/// ${this.fence}` : `/// ${this.fence}text`
+    return `/// ${this.fence}${this.language}`
   }
 }
 

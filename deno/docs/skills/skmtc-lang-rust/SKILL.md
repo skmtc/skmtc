@@ -253,7 +253,7 @@ A producer does not wrap a long line. A project sets
 | `RsUse({ path, names, exported? })` | `use serde::{Deserialize, Serialize};` |
 | `RsModulePath({ from, to })` | `super::types::pet`, the path from one generated file to another |
 | `RsStringLiteral(value)` | `"a \"b\""`, a text of the document as a Rust string |
-| `RsDocComment(text)` | `/// text` on each line, or nothing. A code block with no language gets the language `text`, so that `cargo test` does not compile it |
+| `RsDocComment(text)` | `/// text` on each line, or nothing. A code block with no language, or one that says `rust` or only the attributes of a doc test, gets the language `text`, so that `cargo test` does not compile it |
 
 An item that is `undefined` or `null` is absent. `RsBlock` and `RsStruct`
 read their array when they render.

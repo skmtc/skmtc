@@ -72,9 +72,11 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
   too, and writes each one after the declaration:
   `impl<'de> Deserialize<'de> for Pet { … }`.
 - **`cargo test` compiles a code block of a comment.** `rustdoc` reads a
-  block with no language as Rust. A description has JSON or a shell
-  command in its blocks. So `RsDocComment` gives a block with no
-  language the language `text`.
+  block with no language as Rust. It also reads a block that says
+  `rust` or only the attributes of a doc test (`no_run`) as Rust. A
+  description has JSON, a shell command or Rust for another crate in its
+  blocks. So `RsDocComment` gives each of these blocks the language
+  `text`.
 - **An inline schema needs a declaration with a name.**
   `defineInlineType` declares it beside the definition that uses it,
   named from its place in the document (`OrderShipTo`). The second
