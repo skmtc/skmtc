@@ -16,7 +16,9 @@ import {
   toSwiftEntityType
 } from '@/src/createIdentifier.ts'
 import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
+
+const toStringLiteral = (value: string): string => `${new SwiftStringLiteral(value)}`
 
 Deno.test('SwiftName writes a type in upper camel case and a member in lower camel case', () => {
   assertEquals(new SwiftName('order_item').toType(), 'OrderItem')
@@ -74,7 +76,7 @@ Deno.test('SwiftNameScope takes the backticks from a keyword that gets a number'
   assertEquals(names.claim('`class`'), 'class2')
 })
 
-Deno.test('toStringLiteral writes the escapes that Swift reads', () => {
+Deno.test('SwiftStringLiteral writes the escapes that Swift reads', () => {
   assertEquals(toStringLiteral('in "progress"'), '"in \\"progress\\""')
   assertEquals(toStringLiteral('a\\b'), '"a\\\\b"')
   assertEquals(toStringLiteral('a\nb\tc'), '"a\\nb\\tc"')
@@ -84,7 +86,7 @@ Deno.test('toStringLiteral writes the escapes that Swift reads', () => {
   assertEquals(toStringLiteral('\0'), '"\\u{0}"')
 })
 
-Deno.test('toStringLiteral keeps a backslash of the document from an escape of its own', () => {
+Deno.test('SwiftStringLiteral keeps a backslash of the document from an escape of its own', () => {
   // The trap: `\(x)` in a Swift string reads the variable `x`.
   assertEquals(toStringLiteral('\\(x)'), '"\\\\(x)"')
   // The trap: the text `A` is six characters, not the letter A.

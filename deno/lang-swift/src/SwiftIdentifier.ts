@@ -1,5 +1,5 @@
-import { IdentifierBase } from '@skmtc/core/dsl'
-import type { IdentifierType } from '@skmtc/core/dsl'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import { SwiftAccess } from '@/src/SwiftAccess.ts'
 import type { SwiftEntityType } from '@/src/createIdentifier.ts'
 

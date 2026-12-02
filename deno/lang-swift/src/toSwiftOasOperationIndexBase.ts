@@ -1,8 +1,9 @@
-// No own-path export in core for toOasOperationIndexBase, matchDefinitions,
-// FindDefinitionsQuery and OasOperationIndexBaseConfig.
-import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
-import type { FindDefinitionsQuery, OasOperationIndexBaseConfig } from '@skmtc/core'
-import type { DefinitionBase, IdentifierBase } from '@skmtc/core/dsl'
+import { matchDefinitions } from '@skmtc/core/CodeFileBase'
+import { toOasOperationIndexBase } from '@skmtc/core/toOasOperationIndexBase'
+import type { FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
+import type { OasOperationIndexBaseConfig } from '@skmtc/core/toOasOperationIndexBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { SwiftSnippet } from '@/src/SwiftSnippet.ts'
 import { register, type SwiftRegisterArgs } from '@/src/register.ts'
 import { isSwiftIdentifier, type SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'

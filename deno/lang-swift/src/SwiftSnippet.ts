@@ -1,6 +1,6 @@
-// No own-path export in core for Lang.
-import type { Lang } from '@skmtc/core'
-import { SnippetBase, type GeneratedValue } from '@skmtc/core/dsl'
+import type { Lang } from '@skmtc/core/Lang'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import { swift } from '@/src/SwiftLang.ts'
 import {
   register,

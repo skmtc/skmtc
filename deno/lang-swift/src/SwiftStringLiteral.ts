@@ -8,7 +8,8 @@ const swiftEscapes: ReadonlyMap<string, string> = new Map([
 ])
 
 /**
- * A string of the document as a Swift string literal, in double quotes.
+ * A string of the document as a Swift string literal, in double quotes:
+ * `"in_progress"`. It is a producer: the literal is written when it renders.
  *
  * A JSON string is almost a Swift string: both write a quote, a backslash,
  * a line break and a tab with the same escape. Three things differ:
@@ -21,9 +22,18 @@ const swiftEscapes: ReadonlyMap<string, string> = new Map([
  * A `\(` of the document is not an interpolation: its backslash is
  * written as two.
  */
-export const toStringLiteral = (value: string): string =>
-  JSON.stringify(value.toWellFormed()).replaceAll(JSON_ESCAPE, (escape, body: string) =>
-    body.length === 5
-      ? `\\u{${body.slice(1).replace(/^0+(?=.)/, '')}}`
-      : swiftEscapes.get(body) ?? escape
-  )
+export class SwiftStringLiteral {
+  value: string
+
+  constructor(value: string) {
+    this.value = value
+  }
+
+  toString(): string {
+    return JSON.stringify(this.value.toWellFormed()).replaceAll(JSON_ESCAPE, (escape, body: string) =>
+      body.length === 5
+        ? `\\u{${body.slice(1).replace(/^0+(?=.)/, '')}}`
+        : swiftEscapes.get(body) ?? escape
+    )
+  }
+}

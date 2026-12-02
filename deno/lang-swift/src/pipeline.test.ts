@@ -3,15 +3,17 @@
  * projection that is a struct with a comment, one that is a type alias
  * with an import, and the definition that a snippet registers.
  */
-import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
-import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
+import { assertEquals, assertThrows } from '@std/assert'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { createEnum } from '@/src/createIdentifier.ts'
-import { findInlineType } from '@/src/findInlineType.ts'
+import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftEnumCase } from '@/src/SwiftEnumCase.ts'
+import { SwiftName } from '@/src/SwiftName.ts'
+import { SwiftFileTypes } from '@/src/SwiftTypeScope.ts'
 import { swift } from '@/src/SwiftLang.ts'
 import { SwiftProperty } from '@/src/SwiftProperty.ts'
 import { SwiftSnippet } from '@/src/SwiftSnippet.ts'
@@ -39,16 +41,14 @@ class PetKind extends SwiftSnippet {
       members: [new SwiftEnumCase({ name: 'cat', rawValue: '"cat"' })]
     })
 
-    findInlineType(context, {
-      name: 'PetKind',
-      stackTrail: this.stackTrail,
-      destinationPath: '@/Models/PetKind.swift'
-    }) ??
-      this.defineAndRegister({
-        identifier: createEnum('PetKind'),
-        value: this,
-        destinationPath: '@/Models/PetKind.swift'
-      })
+    new SwiftFileTypes({
+      context,
+      destinationPath: '@/Models/PetKind.swift',
+      toTypeName: text => new SwiftName(text).toType(),
+      parts: ['Pet']
+    })
+      .toChild('kind')
+      .declare({ createIdentifier: createEnum, value: this })
   }
 
   override toString(): string {
@@ -57,7 +57,7 @@ class PetKind extends SwiftSnippet {
 }
 
 class Model extends ModelBase {
-  description: string | undefined
+  comment: SwiftComment
   value: SwiftTypeBody | 'Date'
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
@@ -65,7 +65,7 @@ class Model extends ModelBase {
 
     const schema = args.context.resolveSchemaRefOnce(args.ref)
 
-    this.description = 'description' in schema ? schema.description : undefined
+    this.comment = new SwiftComment('description' in schema ? schema.description : undefined)
 
     this.value =
       args.ref.refName === 'Timestamp'
@@ -95,15 +95,6 @@ const entry = toModelEntry<EmptyEnrichments>({
     context.insertModel(Model, ref)
 
     new PetKind({ context, owner: 'Pet' })
-  }
-})
-
-/** An entry whose two models each declare `PetKind` for a schema of their own. */
-const clashEntry = toModelEntry<EmptyEnrichments>({
-  id: ID,
-  toEnrichmentSchema: () => emptyEnrichmentSchema,
-  transform({ context, ref }) {
-    new PetKind({ context, owner: ref.refName })
   }
 })
 
@@ -196,17 +187,7 @@ public enum PetKind: String, Codable {
   )
 })
 
-Deno.test('a type name that two schemas give stops the run, and names both schemas', () => {
-  const { artifacts, manifest } = generate(clashEntry)
-
-  assertEquals(Object.keys(artifacts), [])
-  assertStringIncludes(
-    JSON.stringify(manifest.parseIssues),
-    "has two schemas for the type 'PetKind': the schema at '#/components/schemas/Pet/properties/kind', and the inline schema at '#/components/schemas/Timestamp/properties/kind'"
-  )
-})
-
-Deno.test('a description argument comes before the description of the value', () => {
+Deno.test('a description argument comes before the comment of the value', () => {
   const identifier = swift.toIdentifier({ name: 'Pet', type: 'typealias' })
   // A definition reads one field of the context when it is made.
   const context = { capturesRender: false } as never
@@ -216,7 +197,7 @@ Deno.test('a description argument comes before the description of the value', ()
     '/// A pet.\npublic typealias Pet = String'
   )
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value: { description: 'From the value.', toString: () => 'Int' } })}`,
+    `${swift.toDefinition({ context, identifier, value: { comment: new SwiftComment('From the value.'), toString: () => 'Int' } })}`,
     '/// From the value.\npublic typealias Pet = Int'
   )
 })

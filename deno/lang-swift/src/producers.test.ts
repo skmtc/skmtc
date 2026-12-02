@@ -1,11 +1,21 @@
 import { assertEquals, assertThrows } from '@std/assert'
+import { createEnum, createStruct } from '@/src/createIdentifier.ts'
 import { SwiftAccess } from '@/src/SwiftAccess.ts'
+import { SwiftArrayType } from '@/src/SwiftArrayType.ts'
+import { SwiftComputedProperty } from '@/src/SwiftComputedProperty.ts'
+import { SwiftDictionaryType } from '@/src/SwiftDictionaryType.ts'
+import { SwiftExtension } from '@/src/SwiftExtension.ts'
+import { SwiftGenericType } from '@/src/SwiftGenericType.ts'
+import { SwiftName } from '@/src/SwiftName.ts'
+import { SwiftNestedTypes } from '@/src/SwiftTypeScope.ts'
 import { SwiftBlock } from '@/src/SwiftBlock.ts'
 import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftEnumCase } from '@/src/SwiftEnumCase.ts'
 import { SwiftIndented } from '@/src/SwiftIndented.ts'
 import { SwiftInheritance } from '@/src/SwiftInheritance.ts'
-import { SwiftInitializer, SwiftParameter } from '@/src/SwiftInitializer.ts'
+import { SwiftAssignment } from '@/src/SwiftAssignment.ts'
+import { SwiftInitializer } from '@/src/SwiftInitializer.ts'
+import { SwiftParameter } from '@/src/SwiftParameter.ts'
 import { SwiftList } from '@/src/SwiftList.ts'
 import { SwiftOptional } from '@/src/SwiftOptional.ts'
 import { SwiftProperty } from '@/src/SwiftProperty.ts'
@@ -76,23 +86,21 @@ Deno.test('SwiftProperty renders its comment above it', () => {
   )
 })
 
-Deno.test('SwiftParameter renders its default value', () => {
+Deno.test('SwiftParameter that is optional has the default nil', () => {
   assertEquals(`${new SwiftParameter({ name: 'id', type: 'String' })}`, 'id: String')
   assertEquals(
-    `${new SwiftParameter({ name: 'notes', type: 'String?', defaultValue: 'nil' })}`,
+    `${new SwiftParameter({ name: 'notes', type: 'String?', optional: true })}`,
     'notes: String? = nil'
   )
-  // The trap: `0` and `false` are values.
-  assertEquals(`${new SwiftParameter({ name: 'count', type: 'Int', defaultValue: 0 })}`, 'count: Int = 0')
 })
 
 Deno.test('SwiftInitializer renders one parameter on each line', () => {
   const initializer = new SwiftInitializer({
     parameters: [
       new SwiftParameter({ name: 'id', type: 'String' }),
-      new SwiftParameter({ name: 'notes', type: 'String?', defaultValue: 'nil' })
+      new SwiftParameter({ name: 'notes', type: 'String?', optional: true })
     ],
-    statements: ['self.id = id', 'self.notes = notes']
+    statements: [new SwiftAssignment('id'), new SwiftAssignment('notes')]
   })
 
   assertEquals(
@@ -162,4 +170,69 @@ Deno.test('SwiftTypeBody renders what the type inherits from, and its members', 
 
 Deno.test('SwiftTypeBody with no member and no parent is empty braces', () => {
   assertEquals(`${new SwiftTypeBody({ members: [] })}`, ' {}')
+})
+
+Deno.test('SwiftProperty that is constant is a let', () => {
+  assertEquals(
+    `${new SwiftProperty({ name: 'client', type: 'APIClient', exported: false, constant: true })}`,
+    'let client: APIClient'
+  )
+})
+
+Deno.test('SwiftComputedProperty renders its expression in braces, with its comment above', () => {
+  assertEquals(
+    `${new SwiftComputedProperty({
+      name: 'pets',
+      type: 'PetsService',
+      value: 'PetsService(client: self)',
+      description: 'The pets.'
+    })}`,
+    '/// The pets.\npublic var pets: PetsService { PetsService(client: self) }'
+  )
+})
+
+Deno.test('SwiftExtension renders the members of a type outside its declaration', () => {
+  assertEquals(
+    `${new SwiftExtension({ type: 'APIClient', members: ['var a: Int { 1 }', 'var b: Int { 2 }'] })}`,
+    `extension APIClient {
+    var a: Int { 1 }
+
+    var b: Int { 2 }
+}`
+  )
+})
+
+Deno.test('the type producers write an array, a dictionary and a generic type', () => {
+  assertEquals(`${new SwiftArrayType('Pet')}`, '[Pet]')
+  assertEquals(`${new SwiftDictionaryType(new SwiftArrayType('Pet'))}`, '[String: [Pet]]')
+  assertEquals(`${new SwiftGenericType({ name: 'Indirect', argument: 'Category' })}`, 'Indirect<Category>')
+})
+
+Deno.test('SwiftAssignment stores a parameter in the property of its name', () => {
+  assertEquals(`${new SwiftAssignment('`class`')}`, 'self.`class` = `class`')
+})
+
+Deno.test('SwiftComment reads a producer when it renders', () => {
+  const parts = ['Find a pet.']
+  const comment = new SwiftComment({ toString: () => parts.join('\n\n') })
+
+  parts.push('GET /pets')
+
+  assertEquals(`${comment}`, '/// Find a pet.\n///\n/// GET /pets\n')
+})
+
+Deno.test('SwiftNestedTypes names a type from its parts and keeps it for its parent', () => {
+  // A definition reads one field of the context when it is made.
+  const context = { capturesRender: false } as never
+  const scope = new SwiftNestedTypes({ context, toTypeName: text => new SwiftName(text).toType() })
+
+  const name = scope
+    .toChild('lines')
+    .toChild('Item')
+    .declare({ createIdentifier: createStruct, value: new SwiftTypeBody({ members: [] }) })
+
+  const second = scope.toChild('`class`').declare({ createIdentifier: createEnum, value: ' {}' })
+
+  assertEquals([name, second], ['LinesItem', 'Class'])
+  assertEquals(scope.definitions.map(String), ['public struct LinesItem {}', 'public enum Class {}'])
 })

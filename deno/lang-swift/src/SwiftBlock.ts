@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftIndented } from '@/src/SwiftIndented.ts'
 import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 

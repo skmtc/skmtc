@@ -1,5 +1,4 @@
-// No own-path export in core for ImportBase.
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 
 /**

@@ -3,21 +3,21 @@
  * operation adds a method to the struct of its service, which is an
  * Index.
  */
-// No own-path export in core for OasOperationIndexConstructorArgs.
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core'
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
 import { SwiftArgument, SwiftCall, SwiftChain } from '@/src/SwiftCall.ts'
 import { SwiftFunctionValue } from '@/src/SwiftFunctionValue.ts'
-import { SwiftParameter } from '@/src/SwiftInitializer.ts'
+import { SwiftParameter } from '@/src/SwiftParameter.ts'
+import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 import { SwiftName } from '@/src/SwiftName.ts'
 import { SwiftTypeBody } from '@/src/SwiftTypeBody.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 import { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase.ts'
 import { toSwiftOasOperationProjectionBase } from '@/src/toSwiftOasOperationProjectionBase.ts'
 
@@ -31,7 +31,7 @@ const ServiceBase = toSwiftOasOperationIndexBase<EmptyEnrichments>({
 })
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
+  comment = new SwiftComment('The pets of the store.')
   value: SwiftTypeBody
 
   constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
@@ -58,16 +58,16 @@ const MethodBase = toSwiftOasOperationProjectionBase<EmptyEnrichments>({
 })
 
 class ServiceMethod extends MethodBase {
-  description: string
+  comment: SwiftComment
   value: SwiftFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = `${this.operation.method} ${this.operation.path}`
+    this.comment = new SwiftComment(`${this.operation.method} ${this.operation.path}`)
 
     this.value = new SwiftFunctionValue({
-      parameters: [new SwiftParameter({ name: 'limit', type: 'Int?', defaultValue: 'nil' })],
+      parameters: [new SwiftParameter({ name: 'limit', type: 'Int?', optional: true })],
       isAsync: true,
       throws: true,
       result: 'Date',
@@ -75,8 +75,8 @@ class ServiceMethod extends MethodBase {
         new SwiftCall({
           callee: 'try await client.send',
           arguments: [
-            new SwiftArgument({ value: toStringLiteral(this.operation.method) }),
-            new SwiftArgument({ label: 'path', value: toStringLiteral(this.operation.path) })
+            new SwiftArgument({ value: new SwiftStringLiteral(this.operation.method) }),
+            new SwiftArgument({ label: 'path', value: new SwiftStringLiteral(this.operation.path) })
           ]
         })
       ]

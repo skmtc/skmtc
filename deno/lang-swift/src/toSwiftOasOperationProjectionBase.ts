@@ -1,6 +1,5 @@
-// No own-path export in core for OasOperationProjectionBaseConfig.
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
-import { toOasOperationProjectionBase } from '@skmtc/core/dsl'
+import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
+import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import { SwiftSnippet } from '@/src/SwiftSnippet.ts'
 import { register, type SwiftRegisterArgs } from '@/src/register.ts'
 import type { SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'

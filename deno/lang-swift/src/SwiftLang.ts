@@ -1,5 +1,4 @@
-// No own-path export in core for Lang.
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import { SwiftFile } from '@/src/SwiftFile.ts'
 import { SwiftDefinition } from '@/src/SwiftDefinition.ts'
 import { SwiftImport } from '@/src/SwiftImport.ts'

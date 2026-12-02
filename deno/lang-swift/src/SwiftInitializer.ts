@@ -1,36 +1,9 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftAccess } from '@/src/SwiftAccess.ts'
 import { SwiftBlock } from '@/src/SwiftBlock.ts'
 import { SwiftIndented } from '@/src/SwiftIndented.ts'
 import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
-
-/** Constructor arguments for {@link SwiftParameter}. */
-export type SwiftParameterArgs = {
-  /** The name, as {@link import('@/src/SwiftName.ts').SwiftName.toMember} gives it. */
-  name: string
-  type: Stringable
-  /** The value of the parameter when the caller gives none: `nil`. */
-  defaultValue?: Stringable
-}
-
-/** A parameter of an initializer or a function: `id: String`, or `notes: String? = nil`. */
-export class SwiftParameter {
-  name: string
-  type: Stringable
-  defaultValue: Stringable | undefined
-
-  constructor({ name, type, defaultValue }: SwiftParameterArgs) {
-    this.name = name
-    this.type = type
-    this.defaultValue = defaultValue
-  }
-
-  toString(): string {
-    return this.defaultValue === undefined
-      ? `${this.name}: ${this.type}`
-      : `${this.name}: ${this.type} = ${this.defaultValue}`
-  }
-}
+import type { SwiftParameter } from '@/src/SwiftParameter.ts'
 
 /** Constructor arguments for {@link SwiftInitializer}. */
 export type SwiftInitializerArgs = {

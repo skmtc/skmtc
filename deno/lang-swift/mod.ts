@@ -12,16 +12,19 @@
  *   projection bases.
  * - Producers for Swift syntax: {@link SwiftTypeBody},
  *   {@link SwiftInheritance}, {@link SwiftProperty},
- *   {@link SwiftInitializer}, {@link SwiftParameter},
+ *   {@link SwiftComputedProperty}, {@link SwiftInitializer},
+ *   {@link SwiftParameter}, {@link SwiftAssignment},
  *   {@link SwiftEnumCase}, {@link SwiftStringCase}, {@link SwiftOptional},
- *   {@link SwiftAccess}, {@link SwiftFunctionValue}, {@link SwiftCall},
- *   {@link SwiftArgument}, {@link SwiftChain}, {@link SwiftMemberSet},
- *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList} and
- *   {@link SwiftComment}. Each is a class that stores its parts and
- *   renders them in `toString()`.
- * - Names and literals: {@link SwiftName}, {@link SwiftNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType} and
- *   {@link toStringLiteral}.
+ *   {@link SwiftArrayType}, {@link SwiftDictionaryType},
+ *   {@link SwiftGenericType}, {@link SwiftAccess},
+ *   {@link SwiftFunctionValue}, {@link SwiftCall}, {@link SwiftArgument},
+ *   {@link SwiftChain}, {@link SwiftExtension}, {@link SwiftMemberSet},
+ *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList},
+ *   {@link SwiftStringLiteral} and {@link SwiftComment}. Each is a class
+ *   that stores its parts and renders them in `toString()`.
+ * - Names: {@link SwiftName}, {@link SwiftNameScope},
+ *   {@link SwiftNestedTypes}, {@link SwiftFileTypes} and
+ *   {@link toInlineTypeName}.
  *
  * Each module also has a path of its own (`@skmtc/lang-swift/SwiftName`).
  * A generator imports from those paths.
@@ -82,11 +85,17 @@ export { SwiftInheritance } from '@/src/SwiftInheritance.ts'
 export { SwiftTypeBody, type SwiftTypeBodyArgs } from '@/src/SwiftTypeBody.ts'
 export { SwiftProperty, type SwiftPropertyArgs } from '@/src/SwiftProperty.ts'
 export {
-  SwiftInitializer,
-  SwiftParameter,
-  type SwiftInitializerArgs,
-  type SwiftParameterArgs
-} from '@/src/SwiftInitializer.ts'
+  SwiftComputedProperty,
+  type SwiftComputedPropertyArgs
+} from '@/src/SwiftComputedProperty.ts'
+export { SwiftInitializer, type SwiftInitializerArgs } from '@/src/SwiftInitializer.ts'
+export { SwiftParameter, type SwiftParameterArgs } from '@/src/SwiftParameter.ts'
+export { SwiftAssignment } from '@/src/SwiftAssignment.ts'
+export { SwiftArrayType } from '@/src/SwiftArrayType.ts'
+export { SwiftDictionaryType } from '@/src/SwiftDictionaryType.ts'
+export { SwiftGenericType, type SwiftGenericTypeArgs } from '@/src/SwiftGenericType.ts'
+export { SwiftExtension, type SwiftExtensionArgs } from '@/src/SwiftExtension.ts'
+export { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 export { SwiftEnumCase, type SwiftEnumCaseArgs } from '@/src/SwiftEnumCase.ts'
 export { SwiftStringCase, type SwiftStringCaseArgs } from '@/src/SwiftStringCase.ts'
 export {
@@ -110,8 +119,16 @@ export { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 export { SwiftName } from '@/src/SwiftName.ts'
 export { SwiftNameScope } from '@/src/SwiftNameScope.ts'
 export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
-export { toStringLiteral } from '@/src/toStringLiteral.ts'
+export {
+  SwiftNestedTypes,
+  SwiftFileTypes,
+  SwiftOwnType,
+  type SwiftOwnTypeArgs,
+  type SwiftTypeScope,
+  type SwiftDeclareArgs,
+  type SwiftNestedTypesArgs,
+  type SwiftFileTypesArgs
+} from '@/src/SwiftTypeScope.ts'
 export {
   swiftKeywords,
   swiftReservedMembers,

@@ -1,4 +1,4 @@
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 
 /** Constructor arguments for {@link SwiftStringCase}. */
 export type SwiftStringCaseArgs = {
@@ -33,6 +33,6 @@ export class SwiftStringCase {
   toString(): string {
     return this.name === this.value
       ? `case ${this.name}`
-      : `case ${this.name} = ${toStringLiteral(this.value)}`
+      : `case ${this.name} = ${new SwiftStringLiteral(this.value)}`
   }
 }

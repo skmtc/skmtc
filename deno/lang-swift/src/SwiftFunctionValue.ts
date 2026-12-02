@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftBlock } from '@/src/SwiftBlock.ts'
 import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 

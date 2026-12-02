@@ -80,9 +80,11 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * the name that another generator gave it.
  *
  * Two schemas can give one name: the keys `ship_to` and `shipTo` both
- * give `ShipTo`. Look for the type with
- * {@link import('@/src/findInlineType.ts').findInlineType}, which fails
- * the run for a name that is the type of another schema.
+ * give `ShipTo`. The Swift compiler reports a type that a module declares
+ * twice.
+ *
+ * A type that is declared inside its parent needs no name of this kind:
+ * see {@link import('@/src/SwiftTypeScope.ts').SwiftNestedTypes}.
  */
 export const toInlineTypeName = (stackTrail: StackTrail): string =>
   new SwiftName(

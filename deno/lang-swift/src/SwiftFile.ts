@@ -1,7 +1,8 @@
-// No own-path export in core for CodeFileBase, FileIndex, ImportBase and ReExportBase.
-import { CodeFileBase, FileIndex } from '@skmtc/core'
-import type { ImportBase, ReExportBase } from '@skmtc/core'
-import type { DefinitionBase } from '@skmtc/core/dsl'
+import { CodeFileBase } from '@skmtc/core/CodeFileBase'
+import { FileIndex } from '@skmtc/core/FileIndex'
+import type { ImportBase } from '@skmtc/core/ImportBase'
+import type { ReExportBase } from '@skmtc/core/ReExportBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
 import { SwiftImport } from '@/src/SwiftImport.ts'
 import { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
 import { SwiftList } from '@/src/SwiftList.ts'

@@ -25,7 +25,16 @@
     "./SwiftInheritance": "./src/SwiftInheritance.ts",
     "./SwiftTypeBody": "./src/SwiftTypeBody.ts",
     "./SwiftProperty": "./src/SwiftProperty.ts",
+    "./SwiftComputedProperty": "./src/SwiftComputedProperty.ts",
     "./SwiftInitializer": "./src/SwiftInitializer.ts",
+    "./SwiftParameter": "./src/SwiftParameter.ts",
+    "./SwiftAssignment": "./src/SwiftAssignment.ts",
+    "./SwiftArrayType": "./src/SwiftArrayType.ts",
+    "./SwiftDictionaryType": "./src/SwiftDictionaryType.ts",
+    "./SwiftGenericType": "./src/SwiftGenericType.ts",
+    "./SwiftExtension": "./src/SwiftExtension.ts",
+    "./SwiftStringLiteral": "./src/SwiftStringLiteral.ts",
+    "./SwiftTypeScope": "./src/SwiftTypeScope.ts",
     "./SwiftEnumCase": "./src/SwiftEnumCase.ts",
     "./SwiftStringCase": "./src/SwiftStringCase.ts",
     "./SwiftFunctionValue": "./src/SwiftFunctionValue.ts",
@@ -34,8 +43,6 @@
     "./SwiftName": "./src/SwiftName.ts",
     "./SwiftNameScope": "./src/SwiftNameScope.ts",
     "./toInlineTypeName": "./src/toInlineTypeName.ts",
-    "./findInlineType": "./src/findInlineType.ts",
-    "./toStringLiteral": "./src/toStringLiteral.ts",
     "./keywords": "./src/keywords.ts"
   },
   "tasks": {
@@ -44,7 +51,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.64.0"
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.1"
   },
   "lint": {
     "rules": {
