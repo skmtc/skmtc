@@ -3,9 +3,8 @@
  * an Index struct that gets a function for each operation, an operation
  * with a file of its own, and the `mod.rs` that declares both files.
  */
-// Core has no path of its own for `OasOperationIndexConstructorArgs`.
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core'
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'

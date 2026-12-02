@@ -1,9 +1,6 @@
-// Core has no path of its own for `OasOperationProjectionBaseConfig`.
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
-import {
-  toOasOperationProjectionBase,
-  type OasOperationProjectionConstructorArgs
-} from '@skmtc/core/dsl'
+import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
+import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { RsSnippet } from '@/src/RsSnippet.ts'
 import { register, type RsRegisterArgs } from '@/src/register.ts'
 import type { RsIdentifierType } from '@/src/RsIdentifier.ts'

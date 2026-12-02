@@ -1,5 +1,6 @@
-import type { Lang } from '@skmtc/core'
-import { SnippetBase, type GeneratedValue } from '@skmtc/core/dsl'
+import type { Lang } from '@skmtc/core/Lang'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import { rust } from '@/src/RsLang.ts'
 import {
   register,

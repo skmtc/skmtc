@@ -4,7 +4,7 @@
  * alias, the `use` of a model in another file, and the `mod.rs` that
  * declares both files.
  */
-import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import type { RefName } from '@skmtc/core/RefName'
 import { toSchemaComponentRef } from '@skmtc/core/refFns'

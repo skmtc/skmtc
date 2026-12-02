@@ -1,11 +1,9 @@
-// Core has no path of its own for the Index base, its types and `matchDefinitions`.
-import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
-import type {
-  FindDefinitionsQuery,
-  OasOperationIndexBaseConfig,
-  OasOperationIndexConstructorArgs
-} from '@skmtc/core'
-import type { DefinitionBase, IdentifierBase } from '@skmtc/core/dsl'
+import { matchDefinitions } from '@skmtc/core/CodeFileBase'
+import { toOasOperationIndexBase } from '@skmtc/core/toOasOperationIndexBase'
+import type { FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
+import type { OasOperationIndexBaseConfig, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { RsSnippet } from '@/src/RsSnippet.ts'
 import { register, type RsRegisterArgs } from '@/src/register.ts'
 import { isRsIdentifier, type RsIdentifierType } from '@/src/RsIdentifier.ts'

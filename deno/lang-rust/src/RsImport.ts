@@ -1,4 +1,4 @@
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import { rustStandardCrates } from '@/src/keywords.ts'
 import { RsUse } from '@/src/RsUse.ts'

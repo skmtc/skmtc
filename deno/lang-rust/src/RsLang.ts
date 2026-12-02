@@ -1,4 +1,4 @@
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import { dirname } from '@std/path/posix/dirname'
 import { RsFile } from '@/src/RsFile.ts'
 import { RsDefinition } from '@/src/RsDefinition.ts'

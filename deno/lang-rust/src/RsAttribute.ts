@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RsList, type RsListItem } from '@/src/RsList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 

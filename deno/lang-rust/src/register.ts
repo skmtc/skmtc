@@ -1,4 +1,6 @@
-import type { DefinitionBase, GeneratedValue, Stringable } from '@skmtc/core/dsl'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { RsFile } from '@/src/RsFile.ts'

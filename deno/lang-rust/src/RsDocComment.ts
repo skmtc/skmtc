@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RsList } from '@/src/RsList.ts'
 
 /** The break between two lines of a description. */

@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RsIndented } from '@/src/RsIndented.ts'
 import { RsList, type RsListItem } from '@/src/RsList.ts'
 

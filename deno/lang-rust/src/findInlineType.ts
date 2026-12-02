@@ -1,4 +1,5 @@
-import { SnippetBase, type DefinitionBase } from '@skmtc/core/dsl'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { StackTrail } from '@skmtc/core/StackTrail'
 

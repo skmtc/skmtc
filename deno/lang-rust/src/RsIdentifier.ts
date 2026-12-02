@@ -1,5 +1,6 @@
-import type { IdentifierBaseArgs } from '@skmtc/core'
-import { IdentifierBase, type IdentifierType } from '@skmtc/core/dsl'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import type { RsEntityType } from '@/src/createIdentifier.ts'
 
 /**

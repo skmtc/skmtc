@@ -1,4 +1,6 @@
-import { DefinitionBase, type GeneratedValue, type Stringable } from '@skmtc/core/dsl'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { RsAttributes } from '@/src/RsAttribute.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'

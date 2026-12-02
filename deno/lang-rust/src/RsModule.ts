@@ -1,4 +1,4 @@
-import { ReExportBase } from '@skmtc/core'
+import { ReExportBase } from '@skmtc/core/ReExportBase'
 import { basename } from '@std/path/posix/basename'
 import { RsUse } from '@/src/RsUse.ts'
 import { toModuleName } from '@/src/toModuleName.ts'

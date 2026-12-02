@@ -1,5 +1,6 @@
-import type { ModelProjectionArgs, ModelProjectionBaseConfig } from '@skmtc/core'
-import { toModelProjectionBase } from '@skmtc/core/dsl'
+import type { ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
+import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
+import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import { RsSnippet } from '@/src/RsSnippet.ts'
 import { register, type RsRegisterArgs } from '@/src/register.ts'
 import type { RsIdentifierType } from '@/src/RsIdentifier.ts'

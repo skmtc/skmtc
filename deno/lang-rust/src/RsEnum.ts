@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { RsAttributes } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'
