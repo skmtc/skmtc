@@ -1,0 +1,43 @@
+{
+  "name": "@skmtc/lang-swift",
+  "version": "0.1.0",
+  "private": false,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./SwiftLang": "./src/SwiftLang.ts",
+    "./SwiftSnippet": "./src/SwiftSnippet.ts",
+    "./SwiftFile": "./src/SwiftFile.ts",
+    "./SwiftImport": "./src/SwiftImport.ts",
+    "./SwiftIdentifier": "./src/SwiftIdentifier.ts",
+    "./SwiftDefinition": "./src/SwiftDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toSwiftModelProjectionBase": "./src/toSwiftModelProjectionBase.ts",
+    "./SwiftList": "./src/SwiftList.ts",
+    "./SwiftIndented": "./src/SwiftIndented.ts",
+    "./SwiftBlock": "./src/SwiftBlock.ts",
+    "./SwiftComment": "./src/SwiftComment.ts",
+    "./SwiftAccess": "./src/SwiftAccess.ts",
+    "./SwiftOptional": "./src/SwiftOptional.ts",
+    "./SwiftInheritance": "./src/SwiftInheritance.ts",
+    "./SwiftTypeBody": "./src/SwiftTypeBody.ts",
+    "./SwiftProperty": "./src/SwiftProperty.ts",
+    "./SwiftInitializer": "./src/SwiftInitializer.ts",
+    "./SwiftEnumCase": "./src/SwiftEnumCase.ts",
+    "./SwiftName": "./src/SwiftName.ts",
+    "./SwiftNameScope": "./src/SwiftNameScope.ts",
+    "./toInlineTypeName": "./src/toInlineTypeName.ts",
+    "./findInlineType": "./src/findInlineType.ts",
+    "./toStringLiteral": "./src/toStringLiteral.ts",
+    "./keywords": "./src/keywords.ts"
+  },
+  "tasks": {
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "imports": {
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.0"
+  }
+}
