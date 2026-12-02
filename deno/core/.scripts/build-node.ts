@@ -70,6 +70,8 @@ await build({
     { name: './toArtifacts', path: './run/toArtifacts.ts' },
     { name: './toModelEntry', path: './dsl/model/toModelEntry.ts' },
     { name: './toOasOperationEntry', path: './dsl/operation/oas/toOasOperationEntry.ts' },
+    { name: './matchPackage', path: './helpers/matchPackage.ts' },
+    { name: './OasParameterTypes', path: './oas/parameter/parameter-types.ts' },
     { name: './GeneratorType', path: './types/GeneratorType.ts' },
     { name: './toSchemasV3', path: './parse/v3-0/schema/toSchemasV3.ts' },
     { name: './OasUnion', path: './oas/union/Union.ts' },

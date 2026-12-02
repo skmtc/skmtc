@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.64.1",
+  "version": "0.64.2",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -110,7 +110,9 @@
     "./OasUnion": "./oas/union/Union.ts",
     "./OasVoid": "./oas/void/Void.ts",
     "./toSchemasV3": "./parse/v3-0/schema/toSchemasV3.ts",
-    "./GeneratorType": "./types/GeneratorType.ts"
+    "./GeneratorType": "./types/GeneratorType.ts",
+    "./matchPackage": "./helpers/matchPackage.ts",
+    "./OasParameterTypes": "./oas/parameter/parameter-types.ts"
   },
   "tasks": {
     "publish": "deno task publish:deno",
