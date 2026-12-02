@@ -1291,6 +1291,11 @@
           "jsr:@std/path@^1.0.9"
         ]
       },
+      "lang-swift": {
+        "dependencies": [
+          "jsr:@skmtc/core@0.64"
+        ]
+      },
       "lang-typescript": {
         "dependencies": [
           "jsr:@skmtc/core@0.65"
