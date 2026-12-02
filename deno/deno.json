@@ -32,6 +32,7 @@
     "./lang-kotlin",
     "./lang-php",
     "./lang-python",
+    "./lang-ruby",
     "./lang-rust",
     "./lang-scala",
     "./lang-swift",

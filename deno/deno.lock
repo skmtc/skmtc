@@ -1285,6 +1285,13 @@
           "jsr:@skmtc/core@0.65"
         ]
       },
+      "lang-ruby": {
+        "dependencies": [
+          "jsr:@skmtc/core@0.64",
+          "jsr:@std/path@^1.0.9",
+          "npm:tiny-invariant@1.3.3"
+        ]
+      },
       "lang-rust": {
         "dependencies": [
           "jsr:@skmtc/core@0.65",
