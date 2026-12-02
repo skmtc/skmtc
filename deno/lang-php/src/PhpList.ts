@@ -49,6 +49,11 @@ export class PhpList<Item extends Stringable = Stringable> {
     return new PhpList(items, { separator: '\n', terminator: ',' })
   }
 
+  /** `Cat|Dog`: the members of a union type. */
+  static toUnion<Item extends Stringable>(items: PhpListItem<Item>[]): PhpList<Item> {
+    return new PhpList(items, { separator: '|' })
+  }
+
   /** A blank line between the items: the members of a class, the parts of a file. */
   static toParagraphs<Item extends Stringable>(items: PhpListItem<Item>[]): PhpList<Item> {
     return new PhpList(items, { separator: '\n\n' })

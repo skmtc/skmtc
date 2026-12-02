@@ -1,4 +1,5 @@
 import type { Stringable } from '@skmtc/core/Stringable'
+import { PhpIndented } from '@/src/PhpIndented.ts'
 import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /**
@@ -82,5 +83,93 @@ export class PhpArrowFunction {
 
   toString(): string {
     return `static fn (${this.parameters}): ${this.returnType} => ${this.body}`
+  }
+}
+
+/**
+ * A JSON object from an array: `(object) $this->labels`. `json_encode`
+ * writes an empty array as `[]`, and an empty object as `{}`.
+ */
+export class PhpObjectCast {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return `(object) ${this.value}`
+  }
+}
+
+/** An error where an expression stands: `throw new \UnexpectedValueException('…')`. */
+export class PhpThrow {
+  error: Stringable
+
+  constructor(error: Stringable) {
+    this.error = error
+  }
+
+  toString(): string {
+    return `throw ${this.error}`
+  }
+}
+
+/** Constructor arguments for {@link PhpMatchArm}. */
+export type PhpMatchArmArgs = {
+  /** The value that the subject is compared with, as PHP code. With none, the arm is `default`. */
+  pattern?: Stringable
+  /** The value of the `match` for this arm. */
+  value: Stringable
+}
+
+/** One arm of a `match`: `'cat' => Cat::from($item)`, or `default => …`. */
+export class PhpMatchArm {
+  pattern: Stringable
+  value: Stringable
+
+  constructor({ pattern = 'default', value }: PhpMatchArmArgs) {
+    this.pattern = pattern
+    this.value = value
+  }
+
+  toString(): string {
+    return `${this.pattern} => ${this.value}`
+  }
+}
+
+/** Constructor arguments for {@link PhpMatch}. */
+export type PhpMatchArgs = {
+  /** The value that each arm is compared with. */
+  subject: Stringable
+  arms: PhpListItem<PhpMatchArm>[]
+}
+
+/**
+ * A `match`, with one arm on each line. PHP compares the subject with each
+ * pattern by `===`, and a subject that no arm takes is an
+ * `\UnhandledMatchError`, so give it a `default` arm.
+ *
+ * ```php
+ * match ($item['kind'] ?? null) {
+ *     'cat' => Cat::from($item),
+ *     'dog' => Dog::from($item),
+ *     default => throw new \UnexpectedValueException('…'),
+ * }
+ * ```
+ */
+export class PhpMatch {
+  subject: Stringable
+  arms: PhpIndented
+
+  constructor({ subject, arms }: PhpMatchArgs) {
+    this.subject = subject
+    this.arms = new PhpIndented(PhpList.toCommaLines(arms))
+  }
+
+  toString(): string {
+    return `match (${this.subject}) {
+${this.arms}
+}`
   }
 }

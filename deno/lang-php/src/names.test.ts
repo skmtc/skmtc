@@ -24,10 +24,19 @@ Deno.test('PhpName writes each word with one capital', () => {
   assertEquals(new PhpName('in_transit').toCaseName(), 'InTransit')
 })
 
+Deno.test('PhpName keeps lower case letters after digits in the word of the digits', () => {
+  assertEquals(new PhpName('2nd line').toVariableName(), '_2ndLine')
+  assertEquals(new PhpName('1st').toCaseName(), '_1st')
+  assertEquals(new PhpName('1st').toClassName(), '_1st')
+  assertEquals(new PhpName('address_line_2').toVariableName(), 'addressLine2')
+  // A capital after digits starts a new word.
+  assertEquals(new PhpName('oauth2Token').toClassName(), 'Oauth2Token')
+})
+
 Deno.test('PhpName gives a valid name for any text', () => {
-  assertEquals(new PhpName('2fa').toClassName(), '_2Fa')
-  assertEquals(new PhpName('2fa').toVariableName(), '_2Fa')
-  assertEquals(new PhpName('2fa').toCaseName(), '_2Fa')
+  assertEquals(new PhpName('2fa').toClassName(), '_2fa')
+  assertEquals(new PhpName('2fa').toVariableName(), '_2fa')
+  assertEquals(new PhpName('2fa').toCaseName(), '_2fa')
   assertEquals(new PhpName('名前').toClassName(), '名前')
   // The trap: a text with no letter and no digit has no word. It is named
   // after its characters, so `+` and `-` do not get one name.
@@ -68,7 +77,7 @@ Deno.test('PhpNameScope gives the second claim of a name a number', () => {
   assertEquals(scope.claim('data'), 'data2')
 })
 
-Deno.test('PhpString writes a string that PHP reads back', () => {
+Deno.test('PhpString escapes a backslash and a quote, and nothing else', () => {
   assertEquals(`${new PhpString("it's")}`, "'it\\'s'")
   assertEquals(`${new PhpString('a\\b')}`, "'a\\\\b'")
   // The trap: in double quotes PHP would read `$name` and `{$x}` as code.

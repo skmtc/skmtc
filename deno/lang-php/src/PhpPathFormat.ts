@@ -22,14 +22,18 @@ export class PhpPathFormat {
   /** The path with no leading slash: `pets/{petId}`. */
   relative: string
 
+  /** The format string: `'pets/%s'`. */
+  format: PhpString
+
   constructor(path: string) {
     this.path = path
     this.relative = path.replace(/^\/+/, '')
     this.placeholders = Array.from(path.matchAll(PLACEHOLDER), ([, name]) => name)
+    this.format = new PhpString(this.relative.replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%s'))
   }
 
   toString(): string {
-    return `${new PhpString(this.relative.replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%s'))}`
+    return `${this.format}`
   }
 }
 
@@ -39,12 +43,14 @@ export class PhpPathFormat {
  */
 export class PhpPathLiteral {
   format: PhpPathFormat
+  literal: PhpString
 
   constructor(format: PhpPathFormat) {
     this.format = format
+    this.literal = new PhpString(format.relative)
   }
 
   toString(): string {
-    return `${new PhpString(this.format.relative)}`
+    return `${this.literal}`
   }
 }

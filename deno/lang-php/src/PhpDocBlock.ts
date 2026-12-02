@@ -79,33 +79,71 @@ export type PhpDocBlockArgs = {
  * them: text of the document cannot end the comment.
  */
 export class PhpDocBlock {
-  description: Stringable | undefined
-  tags: PhpList<PhpDocTag>
+  /** The text and the tags, with a blank line between them. */
+  paragraphs: PhpList
+  body: PhpDocLines
 
   constructor({ description, tags = [] }: PhpDocBlockArgs) {
-    this.description = description
-    this.tags = PhpList.toLines(tags)
+    const text = new PhpDocText(description)
+    const tagLines = PhpList.toLines(tags)
+
+    this.paragraphs = PhpList.toParagraphs([
+      text.isEmpty ? undefined : text,
+      tagLines.values.length === 0 ? undefined : tagLines,
+    ])
+
+    this.body = new PhpDocLines(this.paragraphs)
   }
 
   toString(): string {
-    const text = `${this.description ?? ''}`.replaceAll('*/', '* /').trim()
-
-    const paragraphs = PhpList.toParagraphs([
-      text === '' ? undefined : text,
-      this.tags.values.length === 0 ? undefined : this.tags,
-    ])
-
-    if (paragraphs.values.length === 0) {
-      return ''
-    }
-
-    const lines = `${paragraphs}`
-      .split(/\r?\n/)
-      .map((line) => (line.trim() === '' ? ' *' : ` * ${line.trimEnd()}`))
-
-    return `/**
-${PhpList.toLines(lines)}
+    return this.paragraphs.values.length === 0 ? '' : `/**
+${this.body}
  */
 `
+  }
+}
+
+/**
+ * The text of a doc comment. The two characters that end a comment are
+ * written with a space between them, so text of the document cannot end
+ * the comment.
+ */
+export class PhpDocText {
+  text: string
+  /** Whether there is no text to write. */
+  isEmpty: boolean
+
+  constructor(text: Stringable = '') {
+    this.text = `${text}`.replaceAll('*/', '* /').trim()
+    this.isEmpty = this.text === ''
+  }
+
+  toString(): string {
+    return this.text
+  }
+}
+
+/**
+ * The lines of a doc comment, between its first and its last line: each
+ * line of the content with ` * ` before it, and ` *` for an empty line.
+ *
+ * ```php
+ *  * The lines of the order.
+ *  *
+ *  * @var list<OrderItem>
+ * ```
+ */
+export class PhpDocLines {
+  content: Stringable
+
+  constructor(content: Stringable) {
+    this.content = content
+  }
+
+  toString(): string {
+    return `${this.content}`
+      .split(/\r?\n/)
+      .map((line) => (line.trim() === '' ? ' *' : ` * ${line.trimEnd()}`))
+      .join('\n')
   }
 }

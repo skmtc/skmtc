@@ -5,10 +5,19 @@ import { PhpArrayAccess, PhpPropertyAccess } from '@/src/PhpAccess.ts'
 import { PhpCall, PhpMethodCall, PhpNamedArgument, PhpNew, PhpStaticCall } from '@/src/PhpCall.ts'
 import { PhpClassName } from '@/src/PhpClassName.ts'
 import { PhpDocList, PhpDocMap } from '@/src/PhpDocType.ts'
-import { PhpArrowFunction, PhpIsNotNull, PhpOrNull, PhpWhenSet } from '@/src/PhpExpression.ts'
+import {
+  PhpArrowFunction,
+  PhpIsNotNull,
+  PhpMatch,
+  PhpMatchArm,
+  PhpObjectCast,
+  PhpOrNull,
+  PhpThrow,
+  PhpWhenSet,
+} from '@/src/PhpExpression.ts'
 import { PhpString } from '@/src/PhpString.ts'
 import { PhpClassValue } from '@/src/PhpClassValue.ts'
-import { PhpDocBlock, PhpDocTag } from '@/src/PhpDocBlock.ts'
+import { PhpDocBlock, PhpDocLines, PhpDocTag, PhpDocText } from '@/src/PhpDocBlock.ts'
 import { PhpEnumCase, PhpEnumValue } from '@/src/PhpEnumValue.ts'
 import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
 import { PhpIndented } from '@/src/PhpIndented.ts'
@@ -66,6 +75,54 @@ Deno.test('PhpDocBlock renders text and tags, and nothing for neither', () => {
   assertEquals(`${new PhpDocBlock({ description: '  ', tags: [undefined] })}`, '')
 })
 
+Deno.test('PhpDocLines puts the margin of a doc comment before each line', () => {
+  assertEquals(`${new PhpDocLines('a\n\nb  ')}`, ' * a\n *\n * b')
+})
+
+Deno.test('PhpDocText trims the text and says when there is none', () => {
+  assertEquals(`${new PhpDocText(' a ')}`, 'a')
+  assertEquals(new PhpDocText(' a ').isEmpty, false)
+  assertEquals(new PhpDocText('  ').isEmpty, true)
+  assertEquals(new PhpDocText().isEmpty, true)
+  // `0` is a value, and it renders.
+  assertEquals(`${new PhpDocText(0)}`, '0')
+})
+
+Deno.test('PhpMatch renders one arm on each line, and a default arm', () => {
+  assertEquals(
+    `${new PhpMatch({
+      subject: new PhpOrNull("$item['kind']"),
+      arms: [
+        new PhpMatchArm({ pattern: new PhpString('cat'), value: 'Cat::from($item)' }),
+        undefined,
+        new PhpMatchArm({
+          value: new PhpThrow(
+            new PhpNew({
+              className: '\\UnexpectedValueException',
+              arguments: [new PhpString('x')],
+            }),
+          ),
+        }),
+      ],
+    })}`,
+    `match ($item['kind'] ?? null) {
+    'cat' => Cat::from($item),
+    default => throw new \\UnexpectedValueException('x'),
+}`,
+  )
+})
+
+Deno.test('PhpObjectCast makes a JSON object of an array', () => {
+  assertEquals(
+    `${new PhpObjectCast(new PhpPropertyAccess({ name: 'labels' }))}`,
+    '(object) $this->labels',
+  )
+})
+
+Deno.test('PhpList.toUnion writes the members of a union type', () => {
+  assertEquals(`${PhpList.toUnion(['Cat', undefined, 'Dog'])}`, 'Cat|Dog')
+})
+
 Deno.test('PhpDocBlock keeps text of the document from ending the comment', () => {
   assertEquals(`${new PhpDocBlock({ description: 'a */ b' })}`, '/**\n * a * / b\n */\n')
 })
@@ -81,6 +138,10 @@ Deno.test('PhpNullable writes the short form or a member of a union', () => {
 
 Deno.test('PhpParameter renders a parameter, and a property with its doc comment', () => {
   assertEquals(`${new PhpParameter({ name: 'data', type: 'array' })}`, 'array $data')
+  assertEquals(
+    `${new PhpParameter({ name: 'rest', type: 'array', defaultValue: '[]' })}`,
+    'array $rest = []',
+  )
   assertEquals(
     `${new PhpParameter({
       name: 'items',

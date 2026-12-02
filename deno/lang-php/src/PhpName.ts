@@ -1,7 +1,11 @@
 import { phpKeywords, phpReservedTypeNames } from '@/src/keywords.ts'
 
-/** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+/**
+ * One word of a name: letters with their capitals, letters of a script with
+ * no case, or digits. Lower case letters after digits stay in the word of
+ * the digits, so `2nd` is one word and not `2Nd`.
+ */
+const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+\p{Ll}*/gu
 
 /**
  * A name of the document, as PHP writes it.

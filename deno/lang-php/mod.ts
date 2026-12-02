@@ -21,8 +21,9 @@
  *   {@link PhpDocList} and {@link PhpDocMap}; the calls {@link PhpNew},
  *   {@link PhpStaticCall} and {@link PhpMethodCall}; and the expressions
  *   {@link PhpPropertyAccess}, {@link PhpArrayAccess}, {@link PhpString},
- *   {@link PhpOrNull}, {@link PhpWhenSet}, {@link PhpIsNotNull} and
- *   {@link PhpArrowFunction}. Each is a class that stores its parts and
+ *   {@link PhpOrNull}, {@link PhpWhenSet}, {@link PhpIsNotNull},
+ *   {@link PhpArrowFunction}, {@link PhpObjectCast}, {@link PhpMatch},
+ *   {@link PhpMatchArm} and {@link PhpThrow}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link PhpName}, {@link PhpClassName},
  *   {@link PhpNameScope}, {@link PhpVariableNames}, {@link PhpCaseNames},
@@ -94,10 +95,12 @@ export { PhpBlock, type PhpBlockOptions } from '@/src/PhpBlock.ts'
 export {
   PhpDocBlock,
   type PhpDocBlockArgs,
+  PhpDocLines,
   PhpDocParam,
   type PhpDocParamArgs,
   PhpDocTag,
   type PhpDocTagArgs,
+  PhpDocText,
 } from '@/src/PhpDocBlock.ts'
 export { PhpDocList, PhpDocMap } from '@/src/PhpDocType.ts'
 export { PhpString } from '@/src/PhpString.ts'
@@ -111,7 +114,13 @@ export {
   PhpArrowFunction,
   type PhpArrowFunctionArgs,
   PhpIsNotNull,
+  PhpMatch,
+  type PhpMatchArgs,
+  PhpMatchArm,
+  type PhpMatchArmArgs,
+  PhpObjectCast,
   PhpOrNull,
+  PhpThrow,
   PhpWhenSet,
   type PhpWhenSetArgs,
 } from '@/src/PhpExpression.ts'

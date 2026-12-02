@@ -17,16 +17,16 @@ class PhpModifiers {
   }
 }
 
-/** The default of a parameter that the caller can leave out: ` = null`. */
-class PhpNullDefault {
-  optional: boolean
+/** The default of a parameter that the caller can leave out: ` = null`, ` = []`. */
+class PhpDefault {
+  value: Stringable | undefined
 
-  constructor(optional: boolean) {
-    this.optional = optional
+  constructor(value: Stringable | undefined) {
+    this.value = value
   }
 
   toString(): string {
-    return this.optional ? ' = null' : ''
+    return this.value === undefined ? '' : ` = ${this.value}`
   }
 }
 
@@ -42,6 +42,8 @@ export type PhpParameterArgs = {
   modifiers?: string[]
   /** Whether the caller can leave the parameter out. It then has the default `null`. */
   optional?: boolean
+  /** A default that is not `null`, as PHP code: `[]`. A parameter that is `optional` does not read it. */
+  defaultValue?: Stringable
   /** The text of the doc comment above the parameter. */
   description?: Stringable
   /** The tags of the doc comment above the parameter: `@var list<Pet>`. */
@@ -64,16 +66,17 @@ export class PhpParameter {
   name: string
   type: Stringable
   modifiers: PhpModifiers
-  defaultValue: PhpNullDefault
+  defaultValue: PhpDefault
   doc: PhpDocBlock
 
   constructor(
-    { name, type, modifiers = [], optional = false, description, tags }: PhpParameterArgs,
+    { name, type, modifiers = [], optional = false, defaultValue, description, tags }:
+      PhpParameterArgs,
   ) {
     this.name = name
     this.type = type
     this.modifiers = new PhpModifiers(modifiers)
-    this.defaultValue = new PhpNullDefault(optional)
+    this.defaultValue = new PhpDefault(optional ? 'null' : defaultValue)
     this.doc = new PhpDocBlock({ description, tags })
   }
 
