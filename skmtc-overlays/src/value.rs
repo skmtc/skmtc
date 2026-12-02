@@ -19,7 +19,15 @@ pub enum Value {
 
 impl Value {
     /// Reads JSON or YAML. The error says where the parser stopped.
+    ///
+    /// Strict JSON is read here, in one pass. Any other text goes to the
+    /// parser of `skmtc-lint`, which reads YAML. That parser builds a
+    /// document for lint results first, with the place of each value in the
+    /// source, so it takes about three times as long for the same JSON.
     pub fn parse(source: String) -> Result<Value, String> {
+        if let Some(value) = crate::json::parse(&source) {
+            return Ok(value);
+        }
         let doc = Document::read(source).map_err(|error| error.to_string())?;
         Ok(from_document(&doc, doc.root))
     }
@@ -88,6 +96,12 @@ impl Value {
         out
     }
 
+    /// `to_json`, added to `out`. A caller that knows about how long the
+    /// JSON is gives `out` that room first, so it does not grow many times.
+    pub fn push_json(&self, indent: usize, out: &mut String) {
+        self.write_json(indent, 0, out);
+    }
+
     fn write_json(&self, indent: usize, depth: usize, out: &mut String) {
         match self {
             Value::Null => out.push_str("null"),
@@ -140,6 +154,12 @@ fn push_line(out: &mut String, indent: usize, depth: usize) {
 /// Appends `text` as a JSON string.
 pub fn push_json_string(out: &mut String, text: &str) {
     out.push('"');
+    // Most strings need no escape, and are added in one piece.
+    if !text.bytes().any(|byte| byte < 0x20 || byte == b'"' || byte == b'\\') {
+        out.push_str(text);
+        out.push('"');
+        return;
+    }
     let mut plain = 0;
     for (at, byte) in text.bytes().enumerate() {
         let escape = match byte {

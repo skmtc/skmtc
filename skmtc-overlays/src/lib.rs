@@ -9,6 +9,7 @@
 //! (`deno/openapi-overlays`), which is a port of openapi-overlays-js.
 //! `overlay` says where the two differ.
 
+pub mod json;
 pub mod jsonpath;
 pub mod overlay;
 pub mod value;

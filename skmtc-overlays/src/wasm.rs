@@ -9,7 +9,9 @@ use crate::overlay::{OverlayReport, apply_overlay};
 use crate::value::Value;
 
 thread_local! {
-    static DOCUMENT: RefCell<Option<Value>> = const { RefCell::new(None) };
+    /// The document, and the length of its source: about the length of the
+    /// JSON that `finish` writes.
+    static DOCUMENT: RefCell<Option<(Value, usize)>> = const { RefCell::new(None) };
 }
 
 /// Allocates `len` bytes for the host to copy text into.
@@ -32,9 +34,18 @@ fn text(ptr: *mut u8, len: usize) -> Option<String> {
 /// A buffer for the host: `[len: u32 little-endian][text]`. It frees it with
 /// `free(ptr, len + 4)`.
 fn give(text: &str) -> *mut u8 {
-    let mut out = Vec::with_capacity(text.len() + 4);
-    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
-    out.extend_from_slice(text.as_bytes());
+    let mut out = String::with_capacity(text.len() + 4);
+    out.push_str("\0\0\0\0");
+    out.push_str(text);
+    give_prefixed(out)
+}
+
+/// `give` for text that starts with four bytes of room for its length, so a
+/// long text is not copied again.
+fn give_prefixed(text: String) -> *mut u8 {
+    let mut out = text.into_bytes();
+    let len = (out.len() - 4) as u32;
+    out[..4].copy_from_slice(&len.to_le_bytes());
     let mut out = out.into_boxed_slice();
     let ptr = out.as_mut_ptr();
     std::mem::forget(out);
@@ -46,7 +57,7 @@ fn give(text: &str) -> *mut u8 {
 /// parser gives up on.
 #[unsafe(no_mangle)]
 pub extern "C" fn start(ptr: *mut u8, len: usize) -> i32 {
-    let document = text(ptr, len).and_then(|source| Value::parse(source).ok());
+    let document = text(ptr, len).and_then(|source| Value::parse(source).ok()).map(|document| (document, len));
     let code = if document.is_some() { 0 } else { -1 };
     DOCUMENT.set(document);
     code
@@ -60,7 +71,7 @@ pub extern "C" fn apply(ptr: *mut u8, len: usize) -> *mut u8 {
     let overlay = text(ptr, len).ok_or_else(|| "The overlay is not UTF-8.".to_string()).and_then(Value::parse);
     DOCUMENT.with_borrow_mut(|document| match (document, overlay) {
         (None, _) => std::ptr::null_mut(),
-        (Some(document), Ok(overlay)) => give(&apply_overlay(document, &overlay).to_json()),
+        (Some((document, _)), Ok(overlay)) => give(&apply_overlay(document, &overlay).to_json()),
         (Some(_), Err(error)) => give(&OverlayReport::failed(error).to_json()),
     })
 }
@@ -71,7 +82,12 @@ pub extern "C" fn apply(ptr: *mut u8, len: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn finish(indent: usize) -> *mut u8 {
     match DOCUMENT.take() {
-        Some(document) => give(&document.to_json(indent)),
+        Some((document, source_len)) => {
+            let mut out = String::with_capacity(source_len + 4);
+            out.push_str("\0\0\0\0");
+            document.push_json(indent, &mut out);
+            give_prefixed(out)
+        }
         None => std::ptr::null_mut(),
     }
 }
