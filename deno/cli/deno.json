@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/cli",
-  "version": "0.17.12",
+  "version": "0.17.13",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "imports": {
