@@ -16,7 +16,7 @@ Renders: `'.php'`. Generated code targets PHP 8.2 or later.
 | The language seam | `php`, `PhpSnippet`, `PhpFile`, `PhpImport`, `PhpIdentifier`, `PhpDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toPhpModelProjectionBase` |
 | Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait` |
-| Producers | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpCall`, `PhpNamedArgument`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpDocBlock`, `PhpDocTag` |
+| Producers | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpCall`, `PhpNamedArgument`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpReturn`, `PhpDocBlock`, `PhpDocTag` |
 | Names and literals | `PhpName`, `PhpNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toNamespace` |
 
 Each module has an export path of its own. Import a module by that path:
@@ -67,3 +67,6 @@ import { PhpList } from '@skmtc/lang-php/PhpList'
 - **No formatter runs.** A producer writes four spaces for each level, as
   PSR-12 does. A project sets `settings.formatter` to its own formatter,
   such as `"php-cs-fixer fix"`.
+
+The skill `skmtc-lang-php` in `docs/skills/` has the rules for a
+generator author.

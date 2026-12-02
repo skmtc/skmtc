@@ -19,6 +19,7 @@
     "./PhpBlock": "./src/PhpBlock.ts",
     "./PhpDocBlock": "./src/PhpDocBlock.ts",
     "./PhpNullable": "./src/PhpNullable.ts",
+    "./PhpReturn": "./src/PhpReturn.ts",
     "./PhpMethod": "./src/PhpMethod.ts",
     "./PhpClassValue": "./src/PhpClassValue.ts",
     "./PhpEnumValue": "./src/PhpEnumValue.ts",

@@ -75,7 +75,7 @@ Deno.test('toStringLiteral writes a string that PHP reads back', () => {
 Deno.test('an identifier renders the head of its declaration', () => {
   assertEquals(`${createClass('Order')}`, 'class Order')
   assertEquals(
-    `${createClass('Order', { modifiers: ['final', 'readonly'] })}`,
+    `${createClass('Order', { modifiers: 'final readonly' })}`,
     'final readonly class Order'
   )
   assertEquals(`${createEnum('OrderStatus')}`, 'enum OrderStatus')
@@ -142,7 +142,9 @@ Deno.test('a file writes a use line for a class of another namespace only', () =
     // The engine registers these two for definitions in other files.
     new PhpImport({ name: 'Address', path: '@/Model/Address.php' }),
     new PhpImport({ name: 'Money', path: '@/Shared/Money.php' }),
-    PhpImport.fromConcise('JsonSerializable')
+    PhpImport.fromConcise('JsonSerializable'),
+    // The trap: one class by its full name and by its file is one use line.
+    PhpImport.fromConcise('Shared\\Money')
   ])
 
   assertEquals(

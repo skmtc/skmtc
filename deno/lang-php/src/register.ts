@@ -57,7 +57,16 @@ export const register = (
   )
 
   context.register({
-    imports: (args.imports ?? []).map(argument => PhpImport.fromConcise(argument)),
+    imports: (args.imports ?? []).map(argument => {
+      const { name, path, alias } = PhpImport.fromConcise(argument)
+
+      // An export path has more than one spelling, and the engine registers the normalized one.
+      return new PhpImport({
+        name,
+        alias,
+        path: path === undefined ? undefined : normalizeWorkspacePath(path)
+      })
+    }),
     definitions: args.definitions,
     custom: args.custom,
     destinationPath: file.path

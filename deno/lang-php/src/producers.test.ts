@@ -9,6 +9,7 @@ import { PhpIndented } from '@/src/PhpIndented.ts'
 import { PhpList } from '@/src/PhpList.ts'
 import { PhpConstructor, PhpMethod, PhpParameter } from '@/src/PhpMethod.ts'
 import { PhpNullable } from '@/src/PhpNullable.ts'
+import { PhpReturn } from '@/src/PhpReturn.ts'
 
 Deno.test('PhpList leaves out an absent item and keeps a falsy value', () => {
   assertEquals(`${PhpList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
@@ -168,4 +169,8 @@ Deno.test('PhpCall renders one argument on each line', () => {
     "new self(\n    id: $data['id'],\n)"
   )
   assertEquals(`${new PhpCall({ callee: 'new self', arguments: [] })}`, 'new self()')
+})
+
+Deno.test('PhpReturn ends a method with a value', () => {
+  assertEquals(`${new PhpReturn(new PhpArray([]))}`, 'return [];')
 })

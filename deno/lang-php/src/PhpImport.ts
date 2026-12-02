@@ -6,9 +6,11 @@ import { toNamespace } from '@/src/toNamespace.ts'
 /**
  * The concise import form a PHP generator passes to `register`: the full
  * name of a class (`'JsonSerializable'`, `'GuzzleHttp\\Client'`), or
- * `{ name, alias }` for `use GuzzleHttp\Client as HttpClient;`.
+ * `{ name, alias }` for `use GuzzleHttp\Client as HttpClient;`. A class
+ * that a generator declares itself in another file of the project is
+ * `{ name, path }`: its short name, and the export path of its file.
  */
-export type PhpImportArg = string | { name: string; alias?: string }
+export type PhpImportArg = string | { name: string; path?: string; alias?: string }
 
 /** Constructor arguments for {@link PhpImport}. */
 export type PhpImportArgs = {

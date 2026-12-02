@@ -130,11 +130,11 @@ export class PhpFile extends CodeFileBase {
   }
 
   /**
-   * The `use` lines of the file, sorted. A class of the namespace of the
+   * The `use` lines of the file, sorted, each one once. A class of the namespace of the
    * file has none, unless the file reads it by an alias.
    */
   #toUses(): string[] {
-    return Array.from(this.imports.values())
+    const lines = Array.from(this.imports.values())
       .map(
         importEntry =>
           new PhpUse({
@@ -144,6 +144,8 @@ export class PhpFile extends CodeFileBase {
       )
       .filter(use => use.alias !== undefined || use.namespace !== this.namespace)
       .map(use => use.toString())
-      .toSorted()
+
+    // Two imports can name one class: by its full name, and by its file.
+    return Array.from(new Set(lines)).toSorted()
   }
 }

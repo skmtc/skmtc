@@ -42,20 +42,15 @@ export const toPhpEntityType = (type: string): PhpEntityType => {
   return type
 }
 
-/** A modifier of a class. */
-export type PhpClassModifier = 'abstract' | 'final' | 'readonly'
-
 /** Options for {@link createClass}. */
 export type CreateClassOptions = {
-  /** The modifiers, in the order the head writes them: `['final', 'readonly']`. */
-  modifiers?: PhpClassModifier[]
+  /** The modifiers, as the head writes them: `'final readonly'`. */
+  modifiers?: string
 }
 
 /** A class identifier: `final readonly class Order`. */
-export const createClass = (
-  name: string,
-  { modifiers = [] }: CreateClassOptions = {}
-): PhpIdentifier => new PhpIdentifier({ name, typeName: modifiers.join(' '), type: 'class' })
+export const createClass = (name: string, { modifiers }: CreateClassOptions = {}): PhpIdentifier =>
+  new PhpIdentifier({ name, typeName: modifiers, type: 'class' })
 
 /** An interface identifier: `interface HasId`. */
 export const createInterface = (name: string): PhpIdentifier =>

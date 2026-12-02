@@ -15,7 +15,7 @@
  *   {@link PhpEnumCase}, {@link PhpArray}, {@link PhpArrayEntry},
  *   {@link PhpSpread}, {@link PhpCall}, {@link PhpNamedArgument},
  *   {@link PhpBlock}, {@link PhpIndented}, {@link PhpList},
- *   {@link PhpNullable}, {@link PhpDocBlock} and {@link PhpDocTag}. Each is
+ *   {@link PhpNullable}, {@link PhpReturn}, {@link PhpDocBlock} and {@link PhpDocTag}. Each is
  *   a class that stores its parts and renders them in `toString()`.
  * - Names and literals: {@link PhpName}, {@link PhpNameScope},
  *   {@link toInlineTypeName}, {@link findInlineType},
@@ -63,7 +63,6 @@ export {
   isPhpEntityType,
   toPhpEntityType,
   type CreateClassOptions,
-  type PhpClassModifier,
   type PhpEntityType
 } from '@/src/createIdentifier.ts'
 export {
@@ -84,6 +83,7 @@ export {
   type PhpDocTagArgs
 } from '@/src/PhpDocBlock.ts'
 export { PhpNullable, type PhpNullableArgs } from '@/src/PhpNullable.ts'
+export { PhpReturn } from '@/src/PhpReturn.ts'
 export {
   PhpConstructor,
   PhpMethod,
