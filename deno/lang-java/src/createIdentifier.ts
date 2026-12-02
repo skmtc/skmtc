@@ -5,7 +5,7 @@ import { JavaIdentifier } from '@/src/JavaIdentifier.ts'
  * derives from it, so the type and the {@link isJavaEntityType} guard
  * cannot differ.
  */
-const javaEntityTypes = ['record', 'enum', 'class', 'interface'] as const
+const javaEntityTypes = ['record', 'enum', 'class', 'interface', 'method'] as const
 
 /**
  * The kinds of declaration that Java output has:
@@ -16,6 +16,8 @@ const javaEntityTypes = ['record', 'enum', 'class', 'interface'] as const
  * - `'enum'`: `public enum OrderStatus { PENDING, SHIPPED }`
  * - `'class'`: `public class Client { … }`
  * - `'interface'`: `public interface PetsService { … }`
+ * - `'method'`: `public Pet getPet(Long petId) { … }`, a member of a
+ *   class. The value of its definition gives the return type.
  *
  * Java has no alias: a second name of a type is a type of its own.
  */
@@ -55,3 +57,7 @@ export const createClass = (name: string): JavaIdentifier =>
 /** An interface identifier: `public interface PetsService `. */
 export const createInterface = (name: string): JavaIdentifier =>
   new JavaIdentifier({ name, type: 'interface' })
+
+/** A method identifier: `public Pet getPet`, with the return type that its definition adds. */
+export const createMethod = (name: string): JavaIdentifier =>
+  new JavaIdentifier({ name, type: 'method' })

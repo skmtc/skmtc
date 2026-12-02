@@ -2,7 +2,7 @@ import { DefinitionBase } from '@skmtc/core/dsl'
 import type { GeneratedValue, Stringable } from '@skmtc/core/dsl'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { JavaDoc } from '@/src/JavaDoc.ts'
-import type { JavaIdentifier } from '@/src/JavaIdentifier.ts'
+import { JavaMethodHead, type JavaIdentifier } from '@/src/JavaIdentifier.ts'
 
 /** Constructor arguments for {@link JavaDefinition}. */
 export type JavaDefinitionArgs<Value extends GeneratedValue> = {
@@ -44,6 +44,23 @@ export const isJavaAnnotated = (value: unknown): value is JavaAnnotated =>
   value.annotations !== undefined && value.annotations !== null
 
 /**
+ * A value that holds the return type of its method. Java writes the type
+ * before the name of the method, where the value cannot render it. A
+ * value with a `returnType` field gives it to its definition. A
+ * {@link import('@/src/JavaMethod.ts').JavaMethod} has one, and a
+ * projection whose value is a method copies it: `this.returnType =
+ * this.value.returnType`.
+ */
+export type JavaTyped = {
+  returnType: Stringable
+}
+
+/** Whether a definition's value carries the return type of its method. */
+export const isJavaTyped = (value: unknown): value is JavaTyped =>
+  typeof value === 'object' && value !== null && 'returnType' in value &&
+  value.returnType !== undefined && value.returnType !== null
+
+/**
  * Java's definition: the doc comment of the declaration, its annotations,
  * the head that the identifier renders, and the value.
  *
@@ -60,6 +77,9 @@ export const isJavaAnnotated = (value: unknown): value is JavaAnnotated =>
  * The engine passes no description for a projection, so the value
  * carries it: see {@link JavaDocumented} and {@link JavaAnnotated}. A
  * `description` argument comes first.
+ *
+ * The head of a method has its return type before its name. A value with
+ * a `returnType` gives it: see {@link JavaTyped}.
  */
 export class JavaDefinition<
   Value extends GeneratedValue = GeneratedValue
@@ -67,6 +87,7 @@ export class JavaDefinition<
   declare identifier: JavaIdentifier
   javadoc: Stringable
   annotations: Stringable
+  head: JavaIdentifier | JavaMethodHead
 
   constructor({ context, identifier, value, description }: JavaDefinitionArgs<Value>) {
     super({ context, identifier, value })
@@ -75,9 +96,13 @@ export class JavaDefinition<
 
     this.javadoc = description === undefined ? valueJavadoc : new JavaDoc({ text: description })
     this.annotations = isJavaAnnotated(value) ? value.annotations : ''
+
+    this.head = identifier.type === 'method' && isJavaTyped(value)
+      ? new JavaMethodHead({ identifier, returnType: value.returnType })
+      : identifier
   }
 
   override toString(): string {
-    return `${this.javadoc}${this.annotations}${this.identifier}${this.value}`
+    return `${this.javadoc}${this.annotations}${this.head}${this.value}`
   }
 }

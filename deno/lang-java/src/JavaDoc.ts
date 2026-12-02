@@ -1,3 +1,4 @@
+import type { Stringable } from '@skmtc/core/dsl'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /**
@@ -17,14 +18,14 @@ import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
  * A NUL and a byte order mark (U+FEFF) are left out.
  */
 export class JavaDocText {
-  text: string | undefined
+  text: Stringable | undefined
 
-  constructor(text: string | undefined) {
+  constructor(text: Stringable | undefined) {
     this.text = text
   }
 
   toString(): string {
-    return (this.text ?? '')
+    return `${this.text ?? ''}`
       .replaceAll(/[\0\uFEFF]/g, '')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
@@ -40,7 +41,7 @@ export class JavaDocText {
 export type JavaDocParamArgs = {
   /** The Java name of the component or the parameter. */
   name: string
-  text: string | undefined
+  text: Stringable | undefined
 }
 
 /**
@@ -69,7 +70,8 @@ export class JavaDocParam {
 
 /** Arguments for {@link JavaDoc}. */
 export type JavaDocArgs = {
-  text?: string | undefined
+  /** The text: a string of the document, or a producer of text, such as a list of paragraphs. */
+  text?: Stringable | undefined
   params?: JavaListItem<JavaDocParam>[]
 }
 

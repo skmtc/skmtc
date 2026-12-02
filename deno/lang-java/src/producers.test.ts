@@ -6,6 +6,12 @@ import { JavaEnum, JavaEnumConstant } from '@/src/JavaEnum.ts'
 import { JavaIndented } from '@/src/JavaIndented.ts'
 import { JavaList } from '@/src/JavaList.ts'
 import { JavaComponent, JavaRecord } from '@/src/JavaRecord.ts'
+import { JavaChain } from '@/src/JavaChain.ts'
+import { JavaClassBody } from '@/src/JavaClassBody.ts'
+import { JavaIdentifier } from '@/src/JavaIdentifier.ts'
+import { JavaMethod, JavaParameter } from '@/src/JavaMethod.ts'
+import { JavaPathTemplate } from '@/src/JavaPathTemplate.ts'
+import { createMethod } from '@/src/createIdentifier.ts'
 
 Deno.test('JavaList leaves out an absent item and keeps a falsy value', () => {
   assertEquals(`${JavaList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
@@ -138,4 +144,46 @@ Deno.test('JavaEnum renders its constants, the semicolon and its members', () =>
 
 Deno.test('JavaEnumConstant with no argument has no parentheses', () => {
   assertEquals(`${new JavaEnum({ constants: [new JavaEnumConstant({ name: 'A' })] })}`, '{\n  A;\n}')
+})
+
+Deno.test('JavaMethod renders its parameters and its body, and is void with no return type', () => {
+  const method = new JavaMethod({
+    parameters: [new JavaParameter({ name: 'petId', type: 'Long' }), undefined, 'String name'],
+    statements: ['return null;']
+  })
+
+  assertEquals(`${method}`, '(Long petId, String name) {\n  return null;\n}')
+  assertEquals(method.returnType, 'void')
+  assertEquals(new JavaMethod({ returnType: 'Pet', parameters: [], statements: [] }).returnType, 'Pet')
+})
+
+Deno.test('JavaClassBody reads its methods when it renders', () => {
+  const methods: string[] = []
+  const body = new JavaClassBody({ members: ['int a;'], methods })
+
+  methods.push('void b() {}')
+
+  assertEquals(`${body}`, '{\n  int a;\n\n  void b() {}\n}')
+})
+
+Deno.test('JavaChain puts each call on a line, and renders the receiver alone with no call', () => {
+  assertEquals(`${new JavaChain({ receiver: 'a', calls: ['.b()', undefined, '.c()'] })}`, 'a\n  .b()\n  .c()')
+  assertEquals(`${new JavaChain({ receiver: 'a', calls: [undefined] })}`, 'a')
+})
+
+Deno.test('JavaPathTemplate keeps each name of the path, and lists them', () => {
+  const template = new JavaPathTemplate('/pets/{petId}/toys/{toy-id}')
+
+  assertEquals(`${template}`, '"/pets/{petId}/toys/{toy-id}"')
+  assertEquals(template.placeholders, ['petId', 'toy-id'])
+  assertEquals(new JavaPathTemplate('/pets').placeholders, [])
+})
+
+Deno.test('a method identifier renders its return type before its name', () => {
+  assertEquals(`${createMethod('getPet')}`, 'public void getPet')
+  assertEquals(`${new JavaIdentifier({ name: 'getPet', type: 'method', typeName: 'Pet' })}`, 'public Pet getPet')
+  assertEquals(
+    `${new JavaIdentifier({ name: 'getPet', type: 'method', exported: false })}`,
+    'void getPet'
+  )
 })

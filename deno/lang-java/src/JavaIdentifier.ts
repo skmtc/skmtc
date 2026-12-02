@@ -1,7 +1,8 @@
 import { IdentifierBase } from '@skmtc/core/dsl'
-import type { IdentifierType } from '@skmtc/core/dsl'
+import type { IdentifierType, Stringable } from '@skmtc/core/dsl'
 import type { IdentifierBaseArgs } from '@skmtc/core'
 import type { JavaEntityType } from '@/src/createIdentifier.ts'
+import { VOID } from '@/src/JavaMethod.ts'
 
 /**
  * What a Java projection's `toIdentifierType` returns: core's
@@ -26,6 +27,12 @@ export type JavaIdentifierArgs = IdentifierBaseArgs & {
  * | `enum` | `public enum OrderStatus ` | `{` |
  * | `class` | `public class Client ` | `{` |
  * | `interface` | `public interface PetsService ` | `{` |
+ * | `method` | `public Pet getPet` | `(`, the parameters |
+ *
+ * Java writes the return type of a method before its name. A method
+ * identifier renders `typeName` there, or `void` with none. A definition
+ * whose value holds the return type renders the head with that type:
+ * see {@link JavaMethodHead}.
  *
  * {@link import('@/src/JavaDefinition.ts').JavaDefinition} puts the value
  * after it. To write the name into generated code, read `.name`.
@@ -44,9 +51,42 @@ export class JavaIdentifier extends IdentifierBase {
   override toString(): string {
     const visibility = this.exported ? 'public ' : ''
 
-    return this.type === 'record'
-      ? `${visibility}record ${this.name}`
-      : `${visibility}${this.type} ${this.name} `
+    switch (this.type) {
+      case 'record':
+        return `${visibility}record ${this.name}`
+      case 'method':
+        return `${new JavaMethodHead({ identifier: this, returnType: this.typeName ?? VOID })}`
+      default:
+        return `${visibility}${this.type} ${this.name} `
+    }
+  }
+}
+
+/** Arguments for {@link JavaMethodHead}. */
+export type JavaMethodHeadArgs = {
+  identifier: JavaIdentifier
+  returnType: Stringable
+}
+
+/**
+ * The head of a method, up to its parameters: `public Pet getPet`.
+ *
+ * The return type is a producer, such as the type of a model with its
+ * import, so it stays a producer until the file is written.
+ */
+export class JavaMethodHead {
+  identifier: JavaIdentifier
+  returnType: Stringable
+
+  constructor({ identifier, returnType }: JavaMethodHeadArgs) {
+    this.identifier = identifier
+    this.returnType = returnType
+  }
+
+  toString(): string {
+    const visibility = this.identifier.exported ? 'public ' : ''
+
+    return `${visibility}${this.returnType} ${this.identifier.name}`
   }
 }
 

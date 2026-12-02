@@ -3,11 +3,13 @@ name: skmtc-lang-java
 version: 0.1.0
 description: >
   The Java target-language layer for Skmtc generators (@skmtc/lang-java).
-  It covers the model projection base factory, JavaSnippet, the register
-  shape with full type names, the four identifier kinds, one folder as
-  one package, a public type in the file of its name, the head and value
-  render model with a doc comment and annotations above the head, and the
-  producers for records, enums, annotations, doc comments and names. Use
+  It covers the projection base factories for a model, an operation and
+  an Index, JavaSnippet, the register shape with full type names, the
+  five identifier kinds, one folder as one package, a public type in the
+  file of its name, the head and value render model with a doc comment
+  and annotations above the head, methods as members of a class, and the
+  producers for records, enums, methods, annotations, doc comments and
+  names. Use
   ALONGSIDE skmtc-generator whenever a generator writes Java.
 metadata:
   internal: true
@@ -15,9 +17,10 @@ metadata:
 
 # The Java layer (@skmtc/lang-java)
 
-Read `skmtc-generator` first. The worked example is
-`@skmtc/gen-java-jackson` (a model generator). Generated code targets
-Java 17 or later.
+Read `skmtc-generator` first. The worked examples are
+`@skmtc/gen-java-jackson` (a model generator) and `@skmtc/gen-java-http`
+(an SDK: an Index for each service, and an accumulator for the class
+that holds them). Generated code targets Java 17 or later.
 
 ## 1. Declare the language
 
@@ -43,8 +46,8 @@ export const JacksonBase = toJavaModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-The one factory is `toJavaModelProjectionBase`. There is no base for an
-operation generator yet.
+The factories are `toJavaModelProjectionBase`,
+`toJavaOasOperationProjectionBase` and `toJavaOasOperationIndexBase`.
 
 ## 2. A file, a folder and a package
 
@@ -105,9 +108,13 @@ operation generator yet.
 | `enum` | `createEnum(name)` | `public enum OrderStatus ` + value |
 | `class` | `createClass(name)` | `public class Client ` + value |
 | `interface` | `createInterface(name)` | `public interface PetsService ` + value |
+| `method` | `createMethod(name)` | `public Pet getPet` + value |
 
 - The value of a `record` starts with `(`, its components. The value of
-  each other kind starts with `{`.
+  a `method` starts with `(`, its parameters. The value of each other
+  kind starts with `{`.
+- A `method` is a member of a class, and never a declaration of a file.
+  Its projection states `toIndex` (section 5).
 - An identifier with `exported: false` has no `public`.
 - Java has no alias. A model that is an array, a map or a scalar is a
   type of its own. `gen-java-jackson` declares it as a record with the
@@ -134,6 +141,46 @@ export class JacksonProjection extends JacksonBase {
 
 A record has no comment on a component. Describe each component with a
 `JavaDocParam` in the `JavaDoc` of the record.
+
+**The return type of a method is before its name**, where the value
+cannot write it either. The value of a `method` is a `JavaMethod`, which
+holds the type in `returnType`. A definition reads that field of its
+value too, so a method projection copies it:
+
+```ts fragment
+export class ServiceMethod extends ServiceMethodBase {
+  javadoc: JavaDoc
+  returnType: Stringable   // a producer: the type of a model, with its import
+  value: JavaMethod
+
+  constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
+    super(args)
+
+    this.value = new JavaMethod({ returnType, parameters, statements })
+    this.returnType = this.value.returnType
+  }
+}
+```
+
+With no `returnType`, a `JavaMethod` is `void`.
+
+**A method is inside its class.** An Index is the class, and its members
+are the methods:
+
+```ts fragment
+this.value = new JavaClassBody({
+  members: [new ClientField(), new ServiceConstructor(name)],
+  methods: this.definitions,
+})
+```
+
+`JavaClassBody` renders the members and then each method, in braces.
+Give it the `definitions` array of the Index itself: the methods arrive
+after the constructor, and the body reads the array when it renders. A
+member projection states `toIndex: () => TheIndex` and no
+`toExportPath`. An Index of this package holds methods only. The worked
+example is `@skmtc/gen-java-http`: `Service.ts` is the Index, and
+`ServiceMethod.ts` is the member.
 
 ## 6. Absent values
 
@@ -167,10 +214,22 @@ project sets `settings.formatter` to its own formatter.
 | `JavaTypeName({ context, destinationPath, qualifiedName })` | The simple name, with its import in the file |
 | `JavaDoc({ text?, params? })`, `JavaDocParam({ name, text })` | A doc comment with a line break after it, or nothing |
 | `JavaDocText(text)` | Text that a doc comment can hold |
+| `JavaMethod({ returnType?, parameters, statements })` | `(Long petId) {…}`: the parameters, and the body |
+| `JavaParameter({ name, type })` | `Long petId` |
+| `JavaClassBody({ members, methods })` | `{…}`: the members, then the methods of an Index |
+| `JavaChain({ receiver, calls })` | A value, and each call on a line of its own below it |
+| `JavaPathTemplate(path)` | `"/pets/{petId}"`, with each name in `placeholders` |
 
 An item that is `undefined` or `null` is absent. `JavaBlock`,
-`JavaRecord`, `JavaAnnotations` and `JavaDoc` read their arrays when
-they render.
+`JavaRecord`, `JavaClassBody`, `JavaChain`, `JavaAnnotations` and
+`JavaDoc` read their arrays when they render.
+
+The `text` of a `JavaDoc` is a string, or a producer of text, such as
+`JavaList.toParagraphs([summary, route])`.
+
+Java has no string with values in it. `JavaPathTemplate` keeps each
+`{name}` of an OpenAPI path in the literal, and the hand-written code
+that sends the request puts a value in its place.
 
 ## 9. Names and literals
 
@@ -230,4 +289,7 @@ the position. `gen-java-jackson` solves this as follows:
 | `illegal record component name hashCode` | The name of a component did not come from `JavaName.toMemberName()` |
 | `record component x is already defined` | Two keys give one name. Claim each name in a `JavaNameScope` |
 | A doc comment or an annotation is missing above a declaration | The value of the definition has no `javadoc` or `annotations` field. A projection takes them from the producer it holds |
+| A method that returns a value is `void` | The projection has no `returnType` field. Copy it from its `JavaMethod` |
+| A class renders with no methods | `JavaClassBody` got a copy of `definitions`. Give it the array itself |
+| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. Declare a record or an enum in a file of its own, with `defineAndRegister` |
 | `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name (section 10). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |

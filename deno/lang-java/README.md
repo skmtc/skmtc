@@ -6,17 +6,18 @@ writes Java.
 
 Renders: `'.java'`. Generated code targets Java 17 or later.
 
-**Status:** new in 0.1.0, and not on JSR yet. One generator in
-`skmtc-generators` uses it: `@skmtc/gen-java-jackson`.
+**Status:** new in 0.1.0, and not on JSR yet. Two generators in
+`skmtc-generators` use it: `@skmtc/gen-java-jackson` and
+`@skmtc/gen-java-http`.
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `java`, `JavaSnippet`, `JavaFile`, `JavaImport`, `JavaIdentifier`, `JavaDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toJavaModelProjectionBase` |
-| Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface` |
-| Producers | `JavaRecord`, `JavaComponent`, `JavaComponents`, `JavaEnum`, `JavaEnumConstant`, `JavaEnumConstants`, `JavaAnnotation`, `JavaAnnotations`, `JavaTypeName`, `JavaDoc`, `JavaDocParam`, `JavaDocText`, `JavaBlock`, `JavaIndented`, `JavaList` |
+| Projection bases | `toJavaModelProjectionBase`, `toJavaOasOperationProjectionBase`, `toJavaOasOperationIndexBase` |
+| Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createMethod` |
+| Producers | `JavaRecord`, `JavaComponent`, `JavaComponents`, `JavaEnum`, `JavaEnumConstant`, `JavaEnumConstants`, `JavaMethod`, `JavaParameter`, `JavaClassBody`, `JavaChain`, `JavaPathTemplate`, `JavaAnnotation`, `JavaAnnotations`, `JavaTypeName`, `JavaDoc`, `JavaDocParam`, `JavaDocText`, `JavaBlock`, `JavaIndented`, `JavaList` |
 | Names and literals | `JavaName`, `JavaNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toPackageName` |
 
 Each module has an export path of its own. Import a module by that
@@ -54,6 +55,12 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
   reads the `javadoc` field and the `annotations` field of its value,
   and writes them above the declaration. A record describes its
   components in its own doc comment, with `JavaDocParam`.
+- **The return type of a method is before its name.** A definition
+  reads the `returnType` field of its value too, and writes it in the
+  head. A `JavaMethod` holds it, and is `void` with none.
+- **A method is inside its class.** `toJavaOasOperationIndexBase` makes
+  an Index that is a class. Its value is a `JavaClassBody` over the
+  `definitions` of the Index, which are the methods.
 - **Text of the document can break a file.** `JavaDocText` keeps a
   description from ending its comment, and from a backslash and `u`,
   which Java reads as an escape in a comment too. `toStringLiteral`
@@ -80,8 +87,9 @@ list a number.
 
 ## Limits
 
-- Only the model projection base is here. An operation generator needs a
-  base that this package does not have yet.
+- An Index is a class, and holds methods only. A record or an enum that
+  a method needs is a declaration in a file of its own.
+- There is no base for a webhook generator.
 - `Lang.toDefinition` does not read `noExport`. A type that is not
   `public` comes from an identifier with `exported: false`.
 - Java has no alias for an import. A generator gives a model another
