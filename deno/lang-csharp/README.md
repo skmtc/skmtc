@@ -4,21 +4,23 @@ The C# target-language layer for Skmtc generators. A generator that
 imports its snippet base and its projection base from this package
 writes C#.
 
-Renders: `'.cs'`. Generated code targets C# 12 or later.
+Renders: `'.cs'`. Generated code targets C# 12 or later, on .NET 8 or
+later.
 
-**Status:** not on JSR yet (`"private": true`). Two generators in
-`skmtc-generators` use it: `@skmtc/gen-csharp-stj` (models) and
-`@skmtc/gen-csharp-http` (an SDK).
+Two generators in `skmtc-generators` use it: `@skmtc/gen-csharp-stj`
+(models) and `@skmtc/gen-csharp-http` (an SDK). The skill
+`skmtc-lang-csharp` (`deno/docs/skills/skmtc-lang-csharp/`) has the rules
+for a generator that writes C#.
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
-| The language seam | `csharp`, `CsSnippet`, `CsFile`, `CsImport`, `CsIdentifier`, `CsDefinition`, `register`, `defineAndRegister` |
+| The language seam | `csharp`, `CsSnippet`, `CsFile`, `CsImport`, `CsIdentifier`, `CsDefinition`, `CsDeclared`, `register`, `defineAndRegister` |
 | Projection bases | `toCsModelProjectionBase`, `toCsOasOperationProjectionBase`, `toCsOasOperationIndexBase` |
-| Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createAlias`, `createMethod` |
-| Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsHeritage`, `CsAliasTarget`, `CsGeneric`, `CsNullable`, `CsQualifiedName`, `CsParameter`, `CsMethodValue`, `CsMethodHead`, `CsClassValue`, `CsCallChain`, `CsBlock`, `CsIndented`, `CsList`, `CsDocComment` |
-| Names and literals | `CsName`, `CsNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toNamespaceName`, `csKeywords`, `csRecordMembers` |
+| Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createMethod` |
+| Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsGeneric`, `CsNullable`, `CsParameter`, `CsMethodValue`, `CsMethodHead`, `CsClassValue`, `CsCallChain`, `CsBlock`, `CsIndented`, `CsList`, `CsDocComment`, `CsStringLiteral`, `CsUsings` |
+| Names | `CsName`, `CsNameScope`, `toInlineTypeName`, `findInlineType`, `toNamespaceName`, `csKeywords`, `csRecordMembers` |
 
 Each module has an export path of its own, and a generator imports from
 those paths:
@@ -40,27 +42,23 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   `using` of that file's namespace, and as nothing when the two files are
   in one namespace.
 - **The head has the visibility.** The identifier renders the head of its
-  declaration: `public sealed partial record Pet`. An identifier with
-  `exported: false` is `internal`. A record, a class and an interface are
-  `partial`, so a hand-written file can add members.
-- **An alias is a `global using`.** C# has no second name for a type that
-  other assemblies can read. `global using PetId = string;` is a name for
-  every file of the project. C# reads one only above the namespace, so
-  `CsFile` renders the aliases of a file first. The target of an alias
-  has its namespace (`CsQualifiedName`): C# reads it with no `using`.
-- **A comment and the attributes are above the declaration.** A
-  definition reads the `description` field of its value and writes it as
-  a `/// <summary>` comment. It reads the `attributes` field (a
-  `CsAttributes`) and writes each attribute on a line.
+  declaration: `public sealed record Pet`. An identifier with
+  `exported: false` is `internal`. A class and an interface are
+  `partial`, so a hand-written file can declare a part of the type.
+- **C# has no second name for a type.** `using PetId = string;` is a name
+  in one file or in one project, and the compiled assembly does not have
+  it. So the package has no kind for an alias. A generator writes the
+  type itself at each use.
+- **A comment, the attributes and a return type are outside the value.**
+  C# writes them above the declaration and before the name. A definition
+  reads them from the fields `description`, `attributes` and `returnType`
+  of its value. The type `CsDeclared` names the three fields, and a
+  projection that has one implements it.
 - **A method is a member of a class.** C# declares a method inside its
   class. An Index (`toCsOasOperationIndexBase`) is the class, and it
   holds methods only. Give its `definitions` array to a `CsClassValue`,
   which reads the array when it renders. A member projection states
   `toIndex: () => TheIndex`, the kind `method`, and no `toExportPath`.
-- **The return type is before the name.** The value of a method cannot
-  render it there. A definition reads the `returnType` field of its value
-  and writes it in the head: `public Task<Pet> GetPetAsync`. With no such
-  field, the return type is the `typeName` of the identifier, or `void`.
 - **A keyword can be a name.** `CsName` writes a name of the document in
   Pascal case (`PetId`) or in camel case (`petId`). No keyword has a
   capital. In camel case a keyword gets `@`: `@class`.
@@ -78,3 +76,5 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   an `if`, a loop, a `try`.
 - A property and a field as kinds of member of an Index. An Index holds
   methods only.
+- A scope for the names of the inline types of a run. Two inline schemas
+  that give one name stop the run (`findInlineType`).
