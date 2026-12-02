@@ -4,25 +4,35 @@
  *
  * The page is the one place the list is written. It has two tables: the
  * language packages, and the generators. The last cell of each row is the
- * status of the package, in one of three forms:
+ * status of the package, in one of four forms:
  *
- *   released [0.2.43](https://jsr.io/@skmtc/gen-typescript@0.2.43)
+ *   [released](https://jsr.io/@skmtc/gen-typescript)
  *   in review [skmtc-generators#227](https://github.com/skmtc/skmtc-generators/pull/227)
  *   not released
+ *   private
+ *
+ * A released status has no version, because JSR shows the latest one and a
+ * version on the page goes out of date at each release.
  *
  * verify-docs runs `findPageProblems`, with no network: each status has one
- * of the three forms, each language has a section, and each section links the
+ * of the four forms, each language has a section, and each section links the
  * README of each of its packages on JSR when the package is released and on
  * GitHub when it is not.
  *
  * `deno task check-languages` runs `compareWithJsr` against the JSR scope
- * listing. That is a network read, so it is not in CI.
+ * listing, and `comparePullRequests` against the pull requests that the
+ * in-review statuses link. That is a network read, so it is not in CI.
  */
 
-export type Status =
-  | { kind: 'released'; version: string }
-  | { kind: 'in-review'; url: string }
-  | { kind: 'not-released' }
+export type InReview = {
+  kind: 'in-review'
+  url: string
+  /** `skmtc` or `skmtc-generators`. */
+  repo: string
+  number: number
+}
+
+export type Status = { kind: 'released' } | InReview | { kind: 'not-released' } | { kind: 'private' }
 
 export type PackageRow = {
   /** The package name without the scope, such as `gen-zod`. */
@@ -43,6 +53,13 @@ export type LanguagePage = {
 export type JsrPackage = {
   name: string
   latestVersion: string | null
+}
+
+/** A pull request as GitHub gives it: open or not, and the paths of the files it changes. */
+export type PullRequest = {
+  url: string
+  open: boolean
+  files: string[]
 }
 
 type ReadPageArgs = {
@@ -82,13 +99,18 @@ type CompareWithJsrArgs = {
   listing: JsrPackage[]
 }
 
+type ComparePullRequestsArgs = {
+  page: LanguagePage
+  pulls: PullRequest[]
+}
+
 export const LANGUAGES_PAGE = 'reference/languages.md'
 
 const SCOPE = '@skmtc/'
 
 const PACKAGE_CELL = /^`@skmtc\/([a-z0-9-]+)`$/
 
-const RELEASED = /^released \[(\d+\.\d+\.\d+)\]\(https:\/\/jsr\.io\/@skmtc\/([a-z0-9-]+)@(\d+\.\d+\.\d+)\)$/
+const RELEASED = /^\[released\]\(https:\/\/jsr\.io\/@skmtc\/([a-z0-9-]+)\)$/
 
 const IN_REVIEW = /^in review \[(skmtc(?:-generators)?)#(\d+)\]\((https:\/\/github\.com\/skmtc\/[a-z-]+\/pull\/\d+)\)$/
 
@@ -121,20 +143,24 @@ const toCells = (line: string): string[] =>
     .split('|')
     .map(cell => cell.trim())
 
-/** Read a status cell. Throws on a cell that has none of the three forms. */
+/** Read a status cell. Throws on a cell that has none of the four forms. */
 export const parseStatus = (cell: string, name: string): Status => {
   if (cell === 'not released') {
     return { kind: 'not-released' }
   }
 
+  if (cell === 'private') {
+    return { kind: 'private' }
+  }
+
   const released = cell.match(RELEASED)
 
   if (released) {
-    if (released[2] !== name || released[1] !== released[3]) {
-      throw new Error(`${name}: the status links ${released[2]}@${released[3]}, not ${name}@${released[1]}`)
+    if (released[1] !== name) {
+      throw new Error(`${name}: the status links ${released[1]} on JSR, not ${name}`)
     }
 
-    return { kind: 'released', version: released[1] }
+    return { kind: 'released' }
   }
 
   return parseInReview(cell, name)
@@ -145,12 +171,12 @@ const parseInReview = (cell: string, name: string): Status => {
 
   if (!inReview || !inReview[3].endsWith(`/${inReview[1]}/pull/${inReview[2]}`)) {
     throw new Error(
-      `${name}: the status is \`${cell}\`. Write \`released [x.y.z](https://jsr.io/@skmtc/${name}@x.y.z)\`, ` +
-        '`in review [repo#n](pull request URL)` or `not released`'
+      `${name}: the status is \`${cell}\`. Write \`[released](https://jsr.io/@skmtc/${name})\`, ` +
+        '`in review [repo#n](pull request URL)`, `not released` or `private`'
     )
   }
 
-  return { kind: 'in-review', url: inReview[3] }
+  return { kind: 'in-review', url: inReview[3], repo: inReview[1], number: Number(inReview[2]) }
 }
 
 const toPackageName = (cell: string): string => {
@@ -205,8 +231,6 @@ export const readLanguagePage = ({ text }: ReadPageArgs): LanguagePage => {
     others
   }
 }
-
-const isPackageInReview = (row: PackageRow): boolean => row.status.kind === 'in-review'
 
 const toReadmeProblem = (row: PackageRow, links: string[]): string | undefined => {
   if (row.status.kind === 'released') {
@@ -268,11 +292,11 @@ export const findPageProblems = (args: FindPageProblemsArgs): string[] => {
 }
 
 const describeStatus = (status: Status): string => {
-  if (status.kind === 'released') {
-    return `released ${status.version}`
+  if (status.kind === 'in-review') {
+    return `in review (${status.url})`
   }
 
-  return status.kind === 'in-review' ? `in review (${status.url})` : 'not released'
+  return status.kind === 'not-released' ? 'not released' : status.kind
 }
 
 const toJsrProblem = (row: PackageRow, latest: string | null): string | undefined => {
@@ -280,11 +304,7 @@ const toJsrProblem = (row: PackageRow, latest: string | null): string | undefine
     return row.status.kind === 'released' ? `${row.name}: the page says released, and JSR has no version` : undefined
   }
 
-  if (row.status.kind === 'released' && row.status.version === latest) {
-    return undefined
-  }
-
-  return `${row.name}: JSR has ${latest}, and the page says ${describeStatus(row.status)}`
+  return row.status.kind === 'released' ? undefined : `${row.name}: JSR has ${latest}, and the page says ${describeStatus(row.status)}`
 }
 
 const isLanguagePackage = (name: string): boolean => /^(gen|lang)-/.test(name)
@@ -302,6 +322,44 @@ export const compareWithJsr = ({ page, listing }: CompareWithJsrArgs): string[] 
   return [...statusProblems.filter(problem => problem !== undefined), ...unlisted]
 }
 
+const toInReview = (row: PackageRow): InReview[] => (row.status.kind === 'in-review' ? [row.status] : [])
+
+/** The pull requests that the in-review statuses link, each one time. */
+export const listPullRequests = (page: LanguagePage): InReview[] => {
+  const all = [...page.packages, ...page.generators].flatMap(toInReview)
+
+  return all.filter((status, index) => all.findIndex(other => other.url === status.url) === index)
+}
+
+/** The folder of a package in the repository of its pull request. */
+const toFolder = (name: string, repo: string): string => (repo === 'skmtc' ? `deno/${name}/` : `${name}/`)
+
+const toPullProblem = (row: PackageRow, pulls: PullRequest[]): string | undefined => {
+  if (row.status.kind !== 'in-review') {
+    return undefined
+  }
+
+  const { url, repo } = row.status
+  const pull = pulls.find(item => item.url === url)
+  const folder = toFolder(row.name, repo)
+
+  if (pull === undefined) {
+    return `${row.name}: no data for ${url}`
+  }
+
+  if (!pull.open) {
+    return `${row.name}: ${url} is not open. Write \`[released](https://jsr.io/@skmtc/${row.name})\` or \`not released\``
+  }
+
+  return pull.files.some(file => file.startsWith(folder)) ? undefined : `${row.name}: ${url} changes no file in ${folder}`
+}
+
+/** Where the in-review statuses and their pull requests disagree. An empty list when they agree. */
+export const comparePullRequests = ({ page, pulls }: ComparePullRequestsArgs): string[] =>
+  [...page.packages, ...page.generators]
+    .map(row => toPullProblem(row, pulls))
+    .filter(problem => problem !== undefined)
+
 /** The rows still in review, for the report of the network check. */
 export const countInReview = (page: LanguagePage): number =>
-  [...page.packages, ...page.generators].filter(isPackageInReview).length
+  [...page.packages, ...page.generators].flatMap(toInReview).length

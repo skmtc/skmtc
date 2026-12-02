@@ -93,10 +93,10 @@
  *      the docs and skills is a topic, and the skmtc-cli skill points
  *      at `skmtc guide`.
  *  21. LANGUAGES PAGE — reference/languages.md: each status has one of
- *      three forms, each workspace `lang-*` package has a row, and each
+ *      four forms, each workspace `lang-*` package has a row, and each
  *      language section links its READMEs (JSR when released, GitHub
  *      otherwise) and its skill. `deno task check-languages` compares the
- *      statuses with JSR over the network.
+ *      statuses with JSR and with the linked pull requests over the network.
  *
  *   exit 0 — all checks hold.
  *   exit 1 — one or more failed; each failure names file + expectation.
@@ -1878,12 +1878,13 @@ if (cliReference !== undefined) {
 // ---------------------------------------------------------------------
 // 22. Languages page — reference/languages.md is the one list of language
 //     packages and generators. Without the network: each status is
-//     `released [x.y.z](JSR URL)`, `in review [repo#n](PR URL)` or
-//     `not released`; each `deno/lang-*` package has a row; each language
+//     `[released](JSR URL)`, `in review [repo#n](PR URL)`, `not released`
+//     or `private`; each `deno/lang-*` package has a row; each language
 //     has a section that links each README on JSR when the package is
 //     released and on GitHub when it is not, and links its
 //     `skmtc-lang-*` skill when one is in docs/skills. Whether a status
-//     matches JSR is `deno task check-languages`, a network read.
+//     matches JSR and its pull request is `deno task check-languages`, a
+//     network read.
 // ---------------------------------------------------------------------
 
 const toDirNames = async (dir: string, prefix: string): Promise<string[]> => {

@@ -1,6 +1,14 @@
 import { assertEquals, assertThrows } from '@std/assert'
 import { dirname, fromFileUrl, join } from '@std/path'
-import { compareWithJsr, findPageProblems, LANGUAGES_PAGE, parseStatus, readLanguagePage } from './languages.ts'
+import {
+  comparePullRequests,
+  compareWithJsr,
+  findPageProblems,
+  LANGUAGES_PAGE,
+  listPullRequests,
+  parseStatus,
+  readLanguagePage
+} from './languages.ts'
 
 const PAGE = `# Languages and generators
 
@@ -8,15 +16,15 @@ const PAGE = `# Languages and generators
 
 | Language | Language package | Status |
 |---|---|---|
-| Go | \`@skmtc/lang-go\` | released [0.2.7](https://jsr.io/@skmtc/lang-go@0.2.7) |
+| Go | \`@skmtc/lang-go\` | [released](https://jsr.io/@skmtc/lang-go) |
 | Rust | \`@skmtc/lang-rust\` | in review [skmtc#594](https://github.com/skmtc/skmtc/pull/594) |
 
 ## Generators
 
 | Language | Language package | Generator | Writes | Library and minimum version | Status |
 |---|---|---|---|---|---|
-| Go | \`@skmtc/lang-go\` | \`@skmtc/gen-go-json\` | a model for each schema | \`encoding/json\` | released [0.1.3](https://jsr.io/@skmtc/gen-go-json@0.1.3) |
-| Rust | \`@skmtc/lang-rust\` | \`@skmtc/gen-rust-serde\` | a model for each schema | serde | not released |
+| Go | \`@skmtc/lang-go\` | \`@skmtc/gen-go-json\` | a model for each schema | \`encoding/json\` | [released](https://jsr.io/@skmtc/gen-go-json) |
+| Rust | \`@skmtc/lang-rust\` | \`@skmtc/gen-rust-serde\` | a model for each schema | serde | in review [skmtc-generators#227](https://github.com/skmtc/skmtc-generators/pull/227) |
 
 ## Packages of each language
 
@@ -52,18 +60,26 @@ Deno.test('a page that agrees with itself has no problems', () => {
   assertEquals(findPageProblems({ page, workspacePackages: ['lang-go'], skills: ['skmtc-lang-go'] }), [])
 })
 
-// The trap: the version in the text and the version in the link drift apart
-// when one of them is edited.
-Deno.test('a released status whose link names another version is an error', () => {
+// The trap: a row copied from another package keeps the JSR link of that package.
+Deno.test('a released status that links another package is an error', () => {
+  assertThrows(() => parseStatus('[released](https://jsr.io/@skmtc/lang-python)', 'lang-go'), Error, 'not lang-go')
+})
+
+// The trap: a version on the page goes out of date at each cascade release.
+Deno.test('a released status with a version is an error', () => {
   assertThrows(
-    () => parseStatus('released [0.2.8](https://jsr.io/@skmtc/lang-go@0.2.7)', 'lang-go'),
+    () => parseStatus('released [0.2.7](https://jsr.io/@skmtc/lang-go@0.2.7)', 'lang-go'),
     Error,
-    'not lang-go@0.2.8'
+    '`[released](https://jsr.io/@skmtc/lang-go)`'
   )
 })
 
-Deno.test('a status with none of the three forms is an error that names the forms', () => {
-  assertThrows(() => parseStatus('merged', 'gen-java-http'), Error, '`not released`')
+Deno.test('a status with none of the four forms is an error that names the forms', () => {
+  assertThrows(() => parseStatus('merged', 'gen-java-http'), Error, '`not released` or `private`')
+})
+
+Deno.test('a private status reads', () => {
+  assertEquals(parseStatus('private', 'gen-kotlin-jackson'), { kind: 'private' })
 })
 
 Deno.test('an in-review link to another pull request than its label is an error', () => {
@@ -116,16 +132,60 @@ Deno.test('JSR and a page that agree give no problems', () => {
 
 Deno.test('a release on JSR that the page does not show is a problem, and so is an unnamed package', () => {
   const listing = [
-    { name: 'lang-go', latestVersion: '0.2.8' },
+    { name: 'lang-go', latestVersion: null },
     { name: 'gen-go-json', latestVersion: '0.1.3' },
     { name: 'lang-rust', latestVersion: '0.2.0' },
     { name: 'gen-swift-codable', latestVersion: '0.1.0' }
   ]
 
   assertEquals(compareWithJsr({ page, listing }), [
-    'lang-go: JSR has 0.2.8, and the page says released 0.2.7',
+    'lang-go: the page says released, and JSR has no version',
     'lang-rust: JSR has 0.2.0, and the page says in review (https://github.com/skmtc/skmtc/pull/594)',
     'gen-swift-codable: JSR has 0.1.0, and the page does not name it'
+  ])
+})
+
+// A new release on JSR is no problem: the page names no version.
+Deno.test('a later version on JSR of a released package is no problem', () => {
+  const listing = [
+    { name: 'lang-go', latestVersion: '0.2.9' },
+    { name: 'gen-go-json', latestVersion: '0.1.4' }
+  ]
+
+  assertEquals(compareWithJsr({ page, listing }), [])
+})
+
+Deno.test('the pull requests of the page are listed one time each', () => {
+  assertEquals(listPullRequests(page).map(pull => [pull.repo, pull.number]), [
+    ['skmtc', 594],
+    ['skmtc-generators', 227]
+  ])
+})
+
+const RUST = 'https://github.com/skmtc/skmtc/pull/594'
+const GENERATORS = 'https://github.com/skmtc/skmtc-generators/pull/227'
+
+Deno.test('open pull requests that change the folder of each package give no problems', () => {
+  const pulls = [
+    { url: RUST, open: true, files: ['deno/lang-rust/mod.ts'] },
+    { url: GENERATORS, open: true, files: ['gen-rust-serde/deno.json'] }
+  ]
+
+  assertEquals(comparePullRequests({ page, pulls }), [])
+})
+
+// The trap: a generator pull request merges, the package does not go to JSR
+// (release.ts skips a package that JSR has never seen), and the row keeps
+// `in review`. JSR alone cannot see it.
+Deno.test('a merged pull request, or one that does not change the package, is a problem', () => {
+  const pulls = [
+    { url: RUST, open: false, files: [] },
+    { url: GENERATORS, open: true, files: ['gen-rust-reqwest/deno.json', 'deno/gen-rust-serde/mod.ts'] }
+  ]
+
+  assertEquals(comparePullRequests({ page, pulls }), [
+    'lang-rust: https://github.com/skmtc/skmtc/pull/594 is not open. Write `[released](https://jsr.io/@skmtc/lang-rust)` or `not released`',
+    'gen-rust-serde: https://github.com/skmtc/skmtc-generators/pull/227 changes no file in gen-rust-serde/'
   ])
 })
 

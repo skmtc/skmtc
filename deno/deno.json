@@ -52,7 +52,7 @@
     "bump-plugin": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/bump-plugin.ts",
     "build-guide": "deno run --allow-read --allow-write .scripts/build-guide.ts",
     "build-cli-reference": "deno run --allow-read --allow-write .scripts/build-cli-reference.ts",
-    "check-languages": "deno run --allow-read --allow-net=api.jsr.io .scripts/check-languages.ts",
+    "check-languages": "deno run --allow-read --allow-env=GITHUB_TOKEN,GH_TOKEN --allow-net=api.jsr.io,api.github.com .scripts/check-languages.ts",
     "build-directory-plugin": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/build-directory-plugin.ts",
     "skills": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/skills.ts",
     "wasm-sync": "deno run --allow-read=../skmtc-lint,../skmtc-overlays,../skmtc-convert,cli/lint,cli/overlays,cli/convert --allow-write=cli/lint,cli/overlays,cli/convert --allow-run=../skmtc-lint/build-wasm.sh,../skmtc-overlays/build-wasm.sh,../skmtc-convert/build-wasm.sh .scripts/wasm-sync.ts",
