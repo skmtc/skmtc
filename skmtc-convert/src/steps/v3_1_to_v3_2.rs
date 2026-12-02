@@ -6,7 +6,8 @@
 //!
 //! - the extensions that the 3.2 to 3.1 step writes for the 3.2 fields that
 //!   3.1 does not have (`x-query`, `x-self`, `x-itemSchema` and so on), so a
-//!   document that went down to 3.1 comes back as it was;
+//!   document that went down to 3.1 gets those fields back. The README of
+//!   the crate lists what does not come back;
 //! - `x-tagGroups` and `x-displayName` of Redoc, which 3.2 says with the tag
 //!   fields `parent`, `kind` and `summary`.
 //!
@@ -31,8 +32,10 @@
 //! deprecated, become the `nodeType` that says the same.
 //!
 //! Each move is kept as a pair of old and new pointer. At the end, every
-//! local `$ref` of the document (in extensions too) that points into a place
-//! that moved points to the new place.
+//! local reference of the document (in extensions too) that points into a
+//! place that moved points to the new place: `$ref`, `$dynamicRef`, the
+//! `operationRef` of a Link, and the `mapping` and `defaultMapping` values of
+//! a Discriminator.
 
 use std::collections::{HashMap, HashSet};
 
@@ -330,6 +333,20 @@ fn fits_device_authorization(value: &Value) -> bool {
         && scopes_fit
 }
 
+/// A Discriminator Object of 3.2, for `x-discriminator` of a schema. It
+/// needs at least one of its fields: `propertyName`, `mapping`, or a default
+/// mapping (as the field or as the `x-defaultMapping` that the walk then
+/// makes the field). The 3.2 to 3.1 step writes `x-discriminator` for each
+/// discriminator with no `propertyName`, so one with only `mapping` comes
+/// back too. Each mapping value is a string.
+fn fits_discriminator(value: &Value) -> bool {
+    let mapping_fits = |mapping: &Value| util::members(mapping).is_some_and(|members| members.iter().all(|(_, to)| is_string(to)));
+    has_only_fields(value, &["propertyName", "mapping", "defaultMapping"])
+        && ["propertyName", "mapping", "defaultMapping", "x-defaultMapping"].iter().any(|key| value.get(key).is_some())
+        && ["propertyName", "defaultMapping", "x-defaultMapping"].iter().all(|key| field_fits(value, key, is_string))
+        && field_fits(value, "mapping", mapping_fits)
+}
+
 /// The values of the XML `nodeType` in 3.2.
 const NODE_TYPES: [&str; 5] = ["element", "attribute", "text", "cdata", "none"];
 
@@ -413,8 +430,9 @@ fn encode_fragment(pointer: &str) -> String {
     out
 }
 
-/// Points each local `$ref` of the document that is in a place that moved
-/// to the new place. The whole document is visited, extensions too, so a
+/// Points each local reference of the document (see `REFERENCE_KEYS`, and
+/// the values of a `mapping`) that is in a place that moved to the new
+/// place. The whole document is visited, extensions too, so a
 /// reference in an `x-` list that stays an extension still points to the
 /// right place. The walk uses a list in place of recursion, so no depth of
 /// the document can use up the stack.
@@ -437,15 +455,15 @@ fn rewrite_refs(document: &mut Value, moves: &[(String, String)]) {
                 for (key, child) in members.iter_mut() {
                     if names {
                         stack.push((child, false));
-                    } else if &**key == "$ref" {
-                        if let Value::String(reference) = child
-                            && let Some(new) = moved_reference(reference, moves, &order)
-                        {
-                            // A reference that was written with `%XX` keeps
-                            // that form, so it stays a valid URI reference
-                            // when a name has `{` or a space.
-                            let text = if reference.contains('%') { encode_fragment(&new) } else { new };
-                            *child = util::string(&text);
+                    } else if REFERENCE_KEYS.contains(&&**key) {
+                        rewrite_reference(child, moves, &order);
+                    } else if &**key == "mapping" && is_object(child) {
+                        // A mapping value with no `#` is a schema name and
+                        // stays as it is.
+                        if let Value::Object(entries) = child {
+                            for (_, entry) in entries.iter_mut() {
+                                rewrite_reference(entry, moves, &order);
+                            }
                         }
                     } else if NAME_MAP_KEYS.contains(&&**key) && is_object(child) {
                         stack.push((child, true));
@@ -457,6 +475,25 @@ fn rewrite_refs(document: &mut Value, moves: &[(String, String)]) {
             Value::Array(items) => stack.extend(items.iter_mut().map(|item| (item, false))),
             _ => {}
         }
+    }
+}
+
+/// The keys whose string value is a local reference that follows a move:
+/// `$ref`, `$dynamicRef`, the `operationRef` of a Link, and the default
+/// mapping of a Discriminator. The 3.2 to 3.1 step points the same keys,
+/// and the values of `mapping`, to the places it moves.
+const REFERENCE_KEYS: [&str; 5] = ["$ref", "$dynamicRef", "operationRef", "defaultMapping", "x-defaultMapping"];
+
+/// Points `value`, when it is a string with a local reference into a place
+/// that moved, to the new place.
+fn rewrite_reference(value: &mut Value, moves: &[(String, String)], order: &HashMap<&str, usize>) {
+    if let Value::String(reference) = value
+        && let Some(new) = moved_reference(reference, moves, order)
+    {
+        // A reference that was written with `%XX` keeps that form, so it
+        // stays a valid URI reference when a name has `{` or a space.
+        let text = if reference.contains('%') { encode_fragment(&new) } else { new };
+        *value = util::string(&text);
     }
 }
 
@@ -1233,6 +1270,7 @@ impl<'n> Walker<'n> {
         if is_reference(media_type) {
             return;
         }
+        self.upgrade(media_type, "x-description", "description", is_string);
         self.upgrade(media_type, "x-itemSchema", "itemSchema", is_schema);
         self.upgrade_positional_encodings(media_type);
         self.at(media_type, "schema", depth, Self::schema);
@@ -1272,13 +1310,28 @@ impl<'n> Walker<'n> {
     }
 
     /// 3.2 does not allow `dataValue` next to `value`, nor `serializedValue`
-    /// next to `value` or `externalValue`. In those cases the extension stays.
+    /// next to `value` or `externalValue`. In those cases the extension stays,
+    /// except for the pair that the 3.2 to 3.1 step writes for `dataValue`
+    /// and `serializedValue`: `value` and `x-serializedValue`. Then `value`
+    /// becomes `dataValue`, which says the same in 3.2.
     fn example(&mut self, example: &mut Value, _depth: usize) {
         if is_reference(example) {
             return;
         }
         if example.get("value").is_some() {
-            return;
+            let is_pair = example.get("x-serializedValue").is_some_and(is_string)
+                && ["dataValue", "x-dataValue", "serializedValue", "externalValue"]
+                    .iter()
+                    .all(|key| example.get(key).is_none());
+            if !is_pair {
+                return;
+            }
+            util::rename(example, "value", "dataValue");
+            self.moved(util::child_pointer(&self.pointer, "value"), util::child_pointer(&self.pointer, "dataValue"));
+            self.notes.push(Note::info(
+                util::child_pointer(&self.pointer, "dataValue"),
+                "The Example field `value` is now the 3.2 field `dataValue`, because 3.2 does not allow `serializedValue` next to `value`.",
+            ));
         }
         self.upgrade(example, "x-dataValue", "dataValue", is_any);
         if example.get("externalValue").is_none() {
@@ -1307,6 +1360,9 @@ impl<'n> Walker<'n> {
         if !is_object(schema) {
             return;
         }
+        // The 3.2 to 3.1 step keeps a discriminator with no `propertyName`
+        // as `x-discriminator`, because 3.1 requires that field.
+        self.upgrade(schema, "x-discriminator", "discriminator", fits_discriminator);
         self.at(schema, "discriminator", depth, |walker, discriminator, _| {
             walker.upgrade(discriminator, "x-defaultMapping", "defaultMapping", is_string);
         });
@@ -2151,6 +2207,58 @@ mod tests {
                 "#/components/headers/H/content/text~1plain/examples/two/dataValue",
             ]
         );
+    }
+
+    #[test]
+    fn value_next_to_x_serialized_value_becomes_data_value() {
+        let notes = check_in_document(
+            r#""components":{"examples":{"E":{"value":{"a":1},"x-serializedValue":"a=1"},"Ext":{"value":1,"externalValue":"https://a.test/e","x-serializedValue":"a"},"Both":{"value":1,"x-dataValue":2,"x-serializedValue":"a"},"Num":{"value":1,"x-serializedValue":5}}}"#,
+            r#""components":{"examples":{"E":{"dataValue":{"a":1},"serializedValue":"a=1"},"Ext":{"value":1,"externalValue":"https://a.test/e","x-serializedValue":"a"},"Both":{"value":1,"x-dataValue":2,"x-serializedValue":"a"},"Num":{"value":1,"x-serializedValue":5}}}"#,
+        );
+        let pointers: Vec<&str> = notes.iter().map(|note| note.pointer.as_str()).collect();
+        assert_eq!(pointers, vec!["#/components/examples/E/dataValue", "#/components/examples/E/serializedValue"]);
+    }
+
+    #[test]
+    fn media_type_x_description_and_schema_x_discriminator_come_back() {
+        check_in_document(
+            r##""components":{"schemas":{"D":{"type":"object","x-discriminator":{"x-defaultMapping":"#/components/schemas/D"}},"Map":{"x-discriminator":{"mapping":{"a":"#/components/schemas/D"}}},"Empty":{"x-discriminator":{}},"Bad":{"x-discriminator":{"other":1}},"Kept":{"discriminator":{"propertyName":"k"},"x-discriminator":{"propertyName":"j"}}},"requestBodies":{"B":{"content":{"application/json":{"x-description":"md","schema":{"type":"object"}},"text/plain":{"x-description":5}}}}}"##,
+            r##""components":{"schemas":{"D":{"type":"object","discriminator":{"defaultMapping":"#/components/schemas/D"}},"Map":{"discriminator":{"mapping":{"a":"#/components/schemas/D"}}},"Empty":{"x-discriminator":{}},"Bad":{"x-discriminator":{"other":1}},"Kept":{"discriminator":{"propertyName":"k"},"x-discriminator":{"propertyName":"j"}}},"requestBodies":{"B":{"content":{"application/json":{"description":"md","schema":{"type":"object"}},"text/plain":{"x-description":5}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn operation_ref_and_mapping_follow_the_moves() {
+        check_in_document(
+            r##""paths":{"/r":{"get":{"responses":{"200":{"description":"d","links":{"q":{"operationRef":"#/paths/~1r/x-query"},"c":{"operationRef":"#/paths/~1r/x-additionalOperations/COPY"}}}}},"x-query":{"responses":{}},"x-additionalOperations":{"COPY":{"responses":{}}}}},"components":{"x-mediaTypes":{"M":{"schema":{"oneOf":[{"type":"object"}],"discriminator":{"propertyName":"k","mapping":{"a":"#/components/x-mediaTypes/M/schema/oneOf/0","b":"Name"},"defaultMapping":"#/components/x-mediaTypes/M/schema/oneOf/0"}}}}}"##,
+            r##""paths":{"/r":{"get":{"responses":{"200":{"description":"d","links":{"q":{"operationRef":"#/paths/~1r/query"},"c":{"operationRef":"#/paths/~1r/additionalOperations/COPY"}}}}},"query":{"responses":{}},"additionalOperations":{"COPY":{"responses":{}}}}},"components":{"mediaTypes":{"M":{"schema":{"oneOf":[{"type":"object"}],"discriminator":{"propertyName":"k","mapping":{"a":"#/components/mediaTypes/M/schema/oneOf/0","b":"Name"},"defaultMapping":"#/components/mediaTypes/M/schema/oneOf/0"}}}}}"##,
+        );
+    }
+
+    /// A 3.2 document with each field that the 3.2 to 3.1 step keeps as an
+    /// extension, and the references into the places that move, comes back
+    /// from 3.1 as it was.
+    #[test]
+    fn round_trip_through_3_1_gives_the_document_back() {
+        let source = r##"{"openapi":"3.2.0","info":{"title":"t","version":"1"},
+            "paths":{"/r":{
+              "get":{"responses":{"200":{"description":"d",
+                "links":{"q":{"operationRef":"#/paths/~1r/query"},"c":{"operationRef":"#/paths/~1r/additionalOperations/COPY"}},
+                "content":{"application/json":{"description":"md","schema":{"type":"object"},
+                  "examples":{"e":{"dataValue":{"a":1},"serializedValue":"a=1"}}}}}}},
+              "query":{"responses":{"200":{"description":"d"}}},
+              "additionalOperations":{"COPY":{"responses":{"200":{"description":"d"}}}}}},
+            "components":{
+              "schemas":{"D":{"type":"object","discriminator":{"defaultMapping":"#/components/schemas/D"}},
+                "Map":{"oneOf":[{"type":"object"}],"discriminator":{"mapping":{"a":"#/components/mediaTypes/M/schema/oneOf/0"}}}},
+              "mediaTypes":{"M":{"schema":{"oneOf":[{"type":"object"}],
+                "discriminator":{"propertyName":"k","mapping":{"a":"#/components/mediaTypes/M/schema/oneOf/0"}}}}}}}"##;
+        let mut document = parse(source);
+        let mut notes = Vec::new();
+        crate::steps::v3_2_to_v3_1::convert(&mut document, &mut notes);
+        assert!(document.to_json(0).contains("x-discriminator"));
+        convert(&mut document, &mut notes);
+        assert_eq!(document.to_json(0), parse(source).to_json(0));
     }
 
     #[test]

@@ -90,25 +90,29 @@ things:
 
 An up step reads some of these extensions back. It moves an extension to
 its field only when the field is not there, and, in the 3.1 to 3.2 step,
-only when the value has the type of the field.
+only when the value has the type of the field. The 3.1 to 3.2 step then
+changes each local reference into a place that moved: `$ref`,
+`$dynamicRef`, `operationRef`, and the `mapping` and `defaultMapping`
+values of a Discriminator.
 
 | Down step | Extensions it writes | Read back by the up step |
 | --- | --- | --- |
-| 3.2 to 3.1 | `x-self` (root), `x-name` (Server), `x-query` and `x-additionalOperations` (Path Item), `x-summary` (Response), `x-itemSchema`, `x-prefixEncoding`, `x-itemEncoding` (Media Type), `x-encoding`, `x-prefixEncoding`, `x-itemEncoding` (Encoding), `x-dataValue`, `x-serializedValue` (Example), `x-deprecated`, `x-oauth2MetadataUrl`, `x-deviceAuthorization` (security scheme), `x-defaultMapping` (Discriminator), `x-nodeType` (XML), `x-parent`, `x-kind` (Tag) | All of them, by the 3.1 to 3.2 step. |
+| 3.2 to 3.1 | `x-self` (root), `x-name` (Server), `x-query` and `x-additionalOperations` (Path Item), `x-summary` (Response), `x-itemSchema`, `x-prefixEncoding`, `x-itemEncoding` (Media Type), `x-encoding`, `x-prefixEncoding`, `x-itemEncoding` (Encoding), `x-dataValue`, `x-serializedValue` (Example), `x-deprecated`, `x-oauth2MetadataUrl`, `x-deviceAuthorization` (security scheme), `x-defaultMapping` (Discriminator), `x-nodeType` (XML), `x-parent`, `x-kind` (Tag) | All of them, by the 3.1 to 3.2 step. An example with `value` and `x-serializedValue` gets `dataValue` and `serializedValue`, because 3.2 does not allow `serializedValue` next to `value`. |
 | 3.2 to 3.1 | The tag `summary` as `x-displayName`, the name that Redoc reads, or as `x-summary` when the tag has `x-displayName` already | Yes: `x-summary` first, then `x-displayName`. |
 | 3.2 to 3.1 | `style: cookie` as `x-style`, and the parameter gets the default style | Yes, for a parameter with `in: cookie`. |
 | 3.2 to 3.1 | Parameters with `in: querystring` move out of `parameters` to `x-querystring-parameters` of the same object, or of `components` | Yes. A `$ref` to a moved component points to its new place again. |
 | 3.2 to 3.1 | `components.mediaTypes` as `components.x-mediaTypes`. Each `$ref` to an entry gets a copy of the entry | Yes for `components.mediaTypes`. The copies stay copies, and do not become a `$ref` again. |
-| 3.2 to 3.1 | The `description` of a Media Type as `x-description`, and a `discriminator` with no `propertyName` as `x-discriminator` of the schema | No. |
-| 3.2 to 3.1 | No extension: the Example `dataValue` as `value`, and the XML `nodeType` as `attribute: true`, `wrapped: true` or nothing | `attribute: true`, and `wrapped: true` of an array, become `nodeType` again. `value` stays `value`, and a `nodeType` that went does not come back. |
+| 3.2 to 3.1 | The `description` of a Media Type as `x-description`, and a `discriminator` with no `propertyName` as `x-discriminator` of the schema | Yes. |
+| 3.2 to 3.1 | No extension: the Example `dataValue` as `value`, and the XML `nodeType` as `attribute: true`, `wrapped: true` or nothing | `attribute: true`, and `wrapped: true` of an array, become `nodeType` again. `value` stays `value` when the example has no `x-serializedValue`. A `nodeType` that went does not come back. |
 | 3.1 to 3.0 | The 2020-12 schema keywords: `$id`, `$anchor`, `$dynamicAnchor`, `$dynamicRef`, `$vocabulary`, `$defs`, `unevaluatedProperties`, `unevaluatedItems`, `patternProperties`, `propertyNames`, `prefixItems`, `contains`, `minContains`, `maxContains`, `if`, `then`, `else`, `dependentSchemas`, `dependentRequired`, `contentSchema`, `$comment` (as `x-comment`), the other `examples` (as `x-examples`), and `contentEncoding` and `contentMediaType` with no 3.0 format | No. |
 | 3.1 to 3.0 | `jsonSchemaDialect`, `info.summary`, `license.identifier`, `components.pathItems`, the `summary` and `description` next to a `$ref`, and the `mutualTLS` schemes as `components.x-securitySchemes`. The `security` requirements as they were, as `x-security`, when the step takes a `mutualTLS` scheme or the roles of a scheme out of them | No. |
 | 3.1 to 3.0 | `webhooks` as `x-webhooks` | Yes, by the 3.0 to 3.1 step. Each `$ref` to `#/x-webhooks` changes too. |
 | 3.0 to 2.0 | `servers` as `x-servers`, when `host` and `basePath` cannot say them | Yes, by the 2.0 to 3.0 step. |
 | 3.0 to 2.0 | `nullable`, `oneOf`, `anyOf` and `not` of a schema as `x-nullable`, `x-oneOf`, `x-anyOf` and `x-not` | Yes. |
 | 3.0 to 2.0 | `deprecated` and `example` of a parameter as `x-deprecated` and `x-example` | Yes. |
+| 3.0 to 2.0 | `summary`, `description` and `trace` of a Path Item as `x-summary`, `x-description` and `x-trace` | Yes. |
 | 3.0 to 2.0 | The name of a body parameter in `x-codegen-request-body-name`, the extension of OpenAPI Generator | Yes: the 2.0 to 3.0 step writes it, and the 3.0 to 2.0 step reads it. |
-| 3.0 to 2.0 | `x-components` (the components with no place in `definitions`, `parameters`, `responses` or `securityDefinitions`), `x-requestBody`, `x-content`, `x-callbacks`, `x-links`, `x-cookie-parameters`, `x-ignored-parameters` (the header parameters `Accept`, `Content-Type` and `Authorization`), `x-ignored-headers` (the response header `Content-Type`), `x-security`, `x-deprecated` and `x-discriminator` of a schema, `x-summary`, `x-description`, `x-trace`, `x-schema`, `x-style`, `x-explode`, `x-allowReserved`, `x-required`, `x-examples`, `x-writeOnly`, `x-bearerFormat`, `x-refreshUrl`, `x-flows`, `x-discriminator-mapping` | No. |
+| 3.0 to 2.0 | `x-components` (the components with no place in `definitions`, `parameters`, `responses` or `securityDefinitions`), `x-requestBody`, `x-content`, `x-callbacks`, `x-links`, `x-cookie-parameters`, `x-ignored-parameters` (the header parameters `Accept`, `Content-Type` and `Authorization`), `x-ignored-headers` (the response header `Content-Type`), `x-security`, `x-deprecated` and `x-discriminator` of a schema, `x-schema`, `x-style`, `x-explode`, `x-allowReserved`, `x-required`, `x-examples`, `x-writeOnly`, `x-bearerFormat`, `x-refreshUrl`, `x-flows`, `x-discriminator-mapping` | No. |
 
 "No" means that a document that goes down and then up keeps the thing in
 the extension, and does not get the field back.

@@ -116,7 +116,7 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     };
     members.insert(0, ("openapi".into(), util::string(Version::V3_0.text())));
 
-    let mut step = Step { notes, mutual_tls: Vec::new(), role_schemes: Vec::new(), moves: HashMap::new(), anchors: Vec::new() };
+    let mut step = Step { notes, mutual_tls: Vec::new(), role_schemes: Vec::new(), moves: HashMap::new(), removed: HashMap::new(), anchors: Vec::new() };
     step.document(document);
     // The references are rewritten last, when every place that moves is
     // known: a reference can come before the place it points to.
@@ -145,6 +145,10 @@ struct Step<'a> {
     role_schemes: Vec<Box<str>>,
     /// The places that moved, by their pointer as the walk saw it.
     moves: HashMap<String, Move>,
+    /// The places that the step removed, by their pointer as the walk saw
+    /// them, with what each one was. A reference to one of them no longer
+    /// finds its schema.
+    removed: HashMap<String, Gone>,
     /// Each `$anchor` with the pointer of its schema as the walk saw it.
     anchors: Vec<(String, String)>,
 }
@@ -563,7 +567,13 @@ impl Step<'_> {
         self.single_type(schema, pointer);
         // The members are walked after this, at their new places.
         for (key, from, to) in fold_null_members(schema) {
-            self.moved(&util::child_pointer(pointer, key), &from.to_string(), 0, vec![to.to_string()], true);
+            let group = util::child_pointer(pointer, key);
+            match to {
+                Some(to) => self.moved(&group, &from.to_string(), 0, vec![to.to_string()], true),
+                None => {
+                    self.removed.insert(util::child_pointer(&group, &from.to_string()), Gone::NullMember);
+                }
+            }
         }
         self.empty_lists(schema, pointer);
         exclusive_bound(schema, "minimum", "exclusiveMinimum", true);
@@ -865,6 +875,12 @@ impl Step<'_> {
             Some(Value::Object(members)) => members.is_empty(),
             _ => false,
         };
+        let has_rest = rest.is_some() && !closed;
+        if closed && count > 0 {
+            // `items: false` is gone, and `items` now takes the prefix. A
+            // reference to it must not take the prefix too.
+            self.removed.insert(util::child_pointer(pointer, "items"), Gone::FalseItems);
+        }
         if let Some(rest) = rest
             && !closed
         {
@@ -874,6 +890,11 @@ impl Step<'_> {
         let items = if open {
             Value::Object(Vec::new())
         } else if choices.len() > 1 {
+            // The schema for the other items is now the last member of the
+            // `anyOf`, and a reference to it or below it must follow.
+            if has_rest {
+                self.moved(pointer, "items", 0, vec!["items".to_string(), "anyOf".to_string(), count.to_string()], false);
+            }
             util::object(vec![("anyOf", Value::Array(choices))])
         } else {
             // No prefix and no other items: no item is valid.
@@ -979,11 +1000,19 @@ impl Step<'_> {
     fn rewrite_refs(&mut self, document: &mut Value) {
         let mut changes: Vec<(Vec<PathPart>, String)> = Vec::new();
         let mut lost: Vec<String> = Vec::new();
+        // The `$ref`s to a place that the step removed. Each becomes a schema
+        // of 3.0 that says what that place said.
+        let mut inline: Vec<(Vec<PathPart>, Gone)> = Vec::new();
+        let mut gone: Vec<(String, Gone)> = Vec::new();
         {
             let mut check = |path: Vec<PathPart>, target: &str| match self.rewrite_target(target) {
                 Rewrite::Keep => {}
                 Rewrite::To(new) => changes.push((path, new)),
                 Rewrite::UnknownAnchor => lost.push(path_pointer(&path)),
+                Rewrite::Removed { exact: true, what } if matches!(path.last(), Some(PathPart::Name(name)) if &**name == "$ref") => {
+                    inline.push((path, what));
+                }
+                Rewrite::Removed { what, .. } => gone.push((path_pointer(&path), what)),
             };
             // Each entry has its depth, so that `path` can be cut back to its
             // parent when it is taken from the stack.
@@ -1047,6 +1076,33 @@ impl Step<'_> {
                 *target = new.into();
             }
         }
+        for (path, what) in inline {
+            let pointer = path_pointer(&path);
+            let Some((_, parent)) = path.split_last() else {
+                continue;
+            };
+            if let Some(holder) = value_at(document, parent) {
+                util::remove(holder, "$ref");
+                let text = match what {
+                    Gone::NullMember => {
+                        null_only(holder);
+                        "This reference points to a member that takes only `null`. The step removed that member and put `nullable` on another member, so the reference is replaced with a schema that takes only `null`."
+                    }
+                    Gone::FalseItems => {
+                        util::set(holder, "not", Value::Object(Vec::new()));
+                        "This reference points to `items: false` after `prefixItems`. `items` now takes the schemas of the prefix, so the reference is replaced with a schema that takes no value."
+                    }
+                };
+                self.notes.push(Note::info(pointer, text));
+            }
+        }
+        for (pointer, what) in gone {
+            let text = match what {
+                Gone::NullMember => "This reference points to a member that takes only `null`, or into it. The step removed that member and put `nullable` on another member, so this reference does not point to the same schema now.",
+                Gone::FalseItems => "This reference points to `items: false` after `prefixItems`, or into it. `items` now takes the schemas of the prefix, so this reference does not point to the same schema now.",
+            };
+            self.notes.push(Note::warning(pointer, text));
+        }
         for pointer in lost {
             self.notes.push(Note::warning(
                 pointer,
@@ -1070,7 +1126,10 @@ impl Step<'_> {
             // text has, and then each part is written again.
             let raw: Vec<&str> = fragment.strip_prefix('/').unwrap_or_default().split('/').collect();
             let raw = (raw.len() == parts.len()).then_some(raw);
-            let new = self.rewrite_parts(&parts, false);
+            let new = match self.rewrite_parts(&parts, false) {
+                Ok(new) => new,
+                Err((exact, what)) => return Rewrite::Removed { exact, what },
+            };
             if new.iter().enumerate().all(|(index, part)| matches!(part, Part::Source(at) if *at == index))
                 && new.len() == parts.len()
             {
@@ -1086,7 +1145,10 @@ impl Step<'_> {
         match self.anchors.iter().find(|(name, _)| *name == decoded) {
             Some((_, pointer)) => {
                 let parts: Vec<&str> = pointer.strip_prefix("#/").unwrap_or_default().split('/').collect();
-                Rewrite::To(fragment_text(&self.rewrite_parts(&parts, true), &parts, None))
+                match self.rewrite_parts(&parts, true) {
+                    Ok(new) => Rewrite::To(fragment_text(&new, &parts, None)),
+                    Err((exact, what)) => Rewrite::Removed { exact, what },
+                }
             }
             None => Rewrite::UnknownAnchor,
         }
@@ -1098,13 +1160,20 @@ impl Step<'_> {
     /// pointer as the walk saw it (`walk_space`): there the places that the
     /// walk saw at their new place are new already, and only the other
     /// moves apply.
-    fn rewrite_parts(&self, parts: &[&str], walk_space: bool) -> Vec<Part> {
+    ///
+    /// When the pointer goes through a place that the step removed, it
+    /// returns `Err`, with `true` when the pointer ends at that place, and
+    /// what the place was.
+    fn rewrite_parts(&self, parts: &[&str], walk_space: bool) -> Result<Vec<Part>, (bool, Gone)> {
         // `walked` is the pointer as the walk saw it, which is how `moves`
         // knows each place.
         let mut walked: Vec<String> = Vec::new();
         let mut out: Vec<Part> = Vec::new();
         for (index, part) in parts.iter().enumerate() {
             let key = format!("#/{}", walked.iter().map(String::as_str).chain([*part]).collect::<Vec<_>>().join("/"));
+            if let Some(what) = self.removed.get(&key) {
+                return Err((index + 1 == parts.len(), *what));
+            }
             match self.moves.get(&key).filter(|found| !(walk_space && found.walked_at_new_place)) {
                 Some(found) => {
                     out.truncate(out.len().saturating_sub(found.back));
@@ -1122,7 +1191,7 @@ impl Step<'_> {
                 }
             }
         }
-        out
+        Ok(out)
     }
 
     /// Calls `visit` for each member of the object at `key`, but not for the
@@ -1303,7 +1372,10 @@ fn can_take_null(schema: &Value) -> bool {
 /// of 3.0 that takes only `null` when the step gets to it. A null member
 /// with keywords of its own, such as a `description`, stays too, so that
 /// nothing of it gets lost.
-fn fold_null_members(schema: &mut Value) -> Vec<(&'static str, usize, usize)> {
+///
+/// Returns each member that moves or goes: its group, its index, and its
+/// new index, or `None` when it was removed.
+fn fold_null_members(schema: &mut Value) -> Vec<(&'static str, usize, Option<usize>)> {
     let mut shifts = Vec::new();
     for key in ["oneOf", "anyOf"] {
         let Some(Value::Array(members)) = util::get_mut(schema, key) else {
@@ -1321,14 +1393,16 @@ fn fold_null_members(schema: &mut Value) -> Vec<(&'static str, usize, usize)> {
             util::set(member, "nullable", Value::Bool(true));
         }
         // The members after a removed one move up, and a reference to one
-        // of them must follow.
+        // of them must follow. A reference to a removed one must not find
+        // the member that now has its index.
         let mut at = 0;
         for (index, member) in members.iter().enumerate() {
             if is_bare_null_schema(member) {
+                shifts.push((key, index, None));
                 continue;
             }
             if index != at {
-                shifts.push((key, index, at));
+                shifts.push((key, index, Some(at)));
             }
             at += 1;
         }
@@ -1507,6 +1581,17 @@ enum Rewrite {
     To(String),
     /// A reference to an `$anchor` that the step did not find.
     UnknownAnchor,
+    /// A reference to a place that the step removed (`exact`) or below it.
+    Removed { exact: bool, what: Gone },
+}
+
+/// What a place that the step removed was.
+#[derive(Clone, Copy)]
+enum Gone {
+    /// A member of `oneOf` or `anyOf` that took only `null`.
+    NullMember,
+    /// `items: false` after `prefixItems`.
+    FalseItems,
 }
 
 /// The JSON pointer of a place, for a note.
@@ -2270,8 +2355,10 @@ mod tests {
     #[test]
     fn a_schema_that_is_too_deep_does_not_stop_the_step() {
         // The reader of JSON stops at 1024 levels, so the value is built here.
-        // Each level is a schema in `not` and in `properties`, and the step
-        // runs on a stack of 1 MiB, the stack of a wasm module.
+        // Each level is a schema in `not` and in `properties`. `MAX_DEPTH`
+        // bounds the walk. A release build runs it on a stack of 1 MiB. A
+        // debug build has much larger frames, so it gets a larger stack.
+        // This test does not check the wasm module.
         let level = |inner: Value| {
             util::object(vec![
                 ("type", parse(r#"["object","null"]"#)),
@@ -2294,7 +2381,8 @@ mod tests {
         {
             util::set(schemas, "A", schema);
         }
-        let worker = std::thread::Builder::new().stack_size(1 << 20).spawn(move || {
+        let stack_size = if cfg!(debug_assertions) { 64 << 20 } else { 1 << 20 };
+        let worker = std::thread::Builder::new().stack_size(stack_size).spawn(move || {
             let mut notes = Vec::new();
             convert(&mut document, &mut notes);
             let top = document.get("components").and_then(|c| c.get("schemas")).and_then(|s| s.get("A"));
@@ -2309,6 +2397,51 @@ mod tests {
     }
 
     // --- Regressions --------------------------------------------------------
+
+    #[test]
+    fn a_ref_to_a_removed_null_member_becomes_a_schema_that_takes_only_null() {
+        // Regression: the reference kept index 0, which then named the
+        // string member.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"OO":{"oneOf":[{"type":"null"},{"type":"string"}]},"R":{"$ref":"#/components/schemas/OO/oneOf/0"},"S":{"$ref":"#/components/schemas/OO/oneOf/1"},"U":{"$ref":"#/components/schemas/OO/oneOf/0/type"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"OO":{"oneOf":[{"type":"string","nullable":true}]},"R":{"type":"string","enum":[null],"nullable":true},"S":{"$ref":"#/components/schemas/OO/oneOf/0"},"U":{"$ref":"#/components/schemas/OO/oneOf/0/type"}}}}"##,
+        );
+        let pointers: Vec<(Level, &str)> = notes.iter().map(|note| (note.level, &*note.pointer)).collect();
+        assert_eq!(
+            pointers,
+            vec![(Level::Info, "#/components/schemas/R/$ref"), (Level::Warning, "#/components/schemas/U/$ref")]
+        );
+    }
+
+    #[test]
+    fn refs_into_the_items_after_a_prefix_follow_them_into_the_any_of() {
+        // Regression: `items` became an `anyOf` with no move, so a reference
+        // below it pointed to nothing and one to it took the prefix too.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"T":{"type":"array","prefixItems":[{"type":"string"}],"items":{"type":"object","properties":{"x":{"type":"integer"}}}},"R0":{"$ref":"#/components/schemas/T/items"},"R1":{"$ref":"#/components/schemas/T/items/properties/x"},"R2":{"$ref":"#/components/schemas/T/prefixItems/0"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"T":{"type":"array","x-prefixItems":[{"type":"string"}],"items":{"anyOf":[{"type":"string"},{"type":"object","properties":{"x":{"type":"integer"}}}]}},"R0":{"$ref":"#/components/schemas/T/items/anyOf/1"},"R1":{"$ref":"#/components/schemas/T/items/anyOf/1/properties/x"},"R2":{"$ref":"#/components/schemas/T/x-prefixItems/0"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_ref_to_items_false_after_a_prefix_becomes_a_schema_that_takes_nothing() {
+        // Regression: `items: false` became the schema of the prefix, and a
+        // reference to it took a string with no note.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"C":{"type":"array","prefixItems":[{"type":"string"}],"items":false},"D":{"type":"array","prefixItems":[{"type":"string"},{"type":"integer"}],"items":false},"RC":{"$ref":"#/components/schemas/C/items"},"RD":{"description":"d","$ref":"#/components/schemas/D/items"}},"links":{"L":{"operationRef":"#/components/schemas/D/items"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"C":{"type":"array","x-prefixItems":[{"type":"string"}],"items":{"type":"string"},"maxItems":1},"D":{"type":"array","x-prefixItems":[{"type":"string"},{"type":"integer"}],"items":{"anyOf":[{"type":"string"},{"type":"integer"}]},"maxItems":2},"RC":{"not":{}},"RD":{"description":"d","allOf":[{"not":{}}]}},"links":{"L":{"operationRef":"#/components/schemas/D/items"}}}}"##,
+        );
+        let pointers: Vec<(Level, &str)> =
+            notes.iter().filter(|note| !note.pointer.ends_with("/prefixItems")).map(|note| (note.level, &*note.pointer)).collect();
+        assert_eq!(
+            pointers,
+            vec![
+                (Level::Info, "#/components/schemas/RD/allOf/0/$ref"),
+                (Level::Info, "#/components/schemas/RC/$ref"),
+                (Level::Warning, "#/components/links/L/operationRef"),
+            ]
+        );
+    }
 
     #[test]
     fn schemas_in_keywords_kept_as_extensions_are_converted_and_their_refs_follow() {

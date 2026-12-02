@@ -1,6 +1,13 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import * as v from 'valibot'
-import { convertDocument, ConvertError, OPENAPI_VERSIONS, toOpenApiVersion } from '@/lib/convert-headless.ts'
+import {
+  convertDocument,
+  ConvertError,
+  ExactNumber,
+  OPENAPI_VERSIONS,
+  parseExactJson,
+  toOpenApiVersion
+} from '@/lib/convert-headless.ts'
 import type { OpenApiVersion } from '@/lib/convert-headless.ts'
 
 // One small document for each version. Each has something that the other
@@ -131,6 +138,79 @@ Deno.test('convertDocument keeps a date, .inf and .nan of a YAML document', asyn
   // In JSON: what `JSON.stringify` gives.
   assertEquals(v.parse(extensions, JSON.parse(json)), { 'x-date': '2017-07-21T00:00:00.000Z', 'x-max': null })
   assertEquals(versionOf(json), '3.1')
+})
+
+Deno.test('convertDocument keeps each number of a YAML document as it was written', async () => {
+  const document =
+    'openapi: 3.0.3\ninfo:\n  title: Pets\n  version: "1"\npaths: {}\nx-big: 9223372036854775807\nx-scale: 1.0\n' +
+    'x-small: +1_000\nx-list: [-9223372036854775808, 2]\nx-base: &base { n: 18446744073709551615 }\nx-merged:\n  <<: *base\n'
+
+  const { json, typed } = await convertDocument({ document, to: '3.1' })
+
+  // A double has no 9223372036854775807: as a JS number it is 9223372036854776000.
+  assertStringIncludes(json, '"x-big":9223372036854775807,')
+  assertStringIncludes(json, '"x-scale":1.0,')
+  assertStringIncludes(json, '"x-small":1000,')
+  assertStringIncludes(json, '"x-list":[-9223372036854775808,2]')
+  assertStringIncludes(json, '"x-base":{"n":18446744073709551615}')
+  // A merged key takes the text from its source.
+  assertStringIncludes(json, '"x-merged":{"n":18446744073709551615}')
+
+  const extensions = v.object({ 'x-big': v.unknown(), 'x-scale': v.unknown() })
+
+  assertEquals(v.parse(extensions, typed), {
+    'x-big': new ExactNumber('9223372036854775807'),
+    'x-scale': new ExactNumber('1.0')
+  })
+})
+
+Deno.test('convertDocument keeps each number of a YAML document with merge keys and tags', async () => {
+  const document =
+    'openapi: 3.0.3\ninfo:\n  title: Pets\n  version: "1"\npaths: {}\n' +
+    'x-a: &a { n: 9223372036854775807, m: 1.0 }\nx-b: &b { n: 2, k: 18446744073709551615 }\n' +
+    'x-merged:\n  <<: [*a, *b]\n  m: 2.50\n' +
+    'x-tagged: !!float 9223372036854775807\nx-list:\n  - !!float 1.0\nx-text: "a !!float b"\n'
+
+  const { json } = await convertDocument({ document, to: '3.1' })
+
+  // An earlier source of `<<` comes before a later one, and the key of the
+  // mapping before both.
+  assertStringIncludes(json, '"x-merged":{"n":9223372036854775807,"m":2.50,"k":18446744073709551615}')
+  assertStringIncludes(json, '"x-tagged":9223372036854775807,')
+  assertStringIncludes(json, '"x-list":[1.0],')
+  assertStringIncludes(json, '"x-text":"a !!float b"')
+})
+
+Deno.test('convertDocument keeps each number of a JSON document, and of a YAML document with a date', async () => {
+  const fromJson = await convertDocument({
+    document: '{"openapi":"3.0.3","info":{"title":"T","version":"1"},"paths":{},"x-big":9223372036854775807}',
+    to: '3.1'
+  })
+  const withDate = await convertDocument({
+    document: 'openapi: 3.0.3\ninfo:\n  title: T\n  version: "1"\npaths: {}\nx-big: 9223372036854775807\nx-date: 2017-07-21\n',
+    to: '3.1',
+    indent: 2
+  })
+
+  assertStringIncludes(fromJson.json, '"x-big":9223372036854775807')
+  assertEquals(v.parse(v.object({ 'x-big': v.unknown() }), fromJson.typed), {
+    'x-big': new ExactNumber('9223372036854775807')
+  })
+
+  assertStringIncludes(withDate.json, '"x-big": 9223372036854775807,')
+  assertEquals(v.parse(v.object({ 'x-big': v.unknown(), 'x-date': v.unknown() }), withDate.typed), {
+    'x-big': new ExactNumber('9223372036854775807'),
+    'x-date': new Date('2017-07-21')
+  })
+})
+
+Deno.test('parseExactJson reads a number that a double does not hold as its text', () => {
+  assertEquals(parseExactJson('{"a":9223372036854775807,"b":1.0,"c":1,"d":[0.5,1e400]}'), {
+    a: new ExactNumber('9223372036854775807'),
+    b: new ExactNumber('1.0'),
+    c: 1,
+    d: [0.5, new ExactNumber('1e400')]
+  })
 })
 
 Deno.test('convertDocument throws a ConvertError for a document with no version', async () => {

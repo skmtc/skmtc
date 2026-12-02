@@ -1,8 +1,15 @@
 //! OpenAPI 3.2 to 3.1.
 //!
 //! OpenAPI 3.1 cannot say the things that 3.2 added. Each of them moves to an
-//! `x-` extension with a warning, so nothing is lost and the 3.1 to 3.2 step
-//! can put it back. The few that have an exact 3.1 form use that form.
+//! `x-` extension with a warning, so nothing is lost. The few that have an
+//! exact 3.1 form use that form.
+//!
+//! The 3.1 to 3.2 step puts back each field that this step keeps as an
+//! extension, and `dataValue` when the example also has `serializedValue`.
+//! Some things do not come back: an XML `nodeType` that 3.1 cannot say, a
+//! `dataValue` with no `serializedValue` (it stays `value`), and the copies
+//! that replace a `$ref` to `components.mediaTypes`. The README of the crate
+//! has the full list.
 //!
 //! The pointer of a note is the place in the source document, before a move.
 

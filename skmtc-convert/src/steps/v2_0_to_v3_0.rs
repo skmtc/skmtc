@@ -946,10 +946,12 @@ fn fix_one_schema(schema: &mut Value) {
         Some(Value::Array(types)) => Some((types.iter().filter(|item| !is_null(item)).cloned().collect::<Vec<Value>>(), types.iter().any(is_null))),
         _ => None,
     };
-    // More than one type is a `oneOf`. With a `oneOf` that is not a list
-    // there is no place for them, and `type` stays as it is.
-    let one_of_can_take = matches!(schema.get("oneOf"), None | Some(Value::Array(_)));
-    if let Some((mut rest, has_null)) = types.filter(|(rest, _)| rest.len() < 2 || one_of_can_take) {
+    // More than one type is a `oneOf`. A schema that has a `oneOf` already
+    // must match both, so the types go in their own `oneOf` in an `allOf`
+    // member. With no place for them, `type` stays as it is.
+    let one_of_is_free = schema.get("oneOf").is_none();
+    let all_of_can_take = matches!(schema.get("allOf"), None | Some(Value::Array(_)));
+    if let Some((mut rest, has_null)) = types.filter(|(rest, _)| rest.len() < 2 || one_of_is_free || all_of_can_take) {
         match rest.len() {
             0 => {
                 util::remove(schema, "type");
@@ -957,10 +959,15 @@ fn fix_one_schema(schema: &mut Value) {
             1 => util::set(schema, "type", rest.remove(0)),
             _ => {
                 util::remove(schema, "type");
-                let choices = rest.into_iter().map(|item| util::object(vec![("type", item)]));
-                match util::get_mut(schema, "oneOf") {
-                    Some(Value::Array(one_of)) => one_of.extend(choices),
-                    _ => util::set(schema, "oneOf", Value::Array(choices.collect())),
+                let choices = Value::Array(rest.into_iter().map(|item| util::object(vec![("type", item)])).collect());
+                if one_of_is_free {
+                    util::set(schema, "oneOf", choices);
+                } else {
+                    let member = util::object(vec![("oneOf", choices)]);
+                    match util::get_mut(schema, "allOf") {
+                        Some(Value::Array(all_of)) => all_of.push(member),
+                        _ => util::set(schema, "allOf", Value::Array(vec![member])),
+                    }
                 }
             }
         }
@@ -1842,21 +1849,34 @@ fn resolve_schema<'a>(schemas: &'a Value, reference: &str) -> Option<&'a Value> 
     })
 }
 
-/// `seen` has the references on the way here, to stop at a cycle.
-fn schema_kind<'a>(schema: &'a Value, schemas: &'a Value, seen: &mut Vec<&'a str>, depth: usize) -> Kind {
+/// The references that `schema_kind` follows. `seen` has the references on
+/// the way here, to stop at a cycle. `known` has the kind of each reference
+/// that the walk has already read, so a schema that many paths reach is read
+/// once. Without it a chain of shared references takes exponential time.
+#[derive(Default)]
+struct KindWalk<'a> {
+    seen: Vec<&'a str>,
+    known: HashMap<&'a str, Kind>,
+}
+
+fn schema_kind<'a>(schema: &'a Value, schemas: &'a Value, walk: &mut KindWalk<'a>, depth: usize) -> Kind {
     if !matches!(schema, Value::Object(_)) || depth >= MAX_DEPTH {
         return Kind::Other;
     }
     if let Some(reference) = util::str_at(schema, "$ref") {
-        if seen.contains(&reference) {
+        if let Some(kind) = walk.known.get(reference) {
+            return *kind;
+        }
+        if walk.seen.contains(&reference) {
             return Kind::Other;
         }
         let Some(target) = resolve_schema(schemas, reference) else {
             return Kind::Other;
         };
-        seen.push(reference);
-        let kind = schema_kind(target, schemas, seen, depth + 1);
-        seen.pop();
+        walk.seen.push(reference);
+        let kind = schema_kind(target, schemas, walk, depth + 1);
+        walk.seen.pop();
+        walk.known.insert(reference, kind);
         return kind;
     }
     match schema.get("type") {
@@ -1883,7 +1903,7 @@ fn schema_kind<'a>(schema: &'a Value, schemas: &'a Value, seen: &mut Vec<&'a str
     for key in ["allOf", "anyOf", "oneOf"] {
         if let Some(Value::Array(members)) = schema.get(key) {
             for member in members {
-                match schema_kind(member, schemas, seen, depth + 1) {
+                match schema_kind(member, schemas, walk, depth + 1) {
                     Kind::Object => return Kind::Object,
                     Kind::Array => found = Kind::Array,
                     _ => {}
@@ -1892,6 +1912,13 @@ fn schema_kind<'a>(schema: &'a Value, schemas: &'a Value, seen: &mut Vec<&'a str
         }
     }
     found
+}
+
+/// A media type that a JSON example can go under: a JSON type, or a range
+/// that includes JSON.
+fn can_hold_json(media_type: &str) -> bool {
+    let essence = media_type.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+    essence.contains("json") || essence == "*/*" || essence == "application/*"
 }
 
 fn example_holder(value: Value) -> Value {
@@ -1933,13 +1960,17 @@ fn convert_response(
         examples = std::mem::take(members);
         old.push("examples");
     }
+    // A key with no `/` is not a media type. Some documents name the fields
+    // of the example there, so these keys together are taken as one example.
+    let (examples, stray): (Members, Members) = examples.into_iter().partition(|(name, _)| name.contains('/'));
+    let mut examples = examples;
 
     let mut content: Members = Vec::new();
     if let Some(mut schema) = schema {
         fix_schema(&mut schema);
         let kind = match listed {
             Some(_) => None,
-            None => Some(schema_kind(&schema, context.schemas, &mut Vec::new(), 0)),
+            None => Some(schema_kind(&schema, context.schemas, &mut KindWalk::default(), 0)),
         };
         // After the kind is known: it reads `type: file` at the top.
         walk_schema(&mut schema, 0, &mut file_to_binary);
@@ -1958,13 +1989,11 @@ fn convert_response(
         }
         // In 2.0 the schema is the schema of the response whatever its
         // media type, so an example for a media type that `produces` does
-        // not list gets the schema too. A key with no `/` is not a media
-        // type (some documents name the fields of the example there), so it
-        // is left as it is.
+        // not list gets the schema too.
         let more: Vec<String> = examples
             .iter()
             .map(|(name, _)| name.to_string())
-            .filter(|name| name.contains('/') && !media_types.contains(name))
+            .filter(|name| !media_types.contains(name))
             .collect();
         for media_type in media_types.into_iter().chain(more) {
             let media_place = util::child_pointer(&content_place, &media_type);
@@ -1986,12 +2015,59 @@ fn convert_response(
         moves.add(util::child_pointer(&util::child_pointer(place, "examples"), &media_type), format!("{media_place}/examples/response/value"));
         content.push((media_type, util::object(vec![("examples", example_holder(example))])));
     }
+    // The keys that are not media types are the fields of one example. The
+    // fields of an object are JSON, so the example goes to the first media
+    // type that can hold JSON and has no example. With no media type at all
+    // it is `application/json`.
+    let mut kept_stray = None;
+    if !stray.is_empty() {
+        let examples_place = util::child_pointer(place, "examples");
+        let examples_pointer = util::child_pointer(pointer, "examples");
+        if content.is_empty() {
+            content.push(("application/json".into(), Value::Object(Vec::new())));
+        }
+        let free = content.iter_mut().find(|(media_type, media)| can_hold_json(media_type) && media.get("examples").is_none());
+        match free {
+            Some((media_type, media)) => {
+                let value_place = format!("{}/examples/response/value", util::child_pointer(&content_place, media_type));
+                for (name, _) in &stray {
+                    moves.add(util::child_pointer(&examples_place, name), util::child_pointer(&value_place, name));
+                }
+                notes.push(Note::warning(
+                    &examples_pointer,
+                    format!("The keys of `examples` that are not media types are taken as the fields of one example for `{media_type}`."),
+                ));
+                if let Value::Object(members) = media {
+                    members.push(("examples".into(), example_holder(Value::Object(stray))));
+                }
+            }
+            None => {
+                // The first `x-examples` name that the response does not use.
+                let key = (1..)
+                    .map(|n: usize| if n == 1 { "x-examples".to_string() } else { format!("x-examples-{n}") })
+                    .find(|key| response.get(key).is_none())
+                    .unwrap_or_default();
+                let kept_place = util::child_pointer(place, &key);
+                for (name, _) in &stray {
+                    moves.add(util::child_pointer(&examples_place, name), util::child_pointer(&kept_place, name));
+                }
+                notes.push(Note::warning(
+                    &examples_pointer,
+                    format!("The keys of `examples` that are not media types are kept as `{key}`, because no JSON media type in `content` is free for them."),
+                ));
+                kept_stray = Some((key, Value::Object(stray)));
+            }
+        }
+    }
     if content.is_empty() {
         for key in old {
             util::remove(response, key);
         }
     } else {
         put_in_place_of(response, &old, "content", Value::Object(content));
+    }
+    if let Some((key, kept)) = kept_stray {
+        util::set(response, &key, kept);
     }
 
     if let Some(Value::Object(headers)) = util::get_mut(response, "headers") {
@@ -2978,11 +3054,83 @@ mod tests {
             ),
             json(r#"{"application/json":{"schema":{"type":"object"}},"application/xml":{"schema":{"type":"object"},"examples":{"response":{"value":"<a/>"}}}}"#)
         );
-        // A key that is not a media type gets no schema.
+        // A key that is not a media type is a field of one example.
         assert_eq!(
             response_content(r#","produces":["application/json"]"#, "", r#"{"description":"ok","schema":{"type":"object"},"examples":{"code":1}}"#),
-            json(r#"{"application/json":{"schema":{"type":"object"}},"code":{"examples":{"response":{"value":1}}}}"#)
+            json(r#"{"application/json":{"schema":{"type":"object"},"examples":{"response":{"value":{"code":1}}}}}"#)
         );
+    }
+
+    #[test]
+    fn example_keys_that_are_not_media_types_never_become_content_keys() {
+        // With no `produces`, the media type comes from the schema.
+        let response = r#"{"description":"ok","schema":{"type":"object"},"examples":{"id":1,"name":"x"}}"#;
+        assert_eq!(
+            response_content("", "", response),
+            json(r#"{"application/json":{"schema":{"type":"object"},"examples":{"response":{"value":{"id":1,"name":"x"}}}}}"#)
+        );
+        let (_, notes) = run(&with_operation(&format!(r#"{{"responses":{{"200":{response}}}}}"#)));
+        assert_eq!(warnings(&notes), 1);
+        // A response with no schema.
+        assert_eq!(
+            response_content("", "", r#"{"description":"ok","examples":{"id":1}}"#),
+            json(r#"{"application/json":{"examples":{"response":{"value":{"id":1}}}}}"#)
+        );
+        // Each media type has an example already, so the other keys are
+        // kept on the response.
+        check(
+            &with_operation(
+                r#"{"responses":{"200":{"description":"ok","x-examples":0,"schema":{"type":"object"},"examples":{"application/xml":"<a/>","id":1}}}}"#,
+            ),
+            &with_operation_3(
+                r#"{"responses":{"200":{"description":"ok","x-examples":0,"content":{"application/xml":{"schema":{"type":"object"},"examples":{"response":{"value":"<a/>"}}}},"x-examples-2":{"id":1}}}}"#,
+            ),
+        );
+        // The fields of an object are JSON, so they skip a media type that
+        // is not JSON.
+        assert_eq!(
+            response_content(
+                r#","produces":["text/plain","application/json"]"#,
+                "",
+                r#"{"description":"ok","schema":{"type":"object"},"examples":{"id":1}}"#
+            ),
+            json(r#"{"text/plain":{"schema":{"type":"object"}},"application/json":{"schema":{"type":"object"},"examples":{"response":{"value":{"id":1}}}}}"#)
+        );
+        check(
+            &with_operation(r#"{"produces":["text/plain"],"responses":{"200":{"description":"ok","schema":{"type":"string"},"examples":{"id":1}}}}"#),
+            &with_operation_3(r#"{"responses":{"200":{"description":"ok","content":{"text/plain":{"schema":{"type":"string"}}},"x-examples":{"id":1}}}}"#),
+        );
+    }
+
+    #[test]
+    fn a_type_list_and_a_one_of_must_both_hold() {
+        check_definition(
+            r#"{"type":["string","integer"],"x-oneOf":[{"enum":["a"]},{"enum":[1]}]}"#,
+            r#"{"oneOf":[{"enum":["a"]},{"enum":[1]}],"allOf":[{"oneOf":[{"type":"string"},{"type":"integer"}]}]}"#,
+        );
+        check_definition(
+            r#"{"type":["string","integer"],"oneOf":[{"enum":["a"]}],"allOf":[{"minLength":1}]}"#,
+            r#"{"oneOf":[{"enum":["a"]}],"allOf":[{"minLength":1},{"oneOf":[{"type":"string"},{"type":"integer"}]}]}"#,
+        );
+    }
+
+    #[test]
+    fn a_chain_of_shared_references_is_read_once_per_reference() {
+        // Each level names the next one twice. Without a memory of each
+        // reference this reads 2^40 paths.
+        let levels = 40;
+        let mut definitions: Vec<String> = (0..levels)
+            .map(|i| format!(r##""D{i}":{{"anyOf":[{{"$ref":"#/definitions/D{n}"}},{{"$ref":"#/definitions/D{n}"}}]}}"##, n = i + 1))
+            .collect();
+        definitions.push(format!(r#""D{levels}":{{"type":"string"}}"#));
+        let input = format!(
+            r##"{{"swagger":"2.0","paths":{{"/p":{{"get":{{"responses":{{"200":{{"description":"ok","schema":{{"$ref":"#/definitions/D0"}}}}}}}}}}}},"definitions":{{{}}}}}"##,
+            definitions.join(",")
+        );
+        let start = std::time::Instant::now();
+        let (output, _) = run(&input);
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        assert!(output.contains(r##""content":{"*/*":{"schema":{"$ref":"#/components/schemas/D0"}}}"##));
     }
 
     #[test]

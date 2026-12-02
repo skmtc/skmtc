@@ -1,7 +1,14 @@
 import * as v from 'valibot'
 import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
-import { convertDocument, ConvertError, OPENAPI_VERSIONS, toOpenApiVersion } from '@/lib/convert-headless.ts'
+import {
+  convertDocument,
+  ConvertError,
+  ExactNumber,
+  OPENAPI_VERSIONS,
+  parseExactJson,
+  toOpenApiVersion
+} from '@/lib/convert-headless.ts'
 import type { ConvertNote, OpenApiVersion } from '@/lib/convert-headless.ts'
 import { SchemaFile, toSchemaSource } from '@/lib/schema-file.ts'
 import { failWithInvalidArg, failWithRecipe } from '@/lib/strict-mode.ts'
@@ -100,7 +107,8 @@ const toProjectDocument = async (projectName: string): Promise<string | undefine
  *
  * - The document can be the first argument, a URL, or the schema source of
  *   `--project`. The overlays of a project config are not applied.
- * - The output has the format of the document. `--format` sets it.
+ * - The output has the format of the text of the document: JSON for text
+ *   that starts with `{`, and YAML for other text. `--format` sets it.
  * - Notes for the reader go to stderr, so stdout holds only the document.
  *
  * Exit codes: 0, 1 with `--strict` when the conversion lost something, and
@@ -184,7 +192,9 @@ const runConvert = async ({
     throw new ConvertError(error instanceof Error ? error.message : String(error))
   })
 
-  const outputFormat = jsonFlag ? 'json' : (format ?? schema.fileType)
+  // The text sets the format, not the extension: a `.yaml` file can hold
+  // JSON, and the module reads text that starts with `{` as JSON.
+  const outputFormat = jsonFlag ? 'json' : (format ?? toTextFormat(schema.contents))
 
   const converted = await convertDocument({ document: schema.contents, to: target, indent: 2 })
 
@@ -227,7 +237,7 @@ const runConvert = async ({
     ? schema.contents
     : outputFormat === 'json'
       ? `${converted.json}\n`
-      : await toYaml(converted.typed ?? JSON.parse(converted.json))
+      : await toYaml(converted.typed ?? parseExactJson(converted.json))
 
   if (output === undefined) {
     await writeStdout(text)
@@ -263,9 +273,39 @@ const toJsonResult = ({ from, to, notes, document }: JsonResult): string => {
   return `${head},\n  "document": ${value}\n}\n`
 }
 
-/** The document as YAML. Only this output loads the YAML code. */
+/**
+ * The document as YAML, with each `ExactNumber` as its text. The YAML
+ * writer takes only JS numbers, so an `ExactNumber` goes in as a name that
+ * no text of the document has, and its text then takes the place of that
+ * name. Only this output loads the YAML code.
+ */
 const toYaml = async (document: unknown): Promise<string> => {
   const { stringify } = await import('@std/yaml/stringify')
 
-  return stringify(document)
+  const prefix = `skmtc-exact-number-${crypto.randomUUID()}-`
+  const texts: string[] = []
+
+  const withNames = (value: unknown): unknown => {
+    if (value instanceof ExactNumber) {
+      texts.push(value.text)
+
+      return `${prefix}${texts.length - 1}`
+    }
+
+    if (Array.isArray(value)) {
+      return value.map(withNames)
+    }
+
+    if (typeof value === 'object' && value !== null && !(value instanceof Date)) {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withNames(item)]))
+    }
+
+    return value
+  }
+
+  const yaml = stringify(withNames(document))
+
+  return texts.length === 0
+    ? yaml
+    : yaml.replaceAll(new RegExp(`${prefix}(\\d+)`, 'g'), (_name, index: string) => texts[Number(index)] ?? '')
 }

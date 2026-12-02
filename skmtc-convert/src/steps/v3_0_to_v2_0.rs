@@ -1204,16 +1204,20 @@ fn keep_request_bodies(root: &mut Value, ctx: &mut Context) {
     };
     // A `$ref` into a request body, such as to the schema of one of its
     // media types, needs the request body to stay. A copy in an operation
-    // has another shape.
+    // has another shape. A pointer can also get there through the `$ref`
+    // of a request body in an operation, so each pointer counts as the
+    // place that it finds too.
     let mut inside: Vec<String> = Vec::new();
     for reference in local_refs(&ctx.source) {
-        if let Some(parts) = pointer_parts(reference)
-            && let [components, section, name, _, ..] = parts.as_slice()
-            && components == "components"
-            && section == "requestBodies"
-            && !inside.contains(name)
-        {
-            inside.push(name.clone());
+        let found = ctx.walk(reference).map(|(path, _)| path);
+        for parts in [pointer_parts(reference), found].into_iter().flatten() {
+            if let [components, section, name, _, ..] = parts.as_slice()
+                && components == "components"
+                && section == "requestBodies"
+                && !inside.contains(name)
+            {
+                inside.push(name.clone());
+            }
         }
     }
     let mut kept: Members = Vec::new();
@@ -1761,6 +1765,9 @@ fn convert_parameter(parameter: &mut Value, pointer: &str, ctx: &mut Context) {
     }
     let format = match (is_array, in_query, style) {
         (true, true, None | Some("form")) => Some(if explodes { "multi" } else { "csv" }),
+        // With `explode: true`, these styles repeat the name for each item,
+        // as `multi` does.
+        (true, true, Some("spaceDelimited" | "pipeDelimited")) if explodes => Some("multi"),
         (true, true, Some("spaceDelimited")) => Some("ssv"),
         (true, true, Some("pipeDelimited")) => Some("pipes"),
         // `csv` is the default of Swagger 2.0, and all that a path or a
@@ -2581,6 +2588,27 @@ fn convert_discriminator(schema: &mut Value, pointer: &str, ctx: &mut Context) {
             format!("Swagger 2.0 asks that the discriminator property is required. `{property}` is now in `required`."),
         );
     }
+    // Members other than `propertyName` and `mapping`, such as extensions,
+    // have no place in 2.0. The whole Discriminator Object then stays as
+    // `x-discriminator`, next to the name.
+    let has_other_members = schema
+        .get("discriminator")
+        .and_then(util::members)
+        .is_some_and(|members| members.iter().any(|(key, _)| !["propertyName", "mapping"].contains(&&**key)));
+    if has_other_members {
+        if ctx.move_to_extension(schema, "discriminator", "x-discriminator", pointer) {
+            let at = util::members(schema)
+                .and_then(|members| members.iter().position(|(key, _)| &**key == "x-discriminator"))
+                .unwrap_or(usize::MAX);
+            insert(schema, at, "discriminator", name);
+            ctx.warn(
+                &discriminator_pointer,
+                "The discriminator of Swagger 2.0 is only the name of a property, and this Discriminator Object has other members. \
+                 All of it is kept as `x-discriminator`.",
+            );
+        }
+        return;
+    }
     let Some((at, mut discriminator)) = take(schema, "discriminator") else {
         return;
     };
@@ -2979,6 +3007,15 @@ mod tests {
     }
 
     #[test]
+    fn a_discriminator_with_other_members_is_kept_whole_as_x_discriminator() {
+        let notes = check(
+            r##""paths":{},"components":{"schemas":{"A":{"type":"object","properties":{"kind":{"type":"string"}},"required":["kind"],"discriminator":{"propertyName":"kind","mapping":{"dog":"#/components/schemas/Dog"},"x-foo":1}}}}"##,
+            r##""paths":{},"definitions":{"A":{"type":"object","properties":{"kind":{"type":"string"}},"required":["kind"],"discriminator":"kind","x-discriminator":{"propertyName":"kind","mapping":{"dog":"#/definitions/Dog"},"x-foo":1}}}"##,
+        );
+        assert_eq!(warnings(&notes), ["#/components/schemas/A/discriminator"]);
+    }
+
+    #[test]
     fn a_discriminator_property_that_the_schema_defines_becomes_required() {
         let notes = check(
             r#""paths":{},"components":{"schemas":{"Pet":{"type":"object","discriminator":{"propertyName":"kind"},"properties":{"kind":{"type":"string"}}}}}"#,
@@ -3073,6 +3110,9 @@ mod tests {
         assert_eq!(parameter("query", r#","style":"form","explode":false"#).as_deref(), Some("csv"));
         assert_eq!(parameter("query", r#","style":"spaceDelimited""#).as_deref(), Some("ssv"));
         assert_eq!(parameter("query", r#","style":"pipeDelimited","explode":false"#).as_deref(), Some("pipes"));
+        // Both styles with `explode: true` repeat the name, as `multi` does.
+        assert_eq!(parameter("query", r#","style":"spaceDelimited","explode":true"#).as_deref(), Some("multi"));
+        assert_eq!(parameter("query", r#","style":"pipeDelimited","explode":true"#).as_deref(), Some("multi"));
         assert_eq!(parameter("query", r#","x-collectionFormat":"tsv""#).as_deref(), Some("tsv"));
         assert_eq!(parameter("path", r#","style":"simple""#), None);
         assert_eq!(parameter("header", ""), None);
@@ -3588,6 +3628,15 @@ mod tests {
             r##""paths":{"/a":{"post":{"requestBody":{"$ref":"#/components/requestBodies/B"},"responses":{}}}},"components":{"requestBodies":{"B":{"content":{"application/json":{"schema":{"type":"object","properties":{"z":{"type":"string"}}}}}}},"schemas":{"S":{"$ref":"#/components/requestBodies/B/content/application~1json/schema/properties/z"}}}"##,
             r##""paths":{"/a":{"post":{"consumes":["application/json"],"parameters":[{"name":"body","in":"body","schema":{"type":"object","properties":{"z":{"type":"string"}}}}],"responses":{}}}},"definitions":{"S":{"$ref":"#/x-components/requestBodies/B/content/application~1json/schema/properties/z"}},"x-components":{"requestBodies":{"B":{"content":{"application/json":{"schema":{"type":"object","properties":{"z":{"type":"string"}}}}}}}}"##,
         );
+    }
+
+    #[test]
+    fn a_ref_into_a_request_body_through_the_ref_of_an_operation_keeps_it() {
+        let notes = check(
+            r##""paths":{"/a":{"post":{"requestBody":{"$ref":"#/components/requestBodies/RB"},"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/paths/~1a/post/requestBody/content/application~1json/schema"}}}}}}}},"components":{"requestBodies":{"RB":{"content":{"application/json":{"schema":{"type":"string"}}}}}}"##,
+            r##""paths":{"/a":{"post":{"consumes":["application/json"],"parameters":[{"name":"body","in":"body","schema":{"type":"string"}}],"produces":["application/json"],"responses":{"200":{"description":"ok","schema":{"$ref":"#/x-components/requestBodies/RB/content/application~1json/schema"}}}}}},"x-components":{"requestBodies":{"RB":{"content":{"application/json":{"schema":{"type":"string"}}}}}}"##,
+        );
+        assert_eq!(warnings(&notes), Vec::<&str>::new());
     }
 
     #[test]

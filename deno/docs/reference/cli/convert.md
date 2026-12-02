@@ -80,7 +80,8 @@ project config. It does not change the project.
 ### `-f, --format <format>`
 
 How to write the document: `yaml` or `json`. The default is the format
-of the `[document]`.
+of the text of the `[document]`, not its file name. A `.yaml` file that
+holds JSON gives JSON.
 
 ### `-o, --output <path>`
 
@@ -107,8 +108,21 @@ stderr.
 
 A conversion up loses nothing in most documents. A conversion down
 keeps what it can as `x-` extensions, and prints a warning for each
-one. The same step up reads those extensions, so a document that went
-down can come back.
+one. A step up reads only some of those extensions back:
+
+- 3.1 to 3.2 reads back the extensions of the 3.2 fields, such as
+  `x-query` and `x-itemSchema`.
+- 3.0 to 3.1 reads back `x-webhooks`.
+- 2.0 to 3.0 reads back `x-servers`, `x-nullable`, `x-oneOf`, `x-anyOf`
+  and `x-not`. It also reads back `x-deprecated` and `x-example` of a
+  parameter, and `x-summary`, `x-description` and `x-trace` of a Path
+  Item.
+
+The other extensions stay extensions. For example, a 3.1 schema that
+goes down to 3.0 and back up keeps `x-id` and `x-patternProperties`,
+and does not get `$id` and `patternProperties` back. The
+[skmtc-convert README](https://github.com/skmtc/skmtc/blob/main/skmtc-convert/README.md#extensions-that-keep-what-a-down-step-cannot-say)
+lists each extension and whether it comes back.
 
 | Step | What changes | What you can lose |
 | --- | --- | --- |
