@@ -20,6 +20,7 @@
     "./SwiftIndented": "./src/SwiftIndented.ts",
     "./SwiftBlock": "./src/SwiftBlock.ts",
     "./SwiftComment": "./src/SwiftComment.ts",
+    "./SwiftAttributes": "./src/SwiftAttributes.ts",
     "./SwiftAccess": "./src/SwiftAccess.ts",
     "./SwiftOptional": "./src/SwiftOptional.ts",
     "./SwiftInheritance": "./src/SwiftInheritance.ts",
@@ -51,7 +52,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.64.1"
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.2"
   },
   "lint": {
     "rules": {

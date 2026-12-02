@@ -39,17 +39,6 @@ Deno.test('SwiftBlock renders braces, and {} for no statements', () => {
   assertEquals(`${new SwiftBlock([undefined])}`, '{}')
 })
 
-Deno.test('SwiftBlock reads its statements when it renders', () => {
-  // The trap: a list can get its members after the constructor ran. A
-  // block that copied the array would render `{}`.
-  const statements: string[] = []
-  const block = new SwiftBlock(statements)
-
-  statements.push('return nil')
-
-  assertEquals(`${block}`, '{\n    return nil\n}')
-})
-
 Deno.test('SwiftComment renders each line as documentation, and nothing for no text', () => {
   assertEquals(
     `${new SwiftComment('A pet.\n\nIt has an owner. ')}`,
@@ -144,10 +133,11 @@ Deno.test('SwiftStringCase writes the string only where the name is not the stri
     `${new SwiftStringCase({ name: 'inProgress', value: 'in_progress' })}`,
     'case inProgress = "in_progress"'
   )
-  // A keyword in backticks is not its string.
+  // The backticks of a keyword are not a part of the name.
+  assertEquals(`${new SwiftStringCase({ name: '`default`', value: 'default' })}`, 'case `default`')
   assertEquals(
-    `${new SwiftStringCase({ name: '`default`', value: 'default' })}`,
-    'case `default` = "default"'
+    `${new SwiftStringCase({ name: '`default`', value: 'Default' })}`,
+    'case `default` = "Default"'
   )
   assertEquals(`${new SwiftStringCase({ name: 'value', value: '' })}`, 'case value = ""')
 })

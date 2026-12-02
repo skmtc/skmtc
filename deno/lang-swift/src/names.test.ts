@@ -30,8 +30,13 @@ Deno.test('SwiftName writes a type in upper camel case and a member in lower cam
 })
 
 Deno.test('SwiftName gives a valid name for any text', () => {
-  assertEquals(new SwiftName('2fa').toType(), '_2Fa')
-  assertEquals(new SwiftName('2fa').toMember(), '_2Fa')
+  assertEquals(new SwiftName('2fa').toType(), '_2fa')
+  assertEquals(new SwiftName('2fa').toMember(), '_2fa')
+  // The small letters after a digit are a part of its word.
+  assertEquals(new SwiftName('2nd line').toMember(), '_2ndLine')
+  assertEquals(new SwiftName('1st').toMember(), '_1st')
+  assertEquals(new SwiftName('api2_url').toMember(), 'api2Url')
+  assertEquals(new SwiftName('sha256Hash').toMember(), 'sha256Hash')
   assertEquals(new SwiftName('+1').toMember(), '_1')
   assertEquals(new SwiftName('').toType(), 'Value')
   assertEquals(new SwiftName('').toMember(), 'value')
@@ -148,7 +153,8 @@ Deno.test('SwiftFile refuses a re-export', () => {
 })
 
 Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
-  const toName = (frames: string[]) => toInlineTypeName(new StackTrail(frames))
+  const words = { item: 'Item', value: 'Value', body: 'Body', response: 'Response' }
+  const toName = (frames: string[]) => toInlineTypeName(new StackTrail(frames), words)
 
   assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'shipTo']), 'OrderShipTo')
   assertEquals(
@@ -168,4 +174,23 @@ Deno.test('toInlineTypeName names an inline schema from its place in the documen
     'OrderPayment'
   )
   assertEquals(toName(['components', 'schemas', 'Answer', 'anyOf', '3']), 'Answer3')
+})
+
+Deno.test('toInlineTypeName takes the words of a name from the generator', () => {
+  const words = { item: 'Element', value: 'Entry', body: 'Payload', response: 'Result' }
+  const toName = (frames: string[]) => toInlineTypeName(new StackTrail(frames), words)
+
+  assertEquals(
+    toName(['components', 'schemas', 'Order', 'properties', 'lines', 'items']),
+    'OrderLinesElement'
+  )
+  assertEquals(toName(['components', 'schemas', 'Order', 'additionalProperties']), 'OrderEntry')
+  assertEquals(
+    toName(['paths', '/pets', 'post', 'requestBody', 'content', 'application/json', 'schema']),
+    'PetsPostPayload'
+  )
+  assertEquals(
+    toName(['paths', '/pets', 'get', 'responses', '200', 'content', 'application/json', 'schema']),
+    'PetsGetResult200'
+  )
 })

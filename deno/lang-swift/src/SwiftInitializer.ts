@@ -33,11 +33,13 @@ export type SwiftInitializerArgs = {
 export class SwiftInitializer {
   access: SwiftAccess
   parameters: SwiftList<SwiftParameter>
+  indentedParameters: SwiftIndented
   body: SwiftBlock
 
   constructor({ parameters, statements, exported }: SwiftInitializerArgs) {
     this.access = new SwiftAccess({ exported })
     this.parameters = SwiftList.toParameters(parameters)
+    this.indentedParameters = new SwiftIndented(this.parameters)
     this.body = new SwiftBlock(statements)
   }
 
@@ -45,7 +47,7 @@ export class SwiftInitializer {
     return this.parameters.values.length === 0
       ? `${this.access}init() ${this.body}`
       : `${this.access}init(
-${new SwiftIndented(this.parameters)}
+${this.indentedParameters}
 ) ${this.body}`
   }
 }

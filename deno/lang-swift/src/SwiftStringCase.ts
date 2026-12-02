@@ -19,20 +19,24 @@ export type SwiftStringCaseArgs = {
  *
  * Swift gives a case with no raw value its own name as the string. So a
  * case whose name is its string is written with the name only, as a
- * person writes it.
+ * person writes it. The backticks of a keyword are not a part of the
+ * name: ``case `class` `` has the string `class`.
  */
 export class SwiftStringCase {
   name: string
   value: string
+  /** The string, where Swift does not give it from the name. */
+  rawValue: SwiftStringLiteral | undefined
 
   constructor({ name, value }: SwiftStringCaseArgs) {
     this.name = name
     this.value = value
+    this.rawValue = name.replaceAll('`', '') === value ? undefined : new SwiftStringLiteral(value)
   }
 
   toString(): string {
-    return this.name === this.value
+    return this.rawValue === undefined
       ? `case ${this.name}`
-      : `case ${this.name} = ${new SwiftStringLiteral(this.value)}`
+      : `case ${this.name} = ${this.rawValue}`
   }
 }

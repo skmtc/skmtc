@@ -1,7 +1,10 @@
 import { swiftKeywords, swiftReservedMembers, swiftReservedTypes } from '@/src/keywords.ts'
 
-/** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+/**
+ * One word of a name: letters with their capitals, letters of a script
+ * with no case, or digits with the small letters after them (`2nd`).
+ */
+const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+\p{Ll}*/gu
 
 /**
  * A name of the document, as Swift writes it.

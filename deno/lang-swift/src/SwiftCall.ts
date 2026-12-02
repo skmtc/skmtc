@@ -71,20 +71,25 @@ export type SwiftChainArgs = {
 export class SwiftChain {
   receiver: Stringable
   calls: SwiftList<SwiftChainedCall>
+  indentedCalls: SwiftIndented
 
   constructor({ receiver, calls }: SwiftChainArgs) {
     this.receiver = receiver
 
     this.calls = SwiftList.toLines(
-      new SwiftList(calls, { separator: '\n' }).values.map(call => new SwiftChainedCall(call))
+      calls
+        .filter((call): call is Stringable => call !== undefined && call !== null)
+        .map(call => new SwiftChainedCall(call))
     )
+
+    this.indentedCalls = new SwiftIndented(this.calls)
   }
 
   toString(): string {
     return this.calls.values.length === 0
       ? `${this.receiver}`
       : `${this.receiver}
-${new SwiftIndented(this.calls)}`
+${this.indentedCalls}`
   }
 }
 

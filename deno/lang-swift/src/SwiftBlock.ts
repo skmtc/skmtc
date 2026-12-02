@@ -18,26 +18,24 @@ export type SwiftBlockOptions = {
  * }
  * ```
  *
- * It reads its statements when it renders, so a list that grows after the
- * constructor is complete in the output. A block with no statements
- * renders `{}`.
+ * A block with no statements renders `{}`. The block takes its statements
+ * in the constructor. A member that gets its parts later is a
+ * {@link import('@/src/SwiftMemberSet.ts').SwiftMemberSet}.
  */
 export class SwiftBlock {
-  statements: SwiftListItem<Stringable>[]
-  separator: string
+  statements: SwiftList
+  body: SwiftIndented
 
   constructor(statements: SwiftListItem<Stringable>[], { separator = '\n' }: SwiftBlockOptions = {}) {
-    this.statements = statements
-    this.separator = separator
+    this.statements = new SwiftList(statements, { separator })
+    this.body = new SwiftIndented(this.statements)
   }
 
   toString(): string {
-    const statements = new SwiftList(this.statements, { separator: this.separator })
-
-    return statements.values.length === 0
+    return this.statements.values.length === 0
       ? '{}'
       : `{
-${new SwiftIndented(statements)}
+${this.body}
 }`
   }
 }

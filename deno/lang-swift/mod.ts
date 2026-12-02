@@ -20,7 +20,8 @@
  *   {@link SwiftFunctionValue}, {@link SwiftCall}, {@link SwiftArgument},
  *   {@link SwiftChain}, {@link SwiftExtension}, {@link SwiftMemberSet},
  *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList},
- *   {@link SwiftStringLiteral} and {@link SwiftComment}. Each is a class
+ *   {@link SwiftStringLiteral}, {@link SwiftComment},
+ *   {@link SwiftAttributes} and {@link SwiftDeprecated}. Each is a class
  *   that stores its parts and renders them in `toString()`.
  * - Names: {@link SwiftName}, {@link SwiftNameScope},
  *   {@link SwiftNestedTypes}, {@link SwiftFileTypes} and
@@ -78,7 +79,13 @@ export { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase
 export { SwiftList, type SwiftListItem, type SwiftListOptions } from '@/src/SwiftList.ts'
 export { SwiftIndented } from '@/src/SwiftIndented.ts'
 export { SwiftBlock, type SwiftBlockOptions } from '@/src/SwiftBlock.ts'
-export { SwiftComment } from '@/src/SwiftComment.ts'
+export { SwiftComment, SwiftCommentLine } from '@/src/SwiftComment.ts'
+export {
+  SwiftAttributes,
+  SwiftDeprecated,
+  isSwiftAttributed,
+  type SwiftAttributed
+} from '@/src/SwiftAttributes.ts'
 export { SwiftAccess, type SwiftAccessArgs } from '@/src/SwiftAccess.ts'
 export { SwiftOptional, type SwiftOptionalArgs } from '@/src/SwiftOptional.ts'
 export { SwiftInheritance } from '@/src/SwiftInheritance.ts'
@@ -118,7 +125,7 @@ export { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 
 export { SwiftName } from '@/src/SwiftName.ts'
 export { SwiftNameScope } from '@/src/SwiftNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+export { toInlineTypeName, type SwiftInlineWords } from '@/src/toInlineTypeName.ts'
 export {
   SwiftNestedTypes,
   SwiftFileTypes,

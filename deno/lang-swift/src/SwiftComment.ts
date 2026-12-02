@@ -1,4 +1,5 @@
 import type { Stringable } from '@skmtc/core/Stringable'
+import { SwiftList } from '@/src/SwiftList.ts'
 
 /**
  * A documentation comment above a declaration or a member, with a line
@@ -26,14 +27,26 @@ export class SwiftComment {
   toString(): string {
     const text = String(this.text ?? '').replaceAll('\0', '').trim()
 
-    if (text === '') {
-      return ''
-    }
+    // The text is read here, so its lines are made here.
+    return text === ''
+      ? ''
+      : `${SwiftList.toLines(text.split(/\r?\n/).map(line => new SwiftCommentLine(line)))}
+`
+  }
+}
 
-    const lines = text
-      .split(/\r?\n/)
-      .map(line => `///${line.trim() === '' ? '' : ` ${line.trimEnd()}`}`)
+/**
+ * One line of a documentation comment: `/// A pet in the store.`, or
+ * `///` for a line with no text.
+ */
+export class SwiftCommentLine {
+  text: string
 
-    return `${lines.join('\n')}\n`
+  constructor(text: string) {
+    this.text = text.trim()
+  }
+
+  toString(): string {
+    return this.text === '' ? '///' : `/// ${this.text}`
   }
 }

@@ -2,26 +2,47 @@ import type { StackTrail } from '@skmtc/core/StackTrail'
 import { SwiftName } from '@/src/SwiftName.ts'
 
 /**
- * What a keyword of the document adds to a type name. A keyword that is
- * not here adds itself (`get`, `allOf`). A `oneOf` and an `anyOf` add
- * nothing: the union has the name of its place, and a member has that
- * name and its number.
+ * The words that a generator chooses for the parts of a type name. A
+ * generator keeps them in its `base.ts`, beside its other names.
  */
-const keywordNames: ReadonlyMap<string, string> = new Map([
-  ['components', ''],
-  ['schemas', ''],
-  ['properties', ''],
-  ['paths', ''],
-  ['content', ''],
-  ['schema', ''],
-  ['application/json', ''],
-  ['oneOf', ''],
-  ['anyOf', ''],
-  ['requestBody', 'Body'],
-  ['responses', 'Response'],
-  ['items', 'Item'],
-  ['additionalProperties', 'Value']
-])
+export type SwiftInlineWords = {
+  /** For the items of an array: `Item` gives `OrderLinesItem`. */
+  item: string
+  /** For the values of a dictionary: `Value` gives `OrderLabelsValue`. */
+  value: string
+  /** For the body of a request: `Body` gives `PetsPostBody`. */
+  body: string
+  /** For a response: `Response` gives `PetsGetResponse200`. */
+  response: string
+}
+
+/**
+ * The keywords of the document that add nothing to a type name. A `oneOf`
+ * and an `anyOf` are here: the union has the name of its place, and a
+ * member has that name and its number. A keyword that is not here, and
+ * has no word of the generator, adds itself (`get`, `allOf`).
+ */
+const silentKeywords: readonly string[] = [
+  'components',
+  'schemas',
+  'properties',
+  'paths',
+  'content',
+  'schema',
+  'application/json',
+  'oneOf',
+  'anyOf'
+]
+
+/** What each keyword of the document adds to a type name, with the words of the generator. */
+const toKeywordNames = ({ item, value, body, response }: SwiftInlineWords): Map<string, string> =>
+  new Map([
+    ...silentKeywords.map((keyword): [string, string] => [keyword, '']),
+    ['requestBody', body],
+    ['responses', response],
+    ['items', item],
+    ['additionalProperties', value]
+  ])
 
 /**
  * The keywords whose next frame is a key that the author of the document
@@ -85,9 +106,14 @@ const toKeyPart = (key: string, keyOf: string): string =>
  *
  * A type that is declared inside its parent needs no name of this kind:
  * see {@link import('@/src/SwiftTypeScope.ts').SwiftNestedTypes}.
+ *
+ * The words `Item`, `Value`, `Body` and `Response` in these examples are
+ * the `words` of the generator: this package chooses none.
  */
-export const toInlineTypeName = (stackTrail: StackTrail): string =>
-  new SwiftName(
+export const toInlineTypeName = (stackTrail: StackTrail, words: SwiftInlineWords): string => {
+  const keywordNames = toKeywordNames(words)
+
+  return new SwiftName(
     stackTrail
       .toSchemaPointer()
       .split('/')
@@ -104,3 +130,4 @@ export const toInlineTypeName = (stackTrail: StackTrail): string =>
       )
       .parts.join(' ')
   ).toType()
+}

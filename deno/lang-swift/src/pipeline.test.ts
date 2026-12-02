@@ -10,6 +10,7 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { createEnum } from '@/src/createIdentifier.ts'
+import { SwiftAttributes, SwiftDeprecated } from '@/src/SwiftAttributes.ts'
 import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftEnumCase } from '@/src/SwiftEnumCase.ts'
 import { SwiftName } from '@/src/SwiftName.ts'
@@ -200,6 +201,24 @@ Deno.test('a description argument comes before the comment of the value', () => 
     `${swift.toDefinition({ context, identifier, value: { comment: new SwiftComment('From the value.'), toString: () => 'Int' } })}`,
     '/// From the value.\npublic typealias Pet = Int'
   )
+})
+
+Deno.test('a definition writes the attributes of its value between the comment and the head', () => {
+  const identifier = swift.toIdentifier({ name: 'listPets', type: 'func' })
+  // A definition reads one field of the context when it is made.
+  const context = { capturesRender: false } as never
+
+  const value = {
+    comment: new SwiftComment('List the pets.'),
+    attributes: new SwiftAttributes([new SwiftDeprecated(), undefined]),
+    toString: () => '() {}'
+  }
+
+  assertEquals(
+    `${swift.toDefinition({ context, identifier, value })}`,
+    '/// List the pets.\n@available(*, deprecated)\npublic func listPets() {}'
+  )
+  assertEquals(`${new SwiftAttributes([undefined])}`, '')
 })
 
 Deno.test('the lang refuses an identifier of another language', () => {
