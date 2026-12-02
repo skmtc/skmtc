@@ -1,49 +1,69 @@
-import { IdentifierBase } from '@skmtc/core'
-import type { IdentifierBaseArgs, IdentifierType } from '@skmtc/core'
-import type { CsEntityType } from './createIdentifier.ts'
+// No own-path export in core: IdentifierBaseArgs.
+import type { IdentifierBaseArgs } from '@skmtc/core'
+import { IdentifierBase } from '@skmtc/core/dsl'
+import type { IdentifierType } from '@skmtc/core/dsl'
+import type { CsEntityType } from '@/src/createIdentifier.ts'
 
 /**
- * The non-`name` parts of a C# identifier — core's neutral
- * {@link IdentifierType} with its `type` narrowed to C#'s fixed
- * {@link CsEntityType} vocabulary. This is the named form generators annotate
- * `toIdentifierType` with; a projection-base veneer threads it as the config's
- * `IdType` so the return tightens with no recast. The engine spreads it into
- * `lang.toIdentifier({ name, ...identifierType })`.
+ * What a C# projection's `toIdentifierType` returns: core's
+ * {@link IdentifierType} with its `type` narrowed to {@link CsEntityType}.
  */
 export type CsIdentifierType = IdentifierType & { type: CsEntityType }
 
-/**
- * Constructor arguments for {@link CsIdentifier} — the neutral
- * {@link IdentifierBaseArgs} plus this language's typed `type`.
- */
+/** Constructor arguments for {@link CsIdentifier}. */
 export type CsIdentifierArgs = IdentifierBaseArgs & {
   type: CsEntityType
 }
 
 /**
- * C#'s concrete {@link IdentifierBase}: adds the typed `type`
- * ({@link CsEntityType}) the renderer reads to pick its declaration shell
- * (`sealed partial record` / `abstract partial record` / `enum` /
- * `sealed partial class` / `interface`).
+ * C#'s identifier: a name and the kind of declaration it names.
  *
- * The engine holds it as the neutral `IdentifierBase` (reading only
- * `.name`); `CsDefinition` narrows back to `CsIdentifier` via
- * {@link isCsIdentifier} to read `type`.
+ * It renders the head of its own declaration, up to the place where the
+ * value starts:
+ *
+ * | Kind | Head |
+ * |---|---|
+ * | `record` | `public sealed partial record Pet` |
+ * | `enum` | `public enum PetStatus` |
+ * | `class` | `public sealed partial class Tags` |
+ * | `interface` | `public partial interface IPetsClient` |
+ * | `alias` | `global using PetId = ` |
+ *
+ * {@link import('@/src/CsDefinition.ts').CsDefinition} puts the value
+ * after it. To write the name into generated code, read `.name`.
+ *
+ * A record, a class and an interface are `partial`: a hand-written file
+ * of the project can add members to the generated type.
+ *
+ * An identifier with `exported: false` is `internal`: the project reads
+ * it, and code outside the assembly does not. An alias has no visibility.
  */
 export class CsIdentifier extends IdentifierBase {
-  /** Per-language declaration type — drives the declaration shell. */
   type: CsEntityType
 
   constructor({ name, typeName, exported, type }: CsIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
   }
+
+  override toString(): string {
+    const visibility = this.exported ? 'public' : 'internal'
+
+    switch (this.type) {
+      case 'record':
+        return `${visibility} sealed partial record ${this.name}`
+      case 'enum':
+        return `${visibility} enum ${this.name}`
+      case 'class':
+        return `${visibility} sealed partial class ${this.name}`
+      case 'interface':
+        return `${visibility} partial interface ${this.name}`
+      case 'alias':
+        return `global using ${this.name} = `
+    }
+  }
 }
 
-/**
- * Type guard narrowing a neutral {@link IdentifierBase} to a
- * {@link CsIdentifier} — the cast-free way the renderer reads `type`.
- */
-export const isCsIdentifier = (identifier: IdentifierBase): identifier is CsIdentifier => {
-  return identifier instanceof CsIdentifier
-}
+/** Narrows a neutral {@link IdentifierBase} to a {@link CsIdentifier}. */
+export const isCsIdentifier = (identifier: IdentifierBase): identifier is CsIdentifier =>
+  identifier instanceof CsIdentifier

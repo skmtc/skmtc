@@ -1,37 +1,29 @@
 /**
  * @module @skmtc/lang-csharp
  *
- * SKMTC language package for **C#** — the third language on the frozen
- * seam (TypeScript, Kotlin, C#).
+ * The C# target-language layer for Skmtc generators.
  *
- * Contents (arc spec: ../../notes/lang/31-csharp-kickoff.md → CS-A
- * binding spec):
- *   - the naming layer: `CsEntityType` (`record` / `enum` at CS-A) with
- *     spelled-out identifier factories, `sanitizePropertyName` (the `@`
- *     verbatim-identifier escape), `toNamespaceName` (export path →
- *     dotted namespace), enum member naming with full-set dedup
- *   - concrete `CsFile` / `CsImport` / `CsDefinition` subclasses of the
- *     neutral bases in `@skmtc/core` — each renders itself in its own
- *     `toString()`
- *   - the construct helpers: `CsPropertyList` (nominal-record property
- *     members), `CsAttribute`
- *   - the value protocols `CsDefinition` reads off a Definition's value:
- *     `CsAttributed` (class-level attributes), `CsDocumented` (XML-doc
- *     summary), `CsBased` (base-type clause — declared at CS-A, rendered
- *     at CS-B)
- *   - `withDescription` (XML-doc block, XML-escaped in lang)
+ * A generator that imports its snippet base and its projection base from
+ * this package writes C#. The package has three groups of exports:
  *
- * Grammar/policy split: `System.Text.Json` is never named in this
- * package — the lang renders any attribute it is handed; serialization
- * flavor is generator policy (`gen-csharp`'s value files, the
- * Newtonsoft-sibling clone seam).
+ * - The language seam: {@link csharp} (the `Lang`), {@link CsSnippet},
+ *   {@link CsFile}, {@link CsImport}, {@link CsIdentifier},
+ *   {@link CsDefinition}, the `register` functions and the projection
+ *   base.
+ * - Producers for C# syntax: {@link CsRecord}, {@link CsProperty},
+ *   {@link CsEnum}, {@link CsEnumMember}, {@link CsAttribute},
+ *   {@link CsHeritage}, {@link CsAliasTarget}, {@link CsGeneric},
+ *   {@link CsNullable}, {@link CsQualifiedName}, {@link CsBlock},
+ *   {@link CsIndented}, {@link CsList} and {@link CsDocComment}. Each is
+ *   a class that stores its parts and renders them in `toString()`.
+ * - Names and literals: {@link CsName}, {@link CsNameScope},
+ *   {@link toInlineTypeName}, {@link findInlineType},
+ *   {@link toStringLiteral}, {@link toNamespaceName}.
  *
- * The write path: the `csharp` Lang object (Drivers read it off the
- * projection class's inherited static — generators never call it),
- * `CsSnippet` (keyless registers), the `register` /
- * `defineAndRegister` functions, and the `toCsModelProjectionBase`
- * veneer (own-file `register` + explicit cross-file `registerInto`).
- * Operation veneers are demand-driven and arrive with CS-C.
+ * Each module has an export path of its own
+ * (`@skmtc/lang-csharp/CsSnippet`). A generator imports from those paths.
+ *
+ * Generated code targets C# 12 and .NET 8 or later.
  */
 
 /** The language id this package targets. */
@@ -40,61 +32,60 @@ export const langId = 'csharp' as const
 /** File extensions this language package renders. */
 export const fileExtensions = ['.cs'] as const
 
+export { csharp } from '@/src/CsLang.ts'
+export { CsSnippet } from '@/src/CsSnippet.ts'
+export { CsFile, GENERATED_NOTICE, type CsFileArgs } from '@/src/CsFile.ts'
+export { CsImport, type CsImportArgs } from '@/src/CsImport.ts'
 export {
-  createAbstractRecord,
+  CsIdentifier,
+  isCsIdentifier,
+  type CsIdentifierArgs,
+  type CsIdentifierType
+} from '@/src/CsIdentifier.ts'
+export {
+  CsDefinition,
+  isCsAttributed,
+  isCsDocumented,
+  type CsAttributed,
+  type CsDefinitionArgs,
+  type CsDocumented
+} from '@/src/CsDefinition.ts'
+export {
+  createAlias,
   createClass,
   createEnum,
   createInterface,
   createRecord,
-  toCsKeyword,
+  isCsEntityType,
   toCsEntityType,
-  type CreateCsIdentifierArgs,
   type CsEntityType
-} from './src/createIdentifier.ts'
-export {
-  CsIdentifier,
-  isCsIdentifier,
-  type CsIdentifierType,
-  type CsIdentifierArgs
-} from './src/CsIdentifier.ts'
-export { isCsConstructed, type CsConstructed } from './src/CsConstructed.ts'
-export {
-  CsMethodParameter,
-  CsMethodSignature,
-  type CsMethodParameterArgs,
-  type CsMethodSignatureArgs
-} from './src/CsMethodSignature.ts'
-export { csHardKeywords, isCsIdentifierName } from './src/hardKeywords.ts'
-export { sanitizePropertyName } from './src/sanitizePropertyName.ts'
-export {
-  sanitize,
-  type CsNameType,
-  type CsSanitizeArgs,
-  type CsSanitizedName
-} from './src/sanitize.ts'
-export { toNamespaceName } from './src/toNamespaceName.ts'
-export {
-  toCsEnumMemberName,
-  toCsEnumMemberNames,
-  type CsEnumMember,
-  type ToCsEnumMemberNamesArgs
-} from './src/toCsEnumMemberName.ts'
-
-export { CsFile, type CsFileArgs } from './src/CsFile.ts'
-export { CsImport, type CsImportNameArg, type CsImportSpecifier } from './src/CsImport.ts'
-export { CsDefinition, type CsDefinitionArgs } from './src/CsDefinition.ts'
-export { CsPropertyList, type CsPropertyArgs } from './src/CsPropertyList.ts'
-export { CsAttribute, isCsAttributed, type CsAttributed } from './src/CsAttribute.ts'
-export { isCsDocumented, type CsDocumented } from './src/CsDocumented.ts'
-export { isCsBased, type CsBased } from './src/CsBased.ts'
-export { withDescription, type WithDescriptionArgs } from './src/withDescription.ts'
-
-export { csharp } from './src/csLang.ts'
-export { CsSnippet } from './src/CsSnippet.ts'
+} from '@/src/createIdentifier.ts'
 export {
   register,
   defineAndRegister,
   type CsRegisterArgs,
   type CsDefineAndRegisterArgs
-} from './src/register.ts'
-export { toCsModelProjectionBase } from './src/toCsModelProjectionBase.ts'
+} from '@/src/register.ts'
+export { toCsModelProjectionBase } from '@/src/toCsModelProjectionBase.ts'
+
+export { CsList, type CsListItem, type CsListOptions } from '@/src/CsList.ts'
+export { CsIndented } from '@/src/CsIndented.ts'
+export { CsBlock, type CsBlockOptions } from '@/src/CsBlock.ts'
+export { CsDocComment } from '@/src/CsDocComment.ts'
+export { CsAttribute, CsAttributes, type CsAttributeArgs } from '@/src/CsAttribute.ts'
+export { CsProperty, type CsPropertyArgs } from '@/src/CsProperty.ts'
+export { CsRecord } from '@/src/CsRecord.ts'
+export { CsEnum, CsEnumMember, type CsEnumMemberArgs } from '@/src/CsEnum.ts'
+export { CsHeritage } from '@/src/CsHeritage.ts'
+export { CsAliasTarget } from '@/src/CsAliasTarget.ts'
+export { CsGeneric, type CsGenericArgs } from '@/src/CsGeneric.ts'
+export { CsNullable, type CsNullableArgs } from '@/src/CsNullable.ts'
+export { CsQualifiedName, type CsQualifiedNameArgs } from '@/src/CsQualifiedName.ts'
+
+export { CsName } from '@/src/CsName.ts'
+export { CsNameScope } from '@/src/CsNameScope.ts'
+export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
+export { toStringLiteral } from '@/src/toStringLiteral.ts'
+export { DEFAULT_NAMESPACE, toNamespaceFolder, toNamespaceName } from '@/src/toNamespaceName.ts'
+export { csKeywords, csRecordMembers } from '@/src/keywords.ts'
