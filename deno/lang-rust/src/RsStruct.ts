@@ -36,32 +36,37 @@ export type RsFieldArgs = {
   /** The attributes of the field, each a producer that ends with its own line break. */
   attributes?: RsListItem<Stringable>[]
   description?: string
+  /** Whether code outside the module reads the field: `pub`. Defaults to `true`. */
+  exported?: boolean
 }
 
 /**
- * One public field of a struct, with its comment and its attributes
- * above it:
+ * One field of a struct, with its comment and its attributes above it:
  *
  * ```rust
  * /// The name of the pet.
  * #[serde(rename = "petName")]
  * pub pet_name: String,
  * ```
+ *
+ * A field that is not `exported` is private to its module: `client: ApiClient,`.
  */
 export class RsField {
   name: string
   type: Stringable
   attributes: RsAttributes
   comment: RsDocComment
+  exported: boolean
 
-  constructor({ name, type, attributes, description }: RsFieldArgs) {
+  constructor({ name, type, attributes, description, exported = true }: RsFieldArgs) {
     this.name = name
     this.type = type
+    this.exported = exported
     this.attributes = new RsAttributes(attributes)
     this.comment = new RsDocComment(description)
   }
 
   toString(): string {
-    return `${this.comment}${this.attributes}pub ${this.name}: ${this.type},`
+    return `${this.comment}${this.attributes}${this.exported ? 'pub ' : ''}${this.name}: ${this.type},`
   }
 }

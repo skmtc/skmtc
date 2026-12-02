@@ -1,4 +1,8 @@
+import type { Stringable } from '@skmtc/core/dsl'
 import { RsList } from '@/src/RsList.ts'
+
+/** The break between two lines of a description. */
+const LINE_BREAK = /\r\n|\r|\n/
 
 /**
  * A doc comment above a declaration, a field or a variant, with a line
@@ -10,22 +14,23 @@ import { RsList } from '@/src/RsList.ts'
  * /// It has an owner.
  * ```
  *
- * Text that is `undefined` or empty renders nothing, so a declaration with
- * no description has no empty comment above it.
+ * The text is a string or a producer, which the comment reads when it
+ * renders. Text that is `undefined` or empty renders nothing, so a
+ * declaration with no description has no empty comment above it.
  */
 export class RsDocComment {
-  lines: RsList<RsDocLine>
+  text: Stringable | undefined
 
-  constructor(text: string | undefined) {
-    const trimmed = (text ?? '').trim()
-
-    this.lines = RsList.toLines(
-      trimmed === '' ? [] : trimmed.split(/\r\n|\r|\n/).map(line => new RsDocLine(line))
-    )
+  constructor(text: Stringable | undefined) {
+    this.text = text
   }
 
   toString(): string {
-    return this.lines.values.length === 0 ? '' : `${this.lines}\n`
+    const text = `${this.text ?? ''}`.trim()
+
+    return text === ''
+      ? ''
+      : `${RsList.toLines(text.split(LINE_BREAK).map(line => new RsDocLine(line)))}\n`
   }
 }
 

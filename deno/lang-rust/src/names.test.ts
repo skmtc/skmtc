@@ -8,6 +8,7 @@ import { RsName } from '@/src/RsName.ts'
 import { RsNameScope } from '@/src/RsNameScope.ts'
 import {
   createAlias,
+  createAsyncFunction,
   createConst,
   createEnum,
   createFunction,
@@ -114,6 +115,7 @@ Deno.test('each identifier kind renders the head of its declaration', () => {
   assertEquals(`${createAlias('Tags')}`, 'pub type Tags = ')
   assertEquals(`${createConst('LIMIT', { typeName: 'u32' })}`, 'pub const LIMIT: u32 = ')
   assertEquals(`${createFunction('list_pets')}`, 'pub fn list_pets')
+  assertEquals(`${createAsyncFunction('list_pets')}`, 'pub async fn list_pets')
 })
 
 Deno.test('a name that is not exported has no pub', () => {

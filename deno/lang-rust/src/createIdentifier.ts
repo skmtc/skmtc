@@ -4,7 +4,7 @@ import { RsIdentifier } from '@/src/RsIdentifier.ts'
  * Single source of truth for the vocabulary: {@link RsEntityType} derives
  * from it, so the type and the {@link isRsEntityType} guard cannot differ.
  */
-const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn'] as const
+const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn', 'asyncFn'] as const
 
 /**
  * The kinds of declaration that Rust output has:
@@ -16,6 +16,8 @@ const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn'] as const
  * - `'const'`: `pub const LIMIT: u32 = 100;`. Its `typeName` is the type
  *   of the constant.
  * - `'fn'`: `pub fn list_pets(…) -> … { … }`
+ * - `'asyncFn'`: `pub async fn list_pets(…) -> … { … }`, a function that
+ *   a caller awaits
  *
  * The kind does not change an import: `use` names an item of any kind.
  */
@@ -62,3 +64,7 @@ export const createConst = (name: string, { typeName }: CreateConstArgs): RsIden
 /** A function identifier: `pub fn list_pets`. */
 export const createFunction = (name: string): RsIdentifier =>
   new RsIdentifier({ name, type: 'fn' })
+
+/** An async function identifier: `pub async fn list_pets`. */
+export const createAsyncFunction = (name: string): RsIdentifier =>
+  new RsIdentifier({ name, type: 'asyncFn' })

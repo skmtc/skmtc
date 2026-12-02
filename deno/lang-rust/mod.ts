@@ -9,12 +9,13 @@
  * - The language seam: {@link rust} (the `Lang`), {@link RsSnippet},
  *   {@link RsFile}, {@link RsImport}, {@link RsModule},
  *   {@link RsIdentifier}, {@link RsDefinition}, the `register` functions
- *   and the model projection base.
+ *   and the projection bases for a model, an operation and an Index.
  * - Producers for Rust syntax: {@link RsStruct}, {@link RsField},
  *   {@link RsEnum}, {@link RsUnitVariant}, {@link RsTupleVariant},
  *   {@link RsAttribute}, {@link RsNameValue}, {@link RsGeneric},
- *   {@link RsBlock}, {@link RsIndented}, {@link RsList}, {@link RsUse}
- *   and {@link RsDocComment}. Each is a class that stores its parts and
+ *   {@link RsFunctionValue}, {@link RsParameter}, {@link RsImpl},
+ *   {@link RsChain}, {@link RsBlock}, {@link RsIndented}, {@link RsList},
+ *   {@link RsUse} and {@link RsDocComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RsName}, {@link RsNameScope},
  *   {@link toInlineTypeName}, {@link findInlineType},
@@ -60,6 +61,7 @@ export {
 } from '@/src/RsDefinition.ts'
 export {
   createAlias,
+  createAsyncFunction,
   createConst,
   createEnum,
   createFunction,
@@ -76,6 +78,8 @@ export {
   type RsDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toRsModelProjectionBase } from '@/src/toRsModelProjectionBase.ts'
+export { toRsOasOperationProjectionBase } from '@/src/toRsOasOperationProjectionBase.ts'
+export { toRsOasOperationIndexBase } from '@/src/toRsOasOperationIndexBase.ts'
 
 export { RsList, type RsListItem, type RsListOptions } from '@/src/RsList.ts'
 export { RsIndented } from '@/src/RsIndented.ts'
@@ -97,6 +101,15 @@ export {
   type RsUnitVariantArgs
 } from '@/src/RsEnum.ts'
 export { RsGeneric, type RsGenericArgs } from '@/src/RsGeneric.ts'
+export {
+  RsFunctionValue,
+  RsParameter,
+  RsResult,
+  type RsFunctionValueArgs,
+  type RsParameterArgs
+} from '@/src/RsFunction.ts'
+export { RsImpl, type RsImplArgs } from '@/src/RsImpl.ts'
+export { RsChain, type RsChainArgs } from '@/src/RsChain.ts'
 
 export { RsName } from '@/src/RsName.ts'
 export { RsNameScope } from '@/src/RsNameScope.ts'

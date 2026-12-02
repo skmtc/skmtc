@@ -7,17 +7,18 @@ writes Rust.
 Renders: `'.rs'`. Generated code targets the 2021 edition of Rust or
 later.
 
-**Status:** the language layer is new in 0.2.0, and not on JSR yet. One generator in
-`skmtc-generators` uses it: `@skmtc/gen-rust-serde`.
+**Status:** the language layer is new in 0.2.0, and not on JSR yet. Two
+generators in `skmtc-generators` use it: `@skmtc/gen-rust-serde` (models)
+and `@skmtc/gen-rust-reqwest` (an SDK).
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsIdentifier`, `RsDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toRsModelProjectionBase` |
-| Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction` |
-| Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsGeneric`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment` |
+| Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsOasOperationIndexBase` |
+| Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction` |
+| Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsImpl`, `RsChain`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment` |
 | Names and literals | `RsName`, `RsNameScope`, `toInlineTypeName`, `findInlineType`, `toModuleName`, `toModuleFilePath`, `toStringLiteral` |
 
 Each module has an export path of its own. Import from that path, and
@@ -31,10 +32,16 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 ## What Rust changes
 
 - **A file is a module, and another file must declare it.** Rust
-  compiles a file only when a `mod` line names it. So each model
-  projection adds a line to the `mod.rs` of its folder, and makes its
-  name public from there: `pub mod order;` and `pub use order::Order;`.
-  Your crate declares the folder once, by hand: `pub mod models;`.
+  compiles a file only when a `mod` line names it. So each projection
+  with a file of its own adds a line to the `mod.rs` of its folder, and
+  makes its name public from there: `pub mod order;` and
+  `pub use order::Order;`. An Index does the same for its file, and a
+  member of an Index adds nothing. Your crate declares the folder once,
+  by hand: `pub mod models;`.
+- **A function of a type is in an `impl` block.** An Index is a struct
+  that gets one function for each operation. Give its `definitions` to
+  an `RsImpl`, which renders them in the block after the struct. The
+  block holds the kinds `fn` and `asyncFn`, and no other kind.
 - **The engine adds `.generated` to the name of a file.** Rust looks for
   the module `order` in `order.rs`, so the `mod.rs` then says where the
   file is: `#[path = "order.generated.rs"]`. Set
@@ -54,7 +61,8 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 - **A comment and the attributes are above the declaration.** A
   definition reads the `description` field and the `attributes` field of
   its value, and writes them above the head: `/// A pet.`, then
-  `#[derive(…)]`.
+  `#[derive(…)]`. The description is a string, or a producer that the
+  comment reads when it renders.
 - **An alias and a constant end with a semicolon.** The definition
   writes it, so the value of an alias is only its type.
 - **A generated file says so.** Each file starts with

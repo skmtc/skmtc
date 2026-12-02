@@ -26,6 +26,7 @@ export type RsIdentifierArgs = IdentifierBaseArgs & {
  * | `type` | `pub type Tags = ` |
  * | `const` | `pub const LIMIT: u32 = ` |
  * | `fn` | `pub fn list_pets` |
+ * | `asyncFn` | `pub async fn list_pets` |
  *
  * {@link import('@/src/RsDefinition.ts').RsDefinition} puts the value after
  * it. To write the name into generated code, read `.name`.
@@ -63,6 +64,8 @@ export class RsIdentifier extends IdentifierBase {
         return `${visibility}const ${this.name}: ${this.typeName} = `
       case 'fn':
         return `${visibility}fn ${this.name}`
+      case 'asyncFn':
+        return `${visibility}async fn ${this.name}`
     }
   }
 }

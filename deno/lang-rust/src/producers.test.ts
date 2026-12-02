@@ -1,10 +1,13 @@
 import { assertEquals } from '@std/assert'
 import { RsAttribute, RsAttributes, RsNameValue } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
+import { RsChain } from '@/src/RsChain.ts'
 import { RsTerminator } from '@/src/RsDefinition.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'
 import { RsEnum, RsTupleVariant, RsUnitVariant } from '@/src/RsEnum.ts'
+import { RsFunctionValue, RsParameter } from '@/src/RsFunction.ts'
 import { RsGeneric } from '@/src/RsGeneric.ts'
+import { RsImpl } from '@/src/RsImpl.ts'
 import { RsIndented } from '@/src/RsIndented.ts'
 import { RsList } from '@/src/RsList.ts'
 import { RsModuleDeclaration } from '@/src/RsModule.ts'
@@ -157,4 +160,62 @@ Deno.test('RsTerminator ends an alias and a constant, and no declaration with a 
   assertEquals(`${new RsTerminator('type')}`, ';')
   assertEquals(`${new RsTerminator('const')}`, ';')
   assertEquals(`${new RsTerminator('struct')}`, '')
+})
+
+Deno.test('RsDocComment reads a producer when it renders', () => {
+  const lines = ['A pet.']
+  const comment = new RsDocComment({ toString: () => lines.join('\n\n') })
+
+  lines.push('`GET /pets`')
+
+  assertEquals(`${comment}`, '/// A pet.\n///\n/// `GET /pets`\n')
+})
+
+Deno.test('RsField has no pub when it is not exported', () => {
+  assertEquals(
+    `${new RsField({ name: 'client', type: 'ApiClient', exported: false })}`,
+    'client: ApiClient,'
+  )
+})
+
+Deno.test('RsFunctionValue renders the parameters, the result and the body', () => {
+  assertEquals(
+    `${new RsFunctionValue({
+      parameters: ['&self', undefined, new RsParameter({ name: 'pet_id', type: 'i64' })],
+      result: new RsGeneric({ name: 'Option', arguments: ['Pet'] }),
+      statements: ['self.find(pet_id)']
+    })}`,
+    `(&self, pet_id: i64) -> Option<Pet> {
+    self.find(pet_id)
+}`
+  )
+})
+
+Deno.test('RsFunctionValue has no arrow with no result', () => {
+  assertEquals(`${new RsFunctionValue({ parameters: [], statements: [] })}`, '() {}')
+})
+
+Deno.test('RsImpl renders its functions with a blank line between, as they are when it renders', () => {
+  const items = ['pub fn first() {}']
+  const block = new RsImpl({ name: 'PetsApi', items })
+
+  items.push('pub fn second() {}')
+
+  assertEquals(
+    `${block}`,
+    `impl PetsApi {
+    pub fn first() {}
+
+    pub fn second() {}
+}`
+  )
+})
+
+Deno.test('RsChain renders one call on each line, and leaves out an absent one', () => {
+  assertEquals(
+    `${new RsChain({ receiver: 'self.client', links: ['.request("GET", "/pets")', undefined, '.await'] })}`,
+    `self.client
+    .request("GET", "/pets")
+    .await`
+  )
 })

@@ -18,16 +18,18 @@ export type RsDefinitionArgs<Value extends GeneratedValue> = {
 /**
  * A value that has a doc comment above its declaration. Rust writes the
  * description of a declaration above it, where the value cannot render it.
- * A value with a `description` field gives it to its definition.
+ * A value with a `description` field gives it to its definition. The
+ * description is a string, or a producer that the comment reads when it
+ * renders.
  */
 export type RsDocumented = {
-  description: string | undefined
+  description: Stringable | undefined
 }
 
 /** Whether a definition's value carries a description for its declaration. */
 export const isRsDocumented = (value: unknown): value is RsDocumented =>
   typeof value === 'object' && value !== null && 'description' in value &&
-  (typeof value.description === 'string' || value.description === undefined)
+  (value.description === undefined || typeof value.description?.toString === 'function')
 
 /**
  * A value that has attributes above its declaration: `#[derive(…)]`,
