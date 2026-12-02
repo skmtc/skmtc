@@ -1,5 +1,4 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpImport } from '@/src/PhpImport.ts'
 import { PhpName } from '@/src/PhpName.ts'
