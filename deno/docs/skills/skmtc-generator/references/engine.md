@@ -67,7 +67,9 @@ an order, a priority or a pass before generation.
   `DUPLICATE_NAME` warning, unless `settings.generate.deduplicate` is
   `none`. The order of the document decides which one gets the
   counter. For models it is the order of `components.schemas`. For
-  operations it is the order of `paths`, then of the methods. Read a
+  operations it is the order of `paths`, then of the methods. An
+  operation that your entry does not take claims no name (`isSupported`,
+  `include`, `skip`). Read a
   peer's name from the insert, or call
   the static `toIdentifierName` on the peer's class in the run: both
   give the name with the counter. The static only reads the name. It

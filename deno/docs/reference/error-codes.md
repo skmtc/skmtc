@@ -743,10 +743,11 @@ For an inline definition:
 **Remediation:** If the names with the counter are acceptable, no
 action is necessary. The order of the document decides which
 definition gets the counter: `components.schemas` for models, and
-`paths` and then the methods for operations. The other definition can
-be one that is in no output, because of `include` or `skip`: the names
-come from the document. A model or an operation always has its name
-before an inline definition.
+`paths` and then the methods for operations. The other model can be
+one that is in no output, because of `include` or `skip`: the names of
+the models come from the document. An operation that its generator
+does not take claims no name. A model or an operation always has its
+name before an inline definition.
 
 To choose the names, give one of the two definitions
 another name. Use the name enrichment of the generator if it has one,

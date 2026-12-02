@@ -324,6 +324,8 @@ type ToOperationIdentityArgs = {
 type OperationNaming = {
   projection: KeyedOperationProjection
   entry: OasOperationEntry<unknown>
+  /** The operations that `settings.include` and `settings.skip` name for the generator. */
+  filters: SubjectFilters<IncludePaths | SkipPaths>
 }
 
 type ToIdentityArgs = {
@@ -2444,6 +2446,12 @@ export class GenerateContext implements GenerateContextType {
    * names an operation: for `projection` and for each operation projection
    * class that an entry declares, for each variant.
    *
+   * Only an operation that the generator takes gets a name here: one that
+   * its `isSupported` accepts and that `include` and `skip` do not leave
+   * out. A generator that writes one definition for many operations gives
+   * each of them the same name, and inserts the definition for the first
+   * operation it takes. That operation must have the name with no counter.
+   *
    * The order is the document's: `paths`, then the methods of a path, then
    * the classes in the order of the stack. So the names do not depend on the
    * order in which a run gets to the operations, as for a model
@@ -2493,12 +2501,39 @@ export class GenerateContext implements GenerateContextType {
       .flatMap(each => {
         const entry = entries.find(({ id }) => id === each.id)
 
-        return entry?.type === 'oasOperation' ? [{ projection: each, entry }] : []
+        return entry?.type === 'oasOperation'
+          ? [{ projection: each, entry, filters: this.#toPathFilters(entry.id) }]
+          : []
       })
   }
 
+  /** The operations that `settings.include` and `settings.skip` name for a generator, as `#runGenerator` reads them. */
+  #toPathFilters(generatorId: string): SubjectFilters<IncludePaths | SkipPaths> {
+    return {
+      include: toIncludePaths(toGeneratorFilter(this.settings?.include, generatorId), generatorId),
+      skip: toSkipPaths(toGeneratorFilter(this.settings?.skip, generatorId), generatorId)
+    }
+  }
+
+  /**
+   * Whether the generator of `naming` takes the operation and the variant:
+   * what `#runSubjects` asks before it calls `transform`. An operation that
+   * the generator does not take claims no name.
+   */
+  #takesOperation({ entry, filters }: OperationNaming, operation: OasOperation, variant: string): boolean {
+    const subject = new OasOperationSubject(operation)
+
+    const isLeftOut =
+      (filters.include !== undefined && !subject.matches(filters.include, variant)) ||
+      subject.matches(filters.skip, variant)
+
+    return !isLeftOut && tryOrUndefined(() => entry.isSupported({ operation, context: this, variant })) === true
+  }
+
   /** One operation as `projection` names it, for each variant the run takes for it, as `#runSubjects` reads them. */
-  #toOperationBases({ projection, entry }: OperationNaming, operation: OasOperation): NamedBase[] {
+  #toOperationBases(naming: OperationNaming, operation: OasOperation): NamedBase[] {
+    const { projection, entry } = naming
+
     const variants =
       tryOrUndefined(() =>
         toVariantList({
@@ -2508,7 +2543,7 @@ export class GenerateContext implements GenerateContextType {
         })
       ) ?? []
 
-    return variants.flatMap(variant => {
+    return variants.filter(variant => this.#takesOperation(naming, operation, variant)).flatMap(variant => {
       const base = tryOrUndefined(() =>
         this.#toOperationBase({
           projection,
