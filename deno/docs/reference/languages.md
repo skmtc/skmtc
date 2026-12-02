@@ -149,6 +149,7 @@ The per-generator pages are in
 - [`@skmtc/lang-java`](https://jsr.io/@skmtc/lang-java)
 - [`@skmtc/gen-java-jackson`](https://jsr.io/@skmtc/gen-java-jackson),
   [`@skmtc/gen-java-http`](https://github.com/skmtc/skmtc-generators/blob/main/gen-java-http/README.md)
+- How-to: [a Java SDK](../using/how-to/generate-a-java-sdk.md)
 - Skill: [`skmtc-lang-java`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-java/SKILL.md)
 
 ### Kotlin
@@ -164,6 +165,7 @@ The per-generator pages are in
 - [`@skmtc/gen-rust-serde`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-rust/gen-rust-serde/README.md),
   [`@skmtc/gen-rust-reqwest`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-rust/gen-rust-reqwest/README.md)
 - Skill: [`skmtc-lang-rust`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-rust/SKILL.md)
+- How-to: [a Rust SDK](../using/how-to/generate-a-rust-sdk.md)
 
 ### C#
 
@@ -171,6 +173,7 @@ The per-generator pages are in
 - [`@skmtc/gen-csharp-stj`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-csharp/gen-csharp-stj/README.md),
   [`@skmtc/gen-csharp-http`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-csharp/gen-csharp-http/README.md)
 - Skill: [`skmtc-lang-csharp`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-csharp/SKILL.md)
+- How-to: [a C# SDK](../using/how-to/generate-a-csharp-sdk.md)
 
 ### PHP
 
@@ -178,6 +181,7 @@ The per-generator pages are in
 - [`@skmtc/gen-php-dto`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-php/gen-php-dto/README.md),
   [`@skmtc/gen-php-guzzle`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-php/gen-php-guzzle/README.md)
 - Skill: [`skmtc-lang-php`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-php/SKILL.md)
+- How-to: [a PHP SDK](../using/how-to/generate-a-php-sdk.md)
 
 ### Swift
 
@@ -185,6 +189,7 @@ The per-generator pages are in
 - [`@skmtc/gen-swift-codable`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-swift/gen-swift-codable/README.md),
   [`@skmtc/gen-swift-urlsession`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-swift/gen-swift-urlsession/README.md)
 - Skill: [`skmtc-lang-swift`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-swift/SKILL.md)
+- How-to: [a Swift SDK](../using/how-to/generate-a-swift-sdk.md)
 
 ### Scala
 
@@ -192,6 +197,7 @@ The per-generator pages are in
 - [`@skmtc/gen-scala-circe`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-scala/gen-scala-circe/README.md),
   [`@skmtc/gen-scala-sttp`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-scala/gen-scala-sttp/README.md)
 - Skill: [`skmtc-lang-scala`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-scala/SKILL.md)
+- How-to: [a Scala SDK](../using/how-to/generate-a-scala-sdk.md)
 
 ### Erlang
 
@@ -199,6 +205,7 @@ The per-generator pages are in
 - [`@skmtc/gen-erlang-json`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-erlang/gen-erlang-json/README.md),
   [`@skmtc/gen-erlang-httpc`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-erlang/gen-erlang-httpc/README.md)
 - Skill: [`skmtc-lang-erlang`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-erlang/SKILL.md)
+- How-to: [an Erlang SDK](../using/how-to/generate-an-erlang-sdk.md)
 
 ### Ruby
 
@@ -206,6 +213,7 @@ The per-generator pages are in
 - [`@skmtc/gen-ruby-data`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-ruby/gen-ruby-data/README.md),
   [`@skmtc/gen-ruby-faraday`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-ruby/gen-ruby-faraday/README.md)
 - Skill: [`skmtc-lang-ruby`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-ruby/SKILL.md)
+- How-to: [a Ruby SDK](../using/how-to/generate-a-ruby-sdk.md)
 
 ## Packages not in the tables
 
