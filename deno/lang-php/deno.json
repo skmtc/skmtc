@@ -22,6 +22,7 @@
     "./PhpDocBlock": "./src/PhpDocBlock.ts",
     "./PhpNullable": "./src/PhpNullable.ts",
     "./PhpReturn": "./src/PhpReturn.ts",
+    "./PhpVariable": "./src/PhpVariable.ts",
     "./PhpMethod": "./src/PhpMethod.ts",
     "./PhpFunctionValue": "./src/PhpFunctionValue.ts",
     "./PhpMethodSet": "./src/PhpMethodSet.ts",

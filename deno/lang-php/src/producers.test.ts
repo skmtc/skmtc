@@ -13,6 +13,7 @@ import { PhpMethodSet } from '@/src/PhpMethodSet.ts'
 import { PhpNullable } from '@/src/PhpNullable.ts'
 import { PhpPathFormat } from '@/src/PhpPathFormat.ts'
 import { PhpReturn } from '@/src/PhpReturn.ts'
+import { PhpVariable } from '@/src/PhpVariable.ts'
 
 Deno.test('PhpList leaves out an absent item and keeps a falsy value', () => {
   assertEquals(`${PhpList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
@@ -209,4 +210,8 @@ Deno.test('PhpPathFormat writes the format of sprintf and lists the placeholders
 Deno.test('PhpPathFormat escapes a percent sign and a quote of the path', () => {
   assertEquals(`${new PhpPathFormat("/50%/it's")}`, "'50%%/it\\'s'")
   assertEquals(new PhpPathFormat('/pets').placeholders, [])
+})
+
+Deno.test('PhpVariable writes the dollar sign before the name', () => {
+  assertEquals(`${new PhpVariable('petId')}`, '$petId')
 })
