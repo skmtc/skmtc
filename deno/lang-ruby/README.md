@@ -16,8 +16,12 @@ Renders: `'.rb'`. Generated code targets Ruby 3.2 or later.
 | The language seam | `ruby`, `RubySnippet`, `RubyFile`, `RubyImport`, `RubyIdentifier`, `RubyDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyOasOperationIndexBase` |
 | Identifier kinds | `createConstant`, `createClass`, `createModule`, `createMethod` |
-| Producers | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyPositionalParameter`, `RubyPathTemplate`, `RubyArguments`, `RubyCall`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyReceiver`, `RubySymbol`, `RubyYardParam`, `RubyYardReturn`, `RubyIndented`, `RubyList`, `RubyComment` |
-| Names and literals | `RubyName`, `RubyNameScope`, `toInlineConstantName`, `findInlineDefinition`, `toStringLiteral`, `toNamespaceName`, `rubyKeywords`, `rubyObjectMethods` |
+| Declarations | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyPositionalParameter`, `RubySplat`, `RubySuper`, `RubyComment` |
+| Expressions | `RubyCall`, `RubySend`, `RubyBlockCall`, `RubyGuarded`, `RubyArguments`, `RubyInlineArguments`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyHashRead`, `RubyArray`, `RubyLocal`, `RubyInstanceVariable`, `RubyNil`, `RubyAssignment`, `RubyMemoized`, `RubyReceiver`, `RubySymbol`, `RubyPathTemplate` |
+| Constants | `RubyTopConstant`, `RubyConstantRef`, `RubyNestedConstant`, `RubyRequire`, `RubyAutoload` |
+| YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable` |
+| Lists | `RubyList`, `RubyLateList`, `RubyIndented` |
+| Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toInlineConstantName`, `findInlineDefinition`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
 
 Each module has an export path of its own, beside the package root:
 
@@ -30,16 +34,22 @@ A generator imports from these paths, and not from the root.
 
 ## What Ruby changes
 
-- **A folder is a module.** Every file of one folder is in one Ruby
-  module, named after the folder: `./lib/pet_store` gives
-  `module PetStore`. A file reads a constant of another file of the
-  folder by its name alone. So a generator puts its files in one folder,
-  and an import of a file in another folder stops the run.
+- **A folder is a module.** Every file is in the root module of the
+  project, named after the folder of `basePath`: `./lib/pet_store` gives
+  `module PetStore`. Each folder below it is one more module:
+  `@/models/pet.rb` declares `PetStore::Models::Pet`. So a generator
+  uses a folder to keep its names apart from other names.
+- **A constant is read through its modules.** A file reads a constant
+  of its own folder by the name alone, and a constant of another folder
+  through the modules of that folder. `RubyConstantRef` writes `Pet` or
+  `Models::Pet`. A constant of Ruby itself is read from the top
+  (`RubyTopConstant` writes `::Time`), because a model can be named
+  `Time`.
 - **An import has two forms.** A library is a `require` at the top of
   the file: `imports: ['time']`. A constant of another file of the
-  project is an `autoload` inside the module:
-  `imports: [{ path: '@/address.rb', name: 'Address' }]`. The engine
-  registers the second form for a definition in another file.
+  project is an `autoload` in the module of the constant:
+  `imports: [{ path: '@/models/address.rb', name: 'Address' }]`. The
+  engine registers the second form for a definition in another file.
 - **`autoload`, not `require`, for a file of the project.** Two models
   can refer to each other. Two files that `require` each other give a
   warning. An `autoload` loads its file the first time that code reads
@@ -47,8 +57,8 @@ A generator imports from these paths, and not from the root.
 - **The first letter of a name is its kind.** A constant starts with a
   capital, and a method or a variable does not. `RubyName` writes a name
   of the document as a constant (`OrderItem`), a constant that holds a
-  value (`IN_STOCK`), a method or a variable (`shipping_address`) or a
-  file name (`order_item`).
+  value (`IN_STOCK`), a method or a variable (`shipping_address`), a
+  member of a value (`class_`) or a file name (`order_item`).
 - **A name is one definition in a module.** `toNameScope` gives the
   folder of a file, so the engine gives the second model that claims a
   name in a folder a counter.
@@ -76,7 +86,7 @@ A generator imports from these paths, and not from the root.
 The identifier renders the head of a declaration, and the value renders
 all that follows. The value of a `class` or a `module` is a `RubyBody`,
 which renders its statements and the `end`. A class that a call makes,
-such as `Data.define(…)`, is the value of a `constant`.
+such as `::Data.define(…)`, is the value of a `constant`.
 
 The skill `skmtc-lang-ruby` in `docs/skills/` has the rules for a
 generator author.
