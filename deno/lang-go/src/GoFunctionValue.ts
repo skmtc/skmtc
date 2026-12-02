@@ -1,13 +1,13 @@
-import type { Stringable } from "@skmtc/core/Stringable";
-import { GoBlock } from "@/src/GoBlock.ts";
-import { GoList, type GoListItem } from "@/src/GoList.ts";
+import type { Stringable } from '@skmtc/core/Stringable'
+import { GoBlock } from '@/src/GoBlock.ts'
+import { GoList, type GoListItem } from '@/src/GoList.ts'
 
 /** Constructor arguments for {@link GoFunctionValue}. */
 export type GoFunctionValueArgs = {
-  parameters: GoListItem<Stringable>[];
-  results: GoListItem<Stringable>[];
-  statements: GoListItem<Stringable>[];
-};
+  parameters: GoListItem<Stringable>[]
+  results: GoListItem<Stringable>[]
+  statements: GoListItem<Stringable>[]
+}
 
 /**
  * What a function or a method renders after its name: the parameters, the
@@ -23,18 +23,18 @@ export type GoFunctionValueArgs = {
  * renders `func Name` or `func (s *PetsService) Name`.
  */
 export class GoFunctionValue {
-  parameters: GoList;
-  results: GoResults;
-  body: GoBlock;
+  parameters: GoList
+  results: GoResults
+  body: GoBlock
 
   constructor({ parameters, results, statements }: GoFunctionValueArgs) {
-    this.parameters = GoList.toArguments(parameters);
-    this.results = new GoResults(results);
-    this.body = new GoBlock(statements);
+    this.parameters = GoList.toArguments(parameters)
+    this.results = new GoResults(results)
+    this.body = new GoBlock(statements)
   }
 
   toString(): string {
-    return `(${this.parameters})${this.results} ${this.body}`;
+    return `(${this.parameters})${this.results} ${this.body}`
   }
 }
 
@@ -43,40 +43,38 @@ export class GoFunctionValue {
  * or ` (*Pet, *Response, error)`. Go writes one result with no parentheses.
  */
 export class GoResults {
-  types: GoList;
+  types: GoList
 
   constructor(types: GoListItem<Stringable>[]) {
-    this.types = GoList.toArguments(types);
+    this.types = GoList.toArguments(types)
   }
 
   toString(): string {
     if (this.types.values.length === 0) {
-      return "";
+      return ''
     }
 
-    return this.types.values.length === 1
-      ? ` ${this.types}`
-      : ` (${this.types})`;
+    return this.types.values.length === 1 ? ` ${this.types}` : ` (${this.types})`
   }
 }
 
 /** Constructor arguments for {@link GoParameter}. */
 export type GoParameterArgs = {
-  name: string;
-  type: Stringable;
-};
+  name: string
+  type: Stringable
+}
 
 /** One parameter of a function: `petID int64`. */
 export class GoParameter {
-  name: string;
-  type: Stringable;
+  name: string
+  type: Stringable
 
   constructor({ name, type }: GoParameterArgs) {
-    this.name = name;
-    this.type = type;
+    this.name = name
+    this.type = type
   }
 
   toString(): string {
-    return `${this.name} ${this.type}`;
+    return `${this.name} ${this.type}`
   }
 }

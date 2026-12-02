@@ -1,17 +1,17 @@
-import { DefinitionBase } from "@skmtc/core/Definition";
-import type { GenerateContextType } from "@skmtc/core/generate";
-import type { GeneratedValue } from "@skmtc/core/GeneratedValue";
-import { GoComment } from "@/src/GoComment.ts";
-import type { GoIdentifier } from "@/src/GoIdentifier.ts";
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { GoComment } from '@/src/GoComment.ts'
+import type { GoIdentifier } from '@/src/GoIdentifier.ts'
 
 /** Constructor arguments for {@link GoDefinition}. */
 export type GoDefinitionArgs<Value extends GeneratedValue> = {
-  context: GenerateContextType;
-  identifier: GoIdentifier;
-  value: Value;
+  context: GenerateContextType
+  identifier: GoIdentifier
+  value: Value
   /** The comment above the declaration. With none, it is the `description` of the value. */
-  description?: string;
-};
+  description?: string
+}
 
 /**
  * A value that has a comment above its declaration. Go writes the
@@ -19,13 +19,13 @@ export type GoDefinitionArgs<Value extends GeneratedValue> = {
  * A value with a `description` field gives it to its definition.
  */
 export type GoDocumented = {
-  description: string | undefined;
-};
+  description: string | undefined
+}
 
 /** Whether a definition's value carries a description for its declaration. */
 export const isGoDocumented = (value: unknown): value is GoDocumented =>
-  typeof value === "object" && value !== null && "description" in value &&
-  (typeof value.description === "string" || value.description === undefined);
+  typeof value === 'object' && value !== null && 'description' in value &&
+  (typeof value.description === 'string' || value.description === undefined)
 
 /**
  * Go's definition: the comment of the declaration, the head that the
@@ -43,24 +43,20 @@ export const isGoDocumented = (value: unknown): value is GoDocumented =>
  * first.
  */
 export class GoDefinition<
-  Value extends GeneratedValue = GeneratedValue,
+  Value extends GeneratedValue = GeneratedValue
 > extends DefinitionBase<Value> {
-  declare identifier: GoIdentifier;
-  comment: GoComment;
+  declare identifier: GoIdentifier
+  comment: GoComment
 
-  constructor(
-    { context, identifier, value, description }: GoDefinitionArgs<Value>,
-  ) {
-    super({ context, identifier, value });
+  constructor({ context, identifier, value, description }: GoDefinitionArgs<Value>) {
+    super({ context, identifier, value })
 
-    const valueDescription = isGoDocumented(value)
-      ? value.description
-      : undefined;
+    const valueDescription = isGoDocumented(value) ? value.description : undefined
 
-    this.comment = new GoComment(description ?? valueDescription);
+    this.comment = new GoComment(description ?? valueDescription)
   }
 
   override toString(): string {
-    return `${this.comment}${this.identifier}${this.value}`;
+    return `${this.comment}${this.identifier}${this.value}`
   }
 }

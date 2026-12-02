@@ -1,10 +1,10 @@
-import { GoIdentifier } from "@/src/GoIdentifier.ts";
+import { GoIdentifier } from '@/src/GoIdentifier.ts'
 
 /**
  * Single source of truth for the vocabulary: {@link GoEntityType} derives
  * from it, so the type and the {@link isGoEntityType} guard cannot differ.
  */
-const goEntityTypes = ["type", "alias", "func", "method"] as const;
+const goEntityTypes = ['type', 'alias', 'func', 'method'] as const
 
 /**
  * The kinds of declaration that Go output has:
@@ -22,13 +22,12 @@ const goEntityTypes = ["type", "alias", "func", "method"] as const;
  * The kind does not change an import: Go imports a package, and never a
  * name.
  */
-export type GoEntityType = (typeof goEntityTypes)[number];
+export type GoEntityType = (typeof goEntityTypes)[number]
 
-const goEntityTypeSet: ReadonlySet<string> = new Set(goEntityTypes);
+const goEntityTypeSet: ReadonlySet<string> = new Set(goEntityTypes)
 
 /** Whether an opaque `type` string is one that Go output has. */
-export const isGoEntityType = (type: string): type is GoEntityType =>
-  goEntityTypeSet.has(type);
+export const isGoEntityType = (type: string): type is GoEntityType => goEntityTypeSet.has(type)
 
 /**
  * Narrows the engine's opaque `type: string` to {@link GoEntityType}.
@@ -37,33 +36,28 @@ export const isGoEntityType = (type: string): type is GoEntityType =>
  */
 export const toGoEntityType = (type: string): GoEntityType => {
   if (!isGoEntityType(type)) {
-    throw new Error(`Unknown Go entity type: ${type}`);
+    throw new Error(`Unknown Go entity type: ${type}`)
   }
 
-  return type;
-};
+  return type
+}
 
 /** A defined type identifier: `type Pet `. */
-export const createType = (name: string): GoIdentifier =>
-  new GoIdentifier({ name, type: "type" });
+export const createType = (name: string): GoIdentifier => new GoIdentifier({ name, type: 'type' })
 
 /** An alias identifier: `type Timestamp = `. */
-export const createAlias = (name: string): GoIdentifier =>
-  new GoIdentifier({ name, type: "alias" });
+export const createAlias = (name: string): GoIdentifier => new GoIdentifier({ name, type: 'alias' })
 
 /** A function identifier: `func newServices`. */
 export const createFunction = (name: string): GoIdentifier =>
-  new GoIdentifier({ name, type: "func" });
+  new GoIdentifier({ name, type: 'func' })
 
 /** Arguments for {@link createMethod}. */
 export type CreateMethodArgs = {
   /** The type that the method belongs to, as the head writes it: `*PetsService`. */
-  receiver: string;
-};
+  receiver: string
+}
 
 /** A method identifier: `func (s *PetsService) GetAPIPets`. */
-export const createMethod = (
-  name: string,
-  { receiver }: CreateMethodArgs,
-): GoIdentifier =>
-  new GoIdentifier({ name, typeName: receiver, type: "method" });
+export const createMethod = (name: string, { receiver }: CreateMethodArgs): GoIdentifier =>
+  new GoIdentifier({ name, typeName: receiver, type: 'method' })

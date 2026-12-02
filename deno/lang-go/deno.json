@@ -6,6 +6,11 @@
   "exports": {
     ".": "./mod.ts"
   },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100
+  },
   "tasks": {
     "publish": "deno publish --allow-slow-types --allow-dirty",
     "test": "deno test --allow-all"

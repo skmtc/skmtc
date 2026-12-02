@@ -1,11 +1,11 @@
-import type { Stringable } from "@skmtc/core/Stringable";
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** Constructor arguments for {@link GoPointer}. */
 export type GoPointerArgs = {
-  type: Stringable;
+  type: Stringable
   /** Whether the type is written as a pointer. */
-  pointer: boolean;
-};
+  pointer: boolean
+}
 
 /**
  * A type, or a pointer to it: `string`, `*string`.
@@ -15,15 +15,15 @@ export type GoPointerArgs = {
  * an interface can be `nil` already, and are not written as pointers.
  */
 export class GoPointer {
-  type: Stringable;
-  pointer: boolean;
+  type: Stringable
+  pointer: boolean
 
   constructor({ type, pointer }: GoPointerArgs) {
-    this.type = type;
-    this.pointer = pointer;
+    this.type = type
+    this.pointer = pointer
   }
 
   toString(): string {
-    return this.pointer ? `*${this.type}` : `${this.type}`;
+    return this.pointer ? `*${this.type}` : `${this.type}`
   }
 }

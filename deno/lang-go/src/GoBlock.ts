@@ -1,12 +1,12 @@
-import type { Stringable } from "@skmtc/core/Stringable";
-import { GoIndented } from "@/src/GoIndented.ts";
-import { GoList, type GoListItem } from "@/src/GoList.ts";
+import type { Stringable } from '@skmtc/core/Stringable'
+import { GoIndented } from '@/src/GoIndented.ts'
+import { GoList, type GoListItem } from '@/src/GoList.ts'
 
 /** Options for {@link GoBlock}. */
 export type GoBlockOptions = {
   /** What stands between two statements. Defaults to a blank line. */
-  separator?: string;
-};
+  separator?: string
+}
 
 /**
  * A block in braces: the body of a function, of an `if`, of a struct.
@@ -24,24 +24,21 @@ export type GoBlockOptions = {
  * with no statements renders `{}`.
  */
 export class GoBlock {
-  statements: GoListItem<Stringable>[];
-  separator: string;
+  statements: GoListItem<Stringable>[]
+  separator: string
 
-  constructor(
-    statements: GoListItem<Stringable>[],
-    { separator = "\n\n" }: GoBlockOptions = {},
-  ) {
-    this.statements = statements;
-    this.separator = separator;
+  constructor(statements: GoListItem<Stringable>[], { separator = '\n\n' }: GoBlockOptions = {}) {
+    this.statements = statements
+    this.separator = separator
   }
 
   toString(): string {
-    const statements = new GoList(this.statements, {
-      separator: this.separator,
-    });
+    const statements = new GoList(this.statements, { separator: this.separator })
 
-    return statements.values.length === 0 ? "{}" : `{
+    return statements.values.length === 0
+      ? '{}'
+      : `{
 ${new GoIndented(statements)}
-}`;
+}`
   }
 }

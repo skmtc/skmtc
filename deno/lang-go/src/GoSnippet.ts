@@ -1,14 +1,14 @@
-import type { GeneratedValue } from "@skmtc/core/GeneratedValue";
-import type { Lang } from "@skmtc/core/Lang";
-import { SnippetBase } from "@skmtc/core/SnippetBase";
-import { go } from "@/src/GoLang.ts";
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Lang } from '@skmtc/core/Lang'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import { go } from '@/src/GoLang.ts'
 import {
-  defineAndRegister,
-  type GoDefineAndRegisterArgs,
-  type GoRegisterArgs,
   register,
-} from "@/src/register.ts";
-import type { GoDefinition } from "@/src/GoDefinition.ts";
+  defineAndRegister,
+  type GoRegisterArgs,
+  type GoDefineAndRegisterArgs
+} from '@/src/register.ts'
+import type { GoDefinition } from '@/src/GoDefinition.ts'
 
 /**
  * The base of every Go snippet, and the place where the Go language
@@ -22,17 +22,17 @@ import type { GoDefinition } from "@/src/GoDefinition.ts";
  * always take a `destinationPath`.
  */
 export class GoSnippet extends SnippetBase {
-  static lang: Lang = go;
+  static lang: Lang = go
 
   /** Registers imports and definitions into the file at `destinationPath`. */
   register(args: GoRegisterArgs & { destinationPath: string }): void {
-    register(this.context, args);
+    register(this.context, args)
   }
 
   /** Makes a {@link GoDefinition} from `value` and registers it at `destinationPath`. */
   defineAndRegister<Value extends GeneratedValue>(
-    args: GoDefineAndRegisterArgs<Value>,
+    args: GoDefineAndRegisterArgs<Value>
   ): GoDefinition<Value> {
-    return defineAndRegister(this.context, args);
+    return defineAndRegister(this.context, args)
   }
 }

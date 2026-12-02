@@ -1,8 +1,8 @@
 /** The byte order mark, U+FEFF. It is made here so that this file does not hold one. */
-const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
+const BYTE_ORDER_MARK = String.fromCharCode(0xfeff)
 
 /** The six characters of the escape that Go reads as U+FEFF. */
-const BYTE_ORDER_MARK_ESCAPE = `${String.fromCharCode(0x5c)}ufeff`;
+const BYTE_ORDER_MARK_ESCAPE = `${String.fromCharCode(0x5c)}ufeff`
 
 /**
  * A string of the document as a Go string literal, in double quotes.
@@ -18,7 +18,4 @@ const BYTE_ORDER_MARK_ESCAPE = `${String.fromCharCode(0x5c)}ufeff`;
  *   only. It is written as its escape.
  */
 export const toStringLiteral = (value: string): string =>
-  JSON.stringify(value.toWellFormed()).replaceAll(
-    BYTE_ORDER_MARK,
-    BYTE_ORDER_MARK_ESCAPE,
-  );
+  JSON.stringify(value.toWellFormed()).replaceAll(BYTE_ORDER_MARK, BYTE_ORDER_MARK_ESCAPE)

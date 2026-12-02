@@ -1,23 +1,23 @@
-import type { StackTrail } from "@skmtc/core/StackTrail";
-import { GoName } from "@/src/GoName.ts";
+import type { StackTrail } from '@skmtc/core/StackTrail'
+import { GoName } from '@/src/GoName.ts'
 
 /**
  * What a keyword of the document adds to a type name. A keyword that is
  * not here adds itself (`get`, `anyOf`).
  */
 const keywordNames: ReadonlyMap<string, string> = new Map([
-  ["components", ""],
-  ["schemas", ""],
-  ["properties", ""],
-  ["paths", ""],
-  ["content", ""],
-  ["schema", ""],
-  ["application/json", ""],
-  ["requestBody", "Body"],
-  ["responses", "Response"],
-  ["items", "Item"],
-  ["additionalProperties", "Value"],
-]);
+  ['components', ''],
+  ['schemas', ''],
+  ['properties', ''],
+  ['paths', ''],
+  ['content', ''],
+  ['schema', ''],
+  ['application/json', ''],
+  ['requestBody', 'Body'],
+  ['responses', 'Response'],
+  ['items', 'Item'],
+  ['additionalProperties', 'Value']
+])
 
 /**
  * The keywords whose next frame is a key that the author of the document
@@ -25,18 +25,18 @@ const keywordNames: ReadonlyMap<string, string> = new Map([
  * so a property named `items` adds `Items`, and not `Item`.
  */
 const keyedKeywords: ReadonlySet<string> = new Set([
-  "properties",
-  "schemas",
-  "paths",
-  "responses",
-  "requestBodies",
-  "parameters",
-  "headers",
-  "webhooks",
-]);
+  'properties',
+  'schemas',
+  'paths',
+  'responses',
+  'requestBodies',
+  'parameters',
+  'headers',
+  'webhooks'
+])
 
 /** What each frame is: a keyword, or the key of the keyword before it. */
-type InlineName = { parts: string[]; keyOf: string | undefined };
+type InlineName = { parts: string[]; keyOf: string | undefined }
 
 /**
  * The part of a key that has no letter and no digit: `Empty` for the
@@ -44,9 +44,7 @@ type InlineName = { parts: string[]; keyOf: string | undefined };
  * `U95`). A number has one form in every case.
  */
 const toSignPart = (key: string): string =>
-  key === ""
-    ? "Empty"
-    : Array.from(key, (character) => `U${character.codePointAt(0)}`).join(" ");
+  key === '' ? 'Empty' : Array.from(key, character => `U${character.codePointAt(0)}`).join(' ')
 
 /**
  * A key as a part of a name. A key with no letter and no digit adds its
@@ -55,9 +53,7 @@ const toSignPart = (key: string): string =>
  * `GET /` gives `GetResponse200`.
  */
 const toKeyPart = (key: string, keyOf: string): string =>
-  new GoName(key).words.length > 0 || (keyOf === "paths" && key === "/")
-    ? key
-    : toSignPart(key);
+  new GoName(key).words.length > 0 || (keyOf === 'paths' && key === '/') ? key : toSignPart(key)
 
 /**
  * The type name of an inline object schema, from where it is in the
@@ -88,21 +84,17 @@ export const toInlineTypeName = (stackTrail: StackTrail): string =>
   new GoName(
     stackTrail
       .toSchemaPointer()
-      .split("/")
-      .map((frame) => frame.replaceAll("~1", "/").replaceAll("~0", "~"))
+      .split('/')
+      .map(frame => frame.replaceAll('~1', '/').replaceAll('~0', '~'))
       .reduce<InlineName>(
         ({ parts, keyOf }, frame) => ({
           parts: [
             ...parts,
-            keyOf === undefined
-              ? keywordNames.get(frame) ?? frame
-              : toKeyPart(frame, keyOf),
+            keyOf === undefined ? keywordNames.get(frame) ?? frame : toKeyPart(frame, keyOf)
           ],
-          keyOf: keyOf === undefined && keyedKeywords.has(frame)
-            ? frame
-            : undefined,
+          keyOf: keyOf === undefined && keyedKeywords.has(frame) ? frame : undefined
         }),
-        { parts: [], keyOf: undefined },
+        { parts: [], keyOf: undefined }
       )
-      .parts.join(" "),
-  ).toExported();
+      .parts.join(' ')
+  ).toExported()
