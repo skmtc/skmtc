@@ -60,13 +60,13 @@ import, from any folder.
   import for a definition in another file. `SwiftFile` renders nothing
   for it.
 - **Each name is in the whole module.** `toNameScope` gives one scope
-  for every file, so the engine gives the second model that claims a
-  name a counter (`UserGroup2`). The engine does not know which folders
-  are one module, so it reads the project as one.
-- **A type that Swift declares is hidden by a model of its name.** A
-  model named `Error`, `Data` or `Date` hides that type in the whole
-  module. `swiftStandardTypes` lists them. Give such a model another
-  name in `base.ts` (`reservedNames` in `gen-swift-codable/src/base.ts`).
+  for every file. Thus the engine gives a counter to the second model
+  that claims a name (`UserGroup2`). The engine does not know which
+  folders are one module, so it reads the project as one.
+- **A model can hide a type that Swift declares.** A model named
+  `Error`, `Data` or `Date` hides that type in the whole module.
+  `swiftStandardTypes` lists them. Give such a model another name in
+  `base.ts` (`reservedNames` in `gen-swift-codable/src/base.ts`).
 - **Two files of the module can declare one name, and the engine does
   not see it.** A file knows its own definitions only. `swiftc` reports
   `invalid redeclaration`.
@@ -100,18 +100,18 @@ import, from any folder.
 | `typealias` | `createTypealias(name)` | `public typealias Tags = ` + value |
 | `func` | `createFunction(name)` | `public func listPets` + value |
 
-- An identifier is `public` unless it is made with `exported: false`.
-  Swift gives a declaration with no access level to its own module
-  only, and a generated SDK is a module of its own.
-- A `public` struct needs an initializer that is written out. The one
-  that Swift writes itself is for the module of the struct only.
+- An identifier is `public` unless you make it with `exported: false`.
+  A declaration with no access level is for its own module only. A
+  generated SDK is a module of its own.
+- A `public` struct needs an initializer in the source. The one that
+  Swift writes itself is for the module of the struct only.
 - `toIdentifierType` gives the kind of a definition before its value
   exists. An operation has one kind (`func`, or `struct` for an Index).
 - The kind of a model depends on its schema: a struct, an enum or a type
   alias. Do not read the schema a second time in `toIdentifierType`.
-  Give a fixed kind there, and call `this.declareAs(kind)` in the
-  constructor of the projection, with the kind of the value that the
-  router built (section 11). `declareAs` is a method of the model base.
+  Give a fixed kind there. In the constructor of the projection, call
+  `this.declareAs(kind)` with the kind of the value that the router
+  built (section 11). `declareAs` is a method of the model base.
 
 ## 5. Head and value
 
@@ -122,8 +122,8 @@ The value of a `typealias` is the type.
 
 **A comment is above its declaration**, where the value cannot write
 it. The engine passes no description to a definition, so the value
-gives it: a value that implements `SwiftDocumented` has a field named
-`comment` that holds a `SwiftComment`, and its definition writes that
+gives it. A value that implements `SwiftDocumented` has a field named
+`comment` that holds a `SwiftComment`. Its definition writes that
 comment above the head.
 
 ```ts fragment
@@ -145,23 +145,34 @@ producer when the comment has parts (the summary, the route and the
 parameters of a method). The comment reads the producer when the file
 renders, so no constructor renders text.
 
+**An attribute is above its declaration too**, between the comment and
+the head. A value that implements `SwiftAttributed` has a field named
+`attributes` that holds a `SwiftAttributes`. `SwiftDeprecated` is the
+attribute `@available(*, deprecated)`:
+
+```ts fragment
+this.attributes = new SwiftAttributes([
+  operation.deprecated === true ? new SwiftDeprecated() : undefined,
+])
+```
+
 ## 6. Optionals
 
 A value that can be absent is an optional: `String?`.
 `SwiftOptional({ type, optional })` writes the question mark.
 
 - `Codable` reads a key that is absent and a key that is `null` as
-  `nil`, and leaves a `nil` value out of what it writes. So "not
-  required" and "nullable" are one type.
+  `nil`. It writes no key for a `nil` value. So "not required" and
+  "nullable" are one type.
 - Decide the question mark in one class (`SwiftCodableOptional` in
   `gen-swift-codable`).
 - A struct cannot hold itself: `var parent: Category?` in `Category`
   does not compile. An array and a dictionary store their values
-  outside the struct, so `[Category]` compiles. For a reference that a
-  struct stores in place inside a cycle
-  (`modelRef.suspended || modelRef.inCycle`), write a type that stores
-  its value outside the struct, such as `Indirect` in
-  `gen-swift-codable/base-files/`.
+  outside the struct, so `[Category]` compiles.
+- A struct can store a reference in place inside a cycle
+  (`modelRef.suspended || modelRef.inCycle`). For that reference, write
+  a type that stores its value outside the struct, such as `Indirect`
+  in `gen-swift-codable/base-files/`.
 
 ## 7. Indentation
 
@@ -192,7 +203,7 @@ such as `swift-format format --in-place`.
 | `SwiftExtension({ type, members })` | `extension APIClient { … }` |
 | `SwiftStringLiteral(value)` | `"in_progress"`, with the escapes of Swift |
 | `SwiftEnumCase({ name, rawValue?, payload? })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
-| `SwiftStringCase({ name, value })` | A case of an enum of strings, or a key of `CodingKeys`: `case shipped` where the name is the string, and `case inProgress = "in_progress"` where it is not |
+| `SwiftStringCase({ name, value })` | A case of an enum of strings, or a key of `CodingKeys`: `case shipped` where the name is the string, and `case inProgress = "in_progress"` where it is not. The backticks of a keyword are not a part of the name: `` case `class` `` |
 | `SwiftFunctionValue({ parameters, isAsync?, throws?, result?, statements })` | What follows the name of a function: `(petId: Int) async throws -> Pet { … }` |
 | `SwiftCall({ callee, arguments })` | `APIRequest(method: "GET", path: "/pets")` |
 | `SwiftArgument({ label?, value })` | `method: "GET"`, or the value only |
@@ -201,21 +212,25 @@ such as `swift-format format --in-place`.
 | `SwiftOptional({ type, optional })` | `String?`, or `String` |
 | `SwiftAccess({ exported? })` | `public `, or nothing |
 | `SwiftComment(text)` | `/// text` on each line, or nothing |
+| `SwiftAttributes(attributes)` | Each attribute on a line of its own above a declaration, or nothing |
+| `SwiftDeprecated()` | `@available(*, deprecated)` |
 
-An item that is `undefined` or `null` is absent. `SwiftBlock`,
-`SwiftTypeBody` and `SwiftMemberSet` read their array when they render.
+An item that is `undefined` or `null` is absent. A producer builds its
+parts in its constructor. `SwiftMemberSet` is the one producer that
+reads its array when it renders: the members of an Index arrive after
+the constructor. A `SwiftComment` reads its text when it renders.
 
-Swift code is written only in a `toString()` method. A constructor
-stores producers and facts: a name, a path, a flag. For a piece of
-syntax that is not in this table, write a class with the syntax in its
+Only a `toString()` method writes Swift code. A constructor stores
+producers and facts: a name, a path, a flag. For a piece of syntax that
+is not in this table, write a class with the syntax in its
 `toString()`. If two generators would write it, add it to this package.
 
 ## 9. A member for each operation: the Index
 
 Swift declares a method inside the braces of its type. A service with a
-method for each operation is an Index: `toSwiftOasOperationIndexBase`
-makes the struct, and each method is an operation projection with
-`toIndex` and no `toExportPath`.
+method for each operation is an Index.
+`toSwiftOasOperationIndexBase` makes the struct. Each method is an
+operation projection with `toIndex` and no `toExportPath`.
 
 ```ts fragment
 const ServiceBase = toSwiftOasOperationIndexBase<EnrichmentSchema>({
@@ -249,10 +264,10 @@ export class Service extends ServiceBase {
   Swift 5.9 refuses inside a type.
 - The entry inserts the method only. The engine makes the Index for the
   first method.
-- A declaration that belongs to the service and is outside its braces
-  (an `extension` of the client with a property for the service) is a
-  part of the value of the Index, after the body: a `SwiftExtension`
-  with a `SwiftComputedProperty`. `gen-swift-urlsession/src/Service.ts`
+- A declaration can belong to the service and be outside its braces.
+  An example is an `extension` of the client with a property for the
+  service. Make it a part of the value of the Index, after the body: a
+  `SwiftExtension` with a `SwiftComputedProperty`. `gen-swift-urlsession/src/Service.ts`
   shows this.
 
 ## 10. Names and literals
@@ -264,10 +279,12 @@ export class Service extends ServiceBase {
   gives `Value` and `value`.
 - Each word is a capital and lower case: `APIKey` gives `ApiKey`, and
   `IN_PROGRESS` gives `inProgress`.
+- The small letters after a digit are a part of its word: `2nd line`
+  gives `_2ndLine`, and `api2_url` gives `api2Url`.
 - `toMember()` writes a keyword in backticks (`` `class` ``), which
   Swift reads as a name. Write the result as it is, in each place:
   `` self.`class` = `class` ``.
-- Two names get a trailing underscore: `self` and `hashValue`
+- Two names get an underscore at the end: `self` and `hashValue`
   (`swiftReservedMembers`). A parameter named `self` hides the instance
   in an initializer. `toType()` does the same for `Type`, `Protocol`,
   `Any` and `Self` (`swiftReservedTypes`).
@@ -281,20 +298,22 @@ export class Service extends ServiceBase {
 
 ## 11. A declaration and a type position differ
 
-An object with properties is the body of a struct where it is declared,
-and only a name where a type is written. A string with an `enum` is the
-same, with an enum. The router contract has no argument for the
-position, and a generator has one router. A **type scope** solves this:
-the router takes a `scope` beside the arguments of `SchemaToValueFn`,
-and the producer of a schema that needs a type calls
-`scope.declare({ createIdentifier, value })` and renders the name that
-it returns.
+An object with properties has two forms. Where Swift declares it, it is
+the body of a struct. Where a property or a parameter has it as a type,
+it is only a name. A string with an `enum` is the same, with an enum.
+The router contract has no argument for the position, and a generator
+has one router. A **type scope** solves this:
+
+1. The router takes a `scope` beside the arguments of `SchemaToValueFn`.
+2. The producer of a schema that needs a type calls
+   `scope.declare({ createIdentifier, value })`.
+3. That producer renders the name that `declare` returns.
 
 | Scope | Who makes it | What `declare` does |
 |---|---|---|
 | `SwiftOwnType` | The projection of a model, for the schema of the model | Keeps the value and the kind. The model is that type |
-| `SwiftNestedTypes` | A struct, for its properties | Adds a nested type to the struct: `Order.ShipTo` |
-| `SwiftFileTypes` | A declaration with no braces: a function, a type alias | Registers a type in the file, named after the declaration: `GetApiPetsResponse` |
+| `SwiftNestedTypes` | A struct or an enum, for its parts | Adds a nested type to the parent: `Order.ShipTo` |
+| `SwiftFileTypes` | A declaration with no braces: a function, a type alias | Registers a type in the file, with the name of the declaration first: `GetApiPetsResponse` |
 
 ```ts fragment
 // The projection of a model.
@@ -306,23 +325,25 @@ this.declareAs(own.kind)
 ```
 
 - A producer that holds a part of a schema gives the part a child of
-  its scope: `scope.toChild('Item')` for the items of an array,
-  `scope.toChild(name)` for a property. The name of a type is its parts:
+  its scope. The items of an array get `scope.toChild('Item')`, and a
+  property gets `scope.toChild(name)`. The name of a type is its parts:
   `LinesItem`.
-- A struct makes one `SwiftNestedTypes`, gives a child of it to each
-  property, and then puts `nestedTypes.definitions` among the members
-  of its `SwiftTypeBody`.
-- A nested type cannot meet a type of the module, so two schemas of one
-  document do not give one name. Inside its parent, a nested type hides
-  a type of the module that has the same name. Give the scope the name
-  rule of the generator (`toTypeName`), so a nested type is not named
-  `Date` or `Data`.
-- A generator that writes types of its own (the parameters and the
-  result of a function) calls the router of the model generator
-  (`toSwiftCodableValue`) with a `SwiftFileTypes` named after its own
-  identifier.
-- `toInlineTypeName(stackTrail)` names an inline schema from its place
-  in the document. Use it only where no declaration gives a name: the
+- A struct makes one `SwiftNestedTypes`, and gives a child of it to
+  each property. It then puts `nestedTypes.definitions` among the
+  members of its `SwiftTypeBody`.
+- A nested type cannot meet a type of the module. Thus two schemas of
+  one document do not give one name.
+- Inside its parent, a nested type hides a type of the module that has
+  the same name. Give the scope the name rule of the generator
+  (`toTypeName`). Then no nested type has the name `Date` or `Data`.
+- An operation generator does not make a scope. It makes the name of
+  the type in its own `base.ts`. It gives the name and the schema to a
+  producer of the model generator: `SwiftCodableType` in
+  `gen-swift-codable`. The model generator declares the type.
+- `toInlineTypeName(stackTrail, words)` names an inline schema from its
+  place in the document. `words` are the parts that the generator
+  chooses (`Item`, `Value`, `Body`, `Response`), from its `base.ts`. Use
+  the function only where no declaration gives a name: the
   `schemaToValueFn` static that `insertNormalizedModel` calls.
 
 ## 12. Pitfalls
@@ -333,38 +354,38 @@ this.declareAs(own.kind)
 | `value type 'Category' cannot have a stored property that recursively contains it` | A struct holds itself in place. Hold a reference inside a cycle through a type that stores its value outside the struct |
 | `invalid redeclaration of 'Pet'` | Two files of the module declare one name. Give one of them another name in `base.ts` |
 | `'Data' is ambiguous for type lookup`, or a property of the wrong type | A model has the name of a type of Swift. Give it another name in `base.ts`: `swiftStandardTypes` has the names |
-| `type 'Order' does not conform to protocol 'Decodable'` | A property has a type that is not `Codable`, or a model is named `CodingKeys` |
-| `initializer is inaccessible due to 'internal' protection level`, in the project that uses the models | The struct has no initializer that is written out. Add a `SwiftInitializer` |
-| `value of type 'String?' has no member 'id'`, in an initializer | A parameter is named `self`. Make each name with `SwiftName.toMember()` |
+| `type 'Order' does not conform to protocol 'Decodable'` | A property has a type that is not `Codable`, or a model has the name `CodingKeys` |
+| `initializer is inaccessible due to 'internal' protection level`, in the project that uses the models | The struct has no initializer in the source. Add a `SwiftInitializer` |
+| `value of type 'String?' has no member 'id'`, in an initializer | A parameter has the name `self`. Make each name with `SwiftName.toMember()` |
 | `raw value for enum case is not unique` | Two cases have one raw value. Keep each value of the document once |
 | A property has the type of a nested type, not of the model of the same name | A nested type hides a type of the module inside its parent (section 11). Change the name of the property's type in a clone, or move the inline schema to `components.schemas` |
 | A declaration has no comment | Its value has no `comment` field that holds a `SwiftComment` (section 5) |
-| A model is declared as `typealias` and its value is a struct body | The projection did not call `declareAs` with the kind of its value (section 4) |
+| A model has the head `typealias` and its value is a struct body | The projection did not call `declareAs` with the kind of its value (section 4) |
 | `Cannot register Swift content into '…': another language made the file` | Two generators write one path. Give the Swift file its own path in `toExportPath` |
 
 ## 13. The reference SDK
 
-The style reference for generated Swift is a hand-written SDK:
+The style reference for generated Swift is an SDK that people wrote:
 [MacPaw/OpenAI](https://github.com/MacPaw/OpenAI) at commit
-`80e60109ac16f35fa7277fd1352bfc60cfa9a84a` (2026-11-24, MIT). It is the
-most-starred Swift SDK for an HTTP JSON API, and its public shape is
-`Codable`, `Sendable` structs and `async throws` methods on
-`URLSession`. For model edge cases (recursion, `allOf`, the `any`
-spelling) the second reference is the Petstore output of
-apple/swift-openapi-generator. Compare the output of a generator with
-these conventions before you change what it writes.
+`80e60109ac16f35fa7277fd1352bfc60cfa9a84a` (2026-11-24, MIT). No Swift
+SDK for an HTTP JSON API has more stars. Its public shape is `Codable`,
+`Sendable` structs and `async throws` methods on `URLSession`. The
+second reference is the Petstore output of
+apple/swift-openapi-generator. Use it for model edge cases: recursion,
+`allOf`, and where to write `any`. Compare the output of a generator
+with these conventions before you change what it writes.
 
 ### Conventions
 
 1. One SwiftPM package, one library target, sources under
    `Sources/<Module>/` (`Package.swift:6-28`).
-2. One file for each top-level model, named after the type
+2. One file for each top-level model, with the name of the type
    (`Public/Models/EmbeddingsQuery.swift:10`).
 3. A model is a `public struct` that conforms to `Codable` and
    `Sendable`, with `Hashable` added. Its fields are in lowerCamelCase
    (`Public/Models/EmbeddingsResult.swift:10`).
 4. A `CodingKeys` enum maps the wire names, not a key strategy. It
-   lists every field, and gives a raw value only when the wire name
+   lists every field. It gives a raw value only when the wire name
    differs: `enum CodingKeys: String, CodingKey`
    (`Public/Schemas/Edited/OpenAIFile.swift:108-118`).
 5. Each model has an explicit `public init` with one parameter on each
@@ -373,14 +394,15 @@ these conventions before you change what it writes.
    own memberwise initializer is internal.
 6. Optional and nullable both become `T?`: not required, nullable, and
    required and nullable (`Public/Models/ModerationsResult.swift:40-41`).
-7. An inline object or enum of a field is a type nested inside its
-   parent, named after the field in UpperCamelCase
+7. An inline object or enum of a field is a type inside its parent. It
+   has the name of the field in UpperCamelCase
    (`Public/Models/EmbeddingsQuery.swift:13`, `:41`, `:78`).
 8. A string enum is `enum X: String, Codable, Sendable` with
-   lowerCamelCase cases, and a raw value only when the wire value is not
-   the case name (`Public/Models/EmbeddingsQuery.swift:78-81`).
+   lowerCamelCase cases. A case has a raw value only when the wire
+   value is not the case name
+   (`Public/Models/EmbeddingsQuery.swift:78-81`).
 9. A union (`oneOf`) is an enum with one associated value for each
-   member and a single-value container, with both `init(from:)` and
+   member and a single-value container. It has both `init(from:)` and
    `encode(to:)` (`Public/Models/ChatQuery.swift:499-522`). A union with
    a discriminator decodes the tag first
    (`Public/Models/AssistantsTool.swift:37-52`).
@@ -388,16 +410,19 @@ these conventions before you change what it writes.
 11. Doc comments are `///`, directly above the field or the method, with
     the description as plain text. A method's parameters use
     `- Parameter name:` (`Public/Protocols/FilesEndpointAsync.swift:16-18`).
-12. The client holds its configuration and takes a `URLSession`
-    (`OpenAI.swift:13-61`). It is `Sendable` with only `let` properties,
-    with no `@unchecked`.
-13. Methods are grouped by resource on a sub-client: `openAI.files` is a
+    A deprecated member gets `@available(*, deprecated, message:)`
+    (`Public/Models/ChatQuery.swift:47`).
+12. The client holds a `Configuration` and takes a `URLSession`
+    (`OpenAI.swift:13-61`). The SDK marks it `@unchecked Sendable`. A
+    generator writes `Sendable` with no `@unchecked`, as
+    `FilesEndpoint.swift:8` does.
+13. A sub-client has the methods of one resource: `openAI.files` is a
     `FilesEndpoint` (`OpenAI.swift:70`, `FilesEndpoint.swift:8`).
 14. A method is `public func name(...) async throws -> Result`. Its body
     is one expression: it builds a request value and gives it to the
     shared function that sends. The result is the decoded model, not a
     response wrapper (`FilesEndpoint+Async.swift:13-15`).
-15. Path parameters are labelled arguments
+15. Each path parameter is an argument with a label
     (`Public/Protocols/OpenAIAsync.swift:28-32`).
 16. The request body is the `Codable` struct, encoded with a
     `JSONEncoder` (`Private/JSONRequest.swift:13-24`).
@@ -405,53 +430,74 @@ these conventions before you change what it writes.
     of the status, then `JSONDecoder().decode`
     (`Private/Client/AsyncClient.swift:34-42`).
 18. A status of 400 or above throws an error that holds the status and
-    the body (`Private/URLResponseHandler.swift:64-73`). A response that
-    is not an `HTTPURLResponse` throws too.
-19. The runtime is written by hand and is the same for every API: the
-    request value, the URL builder, the send function, the configuration
-    and the error. Models, paths and methods are for each API.
+    the body (`Private/URLResponseHandler.swift:64-73`).
+19. People write the runtime, and it is the same for every API. It is
+    the request value, the URL builder, the send function, the
+    configuration and the error. Models, paths and methods are for each
+    API.
 
 ### Where the generators differ from it, on purpose
 
 - **Async only.** The SDK also has callback and Combine forms. The
   generated code has the `async throws` form only, and needs iOS 15 or
   macOS 12.
-- **Header and query parameters are labelled arguments.** The SDK has
+- **Each header and query parameter is an argument with a label.** The SDK has
   one `query:` struct and no header parameter for a method. An optional
   one has the default `nil`.
 - **Path values are percent-encoded**, also `/`. The SDK does not
   encode them.
-- **`format: date-time` is a `Date`**, read and written as RFC 3339 by
-  the runtime. `format: date` stays a `String`. `format: byte` is `Data`.
+- **`format: date-time` is a `Date`.** The runtime reads and writes it
+  as RFC 3339. `format: date` stays a `String`. `format: byte` is
+  `Data`.
 - **Free-form JSON is a small `JSONValue` enum** in the runtime, with a
   `null` case. The SDK uses a type of Apple's OpenAPI runtime.
 - **A struct that holds itself** stores the value through a box of the
   runtime (`Indirect`). An array or a dictionary of itself needs none.
 - **One error type** in the runtime, with the status, the body and the
   response.
+- **The client is a struct** with `var` properties and an
+  `authorized(with:)` copy, not a `final class`.
+- **A response that is not an `HTTPURLResponse` throws**, and so does
+  any status outside 200 to 299. The SDK lets the first through, and
+  checks only for 400 or above.
 - **A method with no response schema returns nothing** and reads no
   body.
 - **A base URL** in place of scheme, host, port and base path.
 - **`var` fields**, as Apple's generator writes. The SDK uses `let`.
 - **Swift 6.** Models are `Sendable` structs and enums, with no
-  `@unchecked`, and existential types are written `any Encodable`.
+  `@unchecked`. An existential type has `any`: `any Encodable`.
 - **Linux.** Each file that uses `URLSession` has
   `#if canImport(FoundationNetworking)`.
 - **Names that Swift does not allow.** A keyword takes backticks, and a
-  nested type is never named `Type` or `Protocol`.
+  nested type never has the name `Type` or `Protocol`.
+- **A required property that is nullable has no default.** Its
+  parameter of the initializer is `needed: String?`. The reference
+  gives every optional field the default `nil` (convention 5). A caller
+  thus always gives a value for a property that the document requires.
 
 ### Not for a default generator
 
-Callback and Combine forms, streaming, middleware, multipart upload,
-relaxed parsing for other vendors, open enums that accept unknown
-values, convenience overloads and pagers, SSL pinning, JSON Schema
-builders, retries, rate limits and telemetry. A closed `String` enum is
-the default. Know its cost: the decode of a whole response fails when
-the server adds a value. The open form is a `RawRepresentable` struct
-with static constants, and belongs in a clone.
+- Callback and Combine forms, streams and middleware.
+- Multipart upload, and relaxed reads for other vendors.
+- Open enums that accept unknown values.
+- Convenience overloads and pagers.
+- SSL pins and JSON Schema builders.
+- Retries, rate limits and telemetry.
+
+A closed `String` enum is the default. Know its cost: the decode of a whole response fails when the
+server adds a value. The open form is a `RawRepresentable` struct with
+static constants, and belongs in a clone.
 
 ### Not yet as the reference has it
 
-- Convention 9: `gen-swift-codable` writes `JSONValue` for each
-  `oneOf` and `anyOf`. The caller reads the value into the member that
-  it expects.
+- Convention 9: `gen-swift-codable` writes an enum only for a union
+  that its discriminator decides (`isDiscriminable` of the parser). It
+  writes `JSONValue` for each other `oneOf` and `anyOf`. The caller
+  reads that value into the member that it expects.
+- Convention 9: the enum of a union tries each member in order. It
+  does not decode the tag first. Core does not give the discriminator
+  strings of each member to a generator.
+- Convention 11: `gen-swift-urlsession` writes
+  `@available(*, deprecated)` for a deprecated operation, with no
+  message. A deprecated property and a deprecated parameter get no
+  attribute.
