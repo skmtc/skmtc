@@ -1,7 +1,7 @@
 import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
 import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import { PhpSnippet } from '@/src/PhpSnippet.ts'
-import { register, type PhpRegisterArgs } from '@/src/register.ts'
+import { type PhpRegisterArgs, register } from '@/src/register.ts'
 import type { PhpIdentifierType } from '@/src/PhpIdentifier.ts'
 
 /**
@@ -17,9 +17,9 @@ import type { PhpIdentifierType } from '@/src/PhpIdentifier.ts'
  */
 export const toPhpOasOperationProjectionBase = <
   EnrichmentType = undefined,
-  ProjectionOptions = undefined
+  ProjectionOptions = undefined,
 >(
-  config: OasOperationProjectionBaseConfig<EnrichmentType, PhpIdentifierType, ProjectionOptions>
+  config: OasOperationProjectionBaseConfig<EnrichmentType, PhpIdentifierType, ProjectionOptions>,
 ) => {
   return class extends toOasOperationProjectionBase(PhpSnippet, config) {
     register(args: PhpRegisterArgs): void {

@@ -55,6 +55,6 @@ export class PhpList<Item extends Stringable = Stringable> {
   }
 
   toString(): string {
-    return this.values.map(value => `${value}${this.terminator}`).join(this.separator)
+    return this.values.map((value) => `${value}${this.terminator}`).join(this.separator)
   }
 }

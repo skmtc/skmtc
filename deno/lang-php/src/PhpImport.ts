@@ -1,5 +1,6 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
 import type { ClientSettings } from '@skmtc/core/Settings'
+import { PhpClassName } from '@/src/PhpClassName.ts'
 import { toNamespace } from '@/src/toNamespace.ts'
 
 /**
@@ -58,16 +59,16 @@ export class PhpImport extends ImportBase {
     return new PhpImport(typeof argument === 'string' ? { name: argument } : argument)
   }
 
-  /** The full name of the class, with no leading backslash: `GuzzleHttp\Client`. */
-  toQualifiedName(settings: ClientSettings | undefined): string {
-    const namespace = this.path === undefined ? '' : toNamespace(this.path, settings)
-
-    return namespace === '' ? this.name : `${namespace}\\${this.name}`
+  /** The full name of the class: `GuzzleHttp\Client`. */
+  toClassName(settings: ClientSettings | undefined): PhpClassName {
+    return this.path === undefined
+      ? PhpClassName.parse(this.name)
+      : new PhpClassName({ namespace: toNamespace(this.path, settings), short: this.name })
   }
 
   /** One class under two aliases is two imports. */
   override mergeKey(): string {
-    return `${this.path ?? ''} ${this.name} ${this.alias ?? ''}`
+    return [this.path, this.name, this.alias].join(' ')
   }
 
   /** Two imports of one key are the same import. */
@@ -81,33 +82,34 @@ export class PhpImport extends ImportBase {
    * {@link import('@/src/PhpFile.ts').PhpFile} renders it.
    */
   override toString(): string {
-    return new PhpUse({ name: this.toQualifiedName(undefined), alias: this.alias }).toString()
+    return `${new PhpUse({ className: this.toClassName(undefined), alias: this.alias })}`
   }
 }
 
 /** Constructor arguments for {@link PhpUse}. */
 export type PhpUseArgs = {
-  /** The full name of the class, with no leading backslash. */
-  name: string
+  className: PhpClassName
   alias?: string
 }
 
 /** One `use` line: `use GuzzleHttp\Client;`, or `use GuzzleHttp\Client as HttpClient;`. */
 export class PhpUse {
-  name: string
+  className: PhpClassName
   alias: string | undefined
 
-  constructor({ name, alias }: PhpUseArgs) {
-    this.name = name
+  constructor({ className, alias }: PhpUseArgs) {
+    this.className = className
     this.alias = alias
   }
 
-  /** The namespace of the class: `GuzzleHttp`, or `''` for the global namespace. */
-  get namespace(): string {
-    return this.name.split('\\').slice(0, -1).join('\\')
+  /** The name that the code of the file reads the class by: `HttpClient`. */
+  get binding(): string {
+    return this.alias ?? this.className.short
   }
 
   toString(): string {
-    return this.alias === undefined ? `use ${this.name};` : `use ${this.name} as ${this.alias};`
+    return this.alias === undefined
+      ? `use ${this.className};`
+      : `use ${this.className} as ${this.alias};`
   }
 }

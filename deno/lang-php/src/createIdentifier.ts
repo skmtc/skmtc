@@ -44,6 +44,18 @@ export const toPhpEntityType = (type: string): PhpEntityType => {
   return type
 }
 
+/** The modifiers of a class of values: no class extends it, and no code changes its properties. */
+export const FINAL_READONLY = 'final readonly'
+
+/**
+ * What `toIdentifierType` returns for a class of values:
+ * `final readonly class Order`.
+ */
+export const finalReadonlyClass: { type: 'class'; typeName: string } = {
+  type: 'class',
+  typeName: FINAL_READONLY,
+}
+
 /** Options for {@link createClass}. */
 export type CreateClassOptions = {
   /** The modifiers, as the head writes them: `'final readonly'`. */
@@ -70,7 +82,7 @@ export type CreateMethodOptions = {
 /** A method identifier: `public function getPet`. It is a member of a class. */
 export const createMethod = (
   name: string,
-  { modifiers = 'public' }: CreateMethodOptions = {}
+  { modifiers = 'public' }: CreateMethodOptions = {},
 ): PhpIdentifier => new PhpIdentifier({ name, typeName: modifiers, type: 'method' })
 
 /** A trait identifier: `trait ReadsJson`. */

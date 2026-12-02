@@ -1,5 +1,6 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
 import type { PhpListItem } from '@/src/PhpList.ts'
@@ -17,19 +18,19 @@ export type PhpDefinitionArgs<Value extends GeneratedValue> = {
 /**
  * A value that has a doc comment above its declaration. PHP writes the
  * description of a declaration above it, where the value cannot render it.
- * A value with a `description` field gives it to its definition. A value
+ * A value with a `description` field gives it to its definition: a string
+ * of the document, or a producer that renders the text. A value
  * with a `tags` field gives its tags too: the `@param`, `@return` and
  * `@throws` of a method.
  */
 export type PhpDocumented = {
-  description: string | undefined
+  description: Stringable | undefined
   tags?: PhpListItem<PhpDocTag>[]
 }
 
 /** Whether a definition's value carries a description for its declaration. */
 export const isPhpDocumented = (value: unknown): value is PhpDocumented =>
-  typeof value === 'object' && value !== null && 'description' in value &&
-  (typeof value.description === 'string' || value.description === undefined)
+  typeof value === 'object' && value !== null && 'description' in value
 
 /**
  * PHP's definition: the doc comment of the declaration, the head that the
@@ -50,7 +51,7 @@ export const isPhpDocumented = (value: unknown): value is PhpDocumented =>
  * first.
  */
 export class PhpDefinition<
-  Value extends GeneratedValue = GeneratedValue
+  Value extends GeneratedValue = GeneratedValue,
 > extends DefinitionBase<Value> {
   declare identifier: PhpIdentifier
   doc: PhpDocBlock
@@ -62,7 +63,7 @@ export class PhpDefinition<
 
     this.doc = new PhpDocBlock({
       description: description ?? documented?.description,
-      tags: documented?.tags
+      tags: documented?.tags,
     })
   }
 

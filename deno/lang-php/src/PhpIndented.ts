@@ -19,7 +19,7 @@ export class PhpIndented {
   toString(): string {
     return `${this.content}`
       .split('\n')
-      .map(line => (line === '' ? '' : `${INDENT}${line}`))
+      .map((line) => (line === '' ? '' : `${INDENT}${line}`))
       .join('\n')
   }
 }

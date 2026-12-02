@@ -7,7 +7,7 @@ import { assertEquals } from '@std/assert'
 import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
-import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
+import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { toRefParts } from '@skmtc/core/refFns'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { StackTrail } from '@skmtc/core/StackTrail'
@@ -35,9 +35,9 @@ const document = {
   components: {
     schemas: {
       pet: { type: 'object', properties: { id: { type: 'string' } } },
-      pet_status: { type: 'string', enum: ['available', 'sold'] }
-    }
-  }
+      pet_status: { type: 'string', enum: ['available', 'sold'] },
+    },
+  },
 }
 
 const ModelBase = toPhpModelProjectionBase<EmptyEnrichments>({
@@ -49,7 +49,7 @@ const ModelBase = toPhpModelProjectionBase<EmptyEnrichments>({
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
     return ref.refName === 'pet_status' ? `@/Enum/${name}.php` : `@/Model/${name}.php`
-  }
+  },
 })
 
 class StatusModel extends ModelBase {
@@ -61,8 +61,9 @@ class StatusModel extends ModelBase {
     this.value = new PhpEnumValue({
       backing: 'string',
       cases: ['available', 'sold'].map(
-        value => new PhpEnumCase({ name: new PhpName(value).toCaseName(), value: toStringLiteral(value) })
-      )
+        (value) =>
+          new PhpEnumCase({ name: new PhpName(value).toCaseName(), value: toStringLiteral(value) }),
+      ),
     })
   }
 
@@ -81,7 +82,7 @@ class PetModel extends ModelBase {
     // The engine registers the import of the enum, which is in another file.
     const status = this.insertModel(
       StatusModel,
-      toRefParts({ $ref: '#/components/schemas/pet_status' })
+      toRefParts({ $ref: '#/components/schemas/pet_status' }),
     )
 
     this.value = new PhpClassValue({
@@ -90,10 +91,10 @@ class PetModel extends ModelBase {
         new PhpConstructor({
           parameters: [
             new PhpParameter({ name: 'id', type: 'string', modifiers: ['public'] }),
-            new PhpParameter({ name: 'status', type: status.toName(), modifiers: ['public'] })
-          ]
-        })
-      ]
+            new PhpParameter({ name: 'status', type: status.toName(), modifiers: ['public'] }),
+          ],
+        }),
+      ],
     })
 
     this.register({ imports: ['JsonSerializable'] })
@@ -111,7 +112,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   isSupported: ({ ref }) => ref.refName === 'pet',
   transform({ context, ref }) {
     context.insertModel(PetModel, ref)
-  }
+  },
 })
 
 const generate = (settings: ClientSettings) =>
@@ -127,14 +128,14 @@ const generate = (settings: ClientSettings) =>
       typeof toArtifacts
     >[0]['toGeneratorConfigMap'],
     startAt: Date.now(),
-    silent: true
+    silent: true,
   })
 
 Deno.test('a class renders its doc comment, its namespace and a use line for each other namespace', () => {
   const { artifacts, manifest } = generate({
     basePath: './src',
     generatedSuffix: '',
-    packages: [{ rootPath: 'Model', moduleName: 'Acme\\Shop\\Model' }]
+    packages: [{ rootPath: 'Model', moduleName: 'Acme\\Shop\\Model' }],
   })
 
   assertEquals(JSON.stringify(manifest.results).includes('error'), false)
@@ -164,7 +165,7 @@ final readonly class Pet implements JsonSerializable
     ) {
     }
 }
-`
+`,
   )
 })
 
@@ -186,7 +187,7 @@ enum PetStatus: string
     case Available = 'available';
     case Sold = 'sold';
 }
-`
+`,
   )
 })
 
@@ -195,7 +196,7 @@ Deno.test('the engine adds its suffix to the name of each file by default', () =
 
   assertEquals(Object.keys(artifacts).toSorted(), [
     'src/Enum/PetStatus.generated.php',
-    'src/Model/Pet.generated.php'
+    'src/Model/Pet.generated.php',
   ])
 })
 
@@ -205,16 +206,16 @@ const operationDocument = {
   paths: {
     '/pets': {
       get: { responses: { '204': { description: 'none' } } },
-      post: { responses: { '204': { description: 'none' } } }
-    }
-  }
+      post: { responses: { '204': { description: 'none' } } },
+    },
+  },
 }
 
 const ServiceBase = toPhpOasOperationIndexBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'class', typeName: 'final readonly' }),
-  toExportPath: () => '@/Api/PetsService.php'
+  toExportPath: () => '@/Api/PetsService.php',
 })
 
 class PetsService extends ServiceBase {
@@ -230,13 +231,13 @@ class PetsService extends ServiceBase {
           members: [
             new PhpConstructor({
               parameters: [
-                new PhpParameter({ name: 'transport', type: 'Transport', modifiers: ['private'] })
-              ]
-            })
+                new PhpParameter({ name: 'transport', type: 'Transport', modifiers: ['private'] }),
+              ],
+            }),
           ],
-          methods: this.definitions
-        })
-      ]
+          methods: this.definitions,
+        }),
+      ],
     })
   }
 
@@ -249,7 +250,7 @@ const MethodBase = toPhpOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => new PhpName(`${operation.method} pets`).toVariableName(),
   toIdentifierType: () => ({ type: 'method', typeName: 'public' }),
-  toIndex: () => PetsService
+  toIndex: () => PetsService,
 })
 
 /** The method body: a request of the operation's path with its method. */
@@ -263,7 +264,9 @@ class RequestStatement {
   }
 
   toString(): string {
-    return `$this->transport->request(${toStringLiteral(this.method)}, ${toStringLiteral(this.path)});`
+    return `$this->transport->request(${toStringLiteral(this.method)}, ${
+      toStringLiteral(this.path)
+    });`
   }
 }
 
@@ -281,7 +284,7 @@ class ServiceMethod extends MethodBase {
     this.value = new PhpFunctionValue({
       parameters: [],
       returnType: 'void',
-      statements: [new RequestStatement(this.operation)]
+      statements: [new RequestStatement(this.operation)],
     })
 
     this.register({ imports: [{ name: 'Transport', path: '@/Http/Transport.php' }] })
@@ -296,7 +299,7 @@ class NestedClass extends toPhpOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: () => 'Nested',
   toIdentifierType: () => ({ type: 'class' }),
-  toIndex: () => PetsService
+  toIndex: () => PetsService,
 }) {
   override toString(): string {
     return '{}'
@@ -317,11 +320,11 @@ const generateOperations = (projection: typeof ServiceMethod | typeof NestedClas
         projections: [projection],
         transform({ context, operation, variant }) {
           context.insertOperation({ projection, operation, variant })
-        }
-      })
+        },
+      }),
     })) as Parameters<typeof toArtifacts>[0]['toGeneratorConfigMap'],
     startAt: Date.now(),
-    silent: true
+    silent: true,
   })
 
 Deno.test('each operation adds a method to the body of one class', () => {
@@ -369,7 +372,7 @@ final readonly class PetsService
         $this->transport->request('post', '/pets');
     }
 }
-`
+`,
   )
 })
 

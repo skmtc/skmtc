@@ -5,7 +5,7 @@ import type { OasOperationIndexBaseConfig } from '@skmtc/core/toOasOperationInde
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { PhpSnippet } from '@/src/PhpSnippet.ts'
-import { register, type PhpRegisterArgs } from '@/src/register.ts'
+import { type PhpRegisterArgs, register } from '@/src/register.ts'
 import { isPhpIdentifier, type PhpIdentifierType } from '@/src/PhpIdentifier.ts'
 
 /** The body of a class that an Index fills holds methods, and nothing else. */
@@ -35,12 +35,14 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  * operation base.
  */
 export const toPhpOasOperationIndexBase = <EnrichmentType = undefined>(
-  config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, PhpIdentifierType>>
+  config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, PhpIdentifierType>>,
 ) => {
   return class extends toOasOperationIndexBase(PhpSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
-      return matchDefinitions(this.definitions, query, identifier =>
-        isPhpIdentifier(identifier) ? identifier.type : undefined
+      return matchDefinitions(
+        this.definitions,
+        query,
+        (identifier) => isPhpIdentifier(identifier) ? identifier.type : undefined,
       )
     }
 

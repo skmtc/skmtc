@@ -1,3 +1,5 @@
+import { PhpName } from '@/src/PhpName.ts'
+
 /**
  * The names of one list that must differ: the properties of a class, the
  * cases of an enum, the parameters of a function.
@@ -40,5 +42,25 @@ export class PhpNameScope {
     }
 
     return `${name}${number}`
+  }
+}
+
+/**
+ * The names of the properties of one class, or of the parameters of one
+ * function, from the keys of the document: `ship_to` is `shipTo`, and a
+ * second key that gives `shipTo` is `shipTo2`.
+ */
+export class PhpVariableNames extends PhpNameScope {
+  /** Returns the PHP name of `text`, with no `$`, and takes it. */
+  override claim(text: string): string {
+    return super.claim(new PhpName(text).toVariableName())
+  }
+}
+
+/** The names of the cases of one enum, from its values: `in_transit` is `InTransit`. */
+export class PhpCaseNames extends PhpNameScope {
+  /** Returns the name of the case of the value `text`, and takes it. */
+  override claim(text: string): string {
+    return super.claim(new PhpName(text).toCaseName())
   }
 }

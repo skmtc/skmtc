@@ -63,9 +63,7 @@ export class PhpArray {
   }
 
   toString(): string {
-    return this.items.values.length === 0
-      ? '[]'
-      : `[
+    return this.items.values.length === 0 ? '[]' : `[
 ${new PhpIndented(this.items)}
 ]`
   }

@@ -1,8 +1,8 @@
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
-import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { PhpIdentifier } from '@/src/PhpIdentifier.ts'
 import { PhpImport, PhpUse } from '@/src/PhpImport.ts'
@@ -46,6 +46,72 @@ class PhpNamespaceLine {
   }
 }
 
+/** Constructor arguments for {@link PhpUses}. */
+type PhpUsesArgs = {
+  /** The path of the file, for the message of a name that two classes share. */
+  path: string
+  /** The namespace of the file. */
+  namespace: string
+}
+
+/**
+ * The `use` lines of a file, sorted, so the bytes do not depend on the
+ * order of registration.
+ *
+ * A file reads a class of its own namespace with no `use` line, unless it
+ * reads the class by an alias. In the global namespace, PHP warns about a
+ * `use` line of a name with no namespace, so it renders nothing there too.
+ *
+ * One short name is one class in a file. PHP reports two `use` lines of
+ * one name. It reports nothing when a `use` line gives the name of a class
+ * of the file's own namespace to another class: the code then reads the
+ * other class, and fails when it runs. So {@link add} fails the run for a
+ * short name that two classes have.
+ */
+class PhpUses {
+  path: string
+  namespace: string
+
+  /** The `use` line of each name that the code of the file reads, by the name in lower case. */
+  byBinding: Map<string, PhpUse> = new Map()
+
+  constructor({ path, namespace }: PhpUsesArgs) {
+    this.path = path
+    this.namespace = namespace
+  }
+
+  /**
+   * @throws {Error} When the file already reads another class by the same
+   *   short name. PHP reads the name of a class in any case.
+   */
+  add(use: PhpUse): void {
+    const key = use.binding.toLowerCase()
+    const bound = this.byBinding.get(key) ?? use
+
+    if (`${bound.className}`.toLowerCase() !== `${use.className}`.toLowerCase()) {
+      throw new Error(
+        `'${this.path}' names two classes '${use.binding}': '${bound.className}' and ` +
+          `'${use.className}'. A PHP file reads one class by one short name. Rename one of ` +
+          `them: in the document, with an overlay, or in base.ts of a clone of the generator. ` +
+          `Or register one of them with an alias.`,
+      )
+    }
+
+    this.byBinding.set(key, bound)
+  }
+
+  toString(): string {
+    return `${
+      PhpList.toLines(
+        Array.from(this.byBinding.values())
+          .filter((use) => use.alias !== undefined || use.className.namespace !== this.namespace)
+          .map((use) => `${use}`)
+          .toSorted(),
+      )
+    }`
+  }
+}
+
 /**
  * PHP's code file.
  *
@@ -59,15 +125,16 @@ class PhpNamespaceLine {
  *    type, and does not change it into the type of the parameter.
  * 4. The `namespace` line, from the folders of the file
  *    ({@link toNamespace}). A file in the global namespace has none.
- * 5. The `use` lines, sorted, so the bytes do not depend on the order of
- *    registration.
+ * 5. The `use` lines, sorted.
  * 6. The definitions, in the order they were added.
  *
  * A file reads a class of its own namespace with no `use` line. So the
  * import that the engine registers for a definition in another file of
- * the same namespace renders nothing. In the global namespace, PHP warns
- * about a `use` line of a name with no namespace, so it renders nothing
- * there too.
+ * the same namespace renders nothing.
+ *
+ * A file reads one class by one short name. An import that gives a short
+ * name of the file to a second class fails the run, and the message names
+ * both classes.
  *
  * PSR-4 finds a class by the name of its file: `Order` is in `Order.php`.
  * The engine adds `.generated` to each file name by default
@@ -81,30 +148,35 @@ export class PhpFile extends CodeFileBase {
 
   /** The definitions of the file, by name. The first one of a name stays. */
   index: FileIndex<DefinitionBase> = new FileIndex<DefinitionBase>({
-    typeOf: identifier => (identifier instanceof PhpIdentifier ? identifier.type : undefined)
+    typeOf: (identifier) => (identifier instanceof PhpIdentifier ? identifier.type : undefined),
   })
 
-  /** Imports by {@link PhpImport.mergeKey}. */
-  imports: Map<string, PhpImport> = new Map()
+  uses: PhpUses
 
   constructor({ path, settings }: PhpFileArgs) {
     super({ path })
 
     this.settings = settings
     this.namespace = toNamespace(path, settings)
+    this.uses = new PhpUses({ path, namespace: this.namespace })
   }
 
   override addImports(incoming: ImportBase[]): void {
     for (const entry of incoming) {
       if (!hasPhpImportFields(entry)) {
         throw new Error(
-          `Cannot add a ${entry.constructor.name} to '${this.path}': it is not a PHP import`
+          `Cannot add a ${entry.constructor.name} to '${this.path}': it is not a PHP import`,
         )
       }
 
-      const importEntry = new PhpImport({ name: entry.name, path: entry.path, alias: entry.alias })
+      const { name, path, alias } = entry
 
-      this.imports.set(importEntry.mergeKey(), importEntry)
+      this.uses.add(
+        new PhpUse({
+          className: new PhpImport({ name, path, alias }).toClassName(this.settings),
+          alias,
+        }),
+      )
     }
   }
 
@@ -116,37 +188,18 @@ export class PhpFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const uses = PhpList.toLines(this.#toUses())
+    const uses = `${this.uses}`
 
     const sections = PhpList.toParagraphs([
       '<?php',
       this.custom ?? GENERATED_NOTICE,
       'declare(strict_types=1);',
       this.namespace === '' ? undefined : new PhpNamespaceLine(this.namespace),
-      uses.values.length === 0 ? undefined : uses,
-      ...this.index.definitions.values()
+      uses === '' ? undefined : uses,
+      ...this.index.definitions.values(),
     ])
 
-    return `${sections}\n`
-  }
-
-  /**
-   * The `use` lines of the file, sorted, each one once. A class of the namespace of the
-   * file has none, unless the file reads it by an alias.
-   */
-  #toUses(): string[] {
-    const lines = Array.from(this.imports.values())
-      .map(
-        importEntry =>
-          new PhpUse({
-            name: importEntry.toQualifiedName(this.settings),
-            alias: importEntry.alias
-          })
-      )
-      .filter(use => use.alias !== undefined || use.namespace !== this.namespace)
-      .map(use => use.toString())
-
-    // Two imports can name one class: by its full name, and by its file.
-    return Array.from(new Set(lines)).toSorted()
+    return `${sections}
+`
   }
 }

@@ -29,9 +29,18 @@ export class PhpName {
   constructor(text: string) {
     const signs = text === ''
       ? ['Empty']
-      : Array.from(text, character => `U${character.codePointAt(0)}`)
+      : Array.from(text, (character) => `U${character.codePointAt(0)}`)
 
     this.words = text.match(WORD) ?? signs.join(' ').match(WORD) ?? []
+  }
+
+  /**
+   * This name with the words of `text` after it: `Order` with `ship_to` is
+   * the name of `OrderShipTo`. A part of a declaration that needs a name of
+   * its own gets the name of its parent first.
+   */
+  with(text: string): PhpName {
+    return new PhpName([...this.words, ...new PhpName(text).words].join(' '))
   }
 
   /**
@@ -67,7 +76,7 @@ export class PhpName {
     const [first = '', ...rest] = this.words
 
     const name = `${new PhpWord(first).toLower()}${
-      rest.map(word => new PhpWord(word).toTitle()).join('')
+      rest.map((word) => new PhpWord(word).toTitle()).join('')
     }`
 
     const safe = name === 'this' ? 'this_' : name
@@ -76,7 +85,7 @@ export class PhpName {
   }
 
   #toPascalCase(): string {
-    const name = this.words.map(word => new PhpWord(word).toTitle()).join('')
+    const name = this.words.map((word) => new PhpWord(word).toTitle()).join('')
 
     return /^[0-9]/.test(name) ? `_${name}` : name
   }

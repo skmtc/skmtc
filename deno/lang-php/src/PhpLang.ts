@@ -4,7 +4,7 @@ import { dirname } from '@std/path/posix/dirname'
 import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpDefinition } from '@/src/PhpDefinition.ts'
 import { PhpImport } from '@/src/PhpImport.ts'
-import { PhpIdentifier, isPhpIdentifier } from '@/src/PhpIdentifier.ts'
+import { isPhpIdentifier, PhpIdentifier } from '@/src/PhpIdentifier.ts'
 import { toPhpEntityType } from '@/src/createIdentifier.ts'
 
 /**
@@ -24,7 +24,7 @@ export const php: Lang = {
   toDefinition: ({ context, identifier, value, description }) => {
     invariant(
       isPhpIdentifier(identifier),
-      `PhpDefinition needs a PhpIdentifier to render '${identifier.name}', got a foreign identifier`
+      `PhpDefinition needs a PhpIdentifier to render '${identifier.name}', got a foreign identifier`,
     )
 
     return new PhpDefinition({ context, identifier, value, description })
@@ -37,5 +37,5 @@ export const php: Lang = {
     new PhpIdentifier({ name, typeName, exported, type: toPhpEntityType(type) }),
 
   // A name is one class in a namespace, which PSR-4 makes a folder.
-  toNameScope: ({ path }) => dirname(path)
+  toNameScope: ({ path }) => dirname(path),
 }

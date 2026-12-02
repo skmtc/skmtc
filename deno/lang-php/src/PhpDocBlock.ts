@@ -29,10 +29,33 @@ export class PhpDocTag {
   }
 }
 
+/** Constructor arguments for {@link PhpDocParam}. */
+export type PhpDocParamArgs = {
+  /** The type, as a doc comment writes it: `list<string>|null`. */
+  type: Stringable
+  /** The name of the parameter, with no `$`. */
+  name: string
+}
+
+/** What a `@param` tag says: the type and the parameter (`list<string>|null $tags`). */
+export class PhpDocParam {
+  type: Stringable
+  name: string
+
+  constructor({ type, name }: PhpDocParamArgs) {
+    this.type = type
+    this.name = name
+  }
+
+  toString(): string {
+    return `${this.type} $${this.name}`
+  }
+}
+
 /** Constructor arguments for {@link PhpDocBlock}. */
 export type PhpDocBlockArgs = {
-  /** The text of the comment, as the document has it. */
-  description?: string
+  /** The text of the comment: a string of the document, or a producer that renders the text. */
+  description?: Stringable
   /** The tags below the text. `undefined` and `null` are absent tags. */
   tags?: PhpListItem<PhpDocTag>[]
 }
@@ -56,7 +79,7 @@ export type PhpDocBlockArgs = {
  * them: text of the document cannot end the comment.
  */
 export class PhpDocBlock {
-  description: string | undefined
+  description: Stringable | undefined
   tags: PhpList<PhpDocTag>
 
   constructor({ description, tags = [] }: PhpDocBlockArgs) {
@@ -65,11 +88,11 @@ export class PhpDocBlock {
   }
 
   toString(): string {
-    const text = (this.description ?? '').replaceAll('*/', '* /').trim()
+    const text = `${this.description ?? ''}`.replaceAll('*/', '* /').trim()
 
     const paragraphs = PhpList.toParagraphs([
       text === '' ? undefined : text,
-      this.tags.values.length === 0 ? undefined : this.tags
+      this.tags.values.length === 0 ? undefined : this.tags,
     ])
 
     if (paragraphs.values.length === 0) {
@@ -78,7 +101,7 @@ export class PhpDocBlock {
 
     const lines = `${paragraphs}`
       .split(/\r?\n/)
-      .map(line => (line.trim() === '' ? ' *' : ` * ${line.trimEnd()}`))
+      .map((line) => (line.trim() === '' ? ' *' : ` * ${line.trimEnd()}`))
 
     return `/**
 ${PhpList.toLines(lines)}

@@ -1,7 +1,7 @@
 import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import { PhpSnippet } from '@/src/PhpSnippet.ts'
-import { register, type PhpRegisterArgs } from '@/src/register.ts'
+import { type PhpRegisterArgs, register } from '@/src/register.ts'
 import type { PhpIdentifierType } from '@/src/PhpIdentifier.ts'
 
 /**
@@ -15,7 +15,7 @@ import type { PhpIdentifierType } from '@/src/PhpIdentifier.ts'
  * - `registerInto(destinationPath, args)` writes into the file you name.
  */
 export const toPhpModelProjectionBase = <EnrichmentType = undefined, ProjectionOptions = undefined>(
-  config: ModelProjectionBaseConfig<EnrichmentType, PhpIdentifierType, ProjectionOptions>
+  config: ModelProjectionBaseConfig<EnrichmentType, PhpIdentifierType, ProjectionOptions>,
 ) => {
   return class extends toModelProjectionBase(PhpSnippet, config) {
     register(args: PhpRegisterArgs): void {

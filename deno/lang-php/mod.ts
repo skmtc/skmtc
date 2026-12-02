@@ -16,10 +16,17 @@
  *   {@link PhpEnumCase}, {@link PhpArray}, {@link PhpArrayEntry},
  *   {@link PhpSpread}, {@link PhpCall}, {@link PhpNamedArgument},
  *   {@link PhpBlock}, {@link PhpIndented}, {@link PhpList},
- *   {@link PhpNullable}, {@link PhpReturn}, {@link PhpVariable}, {@link PhpDocBlock} and {@link PhpDocTag}. Each is
- *   a class that stores its parts and renders them in `toString()`.
- * - Names and literals: {@link PhpName}, {@link PhpNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType},
+ *   {@link PhpNullable}, {@link PhpReturn}, {@link PhpVariable},
+ *   {@link PhpDocBlock}, {@link PhpDocTag}, {@link PhpDocParam},
+ *   {@link PhpDocList} and {@link PhpDocMap}; the calls {@link PhpNew},
+ *   {@link PhpStaticCall} and {@link PhpMethodCall}; and the expressions
+ *   {@link PhpPropertyAccess}, {@link PhpArrayAccess}, {@link PhpString},
+ *   {@link PhpOrNull}, {@link PhpWhenSet}, {@link PhpIsNotNull} and
+ *   {@link PhpArrowFunction}. Each is a class that stores its parts and
+ *   renders them in `toString()`.
+ * - Names and literals: {@link PhpName}, {@link PhpClassName},
+ *   {@link PhpNameScope}, {@link PhpVariableNames}, {@link PhpCaseNames},
+ *   {@link findInlineType}, {@link toGeneratedPath},
  *   {@link toStringLiteral}, {@link toNamespace}.
  *
  * Each module has an export path of its own (`@skmtc/lang-php/PhpList`).
@@ -36,43 +43,46 @@ export const fileExtensions = ['.php'] as const
 
 export { php } from '@/src/PhpLang.ts'
 export { PhpSnippet } from '@/src/PhpSnippet.ts'
-export { PhpFile, GENERATED_NOTICE, type PhpFileArgs } from '@/src/PhpFile.ts'
+export { GENERATED_NOTICE, PhpFile, type PhpFileArgs } from '@/src/PhpFile.ts'
+export { PhpClassName, type PhpClassNameArgs } from '@/src/PhpClassName.ts'
 export {
   PhpImport,
-  PhpUse,
   type PhpImportArg,
   type PhpImportArgs,
-  type PhpUseArgs
+  PhpUse,
+  type PhpUseArgs,
 } from '@/src/PhpImport.ts'
 export {
-  PhpIdentifier,
   isPhpIdentifier,
+  PhpIdentifier,
   type PhpIdentifierArgs,
-  type PhpIdentifierType
+  type PhpIdentifierType,
 } from '@/src/PhpIdentifier.ts'
 export {
-  PhpDefinition,
   isPhpDocumented,
+  PhpDefinition,
   type PhpDefinitionArgs,
-  type PhpDocumented
+  type PhpDocumented,
 } from '@/src/PhpDefinition.ts'
 export {
   createClass,
+  type CreateClassOptions,
   createEnum,
   createInterface,
   createMethod,
-  createTrait,
-  isPhpEntityType,
-  toPhpEntityType,
-  type CreateClassOptions,
   type CreateMethodOptions,
-  type PhpEntityType
+  createTrait,
+  FINAL_READONLY,
+  finalReadonlyClass,
+  isPhpEntityType,
+  type PhpEntityType,
+  toPhpEntityType,
 } from '@/src/createIdentifier.ts'
 export {
-  register,
   defineAndRegister,
+  type PhpDefineAndRegisterArgs,
   type PhpRegisterArgs,
-  type PhpDefineAndRegisterArgs
+  register,
 } from '@/src/register.ts'
 export { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
 export { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
@@ -83,42 +93,68 @@ export { PhpIndented } from '@/src/PhpIndented.ts'
 export { PhpBlock, type PhpBlockOptions } from '@/src/PhpBlock.ts'
 export {
   PhpDocBlock,
-  PhpDocTag,
   type PhpDocBlockArgs,
-  type PhpDocTagArgs
+  PhpDocParam,
+  type PhpDocParamArgs,
+  PhpDocTag,
+  type PhpDocTagArgs,
 } from '@/src/PhpDocBlock.ts'
+export { PhpDocList, PhpDocMap } from '@/src/PhpDocType.ts'
+export { PhpString } from '@/src/PhpString.ts'
+export {
+  PhpArrayAccess,
+  type PhpArrayAccessArgs,
+  PhpPropertyAccess,
+  type PhpPropertyAccessArgs,
+} from '@/src/PhpAccess.ts'
+export {
+  PhpArrowFunction,
+  type PhpArrowFunctionArgs,
+  PhpIsNotNull,
+  PhpOrNull,
+  PhpWhenSet,
+  type PhpWhenSetArgs,
+} from '@/src/PhpExpression.ts'
 export { PhpNullable, type PhpNullableArgs } from '@/src/PhpNullable.ts'
 export { PhpReturn } from '@/src/PhpReturn.ts'
 export { PhpVariable } from '@/src/PhpVariable.ts'
 export {
   PhpConstructor,
-  PhpMethod,
-  PhpParameter,
   type PhpConstructorArgs,
+  PhpMethod,
   type PhpMethodArgs,
-  type PhpParameterArgs
+  PhpParameter,
+  type PhpParameterArgs,
 } from '@/src/PhpMethod.ts'
 export { PhpFunctionValue, type PhpFunctionValueArgs } from '@/src/PhpFunctionValue.ts'
 export { PhpMethodSet, type PhpMethodSetArgs } from '@/src/PhpMethodSet.ts'
-export { PhpPathFormat } from '@/src/PhpPathFormat.ts'
+export { PhpPathFormat, PhpPathLiteral } from '@/src/PhpPathFormat.ts'
 export { PhpClassValue, type PhpClassValueArgs } from '@/src/PhpClassValue.ts'
 export {
   PhpEnumCase,
-  PhpEnumValue,
   type PhpEnumCaseArgs,
-  type PhpEnumValueArgs
+  PhpEnumValue,
+  type PhpEnumValueArgs,
 } from '@/src/PhpEnumValue.ts'
-export { PhpArray, PhpArrayEntry, PhpSpread, type PhpArrayEntryArgs } from '@/src/PhpArray.ts'
+export { PhpArray, PhpArrayEntry, type PhpArrayEntryArgs, PhpSpread } from '@/src/PhpArray.ts'
 export {
+  PhpArguments,
+  type PhpArgumentsOptions,
   PhpCall,
-  PhpNamedArgument,
   type PhpCallArgs,
-  type PhpNamedArgumentArgs
+  PhpMethodCall,
+  type PhpMethodCallArgs,
+  PhpNamedArgument,
+  type PhpNamedArgumentArgs,
+  PhpNew,
+  type PhpNewArgs,
+  PhpStaticCall,
+  type PhpStaticCallArgs,
 } from '@/src/PhpCall.ts'
 
 export { PhpName } from '@/src/PhpName.ts'
-export { PhpNameScope } from '@/src/PhpNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+export { PhpCaseNames, PhpNameScope, PhpVariableNames } from '@/src/PhpNameScope.ts'
+export { toGeneratedPath } from '@/src/toGeneratedPath.ts'
 export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { toNamespace } from '@/src/toNamespace.ts'

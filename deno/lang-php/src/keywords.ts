@@ -72,7 +72,7 @@ export const phpKeywords: ReadonlySet<string> = new Set([
   'var',
   'while',
   'xor',
-  'yield'
+  'yield',
 ])
 
 /**
@@ -93,5 +93,5 @@ export const phpReservedTypeNames: ReadonlySet<string> = new Set([
   'self',
   'string',
   'true',
-  'void'
+  'void',
 ])

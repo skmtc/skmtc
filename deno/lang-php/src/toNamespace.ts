@@ -11,7 +11,7 @@ const NAMESPACE_PART = /^[\p{L}_][\p{L}\p{Nd}_]*$/u
  * `root` itself.
  */
 const toFolders = (path: string, root: string): string[] =>
-  dirname(toWorkspacePath(path)).slice(root.length).split('/').filter(folder =>
+  dirname(toWorkspacePath(path)).slice(root.length).split('/').filter((folder) =>
     folder !== '' && folder !== '.'
   )
 
@@ -40,16 +40,16 @@ const toFolders = (path: string, root: string): string[] =>
 export const toNamespace = (path: string, settings: ClientSettings | undefined): string => {
   const { innermost } = matchPackage({ path, packages: settings?.packages }) ?? {}
 
-  const prefix = (innermost?.moduleName ?? '').split('\\').filter(part => part !== '')
+  const prefix = (innermost?.moduleName ?? '').split('\\').filter((part) => part !== '')
   const folders = toFolders(path, innermost?.rootPath ?? '')
 
-  const unnamed = folders.find(folder => !NAMESPACE_PART.test(folder))
+  const unnamed = folders.find((folder) => !NAMESPACE_PART.test(folder))
 
   if (unnamed !== undefined) {
     throw new Error(
       `Export path '${path}' cannot be a PHP file: PSR-4 reads each folder as a part of the ` +
         `namespace, and '${unnamed}' is not a PHP name. Give the folder a name of letters, ` +
-        `digits and '_' in toExportPath.`
+        `digits and '_' in toExportPath.`,
     )
   }
 

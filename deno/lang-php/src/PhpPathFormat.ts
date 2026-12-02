@@ -19,14 +19,32 @@ export class PhpPathFormat {
   /** The names of the `{name}` parts, in the order of the path. */
   placeholders: string[]
 
+  /** The path with no leading slash: `pets/{petId}`. */
+  relative: string
+
   constructor(path: string) {
     this.path = path
+    this.relative = path.replace(/^\/+/, '')
     this.placeholders = Array.from(path.matchAll(PLACEHOLDER), ([, name]) => name)
   }
 
   toString(): string {
-    return toStringLiteral(
-      this.path.replace(/^\/+/, '').replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%s')
-    )
+    return toStringLiteral(this.relative.replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%s'))
+  }
+}
+
+/**
+ * An OpenAPI path with no `{name}` part, as a string: `/pets` is `'pets'`.
+ * It is not a format, so a `%` of the path stays one `%`.
+ */
+export class PhpPathLiteral {
+  format: PhpPathFormat
+
+  constructor(format: PhpPathFormat) {
+    this.format = format
+  }
+
+  toString(): string {
+    return toStringLiteral(this.format.relative)
   }
 }

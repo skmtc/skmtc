@@ -42,36 +42,35 @@ export type PhpRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: PhpRegisterArgs & { destinationPath: string }
+  args: PhpRegisterArgs & { destinationPath: string },
 ): void => {
-  const file =
-    context.getFile(args.destinationPath) ??
+  const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new PhpFile({
         path: normalizeWorkspacePath(args.destinationPath),
-        settings: context.settings
-      })
+        settings: context.settings,
+      }),
     )
 
   invariant(
     file instanceof PhpFile,
-    `Cannot register PHP content into '${file.path}': another language made the file`
+    `Cannot register PHP content into '${file.path}': another language made the file`,
   )
 
   context.register({
-    imports: (args.imports ?? []).map(argument => {
+    imports: (args.imports ?? []).map((argument) => {
       const { name, path, alias } = PhpImport.fromConcise(argument)
 
       // An export path has more than one spelling, and the engine registers the normalized one.
       return new PhpImport({
         name,
         alias,
-        path: path === undefined ? undefined : normalizeWorkspacePath(path)
+        path: path === undefined ? undefined : normalizeWorkspacePath(path),
       })
     }),
     definitions: args.definitions,
     custom: args.custom,
-    destinationPath: file.path
+    destinationPath: file.path,
   })
 }
 
@@ -92,7 +91,7 @@ export type PhpDefineAndRegisterArgs<Value extends GeneratedValue> = {
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
-  { identifier, value, destinationPath }: PhpDefineAndRegisterArgs<Value>
+  { identifier, value, destinationPath }: PhpDefineAndRegisterArgs<Value>,
 ): PhpDefinition<Value> => {
   const definition = new PhpDefinition({ context, identifier, value })
 

@@ -3,10 +3,10 @@ import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import { SnippetBase } from '@skmtc/core/SnippetBase'
 import { php } from '@/src/PhpLang.ts'
 import {
-  register,
   defineAndRegister,
+  type PhpDefineAndRegisterArgs,
   type PhpRegisterArgs,
-  type PhpDefineAndRegisterArgs
+  register,
 } from '@/src/register.ts'
 import type { PhpDefinition } from '@/src/PhpDefinition.ts'
 
@@ -31,7 +31,7 @@ export class PhpSnippet extends SnippetBase {
 
   /** Makes a {@link PhpDefinition} from `value` and registers it at `destinationPath`. */
   defineAndRegister<Value extends GeneratedValue>(
-    args: PhpDefineAndRegisterArgs<Value>
+    args: PhpDefineAndRegisterArgs<Value>,
   ): PhpDefinition<Value> {
     return defineAndRegister(this.context, args)
   }

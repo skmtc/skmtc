@@ -44,7 +44,7 @@ const toSource = (definition: DefinitionBase): string =>
  */
 export const findInlineType = (
   context: GenerateContextType,
-  { name, stackTrail, destinationPath }: FindInlineTypeArgs
+  { name, stackTrail, destinationPath }: FindInlineTypeArgs,
 ): DefinitionBase | undefined => {
   const definition = context.findDefinition({ name, exportPath: destinationPath })
 
@@ -62,7 +62,7 @@ export const findInlineType = (
     `'${destinationPath}' has two schemas for the class '${name}': ${toSource(definition)}, ` +
       `and the inline schema at '${pointer}'. Their places in the document give the same name. ` +
       `Move one of them to components.schemas under a name of its own: in the document, ` +
-      `or with an overlay when the document is not yours. Or clone the generator and change the name.`
+      `or with an overlay when the document is not yours. Or clone the generator and change the name.`,
   )
 
   return definition

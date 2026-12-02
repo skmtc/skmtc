@@ -17,16 +17,16 @@ class PhpModifiers {
   }
 }
 
-/** The default of a parameter, with the sign before it: ` = null`. No default renders nothing. */
-class PhpDefault {
-  value: Stringable | undefined
+/** The default of a parameter that the caller can leave out: ` = null`. */
+class PhpNullDefault {
+  optional: boolean
 
-  constructor(value: Stringable | undefined) {
-    this.value = value
+  constructor(optional: boolean) {
+    this.optional = optional
   }
 
   toString(): string {
-    return this.value === undefined ? '' : ` = ${this.value}`
+    return this.optional ? ' = null' : ''
   }
 }
 
@@ -40,10 +40,10 @@ export type PhpParameterArgs = {
    * class: `['public']`. A parameter of any other method has none.
    */
   modifiers?: string[]
-  /** The value of a parameter that the caller leaves out: `null`. */
-  defaultValue?: Stringable
+  /** Whether the caller can leave the parameter out. It then has the default `null`. */
+  optional?: boolean
   /** The text of the doc comment above the parameter. */
-  description?: string
+  description?: Stringable
   /** The tags of the doc comment above the parameter: `@var list<Pet>`. */
   tags?: PhpListItem<PhpDocTag>[]
 }
@@ -64,16 +64,16 @@ export class PhpParameter {
   name: string
   type: Stringable
   modifiers: PhpModifiers
-  defaultValue: PhpDefault
+  defaultValue: PhpNullDefault
   doc: PhpDocBlock
 
   constructor(
-    { name, type, modifiers = [], defaultValue, description, tags }: PhpParameterArgs
+    { name, type, modifiers = [], optional = false, description, tags }: PhpParameterArgs,
   ) {
     this.name = name
     this.type = type
     this.modifiers = new PhpModifiers(modifiers)
-    this.defaultValue = new PhpDefault(defaultValue)
+    this.defaultValue = new PhpNullDefault(optional)
     this.doc = new PhpDocBlock({ description, tags })
   }
 
@@ -91,7 +91,7 @@ export type PhpMethodArgs = {
   returnType: Stringable
   statements: PhpListItem<Stringable>[]
   /** The text of the doc comment above the method. */
-  description?: string
+  description?: Stringable
   /** The tags of the doc comment above the method. */
   tags?: PhpListItem<PhpDocTag>[]
 }
@@ -116,7 +116,7 @@ export class PhpMethod {
   doc: PhpDocBlock
 
   constructor(
-    { name, modifiers, parameters, returnType, statements, description, tags }: PhpMethodArgs
+    { name, modifiers, parameters, returnType, statements, description, tags }: PhpMethodArgs,
   ) {
     this.name = name
     this.modifiers = new PhpModifiers(modifiers)
@@ -162,9 +162,7 @@ export class PhpConstructor {
   }
 
   toString(): string {
-    const body = this.statements.values.length === 0
-      ? ''
-      : `${new PhpIndented(this.statements)}
+    const body = this.statements.values.length === 0 ? '' : `${new PhpIndented(this.statements)}
 `
 
     return `public function __construct(
