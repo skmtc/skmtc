@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { CsIdentifier } from '@/src/CsIdentifier.ts'
 
 /** Constructor arguments for {@link CsMethodHead}. */
@@ -14,7 +14,7 @@ export type CsMethodHeadArgs = {
  *
  * C# writes the return type before the name. A return type that is a
  * producer (the type of a response) comes from the value of the
- * definition: see {@link import('@/src/CsDefinition.ts').CsTyped}.
+ * definition: see {@link import('@/src/CsDefinition.ts').CsDeclared}.
  */
 export class CsMethodHead {
   visibility: CsVisibility

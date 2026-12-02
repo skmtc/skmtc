@@ -1,5 +1,4 @@
-// No own-path export in core: Lang.
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import invariant from 'tiny-invariant'
 import { dirname } from '@std/path/posix/dirname'
 import { CsFile } from '@/src/CsFile.ts'
@@ -18,7 +17,7 @@ import { toCsEntityType } from '@/src/createIdentifier.ts'
  * identifier renders (`exported: false` gives `internal`). A
  * `description` is the comment above the declaration. With none, the
  * comment comes from the value
- * ({@link import('@/src/CsDefinition.ts').CsDocumented}).
+ * ({@link import('@/src/CsDefinition.ts').CsDeclared}).
  */
 export const csharp: Lang = {
   createFile: ({ path, settings }) => new CsFile({ path, settings }),

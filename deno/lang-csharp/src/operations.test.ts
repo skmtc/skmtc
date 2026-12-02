@@ -4,9 +4,8 @@
  * declaration that it refuses.
  */
 import { assertEquals, assertStringIncludes } from '@std/assert'
-// No own-path export in core: OasOperationIndexConstructorArgs.
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core'
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
@@ -19,7 +18,7 @@ import { CsName } from '@/src/CsName.ts'
 import { CsParameter } from '@/src/CsParameter.ts'
 import { toCsOasOperationIndexBase } from '@/src/toCsOasOperationIndexBase.ts'
 import { toCsOasOperationProjectionBase } from '@/src/toCsOasOperationProjectionBase.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { CsStringLiteral } from '@/src/CsStringLiteral.ts'
 
 const ID = '@test/gen-csharp-operations'
 
@@ -62,7 +61,9 @@ class SendStatement {
   constructor({ method, path }: { method: string; path: string }) {
     this.request = new CsCallChain({
       target: 'client',
-      calls: [`.SendAsync(${toStringLiteral(method)}, ${toStringLiteral(path)}, cancellationToken)`]
+      calls: [
+        `.SendAsync(${new CsStringLiteral(method)}, ${new CsStringLiteral(path)}, cancellationToken)`
+      ]
     })
   }
 

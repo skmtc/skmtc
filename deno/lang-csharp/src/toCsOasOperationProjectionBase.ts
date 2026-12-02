@@ -1,6 +1,5 @@
-// No own-path export in core: OasOperationProjectionBaseConfig.
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
-import { toOasOperationProjectionBase } from '@skmtc/core/dsl'
+import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
+import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import { CsSnippet } from '@/src/CsSnippet.ts'
 import { type CsRegisterArgs, register } from '@/src/register.ts'
 import type { CsIdentifierType } from '@/src/CsIdentifier.ts'

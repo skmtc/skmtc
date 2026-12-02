@@ -4,24 +4,22 @@ import { CsIdentifier } from '@/src/CsIdentifier.ts'
  * Single source of truth for the vocabulary: {@link CsEntityType} derives
  * from it, so the type and the {@link isCsEntityType} guard cannot differ.
  */
-const csEntityTypes = ['record', 'enum', 'class', 'interface', 'alias', 'method'] as const
+const csEntityTypes = ['record', 'enum', 'class', 'interface', 'method'] as const
 
 /**
  * The kinds of declaration that C# output has:
  *
- * - `'record'`: `public sealed partial record Pet { … }`. A type that is
+ * - `'record'`: `public sealed record Pet { … }`. A type that is
  *   its data: two records with the same values are equal.
  * - `'enum'`: `public enum PetStatus { … }`
- * - `'class'`: `public sealed partial class Tags : List<string>;`, or a
- *   class with a body.
+ * - `'class'`: `public sealed partial class PetsService(ApiClient client) { … }`
  * - `'interface'`: `public partial interface IPetsClient { … }`
- * - `'alias'`: `global using PetId = string;`. A second name of one type,
- *   for every file of the project. It is not a type: the compiled
- *   assembly has `string`, and code outside the project does not see the
- *   name. C# has no other form for a second name of `string`, of a number
- *   or of a struct, which no class can extend.
  * - `'method'`: `public Task<Pet> GetPetAsync(…) { … }`. A member of a
  *   class, which an Index holds.
+ *
+ * C# has no kind for a second name of a type: `using PetId = string;` is
+ * a name in one file, or in one project, and the compiled assembly does
+ * not have it. A generator writes the type itself at each use.
  *
  * The kind does not change an import: C# imports a namespace, and never a
  * name.
@@ -46,22 +44,19 @@ export const toCsEntityType = (type: string): CsEntityType => {
   return type
 }
 
-/** A record identifier: `public sealed partial record Pet`. */
+/** A record identifier: `public sealed record Pet`. */
 export const createRecord = (name: string): CsIdentifier =>
   new CsIdentifier({ name, type: 'record' })
 
 /** An enum identifier: `public enum PetStatus`. */
 export const createEnum = (name: string): CsIdentifier => new CsIdentifier({ name, type: 'enum' })
 
-/** A class identifier: `public sealed partial class Tags`. */
+/** A class identifier: `public sealed partial class PetsService`. */
 export const createClass = (name: string): CsIdentifier => new CsIdentifier({ name, type: 'class' })
 
 /** An interface identifier: `public partial interface IPetsClient`. */
 export const createInterface = (name: string): CsIdentifier =>
   new CsIdentifier({ name, type: 'interface' })
-
-/** An alias identifier: `global using PetId = `. */
-export const createAlias = (name: string): CsIdentifier => new CsIdentifier({ name, type: 'alias' })
 
 /**
  * A method identifier: `public Task<Pet> GetPetAsync`. `returnType` is a

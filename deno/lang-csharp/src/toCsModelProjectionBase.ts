@@ -1,6 +1,5 @@
-// No own-path export in core: ModelProjectionBaseConfig.
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
-import { toModelProjectionBase } from '@skmtc/core/dsl'
+import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
+import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import { CsSnippet } from '@/src/CsSnippet.ts'
 import { register, type CsRegisterArgs } from '@/src/register.ts'
 import type { CsIdentifierType } from '@/src/CsIdentifier.ts'

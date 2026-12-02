@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { CsAttributes, type CsAttribute } from '@/src/CsAttribute.ts'
 import { CsBlock } from '@/src/CsBlock.ts'
 import type { CsListItem } from '@/src/CsList.ts'

@@ -1,5 +1,4 @@
-// No own-path export in core: ImportBase.
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toNamespaceName } from '@/src/toNamespaceName.ts'

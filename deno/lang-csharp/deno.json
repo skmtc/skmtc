@@ -1,11 +1,11 @@
 {
   "name": "@skmtc/lang-csharp",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.8.0",
+  "private": false,
   "license": "Apache-2.0",
   "exports": {
     ".": "./mod.ts",
-    "./CsAliasTarget": "./src/CsAliasTarget.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
     "./CsAttribute": "./src/CsAttribute.ts",
     "./CsBlock": "./src/CsBlock.ts",
     "./CsCallChain": "./src/CsCallChain.ts",
@@ -15,7 +15,6 @@
     "./CsEnum": "./src/CsEnum.ts",
     "./CsFile": "./src/CsFile.ts",
     "./CsGeneric": "./src/CsGeneric.ts",
-    "./CsHeritage": "./src/CsHeritage.ts",
     "./CsIdentifier": "./src/CsIdentifier.ts",
     "./CsImport": "./src/CsImport.ts",
     "./CsIndented": "./src/CsIndented.ts",
@@ -28,10 +27,10 @@
     "./CsNullable": "./src/CsNullable.ts",
     "./CsParameter": "./src/CsParameter.ts",
     "./CsProperty": "./src/CsProperty.ts",
-    "./CsQualifiedName": "./src/CsQualifiedName.ts",
     "./CsRecord": "./src/CsRecord.ts",
     "./CsSnippet": "./src/CsSnippet.ts",
-    "./createIdentifier": "./src/createIdentifier.ts",
+    "./CsStringLiteral": "./src/CsStringLiteral.ts",
+    "./CsUsing": "./src/CsUsing.ts",
     "./findInlineType": "./src/findInlineType.ts",
     "./keywords": "./src/keywords.ts",
     "./register": "./src/register.ts",
@@ -39,8 +38,12 @@
     "./toCsOasOperationIndexBase": "./src/toCsOasOperationIndexBase.ts",
     "./toCsOasOperationProjectionBase": "./src/toCsOasOperationProjectionBase.ts",
     "./toInlineTypeName": "./src/toInlineTypeName.ts",
-    "./toNamespaceName": "./src/toNamespaceName.ts",
-    "./toStringLiteral": "./src/toStringLiteral.ts"
+    "./toNamespaceName": "./src/toNamespaceName.ts"
+  },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100
   },
   "tasks": {
     "publish": "deno publish --allow-slow-types --allow-dirty",

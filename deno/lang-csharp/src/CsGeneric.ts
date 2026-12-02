@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { CsList, type CsListItem } from '@/src/CsList.ts'
 
 /** Constructor arguments for {@link CsGeneric}. */

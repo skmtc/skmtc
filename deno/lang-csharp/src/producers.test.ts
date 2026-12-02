@@ -1,26 +1,21 @@
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { assertEquals } from '@std/assert'
-import { CsAliasTarget } from '@/src/CsAliasTarget.ts'
 import { CsAttribute, CsAttributes } from '@/src/CsAttribute.ts'
 import { CsBlock } from '@/src/CsBlock.ts'
 import { CsCallChain } from '@/src/CsCallChain.ts'
 import { CsClassValue } from '@/src/CsClassValue.ts'
-import { CsDefinition, isCsAttributed, isCsDocumented, isCsTyped } from '@/src/CsDefinition.ts'
+import { CsDefinition, isCsDeclared } from '@/src/CsDefinition.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
 import { CsEnum, CsEnumMember } from '@/src/CsEnum.ts'
 import { CsGeneric } from '@/src/CsGeneric.ts'
-import { CsHeritage } from '@/src/CsHeritage.ts'
 import { CsIndented } from '@/src/CsIndented.ts'
 import { CsList } from '@/src/CsList.ts'
 import { CsMethodValue } from '@/src/CsMethodValue.ts'
 import { CsNullable } from '@/src/CsNullable.ts'
 import { CsParameter } from '@/src/CsParameter.ts'
 import { CsProperty } from '@/src/CsProperty.ts'
-import { CsQualifiedName } from '@/src/CsQualifiedName.ts'
 import { CsRecord } from '@/src/CsRecord.ts'
 import {
-  createAlias,
-  createClass,
   createEnum,
   createMethod,
   createRecord
@@ -130,7 +125,7 @@ Deno.test('CsRecord renders its members below the head, with a blank line betwee
 
   assertEquals(
     `${createRecord('Pet')}${record}`,
-    `public sealed partial record Pet
+    `public sealed record Pet
 {
     public required long Id { get; init; }
 
@@ -160,20 +155,6 @@ Deno.test('CsEnum renders a comma between its members', () => {
   )
 })
 
-Deno.test('CsHeritage renders the base of a class with no body', () => {
-  assertEquals(
-    `${createClass('Tags')}${new CsHeritage([new CsGeneric({ name: 'List', arguments: ['string'] })])}`,
-    'public sealed partial class Tags : List<string>;'
-  )
-})
-
-Deno.test('CsAliasTarget ends the alias, and CsQualifiedName writes the namespace', () => {
-  const target = new CsQualifiedName({ namespace: 'System', name: 'Guid' })
-
-  assertEquals(`${createAlias('PetId')}${new CsAliasTarget(target)}`, 'global using PetId = System.Guid;')
-  assertEquals(`${new CsQualifiedName({ namespace: undefined, name: 'string' })}`, 'string')
-})
-
 Deno.test('CsGeneric renders its type arguments', () => {
   assertEquals(
     `${new CsGeneric({ name: 'IReadOnlyDictionary', arguments: ['string', 'Pet'] })}`,
@@ -193,10 +174,10 @@ Deno.test('CsDefinition reads the comment and the attributes of its value', () =
     toString: () => `${new CsEnum([new CsEnumMember({ name: 'Sold' })])}`
   }
 
-  assertEquals(isCsDocumented(value), true)
-  assertEquals(isCsAttributed(value), true)
+  assertEquals(isCsDeclared(value), true)
   // An `attributes` field of another kind is not this protocol.
-  assertEquals(isCsAttributed({ attributes: [] }), false)
+  assertEquals(isCsDeclared({ attributes: [] }), false)
+  assertEquals(isCsDeclared(';'), false)
 
   assertEquals(
     `${new CsDefinition({ context, identifier: createEnum('PetStatus'), value })}`,
@@ -221,20 +202,7 @@ Deno.test('a description argument comes before the description of the value', ()
       value,
       description: 'From the argument.'
     })}`,
-    '/// <summary>\n/// From the argument.\n/// </summary>\npublic sealed partial record Pet;'
-  )
-})
-
-Deno.test('an alias has no comment above it', () => {
-  // The trap: the compiler warns about a documentation comment above a using.
-  assertEquals(
-    `${new CsDefinition({
-      context,
-      identifier: createAlias('PetId'),
-      value: new CsAliasTarget('string'),
-      description: 'The id of a pet.'
-    })}`,
-    'global using PetId = string;'
+    '/// <summary>\n/// From the argument.\n/// </summary>\npublic sealed record Pet;'
   )
 })
 
@@ -298,9 +266,6 @@ Deno.test('CsClassValue reads its members when it renders', () => {
 Deno.test('a method takes its return type from its value, then from its identifier', () => {
   const value = { returnType: 'Task<Pet>', toString: () => '() { }' }
 
-  assertEquals(isCsTyped(value), true)
-  assertEquals(isCsTyped({ returnType: undefined }), false)
-
   assertEquals(
     `${new CsDefinition({
       context,
@@ -326,6 +291,6 @@ Deno.test('a value gives a return type to a method only', () => {
 
   assertEquals(
     `${new CsDefinition({ context, identifier: createRecord('Pet'), value })}`,
-    'public sealed partial record Pet;'
+    'public sealed record Pet;'
   )
 })

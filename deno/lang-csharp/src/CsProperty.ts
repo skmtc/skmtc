@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { CsAttributes, type CsAttribute } from '@/src/CsAttribute.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
 import type { CsListItem } from '@/src/CsList.ts'
@@ -11,7 +11,7 @@ export type CsPropertyArgs = {
   /** Whether the code that makes the object must set the property. */
   required: boolean
   attributes?: CsListItem<CsAttribute>[]
-  description?: string
+  description?: Stringable
 }
 
 /**

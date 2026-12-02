@@ -1,5 +1,6 @@
-import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue, Stringable } from '@skmtc/core/dsl'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { CsAttributes } from '@/src/CsAttribute.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
@@ -16,46 +17,32 @@ export type CsDefinitionArgs<Value extends GeneratedValue> = {
 }
 
 /**
- * A value that has a comment above its declaration. C# writes the
- * description of a declaration above it, where the value cannot render it.
- * A value with a `description` field gives it to its definition.
+ * What a value gives to its definition. C# writes three parts of a
+ * declaration where the value cannot render them: above the declaration,
+ * and before the name. A projection that has one of them states it in a
+ * field of this name:
+ *
+ * - `description`: the text of the `/// <summary>` comment above the
+ *   declaration;
+ * - `attributes`: the attributes above the declaration;
+ * - `returnType`: the type before the name of a method.
+ *
+ * The engine passes none of the three for a projection, so the value
+ * carries them.
  */
-export type CsDocumented = {
-  description: string | undefined
+export type CsDeclared = {
+  description?: Stringable
+  attributes?: CsAttributes
+  returnType?: Stringable
 }
 
-/** Whether a definition's value carries a description for its declaration. */
-export const isCsDocumented = (value: unknown): value is CsDocumented =>
-  typeof value === 'object' && value !== null && 'description' in value &&
-  (typeof value.description === 'string' || value.description === undefined)
-
-/**
- * A value that has attributes above its declaration, where the value
- * cannot render them. A value with an `attributes` field that is a
- * {@link CsAttributes} gives it to its definition.
- */
-export type CsAttributed = {
-  attributes: CsAttributes
-}
-
-/** Whether a definition's value carries attributes for its declaration. */
-export const isCsAttributed = (value: unknown): value is CsAttributed =>
-  typeof value === 'object' && value !== null && 'attributes' in value &&
-  value.attributes instanceof CsAttributes
-
-/**
- * A value that gives the return type of its method. C# writes the return
- * type before the name, where the value cannot render it. A value with a
- * `returnType` field gives it to its definition.
- */
-export type CsTyped = {
-  returnType: Stringable
-}
-
-/** Whether a definition's value carries the return type of its method. */
-export const isCsTyped = (value: unknown): value is CsTyped =>
-  typeof value === 'object' && value !== null && 'returnType' in value &&
-  value.returnType !== undefined && value.returnType !== null
+/** Whether a definition's value can carry the parts of {@link CsDeclared}. */
+export const isCsDeclared = (value: unknown): value is CsDeclared =>
+  typeof value === 'object' &&
+  value !== null &&
+  (!('attributes' in value) ||
+    value.attributes === undefined ||
+    value.attributes instanceof CsAttributes)
 
 /**
  * C#'s definition: the comment of the declaration, its attributes, the
@@ -72,13 +59,10 @@ export const isCsTyped = (value: unknown): value is CsTyped =>
  * }
  * ```
  *
- * The engine passes no description for a projection, so the value carries
- * it: see {@link CsDocumented} and {@link CsAttributed}. A `description`
- * argument comes first. An alias has no comment: C# has no documentation
- * for a `using`.
- *
- * The head of a method has its return type, which the value can carry
- * too: see {@link CsTyped}.
+ * The value states the comment, the attributes and the return type of a
+ * method in the fields of {@link CsDeclared}. A `description` argument
+ * comes before the one of the value. A method whose value has no
+ * `returnType` gets the head that its identifier renders.
  */
 export class CsDefinition<
   Value extends GeneratedValue = GeneratedValue
@@ -91,18 +75,14 @@ export class CsDefinition<
   constructor({ context, identifier, value, description }: CsDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    const valueDescription = isCsDocumented(value) ? value.description : undefined
+    const declared: CsDeclared = isCsDeclared(value) ? value : {}
 
-    // The compiler warns about a documentation comment above a `using`.
-    this.comment = new CsDocComment(
-      identifier.type === 'alias' ? undefined : description ?? valueDescription
-    )
-    this.attributes = isCsAttributed(value) ? value.attributes : new CsAttributes([])
-
+    this.comment = new CsDocComment(description ?? declared.description)
+    this.attributes = declared.attributes ?? new CsAttributes([])
     this.head =
-      identifier.type === 'method' && isCsTyped(value)
-        ? new CsMethodHead({ identifier, returnType: value.returnType })
-        : identifier
+      identifier.type !== 'method' || declared.returnType === undefined
+        ? identifier
+        : new CsMethodHead({ identifier, returnType: declared.returnType })
   }
 
   override toString(): string {

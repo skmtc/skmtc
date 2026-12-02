@@ -1,7 +1,6 @@
-// No own-path export in core: IdentifierBaseArgs.
-import type { IdentifierBaseArgs } from '@skmtc/core'
-import { IdentifierBase } from '@skmtc/core/dsl'
-import type { IdentifierType } from '@skmtc/core/dsl'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import type { CsEntityType } from '@/src/createIdentifier.ts'
 import { CsMethodHead, CsVisibility } from '@/src/CsMethodHead.ts'
 
@@ -24,11 +23,10 @@ export type CsIdentifierArgs = IdentifierBaseArgs & {
  *
  * | Kind | Head |
  * |---|---|
- * | `record` | `public sealed partial record Pet` |
+ * | `record` | `public sealed record Pet` |
  * | `enum` | `public enum PetStatus` |
- * | `class` | `public sealed partial class Tags` |
+ * | `class` | `public sealed partial class PetsService` |
  * | `interface` | `public partial interface IPetsClient` |
- * | `alias` | `global using PetId = ` |
  * | `method` | `public Task<Pet> GetPetAsync` |
  *
  * {@link import('@/src/CsDefinition.ts').CsDefinition} puts the value
@@ -37,11 +35,12 @@ export type CsIdentifierArgs = IdentifierBaseArgs & {
  * The `typeName` of a method is its return type. With none, the method
  * returns `void`.
  *
- * A record, a class and an interface are `partial`: a hand-written file
- * of the project can add members to the generated type.
+ * A class and an interface are `partial`: a hand-written file of the
+ * project and a generated one can each declare a part of the type. A
+ * record is its data, and has one declaration.
  *
  * An identifier with `exported: false` is `internal`: the project reads
- * it, and code outside the assembly does not. An alias has no visibility.
+ * it, and code outside the assembly does not.
  */
 export class CsIdentifier extends IdentifierBase {
   type: CsEntityType
@@ -56,15 +55,13 @@ export class CsIdentifier extends IdentifierBase {
 
     switch (this.type) {
       case 'record':
-        return `${visibility} sealed partial record ${this.name}`
+        return `${visibility} sealed record ${this.name}`
       case 'enum':
         return `${visibility} enum ${this.name}`
       case 'class':
         return `${visibility} sealed partial class ${this.name}`
       case 'interface':
         return `${visibility} partial interface ${this.name}`
-      case 'alias':
-        return `global using ${this.name} = `
       case 'method':
         return `${new CsMethodHead({ identifier: this })}`
     }
