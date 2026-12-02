@@ -19,7 +19,7 @@ later.
 | Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsOasOperationIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction`, `createImpl` |
 | Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsDerive`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsOption`, `RsVec`, `RsBox`, `RsUnit`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsReceiver`, `RsChain`, `RsAwait`, `RsTraitImpl`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment`, `RsStringLiteral` |
-| Names and literals | `RsName`, `RsNameScope`, `toInlineTypeName`, `defineInlineType`, `toModuleName`, `toModuleFilePath`, `toStringLiteral`, `rustKeywords`, `rustReservedTypeNames` |
+| Names and literals | `RsName`, `RsNameScope`, `toInlineTypeName`, `defineInlineType`, `toModuleName`, `toModuleFilePath`, `rustKeywords`, `rustReservedTypeNames` |
 
 Each module has an export path of its own. Import from that path, and
 not from the root of the package:
@@ -61,7 +61,8 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 - **The case of a name is a rule of style.** `RsName` writes a name of
   the document as a type (`PetId`), a field (`pet_id`) or a module
   (`pet_id`). A name that Rust keeps gets a trailing underscore: the
-  field `type_`, the type `Result_`.
+  field `type_`, the type `Result_`. A name that would start with a
+  digit starts with a letter: the field `x2nd_line`, the type `X2ndLine`.
 - **A comment and the attributes are above the declaration.** A
   definition reads the `description` field and the `attributes` field of
   its value, and writes them above the head: `/// A pet.`, then
@@ -69,6 +70,10 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
   comment reads when it renders. It reads the `implementations` field
   too, and writes each one after the declaration:
   `impl<'de> Deserialize<'de> for Pet { … }`.
+- **`cargo test` compiles a code block of a comment.** `rustdoc` reads a
+  block with no language as Rust. A description has JSON or a shell
+  command in its blocks, so `RsDocComment` gives a block with no language
+  the language `text`.
 - **An inline schema needs a declaration with a name.**
   `defineInlineType` declares it beside the definition that uses it,
   named from its place in the document (`OrderShipTo`). The second

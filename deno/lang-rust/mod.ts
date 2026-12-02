@@ -21,7 +21,7 @@
  *   renders them in `toString()`.
  * - Names and literals: {@link RsName}, {@link RsNameScope},
  *   {@link toInlineTypeName}, {@link defineInlineType},
- *   {@link toModuleName}, {@link toStringLiteral}.
+ *   {@link toModuleName}, {@link RsStringLiteral}.
  *
  * Each module has an export path of its own (`@skmtc/lang-rust/RsStruct`).
  * A generator imports from those paths, and not from this file.
@@ -151,5 +151,5 @@ export {
   toModuleFilePath,
   toModuleName
 } from '@/src/toModuleName.ts'
-export { RsStringLiteral, toStringLiteral } from '@/src/toStringLiteral.ts'
+export { RsStringLiteral } from '@/src/RsStringLiteral.ts'
 export { rustKeywords, rustReservedTypeNames, rustStandardCrates } from '@/src/keywords.ts'

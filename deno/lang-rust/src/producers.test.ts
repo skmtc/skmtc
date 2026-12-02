@@ -11,6 +11,7 @@ import { RsGeneric } from '@/src/RsGeneric.ts'
 import { RsIndented } from '@/src/RsIndented.ts'
 import { RsList } from '@/src/RsList.ts'
 import { RsModuleDeclaration } from '@/src/RsModule.ts'
+import { RsStringLiteral } from '@/src/RsStringLiteral.ts'
 import { RsField, RsStruct } from '@/src/RsStruct.ts'
 import { RsImplementations, RsTraitImpl } from '@/src/RsTraitImpl.ts'
 import { RsBox, RsOption, RsUnit, RsVec } from '@/src/RsType.ts'
@@ -54,6 +55,26 @@ Deno.test('RsDocComment starts each line at its first character', () => {
   // The trap: rustdoc reads a line with four spaces as Rust code, and
   // `cargo test` compiles it.
   assertEquals(`${new RsDocComment('Use:\n    GET /pets')}`, '/// Use:\n/// GET /pets\n')
+})
+
+Deno.test('RsDocComment gives a code fence with no language the language `text`', () => {
+  // The trap: rustdoc reads a fence with no language as Rust, and
+  // `cargo test` compiles it as a doc test.
+  assertEquals(
+    `${new RsDocComment('A body. Example:\n```\n{"name": "rex"}\n```')}`,
+    '/// A body. Example:\n/// ```text\n/// {"name": "rex"}\n/// ```\n'
+  )
+  // A fence that names its language stays as it is, and so does the fence that closes it.
+  assertEquals(
+    `${new RsDocComment('```json\n{}\n```\n\n~~~\nGET /pets\n~~~')}`,
+    '/// ```json\n/// {}\n/// ```\n///\n/// ~~~text\n/// GET /pets\n/// ~~~\n'
+  )
+})
+
+Deno.test('RsStringLiteral writes its text as a Rust string when it renders', () => {
+  assertEquals(`${new RsStringLiteral('a "b"')}`, String.raw`"a \"b\""`)
+  // The text can be a producer: the message of an error.
+  assertEquals(`${new RsStringLiteral({ toString: () => 'kind is "x"' })}`, String.raw`"kind is \"x\""`)
 })
 
 Deno.test('RsAttribute renders its arguments, and nothing with none', () => {

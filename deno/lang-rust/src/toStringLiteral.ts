@@ -30,6 +30,10 @@ const ESCAPED = new RegExp(
  *
  * Half of a surrogate pair is not a character, and Rust has no escape for
  * it. It becomes U+FFFD, the replacement character.
+ *
+ * It returns code, so only `toString()` of a producer of this package
+ * calls it. A generator holds a
+ * {@link import('@/src/RsStringLiteral.ts').RsStringLiteral}.
  */
 export const toStringLiteral = (value: string): string => {
   const text = value.toWellFormed().replaceAll(ESCAPED, character => {
@@ -39,21 +43,4 @@ export const toStringLiteral = (value: string): string => {
   })
 
   return `"${text}"`
-}
-
-/**
- * A text of the document as a Rust string literal, for a producer that
- * holds it: the field keeps the text, and the literal is written when the
- * producer renders.
- */
-export class RsStringLiteral {
-  value: string
-
-  constructor(value: string) {
-    this.value = value
-  }
-
-  toString(): string {
-    return toStringLiteral(this.value)
-  }
 }

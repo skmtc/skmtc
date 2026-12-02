@@ -28,9 +28,68 @@ export class RsDocComment {
   toString(): string {
     const text = `${this.text ?? ''}`.trim()
 
-    return text === ''
-      ? ''
-      : `${RsList.toLines(text.split(LINE_BREAK).map(line => new RsDocLine(line)))}\n`
+    return text === '' ? '' : `${RsList.toLines(new RsDocLines(text).lines)}\n`
+  }
+}
+
+/** A line that opens or closes a code block: three or more backticks or tildes, and what follows them. */
+const FENCE = /^(`{3,}|~{3,})/
+
+/** The lines that are read so far, and whether a code block is open after them. */
+type RsDocLinesState = { lines: (RsDocLine | RsDocFenceStart)[]; open: boolean }
+
+/**
+ * The lines of a description, with each code block that it has.
+ *
+ * A fence opens a code block when none is open, and closes the one that
+ * is open. The line that opens a block is a {@link RsDocFenceStart}, and
+ * every other line is a {@link RsDocLine}.
+ */
+export class RsDocLines {
+  lines: (RsDocLine | RsDocFenceStart)[]
+
+  constructor(text: string) {
+    this.lines = text.split(LINE_BREAK).reduce<RsDocLinesState>(
+      ({ lines, open }, line) => {
+        const isFence = FENCE.test(line.trim())
+
+        return {
+          lines: [...lines, isFence && !open ? new RsDocFenceStart(line) : new RsDocLine(line)],
+          // A fence changes the state, and any other line keeps it.
+          open: isFence !== open
+        }
+      },
+      { lines: [], open: false }
+    ).lines
+  }
+}
+
+/** A fence with nothing after it: the block names no language. */
+const BARE_FENCE = /^(`{3,}|~{3,})$/
+
+/**
+ * The line that opens a code block of a description.
+ *
+ * `rustdoc` reads a block with no language as Rust code, and `cargo test`
+ * compiles it as a doc test. A block of a description is JSON or a shell
+ * command, so a block with no language gets the language `text`. A block
+ * that names its language stays as it is.
+ *
+ * ````rust
+ * /// ```text
+ * ````
+ */
+export class RsDocFenceStart {
+  fence: string
+  hasLanguage: boolean
+
+  constructor(text: string) {
+    this.fence = text.trim()
+    this.hasLanguage = !BARE_FENCE.test(this.fence)
+  }
+
+  toString(): string {
+    return this.hasLanguage ? `/// ${this.fence}` : `/// ${this.fence}text`
   }
 }
 

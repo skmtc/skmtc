@@ -38,7 +38,7 @@
     "./RsDerive": "./src/RsDerive.ts",
     "./RsTraitImpl": "./src/RsTraitImpl.ts",
     "./toModuleName": "./src/toModuleName.ts",
-    "./toStringLiteral": "./src/toStringLiteral.ts",
+    "./RsStringLiteral": "./src/RsStringLiteral.ts",
     "./keywords": "./src/keywords.ts"
   },
   "tasks": {

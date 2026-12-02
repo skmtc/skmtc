@@ -196,6 +196,18 @@ renders. A member projection states `toIndex: () => TheIndex` and no
 kind stops the run. The first parameter of a method is an `RsReceiver`
 (`&self`).
 
+Both bases are in `base.ts`, as each name and each path of a generator
+is. `base.ts` then imports the class of the Index for `toIndex`, and the
+file of the Index imports its base from `base.ts`. `toIndex` reads the
+class late, but the class extends its base when its file loads. So the
+file of the Index must load before `base.ts`: import it first in
+`src/mod.ts`, as `gen-rust-reqwest` does. If `base.ts` loads first, the
+run stops with `Cannot access 'ClientMethodsBase' before initialization`.
+
+An attribute of the block is a field of the Index:
+`attributes = [new RsAttribute({ name: 'allow', arguments: ['clippy::too_many_arguments'] })]`
+renders `#[allow(clippy::too_many_arguments)]` above `impl`.
+
 ## 7. Option and Box
 
 Rust has no `null`. A value that can be absent or `null` is an
@@ -232,7 +244,7 @@ A producer does not wrap a long line. A project sets
 | `RsAttribute({ name, arguments })` | `#[serde(untagged)]`, with a line break. Nothing with no arguments |
 | `RsNameValue({ name, value })` | `rename = "shipTo"` |
 | `RsOption({ type, modifiers })` | `Option<String>`, or `String` for a value that is always there |
-| `RsVec(items)`, `RsBox(type)`, `RsUnit()` | `Vec<String>`, `Box<Node>`, `()` |
+| `RsVec(item)`, `RsBox(type)`, `RsUnit()` | `Vec<String>`, `Box<Node>`, `()` |
 | `RsGeneric({ name, arguments })` | `HashMap<String, i64>`, `client::Result<Pet>` |
 | `RsFunctionValue({ parameters, result?, statements })` | `(&self, pet_id: i64) -> Pet { … }` |
 | `RsReceiver()`, `RsParameter({ name, type })` | `&self`, `pet_id: i64` |
@@ -241,7 +253,7 @@ A producer does not wrap a long line. A project sets
 | `RsUse({ path, names, exported? })` | `use serde::{Deserialize, Serialize};` |
 | `RsModulePath({ from, to })` | `super::types::pet`, the path from one generated file to another |
 | `RsStringLiteral(value)` | `"a \"b\""`, a text of the document as a Rust string |
-| `RsDocComment(text)` | `/// text` on each line, or nothing |
+| `RsDocComment(text)` | `/// text` on each line, or nothing. A code block with no language gets the language `text`, so that `cargo test` does not compile it |
 
 An item that is `undefined` or `null` is absent. `RsBlock` and `RsStruct`
 read their array when they render.
@@ -262,6 +274,9 @@ syntax is written only in `toString()`. For a sign such as `&self`,
   name of something that Rust code reads with no path (`Option`,
   `Result`, `String`, `HashMap`, `Serialize`) is `Result_`. The lists
   are `rustKeywords` and `rustReservedTypeNames`.
+- A name that would start with a digit starts with a letter: `2nd line`
+  is the field `x2nd_line` and the type `X2ndLine`. A leading underscore
+  says that a name is not read.
 - A script with no case gives one form for a type and for a module.
   `toModuleName()` then adds `_mod`, because Rust refuses a module and a
   type of one name in one place.
@@ -270,8 +285,10 @@ syntax is written only in `toString()`. For a sign such as `&self`,
   can give one Rust name (`user-id` and `user_id`), and the second one
   gets a number. Put the names that a function declares itself in
   `reserved`.
-- `toStringLiteral(value)` writes a string of the document as a Rust
-  string. In a constructor, hold a `new RsStringLiteral(value)`.
+- `new RsStringLiteral(value)` writes a string of the document as a
+  Rust string, with the escapes of Rust. Hold it in a field. The package
+  exports no function that returns the literal as text, so a field
+  cannot hold Rust code.
 
 ## 11. A declaration and a type position differ
 
@@ -333,8 +350,7 @@ models and an async `reqwest` client.
    `Copy`, `Eq` and `Hash`.
 6. A field that is not required is `Option<T>` with
    `skip_serializing_if = "Option::is_none"`. A required field is the
-   bare type. A required field that is nullable is `Option<T>` with no
-   `skip_serializing_if`, so `null` is sent.
+   bare type.
 7. An array is `Vec<T>`, a map is `HashMap<String, V>`, and JSON with no
    schema is `serde_json::Value`.
 8. An enum of strings is a Rust enum with a `rename` on each variant.
@@ -357,8 +373,7 @@ models and an async `reqwest` client.
 13. A JSON body is sent with its media type, and a request asks for
     `application/json`.
 14. One error enum in the runtime, with a variant for each way that a
-    call fails: `InvalidRequest`, `Communication`, `ErrorResponse` and
-    `InvalidResponsePayload`.
+    call fails.
 15. A type that refers to itself is in a `Box` at the point of the
     cycle. An item of a `Vec` needs no `Box`.
 16. Paths are written as a person writes them: a `use` at the top of
@@ -377,6 +392,13 @@ models and an async `reqwest` client.
 | A named schema of one primitive is a newtype | It is an alias (`pub type Tags = Vec<String>;`) | An alias needs no conversion where the value is used |
 | A field with a `default` is the bare type with `#[serde(default)]` | It is an `Option` | The default stays the server's |
 | The tagging of a `oneOf` is read from the shape of its members | It is read from `discriminator` | The parser gives the discriminator. A generator does not compare schemas |
+| `Error<E>`, generic over the error body, with six variants | `client::Error` with four: `InvalidRequest`, `Communication`, `ErrorResponse { status, body }` and `InvalidResponsePayload` | The error body is text, so there is no `E`. A status outside 2xx is `ErrorResponse`, so there is no `UnexpectedResponse` |
+| `nullable` is the same `Option<T>` with `skip_serializing_if`, also for a required field | A field that is required and nullable is `Option<T>` with no `skip_serializing_if` | The document says that the key is always there, so `None` is sent as `null` |
+| No form for a field that is optional and nullable | One `Option<T>` with `skip_serializing_if`: `None` is left out, and `null` cannot be sent | `Option<Option<T>>` needs the `serde_with` crate |
+| An optional array is `Vec<T>` with `#[serde(default, skip_serializing_if = "Vec::is_empty")]` | It is `Option<Vec<T>>` | One rule for each field that is not required. An empty array and no array stay different |
+| A response that is not JSON is a byte stream | The operation gets no method | The request of the client reads JSON only. The manifest lists the operation as `notSupported` |
+| `Client::new` returns `Result<Self, reqwest::Error>`, with a timeout of 15 seconds | `Client::new` returns `Self`, with no timeout | `client.rs` is a hand-written file of the project, which can change it. `Client::new_with_client` takes a `reqwest::Client` with any setting |
+| An enum of strings adds `Ord`, `PartialOrd`, `Display` and `FromStr` | It adds `Copy`, `Eq` and `Hash` only, and each model adds `PartialEq` | The request writes an enum through serde, so it needs no `Display`. `PartialEq` lets a test compare two values |
 
 ### Not for a default generator
 

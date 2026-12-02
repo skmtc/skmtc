@@ -40,9 +40,11 @@ Deno.test('RsName writes a field in snake case', () => {
 
 Deno.test('RsName gives a valid name for any text', () => {
   assertEquals(new RsName('2fa').toPascal(), 'X2fa')
-  assertEquals(new RsName('2fa').toSnake(), '_2fa')
+  // The trap: a leading underscore says that a name is not read, and a public field with one gets a warning.
+  assertEquals(new RsName('2fa').toSnake(), 'x2fa')
+  assertEquals(new RsName('2nd line').toSnake(), 'x2nd_line')
   assertEquals(new RsName('+1').toPascal(), 'X1')
-  assertEquals(new RsName('+1').toSnake(), '_1')
+  assertEquals(new RsName('+1').toSnake(), 'x1')
   assertEquals(new RsName('').toPascal(), 'X')
   // The trap: `_` alone is not a name that code can read.
   assertEquals(new RsName('').toSnake(), 'x')

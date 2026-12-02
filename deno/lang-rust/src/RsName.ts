@@ -65,9 +65,10 @@ export class RsName {
 
   /**
    * The form of a field: `pet_id`. A keyword gets a trailing underscore
-   * (`type_`). A name that would start with a digit starts with an
-   * underscore. A text with no letter and no digit gives `x`: `_` alone is
-   * not a name that code can read.
+   * (`type_`). A name that would start with a digit starts with `x`
+   * (`x2nd_line`), as a type starts with `X`: a leading underscore says
+   * that a name is not read. A text with no letter and no digit gives `x`:
+   * `_` alone is not a name that code can read.
    */
   toSnake(): string {
     const name = this.words.map(word => new RsWord(word).toLower()).join('_')
@@ -80,7 +81,7 @@ export class RsName {
       return `${name}_`
     }
 
-    return /^\p{Nd}/u.test(name) ? `_${name}` : name
+    return /^\p{Nd}/u.test(name) ? `x${name}` : name
   }
 
   /**

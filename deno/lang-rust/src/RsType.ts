@@ -32,14 +32,15 @@ export class RsOption {
 
 /** A list of values of one type: `Vec<String>`. */
 export class RsVec {
-  items: Stringable
+  /** The type of one item. */
+  item: Stringable
 
-  constructor(items: Stringable) {
-    this.items = items
+  constructor(item: Stringable) {
+    this.item = item
   }
 
   toString(): string {
-    return `Vec<${this.items}>`
+    return `Vec<${this.item}>`
   }
 }
 
