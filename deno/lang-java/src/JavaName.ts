@@ -19,12 +19,16 @@ const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
  * Each form is a valid Java name for any text. A word keeps the capitals
  * that the document gave it, so a type keeps the name its author chose.
  * A text with no letter and no digit gives `X`, `x` and `X`.
+ *
+ * A name can have several texts, and has the words of each in order:
+ * `new JavaName('Order', 'ship_to').toTypeName()` is `OrderShipTo`. This
+ * is how an inline schema gets the name of what holds it.
  */
 export class JavaName {
   words: string[]
 
-  constructor(text: string) {
-    this.words = text.match(WORD) ?? []
+  constructor(...texts: string[]) {
+    this.words = texts.flatMap(text => text.match(WORD) ?? [])
   }
 
   /** `PetId`: each word with a capital first. A digit first gets `_`. */

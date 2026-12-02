@@ -1,11 +1,15 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaAnnotation}. */
 export type JavaAnnotationArgs = {
   /** The name of the annotation type: a string, or a `JavaTypeName`, which imports it. */
   name: Stringable
-  /** What is between the parentheses. With none, the annotation has no parentheses. */
+  /**
+   * What is between the parentheses: a `JavaStringLiteral`, a
+   * {@link JavaElementValue}, a `JavaMember`. With none, the annotation
+   * has no parentheses.
+   */
   arguments?: Stringable
 }
 
@@ -14,6 +18,10 @@ export type JavaAnnotationArgs = {
  *
  * An argument that is `undefined` or `null` is absent. Every other value
  * renders, `0`, `false` and `''` too.
+ *
+ * A generator makes a class for each annotation it writes, on this one:
+ * the constructor gives the name and the arguments, and this class
+ * renders them.
  */
 export class JavaAnnotation {
   name: Stringable
@@ -28,6 +36,28 @@ export class JavaAnnotation {
     return this.arguments === undefined || this.arguments === null
       ? `@${this.name}`
       : `@${this.name}(${this.arguments})`
+  }
+}
+
+/** Arguments for {@link JavaElementValue}. */
+export type JavaElementValueArgs = {
+  /** The name of the element of the annotation: `ignoreUnknown`. */
+  name: string
+  value: Stringable
+}
+
+/** One named argument of an annotation: `ignoreUnknown = true`. */
+export class JavaElementValue {
+  name: string
+  value: Stringable
+
+  constructor({ name, value }: JavaElementValueArgs) {
+    this.name = name
+    this.value = value
+  }
+
+  toString(): string {
+    return `${this.name} = ${this.value}`
   }
 }
 

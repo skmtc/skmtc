@@ -7,6 +7,13 @@ const BYTE_ORDER_MARK_ESCAPE = `${String.fromCharCode(0x5c)}ufeff`
 /**
  * A string of the document as a Java string literal, in double quotes.
  *
+ * ```ts
+ * new JavaStringLiteral('in "progress"')
+ * ```
+ *
+ * renders `"in \"progress\""`. A producer holds the literal as a field,
+ * and the quotes are written when the file is.
+ *
  * Each escape that JSON writes (for a quote, a backslash, a line break, a
  * control character) is one that Java reads. Two characters need more:
  *
@@ -15,5 +22,17 @@ const BYTE_ORDER_MARK_ESCAPE = `${String.fromCharCode(0x5c)}ufeff`
  * - U+FEFF, the byte order mark, which tools remove from a file. It is
  *   written as its escape.
  */
-export const toStringLiteral = (value: string): string =>
-  JSON.stringify(value.toWellFormed()).replaceAll(BYTE_ORDER_MARK, BYTE_ORDER_MARK_ESCAPE)
+export class JavaStringLiteral {
+  value: string
+
+  constructor(value: string) {
+    this.value = value
+  }
+
+  toString(): string {
+    return JSON.stringify(this.value.toWellFormed()).replaceAll(
+      BYTE_ORDER_MARK,
+      BYTE_ORDER_MARK_ESCAPE
+    )
+  }
+}

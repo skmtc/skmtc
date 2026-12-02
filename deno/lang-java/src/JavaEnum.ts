@@ -1,53 +1,46 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
+import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock } from '@/src/JavaBlock.ts'
-import { JavaDoc } from '@/src/JavaDoc.ts'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaEnum}. */
 export type JavaEnumArgs = {
+  /** The name of the enum: the name of its identifier. */
+  name: string
+  /** The doc comment above the enum: a `JavaDoc`. */
+  javadoc?: Stringable
+  annotations?: JavaListItem<Stringable>[]
   constants: JavaListItem<Stringable>[]
-  /** What the body declares after the constants: a field, a constructor, a method. */
-  members?: JavaListItem<Stringable>[]
 }
 
 /**
- * An enum, as it is written after its head (`public enum OrderStatus `):
- * the constants, and the members of the body.
+ * The declaration of an enum.
  *
  * ```java
- * {
- *   PENDING("pending"),
- *   SHIPPED("shipped");
- *
- *   private final String value;
+ * /**
+ *  * The status of an order.
+ *  *\/
+ * public enum OrderStatus {
+ *   @JsonProperty("pending") PENDING,
+ *   @JsonProperty("shipped") SHIPPED
  * }
  * ```
  */
 export class JavaEnum {
+  name: string
+  javadoc: Stringable
+  annotations: JavaAnnotations
   body: JavaBlock
 
-  constructor({ constants, members = [] }: JavaEnumArgs) {
-    this.body = new JavaBlock([new JavaEnumConstants(constants), ...members])
+  constructor({ name, javadoc = '', annotations = [], constants }: JavaEnumArgs) {
+    this.name = name
+    this.javadoc = javadoc
+    this.annotations = JavaAnnotations.toLines(annotations)
+    this.body = new JavaBlock([JavaList.toCommaLines(constants)])
   }
 
   toString(): string {
-    return `${this.body}`
-  }
-}
-
-/**
- * The constants of an enum, one on each line, with the semicolon that
- * ends them.
- */
-export class JavaEnumConstants {
-  constants: JavaList
-
-  constructor(constants: JavaListItem<Stringable>[]) {
-    this.constants = JavaList.toCommaLines(constants)
-  }
-
-  toString(): string {
-    return `${this.constants};`
+    return `${this.javadoc}${this.annotations}public enum ${this.name} ${this.body}`
   }
 }
 
@@ -55,26 +48,20 @@ export class JavaEnumConstants {
 export type JavaEnumConstantArgs = {
   /** The Java name: from `JavaName.toConstantName()`, and unique in its enum. */
   name: string
-  /** What the constant gives to the constructor of the enum. With none, it has no parentheses. */
-  arguments?: Stringable
-  description?: string
+  annotations?: JavaListItem<Stringable>[]
 }
 
-/** One constant of an enum: `PENDING("pending")`, with its doc comment above. */
+/** One constant of an enum, with its annotations: `@JsonProperty("pending") PENDING`. */
 export class JavaEnumConstant {
   name: string
-  arguments: Stringable | undefined
-  javadoc: JavaDoc
+  annotations: JavaAnnotations
 
-  constructor({ name, arguments: constantArguments, description }: JavaEnumConstantArgs) {
+  constructor({ name, annotations = [] }: JavaEnumConstantArgs) {
     this.name = name
-    this.arguments = constantArguments
-    this.javadoc = new JavaDoc({ text: description })
+    this.annotations = JavaAnnotations.toInline(annotations)
   }
 
   toString(): string {
-    return this.arguments === undefined || this.arguments === null
-      ? `${this.javadoc}${this.name}`
-      : `${this.javadoc}${this.name}(${this.arguments})`
+    return `${this.annotations}${this.name}`
   }
 }

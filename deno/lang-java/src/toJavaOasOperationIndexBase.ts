@@ -1,6 +1,9 @@
-import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
-import type { FindDefinitionsQuery, OasOperationIndexBaseConfig } from '@skmtc/core'
-import type { DefinitionBase, IdentifierBase } from '@skmtc/core/dsl'
+import { matchDefinitions } from '@skmtc/core/CodeFileBase'
+import type { FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
+import { toOasOperationIndexBase } from '@skmtc/core/toOasOperationIndexBase'
+import type { OasOperationIndexBaseConfig } from '@skmtc/core/toOasOperationIndexBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { JavaSnippet } from '@/src/JavaSnippet.ts'
 import { register, type JavaRegisterArgs } from '@/src/register.ts'
 import { isJavaIdentifier, type JavaIdentifierType } from '@/src/JavaIdentifier.ts'
@@ -20,10 +23,10 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  * each operation.
  *
  * Java declares a method inside its class. So the Index renders its
- * members and then its methods in one body: give `definitions` to a
- * {@link import('@/src/JavaClassBody.ts').JavaClassBody} in the
- * constructor. That array grows while the engine generates, and the body
- * reads it when it renders.
+ * members and then its methods in one body: give `definitions` to the
+ * `members` of a {@link import('@/src/JavaClass.ts').JavaClass} in the
+ * constructor. That array grows while the engine generates, and the
+ * class reads it when it renders.
  *
  * It is core's `toOasOperationIndexBase` on {@link JavaSnippet}, with
  * Java's rule for what the Index holds (methods), a `type` filter on

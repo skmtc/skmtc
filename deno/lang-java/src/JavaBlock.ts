@@ -1,6 +1,12 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaIndented } from '@/src/JavaIndented.ts'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
+
+/**
+ * An item of a {@link JavaBlock}: one member, or a list of members. A
+ * list can grow after the block is made, such as the methods of an Index.
+ */
+export type JavaBlockItem = JavaListItem<Stringable> | JavaListItem<Stringable>[]
 
 /** Options for {@link JavaBlock}. */
 export type JavaBlockOptions = {
@@ -22,16 +28,21 @@ export type JavaBlockOptions = {
  * `{}`.
  */
 export class JavaBlock {
-  items: JavaListItem<Stringable>[]
+  items: JavaBlockItem[]
   separator: string
 
-  constructor(items: JavaListItem<Stringable>[], { separator = '\n\n' }: JavaBlockOptions = {}) {
+  constructor(items: JavaBlockItem[], { separator = '\n\n' }: JavaBlockOptions = {}) {
     this.items = items
     this.separator = separator
   }
 
+  /** A line for each item, with no blank line between: the statements that belong together. */
+  static toLines(items: JavaBlockItem[]): JavaBlock {
+    return new JavaBlock(items, { separator: '\n' })
+  }
+
   toString(): string {
-    const items = new JavaList(this.items, { separator: this.separator })
+    const items = new JavaList(this.items.flat(), { separator: this.separator })
 
     return items.values.length === 0
       ? '{}'

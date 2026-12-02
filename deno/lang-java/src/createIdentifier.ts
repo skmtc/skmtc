@@ -5,21 +5,21 @@ import { JavaIdentifier } from '@/src/JavaIdentifier.ts'
  * derives from it, so the type and the {@link isJavaEntityType} guard
  * cannot differ.
  */
-const javaEntityTypes = ['record', 'enum', 'class', 'interface', 'method'] as const
+const javaEntityTypes = ['type', 'nestedType', 'method'] as const
 
 /**
  * The kinds of declaration that Java output has:
  *
- * - `'record'`: `public record Order(String id) {}`. Data with a
- *   constructor, an accessor for each component, `equals`, `hashCode`
- *   and `toString`.
- * - `'enum'`: `public enum OrderStatus { PENDING, SHIPPED }`
- * - `'class'`: `public class Client { … }`
- * - `'interface'`: `public interface PetsService { … }`
+ * - `'type'`: a record, an enum, a class or an interface at the top of a
+ *   file: `public record Order(String id) {}` in `Order.java`. Java has
+ *   one namespace for the four, so they are one kind.
+ * - `'nestedType'`: a type that is declared inside the type of its file:
+ *   `Order.ShipTo`.
  * - `'method'`: `public Pet getPet(Long petId) { … }`, a member of a
- *   class. The value of its definition gives the return type.
+ *   class.
  *
- * Java has no alias: a second name of a type is a type of its own.
+ * The value of a definition renders the whole declaration, so the kind
+ * says only where the declaration goes.
  */
 export type JavaEntityType = (typeof javaEntityTypes)[number]
 
@@ -42,22 +42,14 @@ export const toJavaEntityType = (type: string): JavaEntityType => {
   return type
 }
 
-/** A record identifier: `public record Order`. */
-export const createRecord = (name: string): JavaIdentifier =>
-  new JavaIdentifier({ name, type: 'record' })
+/** The identifier of a type at the top of a file: `Order` in `Order.java`. */
+export const createType = (name: string): JavaIdentifier =>
+  new JavaIdentifier({ name, type: 'type' })
 
-/** An enum identifier: `public enum OrderStatus `. */
-export const createEnum = (name: string): JavaIdentifier =>
-  new JavaIdentifier({ name, type: 'enum' })
+/** The identifier of a type inside the type of its file: `Order.ShipTo`. */
+export const createNestedType = (name: string): JavaIdentifier =>
+  new JavaIdentifier({ name, type: 'nestedType' })
 
-/** A class identifier: `public class Client `. */
-export const createClass = (name: string): JavaIdentifier =>
-  new JavaIdentifier({ name, type: 'class' })
-
-/** An interface identifier: `public interface PetsService `. */
-export const createInterface = (name: string): JavaIdentifier =>
-  new JavaIdentifier({ name, type: 'interface' })
-
-/** A method identifier: `public Pet getPet`, with the return type that its definition adds. */
+/** The identifier of a method of a class. */
 export const createMethod = (name: string): JavaIdentifier =>
   new JavaIdentifier({ name, type: 'method' })

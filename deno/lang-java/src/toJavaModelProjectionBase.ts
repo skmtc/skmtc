@@ -1,5 +1,5 @@
-import { toModelProjectionBase } from '@skmtc/core/dsl'
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
+import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
+import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { JavaSnippet } from '@/src/JavaSnippet.ts'
 import { register, type JavaRegisterArgs } from '@/src/register.ts'
 import type { JavaIdentifierType } from '@/src/JavaIdentifier.ts'

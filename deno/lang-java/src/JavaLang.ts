@@ -1,4 +1,4 @@
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import invariant from 'tiny-invariant'
 import { dirname } from '@std/path/posix/dirname'
 import { JavaFile } from '@/src/JavaFile.ts'
@@ -13,21 +13,20 @@ import { toJavaEntityType } from '@/src/createIdentifier.ts'
  * built on it inherits. The engine reads it from the projection class and
  * reaches Java only through these factories.
  *
- * `noExport` is not read: the identifier says whether its type is
- * `public` (`exported`). A `description` is the doc comment above the
- * declaration. With none, the comment comes from the value
- * ({@link import('@/src/JavaDefinition.ts').JavaDocumented}).
+ * `noExport`, `exported` and `description` are not read. Every generated
+ * declaration is `public`, and the value of a definition renders its own
+ * doc comment.
  */
 export const java: Lang = {
   createFile: ({ path, settings }) => new JavaFile({ path, settings }),
 
-  toDefinition: ({ context, identifier, value, description }) => {
+  toDefinition: ({ context, identifier, value }) => {
     invariant(
       isJavaIdentifier(identifier),
       `JavaDefinition needs a JavaIdentifier to render '${identifier.name}', got a foreign identifier`
     )
 
-    return new JavaDefinition({ context, identifier, value, description })
+    return new JavaDefinition({ context, identifier, value })
   },
 
   // Java imports one type: the name of the definition, in the package of its file.

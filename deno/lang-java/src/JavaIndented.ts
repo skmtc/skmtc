@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** One level of indentation: two spaces, as `google-java-format` writes. */
 export const INDENT = '  '

@@ -1,4 +1,4 @@
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 
 /**
  * The concise import form a Java generator passes to `register`: the full

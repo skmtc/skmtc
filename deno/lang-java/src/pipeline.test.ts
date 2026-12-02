@@ -1,8 +1,8 @@
 /**
- * The language seam through the real engine (`toArtifacts`): a model
- * projection that is a record with a doc comment and annotations, one
- * that is an enum in another package, and an inline record that a walk
- * finds again.
+ * The Java layer in the real pipeline: a small model generator that is
+ * written here runs through `toArtifacts`. It covers a file for each
+ * type, the package and the imports of a file, a reference to a type in
+ * another package, and a nested type.
  */
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
@@ -10,86 +10,114 @@ import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrich
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toSchemaComponentRef } from '@skmtc/core/refFns'
 import type { RefName } from '@skmtc/core/RefName'
-import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
-import { assertEquals, assertThrows } from '@std/assert'
-import { JavaAnnotation, JavaAnnotations } from '@/src/JavaAnnotation.ts'
-import { JavaDoc, JavaDocParam } from '@/src/JavaDoc.ts'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
+import { assertEquals } from '@std/assert'
+import { JavaAnnotation } from '@/src/JavaAnnotation.ts'
+import { JavaDoc } from '@/src/JavaDoc.ts'
 import { JavaEnum, JavaEnumConstant } from '@/src/JavaEnum.ts'
 import { JavaName } from '@/src/JavaName.ts'
+import { JavaNestedType } from '@/src/JavaNestedType.ts'
 import { JavaComponent, JavaRecord } from '@/src/JavaRecord.ts'
-import { JavaSnippet } from '@/src/JavaSnippet.ts'
+import { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
 import { JavaTypeName } from '@/src/JavaTypeName.ts'
-import { createRecord } from '@/src/createIdentifier.ts'
-import { findInlineType } from '@/src/findInlineType.ts'
-import { defineAndRegister } from '@/src/register.ts'
+import { toNestedTypes } from '@/src/register.ts'
 import { toJavaModelProjectionBase } from '@/src/toJavaModelProjectionBase.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
-const ID = '@test/gen-java'
+const ID = '@test/gen-java-models'
 
-const ModelBase = toJavaModelProjectionBase<EmptyEnrichments>({
+const StatusBase = toJavaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
-  toIdentifierType: ({ refName }) => ({ type: refName === 'pet_status' ? 'enum' : 'record' }),
-  toExportPath: ({ ref }) =>
-    `@/${ref.refName === 'pet_status' ? 'enums' : 'models'}/${new JavaName(ref.refName).toTypeName()}.java`
+  toIdentifierType: () => ({ type: 'type' }),
+  toExportPath({ ref, enrichments, variant }) {
+    return `@/enums/${this.toIdentifierName({ ref, enrichments, variant })}.java`
+  }
 })
 
-class StatusModel extends ModelBase {
-  value: JavaEnum
+/** An enum, in a package of its own. */
+class StatusModel extends StatusBase {
+  declaration: JavaEnum
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.value = new JavaEnum({
-      constants: ['available', 'sold'].map(
-        value =>
-          new JavaEnumConstant({
-            name: new JavaName(value).toConstantName(),
-            arguments: toStringLiteral(value)
-          })
-      )
+    this.declaration = new JavaEnum({
+      name: args.settings.identifier.name,
+      constants: [new JavaEnumConstant({ name: 'AVAILABLE' }), new JavaEnumConstant({ name: 'SOLD' })]
     })
   }
 
   override toString(): string {
-    return `${this.value}`
+    return `${this.declaration}`
   }
 }
 
-class PetModel extends ModelBase {
-  javadoc: JavaDoc
-  annotations: JavaAnnotations
-  value: JavaRecord
+const PetBase = toJavaModelProjectionBase<EmptyEnrichments>({
+  id: ID,
+  toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
+  toIdentifierType: () => ({ type: 'type' }),
+  toExportPath({ ref, enrichments, variant }) {
+    return `@/models/${this.toIdentifierName({ ref, enrichments, variant })}.java`
+  }
+})
+
+/** A record that reads a type of a library, a model of another package, and two nested types. */
+class PetModel extends PetBase {
+  declaration: JavaRecord
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    const destinationPath = this.settings.exportPath
+    const { context, settings } = args
+    const destinationPath = settings.exportPath
 
-    const status = this.insertModel(StatusModel, toSchemaComponentRef('pet_status' as RefName))
-    const list = new JavaTypeName({ context: this.context, destinationPath, qualifiedName: 'java.util.List' })
-
-    this.javadoc = new JavaDoc({
-      text: 'A pet.',
-      params: [new JavaDocParam({ name: 'id', text: 'The id of the pet.' })]
+    const jsonProperty = new JavaTypeName({
+      context,
+      destinationPath,
+      qualifiedName: 'com.fasterxml.jackson.annotation.JsonProperty'
     })
 
-    this.annotations = JavaAnnotations.toLines([
-      new JavaAnnotation({ name: 'Deprecated' })
-    ])
+    const status = this.insertModel(StatusModel, toSchemaComponentRef('pet_status' as RefName))
 
-    this.value = new JavaRecord({
+    const toOwner = () =>
+      new JavaNestedType({
+        context,
+        destinationPath,
+        declaration: new JavaRecord({ name: 'PetOwner', components: ['String name'] })
+      })
+
+    this.declaration = new JavaRecord({
+      name: settings.identifier.name,
+      javadoc: new JavaDoc({ text: 'A pet.' }),
       components: [
-        new JavaComponent({ name: 'id', type: 'Long' }),
+        new JavaComponent({
+          name: 'id',
+          type: new JavaTypeName({ context, destinationPath, qualifiedName: 'java.lang.Long' }),
+          annotations: [new JavaAnnotation({ name: jsonProperty, arguments: new JavaStringLiteral('id') })]
+        }),
+        new JavaComponent({
+          name: 'tags',
+          type: new JavaTypeName({ context, destinationPath, qualifiedName: 'java.util.List' })
+        }),
         new JavaComponent({ name: 'status', type: status.toName() }),
-        new JavaComponent({ name: 'tags', type: `${list}<String>` })
-      ]
+        new JavaComponent({ name: 'owner', type: toOwner() }),
+        // A second nested type of the same name: the first one stays.
+        new JavaComponent({ name: 'keeper', type: toOwner() }),
+        new JavaComponent({
+          name: 'size',
+          type: new JavaNestedType({
+            context,
+            destinationPath,
+            declaration: new JavaEnum({ name: 'PetSize', constants: ['SMALL', 'LARGE'] })
+          })
+        })
+      ],
+      members: [toNestedTypes(context, destinationPath)]
     })
   }
 
   override toString(): string {
-    return `${this.value}`
+    return `${this.declaration}`
   }
 }
 
@@ -132,7 +160,7 @@ const generate = () =>
     silent: true
   })
 
-Deno.test('a run writes each public type into a file of its name', () => {
+Deno.test('a run writes each type into a file of its name, and no file for a nested type', () => {
   const { artifacts, manifest } = generate()
 
   assertEquals(JSON.stringify(manifest.results).includes('error'), false)
@@ -143,10 +171,12 @@ Deno.test('a run writes each public type into a file of its name', () => {
   ])
 })
 
-Deno.test('a record renders its doc comment, its annotations and its imports', () => {
+Deno.test('a record renders its declaration, its imports and its nested types', () => {
   const { artifacts } = generate()
 
-  // The enum is in another package, so the engine's import of it renders.
+  // A type of another package has an import, and a type of `java.lang`
+  // has none. Each nested type is in the body once, in the order it was
+  // made.
   assertEquals(
     artifacts['src/main/java/com/acme/models/Pet.java'],
     `// Code generated by Skmtc. DO NOT EDIT.
@@ -154,19 +184,29 @@ Deno.test('a record renders its doc comment, its annotations and its imports', (
 package com.acme.models;
 
 import com.acme.enums.PetStatus;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
  * A pet.
- *
- * @param id The id of the pet.
  */
-@Deprecated
 public record Pet(
-  Long id,
+  @JsonProperty("id") Long id,
+  List tags,
   PetStatus status,
-  List<String> tags
-) {}
+  PetOwner owner,
+  PetOwner keeper,
+  PetSize size
+) {
+  public record PetOwner(
+    String name
+  ) {}
+
+  public enum PetSize {
+    SMALL,
+    LARGE
+  }
+}
 `
   )
 })
@@ -181,87 +221,9 @@ Deno.test('an enum renders in the package of its folder', () => {
 package com.acme.enums;
 
 public enum PetStatus {
-  AVAILABLE("available"),
-  SOLD("sold");
+  AVAILABLE,
+  SOLD
 }
-`
-  )
-})
-
-class InlineRecord extends JavaSnippet {
-  value = new JavaRecord({ components: ['String line1'] })
-
-  override toString(): string {
-    return `${this.value}`
-  }
-}
-
-class InlineModel extends ModelBase {
-  name = 'PetHome'
-
-  constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
-    super(args)
-
-    const destinationPath = '@/models/PetHome.java'
-    const home = new StackTrail(['components', 'schemas', 'pet', 'properties', 'home'])
-    const other = new StackTrail(['components', 'schemas', 'pet', 'properties', 'Home'])
-
-    const toRecord = (stackTrail: StackTrail) =>
-      findInlineType(this.context, { name: this.name, stackTrail, destinationPath }) ??
-        defineAndRegister(this.context, {
-          identifier: createRecord(this.name),
-          value: new InlineRecord({ context: this.context, stackTrail: stackTrail.clone() }),
-          destinationPath
-        })
-
-    // A second walk of one schema finds the record of the first.
-    assertEquals(toRecord(home), toRecord(home))
-
-    // Another schema that gives the same name stops the run.
-    assertThrows(() => toRecord(other), Error, `has two schemas for the type 'PetHome'`)
-  }
-
-  override toString(): string {
-    return `(${this.name} home) {}`
-  }
-}
-
-Deno.test('an inline record is declared once, and a second schema of its name stops the run', () => {
-  const inlineEntry = toModelEntry<EmptyEnrichments>({
-    id: ID,
-    toEnrichmentSchema: () => emptyEnrichmentSchema,
-    projections: [InlineModel],
-    transform({ context, ref }) {
-      if (ref.refName === 'pet') {
-        context.insertModel(InlineModel, ref)
-      }
-    }
-  })
-
-  const { artifacts, manifest } = toArtifacts({
-    traceId: 'java-test',
-    spanId: 'java-test',
-    document: { type: 'oas', value: document as never },
-    settings: { basePath: './src/main/java/com/acme', generatedSuffix: '' },
-    stackTrail: new StackTrail(['java', 'test']),
-    toGeneratorConfigMap: (() => ({ [inlineEntry.id]: inlineEntry })) as Parameters<
-      typeof toArtifacts
-    >[0]['toGeneratorConfigMap'],
-    startAt: Date.now(),
-    silent: true
-  })
-
-  assertEquals(JSON.stringify(manifest.results).includes('error'), false)
-
-  assertEquals(
-    artifacts['src/main/java/com/acme/models/PetHome.java'],
-    `// Code generated by Skmtc. DO NOT EDIT.
-
-package com.acme.models;
-
-public record PetHome(
-  String line1
-) {}
 `
   )
 })

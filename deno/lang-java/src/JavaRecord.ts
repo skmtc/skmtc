@@ -1,22 +1,30 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
-import { JavaBlock } from '@/src/JavaBlock.ts'
+import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
 import { JavaIndented } from '@/src/JavaIndented.ts'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaRecord}. */
 export type JavaRecordArgs = {
+  /** The name of the record: the name of its identifier. */
+  name: string
+  /** The doc comment above the record: a `JavaDoc`. */
+  javadoc?: Stringable
+  annotations?: JavaListItem<Stringable>[]
   components: JavaListItem<Stringable>[]
-  /** What the body of the record declares: a constructor, a method. */
-  members?: JavaListItem<Stringable>[]
+  /** What the body of the record declares: a constructor, the nested types of its file. */
+  members?: JavaBlockItem[]
 }
 
 /**
- * A record, as it is written after its head (`public record Order`): the
- * components, and the body.
+ * The declaration of a record.
  *
  * ```java
- * (
+ * /**
+ *  * An order.
+ *  *\/
+ * @JsonIgnoreProperties(ignoreUnknown = true)
+ * public record Order(
  *   @JsonProperty("id") String id,
  *   @JsonProperty("status") OrderStatus status
  * ) {}
@@ -25,16 +33,22 @@ export type JavaRecordArgs = {
  * It reads its components and its members when it renders.
  */
 export class JavaRecord {
+  name: string
+  javadoc: Stringable
+  annotations: JavaAnnotations
   components: JavaComponents
   body: JavaBlock
 
-  constructor({ components, members = [] }: JavaRecordArgs) {
+  constructor({ name, javadoc = '', annotations = [], components, members = [] }: JavaRecordArgs) {
+    this.name = name
+    this.javadoc = javadoc
+    this.annotations = JavaAnnotations.toLines(annotations)
     this.components = new JavaComponents(components)
     this.body = new JavaBlock(members)
   }
 
   toString(): string {
-    return `${this.components} ${this.body}`
+    return `${this.javadoc}${this.annotations}public record ${this.name}${this.components} ${this.body}`
   }
 }
 

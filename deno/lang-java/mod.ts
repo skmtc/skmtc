@@ -11,16 +11,18 @@
  *   {@link JavaDefinition}, the `register` functions, and the projection
  *   bases: for a model, for an operation, and for an Index that is a
  *   class with a method for each operation.
- * - Producers for Java syntax: {@link JavaRecord}, {@link JavaComponent},
- *   {@link JavaEnum}, {@link JavaEnumConstant}, {@link JavaAnnotation},
- *   {@link JavaAnnotations}, {@link JavaTypeName}, {@link JavaDoc},
- *   {@link JavaDocParam}, {@link JavaMethod}, {@link JavaParameter},
- *   {@link JavaClassBody}, {@link JavaChain}, {@link JavaPathTemplate},
- *   {@link JavaBlock}, {@link JavaIndented} and {@link JavaList}. Each is a class that stores its parts and renders
- *   them in `toString()`.
- * - Names and literals: {@link JavaName}, {@link JavaNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType},
- *   {@link toStringLiteral}, {@link toPackageName}.
+ * - Producers for Java syntax. A declaration: {@link JavaRecord},
+ *   {@link JavaEnum}, {@link JavaClass}, {@link JavaMethod},
+ *   {@link JavaConstructor}, {@link JavaField}. A part of one:
+ *   {@link JavaComponent}, {@link JavaEnumConstant},
+ *   {@link JavaParameter}, {@link JavaAnnotation}, {@link JavaDoc},
+ *   {@link JavaAssignment}, {@link JavaReturn}, {@link JavaNew},
+ *   {@link JavaChain}. A type or a value where code writes it:
+ *   {@link JavaTypeName}, {@link JavaNestedType}, {@link JavaMember},
+ *   {@link JavaStringLiteral}, {@link JavaPathTemplate}. Layout:
+ *   {@link JavaBlock}, {@link JavaIndented} and {@link JavaList}. Each is
+ *   a class that stores its parts and renders them in `toString()`.
+ * - Names: {@link JavaName}, {@link JavaNameScope}, {@link JavaPackage}.
  *
  * Each module also has an export path of its own:
  * `@skmtc/lang-java/JavaName`. Generated code targets Java 17 or later.
@@ -38,28 +40,15 @@ export { JavaFile, GENERATED_NOTICE, type JavaFileArgs } from '@/src/JavaFile.ts
 export { JavaImport, type JavaImportArg, type JavaImportArgs } from '@/src/JavaImport.ts'
 export {
   JavaIdentifier,
-  JavaMethodHead,
   isJavaIdentifier,
   type JavaIdentifierArgs,
-  type JavaMethodHeadArgs,
   type JavaIdentifierType
 } from '@/src/JavaIdentifier.ts'
+export { JavaDefinition, type JavaDefinitionArgs } from '@/src/JavaDefinition.ts'
 export {
-  JavaDefinition,
-  isJavaAnnotated,
-  isJavaDocumented,
-  isJavaTyped,
-  type JavaTyped,
-  type JavaAnnotated,
-  type JavaDefinitionArgs,
-  type JavaDocumented
-} from '@/src/JavaDefinition.ts'
-export {
-  createClass,
-  createEnum,
-  createInterface,
   createMethod,
-  createRecord,
+  createNestedType,
+  createType,
   isJavaEntityType,
   toJavaEntityType,
   type JavaEntityType
@@ -67,6 +56,7 @@ export {
 export {
   register,
   defineAndRegister,
+  toNestedTypes,
   type JavaRegisterArgs,
   type JavaDefineAndRegisterArgs
 } from '@/src/register.ts'
@@ -76,7 +66,7 @@ export { toJavaOasOperationIndexBase } from '@/src/toJavaOasOperationIndexBase.t
 
 export { JavaList, type JavaListItem, type JavaListOptions } from '@/src/JavaList.ts'
 export { JavaIndented, INDENT } from '@/src/JavaIndented.ts'
-export { JavaBlock, type JavaBlockOptions } from '@/src/JavaBlock.ts'
+export { JavaBlock, type JavaBlockItem, type JavaBlockOptions } from '@/src/JavaBlock.ts'
 export {
   JavaDoc,
   JavaDocParam,
@@ -84,8 +74,20 @@ export {
   type JavaDocArgs,
   type JavaDocParamArgs
 } from '@/src/JavaDoc.ts'
-export { JavaAnnotation, JavaAnnotations, type JavaAnnotationArgs } from '@/src/JavaAnnotation.ts'
-export { JavaTypeName, type JavaTypeNameArgs } from '@/src/JavaTypeName.ts'
+export {
+  JavaAnnotation,
+  JavaAnnotations,
+  JavaElementValue,
+  type JavaAnnotationArgs,
+  type JavaElementValueArgs
+} from '@/src/JavaAnnotation.ts'
+export {
+  JavaTypeName,
+  JavaMember,
+  type JavaMemberArgs,
+  type JavaTypeNameArgs
+} from '@/src/JavaTypeName.ts'
+export { JavaNestedType, type JavaNestedTypeArgs } from '@/src/JavaNestedType.ts'
 export {
   JavaRecord,
   JavaComponent,
@@ -94,32 +96,44 @@ export {
   type JavaRecordArgs
 } from '@/src/JavaRecord.ts'
 export {
+  JavaEnum,
+  JavaEnumConstant,
+  type JavaEnumArgs,
+  type JavaEnumConstantArgs
+} from '@/src/JavaEnum.ts'
+export { JavaClass, type JavaClassArgs } from '@/src/JavaClass.ts'
+export { JavaField, type JavaFieldArgs } from '@/src/JavaField.ts'
+export {
+  JavaConstructor,
+  JavaCompactConstructor,
+  type JavaCompactConstructorArgs,
+  type JavaConstructorArgs
+} from '@/src/JavaConstructor.ts'
+export {
   JavaMethod,
   JavaParameter,
   VOID,
   type JavaMethodArgs,
   type JavaParameterArgs
 } from '@/src/JavaMethod.ts'
-export { JavaClassBody, type JavaClassBodyArgs } from '@/src/JavaClassBody.ts'
+export {
+  JavaAssignment,
+  JavaNew,
+  JavaReturn,
+  type JavaAssignmentArgs,
+  type JavaNewArgs
+} from '@/src/JavaStatement.ts'
 export { JavaChain, type JavaChainArgs } from '@/src/JavaChain.ts'
 export { JavaPathTemplate } from '@/src/JavaPathTemplate.ts'
-export {
-  JavaEnum,
-  JavaEnumConstant,
-  JavaEnumConstants,
-  type JavaEnumArgs,
-  type JavaEnumConstantArgs
-} from '@/src/JavaEnum.ts'
+export { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
 
 export { JavaName } from '@/src/JavaName.ts'
 export { JavaNameScope } from '@/src/JavaNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
-export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export {
   DEFAULT_PACKAGE,
   SOURCE_ROOT,
-  toPackageFolder,
-  toPackageName
-} from '@/src/toPackageName.ts'
+  JavaPackage,
+  JavaPackagePart,
+  type JavaPackageArgs
+} from '@/src/JavaPackage.ts'
 export { javaKeywords, javaObjectMethods } from '@/src/keywords.ts'

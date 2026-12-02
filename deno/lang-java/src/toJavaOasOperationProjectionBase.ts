@@ -1,5 +1,5 @@
-import { toOasOperationProjectionBase } from '@skmtc/core/dsl'
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
+import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
+import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
 import { JavaSnippet } from '@/src/JavaSnippet.ts'
 import { register, type JavaRegisterArgs } from '@/src/register.ts'
 import type { JavaIdentifierType } from '@/src/JavaIdentifier.ts'

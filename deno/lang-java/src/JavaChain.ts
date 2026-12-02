@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaIndented } from '@/src/JavaIndented.ts'
 import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
@@ -15,12 +15,13 @@ export type JavaChainArgs = {
  *
  * ```java
  * new ApiRequest("GET", "/pets/{petId}")
- *   .path("petId", petId)
- *   .query("expand", options.expand())
+ *     .path("petId", petId)
+ *     .query("expand", expand)
  * ```
  *
- * With no call it renders the receiver only. It reads its calls when it
- * renders.
+ * A line that continues a statement is two levels deeper, as
+ * `google-java-format` writes it. With no call it renders the receiver
+ * only. It reads its calls when it renders.
  */
 export class JavaChain {
   receiver: Stringable
@@ -37,6 +38,6 @@ export class JavaChain {
     return calls.values.length === 0
       ? `${this.receiver}`
       : `${this.receiver}
-${new JavaIndented(calls)}`
+${new JavaIndented(new JavaIndented(calls))}`
   }
 }

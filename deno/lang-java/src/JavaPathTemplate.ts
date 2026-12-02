@@ -1,4 +1,4 @@
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
 
 /** A `{name}` of an OpenAPI path. */
 const PLACEHOLDER = /\{([^{}]+)\}/g
@@ -16,15 +16,15 @@ const PLACEHOLDER = /\{([^{}]+)\}/g
  * `{name}`. `placeholders` has each name, in the order of the path.
  */
 export class JavaPathTemplate {
-  path: string
+  path: JavaStringLiteral
   placeholders: string[]
 
   constructor(path: string) {
-    this.path = path
+    this.path = new JavaStringLiteral(path)
     this.placeholders = Array.from(path.matchAll(PLACEHOLDER), ([, name]) => name)
   }
 
   toString(): string {
-    return toStringLiteral(this.path)
+    return `${this.path}`
   }
 }
