@@ -30,6 +30,7 @@ import type {
   ToModelExportPathArgs
 } from '@/dsl/model/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { findActiveRun, isNamedModelProjection } from '@/dsl/activeRun.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -170,7 +171,32 @@ export const toModelProjectionBase = <
     static id = config.id
     static type = 'model' as const
 
-    static toIdentifierName = config.toIdentifierName.bind(config)
+    /**
+     * The name of a model. In a run it is the name the run gave the model:
+     * the config's name, or that name with a counter when another model has
+     * it (`settings.generate.deduplicate`). The static only reads that name.
+     * It is the config's name when the run has not named the model, for the
+     * run itself, outside a run, and when the static is called away from its
+     * class (`const { toIdentifierName } = Projection`).
+     */
+    static toIdentifierName(
+      this: unknown,
+      args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>
+    ): string {
+      const run = isNamedModelProjection(this) ? findActiveRun() : undefined
+      const named =
+        run !== undefined && isNamedModelProjection(this)
+          ? run.findModelName({
+              projection: this,
+              ref: args.ref,
+              variant: args.variant,
+              options: args.options
+            })
+          : undefined
+
+      return named ?? config.toIdentifierName(args)
+    }
+
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
     /**

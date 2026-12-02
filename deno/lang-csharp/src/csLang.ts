@@ -1,4 +1,5 @@
 import type { Lang } from '@skmtc/core'
+import { dirname } from '@std/path/posix/dirname'
 import { CsFile } from './CsFile.ts'
 import { CsDefinition } from './CsDefinition.ts'
 import { CsImport } from './CsImport.ts'
@@ -28,5 +29,8 @@ export const csharp: Lang = {
   // the rest spread from `toIdentifierType`. Narrows the opaque `type`
   // string to this language's typed `CsEntityType`.
   toIdentifier: ({ name, type, typeName, exported }) =>
-    new CsIdentifier({ name, typeName, exported, type: toCsEntityType(type) })
+    new CsIdentifier({ name, typeName, exported, type: toCsEntityType(type) }),
+
+  // A name is one definition in a namespace, which is a folder.
+  toNameScope: ({ path }) => dirname(path)
 }

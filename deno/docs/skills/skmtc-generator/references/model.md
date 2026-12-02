@@ -76,7 +76,9 @@ not add a function that inspects the schema before the router does.
   The skeleton's `base.ts` names by `toModelName(ref)`: a component's
   `refName`, and a name from the whole pointer of any other target. With
   `ref.refName` alone, two deep targets that share it
-  (`…/properties/disk` twice) collide with
+  (`…/properties/disk` twice) have one name. The engine then gives the
+  second a counter (`Disk2`) and a `DUPLICATE_NAME` warning. With
+  `settings.generate.deduplicate: none` the second fails with
   `Registered definition mismatch`.
 - **A ref can name nothing.** By default (`settings.parse.danglingRefs:
   []`; `settings.system`, its old name, still works but is deprecated,

@@ -162,7 +162,8 @@ string is the key of the item in `results`.
 reads it back into the frames. It also decodes `%3A` and `%25`, which
 stand for a `:` or `%` inside a frame. Thus the
 `ERROR` line of a failed item and its `'error'` leaf join by the
-trail, and the manifest carries no messages or stacks:
+trail, and the manifest carries no messages or stacks. This example is
+a run with `settings.generate.deduplicate` set to `none`:
 
 ```jsonc
 // manifest.results
@@ -247,6 +248,9 @@ The full diagnostic stream from the Parse phase. Includes:
 - Cascade-pruning entries (`INVALID_DEPENDENCY_REF`)
 - Type-inference warnings (`MISSING_OBJECT_TYPE`, etc.)
 - Unknown-property warnings (`UNEXPECTED_PROPERTY`)
+- One warning from the `generate` phase, `DUPLICATE_NAME`, for each
+  model that got a counter because another model has its name. Its
+  `location` is the generator key of the model.
 
 For the full list of `type` values, see
 [reference/error-codes.md](../reference/error-codes.md).

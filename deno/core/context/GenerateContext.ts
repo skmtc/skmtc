@@ -77,6 +77,15 @@ import {
 import { FilePlan } from '@/context/FilePlan.ts'
 import { BuiltOnRead } from '@/context/BuiltOnRead.ts'
 import { FoldedPaths } from '@/helpers/FoldedPaths.ts'
+import { DUPLICATE_NAME_FIX, NameClaims } from '@/context/NameClaims.ts'
+import type { ParseIssue } from '@/context/ParseIssue.ts'
+import {
+  whileGenerating,
+  withBaseNames,
+  type ModelNameArgs,
+  type NamedModelProjection
+} from '@/dsl/activeRun.ts'
+import { toModelGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
 export {
@@ -230,8 +239,65 @@ const toKindRank = ({ type }: GeneratorEntry): number => {
   }
 }
 
-/** The name and the export path a model projection gives one model and variant. */
-type ModelIdentity = { name: string; exportPath: WorkspacePath }
+/** The name and the export path of one model and variant in the run. */
+type ModelIdentity = {
+  name: string
+  exportPath: WorkspacePath
+  /** The model's generator key and the one that has the name the model asked for. Only on a name with a counter. */
+  counted?: { claimant: string; heldBy: string; asked: string; scope: string }
+}
+
+/** A model as its generator names it, before the run gives it its name. */
+type BaseIdentity = {
+  ref: RefParts
+  variant: string
+  name: string
+  exportPath: WorkspacePath
+  /** Where the name is one definition: `Lang.toNameScope`. */
+  scope: string
+  /** The model's generator key. */
+  claimant: string
+}
+
+type ToBaseIdentityArgs = {
+  projection: NamedModelProjection
+  ref: RefParts
+  variant: string
+  /** The name and the export path as the generator gives them. */
+  toBase: () => { name: string; exportPath: string }
+}
+
+type ToModelIdentityArgs = ToBaseIdentityArgs & {
+  /** The caller's options. A name with options is not kept. */
+  options: unknown
+}
+
+/** The key of a model and a variant. Each part can hold any character: the lengths keep them apart. */
+const toModelIdentityKey = ({ ref, variant }: Pick<BaseIdentity, 'ref' | 'variant'>): string =>
+  `${ref.refPath.length}:${ref.refName.length}:${ref.refPath}${ref.refName}${variant}`
+
+type KeepModelIdentityArgs = {
+  projection: object
+  key: string
+  identity: ModelIdentity
+}
+
+/** `fn()`, or `undefined` when it throws: the fault is reported where the run meets it. */
+const tryOrUndefined = <Result>(fn: () => Result): Result | undefined => {
+  try {
+    return fn()
+  } catch {
+    return undefined
+  }
+}
+
+/** How a user fixes two export paths that differ only in case, for the error of `fileCase: strict`. */
+const FILE_CASE_STRICT_FIX =
+  "Give one of the two another path, in `toExportPath` of a clone of the generator or with the generator's enrichment for a name, or set `settings.generate.fileCase` in skmtc.config.json to `merge` (the default), which puts the definitions of both into the file of the first."
+
+/** How a generator fixes a path it gave as written, for the error with `fileCase: merge`. */
+const FILE_CASE_RAW_PATH_FIX =
+  '`settings.generate.fileCase: merge` joins export paths only. This path was given as written, to `registerInto`, `registerJson`, `registerMarkdown` or a `destinationPath`: give it the spelling of the other.'
 
 /** What one of a generator's subjects is called on its log line. */
 const toSubjectNoun = ({ type }: GeneratorEntry): string => {
@@ -371,7 +437,18 @@ export class GenerateContext implements GenerateContextType {
   /** Each subject whose generation threw: its trail and the error message. */
   #failedItems: FailedItem[] = []
   /** Each file's path, by a hash of it folded (case, Unicode form): a file system that ignores case sees one file. */
-  #foldedPaths = new FoldedPaths()
+  #foldedPaths = new FoldedPaths<WorkspacePath>()
+  /** The name of each model, by the scope its language gives the name: `settings.generate.deduplicate`. */
+  #nameClaims = new NameClaims()
+  /** The model projection classes whose component models have their names. */
+  #namedProjections = new Set<object>()
+  /** The names with a counter that the run has reported. */
+  #reportedCounters = new WeakSet<ModelIdentity>()
+  /**
+   * What the run resolved and a user can want to change: each model in use
+   * that got a counter. The run reads it also after a failure.
+   */
+  readonly issues: ParseIssue[] = []
   /** The paths of the files that were given to the host and let go. */
   #released = new Set<string>()
   #previews: Record<string, Preview>
@@ -653,11 +730,15 @@ export class GenerateContext implements GenerateContextType {
     // models, the operations, the webhooks. Both write the same files,
     // whatever the order of the kinds in the config; a file that more than
     // one generator inserts into can have its definitions in another order.
-    if (release !== undefined) {
-      this.#runBySubject(this.document.value, generators, stackTrail, release)
-    } else {
-      this.#runByGenerator(generators, stackTrail)
-    }
+    // A naming static that a generator calls in the run answers with the
+    // name the run gave the model.
+    whileGenerating(this, () => {
+      if (release !== undefined) {
+        this.#runBySubject(this.document.value, generators, stackTrail, release)
+      } else {
+        this.#runByGenerator(generators, stackTrail)
+      }
+    })
 
     // Post-walk consumption audit: every enrichment lookup above was
     // recorded; configured paths no lookup touched are dead config —
@@ -726,7 +807,16 @@ export class GenerateContext implements GenerateContextType {
 
   /** How the file plan finds the path of a definition's file. */
   #toFilePlanPath(): (exportPath: string, generatorId: string) => WorkspacePath {
-    return (exportPath, generatorId) => this.#toContentSettingsExportPath(exportPath, generatorId)
+    // The plan joins the paths that differ only in case by itself. The run
+    // keeps the spelling that a definition asks for first, so a run with a
+    // plan and a run with none give a file the same path.
+    const planned = new FoldedPaths<WorkspacePath>()
+
+    return (exportPath, generatorId) => {
+      const path = this.#toExportFilePath(exportPath, generatorId)
+
+      return this.#mergesFileCase ? (planned.add(path) ?? path) : path
+    }
   }
 
   /**
@@ -951,7 +1041,9 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** Gives a complete file to the host and lets it go. A file that no generator wrote has nothing to give. */
-  #release(path: WorkspacePath, onFile: FileRelease['onFile']): void {
+  #release(plannedPath: WorkspacePath, onFile: FileRelease['onFile']): void {
+    // The plan has its own spelling of a path that differs from another only in case.
+    const path = this.#toKeptPath(plannedPath)
     const file = this.#files.get(path)
 
     if (file === undefined) {
@@ -961,6 +1053,9 @@ export class GenerateContext implements GenerateContextType {
     onFile(path, file)
     this.#files.delete(path)
     this.#released.add(path)
+    // Where a name is one definition in a file, the names of the file go
+    // with it: the plan gives a file when nothing more is written to it.
+    this.#nameClaims.release(path)
   }
 
   /**
@@ -1372,6 +1467,11 @@ export class GenerateContext implements GenerateContextType {
    * must not be renamed).
    */
   #toContentSettingsExportPath(exportPath: string, generatorId?: string): WorkspacePath {
+    return this.#toMergedPath(this.#toExportFilePath(exportPath, generatorId))
+  }
+
+  /** The path of the file an export path names, before paths that differ only in case are joined. */
+  #toExportFilePath(exportPath: string, generatorId?: string): WorkspacePath {
     const suffixed = applyGeneratedSuffixToWorkspacePath(
       normalizeWorkspacePath(exportPath, { generatorId }),
       this.settings?.generatedSuffix ?? DEFAULT_GENERATED_SUFFIX,
@@ -1379,6 +1479,26 @@ export class GenerateContext implements GenerateContextType {
     )
 
     return this.#ejectedBySuffixedPath.get(suffixed) ?? suffixed
+  }
+
+  /** Whether a path that differs from another only in case is that path: `settings.generate.fileCase`. */
+  get #mergesFileCase(): boolean {
+    return this.settings?.generate?.fileCase !== 'strict'
+  }
+
+  /**
+   * The path of the file that an export path names. With `fileCase: merge`
+   * it is the first path seen that differs from `path` at most in case, so
+   * two such paths are one file in one spelling, also on a file system that
+   * does not ignore case.
+   */
+  #toMergedPath(path: WorkspacePath): WorkspacePath {
+    return this.#mergesFileCase ? (this.#foldedPaths.add(path) ?? path) : path
+  }
+
+  /** With `fileCase: merge`: the spelling the run keeps for `path`, when it keeps one. */
+  #toKeptPath(path: WorkspacePath): WorkspacePath {
+    return this.#mergesFileCase ? (this.#foldedPaths.find(path) ?? path) : path
   }
 
   /**
@@ -1475,16 +1595,20 @@ export class GenerateContext implements GenerateContextType {
       throw new Error(`File already exists: ${normalizedPath}`)
     }
 
-    this.#affirmNotReleased(normalizedPath)
+    // A file that was given to the host can have another spelling of this path.
+    this.#affirmNotReleased(this.#toKeptPath(normalizedPath))
 
     // Two paths that differ only in case are one file on a file system that
     // ignores case, as macOS's and Windows' do by default: writing the
     // second would replace the first without a word.
     const existingPath = this.#foldedPaths.add(normalizedPath)
 
-    if (existingPath !== undefined) {
+    // The path of a definition is kept when it is asked for, so the file of
+    // that path finds its own path here. With `merge`, an export path has
+    // the kept spelling already: only a path given as written gets here.
+    if (existingPath !== undefined && existingPath !== normalizedPath) {
       throw new Error(
-        `File '${normalizedPath}' differs from '${existingPath}' only in case. On a file system that ignores case, as macOS's and Windows' do by default, they are one file.`
+        `File '${normalizedPath}' differs from '${existingPath}' only in case. On a file system that ignores case, as macOS's and Windows' do by default, they are one file. ${this.#mergesFileCase ? FILE_CASE_RAW_PATH_FIX : FILE_CASE_STRICT_FIX}`
       )
     }
 
@@ -1893,31 +2017,18 @@ export class GenerateContext implements GenerateContextType {
 
     const enrichments = entry.toEnrichments({ context: this, ref, variant })
 
-    // A model is referred to many times in a run, and its name and its
-    // export path are the same each time: they come from the ref, the
-    // enrichments and the variant. With options they can differ, so only a
-    // call with no options is kept.
-    // Each part of the key can hold any character: the lengths keep them apart.
-    const key =
-      options === undefined
-        ? `${ref.refPath.length}:${ref.refName.length}:${ref.refPath}${ref.refName}${variant}`
-        : undefined
-    const kept = key === undefined ? undefined : this.#modelIdentities.get(projection)?.get(key)
+    const identity = this.#toModelIdentity({
+      projection,
+      ref,
+      variant,
+      options,
+      toBase: () => ({
+        name: projection.toIdentifierName({ ref, enrichments, variant, options }),
+        exportPath: projection.toExportPath({ ref, enrichments, variant, options })
+      })
+    })
 
-    const identity = kept ?? {
-      name: projection.toIdentifierName({ ref, enrichments, variant, options }),
-      exportPath: this.#toContentSettingsExportPath(
-        projection.toExportPath({ ref, enrichments, variant, options }),
-        projection.id
-      )
-    }
-
-    if (key !== undefined && kept === undefined) {
-      const byKey = this.#modelIdentities.get(projection) ?? new Map<string, ModelIdentity>()
-
-      byKey.set(key, identity)
-      this.#modelIdentities.set(projection, byKey)
-    }
+    this.#reportCounter(identity)
 
     return new ContentSettings<EnrichmentType>({
       identifier: projection.lang.toIdentifier({
@@ -1928,6 +2039,202 @@ export class GenerateContext implements GenerateContextType {
       enrichments,
       variant
     })
+  }
+
+  /**
+   * The name and the file of a model in the run.
+   *
+   * A model is referred to many times in a run, and its name and its export
+   * path are the same each time: they come from the ref, the enrichments and
+   * the variant. With options they can differ, so only a call with no options
+   * is kept.
+   */
+  #toModelIdentity(args: ToModelIdentityArgs): ModelIdentity {
+    const key = args.options === undefined ? toModelIdentityKey(args) : undefined
+
+    if (key !== undefined) {
+      this.#nameComponentModels(args.projection)
+    }
+
+    const kept = key === undefined ? undefined : this.#modelIdentities.get(args.projection)?.get(key)
+
+    if (kept !== undefined) {
+      return kept
+    }
+
+    const identity = this.#toClaimedIdentity(this.#toBaseIdentity(args))
+
+    if (key !== undefined) {
+      this.#keepModelIdentity({ projection: args.projection, key, identity })
+    }
+
+    return identity
+  }
+
+  /**
+   * A model as its generator names it. The run asks for the name this way,
+   * and then gives the model its name in the run.
+   */
+  #toBaseIdentity({ projection, ref, variant, toBase }: ToBaseIdentityArgs): BaseIdentity {
+    const base = withBaseNames(toBase)
+    const exportPath = this.#toContentSettingsExportPath(base.exportPath, projection.id)
+
+    return {
+      ref,
+      variant,
+      name: base.name,
+      exportPath,
+      scope: projection.lang.toNameScope?.({ path: exportPath }) ?? exportPath,
+      claimant: toModelGeneratorKey({ generatorId: projection.id, ref, variant })
+    }
+  }
+
+  #keepModelIdentity({ projection, key, identity }: KeepModelIdentityArgs): void {
+    const byKey = this.#modelIdentities.get(projection) ?? new Map<string, ModelIdentity>()
+
+    byKey.set(key, identity)
+    this.#modelIdentities.set(projection, byKey)
+  }
+
+  /** Whether the second model that claims a name gets a counter: `settings.generate.deduplicate`. */
+  get #countsNames(): boolean {
+    return this.settings?.generate?.deduplicate !== 'none'
+  }
+
+  /**
+   * The model's name in the run: the name it asks for, or that name with a
+   * counter when another definition has it in the scope. The same model gets
+   * the same name each time.
+   */
+  #toClaimedIdentity(base: BaseIdentity): ModelIdentity {
+    if (!this.#countsNames) {
+      return { name: base.name, exportPath: base.exportPath }
+    }
+
+    const claim = this.#nameClaims.claim(base)
+
+    return {
+      name: claim.name,
+      exportPath: base.exportPath,
+      counted:
+        claim.heldBy === undefined
+          ? undefined
+          : { claimant: base.claimant, heldBy: claim.heldBy, asked: base.name, scope: base.scope }
+    }
+  }
+
+  /**
+   * Gives each component model of `projection` its name, for each of its
+   * variants, in the order of the document, the first time the run names a
+   * model of the projection.
+   *
+   * The names then come from the document and not from the order in which a
+   * run gets to the models: a run that gives each file when it is complete
+   * names them as any other run does, a model keeps the name it asks for when
+   * no model before it asks for the same, and a naming static has the name of
+   * a model before the model is built.
+   *
+   * A model whose statics or enrichments throw is left out: the run reports
+   * the fault when it gets to the model.
+   */
+  #nameComponentModels(projection: NamedModelProjection): void {
+    if (!this.#countsNames || this.#namedProjections.has(projection)) {
+      return
+    }
+
+    this.#namedProjections.add(projection)
+
+    const entry = Object.values(this.toGeneratorConfigMap()).find(({ id }) => id === projection.id)
+
+    if (entry?.type !== 'model') {
+      return
+    }
+
+    // The reads are not the run's: a model that the run never builds must not
+    // make its enrichments look used.
+    // A document with no fields yet has no component models to name.
+    const refNames = tryOrUndefined(() => this.#schemaRefNames()) ?? []
+
+    const bases = this.#enrichmentAudit.withoutRecording(() =>
+      refNames.flatMap(refName => {
+        const ref = toSchemaComponentRef(refName)
+
+        // Each variant the run takes for the model, as `#runSubjects` reads them.
+        const variants =
+          tryOrUndefined(() =>
+            toVariantList({
+              opEnrichments: this.readEnrichment([projection.id, toModelKey(ref)]),
+              generatorId: projection.id,
+              operationLabel: refName
+            })
+          ) ?? []
+
+        return variants.flatMap(variant => {
+          const base = tryOrUndefined(() => {
+            const enrichments = entry.toEnrichments({ context: this, ref, variant })
+
+            return this.#toBaseIdentity({
+              projection,
+              ref,
+              variant,
+              toBase: () => ({
+                name: projection.toIdentifierName({ ref, enrichments, variant }),
+                exportPath: projection.toExportPath({ ref, enrichments, variant })
+              })
+            })
+          })
+
+          return base === undefined ? [] : [base]
+        })
+      })
+    )
+
+    // Each model first takes the name it asks for, when that name is free. A
+    // counter thus never gets the name that a later model asks for.
+    bases.forEach(base => this.#nameClaims.take(base))
+
+    bases.forEach(base => {
+      this.#keepModelIdentity({
+        projection,
+        key: toModelIdentityKey(base),
+        identity: this.#toClaimedIdentity(base)
+      })
+    })
+  }
+
+  /** Reports a name with a counter, the first time the run uses the model. */
+  #reportCounter(identity: ModelIdentity): void {
+    const { counted } = identity
+
+    if (counted === undefined || this.#reportedCounters.has(identity)) {
+      return
+    }
+
+    this.#reportedCounters.add(identity)
+    this.issues.push({
+      protocol: 'oas',
+      level: 'warning',
+      type: 'DUPLICATE_NAME',
+      location: counted.claimant,
+      message: `'${counted.claimant}' and '${counted.heldBy}' both have the name '${counted.asked}' in '${counted.scope}', so '${counted.claimant}' has the name '${identity.name}'. ${DUPLICATE_NAME_FIX}`
+    })
+  }
+
+  /**
+   * @internal
+   * The name the run gave a model, for a naming static that a generator
+   * calls: {@link ActiveRun}. `undefined` when the run has not named the
+   * model: a name with options, or a model that is no component and that the
+   * run has not got to.
+   */
+  findModelName({ projection, ref, variant, options }: ModelNameArgs): string | undefined {
+    if (options !== undefined) {
+      return undefined
+    }
+
+    this.#nameComponentModels(projection)
+
+    return this.#modelIdentities.get(projection)?.get(toModelIdentityKey({ ref, variant }))?.name
   }
 
   /**

@@ -10,7 +10,7 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.63'
+    '@skmtc/core': '0.64'
     '@skmtc/lang-typescript': '0.19'
 ---
 
@@ -145,7 +145,8 @@ this table.** If the job is here, use what does it.
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
 | Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
 | Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A wrong value fails the run and names its place in `skmtc.config.json` |
-| Catch two definitions that claim one name | The engine: `Registered definition mismatch` | Nothing to write |
+| Resolve two definitions that claim one name | The engine. Two models: the second gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning (`settings.generate.deduplicate`). Two operations: `Registered definition mismatch` | Nothing to write |
+| Resolve two export paths that differ only in case | The engine: both definitions go into the file of the first path (`settings.generate.fileCase`) | Nothing to write |
 | Report a fault in the document | The parser: issues in the manifest | Nothing to write |
 
 Four jobs are yours, and each has one place:

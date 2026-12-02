@@ -129,8 +129,11 @@ hits the cached entry from the first variant, and the Driver's
 trailing `|main` vs. `|customer` mismatch, and throws
 `"Registered definition mismatch"`. Loud, consumer-visible failure
 beats a silently doubled `export const Foo` ending up in one file.
-This applies symmetrically to operation Drivers (4-segment keys) and
-the model Driver (3-segment keys with the variant in slot 3).
+This applies to operation Drivers (4-segment keys). The model Driver
+(3-segment keys with the variant in slot 3) throws it when
+`settings.generate.deduplicate` is `none`. With the default,
+`increment`, the second variant of a model gets a counter (`Foo2`) and
+a `DUPLICATE_NAME` warning, which shows the same fault.
 
 ### 4. Variants are local to the variants-aware generator
 

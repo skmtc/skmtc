@@ -64,6 +64,12 @@ mismatch (different `generatorKey` per operation) and throws
 `Registered definition mismatch`. Re-inserting the same operation
 is idempotent (same key → cache hit).
 
+Two models with one name do not throw by default. The second model
+gets a counter (`UserSchema2`) and a `DUPLICATE_NAME` warning in the
+manifest. To choose the names, make `toIdentifierName` give each model
+its own name. See
+[`settings.generate`](../../reference/settings/client-json-schema.md#settingsgenerate-optional).
+
 Make sure your naming function produces unique names per
 operation or ref so the throw never fires. Helpers like
 `toEndpointName(operation)` handle the OAS-spec quirks (missing

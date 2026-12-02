@@ -559,6 +559,9 @@ not exist. Generator code does not call it directly. See
 The runtime error thrown by [`affirmDefinition`](#affirmdefinition)
 when two different generators land on the same cache key. See
 [files-and-dedup §Reading a mismatch error](../concepts/files-and-dedup.md#reading-a-registered-definition-mismatch-error).
+Two models with one name get it only with
+`settings.generate.deduplicate` set to `none`. By default the second
+model gets a counter and a `DUPLICATE_NAME` warning.
 
 ### Remote-only project
 

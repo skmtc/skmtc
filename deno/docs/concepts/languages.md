@@ -30,6 +30,8 @@ For TypeScript, the package supplies:
 
 - **The `Lang` object** — the four neutral factories Drivers call
   (`createFile` / `toDefinition` / `toImport` / `toIdentifier`).
+  The optional `toNameScope` says where a name is one definition (see
+  [Names](#names)).
 - **The snippet base** — `TsSnippet`, where the language enters the
   hierarchy.
 - **Projection-base veneers** — `toTs*ProjectionBase`, pre-binding the
@@ -95,8 +97,17 @@ type only for a position that has different rules:
 | C# | `identifier`, `type` | `@class` |
 
 `sanitize` reads one name, so it does not find two names that become the
-same. For definitions, the engine does:
+same. For definitions, the engine does. The second model that claims a
+name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning. Two
+operations or two webhooks with one name fail with
 `Registered definition mismatch`.
+
+The language says where a name is one definition, with the optional
+`toNameScope({ path })` of its `Lang`. TypeScript and Python return the
+path of the file. Go, Kotlin and C# return the folder, because a name
+is one definition in a package or a namespace. A language with no
+`toNameScope` takes the file. See
+[`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).
 
 ## See also
 

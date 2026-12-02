@@ -454,6 +454,11 @@ The cache is a uniqueness invariant. If two generators legitimately
 need the same name in the same place, one of them needs to
 disambiguate (e.g., by adding a prefix in its `toIdentifierName`).
 
+Two models are the exception. By default the second model that claims
+a name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning.
+Each reference has the name of its model. See
+[`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).
+
 ### What if my Projection has a non-pure `toIdentifierName`?
 
 The system will still run, but you lose the order-independence

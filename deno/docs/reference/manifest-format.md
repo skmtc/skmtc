@@ -209,9 +209,12 @@ Thus an item that logs a warning and then completes has the result
 
 ### `parseIssues`
 
-Array of parse-time diagnostics. **Always present** in the
-manifest — an empty array means no parse issues, not "old core
-version".
+Array of parse-time diagnostics. After them, it has the
+`DUPLICATE_NAME` warnings of the `generate` phase: one for each model
+in use that got a counter
+([`settings.generate`](settings/client-json-schema.md#settingsgenerate-optional)).
+**Always present** in the manifest — an empty array means no issues,
+not "old core version".
 
 `ParseIssue` is a discriminated union of three shapes, keyed by
 `level` (`'error'`, `'warning'`, `'debug'`). Every shape has

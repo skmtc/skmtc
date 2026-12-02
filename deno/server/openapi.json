@@ -882,6 +882,26 @@
                 },
                 "required": []
               },
+              "generate": {
+                "type": "object",
+                "properties": {
+                  "deduplicate": {
+                    "enum": [
+                      "increment",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "fileCase": {
+                    "enum": [
+                      "merge",
+                      "strict"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": []
+              },
               "inputDirs": {
                 "type": "array",
                 "items": {
@@ -1293,6 +1313,26 @@
                 },
                 "required": []
               },
+              "generate": {
+                "type": "object",
+                "properties": {
+                  "deduplicate": {
+                    "enum": [
+                      "increment",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "fileCase": {
+                    "enum": [
+                      "merge",
+                      "strict"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": []
+              },
               "inputDirs": {
                 "type": "array",
                 "items": {
@@ -1684,6 +1724,26 @@
                 },
                 "required": []
               },
+              "generate": {
+                "type": "object",
+                "properties": {
+                  "deduplicate": {
+                    "enum": [
+                      "increment",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "fileCase": {
+                    "enum": [
+                      "merge",
+                      "strict"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": []
+              },
               "inputDirs": {
                 "type": "array",
                 "items": {
@@ -2053,6 +2113,9 @@
                               "const": "REF_TYPE_MISMATCH"
                             },
                             {
+                              "const": "DUPLICATE_NAME"
+                            },
+                            {
                               "const": "RUN_FAILED"
                             }
                           ]
@@ -2226,6 +2289,9 @@
                               "const": "REF_TYPE_MISMATCH"
                             },
                             {
+                              "const": "DUPLICATE_NAME"
+                            },
+                            {
                               "const": "RUN_FAILED"
                             }
                           ]
@@ -2360,6 +2426,9 @@
                             },
                             {
                               "const": "REF_TYPE_MISMATCH"
+                            },
+                            {
+                              "const": "DUPLICATE_NAME"
                             },
                             {
                               "const": "RUN_FAILED"

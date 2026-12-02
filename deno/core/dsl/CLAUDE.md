@@ -50,7 +50,7 @@ Subdirectories:
 
 - `model/` — `ModelProjectionBase` + factory + Driver. Models are
   variants-aware (symmetric with operations): the variant axis is
-  threaded through `toIdentifier` / `toExportPath` and the entry's
+  threaded through `toIdentifierName` / `toExportPath` and the entry's
   `toEnrichments`, and folded into the 3-segment `ModelGeneratorKey`
   (`id|refName|variant`). Consumer enrichments key on
   `[generatorId][refName][variant]`; `'main'` must be present
