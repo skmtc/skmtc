@@ -6,17 +6,18 @@ writes C#.
 
 Renders: `'.cs'`. Generated code targets C# 12 or later.
 
-**Status:** not on JSR yet (`"private": true`). One generator in
-`skmtc-generators` uses it: `@skmtc/gen-csharp-stj`.
+**Status:** not on JSR yet (`"private": true`). Two generators in
+`skmtc-generators` use it: `@skmtc/gen-csharp-stj` (models) and
+`@skmtc/gen-csharp-http` (an SDK).
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `csharp`, `CsSnippet`, `CsFile`, `CsImport`, `CsIdentifier`, `CsDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toCsModelProjectionBase` |
-| Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createAlias` |
-| Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsHeritage`, `CsAliasTarget`, `CsGeneric`, `CsNullable`, `CsQualifiedName`, `CsBlock`, `CsIndented`, `CsList`, `CsDocComment` |
+| Projection bases | `toCsModelProjectionBase`, `toCsOasOperationProjectionBase`, `toCsOasOperationIndexBase` |
+| Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createAlias`, `createMethod` |
+| Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsHeritage`, `CsAliasTarget`, `CsGeneric`, `CsNullable`, `CsQualifiedName`, `CsParameter`, `CsMethodValue`, `CsMethodHead`, `CsClassValue`, `CsCallChain`, `CsBlock`, `CsIndented`, `CsList`, `CsDocComment` |
 | Names and literals | `CsName`, `CsNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toNamespaceName`, `csKeywords`, `csRecordMembers` |
 
 Each module has an export path of its own, and a generator imports from
@@ -51,6 +52,15 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   definition reads the `description` field of its value and writes it as
   a `/// <summary>` comment. It reads the `attributes` field (a
   `CsAttributes`) and writes each attribute on a line.
+- **A method is a member of a class.** C# declares a method inside its
+  class. An Index (`toCsOasOperationIndexBase`) is the class, and it
+  holds methods only. Give its `definitions` array to a `CsClassValue`,
+  which reads the array when it renders. A member projection states
+  `toIndex: () => TheIndex`, the kind `method`, and no `toExportPath`.
+- **The return type is before the name.** The value of a method cannot
+  render it there. A definition reads the `returnType` field of its value
+  and writes it in the head: `public Task<Pet> GetPetAsync`. With no such
+  field, the return type is the `typeName` of the identifier, or `void`.
 - **A keyword can be a name.** `CsName` writes a name of the document in
   Pascal case (`PetId`) or in camel case (`petId`). No keyword has a
   capital. In camel case a keyword gets `@`: `@class`.
@@ -64,6 +74,7 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
 
 ## Not in it yet
 
-- A base for operation projections and for an Index. The package has the
-  model projection base only.
-- Producers for methods, parameters and statements.
+- Producers for statements other than a chain of calls (`CsCallChain`):
+  an `if`, a loop, a `try`.
+- A property and a field as kinds of member of an Index. An Index holds
+  methods only.
