@@ -1,0 +1,171 @@
+import { assertEquals } from '@std/assert'
+import { PhpArray, PhpArrayEntry, PhpSpread } from '@/src/PhpArray.ts'
+import { PhpBlock } from '@/src/PhpBlock.ts'
+import { PhpCall, PhpNamedArgument } from '@/src/PhpCall.ts'
+import { PhpClassValue } from '@/src/PhpClassValue.ts'
+import { PhpDocBlock, PhpDocTag } from '@/src/PhpDocBlock.ts'
+import { PhpEnumCase, PhpEnumValue } from '@/src/PhpEnumValue.ts'
+import { PhpIndented } from '@/src/PhpIndented.ts'
+import { PhpList } from '@/src/PhpList.ts'
+import { PhpConstructor, PhpMethod, PhpParameter } from '@/src/PhpMethod.ts'
+import { PhpNullable } from '@/src/PhpNullable.ts'
+
+Deno.test('PhpList leaves out an absent item and keeps a falsy value', () => {
+  assertEquals(`${PhpList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
+  assertEquals(`${PhpList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
+  assertEquals(`${PhpList.toLines(['a', 'b'])}`, 'a\nb')
+})
+
+Deno.test('PhpList.toCommaLines puts a comma after each item, the last one too', () => {
+  assertEquals(`${PhpList.toCommaLines(['a', undefined, 'b'])}`, 'a,\nb,')
+})
+
+Deno.test('PhpIndented puts four spaces before each line and leaves an empty line empty', () => {
+  assertEquals(`${new PhpIndented('a\n\nb')}`, '    a\n\n    b')
+})
+
+Deno.test('PhpBlock renders braces on lines of their own', () => {
+  assertEquals(`${new PhpBlock(['$a = 1;', undefined, 'return $a;'])}`, '{\n    $a = 1;\n    return $a;\n}')
+  assertEquals(`${new PhpBlock([undefined])}`, '{\n}')
+})
+
+Deno.test('PhpBlock reads its items when it renders', () => {
+  // The trap: a block that copied the array would miss a late item.
+  const statements: string[] = []
+  const block = new PhpBlock(statements)
+
+  statements.push('return null;')
+
+  assertEquals(`${block}`, '{\n    return null;\n}')
+})
+
+Deno.test('PhpDocBlock renders text and tags, and nothing for neither', () => {
+  assertEquals(
+    `${new PhpDocBlock({
+      description: 'A pet.\n\nIt has an owner. ',
+      tags: [new PhpDocTag({ name: 'var', value: 'list<Pet>' }), undefined]
+    })}`,
+    '/**\n * A pet.\n *\n * It has an owner.\n *\n * @var list<Pet>\n */\n'
+  )
+  assertEquals(`${new PhpDocBlock({ description: 'A pet.' })}`, '/**\n * A pet.\n */\n')
+  assertEquals(`${new PhpDocBlock({})}`, '')
+  assertEquals(`${new PhpDocBlock({ description: '  ', tags: [undefined] })}`, '')
+})
+
+Deno.test('PhpDocBlock keeps text of the document from ending the comment', () => {
+  assertEquals(`${new PhpDocBlock({ description: 'a */ b' })}`, '/**\n * a * / b\n */\n')
+})
+
+Deno.test('PhpNullable writes the short form or a member of a union', () => {
+  assertEquals(`${new PhpNullable({ type: 'Pet', nullable: true })}`, '?Pet')
+  assertEquals(`${new PhpNullable({ type: 'Pet', nullable: false })}`, 'Pet')
+  assertEquals(`${new PhpNullable({ type: 'list<Pet>', nullable: true, union: true })}`, 'list<Pet>|null')
+})
+
+Deno.test('PhpParameter renders a parameter, and a property with its doc comment', () => {
+  assertEquals(`${new PhpParameter({ name: 'data', type: 'array' })}`, 'array $data')
+  assertEquals(
+    `${new PhpParameter({
+      name: 'items',
+      type: '?array',
+      modifiers: ['public'],
+      defaultValue: 'null',
+      description: 'The lines.',
+      tags: [new PhpDocTag({ name: 'var', value: 'list<Item>|null' })]
+    })}`,
+    '/**\n * The lines.\n *\n * @var list<Item>|null\n */\npublic ?array $items = null'
+  )
+  // A default of 0 is a default.
+  assertEquals(`${new PhpParameter({ name: 'page', type: 'int', defaultValue: 0 })}`, 'int $page = 0')
+})
+
+Deno.test('PhpConstructor renders one parameter on each line', () => {
+  assertEquals(
+    `${new PhpConstructor({
+      parameters: [
+        new PhpParameter({ name: 'id', type: 'string', modifiers: ['public'] }),
+        new PhpParameter({ name: 'note', type: '?string', modifiers: ['public'], defaultValue: 'null' })
+      ]
+    })}`,
+    `public function __construct(
+    public string $id,
+    public ?string $note = null,
+) {
+}`
+  )
+  assertEquals(
+    `${new PhpConstructor({ parameters: ['string $id'], statements: ['$this->id = $id;'] })}`,
+    'public function __construct(\n    string $id,\n) {\n    $this->id = $id;\n}'
+  )
+})
+
+Deno.test('PhpMethod renders its doc comment, its head and its body', () => {
+  assertEquals(
+    `${new PhpMethod({
+      name: 'fromArray',
+      modifiers: ['public', 'static'],
+      parameters: [new PhpParameter({ name: 'data', type: 'array' })],
+      returnType: 'self',
+      statements: ['return new self();'],
+      tags: [new PhpDocTag({ name: 'param', value: 'array<string, mixed> $data' })]
+    })}`,
+    `/**
+ * @param array<string, mixed> $data
+ */
+public static function fromArray(array $data): self
+{
+    return new self();
+}`
+  )
+})
+
+Deno.test('PhpClassValue renders the interfaces and the members of a class', () => {
+  assertEquals(
+    `${new PhpClassValue({ interfaces: ['JsonSerializable'], members: ['const A = 1;', undefined, 'const B = 2;'] })}`,
+    ' implements JsonSerializable\n{\n    const A = 1;\n\n    const B = 2;\n}'
+  )
+  assertEquals(`${new PhpClassValue({ members: [] })}`, '\n{\n}')
+})
+
+Deno.test('PhpEnumValue renders the type of the values and the cases', () => {
+  assertEquals(
+    `${new PhpEnumValue({
+      backing: 'string',
+      cases: [
+        new PhpEnumCase({ name: 'Pending', value: "'pending'" }),
+        new PhpEnumCase({ name: 'Shipped', value: "'shipped'", description: 'On its way.' })
+      ]
+    })}`,
+    `: string
+{
+    case Pending = 'pending';
+    /**
+     * On its way.
+     */
+    case Shipped = 'shipped';
+}`
+  )
+})
+
+Deno.test('PhpArray renders one entry on each line, and [] for none', () => {
+  assertEquals(
+    `${new PhpArray([
+      new PhpArrayEntry({ key: "it's", value: '$this->id' }),
+      undefined,
+      new PhpSpread('$extra')
+    ])}`,
+    "[\n    'it\\'s' => $this->id,\n    ...$extra,\n]"
+  )
+  assertEquals(`${new PhpArray([])}`, '[]')
+})
+
+Deno.test('PhpCall renders one argument on each line', () => {
+  assertEquals(
+    `${new PhpCall({
+      callee: 'new self',
+      arguments: [new PhpNamedArgument({ name: 'id', value: "$data['id']" })]
+    })}`,
+    "new self(\n    id: $data['id'],\n)"
+  )
+  assertEquals(`${new PhpCall({ callee: 'new self', arguments: [] })}`, 'new self()')
+})

@@ -1,55 +1,65 @@
-import { DefinitionBase } from '@skmtc/core'
-import invariant from 'npm:tiny-invariant@1.3.3'
-import { isPhpIdentifier } from './PhpIdentifier.ts'
+import { DefinitionBase } from '@skmtc/core/dsl'
+import type { GeneratedValue } from '@skmtc/core/dsl'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import { PhpDocBlock } from '@/src/PhpDocBlock.ts'
+import type { PhpIdentifier } from '@/src/PhpIdentifier.ts'
+
+/** Constructor arguments for {@link PhpDefinition}. */
+export type PhpDefinitionArgs<Value extends GeneratedValue> = {
+  context: GenerateContextType
+  identifier: PhpIdentifier
+  value: Value
+  /** The doc comment above the declaration. With none, it is the `description` of the value. */
+  description?: string
+}
 
 /**
- * PHP rendering of a {@link DefinitionBase} — a `class X { … }` (or
- * `interface` / `enum` / `trait`) container.
- *
- * Two findings this proves:
- *
- * 1. **Definition-assembly resolves to "shell on the subclass, body on
- *    the value".** The PHP declaration has no `= value` form — it is a
- *    `class Name\n{\n…\n}` container. `PhpDefinition` assembles that
- *    shell; the {@link import('./PhpClass.ts').PhpClass} value renders
- *    the body. This is the same split Go (`type X struct …`) and Rust
- *    (`pub struct X …`) already use — the shell was never universally
- *    `<kw> X = value`, so PHP fits the pattern rather than breaking it.
- *
- * 2. **The per-language `PhpIdentifier.type` picks the keyword** (`class` /
- *    `interface` / `enum` / `trait`), exactly as Rust's does — a second
- *    independent consumer of the discriminant.
- *
- * Note: the neutral `exported` fact is **ignored** at the class level —
- * PHP has no file-private top-level class. Visibility lives on members
- * (`public`/`private` in {@link import('./PhpClass.ts').PhpClass}). This
- * is the "others may ignore it" case in the `IdentifierBase.exported`
- * contract, beside TS `export` and Rust `pub`. Go ignores it too: the case of a
- * name is its visibility.
+ * A value that has a doc comment above its declaration. PHP writes the
+ * description of a declaration above it, where the value cannot render it.
+ * A value with a `description` field gives it to its definition.
  */
-export class PhpDefinition extends DefinitionBase {
+export type PhpDocumented = {
+  description: string | undefined
+}
+
+/** Whether a definition's value carries a description for its declaration. */
+export const isPhpDocumented = (value: unknown): value is PhpDocumented =>
+  typeof value === 'object' && value !== null && 'description' in value &&
+  (typeof value.description === 'string' || value.description === undefined)
+
+/**
+ * PHP's definition: the doc comment of the declaration, the head that the
+ * identifier renders, and the value.
+ *
+ * ```php
+ * /**
+ *  * An order.                                     the comment, from the value
+ *  *\/
+ * final readonly class Order implements JsonSerializable    the head, then the value
+ * {
+ *     …
+ * }
+ * ```
+ *
+ * The engine passes no description for a projection, so the value
+ * carries it: see {@link PhpDocumented}. A `description` argument comes
+ * first.
+ */
+export class PhpDefinition<
+  Value extends GeneratedValue = GeneratedValue
+> extends DefinitionBase<Value> {
+  declare identifier: PhpIdentifier
+  doc: PhpDocBlock
+
+  constructor({ context, identifier, value, description }: PhpDefinitionArgs<Value>) {
+    super({ context, identifier, value })
+
+    const valueDescription = isPhpDocumented(value) ? value.description : undefined
+
+    this.doc = new PhpDocBlock({ description: description ?? valueDescription })
+  }
+
   override toString(): string {
-    const identifier = this.identifier
-    invariant(
-      isPhpIdentifier(identifier),
-      `PhpDefinition needs a PhpIdentifier to render '${identifier.name}'`
-    )
-
-    let keyword: string
-    switch (identifier.type) {
-      case 'interface':
-        keyword = 'interface'
-        break
-      case 'enum':
-        keyword = 'enum'
-        break
-      case 'trait':
-        keyword = 'trait'
-        break
-      default:
-        keyword = 'class'
-    }
-
-    return `${keyword} ${identifier.name}\n{\n${this.value}\n}`
+    return `${this.doc}${this.identifier}${this.value}`
   }
 }

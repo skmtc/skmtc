@@ -1,27 +1,30 @@
 /**
  * @module @skmtc/lang-php
  *
- * SKMTC language package for **php** (Stress-test).
+ * The PHP target-language layer for Skmtc generators.
  *
- * Tests / exercises: namespace=folder (PSR-4), class container, no top-level funcs/values, no type-only imports
+ * A generator that imports its snippet base and its projection base from
+ * this package writes PHP. The package has three groups of exports:
  *
- * Planned contents (see ../../notes/lang/03-architecture.md):
- *   - concrete `File` / `Import` / `Identifier` / `Definition`
- *     subclasses of the abstract bases in `@skmtc/core` — each renders
- *     itself in its own `toString()`
- *   - the `register` family (`register`, `defineAndRegister`)
- *   - this language's `EntityType` vocabulary
- *   - `sanitizePropertyName` + identifier/casing/visibility rules
- *   - syntax helpers
+ * - The language seam: {@link php} (the `Lang`), {@link PhpSnippet},
+ *   {@link PhpFile}, {@link PhpImport}, {@link PhpIdentifier},
+ *   {@link PhpDefinition}, the `register` functions and the model
+ *   projection base.
+ * - Producers for PHP syntax: {@link PhpClassValue}, {@link PhpConstructor},
+ *   {@link PhpMethod}, {@link PhpParameter}, {@link PhpEnumValue},
+ *   {@link PhpEnumCase}, {@link PhpArray}, {@link PhpArrayEntry},
+ *   {@link PhpSpread}, {@link PhpCall}, {@link PhpNamedArgument},
+ *   {@link PhpBlock}, {@link PhpIndented}, {@link PhpList},
+ *   {@link PhpNullable}, {@link PhpDocBlock} and {@link PhpDocTag}. Each is
+ *   a class that stores its parts and renders them in `toString()`.
+ * - Names and literals: {@link PhpName}, {@link PhpNameScope},
+ *   {@link toInlineTypeName}, {@link findInlineType},
+ *   {@link toStringLiteral}, {@link toNamespace}.
  *
- * Status: **early spike.** `PhpFile`/`PhpDefinition`/`PhpClass` prove the
- * core `FileBase`/`DefinitionBase` seam reaches a language whose
- * declaration is a `class X { … }` container assembled from properties —
- * the sharp test for the "Definition assembly" question. Outcome:
- * Definition assembles the *shell*, the value renders the *body* (the
- * same split Go/Rust already use). PHP is a second consumer of the opaque
- * `Identifier.type` and a fourth `exported` behaviour (ignored at class
- * level). Not yet wired into the engine.
+ * Each module has an export path of its own (`@skmtc/lang-php/PhpList`).
+ * Import a module by that path, and not from this file.
+ *
+ * Generated code targets PHP 8.2 or later.
  */
 
 /** The language id this package targets. */
@@ -30,7 +33,84 @@ export const langId = 'php' as const
 /** File extensions this language package renders. */
 export const fileExtensions = ['.php'] as const
 
-export { PhpFile, type PhpFileArgs } from './src/PhpFile.ts'
-export { PhpDefinition } from './src/PhpDefinition.ts'
-export { PhpIdentifier, isPhpIdentifier, type PhpEntityType } from './src/PhpIdentifier.ts'
-export { PhpClass, type PhpPropertyArgs } from './src/PhpClass.ts'
+export { php } from '@/src/PhpLang.ts'
+export { PhpSnippet } from '@/src/PhpSnippet.ts'
+export { PhpFile, GENERATED_NOTICE, type PhpFileArgs } from '@/src/PhpFile.ts'
+export {
+  PhpImport,
+  PhpUse,
+  type PhpImportArg,
+  type PhpImportArgs,
+  type PhpUseArgs
+} from '@/src/PhpImport.ts'
+export {
+  PhpIdentifier,
+  isPhpIdentifier,
+  type PhpIdentifierArgs,
+  type PhpIdentifierType
+} from '@/src/PhpIdentifier.ts'
+export {
+  PhpDefinition,
+  isPhpDocumented,
+  type PhpDefinitionArgs,
+  type PhpDocumented
+} from '@/src/PhpDefinition.ts'
+export {
+  createClass,
+  createEnum,
+  createInterface,
+  createTrait,
+  isPhpEntityType,
+  toPhpEntityType,
+  type CreateClassOptions,
+  type PhpClassModifier,
+  type PhpEntityType
+} from '@/src/createIdentifier.ts'
+export {
+  register,
+  defineAndRegister,
+  type PhpRegisterArgs,
+  type PhpDefineAndRegisterArgs
+} from '@/src/register.ts'
+export { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
+
+export { PhpList, type PhpListItem, type PhpListOptions } from '@/src/PhpList.ts'
+export { PhpIndented } from '@/src/PhpIndented.ts'
+export { PhpBlock, type PhpBlockOptions } from '@/src/PhpBlock.ts'
+export {
+  PhpDocBlock,
+  PhpDocTag,
+  type PhpDocBlockArgs,
+  type PhpDocTagArgs
+} from '@/src/PhpDocBlock.ts'
+export { PhpNullable, type PhpNullableArgs } from '@/src/PhpNullable.ts'
+export {
+  PhpConstructor,
+  PhpMethod,
+  PhpParameter,
+  type PhpConstructorArgs,
+  type PhpMethodArgs,
+  type PhpParameterArgs
+} from '@/src/PhpMethod.ts'
+export { PhpClassValue, type PhpClassValueArgs } from '@/src/PhpClassValue.ts'
+export {
+  PhpEnumCase,
+  PhpEnumValue,
+  type PhpEnumCaseArgs,
+  type PhpEnumValueArgs
+} from '@/src/PhpEnumValue.ts'
+export { PhpArray, PhpArrayEntry, PhpSpread, type PhpArrayEntryArgs } from '@/src/PhpArray.ts'
+export {
+  PhpCall,
+  PhpNamedArgument,
+  type PhpCallArgs,
+  type PhpNamedArgumentArgs
+} from '@/src/PhpCall.ts'
+
+export { PhpName } from '@/src/PhpName.ts'
+export { PhpNameScope } from '@/src/PhpNameScope.ts'
+export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
+export { toStringLiteral } from '@/src/toStringLiteral.ts'
+export { toNamespace } from '@/src/toNamespace.ts'
+export { phpKeywords, phpReservedTypeNames } from '@/src/keywords.ts'

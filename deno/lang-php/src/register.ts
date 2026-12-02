@@ -1,0 +1,91 @@
+import invariant from 'tiny-invariant'
+import type { DefinitionBase, GeneratedValue, Stringable } from '@skmtc/core/dsl'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { PhpFile } from '@/src/PhpFile.ts'
+import { PhpImport, type PhpImportArg } from '@/src/PhpImport.ts'
+import { PhpDefinition } from '@/src/PhpDefinition.ts'
+import type { PhpIdentifier } from '@/src/PhpIdentifier.ts'
+
+/**
+ * What a PHP generator can register in a file.
+ *
+ * There is no `reExports` field: PHP has no re-export.
+ */
+export type PhpRegisterArgs = {
+  /**
+   * The classes that the file names: `['JsonSerializable']`. Each is the
+   * full name of a class, with its namespace and no leading backslash.
+   * The file writes a `use` line for each, so the code names the class by
+   * its short name.
+   */
+  imports?: PhpImportArg[]
+  /** Definitions to add to the file. */
+  definitions?: (DefinitionBase | undefined)[]
+  /**
+   * Leading content of the file, below `<?php`. It replaces the line that
+   * says the file is generated. The last value that is not `undefined`
+   * stays.
+   */
+  custom?: Stringable
+}
+
+/**
+ * PHP's register function, behind {@link import('@/src/PhpSnippet.ts').PhpSnippet}'s
+ * `register` and the projection bases.
+ *
+ * It makes the {@link PhpFile} on the first write, changes the concise
+ * imports into {@link PhpImport} objects, and passes them to the engine.
+ * It throws when the file exists and another language made it.
+ */
+export const register = (
+  context: GenerateContextType,
+  args: PhpRegisterArgs & { destinationPath: string }
+): void => {
+  const file =
+    context.getFile(args.destinationPath) ??
+    context.addFile(
+      new PhpFile({
+        path: normalizeWorkspacePath(args.destinationPath),
+        settings: context.settings
+      })
+    )
+
+  invariant(
+    file instanceof PhpFile,
+    `Cannot register PHP content into '${file.path}': another language made the file`
+  )
+
+  context.register({
+    imports: (args.imports ?? []).map(argument => PhpImport.fromConcise(argument)),
+    definitions: args.definitions,
+    custom: args.custom,
+    destinationPath: file.path
+  })
+}
+
+/** Arguments for {@link defineAndRegister}. */
+export type PhpDefineAndRegisterArgs<Value extends GeneratedValue> = {
+  identifier: PhpIdentifier
+  value: Value
+  destinationPath: string
+}
+
+/**
+ * Makes a {@link PhpDefinition} from `value` and registers it at
+ * `destinationPath`.
+ *
+ * It does not look for a definition of the same name first. Call
+ * `context.findDefinition` before it where one definition must serve many
+ * callers.
+ */
+export const defineAndRegister = <Value extends GeneratedValue>(
+  context: GenerateContextType,
+  { identifier, value, destinationPath }: PhpDefineAndRegisterArgs<Value>
+): PhpDefinition<Value> => {
+  const definition = new PhpDefinition({ context, identifier, value })
+
+  register(context, { definitions: [definition], destinationPath })
+
+  return definition
+}

@@ -1,0 +1,211 @@
+import { assertEquals, assertThrows } from '@std/assert'
+import { StackTrail } from '@skmtc/core/StackTrail'
+import { PhpFile } from '@/src/PhpFile.ts'
+import { PhpImport } from '@/src/PhpImport.ts'
+import { PhpName } from '@/src/PhpName.ts'
+import { PhpNameScope } from '@/src/PhpNameScope.ts'
+import { createClass, createEnum, createInterface, createTrait } from '@/src/createIdentifier.ts'
+import { php } from '@/src/PhpLang.ts'
+import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+import { toNamespace } from '@/src/toNamespace.ts'
+import { toStringLiteral } from '@/src/toStringLiteral.ts'
+
+Deno.test('PhpName writes each word with one capital', () => {
+  assertEquals(new PhpName('order_status').toClassName(), 'OrderStatus')
+  assertEquals(new PhpName('HTTPServer').toClassName(), 'HttpServer')
+  assertEquals(new PhpName('X-Request-Id').toClassName(), 'XRequestId')
+  assertEquals(new PhpName('ship_to').toVariableName(), 'shipTo')
+  assertEquals(new PhpName('ID').toVariableName(), 'id')
+  assertEquals(new PhpName('URLPath').toVariableName(), 'urlPath')
+  assertEquals(new PhpName('in_transit').toCaseName(), 'InTransit')
+})
+
+Deno.test('PhpName gives a valid name for any text', () => {
+  assertEquals(new PhpName('2fa').toClassName(), '_2Fa')
+  assertEquals(new PhpName('2fa').toVariableName(), '_2Fa')
+  assertEquals(new PhpName('2fa').toCaseName(), '_2Fa')
+  assertEquals(new PhpName('名前').toClassName(), '名前')
+  // The trap: a text with no letter and no digit has no word. It is named
+  // after its characters, so `+` and `-` do not get one name.
+  assertEquals(new PhpName('').toCaseName(), 'Empty')
+  assertEquals(new PhpName('+').toCaseName(), 'U43')
+  assertEquals(new PhpName('-').toCaseName(), 'U45')
+  assertEquals(new PhpName('').toVariableName(), 'empty')
+  assertEquals(new PhpName('_').toClassName(), 'U95')
+})
+
+Deno.test('PhpName keeps a class from the name of a keyword or of a type of PHP', () => {
+  // PHP reads the name of a class in any case.
+  assertEquals(new PhpName('list').toClassName(), 'List_')
+  assertEquals(new PhpName('String').toClassName(), 'String_')
+  assertEquals(new PhpName('CLASS').toClassName(), 'Class_')
+  assertEquals(new PhpName('Order').toClassName(), 'Order')
+  // `enum` is a name that a class can have.
+  assertEquals(new PhpName('enum').toClassName(), 'Enum')
+})
+
+Deno.test('PhpName lets a case have the name of any keyword but class', () => {
+  assertEquals(new PhpName('list').toCaseName(), 'List')
+  assertEquals(new PhpName('default').toCaseName(), 'Default')
+  assertEquals(new PhpName('class').toCaseName(), 'Class_')
+})
+
+Deno.test('PhpName lets a variable have the name of any keyword but this', () => {
+  assertEquals(new PhpName('class').toVariableName(), 'class')
+  assertEquals(new PhpName('this').toVariableName(), 'this_')
+})
+
+Deno.test('PhpNameScope gives the second claim of a name a number', () => {
+  const scope = new PhpNameScope(['data'])
+
+  assertEquals(scope.claim('userId'), 'userId')
+  assertEquals(scope.claim('userId'), 'userId2')
+  assertEquals(scope.claim('userId'), 'userId3')
+  assertEquals(scope.claim('data'), 'data2')
+})
+
+Deno.test('toStringLiteral writes a string that PHP reads back', () => {
+  assertEquals(toStringLiteral("it's"), "'it\\'s'")
+  assertEquals(toStringLiteral('a\\b'), "'a\\\\b'")
+  // The trap: in double quotes PHP would read `$name` and `{$x}` as code.
+  assertEquals(toStringLiteral('$name {$x} "q"\n'), '\'$name {$x} "q"\n\'')
+  assertEquals(toStringLiteral('a\uD83Db'), "'a�b'")
+})
+
+Deno.test('an identifier renders the head of its declaration', () => {
+  assertEquals(`${createClass('Order')}`, 'class Order')
+  assertEquals(
+    `${createClass('Order', { modifiers: ['final', 'readonly'] })}`,
+    'final readonly class Order'
+  )
+  assertEquals(`${createEnum('OrderStatus')}`, 'enum OrderStatus')
+  assertEquals(`${createInterface('HasId')}`, 'interface HasId')
+  assertEquals(`${createTrait('ReadsJson')}`, 'trait ReadsJson')
+  assertEquals(createClass('Order').name, 'Order')
+})
+
+Deno.test('the Lang makes an identifier of each kind, and refuses a kind of another language', () => {
+  assertEquals(
+    `${php.toIdentifier({ name: 'Order', type: 'class', typeName: 'final' })}`,
+    'final class Order'
+  )
+  assertEquals(`${php.toIdentifier({ name: 'Status', type: 'enum' })}`, 'enum Status')
+  assertThrows(
+    () => php.toIdentifier({ name: 'Order', type: 'struct' }),
+    Error,
+    'Unknown PHP entity type: struct'
+  )
+})
+
+Deno.test('a name is one class in a folder', () => {
+  assertEquals(php.toNameScope?.({ path: '@/Model/Order.php' }), '@/Model')
+})
+
+Deno.test('toNamespace reads the folders of a file below basePath', () => {
+  assertEquals(toNamespace('@/Model/Order.php', undefined), 'Model')
+  assertEquals(toNamespace('@/Api/Model/Order.php', {}), 'Api\\Model')
+  // A file at the top is in the global namespace.
+  assertEquals(toNamespace('@/Order.php', undefined), '')
+})
+
+Deno.test('toNamespace starts from the prefix of the package of a file', () => {
+  const settings = { packages: [{ rootPath: './src', moduleName: 'Acme\\Shop\\' }] }
+
+  assertEquals(toNamespace('@/src/Order.php', settings), 'Acme\\Shop')
+  assertEquals(toNamespace('@/src/Model/Order.php', settings), 'Acme\\Shop\\Model')
+  // A file outside the package has the namespace of its folders.
+  assertEquals(toNamespace('@/lib/Order.php', settings), 'lib')
+})
+
+Deno.test('toNamespace refuses a folder that is not a PHP name', () => {
+  assertThrows(
+    () => toNamespace('@/pet-store/Order.php', undefined),
+    Error,
+    "'pet-store' is not a PHP name"
+  )
+})
+
+Deno.test('an import of a class of a library is a use line', () => {
+  assertEquals(`${new PhpImport({ name: 'GuzzleHttp\\Client' })}`, 'use GuzzleHttp\\Client;')
+  assertEquals(
+    `${PhpImport.fromConcise({ name: 'GuzzleHttp\\Client', alias: 'HttpClient' })}`,
+    'use GuzzleHttp\\Client as HttpClient;'
+  )
+})
+
+Deno.test('a file writes a use line for a class of another namespace only', () => {
+  const file = new PhpFile({ path: '@/Model/Order.php', settings: undefined })
+
+  file.addImports([
+    PhpImport.fromConcise('JsonSerializable'),
+    PhpImport.fromConcise('DateTimeImmutable'),
+    // The engine registers these two for definitions in other files.
+    new PhpImport({ name: 'Address', path: '@/Model/Address.php' }),
+    new PhpImport({ name: 'Money', path: '@/Shared/Money.php' }),
+    PhpImport.fromConcise('JsonSerializable')
+  ])
+
+  assertEquals(
+    `${file}`,
+    `<?php
+
+// Code generated by Skmtc. DO NOT EDIT.
+
+declare(strict_types=1);
+
+namespace Model;
+
+use DateTimeImmutable;
+use JsonSerializable;
+use Shared\\Money;
+`
+  )
+})
+
+Deno.test('a file in the global namespace writes no use line for a name with no namespace', () => {
+  // The trap: PHP warns that `use JsonSerializable;` has no effect there.
+  const file = new PhpFile({ path: '@/Order.php', settings: undefined })
+
+  file.addImports([PhpImport.fromConcise('JsonSerializable'), PhpImport.fromConcise('Psr\\Log\\LoggerInterface')])
+
+  assertEquals(
+    `${file}`,
+    `<?php
+
+// Code generated by Skmtc. DO NOT EDIT.
+
+declare(strict_types=1);
+
+use Psr\\Log\\LoggerInterface;
+`
+  )
+})
+
+Deno.test('a file renders custom content in place of the notice, and refuses a re-export', () => {
+  const file = new PhpFile({ path: '@/Order.php', settings: undefined })
+
+  file.custom = '// Written by hand.'
+
+  assertEquals(`${file}`, '<?php\n\n// Written by hand.\n\ndeclare(strict_types=1);\n')
+  assertThrows(
+    () => file.addReExports([{ mergeKey: () => 'a', merge: other => other, toString: () => '' }]),
+    Error,
+    'PHP has none'
+  )
+})
+
+Deno.test('toInlineTypeName names an inline object after its place in the document', () => {
+  const toTrail = (pointer: string) => new StackTrail(pointer.split('/'))
+
+  assertEquals(toInlineTypeName(toTrail('components/schemas/Order/properties/shipTo')), 'OrderShipTo')
+  assertEquals(
+    toInlineTypeName(toTrail('components/schemas/Order/properties/lines/items')),
+    'OrderLinesItem'
+  )
+  // A key is never read as a keyword.
+  assertEquals(
+    toInlineTypeName(toTrail('components/schemas/Order/properties/items')),
+    'OrderItems'
+  )
+  assertEquals(toInlineTypeName(toTrail('components/schemas/Order/properties/_')), 'OrderU95')
+})
