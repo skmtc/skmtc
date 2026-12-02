@@ -73,7 +73,7 @@ const isClosingFence = (open: string, line: string): boolean => {
  * block. A block closes only at a fence like the one that opened it, so a
  * `~~~` line inside a ```` ``` ```` block is text of that block.
  */
-const toInFence = (lines: string[]): boolean[] =>
+export const toInFence = (lines: string[]): boolean[] =>
   lines.reduce<FenceState>(
     ({ open, flags }, line) => {
       if (open !== undefined) {

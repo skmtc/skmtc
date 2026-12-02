@@ -122,6 +122,7 @@ authority and acted on without checking. Every guard below runs in
 | Lang source↔skill sync | An identifier factory or value-protocol guard the lang page never mentions, or an entity-kind count that moved (the Kotlin skill, and `skmtc-generator/references/typescript.md`) | `verify-docs` |
 | CLI reference sync | A `cli/mod.ts` command missing from the reference pages, in both directions | `verify-docs` |
 | CLI guide sync | `cli/guide/topics.json` out of step with `cli/guide/*.md`, a topic that names a command the CLI does not have, a `skmtc guide <topic>` in a page or a skill that is not a topic, or `skmtc-cli` no longer pointing at `skmtc guide` | `verify-docs` (fix the first with `deno task build-guide`) |
+| CLI reference JSON sync | `cli/cli-reference.json` out of step with `COMMAND_DESCRIPTORS`, the guide or the CLI version | `verify-docs` (fix with `deno task build-cli-reference`; `deno task bump` writes the file again when it changes the CLI version) |
 | Skills catalogue sync | A README row, frontmatter version, `metadata.internal` flag or plugin manifest membership disagreeing with the others | `verify-docs` |
 | Generated-appendix coverage | An export missing from the appendix, because it was not regenerated after the API moved | `verify-docs` (names, not formatting — `deno doc`'s layout shifts between patch releases; `generate-skill-api-appendix.ts --check` does the exact comparison locally) |
 | Declared-version sync | A skill still declaring a package minor the workspace has moved past | `verify-docs` |
