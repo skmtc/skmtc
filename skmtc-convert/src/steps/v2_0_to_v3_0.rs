@@ -12,8 +12,12 @@
 //! 3. The shared sections are taken out of the document and converted.
 //! 4. The paths are converted. They read the shared sections: a `$ref` to a
 //!    shared body parameter becomes a request body, and a response schema is
-//!    looked up to choose a media type.
+//!    looked up to choose a media type. First, a `$ref` to a body or form
+//!    parameter in another place of `paths` is written out as a copy.
 //! 5. `components` is put together.
+//! 6. Every local `$ref` into a place that steps 3 to 5 moved (a response
+//!    schema that is now under `content`, a parameter whose index changed)
+//!    follows it, through the map of moves that those steps wrote.
 
 use std::collections::{HashMap, HashSet};
 
@@ -73,7 +77,7 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     let origin = convert_servers(document, notes);
 
     // Read before the keys go: they decide the media types of the bodies.
-    let has_produces = document_has_produces(document);
+    read_media_lists(document, "#", notes);
     let root_has_produces = is_list(document.get("produces"));
     let consumes = string_list(document.get("consumes"));
     let produces = string_list(document.get("produces"));
@@ -90,18 +94,25 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
             _ => HashSet::new(),
         },
     };
-    rewrite_refs(document, &names);
+    rewrite_refs(document, &|text| rewrite_ref(text, &names));
+    // After the references point at `components`, which is how the types
+    // of the definitions are looked up.
+    nullable_refs(document, notes);
 
     let made_components = take_place_for_components(document, notes);
     let mut schemas = take_object(document, "definitions");
     let shared_parameters = take_object(document, "parameters");
     let mut responses = take_object(document, "responses");
     let mut security_schemes = take_object(document, "securityDefinitions");
+    let mut moves = Moves::default();
 
     if let Some(Value::Object(schemas)) = &mut schemas {
+        // Read while `discriminator` is still the 2.0 string.
+        let mappings = discriminator_mappings(schemas, &names.schemas);
         for (_, schema) in schemas.iter_mut() {
             fix_schema(schema);
         }
+        add_discriminator_mappings(schemas, mappings, notes);
     }
     if let Some(Value::Object(schemes)) = &mut security_schemes {
         for (name, scheme) in schemes.iter_mut() {
@@ -119,22 +130,33 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         for (name, mut parameter) in shared {
             let pointer = util::child_pointer("#/parameters", &name);
             if is_body_or_form(&parameter) {
-                let source = BodySource { value: parameter, pointer, shared: None };
-                if let Some(body) = build_request_body(&[&source], consumes.as_deref().unwrap_or(&[]), notes) {
+                // The references to it were made to point here.
+                let place = util::child_pointer("#/components/requestBodies", &name);
+                let source = BodySource { value: parameter, pointer, place: place.clone(), shared: None };
+                let consumes = consumes.as_deref().unwrap_or(&[]);
+                if let Some(body) = build_request_body(&[&source], consumes, Some(&place), &mut moves, notes) {
                     request_bodies.push((name.clone(), body));
                 }
                 bodies.insert(name.to_string(), source.value);
             } else {
-                convert_parameter(&mut parameter, &pointer, notes);
+                let place = util::child_pointer("#/components/parameters", &name);
+                convert_parameter(&mut parameter, &pointer, Place { old: &place, new: &place }, &mut moves, notes);
                 parameters.push((name, parameter));
             }
         }
     }
 
+    // The 2.0 form of each shared response, for an operation whose own
+    // `produces` gives it other media types: it gets its own copy.
+    let shared_responses: HashMap<String, Value> = match &responses {
+        Some(Value::Object(members)) => members.iter().map(|(name, response)| (name.to_string(), response.clone())).collect(),
+        _ => HashMap::new(),
+    };
     let no_schemas = Value::Null;
     let context = Context {
         schemas: schemas.as_ref().unwrap_or(&no_schemas),
         bodies: &bodies,
+        responses: &shared_responses,
         consumes: consumes.as_deref(),
         produces: produces.as_deref(),
         root_has_produces,
@@ -143,20 +165,25 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     };
 
     if let Some(Value::Object(responses)) = &mut responses {
-        // A shared response can be used by any operation, so one `produces`
-        // anywhere in the document stops the choice of a media type.
-        let listed = has_produces.then(|| produces.as_deref().unwrap_or(&[]));
+        // A shared response takes the `produces` of the root. An operation
+        // with a `produces` of its own that differs gets a copy instead of
+        // the reference, so no operation says a media type that it does not
+        // send.
+        let listed = root_has_produces.then(|| produces.as_deref().unwrap_or(&[]));
         for (name, response) in responses.iter_mut() {
-            convert_response(response, listed, &util::child_pointer("#/responses", name), &context, notes);
+            let pointer = util::child_pointer("#/responses", name);
+            let place = util::child_pointer("#/components/responses", name);
+            convert_response(response, listed, &pointer, &place, &context, &mut moves, notes);
         }
     }
 
+    inline_body_refs(document, notes);
     for key in ["paths", "x-ms-paths"] {
         if let Some(Value::Object(paths)) = util::get_mut(document, key) {
             let pointer = format!("#/{}", util::pointer_part(key));
             // An `x-` key among the paths is an extension, not a path.
             for (path, item) in paths.iter_mut().filter(|(path, _)| !path.starts_with("x-")) {
-                convert_path_item(item, &util::child_pointer(&pointer, path), &context, notes);
+                convert_path_item(item, &util::child_pointer(&pointer, path), &context, &mut moves, notes);
             }
         }
     }
@@ -189,6 +216,11 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     if made_components && document.get("components").is_some_and(Value::is_empty) {
         util::remove(document, "components");
     }
+
+    // Last, when every place is where it stays.
+    if !moves.0.is_empty() {
+        rewrite_refs(document, &|text| moves.rewrite(text));
+    }
 }
 
 /// What the conversion of the paths reads from the rest of the document.
@@ -198,6 +230,8 @@ struct Context<'a> {
     /// The shared body and form parameters in their 2.0 form, by the name
     /// they have in `components.requestBodies`.
     bodies: &'a HashMap<String, Value>,
+    /// The shared responses in their 2.0 form, by their component name.
+    responses: &'a HashMap<String, Value>,
     /// `consumes` of the root, when it is a list.
     consumes: Option<&'a [String]>,
     produces: Option<&'a [String]>,
@@ -229,6 +263,101 @@ fn string_list(value: Option<&Value>) -> Option<Vec<String>> {
 
 fn is_list(value: Option<&Value>) -> bool {
     matches!(value, Some(Value::Array(_)))
+}
+
+/// `consumes` and `produces` are lists of media types. A single string is
+/// not valid 2.0, but its meaning is clear, so it is read as a list of one.
+/// Any other value cannot be read: it stays as it is, and the media type is
+/// chosen as if there were no key.
+fn read_media_lists(holder: &mut Value, pointer: &str, notes: &mut Vec<Note>) {
+    for key in ["consumes", "produces"] {
+        match holder.get(key) {
+            None | Some(Value::Array(_)) => {}
+            Some(Value::String(text)) => {
+                let list = Value::Array(vec![Value::String(text.clone())]);
+                util::set(holder, key, list);
+                notes.push(Note::warning(
+                    util::child_pointer(pointer, key),
+                    format!("`{key}` is a string, not a list. It is read as a list of one media type."),
+                ));
+            }
+            Some(_) => notes.push(Note::warning(
+                util::child_pointer(pointer, key),
+                format!("`{key}` is not a list of media types, so it is not used. It is kept as it is."),
+            )),
+        }
+    }
+}
+
+/// The part of a media type before its parameters, in lower case:
+/// `multipart/form-data; charset=utf-8` is `multipart/form-data`.
+fn essence(media_type: &str) -> String {
+    media_type.split(';').next().unwrap_or_default().trim().to_ascii_lowercase()
+}
+
+/// The places that the step moves, from where a `$ref` points before the
+/// move to where the thing is after it. Both are JSON pointers in the form
+/// that `util::child_pointer` writes. The old place is written as the
+/// references read after `rewrite_ref`, so `#/components/...` for a shared
+/// thing.
+#[derive(Default)]
+struct Moves(HashMap<String, String>);
+
+impl Moves {
+    fn add(&mut self, old: String, new: String) {
+        if old != new {
+            self.0.entry(old).or_insert(new);
+        }
+    }
+
+    /// The new text of a local reference into a moved place. The longest
+    /// moved place that the reference starts with wins, and the rest of the
+    /// reference stays as it was written.
+    fn rewrite(&self, text: &str) -> Option<String> {
+        let rest = text.strip_prefix("#/")?;
+        let parts: Vec<&str> = rest.split('/').collect();
+        // The same pointer can have `%` escapes, so each part is compared
+        // in the form `child_pointer` writes.
+        let mut prefixes = Vec::with_capacity(parts.len());
+        let mut prefix = String::from("#");
+        for part in &parts {
+            prefix = util::child_pointer(&prefix, &pointer_key(&percent_decode(part)));
+            prefixes.push(prefix.clone());
+        }
+        let (count, new) = prefixes.iter().enumerate().rev().find_map(|(at, prefix)| Some((at, self.0.get(prefix)?)))?;
+        let mut out = uri_fragment(new);
+        for part in &parts[count + 1..] {
+            out.push('/');
+            out.push_str(part);
+        }
+        Some(out)
+    }
+}
+
+/// A JSON pointer as the fragment of a URI: `$ref` is a URI reference, so a
+/// character that a fragment cannot have, as `{` in a path, is written with
+/// a `%` escape (RFC 3986, section 3.5).
+fn uri_fragment(pointer: &str) -> String {
+    let mut out = String::with_capacity(pointer.len());
+    for (at, character) in pointer.char_indices() {
+        let allowed = character.is_ascii_alphanumeric() || "-._~!$&'()*+,;=:@/?".contains(character) || (at == 0 && character == '#');
+        if allowed {
+            out.push(character);
+        } else {
+            let mut bytes = [0; 4];
+            for byte in character.encode_utf8(&mut bytes).bytes() {
+                out.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    out
+}
+
+/// Where a thing was, and where it is after the step, as `Moves` reads them.
+#[derive(Clone, Copy)]
+struct Place<'a> {
+    old: &'a str,
+    new: &'a str,
 }
 
 /// Takes `consumes` and `produces` out of an object, as their media types
@@ -425,55 +554,88 @@ enum Keys {
     Names,
     /// Paths or response codes. An `x-` key here is an extension.
     Codes,
+    /// The sections of `components`, whose members are names.
+    Components,
 }
 
 /// The extensions that this step turns into keywords of 3.0, or converts
-/// like keywords. Their references must move with the rest.
+/// like keywords.
 const CONVERTED_EXTENSIONS: [&str; 6] =
     ["x-ms-paths", "x-oneOf", "x-anyOf", "x-not", "x-trace", "x-amazon-apigateway-any-method"];
 
 /// The keys of an object of `Keys::Keywords` that hold data, not schemas.
 const DATA_KEYS: [&str; 4] = ["example", "examples", "enum", "default"];
 
-/// Gives every `$ref` in the document its new place. Extensions and example
-/// data are left as they are: a `$ref` there is data, not a reference.
+/// The extensions that hold example data, not references.
+const DATA_EXTENSIONS: [&str; 2] = ["x-example", "x-examples"];
+
+/// Calls `visit` for each object of the document, with what its keys are
+/// and where it is, before the objects in it. Example data is not visited:
+/// a `$ref` there is data, not a reference. With `extensions` false, the
+/// extensions that the step does not convert are not visited either.
 /// Not recursive, so the depth of the document does not matter.
-fn rewrite_refs(document: &mut Value, names: &Names) {
-    let mut stack = vec![(document, Keys::Root)];
-    while let Some((value, keys)) = stack.pop() {
+fn walk_objects(document: &mut Value, extensions: bool, visit: &mut dyn FnMut(&mut Value, Keys, &str)) {
+    let mut stack: Vec<(&mut Value, Keys, String)> = vec![(document, Keys::Root, "#".to_string())];
+    while let Some((value, keys, pointer)) = stack.pop() {
+        if matches!(value, Value::Object(_)) {
+            visit(value, keys, &pointer);
+        }
         match value {
-            Value::Array(items) => stack.extend(items.iter_mut().map(|item| (item, Keys::Keywords))),
+            Value::Array(items) => {
+                for (at, item) in items.iter_mut().enumerate() {
+                    if item.is_container() {
+                        stack.push((item, Keys::Keywords, util::child_pointer(&pointer, &at.to_string())));
+                    }
+                }
+            }
             Value::Object(members) => {
                 for (key, child) in members.iter_mut() {
                     let key = &**key;
+                    if !child.is_container() {
+                        continue;
+                    }
                     if keys != Keys::Names {
-                        if key.starts_with("x-") && !CONVERTED_EXTENSIONS.contains(&key) {
+                        let is_extension = key.starts_with("x-");
+                        if is_extension && (DATA_EXTENSIONS.contains(&key) || !extensions && !CONVERTED_EXTENSIONS.contains(&key)) {
                             continue;
                         }
-                        if keys != Keys::Codes && DATA_KEYS.contains(&key) {
+                        if keys != Keys::Codes && !is_extension && DATA_KEYS.contains(&key) {
                             continue;
                         }
                     }
                     let child_keys = match (keys, key) {
+                        (Keys::Components, _) => Keys::Names,
                         (Keys::Names | Keys::Codes, _) => Keys::Keywords,
                         (Keys::Root, "parameters" | "responses") => Keys::Names,
-                        (_, "properties" | "patternProperties" | "definitions" | "headers" | "securityDefinitions") => Keys::Names,
+                        (Keys::Root, "components") => Keys::Components,
+                        (
+                            _,
+                            "properties" | "patternProperties" | "definitions" | "headers" | "securityDefinitions" | "content"
+                            | "encoding",
+                        ) => Keys::Names,
                         (_, "paths" | "x-ms-paths" | "responses") => Keys::Codes,
                         _ => Keys::Keywords,
                     };
-                    match child {
-                        Value::String(text) if key == "$ref" && keys != Keys::Names => {
-                            if let Some(new) = rewrite_ref(text, names) {
-                                *text = new.into();
-                            }
-                        }
-                        _ => stack.push((child, child_keys)),
-                    }
+                    stack.push((child, child_keys, util::child_pointer(&pointer, key)));
                 }
             }
             _ => {}
         }
     }
+}
+
+/// Gives every local `$ref` the text that `rewrite` gives it, also in an
+/// extension: a reference there points at the same places, which this step
+/// moves (as `x-ms-parameterized-host` does with its parameters).
+fn rewrite_refs(document: &mut Value, rewrite: &dyn Fn(&str) -> Option<String>) {
+    walk_objects(document, true, &mut |object, keys, _| {
+        if keys != Keys::Names
+            && let Some(Value::String(text)) = util::get_mut(object, "$ref")
+            && let Some(new) = rewrite(text)
+        {
+            *text = new.into();
+        }
+    });
 }
 
 /// Puts a converted section into `components`. A 2.0 document has no
@@ -594,9 +756,36 @@ fn server(url: &str, pointer: &str, notes: &mut Vec<Note>) -> Value {
 
 /// `host`, `basePath` and `schemes` of the root become `servers`.
 fn convert_servers(document: &mut Value, notes: &mut Vec<Note>) -> Origin {
-    let host = util::str_at(document, "host").map(str::to_string);
+    let has_host = util::str_at(document, "host").is_some();
+    // An empty host names no host, as when there is no `host`. Written as
+    // it is, the server URL would be `//`.
+    let mut host = util::str_at(document, "host").filter(|host| !host.is_empty()).map(str::to_string);
     let base_path = util::str_at(document, "basePath").map(str::to_string);
-    let schemes = string_list(document.get("schemes"));
+    let mut schemes = string_list(document.get("schemes"));
+    // 2.0 does not allow a scheme in `host`, but many documents have one.
+    // Written as it is, the server URL would be `//https://...`.
+    if let Some((scheme, rest)) = host.as_deref().and_then(|host| host.split_once("://")) {
+        let (scheme, rest) = (scheme.to_string(), rest.to_string());
+        let message = match &schemes {
+            Some(list) if !list.is_empty() => {
+                format!("`host` has the scheme `{scheme}`, which 2.0 does not allow. `schemes` gives the scheme, so this one is not used.")
+            }
+            _ => {
+                schemes = Some(vec![scheme.clone()]);
+                format!("`host` has the scheme `{scheme}`, which 2.0 does not allow. The server URL uses it.")
+            }
+        };
+        notes.push(Note::warning("#/host", message));
+        host = Some(rest).filter(|rest| !rest.is_empty());
+    }
+    // With a base path, a `/` at the end of the host would make `//`.
+    if let Some(host) = &mut host
+        && base_path.as_deref().is_some_and(|base| base != "/")
+    {
+        while host.ends_with('/') {
+            host.pop();
+        }
+    }
     let origin = Origin {
         host,
         base: base_path.clone().filter(|base| base != "/").unwrap_or_default(),
@@ -605,7 +794,7 @@ fn convert_servers(document: &mut Value, notes: &mut Vec<Note>) -> Origin {
 
     // Only the keys that were read go. One with a wrong type stays.
     let mut old = Vec::new();
-    if origin.host.is_some() {
+    if has_host {
         old.push("host");
     }
     if base_path.is_some() {
@@ -802,6 +991,210 @@ fn binary_schema() -> Value {
     util::object(vec![("type", util::string("string")), ("format", util::string("binary"))])
 }
 
+/// Whether a parameter, a form field or a schema is a file, or a list of
+/// files (an array whose `items` are files, at any depth).
+fn is_file_or_files(value: &Value) -> bool {
+    let mut current = value;
+    for _ in 0..MAX_DEPTH {
+        match util::str_at(current, "type") {
+            Some("file") => return true,
+            Some("array") => match current.get("items") {
+                Some(items) => current = items,
+                None => return false,
+            },
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// The name of a definition that a `$ref` names as a whole, after
+/// `rewrite_ref`. `None` for a reference into a definition.
+fn schema_name(reference: &str) -> Option<String> {
+    let rest = reference.strip_prefix("#/components/schemas/")?;
+    (!rest.contains('/')).then(|| pointer_key(&percent_decode(rest)))
+}
+
+/// The `type` of the schema that a `$ref` into `definitions` names, through
+/// a chain of `$ref`, when it has one. `definitions` has the new names, and
+/// the references are as `rewrite_ref` writes them. A schema with
+/// `properties` and no `type` is an object. A file is a string in 3.0.
+fn target_type(definitions: &Value, reference: &str) -> Option<String> {
+    let mut reference = reference.to_string();
+    // A chain can be a cycle.
+    let mut seen: HashSet<String> = HashSet::new();
+    while seen.insert(reference.clone()) {
+        let schema = resolve_schema(definitions, &reference)?;
+        let found = match schema.get("type") {
+            Some(Value::String(found)) if &**found == "file" => Some("string"),
+            Some(Value::String(found)) if &**found != "null" => Some(&**found),
+            Some(_) => return None,
+            None if schema.get("properties").is_some() || schema.get("additionalProperties").is_some() => Some("object"),
+            None => None,
+        };
+        if let Some(found) = found {
+            return Some(found.to_string());
+        }
+        reference = util::str_at(schema, "$ref")?.to_string();
+    }
+    None
+}
+
+/// Whether a `$ref` next to `x-nullable` names a schema, so that it can go
+/// into an `allOf`: a local one into `definitions` (after `rewrite_ref`), or
+/// one into the `definitions` of another document. A reference to a whole
+/// file, or to any other place, can be a parameter or a response, which an
+/// `allOf` cannot hold.
+fn is_schema_ref(reference: &str) -> bool {
+    match reference.split_once('#') {
+        Some(("", fragment)) => fragment.starts_with("/components/schemas/"),
+        Some((_, fragment)) => fragment.starts_with("/definitions/") || fragment.starts_with("/components/schemas/"),
+        None => false,
+    }
+}
+
+/// `x-nullable` is how 2.0 says that a value can be null. Next to a `$ref`
+/// it is ignored in 3.0 (the siblings of a `$ref` do not count), so the
+/// reference goes into an `allOf` that can have `nullable`. 3.0.4 says that
+/// `nullable` counts only next to `type`, so the type of the definition is
+/// copied when it is known.
+///
+/// A body parameter with `x-nullable` says it of its schema, which is the
+/// only place 3.0 has for it.
+fn nullable_refs(document: &mut Value, notes: &mut Vec<Note>) {
+    // A copy, as the walk changes the document. The types are read from
+    // it, which is the same for each reference in it.
+    let definitions = document.get("definitions").cloned().unwrap_or(Value::Null);
+    walk_objects(document, false, &mut |object, keys, pointer| {
+        if keys == Keys::Names {
+            return;
+        }
+        let schema_is_free = |object: &Value| {
+            object.get("schema").is_some_and(|schema| {
+                matches!(schema, Value::Object(_)) && schema.get("x-nullable").is_none() && schema.get("nullable").is_none()
+            })
+        };
+        if util::str_at(object, "in") == Some("body")
+            && matches!(object.get("x-nullable"), Some(Value::Bool(_)))
+            && schema_is_free(object)
+            && let Some(nullable) = util::remove(object, "x-nullable")
+            && let Some(schema) = util::get_mut(object, "schema")
+        {
+            util::set(schema, "x-nullable", nullable);
+        }
+
+        if object.get("x-nullable") != Some(&Value::Bool(true)) {
+            return;
+        }
+        let Some(reference) = util::str_at(object, "$ref").filter(|reference| is_schema_ref(reference)) else {
+            return;
+        };
+        // A `type` next to the `$ref` stays, and says the type already.
+        let has_type = object.get("type").is_some();
+        let found = if has_type { None } else { target_type(&definitions, reference) };
+        let Some(members) = util::members_mut(object) else {
+            return;
+        };
+        members.retain(|(key, _)| !matches!(&**key, "x-nullable" | "nullable"));
+        let Some(at) = members.iter().position(|(key, _)| &**key == "$ref") else {
+            return;
+        };
+        let reference = members.remove(at).1;
+        let mut wrapper: Members = Vec::new();
+        let typed = has_type || found.is_some();
+        if let Some(found) = found {
+            wrapper.push(("type".into(), util::string(&found)));
+        }
+        wrapper.push(("nullable".into(), Value::Bool(true)));
+        wrapper.push(("allOf".into(), Value::Array(vec![util::object(vec![("$ref", reference)])])));
+        members.splice(at..at, wrapper);
+        notes.push(match typed {
+            true => Note::info(
+                pointer,
+                "OpenAPI 3.0 ignores `x-nullable` next to a `$ref`, so the reference is now in an `allOf` with `nullable: true`.",
+            ),
+            false => Note::warning(
+                pointer,
+                "OpenAPI 3.0 ignores `x-nullable` next to a `$ref`, so the reference is now in an `allOf` with `nullable: true`. \
+                 The type of the target is not known, and 3.0.4 says `nullable` counts only next to `type`.",
+            ),
+        });
+    });
+}
+
+/// One entry of a `discriminator.mapping`: the definition `base` has the
+/// discriminator, and the value `old` names the component `new`.
+struct Mapping {
+    base: String,
+    old: String,
+    new: String,
+}
+
+/// In 2.0 the value of a discriminator property is the name of a
+/// definition. In 3.0 with no `mapping` it is the name of the component, so
+/// a definition that got a new name needs a mapping from its old name. Each
+/// renamed definition is mapped in each discriminator above it, through
+/// `allOf`. Reads the 2.0 form of `discriminator`, a string.
+fn discriminator_mappings(schemas: &Members, renamed: &HashMap<String, String>) -> Vec<Mapping> {
+    let mut mappings = Vec::new();
+    if renamed.is_empty() {
+        return mappings;
+    }
+    let by_name: HashMap<&str, &Value> = schemas.iter().map(|(name, schema)| (&**name, schema)).collect();
+    for (old, new) in renamed {
+        // AutoRest gives a subtype its own value with this key. Then the old
+        // name is not the value, and the value is what must be mapped.
+        let value = by_name.get(new.as_str()).and_then(|schema| util::str_at(schema, "x-ms-discriminator-value"));
+        let old = value.unwrap_or(old);
+        let mut queue = vec![new.clone()];
+        let mut seen: HashSet<String> = HashSet::new();
+        while let Some(current) = queue.pop() {
+            let Some(schema) = by_name.get(current.as_str()) else {
+                continue;
+            };
+            if !seen.insert(current.clone()) {
+                continue;
+            }
+            if matches!(schema.get("discriminator"), Some(Value::String(_))) {
+                mappings.push(Mapping { base: current.clone(), old: old.to_string(), new: new.clone() });
+            }
+            if let Some(Value::Array(members)) = schema.get("allOf") {
+                queue.extend(members.iter().filter_map(|member| util::str_at(member, "$ref").and_then(schema_name)));
+            }
+        }
+    }
+    // The map gives no order, and the output must be the same each time.
+    mappings.sort_by(|a, b| (&a.base, &a.old).cmp(&(&b.base, &b.old)));
+    mappings
+}
+
+/// Adds the mappings to the 3.0 discriminators. A value that is mapped
+/// already keeps its mapping.
+fn add_discriminator_mappings(schemas: &mut Members, mappings: Vec<Mapping>, notes: &mut Vec<Note>) {
+    for Mapping { base, old, new } in mappings {
+        let Some((_, schema)) = schemas.iter_mut().find(|(name, _)| **name == *base) else {
+            continue;
+        };
+        let Some(discriminator @ Value::Object(_)) = util::get_mut(schema, "discriminator") else {
+            continue;
+        };
+        if discriminator.get("mapping").is_none() {
+            util::set(discriminator, "mapping", Value::Object(Vec::new()));
+        }
+        let Some(mapping @ Value::Object(_)) = util::get_mut(discriminator, "mapping") else {
+            continue;
+        };
+        if mapping.get(&old).is_some() {
+            continue;
+        }
+        util::set(mapping, &old, util::string(&util::child_pointer("#/components/schemas", &new)));
+        notes.push(Note::info(
+            util::child_pointer(&util::child_pointer("#/definitions", &base), "discriminator"),
+            format!("The value `{old}` names the definition that is now `{new}`, so the discriminator gets a `mapping` for it."),
+        ));
+    }
+}
+
 // --- security -----------------------------------------------------------------
 
 fn convert_security_scheme(scheme: &mut Value, pointer: &str, notes: &mut Vec<Note>) {
@@ -921,7 +1314,7 @@ fn lost_format_message(format: &Value) -> String {
 /// Moves `type`, `format`, `items` and the other schema keys of a parameter
 /// or a header under `schema`, and turns `collectionFormat` into `style` and
 /// `explode`.
-fn lift_schema(holder: &mut Value, in_query: bool, pointer: &str, notes: &mut Vec<Note>) {
+fn lift_schema(holder: &mut Value, in_query: bool, pointer: &str, place: Place, moves: &mut Moves, notes: &mut Vec<Note>) {
     let Some(members) = util::members_mut(holder) else {
         return;
     };
@@ -939,6 +1332,8 @@ fn lift_schema(holder: &mut Value, in_query: bool, pointer: &str, notes: &mut Ve
     for (key, value) in std::mem::take(members) {
         if SCHEMA_KEYS.contains(&&*key) {
             at.get_or_insert(members.len());
+            let schema_place = util::child_pointer(place.new, "schema");
+            moves.add(util::child_pointer(place.old, &key), util::child_pointer(&schema_place, &key));
             lifted.push((key, value));
         } else if &*key == "collectionFormat" {
             format = Some(value);
@@ -989,8 +1384,78 @@ fn lift_schema(holder: &mut Value, in_query: bool, pointer: &str, notes: &mut Ve
     }
 }
 
+/// The `x-example` of a parameter, a header or a form field, as an example
+/// of its schema. 2.0 writes the example of an array as the text that is
+/// sent, so it is split at the separator of `collectionFormat`. `None` for
+/// an array example that cannot be read that way.
+fn schema_example(holder: &Value, example: &Value) -> Option<Value> {
+    let Value::String(text) = example else {
+        return Some(example.clone());
+    };
+    if util::str_at(holder, "type") != Some("array") {
+        return Some(example.clone());
+    }
+    let separator = match holder.get("collectionFormat") {
+        None => Some(','),
+        Some(format) => match util::as_str(format)? {
+            "csv" => Some(','),
+            "ssv" => Some(' '),
+            "tsv" => Some('\t'),
+            "pipes" => Some('|'),
+            // Each value is sent on its own, so one text is one value.
+            "multi" => None,
+            _ => return None,
+        },
+    };
+    let parts: Vec<&str> = match separator {
+        _ if text.is_empty() => Vec::new(),
+        Some(separator) => text.split(separator).collect(),
+        None => vec![text],
+    };
+    let item_type = holder.get("items").map_or(Some("string"), |items| util::str_at(items, "type"));
+    let item = |part: &str| match item_type {
+        None | Some("string") => Some(util::string(part)),
+        Some("integer" | "number" | "boolean") => {
+            // The text of a JSON number or boolean is the same as in a query.
+            let value = Value::parse(part.trim().to_string()).ok()?;
+            let fits = match (&value, item_type) {
+                (Value::Bool(_), Some("boolean")) => true,
+                (Value::Number(number), Some("integer")) => !number.contains(['.', 'e', 'E']),
+                (Value::Number(_), Some("number")) => true,
+                _ => false,
+            };
+            fits.then_some(value)
+        }
+        _ => None,
+    };
+    parts.into_iter().map(item).collect::<Option<Vec<Value>>>().map(Value::Array)
+}
+
+/// Turns `x-example` into `example`, which a 3.0 parameter and header have.
+fn convert_x_example(holder: &mut Value, pointer: &str, notes: &mut Vec<Note>) {
+    let Some(example) = holder.get("x-example") else {
+        return;
+    };
+    if holder.get("example").is_some() {
+        return;
+    }
+    match schema_example(holder, example) {
+        Some(example) => {
+            util::rename(holder, "x-example", "example");
+            util::set(holder, "example", example);
+        }
+        None => notes.push(Note::warning(
+            pointer,
+            "The `x-example` of this array cannot be split into items, so it stays `x-example`.",
+        )),
+    }
+}
+
+/// The header parameters that 3.0 ignores (3.0.4 Parameter Object, `name`).
+const IGNORED_HEADERS: [&str; 3] = ["Accept", "Content-Type", "Authorization"];
+
 /// A parameter in `query`, `header` or `path`.
-fn convert_parameter(parameter: &mut Value, pointer: &str, notes: &mut Vec<Note>) {
+fn convert_parameter(parameter: &mut Value, pointer: &str, place: Place, moves: &mut Moves, notes: &mut Vec<Note>) {
     if !matches!(parameter, Value::Object(_)) || parameter.get("$ref").is_some() {
         return;
     }
@@ -998,31 +1463,78 @@ fn convert_parameter(parameter: &mut Value, pointer: &str, notes: &mut Vec<Note>
     if matches!(parameter.get("x-deprecated"), Some(Value::Bool(_))) {
         rename_if_free(parameter, "x-deprecated", "deprecated");
     }
-    rename_if_free(parameter, "x-example", "example");
-    let in_query = util::str_at(parameter, "in") == Some("query");
-    lift_schema(parameter, in_query, pointer, notes);
+    convert_x_example(parameter, pointer, notes);
+
+    let location = util::str_at(parameter, "in").map(str::to_string);
+    let name = util::str_at(parameter, "name").map(str::to_string);
+    if location.as_deref() == Some("header")
+        && let Some(name) = name.as_deref()
+        && let Some(header) = IGNORED_HEADERS.iter().find(|header| header.eq_ignore_ascii_case(name))
+    {
+        // The meaning has no safe place in 3.0: the media types are in
+        // `content`, and a credential is a security scheme. The parameter
+        // stays, so nothing is lost, but the reader must know.
+        notes.push(Note::warning(
+            pointer,
+            format!(
+                "OpenAPI 3.0 ignores a header parameter named `{header}`. It is kept, but tools do not read it. \
+                 3.0 says media types in `content` and credentials with a security scheme."
+            ),
+        ));
+    }
+    // 3.0, like 2.0, wants a path parameter to be required. A path cannot
+    // leave out a part of itself, so the meaning is the same.
+    if location.as_deref() == Some("path") && parameter.get("required") != Some(&Value::Bool(true)) {
+        util::set(parameter, "required", Value::Bool(true));
+        notes.push(Note::warning(pointer, "A path parameter must be required. It gets `required: true`."));
+    }
+
+    let in_query = location.as_deref() == Some("query");
+    lift_schema(parameter, in_query, pointer, place, moves, notes);
+
+    // 3.0 wants a `schema` or a `content` for each parameter. A parameter
+    // with no `type` (not valid 2.0) says nothing about its value, which is
+    // the empty schema.
+    if parameter.get("schema").is_none() && parameter.get("content").is_none() {
+        util::set(parameter, "schema", Value::Object(Vec::new()));
+        notes.push(Note::warning(pointer, "The parameter has no `type`. It gets the empty schema, which allows any value."));
+    }
 }
 
 /// Converts the items of a `parameters` list in place, and takes out the
-/// body and form parameters: they are a request body in 3.0.
-fn split_parameters(holder: &mut Value, pointer: &str, context: &Context, notes: &mut Vec<Note>) -> Vec<BodySource> {
+/// body and form parameters: they are a request body in 3.0. The holder
+/// stays where it is, so `pointer` is where it is before and after.
+fn split_parameters(
+    holder: &mut Value,
+    pointer: &str,
+    context: &Context,
+    moves: &mut Moves,
+    notes: &mut Vec<Note>,
+) -> Vec<BodySource> {
     let mut sources = Vec::new();
     let Some(Value::Array(items)) = util::get_mut(holder, "parameters") else {
         return sources;
     };
     let pointer = util::child_pointer(pointer, "parameters");
     for (index, mut item) in std::mem::take(items).into_iter().enumerate() {
-        let pointer = util::child_pointer(&pointer, &index.to_string());
+        let old = util::child_pointer(&pointer, &index.to_string());
+        // A parameter that stays moves up by the body and form parameters
+        // before it.
+        let new = util::child_pointer(&pointer, &items.len().to_string());
         let shared = util::str_at(&item, "$ref").and_then(|text| text.strip_prefix(REQUEST_BODY_REFS)).map(str::to_string);
         match shared.map(|name| (context.bodies.get(&name), name)) {
             Some((Some(value), name)) => {
-                sources.push(BodySource { value: value.clone(), pointer, shared: Some(name) });
+                sources.push(BodySource { value: value.clone(), pointer: old.clone(), place: old, shared: Some(name) });
             }
             // A reference to nothing stays where it is.
-            Some((None, _)) => items.push(item),
-            None if is_body_or_form(&item) => sources.push(BodySource { value: item, pointer, shared: None }),
+            Some((None, _)) => {
+                moves.add(old, new);
+                items.push(item);
+            }
+            None if is_body_or_form(&item) => sources.push(BodySource { value: item, pointer: old.clone(), place: old, shared: None }),
             None => {
-                convert_parameter(&mut item, &pointer, notes);
+                convert_parameter(&mut item, &old, Place { old: &old, new: &new }, moves, notes);
+                moves.add(old, new);
                 items.push(item);
             }
         }
@@ -1037,6 +1549,8 @@ struct BodySource {
     value: Value,
     /// Where it is in the source, for the notes.
     pointer: String,
+    /// Where it is as the references read it after `rewrite_ref`.
+    place: String,
     /// The name in `components.requestBodies`, when the parameter is a
     /// reference to a shared one.
     shared: Option<String>,
@@ -1053,8 +1567,16 @@ impl BodySource {
 }
 
 /// The Request Body Object for the body and form parameters of one
-/// operation. `consumes` is what applies to the operation.
-fn build_request_body(sources: &[&BodySource], consumes: &[String], notes: &mut Vec<Note>) -> Option<Value> {
+/// operation. `consumes` is what applies to the operation. `place` is where
+/// the request body goes, when it is not a copy, so that a reference to the
+/// schema of the body parameter can follow it.
+fn build_request_body(
+    sources: &[&BodySource],
+    consumes: &[String],
+    place: Option<&str>,
+    moves: &mut Moves,
+    notes: &mut Vec<Note>,
+) -> Option<Value> {
     let mut members: Members = Vec::new();
     let mut content: Members = Vec::new();
     let mut required = None;
@@ -1069,8 +1591,31 @@ fn build_request_body(sources: &[&BodySource], consumes: &[String], notes: &mut 
         fix_schema(&mut schema);
         walk_schema(&mut schema, 0, &mut file_to_binary);
         let json = ["application/json".to_string()];
-        for media_type in if consumes.is_empty() { &json[..] } else { consumes } {
-            content.push((media_type.as_str().into(), util::object(vec![("schema", schema.clone())])));
+        let media_types = if consumes.is_empty() { &json[..] } else { consumes };
+        if let (Some(place), Some(first)) = (place, media_types.first()) {
+            let media = util::child_pointer(&util::child_pointer(place, "content"), first);
+            moves.add(util::child_pointer(&body.place, "schema"), util::child_pointer(&media, "schema"));
+        }
+        // `x-examples` of a body parameter has the shape of the `examples`
+        // of a 2.0 response: one example for each media type.
+        let mut examples: Members = match body.value.get("x-examples") {
+            Some(Value::Object(examples)) => examples.clone(),
+            _ => Vec::new(),
+        };
+        let had_examples = !examples.is_empty();
+        for media_type in media_types {
+            let mut media: Members = vec![("schema".into(), schema.clone())];
+            if let Some(at) = examples.iter().position(|(name, _)| **name == **media_type) {
+                let example = examples.remove(at).1;
+                media.push(("examples".into(), util::object(vec![("example", util::object(vec![("value", example)]))])));
+            }
+            content.push((media_type.as_str().into(), Value::Object(media)));
+        }
+        if had_examples && !examples.is_empty() {
+            notes.push(Note::warning(
+                body.pointer.as_str(),
+                "Some `x-examples` are for a media type that the operation does not consume. They stay in `x-examples`.",
+            ));
         }
         required = body.value.get("required").cloned();
         // 3.0 has no name for a body. Generated code uses it as the name of
@@ -1079,7 +1624,17 @@ fn build_request_body(sources: &[&BodySource], consumes: &[String], notes: &mut 
             extensions.push((BODY_NAME_KEY.into(), util::string(name)));
         }
         let own = util::members(&body.value).into_iter().flatten();
-        extensions.extend(own.filter(|(key, _)| key.starts_with("x-") && &**key != BODY_NAME_KEY).cloned());
+        for (key, value) in own.filter(|(key, _)| key.starts_with("x-") && &**key != BODY_NAME_KEY) {
+            match &**key {
+                // Moved into `content` above. What is left stays.
+                "x-examples" if had_examples => {
+                    if !examples.is_empty() {
+                        extensions.push((key.clone(), Value::Object(std::mem::take(&mut examples))));
+                    }
+                }
+                _ => extensions.push((key.clone(), value.clone())),
+            }
+        }
     }
     for extra in bodies {
         notes.push(Note::warning(
@@ -1090,12 +1645,32 @@ fn build_request_body(sources: &[&BodySource], consumes: &[String], notes: &mut 
 
     let forms: Vec<&BodySource> = sources.iter().copied().filter(|source| source.location() == Some("formData")).collect();
     if let Some(first) = forms.first() {
-        let has_file = forms.iter().any(|form| util::str_at(&form.value, "type") == Some("file"));
-        let mut media_types: Vec<&str> =
-            consumes.iter().map(String::as_str).filter(|media_type| [URL_ENCODED, MULTIPART].contains(media_type)).collect();
+        let has_file = forms.iter().any(|form| is_file_or_files(&form.value));
+        // A media type can have parameters, as `multipart/form-data;
+        // charset=utf-8`, and is kept as it is written.
+        let mut media_types: Vec<&str> = consumes
+            .iter()
+            .map(String::as_str)
+            .filter(|media_type| [URL_ENCODED, MULTIPART].contains(&essence(media_type).as_str()))
+            .collect();
         if media_types.is_empty() {
             // A file can go only in a multipart form.
             media_types.push(if has_file { MULTIPART } else { URL_ENCODED });
+        }
+        // The schema keys of a form field are now in a property of the form
+        // schema, under the first media type, so a reference to one follows.
+        if let (Some(place), Some(first)) = (place, media_types.first()) {
+            let media = util::child_pointer(&util::child_pointer(place, "content"), first);
+            let properties = util::child_pointer(&util::child_pointer(&media, "schema"), "properties");
+            for form in &forms {
+                let (Some(name), Some(members)) = (form.name(), util::members(&form.value)) else {
+                    continue;
+                };
+                let property = util::child_pointer(&properties, name);
+                for (key, _) in members.iter().filter(|(key, _)| SCHEMA_KEYS.contains(&&**key)) {
+                    moves.add(util::child_pointer(&form.place, key), util::child_pointer(&property, key));
+                }
+            }
         }
         for media_type in media_types {
             if content.iter().any(|(known, _)| &**known == media_type) {
@@ -1105,7 +1680,8 @@ fn build_request_body(sources: &[&BodySource], consumes: &[String], notes: &mut 
                 ));
                 continue;
             }
-            content.push((media_type.into(), form_media_type(&forms, media_type == URL_ENCODED, notes)));
+            let url_encoded = essence(media_type) == URL_ENCODED;
+            content.push((media_type.into(), form_media_type(&forms, url_encoded, notes)));
         }
         let any_required = forms.iter().any(|form| form.value.get("required") == Some(&Value::Bool(true)));
         if required.is_none() && any_required {
@@ -1150,7 +1726,16 @@ fn form_media_type(forms: &[&BodySource], url_encoded: bool, notes: &mut Vec<Not
                     }
                 }
                 "collectionFormat" => format = Some(value),
-                "x-example" if !has_example => property.push(("example".into(), value.clone())),
+                "x-example" if !has_example => match schema_example(&form.value, value) {
+                    Some(example) => property.push(("example".into(), example)),
+                    None => {
+                        property.push((key.clone(), value.clone()));
+                        push_once(
+                            notes,
+                            Note::warning(pointer, "The `x-example` of this array cannot be split into items, so it stays `x-example`."),
+                        );
+                    }
+                },
                 key if key == "description" || key == "example" || key.starts_with("x-") || SCHEMA_KEYS.contains(&key) => {
                     property.push((key.into(), value.clone()));
                 }
@@ -1166,12 +1751,15 @@ fn form_media_type(forms: &[&BodySource], url_encoded: bool, notes: &mut Vec<Not
         }
 
         let mut property = Value::Object(property);
-        file_to_binary(&mut property);
+        let is_files = is_file_or_files(&property);
         let is_array = util::str_at(&property, "type") == Some("array");
         if set_aside_nested_formats(&mut property) {
             push_once(notes, Note::warning(pointer, NESTED_FORMAT));
         }
         fix_schema(&mut property);
+        // An array of files is common for an upload of several files, and
+        // 3.0 says it as an array of binary strings.
+        walk_schema(&mut property, 0, &mut file_to_binary);
 
         if is_array {
             let lost = if url_encoded {
@@ -1191,10 +1779,17 @@ fn form_media_type(forms: &[&BodySource], url_encoded: bool, notes: &mut Vec<Not
                 style.lost
             } else {
                 // A multipart form of 3.0 has one part for each item, which
-                // is `multi`. It has no other way.
-                format.is_some_and(|value| util::as_str(value) != Some("multi"))
+                // is `multi`. It has no other way. With no format 2.0 joins
+                // the items with commas (`csv`), except files, which cannot
+                // be joined and so are one part each.
+                match format {
+                    Some(value) => util::as_str(value) != Some("multi"),
+                    None => !is_files,
+                }
             };
-            if let Some(format) = format.filter(|_| lost) {
+            if lost {
+                let csv = util::string("csv");
+                let format = format.unwrap_or(&csv);
                 util::set(&mut property, "x-collectionFormat", format.clone());
                 push_once(notes, Note::warning(pointer, lost_format_message(format)));
             }
@@ -1310,10 +1905,22 @@ fn example_holder(value: Value) -> Value {
 /// apply, and the media type is chosen from the examples or the schema.
 /// 2.0 then says nothing about the media type, and `*/*` would hide a JSON
 /// schema from every reader that looks under `application/json`.
-fn convert_response(response: &mut Value, listed: Option<&[String]>, pointer: &str, context: &Context, notes: &mut Vec<Note>) {
+///
+/// `place` is where the response is, as the references read it, before and
+/// after: the response itself does not move.
+fn convert_response(
+    response: &mut Value,
+    listed: Option<&[String]>,
+    pointer: &str,
+    place: &str,
+    context: &Context,
+    moves: &mut Moves,
+    notes: &mut Vec<Note>,
+) {
     if !matches!(response, Value::Object(_)) || response.get("$ref").is_some() {
         return;
     }
+    let content_place = util::child_pointer(place, "content");
 
     let mut old = Vec::new();
     let mut schema = None;
@@ -1349,16 +1956,34 @@ fn convert_response(response: &mut Value, listed: Option<&[String]>, pointer: &s
         if util::str_at(&schema, "type") == Some("file") || kind == Some(Kind::File) {
             schema = binary_schema();
         }
-        for media_type in media_types {
+        // In 2.0 the schema is the schema of the response whatever its
+        // media type, so an example for a media type that `produces` does
+        // not list gets the schema too. A key with no `/` is not a media
+        // type (some documents name the fields of the example there), so it
+        // is left as it is.
+        let more: Vec<String> = examples
+            .iter()
+            .map(|(name, _)| name.to_string())
+            .filter(|name| name.contains('/') && !media_types.contains(name))
+            .collect();
+        for media_type in media_types.into_iter().chain(more) {
+            let media_place = util::child_pointer(&content_place, &media_type);
+            moves.add(util::child_pointer(place, "schema"), util::child_pointer(&media_place, "schema"));
             let mut media: Members = vec![("schema".into(), schema.clone())];
             if let Some(at) = examples.iter().position(|(name, _)| **name == *media_type) {
+                moves.add(
+                    util::child_pointer(&util::child_pointer(place, "examples"), &media_type),
+                    format!("{media_place}/examples/response/value"),
+                );
                 media.push(("examples".into(), example_holder(examples.remove(at).1)));
             }
             content.push((media_type.into(), Value::Object(media)));
         }
     }
-    // The examples for media types that have no schema.
+    // The examples of a response with no schema.
     for (media_type, example) in examples {
+        let media_place = util::child_pointer(&content_place, &media_type);
+        moves.add(util::child_pointer(&util::child_pointer(place, "examples"), &media_type), format!("{media_place}/examples/response/value"));
         content.push((media_type, util::object(vec![("examples", example_holder(example))])));
     }
     if content.is_empty() {
@@ -1371,28 +1996,117 @@ fn convert_response(response: &mut Value, listed: Option<&[String]>, pointer: &s
 
     if let Some(Value::Object(headers)) = util::get_mut(response, "headers") {
         let pointer = util::child_pointer(pointer, "headers");
+        let headers_place = util::child_pointer(place, "headers");
         for (name, header) in headers.iter_mut() {
-            lift_schema(header, false, &util::child_pointer(&pointer, name), notes);
+            let pointer = util::child_pointer(&pointer, name);
+            let place = util::child_pointer(&headers_place, name);
+            // A 3.0 Header Object has `example`, as a parameter has.
+            if matches!(header, Value::Object(_)) && header.get("$ref").is_none() {
+                convert_x_example(header, &pointer, notes);
+            }
+            lift_schema(header, false, &pointer, Place { old: &place, new: &place }, moves, notes);
         }
     }
 }
 
-// --- paths --------------------------------------------------------------------
-
-fn document_has_produces(document: &Value) -> bool {
-    let in_paths = |key: &str| {
-        let items = document.get(key).and_then(util::members).into_iter().flatten();
-        let mut operations = items.flat_map(|(_, item)| util::members(item).into_iter().flatten());
-        operations.any(|(_, operation)| is_list(operation.get("produces")))
-    };
-    is_list(document.get("produces")) || in_paths("paths") || in_paths("x-ms-paths")
+/// The name of the shared response that `response` is a reference to.
+fn shared_response_name(response: &Value) -> Option<String> {
+    let rest = util::str_at(response, "$ref")?.strip_prefix("#/components/responses/")?;
+    (!rest.contains('/')).then(|| pointer_key(&percent_decode(rest)))
 }
+
+// --- paths --------------------------------------------------------------------
 
 fn is_operation_key(key: &str) -> bool {
     util::METHODS.contains(&key) || key == "x-amazon-apigateway-any-method"
 }
 
-fn convert_path_item(item: &mut Value, pointer: &str, context: &Context, notes: &mut Vec<Note>) {
+/// The value that a local JSON pointer names in `document`. A part can have
+/// `%` escapes.
+fn resolve_pointer<'a>(document: &'a Value, reference: &str) -> Option<&'a Value> {
+    let rest = reference.strip_prefix("#/")?;
+    rest.split('/').try_fold(document, |value, part| {
+        let key = pointer_key(&percent_decode(part));
+        match value {
+            Value::Array(items) => items.get(key.parse::<usize>().ok()?),
+            value => value.get(&key),
+        }
+    })
+}
+
+/// A parameter in a `parameters` list that is to be written out in full.
+struct Inline {
+    paths: &'static str,
+    path: String,
+    /// The operation, or `None` for the parameters of the path.
+    method: Option<String>,
+    at: usize,
+    value: Value,
+}
+
+/// A body or form parameter is a request body in 3.0, so it leaves its
+/// `parameters` list. A `$ref` to one in another list of `paths` would then
+/// name nothing, or the parameter that takes its index. So each such
+/// reference is written out as a copy of the 2.0 parameter first, which the
+/// operation then turns into its request body.
+fn inline_body_refs(document: &mut Value, notes: &mut Vec<Note>) {
+    let mut found: Vec<Inline> = Vec::new();
+    for paths in ["paths", "x-ms-paths"] {
+        let Some(Value::Object(items)) = document.get(paths) else {
+            continue;
+        };
+        for (path, item) in items.iter().filter(|(path, _)| !path.starts_with("x-")) {
+            let operations = util::members(item).into_iter().flatten().filter(|(key, _)| is_operation_key(key));
+            let holders = std::iter::once((None, item)).chain(operations.map(|(key, operation)| (Some(key.to_string()), operation)));
+            for (method, holder) in holders {
+                let Some(Value::Array(list)) = holder.get("parameters") else {
+                    continue;
+                };
+                for (at, parameter) in list.iter().enumerate() {
+                    let Some(reference) = util::str_at(parameter, "$ref") else {
+                        continue;
+                    };
+                    if !reference.starts_with("#/paths/") && !reference.starts_with("#/x-ms-paths/") {
+                        continue;
+                    }
+                    // The target can itself be a reference to a shared body
+                    // parameter, which leaves the list too.
+                    let leaves = |target: &Value| match util::str_at(target, "$ref") {
+                        Some(next) => next.starts_with(REQUEST_BODY_REFS),
+                        None => is_body_or_form(target),
+                    };
+                    if let Some(target) = resolve_pointer(document, reference).filter(|target| leaves(target)) {
+                        found.push(Inline { paths, path: path.to_string(), method: method.clone(), at, value: target.clone() });
+                    }
+                }
+            }
+        }
+    }
+    for Inline { paths, path, method, at, value } in found {
+        let item = util::get_mut(document, paths).and_then(|items| util::get_mut(items, &path));
+        let holder = match (&method, item) {
+            (Some(method), Some(item)) => util::get_mut(item, method),
+            (None, item) => item,
+            (Some(_), None) => None,
+        };
+        let Some(Value::Array(list)) = holder.and_then(|holder| util::get_mut(holder, "parameters")) else {
+            continue;
+        };
+        if let Some(parameter) = list.get_mut(at) {
+            *parameter = value;
+            let mut pointer = util::child_pointer(&format!("#/{}", util::pointer_part(paths)), &path);
+            if let Some(method) = &method {
+                pointer = util::child_pointer(&pointer, method);
+            }
+            notes.push(Note::info(
+                util::child_pointer(&util::child_pointer(&pointer, "parameters"), &at.to_string()),
+                "The reference to a body or form parameter in `paths` is written out here, as that parameter is now part of a request body.",
+            ));
+        }
+    }
+}
+
+fn convert_path_item(item: &mut Value, pointer: &str, context: &Context, moves: &mut Moves, notes: &mut Vec<Note>) {
     if !matches!(item, Value::Object(_)) {
         return;
     }
@@ -1410,7 +2124,7 @@ fn convert_path_item(item: &mut Value, pointer: &str, context: &Context, notes: 
 
     // A body or form parameter of the path is part of the request body of
     // each operation.
-    let shared = split_parameters(item, pointer, context, notes);
+    let shared = split_parameters(item, pointer, context, moves, notes);
     if matches!(item.get("parameters"), Some(Value::Array(items)) if items.is_empty()) && !shared.is_empty() {
         util::remove(item, "parameters");
     }
@@ -1420,7 +2134,7 @@ fn convert_path_item(item: &mut Value, pointer: &str, context: &Context, notes: 
         for (key, operation) in members.iter_mut() {
             if is_operation_key(key) && matches!(operation, Value::Object(_)) {
                 operations += 1;
-                convert_operation(operation, &shared, &util::child_pointer(pointer, key), context, notes);
+                convert_operation(operation, &shared, &util::child_pointer(pointer, key), context, moves, notes);
             }
         }
     }
@@ -1434,8 +2148,16 @@ fn convert_path_item(item: &mut Value, pointer: &str, context: &Context, notes: 
     }
 }
 
-fn convert_operation(operation: &mut Value, of_path: &[BodySource], pointer: &str, context: &Context, notes: &mut Vec<Note>) {
-    let own = split_parameters(operation, pointer, context, notes);
+fn convert_operation(
+    operation: &mut Value,
+    of_path: &[BodySource],
+    pointer: &str,
+    context: &Context,
+    moves: &mut Moves,
+    notes: &mut Vec<Note>,
+) {
+    read_media_lists(operation, pointer, notes);
+    let own = split_parameters(operation, pointer, context, moves, notes);
     let no_parameters_left = matches!(operation.get("parameters"), Some(Value::Array(items)) if items.is_empty());
 
     // A parameter of the operation takes the place of one of the path with
@@ -1457,7 +2179,11 @@ fn convert_operation(operation: &mut Value, of_path: &[BodySource], pointer: &st
     let request_body = match shared {
         _ if sources.is_empty() => None,
         Some(name) => Some(util::object(vec![("$ref", util::string(&format!("{REQUEST_BODY_REFS}{name}")))])),
-        None => build_request_body(&sources, own_consumes.as_deref().or(context.consumes).unwrap_or(&[]), notes),
+        None => {
+            let consumes = own_consumes.as_deref().or(context.consumes).unwrap_or(&[]);
+            let place = util::child_pointer(pointer, "requestBody");
+            build_request_body(&sources, consumes, Some(&place), moves, notes)
+        }
     };
 
     if no_parameters_left && !own.is_empty() {
@@ -1481,11 +2207,31 @@ fn convert_operation(operation: &mut Value, of_path: &[BodySource], pointer: &st
     let own_produces = string_list(operation.get("produces"));
     let has_produces = is_list(operation.get("produces")) || context.root_has_produces;
     let listed = has_produces.then(|| own_produces.as_deref().or(context.produces).unwrap_or(&[]));
+    // The shared responses have the media types of the root `produces`.
+    let root_listed = context.root_has_produces.then(|| context.produces.unwrap_or(&[]));
+    let own_differs = is_list(operation.get("produces")) && own_produces.as_deref() != root_listed;
     if let Some(Value::Object(responses)) = util::get_mut(operation, "responses") {
         let pointer = util::child_pointer(pointer, "responses");
         // An `x-` key among the codes is an extension, not a response.
         for (code, response) in responses.iter_mut().filter(|(code, _)| !code.starts_with("x-")) {
-            convert_response(response, listed, &util::child_pointer(&pointer, code), context, notes);
+            let pointer = util::child_pointer(&pointer, code);
+            // A shared response with a body takes the `produces` of the
+            // operation that uses it in 2.0, so this operation gets its own
+            // copy with its own media types.
+            let shared = shared_response_name(response)
+                .filter(|_| own_differs)
+                .and_then(|name| Some((context.responses.get(&name)?, name)))
+                .filter(|(source, _)| source.get("schema").is_some() || source.get("examples").is_some());
+            if let Some((source, name)) = shared {
+                *response = source.clone();
+                notes.push(Note::info(
+                    pointer.as_str(),
+                    format!(
+                        "The shared response `{name}` is written out here, because the `produces` of this operation gives it other media types."
+                    ),
+                ));
+            }
+            convert_response(response, listed, &pointer, &pointer, context, moves, notes);
         }
     }
 
@@ -2016,12 +2762,31 @@ mod tests {
             r#"{"swagger":"2.0","paths":{},"responses":{"Err":{"description":"e","schema":{"type":"object"}}}}"#,
             r#"{"openapi":"3.0.4","paths":{},"components":{"responses":{"Err":{"description":"e","content":{"application/json":{"schema":{"type":"object"}}}}}}}"#,
         );
-        // An operation with `produces` may use the shared response, so nothing
-        // is chosen for it.
+        // An operation with its own `produces` gets its own copy, so the
+        // shared one is chosen as with no `produces`.
         check(
             r#"{"swagger":"2.0","paths":{"/p":{"get":{"produces":["text/csv"],"responses":{}}}},"responses":{"Err":{"description":"e","schema":{"type":"object"}}}}"#,
-            r#"{"openapi":"3.0.4","paths":{"/p":{"get":{"responses":{}}}},"components":{"responses":{"Err":{"description":"e","content":{"*/*":{"schema":{"type":"object"}}}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p":{"get":{"responses":{}}}},"components":{"responses":{"Err":{"description":"e","content":{"application/json":{"schema":{"type":"object"}}}}}}}"#,
         );
+    }
+
+    #[test]
+    fn a_shared_response_under_another_produces_is_copied_into_the_operation() {
+        // Findings 0 and 19: the operation produces XML, the root JSON.
+        let notes = check(
+            r##"{"swagger":"2.0","produces":["application/json"],"responses":{"Err":{"description":"e","schema":{"type":"object"}},"Empty":{"description":"n"}},"paths":{"/p":{"get":{"produces":["application/xml"],"responses":{"400":{"$ref":"#/responses/Err"},"404":{"$ref":"#/responses/Empty"}}},"put":{"responses":{"400":{"$ref":"#/responses/Err"}}}}}}"##,
+            r##"{"openapi":"3.0.4","components":{"responses":{"Err":{"description":"e","content":{"application/json":{"schema":{"type":"object"}}}},"Empty":{"description":"n"}}},"paths":{"/p":{"get":{"responses":{"400":{"description":"e","content":{"application/xml":{"schema":{"type":"object"}}}},"404":{"$ref":"#/components/responses/Empty"}}},"put":{"responses":{"400":{"$ref":"#/components/responses/Err"}}}}}}"##,
+        );
+        assert_eq!(notes, vec![Note::info(
+            "#/paths/~1p/get/responses/400",
+            "The shared response `Err` is written out here, because the `produces` of this operation gives it other media types."
+        )]);
+        // With no root `produces`, the shared response gets its media type
+        // from its schema, and the operation still gets its own.
+        let (output, _) = run(
+            r##"{"swagger":"2.0","responses":{"R":{"description":"r","schema":{"type":"object"}}},"paths":{"/a":{"get":{"produces":["application/xml"],"responses":{"200":{"$ref":"#/responses/R"}}}}}}"##,
+        );
+        assert!(output.contains(r#""200":{"description":"r","content":{"application/xml":{"schema":{"type":"object"}}}}"#), "{output}");
     }
 
     // --- security ---
@@ -2088,11 +2853,212 @@ mod tests {
     }
 
     #[test]
-    fn refs_in_extensions_and_example_data_stay() {
+    fn refs_in_extensions_follow_and_refs_in_example_data_stay() {
+        // Finding 11: example data is not a reference. Finding 14: a
+        // reference in an extension points at the same moved places.
         check(
             r##"{"swagger":"2.0","x-top":{"$ref":"#/definitions/A"},"paths":{"/p":{"x-e":{"$ref":"#/definitions/A"},"get":{"x-e":{"$ref":"#/definitions/A"},"parameters":[{"in":"query","name":"q","type":"string","x-example":{"$ref":"#/definitions/A"}}],"responses":{"default":{"$ref":"#/responses/R"},"200":{"description":"d","schema":{"$ref":"#/definitions/A"},"examples":{"application/json":{"$ref":"#/definitions/A"}}}}}}},"responses":{"R":{"description":"r"}},"definitions":{"A":{"type":"object","example":{"$ref":"#/definitions/A"},"enum":[{"$ref":"#/definitions/A"}],"default":{"$ref":"#/definitions/A"},"x-e":{"$ref":"#/definitions/A"},"properties":{"example":{"$ref":"#/definitions/A"},"default":{"$ref":"#/definitions/A"},"x-p":{"$ref":"#/definitions/A"}},"x-anyOf":[{"$ref":"#/definitions/A"}]},"x-B":{"$ref":"#/definitions/A"}}}"##,
-            r##"{"openapi":"3.0.4","x-top":{"$ref":"#/definitions/A"},"paths":{"/p":{"x-e":{"$ref":"#/definitions/A"},"get":{"x-e":{"$ref":"#/definitions/A"},"parameters":[{"in":"query","name":"q","schema":{"type":"string"},"example":{"$ref":"#/definitions/A"}}],"responses":{"default":{"$ref":"#/components/responses/R"},"200":{"description":"d","content":{"application/json":{"schema":{"$ref":"#/components/schemas/A"},"examples":{"response":{"value":{"$ref":"#/definitions/A"}}}}}}}}}},"components":{"schemas":{"A":{"type":"object","example":{"$ref":"#/definitions/A"},"enum":[{"$ref":"#/definitions/A"}],"default":{"$ref":"#/definitions/A"},"x-e":{"$ref":"#/definitions/A"},"properties":{"example":{"$ref":"#/components/schemas/A"},"default":{"$ref":"#/components/schemas/A"},"x-p":{"$ref":"#/components/schemas/A"}},"anyOf":[{"$ref":"#/components/schemas/A"}]},"x-B":{"$ref":"#/components/schemas/A"}},"responses":{"R":{"description":"r"}}}}"##,
+            r##"{"openapi":"3.0.4","x-top":{"$ref":"#/components/schemas/A"},"paths":{"/p":{"x-e":{"$ref":"#/components/schemas/A"},"get":{"x-e":{"$ref":"#/components/schemas/A"},"parameters":[{"in":"query","name":"q","schema":{"type":"string"},"example":{"$ref":"#/definitions/A"}}],"responses":{"default":{"$ref":"#/components/responses/R"},"200":{"description":"d","content":{"application/json":{"schema":{"$ref":"#/components/schemas/A"},"examples":{"response":{"value":{"$ref":"#/definitions/A"}}}}}}}}}},"components":{"schemas":{"A":{"type":"object","example":{"$ref":"#/definitions/A"},"enum":[{"$ref":"#/definitions/A"}],"default":{"$ref":"#/definitions/A"},"x-e":{"$ref":"#/components/schemas/A"},"properties":{"example":{"$ref":"#/components/schemas/A"},"default":{"$ref":"#/components/schemas/A"},"x-p":{"$ref":"#/components/schemas/A"}},"anyOf":[{"$ref":"#/components/schemas/A"}]},"x-B":{"$ref":"#/components/schemas/A"}},"responses":{"R":{"description":"r"}}}}"##,
         );
+        check(
+            r##"{"swagger":"2.0","parameters":{"E":{"name":"e","in":"path","required":true,"type":"string"}},"definitions":{"A":{"type":"string","example":{"$ref":"#/definitions/A"}}},"x-ms-parameterized-host":{"hostTemplate":"{e}","parameters":[{"$ref":"#/parameters/E"}]},"x-hook":{"$ref":"#/definitions/A"},"paths":{}}"##,
+            r##"{"openapi":"3.0.4","components":{"schemas":{"A":{"type":"string","example":{"$ref":"#/definitions/A"}}},"parameters":{"E":{"name":"e","in":"path","required":true,"schema":{"type":"string"}}}},"x-ms-parameterized-host":{"hostTemplate":"{e}","parameters":[{"$ref":"#/components/parameters/E"}]},"x-hook":{"$ref":"#/components/schemas/A"},"paths":{}}"##,
+        );
+    }
+
+    #[test]
+    fn refs_into_a_moved_response_schema_or_body_schema_follow_it() {
+        // Finding 15.
+        check(
+            r##"{"swagger":"2.0","responses":{"R":{"description":"r","schema":{"type":"string"}}},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","schema":{"type":"string"}}}}},"/b":{"get":{"responses":{"200":{"description":"ok","schema":{"$ref":"#/paths/~1a/get/responses/200/schema"}}}}},"/c":{"get":{"responses":{"200":{"description":"x","schema":{"$ref":"#/responses/R/schema"}}}}}}}"##,
+            r##"{"openapi":"3.0.4","components":{"responses":{"R":{"description":"r","content":{"*/*":{"schema":{"type":"string"}}}}}},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{"*/*":{"schema":{"type":"string"}}}}}}},"/b":{"get":{"responses":{"200":{"description":"ok","content":{"*/*":{"schema":{"$ref":"#/paths/~1a/get/responses/200/content/*~1*/schema"}}}}}}},"/c":{"get":{"responses":{"200":{"description":"x","content":{"*/*":{"schema":{"$ref":"#/components/responses/R/content/*~1*/schema"}}}}}}}}}"##,
+        );
+        // A percent-escaped path, a body schema and a deeper reference.
+        let (output, _) = run(
+            r##"{"swagger":"2.0","paths":{"/a/{id}":{"post":{"parameters":[{"name":"b","in":"body","schema":{"type":"object","properties":{"n":{"type":"integer"}}}}],"responses":{"200":{"description":"ok","schema":{"$ref":"#/paths/~1a~1%7Bid%7D/post/parameters/0/schema/properties/n"}}}}}}}"##,
+        );
+        assert!(output.contains(r##"{"$ref":"#/paths/~1a~1%7Bid%7D/post/requestBody/content/application~1json/schema/properties/n"}"##), "{output}");
+    }
+
+    #[test]
+    fn refs_into_a_parameter_list_follow_the_new_index() {
+        // Finding 16.
+        check(
+            r##"{"swagger":"2.0","paths":{"/a":{"post":{"parameters":[{"name":"b","in":"body","schema":{"type":"object"}},{"name":"q","in":"query","type":"array","items":{"type":"string"}}],"responses":{"200":{"description":"x"}}}},"/b":{"get":{"parameters":[{"$ref":"#/paths/~1a/post/parameters/1"}],"responses":{"200":{"description":"x","headers":{"h":{"type":"array","items":{"$ref":"#/paths/~1a/post/parameters/1/items"}}}}}}}}}"##,
+            r##"{"openapi":"3.0.4","paths":{"/a":{"post":{"parameters":[{"name":"q","in":"query","schema":{"type":"array","items":{"type":"string"}},"style":"form","explode":false}],"requestBody":{"content":{"application/json":{"schema":{"type":"object"}}},"x-codegen-request-body-name":"b"},"responses":{"200":{"description":"x"}}}},"/b":{"get":{"parameters":[{"$ref":"#/paths/~1a/post/parameters/0"}],"responses":{"200":{"description":"x","headers":{"h":{"schema":{"type":"array","items":{"$ref":"#/paths/~1a/post/parameters/0/schema/items"}}}}}}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_file_list_in_a_form_is_a_list_of_binary_strings() {
+        // Finding 1: with no `consumes` the form is multipart too.
+        let notes = check(
+            &with_operation(r#"{"parameters":[{"name":"files","in":"formData","type":"array","items":{"type":"file"}}],"responses":{}}"#),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"files":{"type":"array","items":{"type":"string","format":"binary"}}}}}}},"responses":{}}"#,
+            ),
+        );
+        assert!(notes.is_empty(), "{notes:?}");
+    }
+
+    #[test]
+    fn a_multipart_array_with_no_format_is_csv() {
+        // Finding 2: no format and `csv` mean the same.
+        let operation = |format: &str| {
+            with_operation(&format!(
+                r#"{{"consumes":["multipart/form-data"],"parameters":[{{"name":"ids","in":"formData","type":"array","items":{{"type":"string"}}{format}}}],"responses":{{}}}}"#
+            ))
+        };
+        let expected = with_operation_3(
+            r#"{"requestBody":{"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"x-collectionFormat":"csv"}}}}}},"responses":{}}"#,
+        );
+        assert_eq!(check(&operation(""), &expected), check(&operation(r#","collectionFormat":"csv""#), &expected));
+        assert_eq!(warnings(&check(&operation(""), &expected)), 1);
+    }
+
+    #[test]
+    fn x_nullable_next_to_a_ref_wraps_the_ref() {
+        // Findings 3 and 18.
+        let notes = check(
+            r##"{"swagger":"2.0","definitions":{"A":{"type":"object"},"L":{"$ref":"#/definitions/A"},"N":{"description":"no type"},"B":{"type":"object","properties":{"a":{"$ref":"#/definitions/A","x-nullable":true,"description":"d"},"l":{"$ref":"#/definitions/L","x-nullable":true},"n":{"$ref":"#/definitions/N","x-nullable":true}}}},"paths":{"/p":{"post":{"parameters":[{"name":"b","in":"body","x-nullable":true,"schema":{"type":"object"}}],"responses":{"200":{"description":"x"}}}}}}"##,
+            r##"{"openapi":"3.0.4","components":{"schemas":{"A":{"type":"object"},"L":{"$ref":"#/components/schemas/A"},"N":{"description":"no type"},"B":{"type":"object","properties":{"a":{"type":"object","nullable":true,"allOf":[{"$ref":"#/components/schemas/A"}],"description":"d"},"l":{"type":"object","nullable":true,"allOf":[{"$ref":"#/components/schemas/L"}]},"n":{"nullable":true,"allOf":[{"$ref":"#/components/schemas/N"}]}}}}},"paths":{"/p":{"post":{"requestBody":{"content":{"application/json":{"schema":{"type":"object","nullable":true}}},"x-codegen-request-body-name":"b"},"responses":{"200":{"description":"x"}}}}}}"##,
+        );
+        assert_eq!(notes.len(), 3);
+        let warned: Vec<&str> = notes.iter().filter(|note| note.level == Level::Warning).map(|note| note.pointer.as_str()).collect();
+        assert_eq!(warned, vec!["#/definitions/B/properties/n"]);
+    }
+
+    #[test]
+    fn ignored_header_parameters_get_a_warning() {
+        // Findings 4 and 17.
+        let notes = check(
+            &with_operation(
+                r#"{"parameters":[{"name":"Accept","in":"header","type":"string","required":true},{"name":"authorization","in":"header","type":"string"},{"name":"X-Id","in":"header","type":"string"}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"parameters":[{"name":"Accept","in":"header","schema":{"type":"string"},"required":true},{"name":"authorization","in":"header","schema":{"type":"string"}},{"name":"X-Id","in":"header","schema":{"type":"string"}}],"responses":{}}"#,
+            ),
+        );
+        assert_eq!(warnings(&notes), 2);
+        assert_eq!(notes[0].pointer, "#/paths/~1p/get/parameters/0");
+        assert!(notes[1].message.starts_with("OpenAPI 3.0 ignores a header parameter named `Authorization`."));
+    }
+
+    #[test]
+    fn a_renamed_subtype_gets_a_discriminator_mapping() {
+        // Findings 5 and 20.
+        let notes = check(
+            r##"{"swagger":"2.0","paths":{},"definitions":{"Pet":{"type":"object","discriminator":"kind","required":["kind"],"properties":{"kind":{"type":"string"}}},"Cat Pet":{"allOf":[{"$ref":"#/definitions/Pet"}]},"Big Cat":{"allOf":[{"$ref":"#/definitions/Cat Pet"}]},"Dog":{"allOf":[{"$ref":"#/definitions/Pet"}]}}}"##,
+            r##"{"openapi":"3.0.4","paths":{},"components":{"schemas":{"Pet":{"type":"object","discriminator":{"propertyName":"kind","mapping":{"Big Cat":"#/components/schemas/Big_Cat","Cat Pet":"#/components/schemas/Cat_Pet"}},"required":["kind"],"properties":{"kind":{"type":"string"}}},"Cat_Pet":{"allOf":[{"$ref":"#/components/schemas/Pet"}]},"Big_Cat":{"allOf":[{"$ref":"#/components/schemas/Cat_Pet"}]},"Dog":{"allOf":[{"$ref":"#/components/schemas/Pet"}]}}}}"##,
+        );
+        assert_eq!(notes.iter().filter(|note| note.pointer == "#/definitions/Pet/discriminator").count(), 2);
+    }
+
+    #[test]
+    fn a_media_type_with_parameters_is_read_by_its_essence() {
+        // Finding 6.
+        check(
+            &with_operation(
+                r#"{"consumes":["multipart/form-data; charset=utf-8"],"parameters":[{"name":"a","in":"formData","type":"string"}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"multipart/form-data; charset=utf-8":{"schema":{"type":"object","properties":{"a":{"type":"string"}}}}}},"responses":{}}"#,
+            ),
+        );
+    }
+
+    #[test]
+    fn an_example_for_another_media_type_gets_the_schema_too() {
+        // Finding 8.
+        assert_eq!(
+            response_content(
+                r#","produces":["application/json"]"#,
+                "",
+                r#"{"description":"ok","schema":{"type":"object"},"examples":{"application/xml":"<a/>"}}"#
+            ),
+            json(r#"{"application/json":{"schema":{"type":"object"}},"application/xml":{"schema":{"type":"object"},"examples":{"response":{"value":"<a/>"}}}}"#)
+        );
+        // A key that is not a media type gets no schema.
+        assert_eq!(
+            response_content(r#","produces":["application/json"]"#, "", r#"{"description":"ok","schema":{"type":"object"},"examples":{"code":1}}"#),
+            json(r#"{"application/json":{"schema":{"type":"object"}},"code":{"examples":{"response":{"value":1}}}}"#)
+        );
+    }
+
+    #[test]
+    fn a_header_x_example_becomes_example() {
+        // Finding 12.
+        check(
+            &with_operation(r#"{"responses":{"200":{"description":"ok","headers":{"X-Rate":{"type":"integer","x-example":5}}}}}"#),
+            &with_operation_3(r#"{"responses":{"200":{"description":"ok","headers":{"X-Rate":{"schema":{"type":"integer"},"example":5}}}}}"#),
+        );
+    }
+
+    #[test]
+    fn body_x_examples_go_into_the_media_types() {
+        // Findings 13 and 21.
+        check(
+            &with_operation(
+                r#"{"parameters":[{"name":"b","in":"body","schema":{"type":"object"},"x-examples":{"application/json":{"a":1}}}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"application/json":{"schema":{"type":"object"},"examples":{"example":{"value":{"a":1}}}}},"x-codegen-request-body-name":"b"},"responses":{}}"#,
+            ),
+        );
+        let notes = check(
+            &with_operation(
+                r#"{"parameters":[{"name":"b","in":"body","schema":{"type":"string"},"x-examples":{"application/json":"hi","text/plain":"x"}}],"responses":{}}"#,
+            ),
+            &with_operation_3(
+                r#"{"requestBody":{"content":{"application/json":{"schema":{"type":"string"},"examples":{"example":{"value":"hi"}}}},"x-codegen-request-body-name":"b","x-examples":{"text/plain":"x"}},"responses":{}}"#,
+            ),
+        );
+        assert_eq!(warnings(&notes), 1);
+    }
+
+    #[test]
+    fn an_array_x_example_is_split_into_items() {
+        // Finding 22.
+        let example = |extra: &str, example: &str| {
+            let (output, notes) = run(&with_operation(&format!(
+                r#"{{"parameters":[{{"name":"t","in":"query","type":"array",{extra}"x-example":{example}}}],"responses":{{}}}}"#
+            )));
+            let document = parse(&output);
+            let parameter = document.get("paths").and_then(|p| p.get("/p")).and_then(|p| p.get("get")).and_then(|o| o.get("parameters")).and_then(|p| p.child(0)).cloned();
+            let found = parameter.as_ref().and_then(|p| p.get("example").or(p.get("x-example"))).map(|e| e.to_json(0)).unwrap_or_default();
+            (found, warnings(&notes))
+        };
+        assert_eq!(example(r#""items":{"type":"string"},"#, r#""A,B""#), (r#"["A","B"]"#.to_string(), 0));
+        assert_eq!(example(r#""items":{"type":"integer"},"collectionFormat":"pipes","#, r#""1|2""#), ("[1,2]".to_string(), 0));
+        assert_eq!(example(r#""items":{"type":"string"},"collectionFormat":"multi","#, r#""A""#), (r#"["A"]"#.to_string(), 0));
+        assert_eq!(example(r#""items":{"type":"string"},"#, r#"["A"]"#), (r#"["A"]"#.to_string(), 0));
+        assert_eq!(example(r#""items":{"type":"integer"},"#, r#""1,x""#), (r#""1,x""#.to_string(), 1));
+    }
+
+    #[test]
+    fn a_host_with_a_scheme_gives_a_working_server_url() {
+        // Finding 23.
+        let notes = check(
+            r#"{"swagger":"2.0","host":"https://api.example.com/","basePath":"/v1","paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"https://api.example.com/v1"}],"paths":{}}"#,
+        );
+        assert_eq!(warnings(&notes), 1);
+        check(
+            r#"{"swagger":"2.0","host":"https://api.example.com","schemes":["http"],"paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"http://api.example.com"}],"paths":{}}"#,
+        );
+    }
+
+    #[test]
+    fn a_path_parameter_is_required_and_a_parameter_with_no_type_gets_a_schema() {
+        // Open items from the earlier review of this step.
+        let notes = check(
+            &with_operation(r#"{"parameters":[{"name":"id","in":"path","type":"string"},{"name":"q","in":"query"}],"responses":{}}"#),
+            &with_operation_3(
+                r#"{"parameters":[{"name":"id","in":"path","schema":{"type":"string"},"required":true},{"name":"q","in":"query","schema":{}}],"responses":{}}"#,
+            ),
+        );
+        assert_eq!(warnings(&notes), 2);
     }
 
     #[test]
@@ -2133,10 +3099,23 @@ mod tests {
 
     #[test]
     fn consumes_and_produces_that_are_not_lists_stay() {
-        check(
-            r#"{"swagger":"2.0","consumes":"application/json","produces":{"a":1},"paths":{"/p":{"get":{"produces":"x","responses":{"200":{"description":"d","schema":{"type":"object"}}}}}}}"#,
-            r#"{"openapi":"3.0.4","consumes":"application/json","produces":{"a":1},"paths":{"/p":{"get":{"produces":"x","responses":{"200":{"description":"d","content":{"application/json":{"schema":{"type":"object"}}}}}}}}}"#,
+        let notes = check(
+            r#"{"swagger":"2.0","produces":{"a":1},"paths":{"/p":{"get":{"produces":7,"responses":{"200":{"description":"d","schema":{"type":"object"}}}}}}}"#,
+            r#"{"openapi":"3.0.4","produces":{"a":1},"paths":{"/p":{"get":{"produces":7,"responses":{"200":{"description":"d","content":{"application/json":{"schema":{"type":"object"}}}}}}}}}"#,
         );
+        assert_eq!(warnings(&notes), 2);
+    }
+
+    #[test]
+    fn consumes_and_produces_that_are_one_string_are_a_list_of_one() {
+        let notes = check(
+            r#"{"swagger":"2.0","consumes":"application/xml","paths":{"/p":{"post":{"produces":"text/csv","parameters":[{"name":"b","in":"body","schema":{"type":"string"}}],"responses":{"200":{"description":"ok","schema":{"type":"string"}}}}}}}"#,
+            r#"{"openapi":"3.0.4","paths":{"/p":{"post":{"requestBody":{"content":{"application/xml":{"schema":{"type":"string"}}},"x-codegen-request-body-name":"b"},"responses":{"200":{"description":"ok","content":{"text/csv":{"schema":{"type":"string"}}}}}}}}}"#,
+        );
+        assert_eq!(notes, vec![
+            Note::warning("#/consumes", "`consumes` is a string, not a list. It is read as a list of one media type."),
+            Note::warning("#/paths/~1p/post/produces", "`produces` is a string, not a list. It is read as a list of one media type."),
+        ]);
     }
 
     #[test]
@@ -2166,5 +3145,60 @@ mod tests {
         convert(&mut document, &mut notes);
         assert_eq!(document.to_json(0), once);
         assert!(notes.is_empty(), "{notes:?}");
+    }
+
+    #[test]
+    fn x_nullable_next_to_a_ref_into_a_definition_or_another_document_wraps_it() {
+        // The type of `a` is read through the reference into `A`. `c` says
+        // its type next to the reference, so it gets no warning.
+        let notes = check(
+            r##"{"swagger":"2.0","definitions":{"A":{"type":"object","properties":{"p":{"type":"string"}}},"S":{"type":"object","properties":{"a":{"$ref":"#/definitions/A/properties/p","x-nullable":true},"b":{"$ref":"other.json#/definitions/Q","x-nullable":true},"c":{"$ref":"#/definitions/A","type":"object","x-nullable":true}}}},"paths":{}}"##,
+            r##"{"openapi":"3.0.4","components":{"schemas":{"A":{"type":"object","properties":{"p":{"type":"string"}}},"S":{"type":"object","properties":{"a":{"type":"string","nullable":true,"allOf":[{"$ref":"#/components/schemas/A/properties/p"}]},"b":{"nullable":true,"allOf":[{"$ref":"other.json#/definitions/Q"}]},"c":{"nullable":true,"allOf":[{"$ref":"#/components/schemas/A"}],"type":"object"}}}}},"paths":{}}"##,
+        );
+        assert_eq!(notes.len(), 3);
+        let warned: Vec<&str> = notes.iter().filter(|note| note.level == Level::Warning).map(|note| note.pointer.as_str()).collect();
+        assert_eq!(warned, vec!["#/definitions/S/properties/b"]);
+    }
+
+    #[test]
+    fn a_ref_to_a_body_or_form_parameter_in_paths_is_written_out() {
+        // The form field leaves the list of `/a`, so `parameters/0` of `/a`
+        // is `q` after the step. `/b` keeps its form field, and its reference
+        // to `q` follows the new index. A reference into the form field
+        // follows it into the form schema.
+        let notes = check(
+            r##"{"swagger":"2.0","definitions":{"D":{"$ref":"#/paths/~1a/post/parameters/0/items"}},"paths":{"/a":{"post":{"parameters":[{"name":"f","in":"formData","type":"array","items":{"type":"string"}},{"name":"q","in":"query","type":"string"}],"responses":{}}},"/b":{"parameters":[{"$ref":"#/paths/~1a/post/parameters/0"}],"post":{"parameters":[{"$ref":"#/paths/~1a/post/parameters/1"}],"responses":{}}}}}"##,
+            r##"{"openapi":"3.0.4","components":{"schemas":{"D":{"$ref":"#/paths/~1a/post/requestBody/content/application~1x-www-form-urlencoded/schema/properties/f/items"}}},"paths":{"/a":{"post":{"parameters":[{"name":"q","in":"query","schema":{"type":"string"}}],"requestBody":{"content":{"application/x-www-form-urlencoded":{"schema":{"type":"object","properties":{"f":{"type":"array","items":{"type":"string"}}}},"encoding":{"f":{"style":"form","explode":false}}}}},"responses":{}}},"/b":{"post":{"parameters":[{"$ref":"#/paths/~1a/post/parameters/0"}],"requestBody":{"content":{"application/x-www-form-urlencoded":{"schema":{"type":"object","properties":{"f":{"type":"array","items":{"type":"string"}}}},"encoding":{"f":{"style":"form","explode":false}}}}},"responses":{}}}}}"##,
+        );
+        assert_eq!(notes, vec![Note::info(
+            "#/paths/~1b/parameters/0",
+            "The reference to a body or form parameter in `paths` is written out here, as that parameter is now part of a request body.",
+        )]);
+    }
+
+    #[test]
+    fn a_ref_to_a_ref_to_a_shared_body_in_paths_is_written_out() {
+        let notes = check(
+            r##"{"swagger":"2.0","parameters":{"B":{"name":"b","in":"body","schema":{"type":"object"}}},"paths":{"/a":{"post":{"parameters":[{"$ref":"#/parameters/B"},{"name":"q","in":"query","type":"string"}],"responses":{}}},"/b":{"post":{"parameters":[{"$ref":"#/paths/~1a/post/parameters/0"}],"responses":{}}}}}"##,
+            r##"{"openapi":"3.0.4","components":{"requestBodies":{"B":{"content":{"application/json":{"schema":{"type":"object"}}},"x-codegen-request-body-name":"b"}}},"paths":{"/a":{"post":{"parameters":[{"name":"q","in":"query","schema":{"type":"string"}}],"requestBody":{"$ref":"#/components/requestBodies/B"},"responses":{}}},"/b":{"post":{"requestBody":{"$ref":"#/components/requestBodies/B"},"responses":{}}}}}"##,
+        );
+        assert_eq!(notes.len(), 1);
+    }
+
+    #[test]
+    fn an_empty_host_is_no_host() {
+        check(
+            r#"{"swagger":"2.0","host":"","basePath":"/v1","paths":{}}"#,
+            r#"{"openapi":"3.0.4","servers":[{"url":"/v1"}],"paths":{}}"#,
+        );
+    }
+
+    #[test]
+    fn a_renamed_subtype_with_its_own_discriminator_value_maps_that_value() {
+        let notes = check(
+            r##"{"swagger":"2.0","definitions":{"Pet":{"type":"object","discriminator":"kind","properties":{"kind":{"type":"string"}}},"Dog x":{"x-ms-discriminator-value":"dog","allOf":[{"$ref":"#/definitions/Pet"}]}},"paths":{}}"##,
+            r##"{"openapi":"3.0.4","components":{"schemas":{"Pet":{"type":"object","discriminator":{"propertyName":"kind","mapping":{"dog":"#/components/schemas/Dog_x"}},"properties":{"kind":{"type":"string"}}},"Dog_x":{"x-ms-discriminator-value":"dog","allOf":[{"$ref":"#/components/schemas/Pet"}]}}},"paths":{}}"##,
+        );
+        assert_eq!(notes.len(), 2);
     }
 }

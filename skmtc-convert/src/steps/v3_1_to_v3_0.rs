@@ -8,6 +8,8 @@
 //! keyword or stops with an error, this step keeps the keyword as an `x-`
 //! extension and adds a note.
 
+use std::collections::HashMap;
+
 use skmtc_overlays::value::Value;
 
 use crate::note::Note;
@@ -44,6 +46,68 @@ const MOVED_KEYWORDS: [(&str, &str); 21] = [
     ("contentSchema", "x-contentSchema"),
 ];
 
+/// The fixed fields of the Schema Object of 3.0. Any other key of a schema,
+/// except an `x-` extension, makes the document invalid in 3.0.
+const SCHEMA_FIELDS: [&str; 36] = [
+    "title",
+    "multipleOf",
+    "maximum",
+    "exclusiveMaximum",
+    "minimum",
+    "exclusiveMinimum",
+    "maxLength",
+    "minLength",
+    "pattern",
+    "maxItems",
+    "minItems",
+    "uniqueItems",
+    "maxProperties",
+    "minProperties",
+    "required",
+    "enum",
+    "type",
+    "allOf",
+    "oneOf",
+    "anyOf",
+    "not",
+    "items",
+    "properties",
+    "additionalProperties",
+    "description",
+    "format",
+    "default",
+    "nullable",
+    "discriminator",
+    "readOnly",
+    "writeOnly",
+    "xml",
+    "externalDocs",
+    "example",
+    "deprecated",
+    "$ref",
+];
+
+/// The keywords that other parts of the step handle, each with its own note
+/// when it has to stay.
+const HANDLED_KEYWORDS: [&str; 5] = ["examples", "contentEncoding", "contentMediaType", "prefixItems", "$schema"];
+
+/// The keywords that look at the properties of an object in the same place
+/// as `unevaluatedProperties`. With none of them, `unevaluatedProperties`
+/// means what `additionalProperties` means.
+const IN_PLACE_KEYWORDS: [&str; 11] = [
+    "allOf",
+    "anyOf",
+    "oneOf",
+    "$ref",
+    "$dynamicRef",
+    "$recursiveRef",
+    "if",
+    "then",
+    "else",
+    "dependentSchemas",
+    "patternProperties",
+];
+
 pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     util::remove(document, "swagger");
     util::remove(document, "openapi");
@@ -52,34 +116,23 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     };
     members.insert(0, ("openapi".into(), util::string(Version::V3_0.text())));
 
-    let moves = Moves::of(document);
-    let mut step = Step { notes, mutual_tls: Vec::new(), moves };
+    let mut step = Step { notes, mutual_tls: Vec::new(), role_schemes: Vec::new(), moves: HashMap::new(), anchors: Vec::new() };
     step.document(document);
+    // The references are rewritten last, when every place that moves is
+    // known: a reference can come before the place it points to.
+    step.rewrite_refs(document);
 }
 
-/// The places that the step moves, so that a `$ref` to them can follow.
-/// A place moves only when its extension is free: when the extension is in
-/// use, the place stays and so must the references to it.
-struct Moves {
-    webhooks: bool,
-    path_items: bool,
-    /// The pointers of the objects that have `$defs` and `x-defs` both. Their
-    /// `$defs` stays.
-    defs_stay: Vec<String>,
-}
-
-impl Moves {
-    fn of(document: &Value) -> Moves {
-        let components = document.get("components");
-        let moves = |parent: Option<&Value>, key: &str, extension: &str| {
-            parent.is_some_and(|parent| parent.get(key).is_some() && parent.get(extension).is_none())
-        };
-        Moves {
-            webhooks: moves(Some(document), "webhooks", "x-webhooks"),
-            path_items: moves(components, "pathItems", "x-pathItems"),
-            defs_stay: defs_that_stay(document),
-        }
-    }
+/// A place that the step moved, so that a `$ref` to it can follow.
+struct Move {
+    /// How many parts before the last one change as well.
+    back: usize,
+    /// The new parts in the place of the last `back + 1` parts, as pointer
+    /// parts (with `~0` and `~1`).
+    to: Vec<String>,
+    /// Whether the step moved the place before it walked the parts below
+    /// it, so that the moves below are known by the new pointer.
+    walked_at_new_place: bool,
 }
 
 struct Step<'a> {
@@ -87,7 +140,13 @@ struct Step<'a> {
     /// The names of the `mutualTLS` security schemes. The step takes them out
     /// of each security requirement.
     mutual_tls: Vec<Box<str>>,
-    moves: Moves,
+    /// The names of the security schemes that are not `oauth2` or
+    /// `openIdConnect`. In 3.0 their security requirements have no roles.
+    role_schemes: Vec<Box<str>>,
+    /// The places that moved, by their pointer as the walk saw it.
+    moves: HashMap<String, Move>,
+    /// Each `$anchor` with the pointer of its schema as the walk saw it.
+    anchors: Vec<(String, String)>,
 }
 
 impl Step<'_> {
@@ -107,8 +166,9 @@ impl Step<'_> {
         // need their names.
         if let Some(components) = util::get_mut(document, "components") {
             self.move_mutual_tls(components);
+            self.role_schemes = role_schemes(components);
         }
-        self.strip_security(document);
+        self.security(document, ROOT);
 
         self.each(document, "paths", ROOT, |step, item, at| step.path_item(item, at, 0));
         // 3.0 must have `paths`. 3.1 can leave it out.
@@ -156,7 +216,6 @@ impl Step<'_> {
         }
         // A Path Item of 3.0 can have operations next to its `$ref`, so the
         // other keys stay.
-        rewrite_ref_at(item, "$ref", &self.moves);
         self.each_item(item, "parameters", pointer, |step, parameter, at| step.parameter(parameter, at, depth));
         for method in util::METHODS {
             if let Some(operation) = util::get_mut(item, method) {
@@ -184,7 +243,7 @@ impl Step<'_> {
         self.each(operation, "responses", pointer, |step, response, at| step.response(response, at, depth));
         // The names of callbacks are free, so `x-done` is a callback too.
         self.each_named(operation, "callbacks", pointer, |step, callback, at| step.callback(callback, at, depth + 1));
-        self.strip_security(operation);
+        self.security(operation, pointer);
     }
 
     fn callback(&mut self, callback: &mut Value, pointer: &str, depth: usize) {
@@ -247,9 +306,9 @@ impl Step<'_> {
     }
 
     fn link(&mut self, link: &mut Value, pointer: &str) {
-        if !self.reference(link, pointer) {
-            rewrite_ref_at(link, "operationRef", &self.moves);
-        }
+        // The `operationRef` of a link is rewritten with the other
+        // references at the end.
+        self.reference(link, pointer);
     }
 
     /// Handles a Reference Object in a place that is not a schema. Returns
@@ -261,7 +320,9 @@ impl Step<'_> {
         if !matches!(value.get("$ref"), Some(Value::String(_))) {
             return false;
         }
-        rewrite_ref_at(value, "$ref", &self.moves);
+        // The extensions stay on purpose: 3.0 ignores what is next to a
+        // `$ref`, so they make no change of meaning, and they keep what the
+        // source said.
         let mut moved = false;
         for (key, extension) in [("summary", "x-summary"), ("description", "x-description")] {
             if value.get(extension).is_none() {
@@ -284,26 +345,46 @@ impl Step<'_> {
     /// Moves the `mutualTLS` security schemes, which 3.0 does not have, to
     /// `components.x-securitySchemes`.
     fn move_mutual_tls(&mut self, components: &mut Value) {
-        // The schemes stay where they are when the extension is in use for
-        // something that is not an object.
-        if matches!(components.get("x-securitySchemes"), Some(other) if util::members(other).is_none()) {
-            return;
-        }
+        const AT: &str = "#/components/securitySchemes";
+        // The names that `x-securitySchemes` has already. A scheme with such
+        // a name stays where it is, as two members with one name would make
+        // one of them get lost. When the extension is not an object, no
+        // scheme can go there.
+        let taken: Option<Vec<Box<str>>> = match components.get("x-securitySchemes") {
+            None => Some(Vec::new()),
+            Some(Value::Object(members)) => Some(members.iter().map(|(name, _)| name.clone()).collect()),
+            Some(_) => None,
+        };
         let Some(schemes) = util::get_mut(components, "securitySchemes").and_then(util::members_mut) else {
             return;
         };
-        let (moved, kept): (Vec<_>, Vec<_>) =
-            std::mem::take(schemes).into_iter().partition(|(_, scheme)| util::str_at(scheme, "type") == Some("mutualTLS"));
+        let mut moved = Vec::new();
+        let mut kept = Vec::new();
+        for (name, scheme) in std::mem::take(schemes) {
+            if util::str_at(&scheme, "type") != Some("mutualTLS") {
+                kept.push((name, scheme));
+                continue;
+            }
+            let pointer = util::child_pointer(AT, &name);
+            if taken.as_ref().is_some_and(|taken| !taken.contains(&name)) {
+                self.notes.push(Note::warning(
+                    pointer,
+                    "OpenAPI 3.0 has no `mutualTLS` security scheme. The scheme is kept in `components.x-securitySchemes`, and the security requirements no longer name it. Each `security` that named it is kept as `x-security`.",
+                ));
+                self.moved(AT, &name, 1, vec!["x-securitySchemes".to_string(), util::pointer_part(&name)], false);
+                self.mutual_tls.push(name.clone());
+                moved.push((name, scheme));
+            } else {
+                self.notes.push(Note::warning(
+                    pointer,
+                    "OpenAPI 3.0 has no `mutualTLS` security scheme. `components.x-securitySchemes` has no free place for it, so the scheme stays.",
+                ));
+                kept.push((name, scheme));
+            }
+        }
         *schemes = kept;
         if moved.is_empty() {
             return;
-        }
-        for (name, _) in &moved {
-            self.mutual_tls.push(name.clone());
-            self.notes.push(Note::warning(
-                util::child_pointer("#/components/securitySchemes", name),
-                "OpenAPI 3.0 has no `mutualTLS` security scheme. The scheme is kept in `components.x-securitySchemes`, and the security requirements no longer name it. Each `security` that named it is kept as `x-security`.",
-            ));
         }
         match util::get_mut(components, "x-securitySchemes").and_then(util::members_mut) {
             Some(members) => members.extend(moved),
@@ -311,25 +392,33 @@ impl Step<'_> {
         }
     }
 
-    /// Takes the `mutualTLS` schemes out of the `security` of the document
-    /// or of an operation. A requirement that named only such schemes goes
-    /// away: as an empty object it would say that a call needs no security.
-    /// The `security` of the source is kept as `x-security`, as the
-    /// requirements without the scheme say less than the source did.
-    fn strip_security(&mut self, parent: &mut Value) {
-        if self.mutual_tls.is_empty() {
-            return;
-        }
+    /// Makes the `security` of the document or of an operation say what 3.0
+    /// can say, and keeps the source as `x-security` when it changes.
+    ///
+    /// The `mutualTLS` schemes go: a requirement that named only such
+    /// schemes goes away, as an empty object would say that a call needs no
+    /// security. And the roles of a scheme that is not `oauth2` or
+    /// `openIdConnect` go, as 3.0 says that its list MUST be empty.
+    fn security(&mut self, parent: &mut Value, pointer: &str) {
         let Some(Value::Array(requirements)) = parent.get("security") else {
             return;
         };
-        let names_scheme = requirements.iter().any(|requirement| {
+        let names_mutual_tls = requirements.iter().any(|requirement| {
             util::members(requirement).is_some_and(|members| members.iter().any(|(name, _)| self.mutual_tls.contains(name)))
         });
-        if !names_scheme {
+        let has_roles = requirements.iter().any(|requirement| {
+            util::members(requirement).is_some_and(|members| {
+                members.iter().any(|(name, roles)| {
+                    self.role_schemes.contains(name) && matches!(roles, Value::Array(roles) if !roles.is_empty())
+                })
+            })
+        });
+        if !names_mutual_tls && !has_roles {
             return;
         }
-        if parent.get("x-security").is_none() {
+        let was_empty = requirements.is_empty();
+        let kept = parent.get("x-security").is_none();
+        if kept {
             let source = Value::Array(requirements.clone());
             util::set(parent, "x-security", source);
         }
@@ -340,10 +429,37 @@ impl Step<'_> {
             Value::Object(members) => {
                 let before = members.len();
                 members.retain(|(name, _)| !self.mutual_tls.contains(name));
+                for (name, roles) in members.iter_mut() {
+                    if self.role_schemes.contains(name) && matches!(roles, Value::Array(_)) {
+                        *roles = Value::Array(Vec::new());
+                    }
+                }
                 !(members.is_empty() && before > 0)
             }
             _ => true,
         });
+        let is_empty = requirements.is_empty();
+
+        let source = if kept {
+            " The source requirements are kept as `x-security`."
+        } else {
+            " `x-security` is in use, so the source requirements are not kept."
+        };
+        let at = util::child_pointer(pointer, "security");
+        if has_roles {
+            self.notes.push(Note::warning(
+                &at,
+                format!("OpenAPI 3.0 takes roles in a security requirement only for `oauth2` and `openIdConnect` schemes. The roles of the other schemes are removed.{source}"),
+            ));
+        }
+        // 3.0 has no way to say that a call needs a client certificate. The
+        // empty list says that it needs no security, so the reader must know.
+        if is_empty && !was_empty {
+            self.notes.push(Note::warning(
+                &at,
+                format!("Each security requirement named only `mutualTLS` schemes, which OpenAPI 3.0 does not have. `security` is now empty, and in OpenAPI 3.0 that says that the call needs no security.{source}"),
+            ));
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -368,14 +484,7 @@ impl Step<'_> {
             _ => return,
         }
 
-        const_to_enum(schema);
-        self.single_type(schema, pointer);
-        fold_null_members(schema);
-        exclusive_bound(schema, "minimum", "exclusiveMinimum", true);
-        exclusive_bound(schema, "maximum", "exclusiveMaximum", false);
-        self.examples(schema, pointer);
-        self.content(schema, pointer);
-        let has_items = self.prefix_items(schema, pointer, depth);
+        let has_items = self.this_schema(schema, pointer, depth);
 
         // The nested schemas come before the renames, so that the pointers of
         // their notes are places of the source document. The schemas in the
@@ -411,32 +520,117 @@ impl Step<'_> {
         for key in ["allOf", "oneOf", "anyOf", "prefixItems"] {
             self.each_item(schema, key, pointer, |step, child, at| step.schema(child, at, depth + 1));
         }
-        self.discriminator(schema);
 
-        self.keywords(schema, pointer);
-        schema_ref(schema, &self.moves);
+        self.keywords_and_ref(schema, pointer);
     }
 
-    /// The values of `discriminator.mapping` can be references.
-    fn discriminator(&mut self, schema: &mut Value) {
-        let Some(mapping) =
-            util::get_mut(schema, "discriminator").and_then(|discriminator| util::get_mut(discriminator, "mapping"))
-        else {
-            return;
+    /// Converts the keywords of one schema after its nested schemas, and
+    /// then its `$ref`. Never inlined, as `this_schema`.
+    #[inline(never)]
+    fn keywords_and_ref(&mut self, schema: &mut Value, pointer: &str) {
+        // The extensions that the source had next to a `$ref`. The ones that
+        // the step makes from keywords of 2020-12 are not among them.
+        let source_extensions: Vec<Box<str>> = match util::members(schema) {
+            Some(members) if schema.get("$ref").is_some() => {
+                members.iter().filter(|(name, _)| name.starts_with("x-")).map(|(name, _)| name.clone()).collect()
+            }
+            _ => Vec::new(),
         };
-        let Some(members) = util::members_mut(mapping) else {
-            return;
-        };
-        for (_, target) in members.iter_mut() {
-            if let Value::String(text) = target
-                && let Some(moved) = rewrite_ref(text, &self.moves)
-            {
-                *text = moved.into();
+        self.keywords(schema, pointer);
+        // The members of `allOf` were walked at their places of the source,
+        // before the `$ref` went in front of them.
+        let shifted = schema_ref(schema, &source_extensions);
+        if shifted > 0 {
+            let all_of = util::child_pointer(pointer, "allOf");
+            for index in 0..shifted {
+                self.moved(&all_of, &index.to_string(), 0, vec![(index + 1).to_string()], false);
             }
         }
     }
 
+    /// Converts the keywords of one schema, before its nested schemas.
+    /// Returns whether it gave `items` its value of 3.0 already.
+    ///
+    /// It is a function of its own, never inlined, so that its locals are
+    /// not in each frame of the recursion through `schema`.
+    #[inline(never)]
+    fn this_schema(&mut self, schema: &mut Value, pointer: &str, depth: usize) -> bool {
+        if let Some(anchor) = util::str_at(schema, "$anchor") {
+            self.anchors.push((anchor.to_string(), pointer.to_string()));
+        }
+        const_to_enum(schema);
+        self.unevaluated_properties(schema, pointer);
+        self.single_type(schema, pointer);
+        // The members are walked after this, at their new places.
+        for (key, from, to) in fold_null_members(schema) {
+            self.moved(&util::child_pointer(pointer, key), &from.to_string(), 0, vec![to.to_string()], true);
+        }
+        self.empty_lists(schema, pointer);
+        exclusive_bound(schema, "minimum", "exclusiveMinimum", true);
+        exclusive_bound(schema, "maximum", "exclusiveMaximum", false);
+        self.examples(schema, pointer);
+        self.content(schema, pointer);
+        let has_items = self.prefix_items(schema, pointer, depth);
+        // 3.0 says that `items` MUST be there for an array. With no `items`
+        // any item is valid, and `{}` says the same.
+        if util::str_at(schema, "type") == Some("array") && schema.get("items").is_none() {
+            util::set(schema, "items", Value::Object(Vec::new()));
+        }
+        has_items
+    }
+
+    /// `unevaluatedProperties` becomes `additionalProperties` when no other
+    /// keyword looks at the properties in the same place. Then the two mean
+    /// the same (JSON Schema 2020-12, 11.3), and the closed object stays
+    /// closed in 3.0.
+    fn unevaluated_properties(&mut self, schema: &mut Value, pointer: &str) {
+        if schema.get("unevaluatedProperties").is_none()
+            || schema.get("additionalProperties").is_some()
+            || IN_PLACE_KEYWORDS.iter().any(|key| schema.get(key).is_some())
+        {
+            return;
+        }
+        util::rename(schema, "unevaluatedProperties", "additionalProperties");
+        self.moved(pointer, "unevaluatedProperties", 0, vec!["additionalProperties".to_string()], true);
+    }
+
+    /// 3.0 takes `required` and `enum` only with one value or more. An empty
+    /// `required` says nothing, so it goes. An empty `enum` takes no value,
+    /// which `not: {}` says too.
+    fn empty_lists(&mut self, schema: &mut Value, pointer: &str) {
+        if matches!(schema.get("required"), Some(Value::Array(names)) if names.is_empty()) {
+            util::remove(schema, "required");
+        }
+        if !matches!(schema.get("enum"), Some(Value::Array(values)) if values.is_empty()) {
+            return;
+        }
+        let nothing = || util::object(vec![("not", Value::Object(Vec::new()))]);
+        match (schema.get("not").is_some(), util::get_mut(schema, "allOf")) {
+            (false, _) => {
+                util::rename(schema, "enum", "not");
+                util::set(schema, "not", Value::Object(Vec::new()));
+            }
+            (true, Some(Value::Array(all_of))) => {
+                all_of.push(nothing());
+                util::remove(schema, "enum");
+            }
+            (true, None) => {
+                util::rename(schema, "enum", "allOf");
+                util::set(schema, "allOf", Value::Array(vec![nothing()]));
+            }
+            // `allOf` is not a list: leave the schema.
+            (true, Some(_)) => return,
+        }
+        self.notes.push(Note::info(
+            util::child_pointer(pointer, "enum"),
+            "OpenAPI 3.0 takes an `enum` only with one value or more. The empty `enum` takes no value, so it is now `not: {}`, which takes no value too.",
+        ));
+    }
+
     /// `type: [..]` and `type: "null"` become one `type` and `nullable`.
+    ///
+    /// 3.0 reads `nullable` only next to a `type`, so `nullable` always goes
+    /// into a schema with a `type`.
     fn single_type(&mut self, schema: &mut Value, pointer: &str) {
         let mut names: Vec<Box<str>> = Vec::new();
         let mut has_null = false;
@@ -446,6 +640,9 @@ impl Step<'_> {
                 for entry in types {
                     match entry {
                         Value::String(name) if &**name == "null" => has_null = true,
+                        // `[string, null]` with the JSON value `null` can
+                        // only mean the type `null`.
+                        Value::Null => has_null = true,
                         Value::String(name) if !names.contains(name) => names.push(name.clone()),
                         Value::String(_) => {}
                         // Not a list of type names: leave it.
@@ -457,22 +654,44 @@ impl Step<'_> {
         }
 
         match names.as_slice() {
-            // Only `null` is valid. Without a type, 3.0 says so with an enum.
-            [] => {
-                if schema.get("enum").is_some() {
-                    util::remove(schema, "type");
-                } else {
-                    util::rename(schema, "type", "enum");
-                    util::set(schema, "enum", Value::Array(vec![Value::Null]));
+            // Only `null` is valid.
+            [] => null_only(schema),
+            [name] => {
+                util::set(schema, "type", Value::String(name.clone()));
+                if has_null {
+                    util::set(schema, "nullable", Value::Bool(true));
                 }
             }
-            [name] => util::set(schema, "type", Value::String(name.clone())),
             // Keywords such as `minLength` look only at values of their own
             // type, so they can stay next to the `anyOf`.
             _ => {
-                let any_of =
-                    Value::Array(names.iter().map(|name| util::object(vec![("type", Value::String(name.clone()))])).collect());
                 let has_any_of = schema.get("anyOf").is_some();
+                // The `items` of the array go into its member of the `anyOf`,
+                // so that a reader of that member sees the type of the items.
+                // With `prefixItems`, `items` means something else and stays.
+                let move_items = !has_any_of && schema.get("prefixItems").is_none();
+                let mut items = match move_items {
+                    true if names.iter().any(|name| &**name == "array") => util::remove(schema, "items"),
+                    _ => None,
+                };
+                let mut members = Vec::new();
+                for (index, name) in names.iter().enumerate() {
+                    let mut member = util::object(vec![("type", Value::String(name.clone()))]);
+                    // The null case goes into the first member, which has a
+                    // type: next to the `anyOf`, 3.0 would ignore it.
+                    if has_null && index == 0 {
+                        util::set(&mut member, "nullable", Value::Bool(true));
+                    }
+                    if &**name == "array"
+                        && let Some(items) = items.take()
+                    {
+                        util::set(&mut member, "items", items);
+                        let to = vec!["anyOf".to_string(), index.to_string(), "items".to_string()];
+                        self.moved(pointer, "items", 0, to, true);
+                    }
+                    members.push(member);
+                }
+                let any_of = Value::Array(members);
                 match (has_any_of, util::get_mut(schema, "allOf")) {
                     (false, _) => {
                         util::rename(schema, "type", "anyOf");
@@ -494,9 +713,6 @@ impl Step<'_> {
                     "OpenAPI 3.0 has one `type` for each schema. The types are now the schemas of an `anyOf`.",
                 ));
             }
-        }
-        if has_null {
-            util::set(schema, "nullable", Value::Bool(true));
         }
     }
 
@@ -577,8 +793,20 @@ impl Step<'_> {
         }
 
         if schema.get("contentMediaType").is_some() {
-            let is_binary = util::str_at(schema, "contentMediaType")
-                .is_some_and(|text| text.eq_ignore_ascii_case("application/octet-stream"));
+            let media_type = util::str_at(schema, "contentMediaType").map(str::to_ascii_lowercase);
+            let is_binary = media_type.as_deref() == Some("application/octet-stream");
+            // A string with the media type of a file, such as `image/png`,
+            // and no `contentEncoding` holds the raw bytes of that file. That
+            // is what `format: binary` says in 3.0. The media type itself
+            // has no place in 3.0 and is kept as an extension.
+            let is_file = media_type.as_deref().is_some_and(is_file_media_type)
+                && schema.get("contentEncoding").is_none()
+                && schema.get("x-contentEncoding").is_none()
+                && schema.get("format").is_none();
+            if is_string && is_file && !is_binary {
+                util::set(schema, "format", util::string("binary"));
+                has_format = true;
+            }
             match (is_string && is_binary, util::str_at(schema, "format")) {
                 // Bytes in base64 are what `format: byte` says already.
                 (true, Some("binary" | "byte")) => {
@@ -666,6 +894,7 @@ impl Step<'_> {
         }
 
         util::rename(schema, "prefixItems", "x-prefixItems");
+        self.moved(pointer, "prefixItems", 0, vec!["x-prefixItems".to_string()], false);
         self.notes.push(Note::warning(
             util::child_pointer(pointer, "prefixItems"),
             "OpenAPI 3.0 has no `prefixItems`. `items` now takes each of its schemas at any position. The schemas are kept as `x-prefixItems`.",
@@ -673,7 +902,10 @@ impl Step<'_> {
         true
     }
 
-    /// The keywords that only JSON Schema 2020-12 has.
+    /// The keywords that only JSON Schema 2020-12 has, and any other key
+    /// that the Schema Object of 3.0 does not have. Never inlined, as
+    /// `this_schema`.
+    #[inline(never)]
     fn keywords(&mut self, schema: &mut Value, pointer: &str) {
         for (key, extension) in MOVED_KEYWORDS {
             self.keep_as_extension(schema, key, extension, pointer);
@@ -683,6 +915,26 @@ impl Step<'_> {
                 util::child_pointer(pointer, "$schema"),
                 "OpenAPI 3.0 has one schema dialect, so `$schema` is removed.",
             ));
+        }
+        // In 3.1 a schema can have any keyword, such as one of an older
+        // draft (`additionalItems`, `$recursiveRef`) or of a vendor. The
+        // Schema Object of 3.0 takes only its own fields and extensions.
+        let Some(members) = util::members(schema) else {
+            return;
+        };
+        let others: Vec<Box<str>> = members
+            .iter()
+            .map(|(name, _)| name.clone())
+            .filter(|name| {
+                !name.starts_with("x-")
+                    && !SCHEMA_FIELDS.contains(&&**name)
+                    && !HANDLED_KEYWORDS.contains(&&**name)
+                    && !MOVED_KEYWORDS.iter().any(|(key, _)| *key == &**name)
+            })
+            .collect();
+        for key in others {
+            let extension = format!("x-{}", key.strip_prefix('$').unwrap_or(&key));
+            self.keep_as_extension(schema, &key, &extension, pointer);
         }
     }
 
@@ -700,9 +952,177 @@ impl Step<'_> {
             format!("OpenAPI 3.0 has no `{key}`. `{extension}` is in use, so `{key}` stays.")
         } else {
             util::rename(parent, key, extension);
+            self.moved(pointer, key, 0, vec![util::pointer_part(extension)], false);
             format!("OpenAPI 3.0 has no `{key}`. It is kept as `{extension}`.")
         };
         self.notes.push(Note::warning(util::child_pointer(pointer, key), message));
+    }
+
+    /// Notes that the member `key` of the place at `pointer` moved, so that
+    /// the references to it and below it follow. `back` and `to` are as in
+    /// `Move`.
+    fn moved(&mut self, pointer: &str, key: &str, back: usize, to: Vec<String>, walked_at_new_place: bool) {
+        self.moves.insert(util::child_pointer(pointer, key), Move { back, to, walked_at_new_place });
+    }
+
+    // ---------------------------------------------------------------------
+    // References.
+    // ---------------------------------------------------------------------
+
+    /// Rewrites each local reference whose target moved, and each reference
+    /// to an `$anchor`, which 3.0 does not have, to the JSON pointer of its
+    /// schema. It looks at the whole document, also in extensions, as a
+    /// reference there points into the same document.
+    ///
+    /// The walk reads first and changes after, with its own stack, so that a
+    /// deep document cannot use up the call stack.
+    fn rewrite_refs(&mut self, document: &mut Value) {
+        let mut changes: Vec<(Vec<PathPart>, String)> = Vec::new();
+        let mut lost: Vec<String> = Vec::new();
+        {
+            let mut check = |path: Vec<PathPart>, target: &str| match self.rewrite_target(target) {
+                Rewrite::Keep => {}
+                Rewrite::To(new) => changes.push((path, new)),
+                Rewrite::UnknownAnchor => lost.push(path_pointer(&path)),
+            };
+            // Each entry has its depth, so that `path` can be cut back to its
+            // parent when it is taken from the stack.
+            let mut path: Vec<PathPart> = Vec::new();
+            let mut stack: Vec<(usize, Option<PathPart>, &Value)> = vec![(0, None, &*document)];
+            let with = |path: &[PathPart], more: &[&str]| {
+                let mut at = path.to_vec();
+                at.extend(more.iter().map(|name| PathPart::Name((*name).into())));
+                at
+            };
+            while let Some((depth, part, value)) = stack.pop() {
+                path.truncate(depth.saturating_sub(1));
+                if let Some(part) = part {
+                    path.push(part);
+                }
+                match value {
+                    Value::Object(members) => {
+                        // The members of a map such as `properties` have
+                        // free names, so a property named `example` is a
+                        // schema, not an example.
+                        let names_are_free =
+                            matches!(path.last(), Some(PathPart::Name(name)) if NAME_MAPS.contains(&&**name));
+                        for (name, child) in members {
+                            if !names_are_free && is_data(name, child) {
+                                continue;
+                            }
+                            match child {
+                                Value::String(target) if &**name == "$ref" || &**name == "operationRef" => {
+                                    check(with(&path, &[&**name]), target);
+                                }
+                                // The values of `discriminator.mapping` can be
+                                // references too.
+                                Value::Object(_) if &**name == "discriminator" => {
+                                    if let Some(Value::Object(mapping)) = child.get("mapping") {
+                                        for (key, target) in mapping {
+                                            if let Value::String(target) = target {
+                                                check(with(&path, &[&**name, "mapping", &**key]), target);
+                                            }
+                                        }
+                                    }
+                                    stack.push((depth + 1, Some(PathPart::Name(name.clone())), child));
+                                }
+                                _ if child.is_container() => {
+                                    stack.push((depth + 1, Some(PathPart::Name(name.clone())), child));
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Value::Array(items) => {
+                        for (index, child) in items.iter().enumerate().filter(|(_, child)| child.is_container()) {
+                            stack.push((depth + 1, Some(PathPart::Index(index)), child));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (path, new) in changes {
+            if let Some(Value::String(target)) = value_at(document, &path) {
+                *target = new.into();
+            }
+        }
+        for pointer in lost {
+            self.notes.push(Note::warning(
+                pointer,
+                "OpenAPI 3.0 has no `$anchor`, and the step found no schema with this anchor, so this reference points to nothing in OpenAPI 3.0.",
+            ));
+        }
+    }
+
+    /// The new text of a reference into this document.
+    fn rewrite_target(&self, target: &str) -> Rewrite {
+        // A reference to another document stays: that document is not
+        // converted.
+        let Some(fragment) = target.strip_prefix('#') else {
+            return Rewrite::Keep;
+        };
+        let decoded = percent_decode(fragment);
+        if let Some(path) = decoded.strip_prefix('/') {
+            let parts: Vec<&str> = path.split('/').collect();
+            // The parts that do not change keep the spelling of the source,
+            // with its `%` escapes. A `%2F` makes more parts than the raw
+            // text has, and then each part is written again.
+            let raw: Vec<&str> = fragment.strip_prefix('/').unwrap_or_default().split('/').collect();
+            let raw = (raw.len() == parts.len()).then_some(raw);
+            let new = self.rewrite_parts(&parts, false);
+            if new.iter().enumerate().all(|(index, part)| matches!(part, Part::Source(at) if *at == index))
+                && new.len() == parts.len()
+            {
+                return Rewrite::Keep;
+            }
+            return Rewrite::To(fragment_text(&new, &parts, raw.as_deref()));
+        }
+        if decoded.is_empty() {
+            return Rewrite::Keep;
+        }
+        // A plain name is an `$anchor` of 2020-12. 3.0 takes only JSON
+        // pointers, so it becomes the pointer of the schema with the anchor.
+        match self.anchors.iter().find(|(name, _)| *name == decoded) {
+            Some((_, pointer)) => {
+                let parts: Vec<&str> = pointer.strip_prefix("#/").unwrap_or_default().split('/').collect();
+                Rewrite::To(fragment_text(&self.rewrite_parts(&parts, true), &parts, None))
+            }
+            None => Rewrite::UnknownAnchor,
+        }
+    }
+
+    /// The parts of a pointer, as parts of the converted document.
+    ///
+    /// A reference has a pointer of the source document. An anchor has the
+    /// pointer as the walk saw it (`walk_space`): there the places that the
+    /// walk saw at their new place are new already, and only the other
+    /// moves apply.
+    fn rewrite_parts(&self, parts: &[&str], walk_space: bool) -> Vec<Part> {
+        // `walked` is the pointer as the walk saw it, which is how `moves`
+        // knows each place.
+        let mut walked: Vec<String> = Vec::new();
+        let mut out: Vec<Part> = Vec::new();
+        for (index, part) in parts.iter().enumerate() {
+            let key = format!("#/{}", walked.iter().map(String::as_str).chain([*part]).collect::<Vec<_>>().join("/"));
+            match self.moves.get(&key).filter(|found| !(walk_space && found.walked_at_new_place)) {
+                Some(found) => {
+                    out.truncate(out.len().saturating_sub(found.back));
+                    out.extend(found.to.iter().cloned().map(Part::New));
+                    if found.walked_at_new_place {
+                        walked.truncate(walked.len().saturating_sub(found.back));
+                        walked.extend(found.to.iter().cloned());
+                    } else {
+                        walked.push(part.to_string());
+                    }
+                }
+                None => {
+                    out.push(Part::Source(index));
+                    walked.push(part.to_string());
+                }
+            }
+        }
+        out
     }
 
     /// Calls `visit` for each member of the object at `key`, but not for the
@@ -745,17 +1165,105 @@ fn const_to_enum(schema: &mut Value) {
     let Some(constant) = schema.get("const").cloned() else {
         return;
     };
-    // 3.0 takes `null` only in a schema with `nullable`.
-    let is_null = constant == Value::Null;
+    // In 2020-12 `const` and `enum` both apply, so a value must be in both.
+    // When the `enum` does not have the constant, no value is valid, and the
+    // empty `enum` says so until `empty_lists` makes it `not: {}`.
+    let values = match schema.get("enum") {
+        Some(Value::Array(values)) if !values.iter().any(|value| same_value(value, &constant, 0)) => Vec::new(),
+        _ => vec![constant.clone()],
+    };
     if schema.get("enum").is_some() {
         util::remove(schema, "const");
     } else {
         util::rename(schema, "const", "enum");
     }
-    util::set(schema, "enum", Value::Array(vec![constant]));
-    if is_null {
-        util::set(schema, "nullable", Value::Bool(true));
+    util::set(schema, "enum", Value::Array(values));
+    // 3.0 takes `null` only in a schema with `nullable`, and reads
+    // `nullable` only next to a `type`. A schema with a type list gets its
+    // `nullable` in `single_type`, and one with another type takes no null.
+    if constant == Value::Null && schema.get("type").is_none() {
+        null_only(schema);
     }
+}
+
+/// Makes a schema that takes only `null` say so in 3.0: a `type` (any type
+/// does, `string` is the simplest), `nullable`, and an `enum` of `null`.
+/// 3.0 has no type `null`, and it reads `nullable` only next to a `type`.
+fn null_only(schema: &mut Value) {
+    util::set(schema, "type", util::string("string"));
+    if schema.get("enum").is_none() {
+        util::set(schema, "enum", Value::Array(vec![Value::Null]));
+    }
+    util::set(schema, "nullable", Value::Bool(true));
+}
+
+/// Whether two JSON values are equal: numbers by their value, objects with
+/// their members in any order. Past `MAX_DEPTH` the values count as equal,
+/// so that a value too deep to compare keeps the `const`.
+fn same_value(a: &Value, b: &Value, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
+    }
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => match (a.parse::<f64>(), b.parse::<f64>()) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => a == b,
+        },
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_value(a, b, depth + 1))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter().all(|(name, a)| b.iter().any(|(other, b)| other == name && same_value(a, b, depth + 1)))
+        }
+        _ => a == b,
+    }
+}
+
+/// Whether a media type is that of a file, not of text.
+fn is_file_media_type(media_type: &str) -> bool {
+    let essence = media_type.split(';').next().unwrap_or_default().trim();
+    const TEXT: [&str; 8] = [
+        "application/json",
+        "application/xml",
+        "application/javascript",
+        "application/x-www-form-urlencoded",
+        "application/yaml",
+        "application/x-yaml",
+        "application/graphql",
+        "application/x-ndjson",
+    ];
+    !(essence.starts_with("text/")
+        || essence.ends_with("+json")
+        || essence.ends_with("+xml")
+        || essence.ends_with("+yaml")
+        || TEXT.contains(&essence))
+}
+
+/// The names of the security schemes whose requirements take no roles in
+/// 3.0: all but `oauth2` and `openIdConnect`. A scheme that is a `$ref` to
+/// another scheme of the document has the type of that one. A scheme with
+/// no known type is not in the list, so its requirements stay.
+fn role_schemes(components: &Value) -> Vec<Box<str>> {
+    const PREFIX: &str = "#/components/securitySchemes/";
+    let Some(schemes) = components.get("securitySchemes").and_then(util::members) else {
+        return Vec::new();
+    };
+    let type_of = |scheme: &Value| -> Option<String> {
+        if let Some(kind) = util::str_at(scheme, "type") {
+            return Some(kind.to_string());
+        }
+        // One step only, so that two schemes that point to each other end.
+        let name = util::str_at(scheme, "$ref")?.strip_prefix(PREFIX)?;
+        let name = percent_decode(name).replace("~1", "/").replace("~0", "~");
+        let target = schemes.iter().find(|(other, _)| **other == *name).map(|(_, target)| target)?;
+        util::str_at(target, "type").map(str::to_string)
+    };
+    schemes
+        .iter()
+        .filter(|(_, scheme)| matches!(type_of(scheme).as_deref(), Some("apiKey" | "http")))
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 /// Whether a schema of 3.1 takes only `null`.
@@ -771,23 +1279,62 @@ fn is_null_schema(schema: &Value) -> bool {
     }
 }
 
-/// `oneOf: [A, {type: "null"}]` becomes `oneOf: [A]` and `nullable: true`,
-/// and the same for `anyOf`. The group stays also with one member: 3.0
-/// ignores a `nullable` that is next to a `$ref`.
-fn fold_null_members(schema: &mut Value) {
+/// Whether a member of a group is only a null schema, with nothing of its
+/// own such as a `description` that would get lost when it goes away.
+fn is_bare_null_schema(schema: &Value) -> bool {
+    is_null_schema(schema)
+        && util::members(schema)
+            .is_some_and(|members| members.iter().all(|(name, _)| matches!(&**name, "type" | "const" | "enum")))
+}
+
+/// Whether a member of a group can take the null case: an inline schema
+/// with one `type` and nothing that could reject `null` next to it.
+fn can_take_null(schema: &Value) -> bool {
+    matches!(util::str_at(schema, "type"), Some(name) if name != "null")
+        && ["$ref", "enum", "const", "not", "allOf", "anyOf", "oneOf"].iter().all(|key| schema.get(key).is_none())
+}
+
+/// `oneOf: [{type: string}, {type: "null"}]` becomes
+/// `oneOf: [{type: string, nullable: true}]`, and the same for `anyOf`.
+///
+/// 3.0 reads `nullable` only next to a `type`, so it goes into a member
+/// with a type, not next to the group. When no member can take it (all are
+/// `$ref`s, for example), the null members stay, and each becomes a schema
+/// of 3.0 that takes only `null` when the step gets to it. A null member
+/// with keywords of its own, such as a `description`, stays too, so that
+/// nothing of it gets lost.
+fn fold_null_members(schema: &mut Value) -> Vec<(&'static str, usize, usize)> {
+    let mut shifts = Vec::new();
     for key in ["oneOf", "anyOf"] {
         let Some(Value::Array(members)) = util::get_mut(schema, key) else {
             continue;
         };
-        let nulls = members.iter().filter(|member| is_null_schema(member)).count();
-        // A group of only null schemas stays. Each of them becomes a
-        // nullable enum when the step gets to it.
-        if nulls == 0 || nulls == members.len() {
+        let nulls = members.iter().filter(|member| is_bare_null_schema(member)).count();
+        // A group of only null schemas stays.
+        if nulls == 0 || members.iter().all(is_null_schema) {
             continue;
         }
-        members.retain(|member| !is_null_schema(member));
-        util::set(schema, "nullable", Value::Bool(true));
+        let Some(carrier) = members.iter().position(can_take_null) else {
+            continue;
+        };
+        if let Some(member) = members.get_mut(carrier) {
+            util::set(member, "nullable", Value::Bool(true));
+        }
+        // The members after a removed one move up, and a reference to one
+        // of them must follow.
+        let mut at = 0;
+        for (index, member) in members.iter().enumerate() {
+            if is_bare_null_schema(member) {
+                continue;
+            }
+            if index != at {
+                shifts.push((key, index, at));
+            }
+            at += 1;
+        }
+        members.retain(|member| !is_bare_null_schema(member));
     }
+    shifts
 }
 
 /// `exclusiveMinimum: 5` becomes `minimum: 5, exclusiveMinimum: true`. With
@@ -822,113 +1369,197 @@ fn exclusive_bound(schema: &mut Value, inclusive: &str, exclusive: &str, is_mini
 
 /// 3.0 ignores the keywords next to a `$ref` in a schema, and 3.1 does not.
 /// `{$ref, ...}` becomes `{allOf: [{$ref}], ...}`, which says in 3.0 what the
-/// source said. Extensions alone are no reason for that.
-fn schema_ref(schema: &mut Value, moves: &Moves) {
+/// source said. The extensions of the source alone are no reason for that,
+/// as the source had them next to the `$ref` too. An extension that the step
+/// made, such as `x-id` from `$id`, is: 3.0 does not let a Reference Object
+/// have other members, and the source did not put it there.
+///
+/// Returns how many members of an `allOf` that was there moved one place
+/// down.
+fn schema_ref(schema: &mut Value, source_extensions: &[Box<str>]) -> usize {
     let Value::Object(members) = schema else {
-        return;
+        return 0;
     };
     let Some(at) = members.iter().position(|(name, _)| &**name == "$ref") else {
-        return;
+        return 0;
     };
     let Some((_, Value::String(target))) = members.get_mut(at) else {
-        return;
+        return 0;
     };
-    if let Some(moved) = rewrite_ref(target, moves) {
-        *target = moved.into();
-    }
     let reference = util::object(vec![("$ref", Value::String(target.clone()))]);
 
-    let has_siblings = members.iter().any(|(name, _)| &**name != "$ref" && !name.starts_with("x-"));
+    let has_siblings = members.iter().any(|(name, _)| &**name != "$ref" && !source_extensions.contains(name));
     if !has_siblings {
-        return;
+        return 0;
     }
     match members.iter_mut().find(|(name, _)| &**name == "allOf") {
         None => {
             if let Some(member) = members.get_mut(at) {
                 *member = ("allOf".into(), Value::Array(vec![reference]));
             }
+            0
         }
         Some((_, Value::Array(all_of))) => {
+            let shifted = all_of.len();
             all_of.insert(0, reference);
             members.remove(at);
+            shifted
         }
         // `allOf` is not a list: leave the schema.
-        Some(_) => {}
+        Some(_) => 0,
     }
 }
 
-/// Rewrites the reference at `key` when the place it points to moves.
-fn rewrite_ref_at(parent: &mut Value, key: &str, moves: &Moves) {
-    if let Some(Value::String(target)) = util::get_mut(parent, key)
-        && let Some(moved) = rewrite_ref(target, moves)
-    {
-        *target = moved.into();
+/// One part of the place of a value in the document.
+#[derive(Clone)]
+enum PathPart {
+    Name(Box<str>),
+    Index(usize),
+}
+
+/// The keys whose objects have free names, not keywords.
+const NAME_MAPS: [&str; 28] = [
+    "properties",
+    "patternProperties",
+    "x-patternProperties",
+    "$defs",
+    "x-defs",
+    "dependentSchemas",
+    "x-dependentSchemas",
+    "definitions",
+    "schemas",
+    "responses",
+    "parameters",
+    "examples",
+    "requestBodies",
+    "headers",
+    "securitySchemes",
+    "x-securitySchemes",
+    "links",
+    "callbacks",
+    "pathItems",
+    "x-pathItems",
+    "paths",
+    "webhooks",
+    "x-webhooks",
+    "content",
+    "encoding",
+    "mapping",
+    "scopes",
+    "variables",
+];
+
+/// Whether the member `name` holds data of the API, such as an example or a
+/// default value. A `$ref` in such data is a value like any other and does
+/// not point into the document, so it does not change.
+fn is_data(name: &str, value: &Value) -> bool {
+    match name {
+        "example" | "default" | "enum" | "const" | "value" => true,
+        // In a schema `examples` is a list of values. In a Media Type it is a
+        // map of Example Objects, which can be references.
+        "examples" | "x-examples" => matches!(value, Value::Array(_)),
+        _ => false,
     }
 }
 
-/// The new text of a reference into this document, when the step moves the
-/// place it points to. `None` when the reference stays as it is.
-fn rewrite_ref(target: &str, moves: &Moves) -> Option<String> {
-    let path = target.strip_prefix("#/")?;
-    // `source` is the pointer of the source document up to the part, which
-    // is what `defs_stay` holds.
-    let mut source = String::from("#");
-    let mut moved = String::from("#");
-    for (index, part) in path.split('/').enumerate() {
-        let new = match part {
-            "webhooks" if index == 0 && moves.webhooks => "x-webhooks",
-            "pathItems" if index == 1 && source == "#/components" && moves.path_items => "x-pathItems",
-            "$defs" if !moves.defs_stay.contains(&source) => "x-defs",
-            _ => part,
+/// One part of a rewritten pointer.
+enum Part {
+    /// The part of the source pointer at this index.
+    Source(usize),
+    /// A new part, as a pointer part (with `~0` and `~1`).
+    New(String),
+}
+
+/// The fragment `#/...` of a rewritten pointer. A part of the source keeps
+/// its raw text when there is one. Any other part gets `%` escapes where a
+/// URI fragment cannot have the character as it is.
+fn fragment_text(new: &[Part], parts: &[&str], raw: Option<&[&str]>) -> String {
+    let mut out = String::from("#");
+    for part in new {
+        out.push('/');
+        match part {
+            Part::Source(index) => match (raw.and_then(|raw| raw.get(*index)), parts.get(*index)) {
+                (Some(raw), _) => out.push_str(raw),
+                (None, Some(part)) => push_escaped(&mut out, part),
+                (None, None) => {}
+            },
+            Part::New(text) => push_escaped(&mut out, text),
+        }
+    }
+    out
+}
+
+/// Adds `text` with each byte that RFC 3986 does not allow in a fragment as
+/// `%XX`.
+fn push_escaped(out: &mut String, text: &str) {
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+}
+
+/// What happens to one reference.
+enum Rewrite {
+    Keep,
+    To(String),
+    /// A reference to an `$anchor` that the step did not find.
+    UnknownAnchor,
+}
+
+/// The JSON pointer of a place, for a note.
+fn path_pointer(path: &[PathPart]) -> String {
+    let mut pointer = String::from("#");
+    for part in path {
+        match part {
+            PathPart::Name(name) => pointer = util::child_pointer(&pointer, name),
+            PathPart::Index(index) => pointer = format!("{pointer}/{index}"),
+        }
+    }
+    pointer
+}
+
+/// The value at a place, to change.
+fn value_at<'a>(document: &'a mut Value, path: &[PathPart]) -> Option<&'a mut Value> {
+    let mut value = document;
+    for part in path {
+        value = match (part, value) {
+            (PathPart::Name(name), value) => util::get_mut(value, name)?,
+            (PathPart::Index(index), Value::Array(items)) => items.get_mut(*index)?,
+            _ => return None,
         };
-        moved.push('/');
-        moved.push_str(new);
-        source.push('/');
-        source.push_str(part);
     }
-    (moved != target).then_some(moved)
+    Some(value)
 }
 
-/// The pointers of the objects that have both `$defs` and `x-defs`. The walk
-/// keeps its own stack, so a deep document cannot use up the call stack.
-fn defs_that_stay(document: &Value) -> Vec<String> {
-    enum Part<'a> {
-        Name(&'a str),
-        Index(usize),
+/// The fragment of a URI with each `%XX` as its byte. A fragment that is
+/// not valid UTF-8 after that stays as it is.
+fn percent_decode(text: &str) -> String {
+    if !text.contains('%') {
+        return text.to_string();
     }
-    let mut found = Vec::new();
-    let mut path: Vec<Part> = Vec::new();
-    let mut stack: Vec<(usize, Option<Part>, &Value)> = vec![(0, None, document)];
-    while let Some((depth, part, value)) = stack.pop() {
-        path.truncate(depth.saturating_sub(1));
-        if let Some(part) = part {
-            path.push(part);
-        }
-        match value {
-            Value::Object(members) => {
-                if value.get("$defs").is_some() && value.get("x-defs").is_some() {
-                    let mut pointer = String::from("#");
-                    for part in &path {
-                        match part {
-                            Part::Name(name) => pointer = util::child_pointer(&pointer, name),
-                            Part::Index(index) => pointer = format!("{pointer}/{index}"),
-                        }
-                    }
-                    found.push(pointer);
-                }
-                for (name, child) in members.iter().filter(|(_, child)| child.is_container()) {
-                    stack.push((depth + 1, Some(Part::Name(name)), child));
-                }
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = bytes
+            .get(at + 1..at + 3)
+            .filter(|pair| pair.iter().all(u8::is_ascii_hexdigit))
+            .and_then(|pair| std::str::from_utf8(pair).ok());
+        match (bytes[at], hex.and_then(|pair| u8::from_str_radix(pair, 16).ok())) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                at += 3;
             }
-            Value::Array(items) => {
-                for (index, child) in items.iter().enumerate().filter(|(_, child)| child.is_container()) {
-                    stack.push((depth + 1, Some(Part::Index(index)), child));
-                }
+            (byte, _) => {
+                out.push(byte);
+                at += 1;
             }
-            _ => {}
         }
     }
-    found
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
 }
 
 #[cfg(test)]
@@ -1037,38 +1668,20 @@ mod tests {
 
     #[test]
     fn rewrites_refs_to_webhooks_and_to_defs() {
-        let moves = Moves { webhooks: true, path_items: true, defs_stay: Vec::new() };
-        let rewrite = |target: &str| rewrite_ref(target, &moves);
-        assert_eq!(rewrite("#/webhooks/newPet"), Some("#/x-webhooks/newPet".to_string()));
-        assert_eq!(rewrite("#/webhooks"), Some("#/x-webhooks".to_string()));
-        assert_eq!(rewrite("#/webhooksOther/a"), None);
-        assert_eq!(rewrite("#/components/pathItems/P"), Some("#/components/x-pathItems/P".to_string()));
-        assert_eq!(rewrite("#/paths/pathItems"), None);
-        assert_eq!(
-            rewrite("#/components/schemas/A/$defs/B/$defs/C"),
-            Some("#/components/schemas/A/x-defs/B/x-defs/C".to_string())
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{"/a":{"$ref":"#/webhooks/w"},"/b":{"$ref":"#/components/pathItems/P"},"/c":{"$ref":"#/webhooksOther/a"},"/d":{"$ref":"other.yaml#/$defs/B"},"/e":{"$ref":"#"}},"webhooks":{"w":{}},"components":{"pathItems":{"P":{}},"schemas":{"A":{"$defs":{"B":{"$defs":{"C":{"type":"string"}}}}},"R":{"$ref":"#/components/schemas/A/$defs/B/$defs/C"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{"/a":{"$ref":"#/x-webhooks/w"},"/b":{"$ref":"#/components/x-pathItems/P"},"/c":{"$ref":"#/webhooksOther/a"},"/d":{"$ref":"other.yaml#/$defs/B"},"/e":{"$ref":"#"}},"x-webhooks":{"w":{}},"components":{"x-pathItems":{"P":{}},"schemas":{"A":{"x-defs":{"B":{"x-defs":{"C":{"type":"string"}}}}},"R":{"$ref":"#/components/schemas/A/x-defs/B/x-defs/C"}}}}"##,
         );
-        assert_eq!(rewrite("#/components/schemas/Pet"), None);
-        assert_eq!(rewrite("other.yaml#/$defs/B"), None);
-        assert_eq!(rewrite("#"), None);
-        assert_eq!(rewrite("#anchor"), None);
+        assert_eq!(notes.len(), 4);
     }
 
     #[test]
-    fn a_ref_follows_only_the_places_that_move() {
-        let moves = Moves {
-            webhooks: false,
-            path_items: false,
-            defs_stay: vec!["#/components/schemas/A".to_string()],
-        };
-        let rewrite = |target: &str| rewrite_ref(target, &moves);
-        assert_eq!(rewrite("#/webhooks/newPet"), None);
-        assert_eq!(rewrite("#/components/pathItems/P"), None);
-        assert_eq!(rewrite("#/components/schemas/A/$defs/B"), None);
-        assert_eq!(
-            rewrite("#/components/schemas/A/$defs/B/$defs/C"),
-            Some("#/components/schemas/A/$defs/B/x-defs/C".to_string())
-        );
+    fn decodes_percent_escapes() {
+        assert_eq!(percent_decode("/a%24defs/%7Bid%7D"), "/a$defs/{id}");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz%2"), "%zz%2");
+        // Bytes that are not UTF-8 leave the text as it is.
+        assert_eq!(percent_decode("%ff"), "%ff");
     }
 
     #[test]
@@ -1081,12 +1694,6 @@ mod tests {
         );
         assert_eq!(notes.len(), 3);
         assert!(notes.iter().all(|note| note.level == Level::Warning));
-    }
-
-    #[test]
-    fn finds_the_objects_whose_defs_stay() {
-        let document = parse(r#"{"a":{"b~/c":[{"$defs":{},"x-defs":{}}]},"$defs":{},"d":{"$defs":{}}}"#);
-        assert_eq!(defs_that_stay(&document), ["#/a/b~0~1c/0"]);
     }
 
     #[test]
@@ -1137,9 +1744,47 @@ mod tests {
             r#"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"security":[{"mtls":[]},{"key":[]},{"mtls":[],"key":[]},{}],"paths":{"/a":{"get":{"security":[{"mtls":[]}],"responses":{"200":{"description":"ok"}}}}},"components":{"securitySchemes":{"mtls":{"type":"mutualTLS","description":"Client cert"},"key":{"type":"apiKey","in":"header","name":"X-Key"}}}}"#,
             r#"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"security":[{"key":[]},{"key":[]},{}],"paths":{"/a":{"get":{"security":[],"responses":{"200":{"description":"ok"}},"x-security":[{"mtls":[]}]}}},"components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"X-Key"}},"x-securitySchemes":{"mtls":{"type":"mutualTLS","description":"Client cert"}}},"x-security":[{"mtls":[]},{"key":[]},{"mtls":[],"key":[]},{}]}"#,
         );
+        let pointers: Vec<&str> = notes.iter().map(|note| note.pointer.as_str()).collect();
+        // The operation now says that it needs no security, so it has a note
+        // of its own.
+        assert_eq!(pointers, ["#/components/securitySchemes/mtls", "#/paths/~1a/get/security"]);
+        assert!(notes.iter().all(|note| note.level == Level::Warning));
+    }
+
+    #[test]
+    fn a_security_that_becomes_empty_says_so_in_a_note() {
+        // Regression: `security: []` says that a call needs no security, and
+        // the note did not say so.
+        let notes = document_case(
+            r#"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"security":[{"mtls":[]}],"paths":{},"components":{"securitySchemes":{"mtls":{"type":"mutualTLS"}}}}"#,
+            r#"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"security":[],"paths":{},"components":{"securitySchemes":{},"x-securitySchemes":{"mtls":{"type":"mutualTLS"}}},"x-security":[{"mtls":[]}]}"#,
+        );
+        assert_eq!(notes.len(), 2);
+        assert_eq!(notes[1].pointer, "#/security");
+        assert!(notes[1].message.contains("needs no security"));
+    }
+
+    #[test]
+    fn roles_of_schemes_that_are_not_oauth2_go() {
+        // Regression: 3.0 says that the list MUST be empty for these schemes.
+        let notes = document_case(
+            r#"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"security":[{"key":["admin"],"basic":["read"],"oauth":["write"]}],"responses":{"200":{"description":"ok"}}}}},"components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"X-Key"},"basic":{"type":"http","scheme":"basic"},"oauth":{"type":"oauth2","flows":{}}}}}"#,
+            r#"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"security":[{"key":[],"basic":[],"oauth":["write"]}],"responses":{"200":{"description":"ok"}},"x-security":[{"key":["admin"],"basic":["read"],"oauth":["write"]}]}}},"components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"X-Key"},"basic":{"type":"http","scheme":"basic"},"oauth":{"type":"oauth2","flows":{}}}}}"#,
+        );
         assert_eq!(notes.len(), 1);
-        assert_eq!(notes[0].level, Level::Warning);
-        assert_eq!(notes[0].pointer, "#/components/securitySchemes/mtls");
+        assert_eq!(notes[0].pointer, "#/paths/~1a/get/security");
+    }
+
+    #[test]
+    fn a_mutual_tls_scheme_whose_name_is_taken_stays() {
+        // Regression: the scheme went into `x-securitySchemes` next to a
+        // member with the same name, which gave a duplicate key.
+        let notes = document_case(
+            r#"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"security":[{"mtls":[]}],"paths":{},"components":{"x-securitySchemes":{"mtls":{"type":"x"}},"securitySchemes":{"mtls":{"type":"mutualTLS"}}}}"#,
+            r#"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"security":[{"mtls":[]}],"paths":{},"components":{"x-securitySchemes":{"mtls":{"type":"x"}},"securitySchemes":{"mtls":{"type":"mutualTLS"}}}}"#,
+        );
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].message.contains("the scheme stays"));
     }
 
     // --- Schema: types and null -------------------------------------------
@@ -1161,7 +1806,7 @@ mod tests {
     fn a_type_array_with_several_types_becomes_an_any_of() {
         let notes = schema_case(
             r#"{"description":"D","type":["string","integer","null"],"minLength":2}"#,
-            r#"{"description":"D","anyOf":[{"type":"string"},{"type":"integer"}],"minLength":2,"nullable":true}"#,
+            r#"{"description":"D","anyOf":[{"type":"string","nullable":true},{"type":"integer"}],"minLength":2}"#,
         );
         assert_eq!(notes.len(), 1);
         assert_eq!(notes[0].level, Level::Info);
@@ -1182,33 +1827,56 @@ mod tests {
 
     #[test]
     fn the_null_type_alone_becomes_a_nullable_enum() {
-        let notes = schema_case(r#"{"type":"null"}"#, r#"{"enum":[null],"nullable":true}"#);
+        // 3.0 reads `nullable` only next to a `type`.
+        let notes = schema_case(r#"{"type":"null"}"#, r#"{"type":"string","enum":[null],"nullable":true}"#);
         assert_eq!(notes, Vec::new());
-        schema_case(r#"{"type":["null"],"description":"D"}"#, r#"{"enum":[null],"description":"D","nullable":true}"#);
-        schema_case(r#"{"type":"null","enum":[null]}"#, r#"{"enum":[null],"nullable":true}"#);
+        schema_case(
+            r#"{"type":["null"],"description":"D"}"#,
+            r#"{"type":"string","description":"D","enum":[null],"nullable":true}"#,
+        );
+        schema_case(r#"{"type":"null","enum":[null]}"#, r#"{"type":"string","enum":[null],"nullable":true}"#);
     }
 
     #[test]
-    fn a_null_member_of_one_of_becomes_nullable() {
+    fn a_null_member_next_to_refs_stays_as_a_typed_null_schema() {
+        // Regression: the group got `nullable` with no `type`, which 3.0
+        // ignores, so `null` was no longer valid.
         let notes = schema_case(
             r##"{"oneOf":[{"$ref":"#/components/schemas/B"},{"type":"null"}]}"##,
-            r##"{"oneOf":[{"$ref":"#/components/schemas/B"}],"nullable":true}"##,
+            r##"{"oneOf":[{"$ref":"#/components/schemas/B"},{"type":"string","enum":[null],"nullable":true}]}"##,
         );
         assert_eq!(notes, Vec::new());
     }
 
     #[test]
-    fn a_null_member_of_any_of_becomes_nullable_and_the_others_stay() {
+    fn a_null_member_goes_into_a_member_with_a_type() {
+        // Regression: the Pydantic shape `anyOf: [X, {type: null}]` gave
+        // `nullable` next to the `anyOf`, with no `type`.
+        let notes = document_case(
+            &with_schema("3.1.0", r#"{"type":"object","properties":{"s":{"anyOf":[{"type":"string"},{"type":"null"}]}},"example":{"s":null}}"#),
+            &with_schema("3.0.4", r#"{"type":"object","properties":{"s":{"anyOf":[{"type":"string","nullable":true}]}},"example":{"s":null}}"#),
+        );
+        assert_eq!(notes, Vec::new());
+        // A member that could reject `null` next to its type does not take it.
+        schema_case(
+            r##"{"oneOf":[{"type":"string","enum":["a"]},{"$ref":"#/components/schemas/B"},{"type":"integer"},{"type":"null"}]}"##,
+            r##"{"oneOf":[{"type":"string","enum":["a"]},{"$ref":"#/components/schemas/B"},{"type":"integer","nullable":true}]}"##,
+        );
+    }
+
+    #[test]
+    fn a_null_member_with_keywords_of_its_own_stays() {
+        // Regression: the `description` of the null member got lost.
         schema_case(
             r#"{"anyOf":[{"type":"string"},{"type":"null","description":"none"},{"type":"integer"}]}"#,
-            r#"{"anyOf":[{"type":"string"},{"type":"integer"}],"nullable":true}"#,
+            r#"{"anyOf":[{"type":"string"},{"type":"string","description":"none","enum":[null],"nullable":true},{"type":"integer"}]}"#,
         );
     }
 
     #[test]
     fn an_enum_of_null_and_a_const_of_null_are_null_members() {
-        schema_case(r#"{"oneOf":[{"type":"string"},{"enum":[null]}]}"#, r#"{"oneOf":[{"type":"string"}],"nullable":true}"#);
-        schema_case(r#"{"anyOf":[{"type":"string"},{"const":null}]}"#, r#"{"anyOf":[{"type":"string"}],"nullable":true}"#);
+        schema_case(r#"{"oneOf":[{"type":"string"},{"enum":[null]}]}"#, r#"{"oneOf":[{"type":"string","nullable":true}]}"#);
+        schema_case(r#"{"anyOf":[{"type":"string"},{"const":null}]}"#, r#"{"anyOf":[{"type":"string","nullable":true}]}"#);
         // With a type, the enum is not a null schema.
         schema_case(
             r#"{"oneOf":[{"type":"string"},{"type":"string","enum":[null]}]}"#,
@@ -1220,14 +1888,23 @@ mod tests {
     fn null_members_fold_in_nested_schemas() {
         schema_case(
             r#"{"type":"object","properties":{"a":{"type":"array","items":{"oneOf":[{"type":"number"},{"type":"null"}]}}}}"#,
-            r#"{"type":"object","properties":{"a":{"type":"array","items":{"oneOf":[{"type":"number"}],"nullable":true}}}}"#,
+            r#"{"type":"object","properties":{"a":{"type":"array","items":{"oneOf":[{"type":"number","nullable":true}]}}}}"#,
         );
     }
 
     #[test]
     fn a_group_of_only_null_members_stays_with_nullable_enums() {
-        let notes = schema_case(r#"{"oneOf":[{"type":"null"}]}"#, r#"{"oneOf":[{"enum":[null],"nullable":true}]}"#);
+        let notes = schema_case(r#"{"oneOf":[{"type":"null"}]}"#, r#"{"oneOf":[{"type":"string","enum":[null],"nullable":true}]}"#);
         assert_eq!(notes, Vec::new());
+    }
+
+    #[test]
+    fn several_types_with_null_put_nullable_into_a_member() {
+        // Regression: `nullable` sat next to the `anyOf`, with no `type`.
+        schema_case(
+            r#"{"type":["string","integer","null"]}"#,
+            r#"{"anyOf":[{"type":"string","nullable":true},{"type":"integer"}]}"#,
+        );
     }
 
     // --- Schema: const, bounds, examples ----------------------------------
@@ -1244,7 +1921,37 @@ mod tests {
     #[test]
     fn const_wins_over_an_enum_and_a_null_const_is_nullable() {
         schema_case(r#"{"enum":["a","b"],"const":"a"}"#, r#"{"enum":["a"]}"#);
-        schema_case(r#"{"const":null}"#, r#"{"enum":[null],"nullable":true}"#);
+        schema_case(r#"{"const":null}"#, r#"{"enum":[null],"type":"string","nullable":true}"#);
+        // A type that is not null takes no null, in 3.1 as in 3.0.
+        schema_case(r#"{"type":"integer","const":null}"#, r#"{"type":"integer","enum":[null]}"#);
+    }
+
+    #[test]
+    fn a_const_that_is_not_in_the_enum_takes_no_value() {
+        // Regression: the `const` replaced the `enum`, so "c" became valid.
+        let notes = schema_case(r#"{"enum":["a","b"],"const":"c"}"#, r#"{"not":{}}"#);
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].level, Level::Info);
+        // Numbers are equal by value, objects with their members in any order.
+        schema_case(r#"{"enum":[1.0,2],"const":1}"#, r#"{"enum":[1]}"#);
+        schema_case(r#"{"enum":[{"a":1,"b":2}],"const":{"b":2,"a":1}}"#, r#"{"enum":[{"b":2,"a":1}]}"#);
+    }
+
+    #[test]
+    fn empty_required_and_enum_lists_go() {
+        // Regression: 3.0 takes `required` and `enum` only with one value or
+        // more.
+        let notes = schema_case(
+            r#"{"type":"object","required":[],"properties":{"s":{"type":"string","enum":[]}}}"#,
+            r#"{"type":"object","properties":{"s":{"type":"string","not":{}}}}"#,
+        );
+        assert_eq!(notes.len(), 1);
+        // With a `not` there already, the empty enum goes into an `allOf`.
+        schema_case(r#"{"enum":[],"not":{"type":"string"}}"#, r#"{"allOf":[{"not":{}}],"not":{"type":"string"}}"#);
+        schema_case(
+            r#"{"enum":[],"not":{"type":"string"},"allOf":[{"minimum":1}]}"#,
+            r#"{"not":{"type":"string"},"allOf":[{"minimum":1},{"not":{}}]}"#,
+        );
     }
 
     #[test]
@@ -1690,6 +2397,171 @@ mod tests {
     }
 
     #[test]
+    fn keywords_that_3_0_does_not_have_are_kept_as_extensions() {
+        // Regression: only a fixed list of keywords moved, so keywords of
+        // older drafts and of vendors made the output invalid.
+        let notes = schema_case(
+            r##"{"type":"string","is_image":true,"additionalItems":false,"$recursiveRef":"#","x-own":1,"nullable":true}"##,
+            r##"{"type":"string","x-is_image":true,"x-additionalItems":false,"x-recursiveRef":"#","x-own":1,"nullable":true}"##,
+        );
+        let pointers: Vec<&str> = notes.iter().map(|note| note.pointer.as_str()).collect();
+        assert_eq!(
+            pointers,
+            [
+                "#/components/schemas/A/is_image",
+                "#/components/schemas/A/additionalItems",
+                "#/components/schemas/A/$recursiveRef",
+            ]
+        );
+        assert!(notes.iter().all(|note| note.level == Level::Warning));
+    }
+
+    #[test]
+    fn an_array_gets_items() {
+        // Regression: 3.0 says that `items` MUST be there for an array.
+        schema_case(r#"{"type":"array"}"#, r#"{"type":"array","items":{}}"#);
+        schema_case(r#"{"type":["array","string"]}"#, r#"{"anyOf":[{"type":"array","items":{}},{"type":"string"}]}"#);
+        // The `items` of the source go into the array member.
+        schema_case(
+            r#"{"type":["string","array"],"items":{"type":["string","null"]},"minItems":1}"#,
+            r#"{"anyOf":[{"type":"string"},{"type":"array","items":{"type":"string","nullable":true}}],"minItems":1}"#,
+        );
+    }
+
+    #[test]
+    fn unevaluated_properties_with_nothing_in_place_become_additional_properties() {
+        // Regression: the closed object became open in 3.0.
+        let notes = schema_case(
+            r#"{"type":"object","properties":{"a":{"type":"string"}},"unevaluatedProperties":{"type":["integer","null"]}}"#,
+            r#"{"type":"object","properties":{"a":{"type":"string"}},"additionalProperties":{"type":"integer","nullable":true}}"#,
+        );
+        assert_eq!(notes, Vec::new());
+        // With an `allOf`, the two keywords mean different things.
+        let notes = schema_case(
+            r#"{"allOf":[{"properties":{"a":{}}}],"unevaluatedProperties":false}"#,
+            r#"{"allOf":[{"properties":{"a":{}}}],"x-unevaluatedProperties":false}"#,
+        );
+        assert_eq!(notes.len(), 1);
+        // A reference into it follows.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"unevaluatedProperties":{"$defs":{"C":{}}}},"B":{"$ref":"#/components/schemas/A/unevaluatedProperties/$defs/C"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"additionalProperties":{"x-defs":{"C":{}}}},"B":{"$ref":"#/components/schemas/A/additionalProperties/x-defs/C"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_property_named_defs_is_not_renamed_in_a_ref() {
+        // Regression: each `$defs` part of a pointer became `x-defs`, also
+        // the name of a property, which the walk does not rename.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"type":"object","properties":{"$defs":{"type":"object","properties":{"b":{"type":"string"}}}}},"B":{"$ref":"#/components/schemas/A/properties/$defs/properties/b"},"$defs":{"type":"string"},"C":{"$ref":"#/components/schemas/$defs"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"type":"object","properties":{"$defs":{"type":"object","properties":{"b":{"type":"string"}}}}},"B":{"$ref":"#/components/schemas/A/properties/$defs/properties/b"},"$defs":{"type":"string"},"C":{"$ref":"#/components/schemas/$defs"}}}}"##,
+        );
+        assert_eq!(notes, Vec::new());
+    }
+
+    #[test]
+    fn refs_follow_moves_below_moves_in_extensions_and_with_percent_escapes() {
+        // The `items` of `B` move into its array member, below a `$defs`
+        // that becomes `x-defs`, and a `$defs` below them moves too.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"$defs":{"B":{"type":["string","array"],"items":{"$defs":{"C":{"type":"integer"}}}}}},"D":{"$ref":"#/components/schemas/A/$defs/B/items/$defs/C"},"E":{"$ref":"#/components/schemas/A/%24defs/B"},"F":{"x-ref":{"$ref":"#/components/schemas/A/$defs/B"}}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"x-defs":{"B":{"anyOf":[{"type":"string"},{"type":"array","items":{"x-defs":{"C":{"type":"integer"}}}}]}}},"D":{"$ref":"#/components/schemas/A/x-defs/B/anyOf/1/items/x-defs/C"},"E":{"$ref":"#/components/schemas/A/x-defs/B"},"F":{"x-ref":{"$ref":"#/components/schemas/A/x-defs/B"}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_ref_to_an_anchor_becomes_a_pointer() {
+        // Regression: `#a` pointed to nothing in 3.0, which has no anchors.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"$defs":{"N":{"$anchor":"a","type":"string"}}},"B":{"$ref":"#a"},"C":{"$ref":"#nowhere"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"x-defs":{"N":{"x-anchor":"a","type":"string"}}},"B":{"$ref":"#/components/schemas/A/x-defs/N"},"C":{"$ref":"#nowhere"}}}}"##,
+        );
+        let last = notes.last().map(|note| note.pointer.as_str());
+        assert_eq!(last, Some("#/components/schemas/C/$ref"));
+    }
+
+    #[test]
+    fn a_string_with_the_media_type_of_a_file_is_binary() {
+        // Regression: `contentMediaType: image/png` became a text string.
+        let notes = schema_case(
+            r#"{"type":"string","contentMediaType":"image/png"}"#,
+            r#"{"type":"string","x-contentMediaType":"image/png","format":"binary"}"#,
+        );
+        assert_eq!(notes, vec![kept("#/components/schemas/A/contentMediaType", "contentMediaType", "x-contentMediaType")]);
+        // Text stays text.
+        schema_case(
+            r#"{"type":"string","contentMediaType":"application/json"}"#,
+            r#"{"type":"string","x-contentMediaType":"application/json"}"#,
+        );
+        schema_case(r#"{"type":"string","contentMediaType":"text/html"}"#, r#"{"type":"string","x-contentMediaType":"text/html"}"#);
+    }
+
+    #[test]
+    fn refs_follow_members_of_a_group_that_move() {
+        // The null member goes, so the member after it moves up. The `$ref`
+        // goes in front of the `allOf`, so its members move down.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"anyOf":[{"type":"null"},{"type":"object","properties":{"p":{"$defs":{"q":{"type":"string"}}}}}]},"B":{"$ref":"#/components/schemas/X","description":"d","allOf":[{"properties":{"z":{"$defs":{"w":{"type":"string"}}}}}]},"R1":{"$ref":"#/components/schemas/A/anyOf/1/properties/p/$defs/q"},"R2":{"$ref":"#/components/schemas/B/allOf/0/properties/z/$defs/w"},"X":{}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"anyOf":[{"type":"object","properties":{"p":{"x-defs":{"q":{"type":"string"}}}},"nullable":true}]},"B":{"description":"d","allOf":[{"$ref":"#/components/schemas/X"},{"properties":{"z":{"x-defs":{"w":{"type":"string"}}}}}]},"R1":{"$ref":"#/components/schemas/A/anyOf/0/properties/p/x-defs/q"},"R2":{"$ref":"#/components/schemas/B/allOf/1/properties/z/x-defs/w"},"X":{}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_ref_to_an_anchor_in_a_member_that_moved_finds_it() {
+        // The anchor is in the third member, which becomes the second.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"anyOf":[{"type":"null"},{"type":"string"},{"$anchor":"o","type":"object"}]},"R":{"$ref":"#o"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"anyOf":[{"type":"string","nullable":true},{"x-anchor":"o","type":"object"}]},"R":{"$ref":"#/components/schemas/A/anyOf/1"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_rewritten_ref_keeps_its_percent_escapes() {
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"$defs":{"c d":{"type":"string"}}},"R":{"$ref":"#/components/schemas/A/%24defs/c%20d"},"S":{"$ref":"#/components/schemas/A/$defs/c%20d"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"x-defs":{"c d":{"type":"string"}}},"R":{"$ref":"#/components/schemas/A/x-defs/c%20d"},"S":{"$ref":"#/components/schemas/A/x-defs/c%20d"}}}}"##,
+        );
+        // A new part gets escapes too.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"$defs":{"c d":{"$anchor":"a"}}},"R":{"$ref":"#a"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"x-defs":{"c d":{"x-anchor":"a"}}},"R":{"$ref":"#/components/schemas/A/x-defs/c%20d"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn refs_in_example_data_do_not_change() {
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"responses":{"default":{"$ref":"#/components/responses/R"},"200":{"description":"ok","content":{"a/b":{"example":{"$ref":"#/components/schemas/A/$defs/B"},"schema":{"$ref":"#/components/schemas/A/$defs/B"}},"c/d":{"examples":{"default":{"$ref":"#/components/examples/E"},"e":{"value":{"$ref":"#nope"}}}}}}}}}},"components":{"responses":{"R":{"description":"r"}},"examples":{"E":{"value":1}},"schemas":{"A":{"$defs":{"B":{"type":"string"}},"default":{"$ref":"#/components/schemas/A/$defs/B"},"properties":{"default":{"$ref":"#/components/schemas/A/$defs/B"}}}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"responses":{"default":{"$ref":"#/components/responses/R"},"200":{"description":"ok","content":{"a/b":{"example":{"$ref":"#/components/schemas/A/$defs/B"},"schema":{"$ref":"#/components/schemas/A/x-defs/B"}},"c/d":{"examples":{"default":{"$ref":"#/components/examples/E"},"e":{"value":{"$ref":"#nope"}}}}}}}}}},"components":{"responses":{"R":{"description":"r"}},"examples":{"E":{"value":1}},"schemas":{"A":{"x-defs":{"B":{"type":"string"}},"default":{"$ref":"#/components/schemas/A/$defs/B"},"properties":{"default":{"$ref":"#/components/schemas/A/x-defs/B"}}}}}}"##,
+        );
+        // No warning about an anchor in the example value.
+        assert_eq!(notes, vec![kept("#/components/schemas/A/$defs", "$defs", "x-defs")]);
+    }
+
+    #[test]
+    fn roles_of_a_scheme_that_is_a_ref_to_an_api_key_go() {
+        let (document, _) = run(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"security":[{"r":["admin"]}],"paths":{},"components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"X"},"r":{"$ref":"#/components/securitySchemes/key"},"loop":{"$ref":"#/components/securitySchemes/loop"}}}}"##,
+        );
+        assert_eq!(document.get("security").map(|value| value.to_json(0)), Some(r#"[{"r":[]}]"#.to_string()));
+    }
+
+    #[test]
+    fn an_extension_that_the_step_makes_next_to_a_ref_moves_the_ref_into_an_all_of() {
+        let notes = schema_case(
+            r##"{"$ref":"#/components/schemas/B","$id":"https://example.com/b","$schema":"https://json-schema.org/draft/2020-12/schema","x-a":1}"##,
+            r##"{"allOf":[{"$ref":"#/components/schemas/B"}],"x-id":"https://example.com/b","x-a":1}"##,
+        );
+        assert_eq!(notes.len(), 2);
+    }
+
+    #[test]
+    fn a_json_null_in_a_type_list_is_the_null_type() {
+        schema_case(r#"{"type":["string",null]}"#, r#"{"type":"string","nullable":true}"#);
+    }
+
+    #[test]
     fn converting_a_converted_document_changes_nothing_more() {
         let source = r##"{"openapi":"3.1.0","info":{"title":"T","version":"1","summary":"S"},"paths":{"/a":{"get":{"security":[{"m":[]}],"responses":{"200":{"description":"ok","content":{"a/b":{"schema":{"$ref":"#/components/schemas/A/$defs/B","description":"d"}}}}}}}},"webhooks":{"w":{}},"components":{"securitySchemes":{"m":{"type":"mutualTLS"}},"schemas":{"A":{"$defs":{"B":{"type":["string","integer","null"],"examples":[1,2],"exclusiveMinimum":0,"$comment":"c"}},"prefixItems":[{"const":1}],"items":false}}}}"##;
         let (once, _) = run(source);
@@ -1706,7 +2578,7 @@ mod tests {
     fn converts_a_larger_document() {
         let notes = document_case(
             r##"{"openapi":"3.1.0","info":{"title":"Pets","version":"1","license":{"name":"Apache 2.0","identifier":"Apache-2.0"}},"paths":{"/pets":{"get":{"parameters":[{"name":"limit","in":"query","schema":{"type":["integer","null"],"exclusiveMinimum":0,"examples":[10]}}],"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Pet"}}}}}}},"post":{"requestBody":{"content":{"application/octet-stream":{"schema":{"contentMediaType":"application/octet-stream"}}}},"responses":{"201":{"description":"made"}}}}},"components":{"schemas":{"Pet":{"type":"object","properties":{"id":{"type":"string","$comment":"uuid soon"},"kind":{"const":"pet"},"owner":{"oneOf":[{"$ref":"#/components/schemas/Owner"},{"type":"null"}]},"photo":{"type":"string","contentEncoding":"base64"}}},"Owner":{"type":"object","properties":{"name":{"type":["string","null"]}}}}}}"##,
-            r##"{"openapi":"3.0.4","info":{"title":"Pets","version":"1","license":{"name":"Apache 2.0","x-identifier":"Apache-2.0"}},"paths":{"/pets":{"get":{"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":0,"exclusiveMinimum":true,"example":10,"nullable":true}}],"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Pet"}}}}}}},"post":{"requestBody":{"content":{"application/octet-stream":{"schema":{"format":"binary","type":"string"}}}},"responses":{"201":{"description":"made"}}}}},"components":{"schemas":{"Pet":{"type":"object","properties":{"id":{"type":"string","x-comment":"uuid soon"},"kind":{"enum":["pet"]},"owner":{"oneOf":[{"$ref":"#/components/schemas/Owner"}],"nullable":true},"photo":{"type":"string","format":"byte"}}},"Owner":{"type":"object","properties":{"name":{"type":"string","nullable":true}}}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"Pets","version":"1","license":{"name":"Apache 2.0","x-identifier":"Apache-2.0"}},"paths":{"/pets":{"get":{"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":0,"exclusiveMinimum":true,"example":10,"nullable":true}}],"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Pet"}}}}}}},"post":{"requestBody":{"content":{"application/octet-stream":{"schema":{"format":"binary","type":"string"}}}},"responses":{"201":{"description":"made"}}}}},"components":{"schemas":{"Pet":{"type":"object","properties":{"id":{"type":"string","x-comment":"uuid soon"},"kind":{"enum":["pet"]},"owner":{"oneOf":[{"$ref":"#/components/schemas/Owner"},{"type":"string","enum":[null],"nullable":true}]},"photo":{"type":"string","format":"byte"}}},"Owner":{"type":"object","properties":{"name":{"type":"string","nullable":true}}}}}}"##,
         );
         assert_eq!(
             notes,

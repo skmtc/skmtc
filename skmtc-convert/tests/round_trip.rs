@@ -279,7 +279,6 @@ fn v3_0_to_v3_2() {
 }
 
 #[test]
-#[ignore = "3.0 to 2.0 moves components.x-* to x-components but leaves #/components/x-* refs (x-pathItems)"]
 fn v3_1_to_v2_0() {
     check_pair(Version::V3_1, Version::V2_0);
 }
@@ -295,7 +294,6 @@ fn v3_1_to_v3_2() {
 }
 
 #[test]
-#[ignore = "3.0 to 2.0 moves components.x-* to x-components but leaves #/components/x-* refs (x-querystring-parameters)"]
 fn v3_2_to_v2_0() {
     check_pair(Version::V3_2, Version::V2_0);
 }
@@ -430,7 +428,7 @@ fn v3_0_schema_forms_come_back_after_3_1() {
 }
 
 #[test]
-#[ignore = "3.2 to 3.1 writes dataValue as value, drops xml nodeType element and copies media type refs; 3.1 to 3.2 cannot restore them"]
+#[ignore = "the 3.2 fixture uses forms that 3.2 to 3.1 maps to plain 3.1 by design (Example dataValue becomes value, xml nodeType element on an object schema is dropped, a $ref to components.mediaTypes is replaced with a copy), and 3.1 to 3.2 cannot tell them apart from plain 3.1"]
 fn v3_2_down_to_v3_1_and_up_again_is_the_same() {
     let source = with_version(&fixture(Version::V3_2), Version::V3_2);
     let down = convert_to(&source, Version::V3_1);

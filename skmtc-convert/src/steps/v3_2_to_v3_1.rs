@@ -32,6 +32,50 @@ const QUERYSTRING_COMPONENTS: &str = "#/components/x-querystring-parameters/";
 const QUERYSTRING_PARAMETERS: &str = "x-querystring-parameters";
 const MEDIA_TYPES: &str = "#/components/mediaTypes/";
 const X_MEDIA_TYPES: &str = "#/components/x-mediaTypes/";
+const SECURITY_SCHEMES: &str = "#/components/securitySchemes/";
+
+/// The start of the URIs of the JSON Schema dialect and meta-schema of 3.2,
+/// and the URIs that 3.1 has for them.
+const DIALECT_3_2: &str = "https://spec.openapis.org/oas/3.2/dialect/";
+const META_3_2: &str = "https://spec.openapis.org/oas/3.2/meta/";
+const DIALECT_3_1: &str = "https://spec.openapis.org/oas/3.1/dialect/base";
+const META_3_1: &str = "https://spec.openapis.org/oas/3.1/meta/base";
+
+/// The keys whose value is data, such as an example payload. A `$ref` in
+/// there is part of the data, not a reference, so it never changes.
+const DATA_KEYS: [&str; 9] =
+    ["example", "value", "dataValue", "x-dataValue", "serializedValue", "x-serializedValue", "default", "const", "enum"];
+
+/// The keys whose value is a map from names to objects. The names are not
+/// keywords: a property called `example` is a schema, not data.
+const NAME_MAPS: [&str; 26] = [
+    "paths",
+    "webhooks",
+    "schemas",
+    "responses",
+    "parameters",
+    "examples",
+    "requestBodies",
+    "headers",
+    "securitySchemes",
+    "links",
+    "callbacks",
+    "pathItems",
+    "mediaTypes",
+    "x-mediaTypes",
+    "x-querystring-parameters",
+    "additionalOperations",
+    "x-additionalOperations",
+    "content",
+    "encoding",
+    "variables",
+    "properties",
+    "patternProperties",
+    "$defs",
+    "definitions",
+    "dependentSchemas",
+    "scopes",
+];
 
 /// The OAuth flows that 3.1 has.
 const FLOWS: [&str; 4] = ["implicit", "password", "clientCredentials", "authorizationCode"];
@@ -67,6 +111,16 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     };
     members.insert(0, ("openapi".into(), util::string(Version::V3_1.text())));
 
+    // In 3.2 `$self` is the base URI of the document. 3.1 has no such field,
+    // so a relative reference would resolve against the place the document
+    // is read from. Each one is resolved against `$self` first, and one
+    // that leads into this document becomes a fragment. This runs before
+    // the walk, so the walk sees only local references to this document.
+    let base = util::str_at(document, "$self").map(|text| without_fragment(text).to_string());
+    if let Some(base) = &base {
+        resolve_against_self(document, base, notes);
+    }
+
     let mut cx = Cx {
         notes,
         querystring: querystring_components(document),
@@ -75,9 +129,18 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         inlines_left: MAX_INLINES,
         copy_budget: COPY_BUDGET.saturating_add(node_count(document).saturating_mul(4)),
         moves: BTreeMap::new(),
+        base,
+        security_schemes: security_scheme_names(document),
+        moved_operations: BTreeSet::new(),
+        moved_operation_ids: BTreeSet::new(),
+        links: Vec::new(),
     };
 
+    json_schema_dialect(&mut cx, document);
     move_fields(&mut cx, document, "#", "root", &[("$self", "x-self")]);
+    field(&mut cx, document, "info", "#", 0, info);
+    field(&mut cx, document, "externalDocs", "#", 0, external_docs);
+    security(&mut cx, document, "#");
     list_field(&mut cx, document, "servers", "#", 0, server);
     list_field(&mut cx, document, "tags", "#", 0, tag);
     map_field(&mut cx, document, "paths", "#", 0, true, path_item);
@@ -88,6 +151,464 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
     // `#/components/mediaTypes/M/schema`. It can only be fixed once every
     // move is known, so this is a second pass over the whole document.
     rewrite_references(document, &cx.moves);
+    check_links(&mut cx);
+}
+
+/// A string in a place where it names another place.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// `$ref` of a Reference Object or a schema.
+    Ref,
+    /// `operationRef` of a Link Object.
+    OperationRef,
+    /// A value of `mapping`, or `defaultMapping`, of a Discriminator Object.
+    /// It can be a schema name, not a reference.
+    Mapping,
+    /// `$id` of a schema.
+    Id,
+    /// `externalValue` of an Example Object.
+    ExternalValue,
+}
+
+/// Calls `visit` with each string in a place that names another place, and
+/// whether it is inside a schema with an `$id` of its own (where a reference
+/// resolves against that `$id`, not against the document). Example data is
+/// not visited: a `$ref` in there is data. Iterative, so a deep document
+/// does not use up the stack.
+fn for_each_reference(document: &mut Value, visit: &mut dyn FnMut(Place, bool, &mut Box<str>)) {
+    // Each value, whether its keys are names (not keywords), and whether it
+    // is inside a schema with an `$id`.
+    let mut stack: Vec<(&mut Value, bool, bool)> = vec![(document, false, false)];
+    while let Some((value, names, scoped)) = stack.pop() {
+        match value {
+            Value::Array(items) => stack.extend(items.iter_mut().map(|item| (item, false, scoped))),
+            Value::Object(members) => {
+                if names {
+                    stack.extend(members.iter_mut().map(|(_, child)| (child, false, scoped)));
+                    continue;
+                }
+                let inner = scoped || members.iter().any(|(key, child)| &**key == "$id" && util::as_str(child).is_some());
+                for (key, child) in members.iter_mut() {
+                    match (&**key, child) {
+                        // A `$ref` next to an `$id` resolves against that `$id`.
+                        // A `$dynamicRef` is a URI reference in the same way.
+                        ("$ref" | "$dynamicRef", Value::String(text)) => visit(Place::Ref, inner, text),
+                        ("operationRef", Value::String(text)) => visit(Place::OperationRef, scoped, text),
+                        ("$id", Value::String(text)) => visit(Place::Id, scoped, text),
+                        ("externalValue", Value::String(text)) => visit(Place::ExternalValue, scoped, text),
+                        ("defaultMapping" | "x-defaultMapping", Value::String(text)) => {
+                            visit(Place::Mapping, inner, text)
+                        }
+                        ("mapping", Value::Object(entries)) => {
+                            for (_, entry) in entries.iter_mut() {
+                                if let Value::String(text) = entry {
+                                    visit(Place::Mapping, inner, text);
+                                }
+                            }
+                        }
+                        (key, _) if DATA_KEYS.contains(&key) => {}
+                        // The `examples` of a schema is a list of data. Any
+                        // other `examples` is a map of Example Objects.
+                        ("examples", Value::Array(_)) => {}
+                        (key, child) => stack.push((child, NAME_MAPS.contains(&key), inner)),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Resolves each relative reference against `base`, the `$self` of the
+/// document, and makes each reference into this document a fragment.
+fn resolve_against_self(document: &mut Value, base: &str, notes: &mut Vec<Note>) {
+    let mut count = 0;
+    for_each_reference(document, &mut |place, scoped, text| {
+        // Inside a schema with an `$id`, a reference resolves against that
+        // `$id`, which does not change.
+        if scoped {
+            return;
+        }
+        let new = match place {
+            Place::Ref | Place::OperationRef => rebased(base, text),
+            // A mapping value with none of these characters is a schema
+            // name, which 3.2 tries before a reference.
+            Place::Mapping if text.contains(['/', '#', ':']) => rebased(base, text),
+            Place::Mapping => None,
+            Place::Id | Place::ExternalValue => {
+                let resolved = resolve(base, text);
+                (resolved != **text).then_some(resolved)
+            }
+        };
+        if let Some(new) = new {
+            *text = new.into();
+            count += 1;
+        }
+    });
+    if count > 0 {
+        notes.push(Note::info(
+            "#",
+            format!("OpenAPI 3.1 has no `$self` to resolve references against: {count} references are resolved against it, and the ones into this document are fragments now."),
+        ));
+    }
+}
+
+/// The new text of a reference that is not a fragment alone: resolved
+/// against `base`, and only a fragment when it leads into this document.
+/// `None` when nothing changes.
+fn rebased(base: &str, reference: &str) -> Option<String> {
+    if reference.starts_with('#') {
+        return None;
+    }
+    let resolved = resolve(base, reference);
+    let (document, fragment) = split_fragment(&resolved);
+    if document == base {
+        return Some(format!("#{}", fragment.unwrap_or("")));
+    }
+    (resolved != reference).then_some(resolved)
+}
+
+fn split_fragment(uri: &str) -> (&str, Option<&str>) {
+    match uri.split_once('#') {
+        Some((before, fragment)) => (before, Some(fragment)),
+        None => (uri, None),
+    }
+}
+
+fn without_fragment(uri: &str) -> &str {
+    split_fragment(uri).0
+}
+
+/// The parts of a URI reference (RFC 3986 section 3). A part that is not
+/// there is `None`, an empty one is `Some("")`.
+struct UriParts<'a> {
+    scheme: Option<&'a str>,
+    authority: Option<&'a str>,
+    path: &'a str,
+    query: Option<&'a str>,
+    fragment: Option<&'a str>,
+}
+
+/// Where the `:` after the scheme is, for a URI that starts with a scheme.
+fn scheme_end(uri: &str) -> Option<usize> {
+    let end = uri.find(':')?;
+    let mut chars = uri[..end].chars();
+    let first = chars.next()?;
+    (first.is_ascii_alphabetic() && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
+        .then_some(end)
+}
+
+fn uri_parts(uri: &str) -> UriParts<'_> {
+    let (rest, fragment) = split_fragment(uri);
+    let (rest, query) = match rest.split_once('?') {
+        Some((before, query)) => (before, Some(query)),
+        None => (rest, None),
+    };
+    let (scheme, rest) = match scheme_end(rest) {
+        Some(end) => (Some(&rest[..end]), &rest[end + 1..]),
+        None => (None, rest),
+    };
+    let (authority, path) = match rest.strip_prefix("//") {
+        Some(after) => {
+            let end = after.find('/').unwrap_or(after.len());
+            (Some(&after[..end]), &after[end..])
+        }
+        None => (None, rest),
+    };
+    UriParts { scheme, authority, path, query, fragment }
+}
+
+/// Resolves `reference` against `base` (RFC 3986 section 5.2). A base with
+/// no scheme gives a reference that is still relative, to the place the
+/// base is relative to.
+fn resolve(base: &str, reference: &str) -> String {
+    let base = uri_parts(base);
+    let reference = uri_parts(reference);
+    let (scheme, authority, path, query) = if reference.scheme.is_some() {
+        (reference.scheme, reference.authority, remove_dot_segments(reference.path), reference.query)
+    } else if reference.authority.is_some() {
+        (base.scheme, reference.authority, remove_dot_segments(reference.path), reference.query)
+    } else if reference.path.is_empty() {
+        (base.scheme, base.authority, base.path.to_string(), reference.query.or(base.query))
+    } else if reference.path.starts_with('/') {
+        (base.scheme, base.authority, remove_dot_segments(reference.path), reference.query)
+    } else {
+        let merged = match base.path.rfind('/') {
+            Some(end) => format!("{}{}", &base.path[..=end], reference.path),
+            None if base.authority.is_some() => format!("/{}", reference.path),
+            None => reference.path.to_string(),
+        };
+        (base.scheme, base.authority, remove_dot_segments(&merged), reference.query)
+    };
+    let mut out = String::new();
+    if let Some(scheme) = scheme {
+        out.push_str(scheme);
+        out.push(':');
+    }
+    if let Some(authority) = authority {
+        out.push_str("//");
+        out.push_str(authority);
+    }
+    out.push_str(&path);
+    if let Some(query) = query {
+        out.push('?');
+        out.push_str(query);
+    }
+    if let Some(fragment) = reference.fragment {
+        out.push('#');
+        out.push_str(fragment);
+    }
+    out
+}
+
+/// Takes the `.` and `..` segments out of a path. A relative path keeps the
+/// `..` segments that go above its start, because the place they lead to is
+/// not known here.
+fn remove_dot_segments(path: &str) -> String {
+    let (absolute, body) = match path.strip_prefix('/') {
+        Some(body) => (true, body),
+        None => (false, path),
+    };
+    let mut out: Vec<&str> = Vec::new();
+    let mut ends_in_directory = false;
+    for segment in body.split('/') {
+        ends_in_directory = matches!(segment, "." | "..");
+        match segment {
+            "." => {}
+            ".." if out.last().is_some_and(|last| *last != "..") => {
+                out.pop();
+            }
+            ".." if !absolute => out.push(".."),
+            ".." => {}
+            _ => out.push(segment),
+        }
+    }
+    let mut result = if absolute { "/".to_string() } else { String::new() };
+    result.push_str(&out.join("/"));
+    if ends_in_directory && !out.is_empty() {
+        result.push('/');
+    }
+    result
+}
+
+/// Decodes `%XX` in the fragment of a reference. `None` for a broken one.
+fn percent_decode(text: &str) -> Option<String> {
+    if !text.contains('%') {
+        return Some(text.to_string());
+    }
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes[at] == b'%' {
+            let hex = std::str::from_utf8(bytes.get(at + 1..at + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            at += 3;
+        } else {
+            out.push(bytes[at]);
+            at += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Percent-encodes the characters that a URI fragment cannot hold as they
+/// are (RFC 3986 section 3.5).
+fn percent_encode_fragment(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_ascii_alphanumeric() || "-._~!$&'()*+,;=:@/?".contains(character) {
+            out.push(character);
+        } else {
+            push_percent_encoded(&mut out, character);
+        }
+    }
+    out
+}
+
+fn push_percent_encoded(out: &mut String, character: char) {
+    let mut buffer = [0; 4];
+    for byte in character.encode_utf8(&mut buffer).bytes() {
+        out.push_str(&format!("%{byte:02X}"));
+    }
+}
+
+/// The names of `components.securitySchemes`.
+fn security_scheme_names(document: &Value) -> BTreeSet<String> {
+    document
+        .get("components")
+        .and_then(|components| components.get("securitySchemes"))
+        .and_then(util::members)
+        .map(|members| members.iter().map(|(name, _)| name.to_string()).collect())
+        .unwrap_or_default()
+}
+
+/// 3.1 tools know only the 3.1 dialect, and the step has taken the 3.2
+/// keywords out of the schemas, so a 3.2 dialect becomes the 3.1 one.
+fn dialect_3_1(uri: &str) -> Option<&'static str> {
+    if uri.starts_with(DIALECT_3_2) {
+        Some(DIALECT_3_1)
+    } else if uri.starts_with(META_3_2) {
+        Some(META_3_1)
+    } else {
+        None
+    }
+}
+
+/// Sets `key` of `value` to the 3.1 form of a 3.2 dialect URI, with a note.
+fn downgrade_dialect(cx: &mut Cx, value: &mut Value, key: &str, pointer: &str) {
+    let Some((old, new)) = util::str_at(value, key).and_then(|old| Some((old.to_string(), dialect_3_1(old)?))) else {
+        return;
+    };
+    util::set(value, key, util::string(new));
+    cx.notes.push(Note::info(util::child_pointer(pointer, key), format!("The OpenAPI 3.2 dialect `{old}` is `{new}` in OpenAPI 3.1.")));
+}
+
+fn json_schema_dialect(cx: &mut Cx, document: &mut Value) {
+    downgrade_dialect(cx, document, "jsonSchemaDialect", "#");
+    // 3.2 allows a relative `jsonSchemaDialect`, 3.1 requires a full URI.
+    url_field(cx, document, "jsonSchemaDialect", "#");
+}
+
+/// A URL field that 3.2 allows to be relative and 3.1 does not: resolved
+/// against `$self` when that gives a full URL, else kept with a warning.
+fn url_field(cx: &mut Cx, owner: &mut Value, key: &str, pointer: &str) {
+    let Some(text) = util::str_at(owner, key).map(str::to_string) else {
+        return;
+    };
+    if scheme_end(&text).is_some() {
+        return;
+    }
+    let field_pointer = util::child_pointer(pointer, key);
+    let Some(resolved) = cx.base.as_deref().map(|base| resolve(base, &text)) else {
+        cx.warn(
+            &field_pointer,
+            format!("OpenAPI 3.1 requires a full URL in `{key}`, and `{text}` is relative with no `$self` to resolve it against: it is not changed."),
+        );
+        return;
+    };
+    if scheme_end(&resolved).is_some() {
+        cx.notes.push(Note::info(
+            field_pointer,
+            format!("OpenAPI 3.1 requires a full URL in `{key}`: the relative `{text}` is resolved against `$self` to `{resolved}`."),
+        ));
+        util::set(owner, key, util::string(&resolved));
+        return;
+    }
+    // A relative `$self` gives a URL that is still relative, but it leads to
+    // the same place as before, now that there is no `$self` to go through.
+    cx.warn(
+        &field_pointer,
+        format!("OpenAPI 3.1 requires a full URL in `{key}`, and `{text}` is relative to a `$self` that is relative too: it is `{resolved}` now, which is still relative."),
+    );
+    util::set(owner, key, util::string(&resolved));
+}
+
+fn info(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    url_field(cx, value, "termsOfService", pointer);
+    field(cx, value, "contact", pointer, depth, url_object);
+    field(cx, value, "license", pointer, depth, url_object);
+}
+
+/// A Contact, License or External Documentation Object: each has `url`.
+fn url_object(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    if skip(value, depth) {
+        return;
+    }
+    url_field(cx, value, "url", pointer);
+}
+
+fn external_docs(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
+    url_object(cx, value, pointer, depth);
+}
+
+/// The `security` list of the root or an operation. In 3.2 a name can be
+/// the URI of a security scheme. 3.1 allows only the names of
+/// `components.securitySchemes`, so a URI that leads to one becomes its name.
+fn security(cx: &mut Cx, owner: &mut Value, pointer: &str) {
+    let Some(Value::Array(requirements)) = util::get_mut(owner, "security") else {
+        return;
+    };
+    let list_pointer = util::child_pointer(pointer, "security");
+    for (index, requirement) in requirements.iter_mut().enumerate() {
+        let Value::Object(members) = requirement else {
+            continue;
+        };
+        let requirement_pointer = format!("{list_pointer}/{index}");
+        let mut kept: Vec<(Box<str>, Value)> = Vec::with_capacity(members.len());
+        for (name, scopes) in std::mem::take(members) {
+            let target = if cx.security_schemes.contains(&*name) { None } else { security_scheme_of(cx, &name) };
+            let name = match target {
+                Some(target) => {
+                    cx.notes.push(Note::info(
+                        requirement_pointer.clone(),
+                        format!("The security scheme `{name}` is named `{target}` in OpenAPI 3.1, which allows no URI here."),
+                    ));
+                    target.into_boxed_str()
+                }
+                None => {
+                    if !cx.security_schemes.contains(&*name) && name.contains(['/', '#', ':']) {
+                        cx.warn(
+                            &requirement_pointer,
+                            format!("OpenAPI 3.1 allows only the names of `components.securitySchemes` in a security requirement, and `{name}` is a URI that does not lead to one: it is not changed."),
+                        );
+                    }
+                    name
+                }
+            };
+            // Two names for the one scheme become one, with the scopes of both.
+            match kept.iter_mut().find(|(old, _)| *old == name) {
+                Some((_, Value::Array(old))) => {
+                    if let Value::Array(new) = scopes {
+                        for scope in new {
+                            if !old.contains(&scope) {
+                                old.push(scope);
+                            }
+                        }
+                    }
+                }
+                // Scopes that are not a list are wrong, so a list takes
+                // their place and its scopes are not lost.
+                Some((_, old)) => {
+                    if matches!(scopes, Value::Array(_)) {
+                        *old = scopes;
+                    }
+                }
+                None => kept.push((name, scopes)),
+            }
+        }
+        *members = kept;
+    }
+}
+
+/// The name in `components.securitySchemes` that the URI `name` leads to.
+fn security_scheme_of(cx: &Cx, name: &str) -> Option<String> {
+    let local = match &cx.base {
+        Some(base) if !name.starts_with('#') => rebased(base, name)?,
+        _ => name.to_string(),
+    };
+    component_name(&local, SECURITY_SCHEMES).filter(|target| cx.security_schemes.contains(target))
+}
+
+/// Notes a warning on each link whose operation moved to an extension: in
+/// 3.1 it points to no Operation Object.
+fn check_links(cx: &mut Cx) {
+    for link in std::mem::take(&mut cx.links) {
+        let field = if link.operation_ref.as_ref().is_some_and(|target| cx.moved_operations.contains(target)) {
+            "operationRef"
+        } else if link.operation_id.as_ref().is_some_and(|id| cx.moved_operation_ids.contains(id)) {
+            "operationId"
+        } else {
+            continue;
+        };
+        cx.warn(
+            &link.pointer,
+            format!("The `{field}` of the link names an operation under `query` or `additionalOperations`, which OpenAPI 3.1 keeps only in an `x-` extension: in OpenAPI 3.1 the link has no operation."),
+        );
+    }
 }
 
 /// How many values the copies of `components.mediaTypes` entries can add,
@@ -111,49 +632,47 @@ fn node_count(value: &Value) -> usize {
     count
 }
 
-/// Points each local reference (`$ref`, and `operationRef` of a Link) that
-/// leads into a place that moved to the new place. Iterative, so a deep
-/// document does not use up the stack.
+/// Points each local reference (`$ref`, `operationRef` of a Link, and a
+/// reference in a discriminator `mapping`) that leads into a place that
+/// moved to the new place. Example data is not changed.
 fn rewrite_references(document: &mut Value, moves: &BTreeMap<String, Vec<String>>) {
     if moves.is_empty() {
         return;
     }
-    let mut stack = vec![document];
-    while let Some(value) = stack.pop() {
-        match value {
-            Value::Object(members) => {
-                for (key, child) in members.iter_mut() {
-                    match child {
-                        Value::String(text) if &**key == "$ref" || &**key == "operationRef" => {
-                            if let Some(moved) = moved_reference(text, moves) {
-                                *text = moved.into();
-                            }
-                        }
-                        _ => stack.push(child),
-                    }
-                }
-            }
-            Value::Array(items) => stack.extend(items.iter_mut()),
-            _ => {}
+    for_each_reference(document, &mut |place, scoped, text| {
+        // Inside a schema with an `$id`, a fragment points into that schema,
+        // not into the document.
+        let local = match place {
+            Place::Ref | Place::Mapping => !scoped,
+            Place::OperationRef => true,
+            Place::Id | Place::ExternalValue => false,
+        };
+        if local && let Some(moved) = moved_reference(text, moves) {
+            *text = moved.into();
         }
-    }
+    });
 }
 
 /// The new text of a local reference that leads into a place that moved.
 /// Each part of the pointer is checked, so a reference into a moved place
-/// inside another moved place gets both changes.
+/// inside another moved place gets both changes. A reference with
+/// percent-encoded parts is compared in its decoded form and keeps its
+/// encoding.
 fn moved_reference(reference: &str, moves: &BTreeMap<String, Vec<String>>) -> Option<String> {
     let path = reference.strip_prefix("#/")?;
+    let encoded = path.contains('%');
     let mut source = String::from("#");
-    let mut parts: Vec<&str> = Vec::new();
+    let mut parts: Vec<String> = Vec::new();
     let mut changed = false;
     for part in path.split('/') {
         source.push('/');
-        source.push_str(part);
-        parts.push(part);
+        source.push_str(&percent_decode(part)?);
+        parts.push(part.to_string());
         if let Some(replacement) = moves.get(&source) {
             parts.truncate(parts.len().saturating_sub(replacement.len()));
-            parts.extend(replacement.iter().map(String::as_str));
+            parts.extend(
+                replacement.iter().map(|part| if encoded { percent_encode_fragment(part) } else { part.clone() }),
+            );
             changed = true;
         }
     }
@@ -177,9 +696,36 @@ struct Cx<'a> {
     /// The places that moved: the source pointer of each one, and the new
     /// parts (in pointer form) for that many parts at the end of the pointer.
     moves: BTreeMap<String, Vec<String>>,
+    /// The `$self` of the document with no fragment.
+    base: Option<String>,
+    /// The names of `components.securitySchemes`.
+    security_schemes: BTreeSet<String>,
+    /// The source pointers of the operations under `query` and
+    /// `additionalOperations`, and their `operationId`s. 3.1 keeps them only
+    /// in an extension.
+    moved_operations: BTreeSet<String>,
+    moved_operation_ids: BTreeSet<String>,
+    /// Each Link Object seen, to check once every moved operation is known.
+    links: Vec<Link>,
+}
+
+/// What a Link Object names, as the walk saw it.
+struct Link {
+    pointer: String,
+    operation_id: Option<String>,
+    /// `operationRef` as a decoded JSON pointer, when it is a fragment.
+    operation_ref: Option<String>,
 }
 
 impl Cx<'_> {
+    /// Notes that the operation at `pointer` moves to an extension.
+    fn moved_operation(&mut self, pointer: String, operation: &Value) {
+        if let Some(id) = util::str_at(operation, "operationId") {
+            self.moved_operation_ids.insert(id.to_string());
+        }
+        self.moved_operations.insert(pointer);
+    }
+
     fn warn(&mut self, pointer: &str, message: String) {
         self.notes.push(Note::warning(pointer, message));
     }
@@ -230,7 +776,9 @@ impl Cx<'_> {
 /// The name of the component that `reference` points to, when it points to
 /// an entry of the component map `prefix`.
 fn component_name(reference: &str, prefix: &str) -> Option<String> {
-    let tail = reference.strip_prefix(prefix)?;
+    // A URI fragment is percent-decoded before it is read as a JSON pointer
+    // (RFC 6901 section 6), so `%2F` separates two parts like `/` does.
+    let tail = percent_decode(reference.strip_prefix(prefix)?)?;
     if tail.is_empty() || tail.contains('/') {
         return None;
     }
@@ -378,6 +926,7 @@ fn tag(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     // tag. A tag that has one already keeps it.
     let summary = if value.get("x-displayName").is_some() { "x-summary" } else { "x-displayName" };
     move_fields(cx, value, pointer, "Tag", &[("parent", "x-parent"), ("kind", "x-kind"), ("summary", summary)]);
+    field(cx, value, "externalDocs", pointer, depth, external_docs);
 }
 
 fn components(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
@@ -478,6 +1027,16 @@ fn path_item(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     // document is the same kind all through, and then they move as a whole.
     field(cx, value, "query", pointer, depth, operation);
     map_field(cx, value, "additionalOperations", pointer, depth, false, operation);
+    // A link to one of these operations has no target in 3.1.
+    if let Some(query) = value.get("query").filter(|query| util::members(query).is_some()) {
+        cx.moved_operation(util::child_pointer(pointer, "query"), query);
+    }
+    if let Some(Value::Object(operations)) = value.get("additionalOperations") {
+        let map_pointer = util::child_pointer(pointer, "additionalOperations");
+        for (name, operation) in operations {
+            cx.moved_operation(util::child_pointer(&map_pointer, name), operation);
+        }
+    }
     move_fields(
         cx,
         value,
@@ -496,6 +1055,8 @@ fn operation(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     map_field(cx, value, "responses", pointer, depth, true, response);
     map_field(cx, value, "callbacks", pointer, depth, false, callback);
     list_field(cx, value, "servers", pointer, depth, server);
+    field(cx, value, "externalDocs", pointer, depth, external_docs);
+    security(cx, value, pointer);
 }
 
 fn callback(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
@@ -630,6 +1191,13 @@ fn link(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
     if skip(value, depth) || is_reference(value) {
         return;
     }
+    cx.links.push(Link {
+        pointer: pointer.to_string(),
+        operation_id: util::str_at(value, "operationId").map(str::to_string),
+        operation_ref: util::str_at(value, "operationRef")
+            .filter(|target| target.starts_with('#'))
+            .and_then(percent_decode),
+    });
     field(cx, value, "server", pointer, depth, server);
 }
 
@@ -654,7 +1222,31 @@ fn content(cx: &mut Cx, owner: &mut Value, pointer: &str, depth: usize) {
         });
         match target {
             Some((target, copy, size)) => {
+                // The `description` and `summary` of a Reference Object take
+                // the place of those of the entry it points to. A Media Type
+                // Object has no `summary`, so it is kept as an extension.
+                let description = util::remove(entry, "description");
+                let summary = util::remove(entry, "summary");
                 *entry = copy;
+                let mut overridden = Vec::new();
+                if let Some(description) = description {
+                    util::set(entry, "description", description);
+                    overridden.push("`description`");
+                }
+                if let Some(summary) = summary {
+                    util::set(entry, "x-summary", summary);
+                    overridden.push("`summary` (as `x-summary`)");
+                }
+                if !overridden.is_empty() {
+                    cx.notes.push(Note::info(
+                        entry_pointer.clone(),
+                        format!(
+                            "The {} of the reference {} the place of those of the copied entry.",
+                            overridden.join(" and "),
+                            if overridden.len() == 1 { "takes" } else { "take" }
+                        ),
+                    ));
+                }
                 cx.inlines_left -= 1;
                 cx.copy_budget -= size;
                 cx.inlining.push(target);
@@ -692,7 +1284,12 @@ fn media_type(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
         value,
         pointer,
         "Media Type",
-        &[("itemSchema", "x-itemSchema"), ("prefixEncoding", "x-prefixEncoding"), ("itemEncoding", "x-itemEncoding")],
+        &[
+            ("description", "x-description"),
+            ("itemSchema", "x-itemSchema"),
+            ("prefixEncoding", "x-prefixEncoding"),
+            ("itemEncoding", "x-itemEncoding"),
+        ],
     );
 }
 
@@ -800,7 +1397,20 @@ fn schema(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
             "Discriminator",
             &[("defaultMapping", "x-defaultMapping")],
         );
+        // 3.1 requires `propertyName`. The 3.2 schema does not, and a
+        // discriminator with only `defaultMapping` has nothing left.
+        if discriminator.get("propertyName").is_none() {
+            let lost_old = move_field(value, "discriminator", "x-discriminator").unwrap_or(false);
+            cx.moved(pointer, "discriminator", "x-discriminator");
+            let mut message = "OpenAPI 3.1 requires `propertyName` in a Discriminator Object, and this one has none: kept as `x-discriminator`.".to_string();
+            if lost_old {
+                message.push_str(" The old value of `x-discriminator` is replaced.");
+            }
+            cx.warn(&util::child_pointer(pointer, "discriminator"), message);
+        }
     }
+    downgrade_dialect(cx, value, "$schema", pointer);
+    field(cx, value, "externalDocs", pointer, depth, external_docs);
     xml(cx, value, pointer);
     for key in SCHEMA_SINGLE {
         field(cx, value, key, pointer, depth, schema);
@@ -818,12 +1428,30 @@ fn schema(cx: &mut Cx, value: &mut Value, pointer: &str, depth: usize) {
 fn xml(cx: &mut Cx, schema: &mut Value, pointer: &str) {
     // What `element` and `none` mean depends on whether the schema is of an
     // array. `None` is for a schema that does not say so in a plain way.
-    let is_array = util::str_at(schema, "type").map(|kind| kind == "array");
+    let is_array = plain_type(schema).map(|kind| kind == "array");
     let Some(xml) = util::get_mut(schema, "xml") else {
         return;
     };
     if util::members(xml).is_none() {
         return;
+    }
+    let xml_pointer = util::child_pointer(pointer, "xml");
+    // In 3.2 the namespace is an IRI, in 3.1 a URI. Percent-encoding the
+    // characters that are not ASCII gives the same name as a URI.
+    if let Some(namespace) = util::str_at(xml, "namespace").filter(|namespace| !namespace.is_ascii()) {
+        let mut uri = String::with_capacity(namespace.len());
+        for character in namespace.chars() {
+            if character.is_ascii() {
+                uri.push(character);
+            } else {
+                push_percent_encoded(&mut uri, character);
+            }
+        }
+        cx.notes.push(Note::info(
+            util::child_pointer(&xml_pointer, "namespace"),
+            format!("OpenAPI 3.1 requires a URI as the XML namespace: the IRI `{namespace}` is written as `{uri}`."),
+        ));
+        util::set(xml, "namespace", util::string(&uri));
     }
     let Some(node_type) = util::str_at(xml, "nodeType").map(str::to_string) else {
         return;
@@ -834,12 +1462,15 @@ fn xml(cx: &mut Cx, schema: &mut Value, pointer: &str) {
         ("element", Some(true)) => replace_with_true(xml, "wrapped"),
         // These are what 3.1 does when it has no field: a schema that is not
         // of an array is an element, and an array has no element of its own.
+        // An `xml` with nothing left says nothing, so it goes too.
         ("element", Some(false)) | ("none", Some(true)) => {
             util::remove(xml, "nodeType");
+            if util::members(xml).is_some_and(Vec::is_empty) {
+                util::remove(schema, "xml");
+            }
         }
         _ => {
             let lost_old = move_field(xml, "nodeType", "x-nodeType").unwrap_or(false);
-            let xml_pointer = util::child_pointer(pointer, "xml");
             cx.moved(&xml_pointer, "nodeType", "x-nodeType");
             let mut message =
                 format!("OpenAPI 3.1 cannot say the XML `nodeType: {node_type}` here: kept as `x-nodeType`.");
@@ -848,6 +1479,20 @@ fn xml(cx: &mut Cx, schema: &mut Value, pointer: &str) {
             }
             cx.warn(&xml_pointer, message);
         }
+    }
+}
+
+/// The one type of a schema: its `type`, or the one type of a `type` list
+/// next to `"null"`, the usual way to say that a value can be null.
+fn plain_type(schema: &Value) -> Option<&str> {
+    match schema.get("type")? {
+        Value::String(kind) => Some(kind),
+        Value::Array(kinds) => {
+            let mut others = kinds.iter().filter(|kind| util::as_str(kind) != Some("null"));
+            let only = util::as_str(others.next()?)?;
+            others.next().is_none().then_some(only)
+        }
+        _ => None,
     }
 }
 
@@ -1299,11 +1944,11 @@ mod tests {
         let notes = check(
             &with_schema(
                 r##"{"discriminator":{"propertyName":"k","defaultMapping":"#/components/schemas/S"},
-                "properties":{"x-inner":{"items":{"oneOf":[{"discriminator":{"defaultMapping":"A"}}]}}}}"##,
+                "properties":{"x-inner":{"items":{"oneOf":[{"discriminator":{"propertyName":"j","defaultMapping":"A"}}]}}}}"##,
             ),
             &with_schema(
                 r##"{"discriminator":{"propertyName":"k","x-defaultMapping":"#/components/schemas/S"},
-                "properties":{"x-inner":{"items":{"oneOf":[{"discriminator":{"x-defaultMapping":"A"}}]}}}}"##,
+                "properties":{"x-inner":{"items":{"oneOf":[{"discriminator":{"propertyName":"j","x-defaultMapping":"A"}}]}}}}"##,
             ),
         );
         assert_eq!(
@@ -1383,9 +2028,344 @@ mod tests {
                 r#"{"type":"object","xml":{"nodeType":"element","name":"pet"},
                 "properties":{"list":{"type":"array","xml":{"nodeType":"none"}}}}"#,
             ),
-            &with_schema(r#"{"type":"object","xml":{"name":"pet"},"properties":{"list":{"type":"array","xml":{}}}}"#),
+            &with_schema(r#"{"type":"object","xml":{"name":"pet"},"properties":{"list":{"type":"array"}}}"#),
         );
         assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn xml_node_types_of_a_nullable_type_have_their_exact_form() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{
+            "A":{"type":["array","null"],"items":{"type":"string"},"xml":{"nodeType":"element"}},
+            "B":{"type":["string","null"],"xml":{"nodeType":"element"}}}}}"#,
+            r#"{"openapi":"3.1.2","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{
+            "A":{"type":["array","null"],"items":{"type":"string"},"xml":{"wrapped":true}},
+            "B":{"type":["string","null"]}}}}"#,
+        );
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn an_xml_namespace_iri_becomes_a_uri() {
+        let notes = check(
+            &with_schema(r#"{"type":"string","xml":{"namespace":"https://example.com/ns/über"}}"#),
+            &with_schema(r#"{"type":"string","xml":{"namespace":"https://example.com/ns/%C3%BCber"}}"#),
+        );
+        assert_eq!(pointers(&notes), vec![(Level::Info, "#/components/schemas/S/xml/namespace")]);
+    }
+
+    #[test]
+    fn a_discriminator_with_only_a_default_mapping_is_kept_as_an_extension() {
+        let notes = check(
+            &with_schema(
+                r##"{"type":"object","discriminator":{"defaultMapping":"#/components/schemas/Other"},
+                "oneOf":[{"$ref":"#/components/schemas/Other"}]}"##,
+            ),
+            &with_schema(
+                r##"{"type":"object","x-discriminator":{"x-defaultMapping":"#/components/schemas/Other"},
+                "oneOf":[{"$ref":"#/components/schemas/Other"}]}"##,
+            ),
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/components/schemas/S/discriminator"),
+                (Level::Warning, "#/components/schemas/S/discriminator"),
+            ]
+        );
+        assert_eq!(
+            notes[1].message,
+            "OpenAPI 3.1 requires `propertyName` in a Discriminator Object, and this one has none: kept as `x-discriminator`."
+        );
+    }
+
+    #[test]
+    fn a_media_type_description_is_kept_as_an_extension() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","paths":{"/a":{"get":{"responses":{"200":{"description":"ok",
+            "content":{"application/json":{"description":"A pet as JSON","schema":{"type":"object"}}}}}}}}}"#,
+            r#"{"openapi":"3.1.2","paths":{"/a":{"get":{"responses":{"200":{"description":"ok",
+            "content":{"application/json":{"x-description":"A pet as JSON","schema":{"type":"object"}}}}}}}}}"#,
+        );
+        assert_eq!(
+            notes,
+            vec![Note::warning(
+                "#/paths/~1a/get/responses/200/content/application~1json",
+                "OpenAPI 3.1 has no Media Type field `description`: kept as `x-description`."
+            )]
+        );
+    }
+
+    #[test]
+    fn the_description_of_a_media_type_reference_replaces_the_one_of_the_copy() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{
+            "application/json":{"$ref":"#/components/mediaTypes/M","description":"The pet that was found","summary":"Pet"}}}}}}},
+            "components":{"mediaTypes":{"M":{"description":"A pet","schema":{"type":"object"}}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{
+            "application/json":{"x-description":"The pet that was found","schema":{"type":"object"},"x-summary":"Pet"}}}}}}},
+            "components":{"x-mediaTypes":{"M":{"x-description":"A pet","schema":{"type":"object"}}}}}"##,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Info, "#/paths/~1a/get/responses/200/content/application~1json"),
+                (Level::Warning, "#/paths/~1a/get/responses/200/content/application~1json"),
+                (Level::Warning, "#/components/mediaTypes/M"),
+                (Level::Warning, "#/components/mediaTypes"),
+            ]
+        );
+    }
+
+    #[test]
+    fn relative_urls_are_resolved_against_self() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","$self":"https://example.com/apis/v1/openapi.json",
+            "info":{"title":"T","version":"1","termsOfService":"/terms","contact":{"url":"../contact"},"license":{"name":"MIT","url":"LICENSE"}},
+            "externalDocs":{"url":"docs/"},"tags":[{"name":"t","externalDocs":{"url":"https://a.test/t"}}],
+            "paths":{"/a":{"get":{"externalDocs":{"url":"op"}}}}}"#,
+            r#"{"openapi":"3.1.2","x-self":"https://example.com/apis/v1/openapi.json",
+            "info":{"title":"T","version":"1","termsOfService":"https://example.com/terms","contact":{"url":"https://example.com/apis/contact"},
+            "license":{"name":"MIT","url":"https://example.com/apis/v1/LICENSE"}},
+            "externalDocs":{"url":"https://example.com/apis/v1/docs/"},"tags":[{"name":"t","externalDocs":{"url":"https://a.test/t"}}],
+            "paths":{"/a":{"get":{"externalDocs":{"url":"https://example.com/apis/v1/op"}}}}}"#,
+        );
+        assert_eq!(notes.iter().filter(|note| note.level == Level::Info).count(), 5);
+    }
+
+    #[test]
+    fn relative_urls_with_no_self_are_kept_with_a_warning() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","info":{"title":"T","version":"1","termsOfService":"/terms","contact":{"url":"/contact"},
+            "license":{"name":"MIT","url":"LICENSE"}},"externalDocs":{"url":"docs/"},"paths":{}}"#,
+            r#"{"openapi":"3.1.2","info":{"title":"T","version":"1","termsOfService":"/terms","contact":{"url":"/contact"},
+            "license":{"name":"MIT","url":"LICENSE"}},"externalDocs":{"url":"docs/"},"paths":{}}"#,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/info/termsOfService"),
+                (Level::Warning, "#/info/contact/url"),
+                (Level::Warning, "#/info/license/url"),
+                (Level::Warning, "#/externalDocs/url"),
+            ]
+        );
+    }
+
+    #[test]
+    fn security_scheme_uris_become_names() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","$self":"https://a.test/api.json","security":[{"#/components/securitySchemes/key":[]},
+            {"https://a.test/api.json#/components/securitySchemes/o":["a"],"o":["b","a"]},{"other.json#/components/securitySchemes/x":[]}],
+            "paths":{"/p":{"get":{"security":[{"#/components/securitySchemes/key":[]}]}}},
+            "components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"k"},
+            "o":{"type":"oauth2","flows":{"implicit":{"authorizationUrl":"https://a.test","scopes":{}}}}}}}"##,
+            r##"{"openapi":"3.1.2","x-self":"https://a.test/api.json","security":[{"key":[]},{"o":["a","b"]},{"other.json#/components/securitySchemes/x":[]}],
+            "paths":{"/p":{"get":{"security":[{"key":[]}]}}},
+            "components":{"securitySchemes":{"key":{"type":"apiKey","in":"header","name":"k"},
+            "o":{"type":"oauth2","flows":{"implicit":{"authorizationUrl":"https://a.test","scopes":{}}}}}}}"##,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#"),
+                (Level::Info, "#/security/0"),
+                (Level::Info, "#/security/1"),
+                (Level::Warning, "#/security/2"),
+                (Level::Info, "#/paths/~1p/get/security/0"),
+            ]
+        );
+    }
+
+    #[test]
+    fn links_to_operations_that_move_get_a_warning() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","paths":{"/s":{"query":{"operationId":"search","responses":{"200":{"description":"ok"}}},
+            "additionalOperations":{"COPY":{"operationId":"copy"}},
+            "get":{"operationId":"g","responses":{"200":{"description":"ok","links":{"byId":{"operationId":"search"},
+            "byRef":{"operationRef":"#/paths/~1s/query"},"copy":{"operationRef":"#/paths/~1s/additionalOperations/COPY"},
+            "fine":{"operationId":"g"}}}}}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/s":{"x-query":{"operationId":"search","responses":{"200":{"description":"ok"}}},
+            "x-additionalOperations":{"COPY":{"operationId":"copy"}},
+            "get":{"operationId":"g","responses":{"200":{"description":"ok","links":{"byId":{"operationId":"search"},
+            "byRef":{"operationRef":"#/paths/~1s/x-query"},"copy":{"operationRef":"#/paths/~1s/x-additionalOperations/COPY"},
+            "fine":{"operationId":"g"}}}}}}}}"##,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![
+                (Level::Warning, "#/paths/~1s"),
+                (Level::Warning, "#/paths/~1s/get/responses/200/links/byId"),
+                (Level::Warning, "#/paths/~1s/get/responses/200/links/byRef"),
+                (Level::Warning, "#/paths/~1s/get/responses/200/links/copy"),
+            ]
+        );
+        assert!(notes[2].message.starts_with("The `operationRef` of the link"));
+    }
+
+    #[test]
+    fn references_are_resolved_against_self() {
+        let notes = check(
+            r##"{"openapi":"3.2.0","$self":"https://example.com/api/openapi.json","paths":{},
+            "components":{"schemas":{"A":{"$ref":"common.json#/B"},"C":{"$ref":"https://example.com/api/openapi.json#/components/mediaTypes/M/schema"},
+            "D":{"$ref":"openapi.json#/components/schemas/A"},"E":{"$ref":"#/components/schemas/A"},
+            "F":{"$id":"https://other.test/f.json","properties":{"g":{"$ref":"g.json"}}},
+            "G":{"$id":"g/","$ref":"h.json","discriminator":{"propertyName":"k","mapping":{"a":"Other","b":"x.json#/X"}}}},
+            "examples":{"X":{"externalValue":"ex.json"}},
+            "mediaTypes":{"M":{"schema":{"type":"string"}}}}}"##,
+            r##"{"openapi":"3.1.2","x-self":"https://example.com/api/openapi.json","paths":{},
+            "components":{"schemas":{"A":{"$ref":"https://example.com/api/common.json#/B"},"C":{"$ref":"#/components/x-mediaTypes/M/schema"},
+            "D":{"$ref":"#/components/schemas/A"},"E":{"$ref":"#/components/schemas/A"},
+            "F":{"$id":"https://other.test/f.json","properties":{"g":{"$ref":"g.json"}}},
+            "G":{"$id":"https://example.com/api/g/","$ref":"h.json","discriminator":{"propertyName":"k","mapping":{"a":"Other","b":"x.json#/X"}}}},
+            "examples":{"X":{"externalValue":"https://example.com/api/ex.json"}},
+            "x-mediaTypes":{"M":{"schema":{"type":"string"}}}}}"##,
+        );
+        assert_eq!(notes[0], Note::info("#", "OpenAPI 3.1 has no `$self` to resolve references against: 5 references are resolved against it, and the ones into this document are fragments now."));
+    }
+
+    #[test]
+    fn resolves_uri_references() {
+        let base = "https://a.test/b/c/d;p?q";
+        for (reference, expected) in [
+            ("g", "https://a.test/b/c/g"),
+            ("./g", "https://a.test/b/c/g"),
+            ("g/", "https://a.test/b/c/g/"),
+            ("/g", "https://a.test/g"),
+            ("//g", "https://g"),
+            ("?y", "https://a.test/b/c/d;p?y"),
+            ("g#s", "https://a.test/b/c/g#s"),
+            ("", "https://a.test/b/c/d;p?q"),
+            (".", "https://a.test/b/c/"),
+            ("..", "https://a.test/b/"),
+            ("../..", "https://a.test/"),
+            ("../../../g", "https://a.test/g"),
+            ("g;x=1/../y", "https://a.test/b/c/y"),
+            ("other:x", "other:x"),
+        ] {
+            assert_eq!(resolve(base, reference), expected, "{reference}");
+        }
+        assert_eq!(resolve("api/openapi.json", "../x.json"), "x.json");
+        assert_eq!(resolve("openapi.json", "../x.json"), "../x.json");
+        assert_eq!(resolve("/api/openapi.json", "x.json"), "/api/x.json");
+    }
+
+    #[test]
+    fn a_relative_self_still_gives_the_same_place() {
+        check(
+            r#"{"openapi":"3.2.0","$self":"/api/openapi.json","components":{"schemas":{"A":{"$ref":"common.json#/B"}}}}"#,
+            r#"{"openapi":"3.1.2","x-self":"/api/openapi.json","components":{"schemas":{"A":{"$ref":"/api/common.json#/B"}}}}"#,
+        );
+    }
+
+    #[test]
+    fn a_url_relative_to_a_relative_self_keeps_its_place_with_a_warning() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","$self":"/api/openapi.json","info":{"title":"T","version":"1","termsOfService":"terms"}}"#,
+            r#"{"openapi":"3.1.2","x-self":"/api/openapi.json","info":{"title":"T","version":"1","termsOfService":"/api/terms"}}"#,
+        );
+        assert_eq!(pointers(&notes), vec![(Level::Warning, "#"), (Level::Warning, "#/info/termsOfService")]);
+        assert!(notes[1].message.contains("`$self` that is relative too"));
+    }
+
+    #[test]
+    fn a_relative_json_schema_dialect_is_resolved_against_self() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","$self":"https://example.com/api/openapi.json","jsonSchemaDialect":"dialect.json"}"#,
+            r#"{"openapi":"3.1.2","x-self":"https://example.com/api/openapi.json","jsonSchemaDialect":"https://example.com/api/dialect.json"}"#,
+        );
+        assert_eq!(pointers(&notes), vec![(Level::Info, "#/jsonSchemaDialect"), (Level::Warning, "#")]);
+        let notes = check(
+            r#"{"openapi":"3.2.0","jsonSchemaDialect":"dialect.json"}"#,
+            r#"{"openapi":"3.1.2","jsonSchemaDialect":"dialect.json"}"#,
+        );
+        assert_eq!(pointers(&notes), vec![(Level::Warning, "#/jsonSchemaDialect")]);
+    }
+
+    #[test]
+    fn a_dynamic_ref_is_resolved_against_self() {
+        check(
+            r##"{"openapi":"3.2.0","$self":"https://example.com/api/openapi.json",
+            "components":{"schemas":{"A":{"$dynamicRef":"meta.json#node"},"B":{"$dynamicRef":"#node"}}}}"##,
+            r##"{"openapi":"3.1.2","x-self":"https://example.com/api/openapi.json",
+            "components":{"schemas":{"A":{"$dynamicRef":"https://example.com/api/meta.json#node"},"B":{"$dynamicRef":"#node"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn an_encoded_slash_in_a_media_type_reference_is_two_parts() {
+        // `a%2Fb` is the pointer `/a/b`, not the entry `a/b`, so it is not
+        // a reference to an entry and gets no copy.
+        let notes = check(
+            r##"{"openapi":"3.2.0","components":{"mediaTypes":{"a/b":{"schema":{}}},"responses":{"R":{"description":"d",
+            "content":{"x/y":{"$ref":"#/components/mediaTypes/a~1b"},"x/z":{"$ref":"#/components/mediaTypes/a%2Fb"}}}}}}"##,
+            r##"{"openapi":"3.1.2","components":{"x-mediaTypes":{"a/b":{"schema":{}}},"responses":{"R":{"description":"d",
+            "content":{"x/y":{"schema":{}},"x/z":{"$ref":"#/components/x-mediaTypes/a%2Fb"}}}}}}"##,
+        );
+        assert_eq!(notes[0].pointer, "#/components/responses/R/content/x~1z");
+    }
+
+    #[test]
+    fn a_name_with_scopes_that_are_not_a_list_does_not_lose_the_list_of_the_other_name() {
+        check(
+            r##"{"openapi":"3.2.0","security":[{"#/components/securitySchemes/k":"x","k":["a"]}],
+            "components":{"securitySchemes":{"k":{"type":"apiKey","in":"header","name":"k"}}}}"##,
+            r##"{"openapi":"3.1.2","security":[{"k":["a"]}],
+            "components":{"securitySchemes":{"k":{"type":"apiKey","in":"header","name":"k"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn mapping_references_into_moved_places_follow_them() {
+        check(
+            r##"{"openapi":"3.2.0","components":{"schemas":{"P":{"oneOf":[{"$ref":"#/components/mediaTypes/M/schema"}],
+            "discriminator":{"propertyName":"k","mapping":{"a":"#/components/mediaTypes/M/schema","b":"P"}}}},
+            "mediaTypes":{"M":{"schema":{"type":"object"}}}}}"##,
+            r##"{"openapi":"3.1.2","components":{"schemas":{"P":{"oneOf":[{"$ref":"#/components/x-mediaTypes/M/schema"}],
+            "discriminator":{"propertyName":"k","mapping":{"a":"#/components/x-mediaTypes/M/schema","b":"P"}}}},
+            "x-mediaTypes":{"M":{"schema":{"type":"object"}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn the_3_2_dialect_becomes_the_3_1_dialect() {
+        let notes = check(
+            r#"{"openapi":"3.2.0","jsonSchemaDialect":"https://spec.openapis.org/oas/3.2/dialect/2025-09-17","paths":{},
+            "components":{"schemas":{"S":{"$schema":"https://spec.openapis.org/oas/3.2/meta/2025-09-17"},
+            "T":{"$schema":"https://json-schema.org/draft/2020-12/schema"}}}}"#,
+            r#"{"openapi":"3.1.2","jsonSchemaDialect":"https://spec.openapis.org/oas/3.1/dialect/base","paths":{},
+            "components":{"schemas":{"S":{"$schema":"https://spec.openapis.org/oas/3.1/meta/base"},
+            "T":{"$schema":"https://json-schema.org/draft/2020-12/schema"}}}}"#,
+        );
+        assert_eq!(
+            pointers(&notes),
+            vec![(Level::Info, "#/jsonSchemaDialect"), (Level::Info, "#/components/schemas/S/$schema")]
+        );
+    }
+
+    #[test]
+    fn a_percent_encoded_reference_into_a_moved_place_follows_it() {
+        check(
+            r##"{"openapi":"3.2.0","components":{"callbacks":{"C":{"{$url}":{"query":{"responses":{"200":{"description":"d"}}}}}},
+            "links":{"L":{"operationRef":"#/components/callbacks/C/%7B$url%7D/query"}}}}"##,
+            r##"{"openapi":"3.1.2","components":{"callbacks":{"C":{"{$url}":{"x-query":{"responses":{"200":{"description":"d"}}}}}},
+            "links":{"L":{"operationRef":"#/components/callbacks/C/%7B$url%7D/x-query"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_ref_in_example_data_does_not_change() {
+        check(
+            r##"{"openapi":"3.2.0","paths":{"/p":{"query":{"responses":{"200":{"description":"d","content":{"application/json":{
+            "example":{"$ref":"#/paths/~1p/query"},"examples":{"e":{"value":{"$ref":"#/paths/~1p/query"}}},
+            "schema":{"default":{"$ref":"#/paths/~1p/query"},"examples":[{"$ref":"#/paths/~1p/query"}],
+            "properties":{"example":{"$ref":"#/paths/~1p/query"}}}}}}}}}}}"##,
+            r##"{"openapi":"3.1.2","paths":{"/p":{"x-query":{"responses":{"200":{"description":"d","content":{"application/json":{
+            "example":{"$ref":"#/paths/~1p/query"},"examples":{"e":{"value":{"$ref":"#/paths/~1p/query"}}},
+            "schema":{"default":{"$ref":"#/paths/~1p/query"},"examples":[{"$ref":"#/paths/~1p/query"}],
+            "properties":{"example":{"$ref":"#/paths/~1p/x-query"}}}}}}}}}}}"##,
+        );
     }
 
     #[test]
@@ -1399,10 +2379,10 @@ mod tests {
             &with_schema(
                 r##"{"properties":{"a":{"type":"string","xml":{"x-nodeType":"text"}},"b":{"type":"string","xml":{"x-nodeType":"cdata"}},
                 "c":{"type":"string","xml":{"x-nodeType":"none"}},"d":{"xml":{"x-nodeType":"element"}},
-                "e":{"type":["array","null"],"xml":{"x-nodeType":"none"}},"f":{"$ref":"#/components/schemas/S","xml":{"x-nodeType":"element"}}}}"##,
+                "e":{"type":["array","null"]},"f":{"$ref":"#/components/schemas/S","xml":{"x-nodeType":"element"}}}}"##,
             ),
         );
-        assert_eq!(notes.len(), 6);
+        assert_eq!(notes.len(), 5);
         assert_eq!(
             notes[0],
             Note::warning(
