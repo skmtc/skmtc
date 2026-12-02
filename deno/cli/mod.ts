@@ -384,6 +384,32 @@ const run = async () => {
       })
     })
 
+  // The flags follow `skmtc overlay`: the document as an argument or from
+  // `--project`, and `--format`, `--output`, `--strict`, `--json`, `--quiet`.
+  const convertCommand = new Command()
+    .description(getCommandDescriptor('convert').description)
+    .arguments('[document:string]')
+    .option('--json', 'Print one JSON object: the two versions, the notes of the conversion, and the document. Cannot be used with --format or --output.')
+    .option('--to <version:string>', 'The version of OpenAPI to convert to: 2.0, 3.0, 3.1 or 3.2. Required.')
+    .option('--project <project:string>', 'Use the schema source that the project stores, in place of the [document] argument.')
+    .option('-f, --format <format:string>', 'How to write the document: yaml or json. Defaults to the format of the document.')
+    .option('-o, --output <path:string>', 'Write the document to a file, not to stdout.')
+    .option('--strict', 'Exit 1, and write no document, when the conversion has a warning: something of the document was lost. With --json, `document` is then null.')
+    .option('-q, --quiet', 'Write the document and nothing else.')
+    .action(async (flags, document) => {
+      const { renderConvert } = await import('@/commands/convert.ts')
+      await renderConvert({
+        document,
+        to: flags.to,
+        projectName: flags.project,
+        format: flags.format,
+        output: flags.output,
+        strict: flags.strict,
+        jsonFlag: flags.json,
+        quiet: flags.quiet
+      })
+    })
+
   const ejectCommand = new Command()
     .description(getCommandDescriptor('eject').description)
     // Optional in Cliffy so missing args route to the recipe error
@@ -925,6 +951,7 @@ const run = async () => {
     .command('status', statusCommand)
     .command('lint', lintCommand)
     .command('overlay', overlayCommand)
+    .command('convert', convertCommand)
     .command('eject', ejectCommand)
     .command('adopt', adoptCommand)
     .command('describe', describeCommand)

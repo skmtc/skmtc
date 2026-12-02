@@ -14,5 +14,5 @@ pub mod jsonpath;
 pub mod overlay;
 pub mod value;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "wasm-exports"))]
 mod wasm;

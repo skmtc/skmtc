@@ -1,0 +1,157 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Pet store", "version": "1.0.0", "license": { "name": "MIT" } },
+  "servers": [
+    { "url": "https://{region}.example.com/v1", "variables": { "region": { "default": "eu", "enum": ["eu", "us"] } } }
+  ],
+  "tags": [{ "name": "pets", "description": "Pets" }],
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/pets": {
+      "summary": "Pets",
+      "parameters": [{ "$ref": "#/components/parameters/TraceId" }],
+      "get": {
+        "tags": ["pets"],
+        "operationId": "listPets",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "tags", "in": "query", "style": "form", "explode": false, "schema": { "type": "array", "items": { "type": "string" } } },
+          { "name": "session", "in": "cookie", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of pets",
+            "headers": { "X-Next": { "$ref": "#/components/headers/Next" } },
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Pet" } },
+                "examples": { "one": { "$ref": "#/components/examples/OnePet" } }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["pets"],
+        "operationId": "createPet",
+        "requestBody": { "$ref": "#/components/requestBodies/NewPet" },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } },
+            "links": { "self": { "operationId": "getPet", "parameters": { "petId": "$response.body#/id" } } }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        },
+        "callbacks": {
+          "created": {
+            "{$request.body#/callbackUrl}": {
+              "post": {
+                "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } },
+                "responses": { "200": { "description": "OK" } }
+              }
+            }
+          }
+        },
+        "security": [{ "oauth": ["write:pets"] }, { "basic": [] }, { "bearer": [] }, { "oidc": [] }]
+      }
+    },
+    "/pets/{petId}": {
+      "parameters": [{ "name": "petId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "get": {
+        "tags": ["pets"],
+        "operationId": "getPet",
+        "responses": {
+          "200": { "description": "A pet", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "tags": ["pets"],
+        "operationId": "updatePet",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": { "type": "object", "properties": { "name": { "type": "string" }, "age": { "type": "integer", "minimum": 0, "exclusiveMinimum": true } } }
+            }
+          }
+        },
+        "responses": { "204": { "description": "Updated" } }
+      }
+    },
+    "/pets/{petId}/photo": {
+      "parameters": [{ "name": "petId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+      "post": {
+        "operationId": "uploadPhoto",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" }, "caption": { "type": "string" } } }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Uploaded" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NewPet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "example": "Rex" },
+          "tag": { "type": "string", "nullable": true },
+          "kind": { "type": "string", "enum": ["dog", "cat"] },
+          "owner": { "$ref": "#/components/schemas/Owner" }
+        }
+      },
+      "Pet": {
+        "allOf": [
+          { "$ref": "#/components/schemas/NewPet" },
+          { "type": "object", "required": ["id"], "properties": { "id": { "type": "integer", "format": "int64", "readOnly": true } } }
+        ]
+      },
+      "Owner": {
+        "oneOf": [{ "$ref": "#/components/schemas/Person" }, { "$ref": "#/components/schemas/Company" }],
+        "discriminator": { "propertyName": "type", "mapping": { "person": "#/components/schemas/Person" } }
+      },
+      "Person": { "type": "object", "properties": { "type": { "type": "string" }, "name": { "type": "string" } } },
+      "Company": { "type": "object", "properties": { "type": { "type": "string" }, "vat": { "type": "string", "nullable": true } } },
+      "Error": { "type": "object", "properties": { "code": { "type": "integer" }, "message": { "type": "string" } } }
+    },
+    "parameters": {
+      "Limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+      "TraceId": { "name": "X-Trace-Id", "in": "header", "schema": { "type": "string" } }
+    },
+    "headers": { "Next": { "description": "The next page", "schema": { "type": "string" } } },
+    "examples": { "OnePet": { "summary": "One pet", "value": [{ "id": 1, "name": "Rex" }] } },
+    "requestBodies": {
+      "NewPet": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewPet" } } } }
+    },
+    "responses": {
+      "Error": { "description": "Error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "securitySchemes": {
+      "basic": { "type": "http", "scheme": "basic" },
+      "bearer": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "apiKey": { "type": "apiKey", "name": "X-API-Key", "in": "header" },
+      "oauth": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://example.com/authorize",
+            "tokenUrl": "https://example.com/token",
+            "scopes": { "write:pets": "Write pets" }
+          },
+          "clientCredentials": { "tokenUrl": "https://example.com/token", "scopes": {} }
+        }
+      },
+      "oidc": { "type": "openIdConnect", "openIdConnectUrl": "https://example.com/.well-known/openid-configuration" }
+    },
+    "links": {},
+    "callbacks": {}
+  }
+}

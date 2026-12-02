@@ -437,6 +437,46 @@ Key facts:
 - **JSONPath:** `$.a.b`, `['a/b']`, `.*`, `..name`, `[0]`, `[-1]`,
   `['a','b']`, and filters such as `[?(@.deprecated == true)]`.
 
+<!-- topic convert: Convert an OpenAPI document to another version of OpenAPI -->
+## Converting an OpenAPI document to another version
+
+```bash
+skmtc convert swagger.yaml --to 3.1                  # Swagger 2.0 up to OpenAPI 3.1
+skmtc convert openapi.yaml --to 3.0 -o openapi.3.0.yaml   # down, to a file
+skmtc convert --project <project> --to 3.2 --json    # the schema source of a project
+```
+
+`convert` reads an OpenAPI 2.0, 3.0, 3.1 or 3.2 document, in JSON or
+YAML, and prints it in the version of `--to`. It converts up and down.
+It needs no project. A document is a path or a URL.
+
+Key facts:
+
+- **`--to` is necessary.** Give `2.0`, `3.0`, `3.1` or `3.2`. `2`, `3`
+  and a full version such as `3.0.3` also work.
+- **The output has the format of the document.** `--format yaml` or
+  `--format json` sets it. `--output <path>` writes a file.
+- **Notes go to stderr**, one line for each: `Note: <pointer>:
+  <message>` or `Warning: <pointer>: <message>`. A warning says that
+  the target version cannot say something. `convert` removed it, or
+  kept it only as an `x-` extension.
+- **A conversion down loses more than a conversion up.** Read the
+  warnings before you use the document.
+- **`--strict` stops for a warning.** It exits `1` and writes no
+  document.
+- **Exit codes:** `0` when it wrote the document, `1` with `--strict`
+  when a note is a warning, and `2` for every other failure. A document
+  that says no version is exit `2`.
+- **`--json` gives `{ from, to, notes: [{ level, pointer, message }],
+  document }`.** `document` is `null` with `--strict` when a note is a
+  warning. `--json` does not go with `--format` or `--output`.
+- **A document that has the version already** comes back with no
+  change, with exit `0`: the same text, with its comments, when the
+  output has the format of the document.
+- **`--project` reads the schema source that the project stores.** It
+  does not apply the `overlays` of the config, and it does not change
+  the project.
+
 <!-- topic migrate-config: Move a project off client.json and settings.system -->
 ## Migrating a project off the deprecated config names
 

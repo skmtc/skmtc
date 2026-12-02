@@ -1,0 +1,138 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Pet store", "version": "1.0.0", "description": "A store of pets." },
+  "host": "api.example.com",
+  "basePath": "/v1",
+  "schemes": ["https"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "tags": [
+    { "name": "pets", "description": "Pets", "externalDocs": { "url": "https://example.com/pets" } },
+    { "name": "store" }
+  ],
+  "securityDefinitions": {
+    "basic": { "type": "basic" },
+    "apiKey": { "type": "apiKey", "name": "X-API-Key", "in": "header" },
+    "oauth": {
+      "type": "oauth2",
+      "flow": "accessCode",
+      "authorizationUrl": "https://example.com/authorize",
+      "tokenUrl": "https://example.com/token",
+      "scopes": { "read:pets": "Read pets", "write:pets": "Write pets" }
+    },
+    "implicit": {
+      "type": "oauth2",
+      "flow": "implicit",
+      "authorizationUrl": "https://example.com/authorize",
+      "scopes": { "read:pets": "Read pets" }
+    }
+  },
+  "security": [{ "apiKey": [] }],
+  "parameters": {
+    "limit": { "name": "limit", "in": "query", "type": "integer", "format": "int32", "minimum": 1, "maximum": 100, "default": 20 },
+    "traceId": { "name": "X-Trace-Id", "in": "header", "type": "string" },
+    "petBody": { "name": "pet", "in": "body", "required": true, "schema": { "$ref": "#/definitions/NewPet" } }
+  },
+  "responses": {
+    "NotFound": { "description": "Not found", "schema": { "$ref": "#/definitions/Error" } },
+    "Unexpected": { "description": "Unexpected error", "schema": { "$ref": "#/definitions/Error" } }
+  },
+  "paths": {
+    "/pets": {
+      "parameters": [{ "$ref": "#/parameters/traceId" }],
+      "get": {
+        "tags": ["pets"],
+        "summary": "List pets",
+        "operationId": "listPets",
+        "parameters": [
+          { "$ref": "#/parameters/limit" },
+          { "name": "tags", "in": "query", "type": "array", "items": { "type": "string" }, "collectionFormat": "csv" },
+          { "name": "status", "in": "query", "type": "string", "enum": ["available", "sold"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of pets",
+            "headers": {
+              "X-Next": { "type": "string", "description": "The next page" },
+              "X-Rate-Limit": { "type": "integer", "format": "int32" }
+            },
+            "schema": { "type": "array", "items": { "$ref": "#/definitions/Pet" } },
+            "examples": { "application/json": [{ "id": 1, "name": "Rex" }] }
+          },
+          "default": { "$ref": "#/responses/Unexpected" }
+        }
+      },
+      "post": {
+        "tags": ["pets"],
+        "operationId": "createPet",
+        "parameters": [{ "$ref": "#/parameters/petBody" }],
+        "responses": {
+          "201": { "description": "Created", "schema": { "$ref": "#/definitions/Pet" } },
+          "default": { "$ref": "#/responses/Unexpected" }
+        },
+        "security": [{ "oauth": ["write:pets"] }, { "basic": [] }]
+      }
+    },
+    "/pets/{petId}": {
+      "parameters": [{ "name": "petId", "in": "path", "required": true, "type": "integer", "format": "int64" }],
+      "get": {
+        "tags": ["pets"],
+        "operationId": "getPet",
+        "responses": {
+          "200": { "description": "A pet", "schema": { "$ref": "#/definitions/Pet" } },
+          "404": { "$ref": "#/responses/NotFound" }
+        },
+        "security": [{ "implicit": ["read:pets"] }]
+      },
+      "delete": {
+        "tags": ["pets"],
+        "operationId": "deletePet",
+        "deprecated": true,
+        "responses": { "204": { "description": "Deleted" } }
+      }
+    },
+    "/pets/{petId}/photo": {
+      "parameters": [{ "name": "petId", "in": "path", "required": true, "type": "integer", "format": "int64" }],
+      "post": {
+        "tags": ["pets"],
+        "operationId": "uploadPhoto",
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          { "name": "caption", "in": "formData", "type": "string" },
+          { "name": "file", "in": "formData", "type": "file", "required": true }
+        ],
+        "responses": { "200": { "description": "Uploaded" } }
+      }
+    }
+  },
+  "definitions": {
+    "NewPet": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "example": "Rex" },
+        "tag": { "type": "string", "x-nullable": true },
+        "owner": { "$ref": "#/definitions/Owner" }
+      }
+    },
+    "Pet": {
+      "allOf": [
+        { "$ref": "#/definitions/NewPet" },
+        { "type": "object", "required": ["id"], "properties": { "id": { "type": "integer", "format": "int64", "readOnly": true } } }
+      ]
+    },
+    "Owner": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "pets": { "type": "array", "items": { "$ref": "#/definitions/Pet" } }
+      }
+    },
+    "Error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": { "code": { "type": "integer", "format": "int32" }, "message": { "type": "string" } }
+    }
+  },
+  "externalDocs": { "url": "https://example.com/docs" }
+}

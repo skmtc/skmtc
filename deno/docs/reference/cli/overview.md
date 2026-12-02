@@ -50,6 +50,7 @@ version and exits.
 | ------- | ---------------------------------------------------------------------------------------------------- | --------------- |
 | `lint`  | Check OpenAPI documents with Spectral's `spectral:oas` rules; a drop-in for `spectral lint` (read-only) | [lint](lint.md) |
 | `overlay` | Apply OpenAPI Overlay documents to an OpenAPI document and print the result (read-only) | [overlay](overlay.md) |
+| `convert` | Convert an OpenAPI document to another version of OpenAPI: 2.0, 3.0, 3.1 or 3.2 (read-only) | [convert](convert.md) |
 
 ### Ejected files
 
