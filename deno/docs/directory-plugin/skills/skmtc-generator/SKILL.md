@@ -306,9 +306,8 @@ If two names clash often, the fault is in the name. Change the name in
 2. **Lint.** `deno lint`, with `jsr:@skmtc/lint-plugin` in the
    generator's `deno.json`. No findings. From plugin 0.1.3 the rule
    `skmtc/complexity` reports a function over the limit.
-3. **Measure.**
-   `deno run --allow-read --allow-env https://raw.githubusercontent.com/skmtc/skmtc/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts <generator>/src`
-   exits 0.
+3. **Measure.** The `skmtc/complexity` rule of step 2 reports no
+   function over the limit.
 4. **Test.** Run the generator's tests and type-check the generated
    output in the target project.
 5. **Do the finish pass** in

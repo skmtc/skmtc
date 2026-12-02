@@ -19,8 +19,6 @@ import { runGit } from './run-git.ts'
 export const DIRECTORY_PLUGIN_DIR = 'directory-plugin'
 
 const SKILL_SOURCE_URL = 'https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator'
-const SKILL_RAW_URL =
-  'https://raw.githubusercontent.com/skmtc/skmtc/main/deno/docs/skills/skmtc-generator'
 
 /** Folders of a skill that hold code. The directory copy links to them instead. */
 const CODE_FOLDERS = ['skeleton/', 'scripts/']
@@ -33,9 +31,23 @@ type Rewrite = { from: string; to: string }
  * them.
  */
 const REWRITES: ReadonlyArray<Rewrite> = [
+  // The directory's security scan refuses a skill that tells the agent to
+  // fetch a program and run it, so the copy measures with the lint rule.
   {
-    from: '<this skill>/scripts/complexity.ts',
-    to: `${SKILL_RAW_URL}/scripts/complexity.ts`,
+    from:
+      '```\ndeno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src\n```',
+    to: '```\ndeno lint <generator>/src\n```\n\nThe rule `skmtc/complexity` of `@skmtc/lint-plugin` 0.1.3 or newer\nreports each function over the limit.',
+  },
+  {
+    from:
+      'Run the script too: it gives the numbers for your report, it\nlists the functions outside a class, and it works with an older plugin.',
+    to:
+      `The script [\`scripts/complexity.ts\`](${SKILL_SOURCE_URL}/scripts/complexity.ts)\nin this skill's source holds the same limit.`,
+  },
+  {
+    from:
+      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`\n   exits 0.',
+    to: '3. **Measure.** The `skmtc/complexity` rule of step 2 reports no\n   function over the limit.',
   },
   {
     from: '`scripts/complexity.ts` in this skill',

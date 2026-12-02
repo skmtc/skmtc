@@ -8,8 +8,11 @@ was a fault.
 ## 1. Measure
 
 ```
-deno run --allow-read --allow-env https://raw.githubusercontent.com/skmtc/skmtc/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts <generator>/src
+deno lint <generator>/src
 ```
+
+The rule `skmtc/complexity` of `@skmtc/lint-plugin` 0.1.3 or newer
+reports each function over the limit.
 
 The script scores each function and method: 1, plus one for each `if`,
 loop, `case`, `catch`, `?:`, `&&`, `||`, `??`, `&&=`, `||=` and `??=`.
@@ -19,8 +22,8 @@ It lists what is over the limit and exits 1 when anything is.
 the generator's `@skmtc/lint-plugin` is 0.1.3 or newer, and shows it at
 the name of the function in your editor. The skeleton pins 0.1.0, so set
 `lint.plugins` in the generator's `deno.json` to 0.1.3 or newer to get
-the rule. Run the script too: it gives the numbers for your report, it
-lists the functions outside a class, and it works with an older plugin.
+the rule. The script [`scripts/complexity.ts`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts)
+in this skill's source holds the same limit.
 
 The two do not read the same files. The rule is silent in a test and
 under a folder such as `examples/`, `fixtures/` or `scripts/`. The
