@@ -1,4 +1,5 @@
 import type { Stringable } from '@skmtc/core/Stringable'
+import { ScalaList } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaParameter}. */
 export type ScalaParameterArgs = {
@@ -36,22 +37,53 @@ export type ScalaParameterArgs = {
  * ```
  */
 export class ScalaParameter {
-  member: Stringable
   name: string
   type: Stringable
-  defaultValue: ScalaDefault
+  defaultValue: Stringable | undefined
+  /** The name with its type, and then the default of a parameter that has one. */
+  declaration: ScalaList
 
   constructor(
-    { name, type, required = true, member = false, defaultValue }: ScalaParameterArgs,
+    { name, type, required = true, member = false, defaultValue = required ? undefined : ABSENT }:
+      ScalaParameterArgs,
   ) {
-    this.member = member ? new ScalaMemberModifier() : ''
     this.name = name
     this.type = type
-    this.defaultValue = new ScalaDefault(defaultValue ?? (required ? undefined : ABSENT))
+    this.defaultValue = defaultValue
+
+    this.declaration = new ScalaList([new ScalaTypedName({ name, type, member }), defaultValue], {
+      separator: ' = ',
+    })
   }
 
   toString(): string {
-    return `${this.member}${this.name}: ${this.type}${this.defaultValue}`
+    return `${this.declaration}`
+  }
+}
+
+/** The absent value, which is the default of a parameter that a caller can leave out. */
+const ABSENT = 'None'
+
+type ScalaTypedNameArgs = {
+  name: string
+  type: Stringable
+  member: boolean
+}
+
+/** A name with its type: `petId: Long`, or `val value: String` for a member. */
+class ScalaTypedName {
+  member: Stringable
+  name: string
+  type: Stringable
+
+  constructor({ name, type, member }: ScalaTypedNameArgs) {
+    this.member = member ? new ScalaMemberModifier() : ''
+    this.name = name
+    this.type = type
+  }
+
+  toString(): string {
+    return `${this.member}${this.name}: ${this.type}`
   }
 }
 
@@ -59,21 +91,5 @@ export class ScalaParameter {
 class ScalaMemberModifier {
   toString(): string {
     return 'val '
-  }
-}
-
-/** The absent value, which is the default of a parameter that a caller can leave out. */
-const ABSENT = 'None'
-
-/** The default of a parameter after its type: ` = None`, or nothing for a parameter with none. */
-class ScalaDefault {
-  value: Stringable | undefined
-
-  constructor(value: Stringable | undefined) {
-    this.value = value
-  }
-
-  toString(): string {
-    return this.value === undefined ? '' : ` = ${this.value}`
   }
 }
