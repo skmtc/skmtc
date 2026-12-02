@@ -105,6 +105,13 @@ Deno.test('skmtc overlay goes on after an action that fails, and --strict exits 
   const quiet = await runOverlay([...args, '--quiet'])
 
   assertEquals(quiet.stderr, '')
+
+  // With --json too, a strict run that failed has no document.
+  const strictJson = await runOverlay([...args, '--strict', '--json'])
+  const result = JSON.parse(strictJson.stdout)
+
+  assertEquals(strictJson.code, 1)
+  assertEquals([result.failed, result.document], [true, null])
 })
 
 Deno.test('skmtc overlay --json prints the report of each overlay and the document', async () => {
@@ -142,10 +149,18 @@ Deno.test('skmtc overlay exits 2 when it does not run', async () => {
   const format = await runOverlay(['openapi/town.yaml', '--overlay', 'overlays/empty.yaml', '--format', 'xml'])
   const missing = await runOverlay(['openapi/town.yaml', '--overlay', 'overlays/there-is-none.yaml'])
   const noSuchDocument = await runOverlay(['openapi/there-is-none.yaml', '--overlay', 'overlays/empty.yaml'])
+  // Exit 1 is only for --strict: a result that cannot be written is exit 2.
+  const noSuchFolder = await runOverlay([
+    'openapi/town.yaml',
+    '--overlay',
+    'overlays/empty.yaml',
+    '--output',
+    join(fixtures, 'there-is-no-such-folder', 'out.yaml')
+  ])
 
   assertEquals(
-    [noDocument, noOverlay, twice, format, missing, noSuchDocument].map(({ code }) => code),
-    [2, 2, 2, 2, 2, 2]
+    [noDocument, noOverlay, twice, format, missing, noSuchDocument, noSuchFolder].map(({ code }) => code),
+    [2, 2, 2, 2, 2, 2, 2]
   )
   assertStringIncludes(noDocument.stderr, 'skmtc overlay [document] --overlay <overlay>')
   assertStringIncludes(format.stderr, '--format must be one of yaml, json')

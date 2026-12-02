@@ -422,9 +422,12 @@ Key facts:
 - **A target that finds nothing is a warning** on stderr. The usual
   cause is that the vendor renamed the value.
 - **`skmtc overlay` exits `0`** when it wrote the document, `1` with
-  `--strict` when an action failed, and `2` when it did not run.
+  `--strict` when an action failed, and `2` for every other failure.
   `--json` gives `{ failed, overlays: [{ source, error, actions:
-  [{ target, matches, error }] }], document }`.
+  [{ target, matches, error }] }], document }`. `document` is `null`
+  when `failed` is `true`.
+- **A change to a local overlay file starts a new run** in
+  `generate --watch` and in `dev`.
 - **JSONPath:** `$.a.b`, `['a/b']`, `.*`, `..name`, `[0]`, `[-1]`,
   `['a','b']`, and filters such as `[?(@.deprecated == true)]`.
 

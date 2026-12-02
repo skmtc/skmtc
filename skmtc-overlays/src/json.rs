@@ -1,11 +1,17 @@
 //! Reads strict JSON into a `Value`, in one pass.
 //!
 //! It reads what `JSON.parse` reads and gives up on anything else, so that
-//! the caller can try the YAML parser. An object with a key twice keeps both
-//! members: the JSON written from it has the key twice, and `JSON.parse`
-//! takes the last one, as it does for the source.
+//! the caller can try the YAML parser. For an object with a key twice it
+//! does what `JSON.parse` does: the member stays where the key was first,
+//! with the value that comes last.
+
+use std::collections::HashMap;
 
 use crate::value::Value;
+
+/// An object with this many members finds a repeated key with a map of its
+/// keys. A smaller one compares the keys, which is faster for few.
+const INDEXED_OBJECT_LEN: usize = 24;
 
 /// Deeper documents go to the YAML parser, which refuses them.
 const MAX_DEPTH: usize = 1024;
@@ -70,6 +76,7 @@ impl Reader<'_> {
         }
         self.at += 1;
         let mut members = Vec::new();
+        let mut index: Option<HashMap<Box<str>, usize>> = None;
         self.skip_space();
         if self.eat(b'}').is_some() {
             return Some(Value::Object(members));
@@ -80,7 +87,25 @@ impl Reader<'_> {
             self.skip_space();
             self.eat(b':')?;
             self.skip_space();
-            members.push((key, self.value(depth + 1)?));
+            let value = self.value(depth + 1)?;
+            let earlier = match &mut index {
+                Some(index) => index.insert(key.clone(), members.len()),
+                None => members.iter().position(|(name, _): &(Box<str>, Value)| *name == key),
+            };
+            match earlier {
+                Some(position) => {
+                    members[position].1 = value;
+                    if let Some(index) = &mut index {
+                        index.insert(key, position);
+                    }
+                }
+                None => {
+                    members.push((key, value));
+                    if index.is_none() && members.len() == INDEXED_OBJECT_LEN {
+                        index = Some(members.iter().enumerate().map(|(position, (name, _))| (name.clone(), position)).collect());
+                    }
+                }
+            }
             self.skip_space();
             match self.peek()? {
                 b',' => self.at += 1,
@@ -244,8 +269,16 @@ mod tests {
     }
 
     #[test]
-    fn keeps_a_key_that_is_there_twice() {
-        assert_eq!(parse(r#"{"a":1,"a":2}"#).unwrap().to_json(0), r#"{"a":1,"a":2}"#);
+    fn a_key_that_is_there_twice_has_its_last_value_in_its_first_place() {
+        assert_eq!(parse(r#"{"a":1,"b":2,"a":{"c":3}}"#).unwrap().to_json(0), r#"{"a":{"c":3},"b":2}"#);
+        // The same for an object large enough to have a map of its keys.
+        let members: Vec<String> = (0..40).map(|i| format!(r#""k{i}":{i}"#)).collect();
+        let source = format!(r#"{{{},"k3":"x","k39":"y","k3":"z"}}"#, members.join(","));
+        let value = parse(&source).unwrap();
+        assert_eq!(value.len(), 40);
+        assert_eq!(value.position("k3"), Some(3));
+        assert_eq!(value.get("k3"), Some(&Value::String("z".into())));
+        assert_eq!(value.get("k39"), Some(&Value::String("y".into())));
     }
 
     #[test]

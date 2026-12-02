@@ -14,6 +14,8 @@ type RenderGenerateArgs = {
   schemaSourceString: string | undefined
   watch: boolean | undefined
   countTokens?: boolean
+  /** `--overlay`: the overlays for this run, in place of `overlays` in the project config. */
+  overlays?: string[]
   // Optional dependencies for testing
   renderFn?: InkRenderFn
   AppComponent?: typeof App
@@ -25,6 +27,7 @@ export const renderGenerate = async ({
   schemaSourceString,
   watch,
   countTokens,
+  overlays,
   renderFn = render,
   AppComponent = App
 }: RenderGenerateArgs) => {
@@ -40,7 +43,8 @@ export const renderGenerate = async ({
       project,
       schemaSourceString,
       watchMode: Boolean(watch),
-      countTokens
+      countTokens,
+      overlays
     },
     skmtcRoot,
     message: null,

@@ -279,7 +279,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'overlay',
     description:
-      'Apply OpenAPI Overlay documents (1.0.0) to an OpenAPI document (JSON or YAML, a path or a URL) and print the result. Takes --openapi and --overlay as openapi-overlays-js does. With --project and no --overlay it applies the `overlays` of the project config, which gives the document that `generate` reads. Exit 1 with --strict when an overlay or an action fails, 2 when the command did not run. Read-only.',
+      'Apply OpenAPI Overlay documents (1.0.0) to an OpenAPI document (JSON or YAML, a path or a URL) and print the result. Takes --openapi and --overlay as openapi-overlays-js does. With --project and no --overlay it applies the `overlays` of the project config, which gives the document that `generate` reads. Exit 1 with --strict when an overlay or an action fails, 2 for every other failure. Read-only.',
     args: ['[document]'],
     flags: [
       {
@@ -294,7 +294,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       {
         flag: '--overlay <overlay>',
         description:
-          'An OpenAPI Overlay document: a path or a URL. Can be given more than once. The overlays apply in order.'
+          'An OpenAPI Overlay document: a path or a URL. A relative path starts at the current folder, as for [document]. Can be given more than once. The overlays apply in order.'
       },
       {
         flag: '--project <project>',
@@ -308,7 +308,8 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       { flag: '--output <path>', description: 'Write the document to a file, not to stdout.' },
       {
         flag: '--strict',
-        description: 'Exit 1, and write no document, when an overlay or an action fails.'
+        description:
+          'Exit 1, and write no document, when an overlay or an action fails. With --json, `document` is then null.'
       },
       { flag: '--quiet', description: 'Write the document and nothing else.' }
     ],
@@ -622,7 +623,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       {
         flag: '--overlay <overlay>',
         description:
-          'Apply an OpenAPI Overlay document (a path or a URL) to the schema before generation. Can be given more than once. Used in place of `overlays` in the project config for this run.'
+          'Apply an OpenAPI Overlay document (a path or a URL) to the schema before generation. A relative path starts at the Skmtc root, as for [schema]. Can be given more than once. Used in place of `overlays` in the project config for this run.'
       },
       {
         flag: '--debug',

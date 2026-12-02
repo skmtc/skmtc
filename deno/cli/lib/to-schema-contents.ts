@@ -16,6 +16,30 @@ type ToSchemaContentsOptions = {
 
 type Schema = { contents: string; schemaSource: SchemaSource; fileType: FileType }
 
+type ToRunOverlaysArgs = {
+  /** The `--overlay` flags of the run. */
+  flags: string[] | undefined
+  /** `overlays` of the project config. */
+  config: string[] | undefined
+}
+
+/**
+ * The overlays of a run: the `--overlay` flags when there is one, and the
+ * list of the project config when there is none.
+ */
+export const toRunOverlays = ({ flags, config }: ToRunOverlaysArgs): string[] =>
+  flags !== undefined && flags.length > 0 ? flags : (config ?? [])
+
+/**
+ * The files of `overlays` for a watcher: each path, from the Skmtc root as
+ * `withOverlays` reads it. An overlay from a URL is not watched, as a
+ * schema from a URL is not.
+ */
+export const toOverlayWatchPaths = (overlays: string[] = []): string[] =>
+  overlays
+    .filter(overlay => toSchemaSource(overlay).type === 'local')
+    .map(overlay => (isAbsolute(overlay) ? overlay : join(toAbsoluteRootPath(), overlay)))
+
 /**
  * `schema` after the overlays, as JSON. With no overlays, `schema` itself.
  * An overlay that cannot be read or applied throws: see `applyOverlaysStrict`.

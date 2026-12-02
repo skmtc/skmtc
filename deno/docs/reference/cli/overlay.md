@@ -14,6 +14,10 @@ overlays in order, and prints the document that results. It needs no
 project and no Node.js. The code that applies the overlays is
 skmtc-overlays, a Rust crate that is part of the CLI.
 
+`overlay` reads a YAML document with the YAML parser that
+`skmtc generate` uses. So a value that no action names is the same with
+and without overlays.
+
 To apply overlays each time a project generates, list them in the
 project config. See [How to apply overlays before
 generation](../../using/how-to/apply-overlays.md).
@@ -69,8 +73,9 @@ Write the document to a file, not to stdout.
 ### `--strict`
 
 Exit 1, and write no document, when an overlay or an action fails.
-Without it, `overlay` prints each failure on stderr and writes the
-document with the other actions applied.
+With `--json`, `document` is then `null`. Without `--strict`, `overlay`
+prints each failure on stderr and writes the document with the other
+actions applied.
 
 ### `--json`
 
@@ -132,7 +137,7 @@ gives no match, and is not an error.
 | --- | --- |
 | `0` | `overlay` wrote the document. Without `--strict`, an action can have failed. |
 | `1` | With `--strict`: an overlay or an action failed. `overlay` wrote no document. |
-| `2` | The command did not run: a flag is wrong, or the document or an overlay cannot be read. |
+| `2` | Every other failure: a flag is wrong, `overlay` cannot read the document or an overlay, or it cannot write the result. |
 
 ## JSON output
 
@@ -157,7 +162,7 @@ gives no match, and is not an error.
       ]
     }
   ],
-  // The document after the overlays.
+  // The document after the overlays. `null` when `failed` is true.
   "document": { "openapi": "3.1.0" }
 }
 ```

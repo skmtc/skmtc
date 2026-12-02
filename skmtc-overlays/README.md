@@ -49,6 +49,20 @@ lint results need and overlays do not.
 twice in one map. It reads a key that is not a string, such as the
 `200` of a response, as its text.
 
+## YAML in the CLI
+
+The CLI gives the module the OpenAPI document as JSON. For a YAML
+document it reads the YAML first with `stringToSchema`, the parser of a
+run with no overlays (`toModuleDocument` in
+`deno/cli/lib/overlay-headless.ts`). Two YAML parsers do not agree on
+every document: on a key that a merge key also brings, on a date, on
+`0o17`. With the YAML read in the module, one overlay would change
+values of the schema that no action names.
+
+The module reads the Overlay documents themselves, and it reads a YAML
+document for a caller that has no other parser, such as the native
+command.
+
 The dependency has a cost: a change to `skmtc-lint/` changes the bytes
 of this build, so that change must put a new `skmtc_overlays.wasm` into
 the CLI. The `skmtc-overlays` workflow fails when it does not. The
@@ -71,11 +85,11 @@ processes:
 
 | Document | Overlay | TypeScript first | wasm first | TypeScript warm | wasm warm |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI, YAML, 2.3 MB | `fixes` | 66 ms | 64 ms | 51 ms | 46 ms |
-| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 62 ms | over 120 s | 43 ms |
-| Reapit, JSON, 2.4 MB | `fixes` | 41 ms | 35 ms | 31 ms | 23 ms |
+| OpenAI, YAML, 2.3 MB | `fixes` | 66 ms | 91 ms | 52 ms | 63 ms |
+| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 92 ms | over 120 s | 60 ms |
+| Reapit, JSON, 2.4 MB | `fixes` | 41 ms | 38 ms | 30 ms | 25 ms |
 | Reapit, JSON, 2.4 MB | `sweep` | over 120 s | 42 ms | over 120 s | 26 ms |
-| GitHub, JSON, 11.6 MB | `fixes` | 211 ms | 107 ms | 162 ms | 84 ms |
+| GitHub, JSON, 11.6 MB | `fixes` | 206 ms | 113 ms | 160 ms | 87 ms |
 | GitHub, JSON, 11.6 MB | `sweep` | fails | 103 ms | fails | 78 ms |
 
 For `fixes`, the two give the same document in each row.
@@ -86,11 +100,13 @@ What the numbers say:
   `fixes` and `sweep` to the GitHub document in 11 ms. The rest of the
   time is the cost to read the document, write it as JSON, and parse
   that JSON in JavaScript.
-- **For a JSON document the module is faster**: 1.2 times for 2.4 MB
-  and 2.0 times for 11.6 MB, on the first run.
-- **For a YAML document with a usual overlay the two take the same
-  time** on the first run. Before `read_values`, the module took 95 ms
-  where it now takes 64 ms.
+- **For a JSON document the module is faster**: 1.1 times for 2.4 MB
+  and 1.8 times for 11.6 MB, on the first run.
+- **For a YAML document with a usual overlay the module is slower**, by
+  about 25 ms on the first run for 2.3 MB. The CLI reads the YAML with
+  the parser of a run with no overlays, and then the module reads the
+  JSON of it (see "YAML in the CLI"). With the YAML read in the module,
+  the first run takes 64 ms.
 - **For a target with `..` the TypeScript package is not usable on a
   large document.** A `remove` there looks at the full document again
   after each removal. On the GitHub document its search stops with

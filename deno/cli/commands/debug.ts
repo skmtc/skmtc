@@ -1,7 +1,7 @@
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
 import { failWithRecipe } from '@/lib/strict-mode.ts'
-import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import { toRunOverlays, toSchemaContents } from '@/lib/to-schema-contents.ts'
 import { toDocumentInput } from '@/lib/document-input.ts'
 import { runDebugSession, toDebugGraphRefusal } from '@/lib/debug-session.ts'
 
@@ -9,6 +9,8 @@ type RenderDebugArgs = {
   projectName: string | undefined
   schemaSourceString?: string | undefined
   autoFlag?: boolean
+  /** `--overlay`: the overlays for this run, in place of `overlays` in the project config. */
+  overlays?: string[]
   // Optional dependency for testing.
   skmtcRoot?: SkmtcRoot
 }
@@ -31,6 +33,7 @@ export const renderDebug = async ({
   projectName,
   schemaSourceString,
   autoFlag,
+  overlays,
   skmtcRoot: providedSkmtcRoot
 }: RenderDebugArgs) => {
   if (projectName === undefined) {
@@ -73,7 +76,7 @@ export const renderDebug = async ({
   // schema, convert Swagger 2 → 3.0 (3.0, 3.1 and 3.2 pass through) and make a
   // clone-safe document.
   const schemaContents = await toSchemaContents(source, {
-    overlays: project.clientJson.overlays
+    overlays: toRunOverlays({ flags: overlays, config: project.clientJson.overlays })
   }).catch(error => {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}\n`)
     return Deno.exit(1)

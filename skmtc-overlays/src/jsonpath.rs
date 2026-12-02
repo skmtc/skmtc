@@ -236,10 +236,14 @@ fn split_union(body: &str) -> Vec<String> {
     let mut current = String::new();
     let mut quote: Option<char> = None;
 
-    for char in body.chars() {
+    let mut chars = body.chars();
+    while let Some(char) = chars.next() {
         if let Some(open) = quote {
             current.push(char);
-            if char == open {
+            if char == '\\' {
+                // The character after a backslash never closes the quote.
+                current.extend(chars.next());
+            } else if char == open {
                 quote = None;
             }
         } else if char == '\'' || char == '"' {
@@ -679,6 +683,11 @@ mod tests {
         assert_eq!(find("$.servers[2]"), [] as [&str; 0]);
         assert_eq!(find("$.info['title','version']"), ["\"T\"", "\"1.0.0\""]);
         assert_eq!(find("$.paths['/pets'].get.responses[404].description"), ["\"no\""]);
+        // A quote after a backslash is a part of the key, and the comma after
+        // the key still splits the union.
+        let root = Value::parse(r#"{"info":{"it's":1,"title":"T","a,b":2}}"#.to_string()).unwrap();
+        assert_eq!(Query::parse(r"$.info['it\'s','title']").unwrap().paths(&root).len(), 2);
+        assert_eq!(Query::parse("$.info['a,b','title']").unwrap().paths(&root).len(), 2);
     }
 
     #[test]

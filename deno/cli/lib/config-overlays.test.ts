@@ -6,6 +6,7 @@ import { Manager } from '@/lib/manager.ts'
 import { OverlayError } from '@/lib/overlay-headless.ts'
 import { ConfigValidationError } from '@/lib/parse-or-explain.ts'
 import { toGenerateLocalArgs } from '@/lib/to-generate-local-args.ts'
+import { toOverlayWatchPaths, toRunOverlays } from '@/lib/to-schema-contents.ts'
 import { captureConsole, withConfigRoot } from '@/tests/config-files.mock.ts'
 
 const openapi = {
@@ -119,6 +120,36 @@ Deno.test('generate stops for an action that fails, and for an overlay that it c
     assertStringIncludes(failed.message, 'fails.json: $.info.title: Cannot apply an update to a non-object value')
 
     await assertRejects(() => readSchema('missing'), OverlayError, 'could not read the overlay missing.json')
+  })
+})
+
+Deno.test('generate names overlays that are not a list of strings', async () => {
+  await withConfigRoot({ pets: config('status.json') }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+
+    // Not `undefined`, which `generate` reads as a project with no config.
+    const error = await assertRejects(() => readSchema('pets'), ConfigValidationError)
+
+    assertStringIncludes(error.message, 'overlays')
+  })
+})
+
+Deno.test('toRunOverlays takes the flags when there is one, and the config when there is none', () => {
+  assertEquals(toRunOverlays({ flags: ['flag.yaml'], config: ['config.yaml'] }), ['flag.yaml'])
+  assertEquals(toRunOverlays({ flags: [], config: ['config.yaml'] }), ['config.yaml'])
+  assertEquals(toRunOverlays({ flags: undefined, config: ['config.yaml'] }), ['config.yaml'])
+  assertEquals(toRunOverlays({ flags: undefined, config: undefined }), [])
+})
+
+Deno.test('toOverlayWatchPaths gives the local overlays, from the Skmtc root', async () => {
+  await withConfigRoot({ pets: config() }, () => {
+    const root = Deno.cwd()
+
+    assertEquals(
+      toOverlayWatchPaths(['fixes.yaml', 'https://example.com/names.yaml', '/tmp/absolute.yaml']),
+      [join(root, 'fixes.yaml'), '/tmp/absolute.yaml']
+    )
+    assertEquals(toOverlayWatchPaths(undefined), [])
   })
 })
 

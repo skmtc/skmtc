@@ -72,15 +72,21 @@ pub extern "C" fn start(ptr: *mut u8, len: usize) -> *mut u8 {
 
 /// Applies an Overlay document: `len` bytes of JSON or YAML at `ptr` (taking
 /// ownership). Returns a buffer with `OverlayReport::to_json`, or null when
-/// there is no document.
+/// there is no document: `start` was not called, or an earlier `apply`
+/// stopped in a trap.
 #[unsafe(no_mangle)]
 pub extern "C" fn apply(ptr: *mut u8, len: usize) -> *mut u8 {
     let overlay = text(ptr, len).ok_or_else(|| "The overlay is not UTF-8.".to_string()).and_then(Value::parse);
-    DOCUMENT.with_borrow_mut(|document| match (document, overlay) {
-        (None, _) => std::ptr::null_mut(),
-        (Some((document, _)), Ok(overlay)) => give(&apply_overlay(document, &overlay).to_json()),
-        (Some(_), Err(error)) => give(&OverlayReport::failed(error).to_json()),
-    })
+    // The document is taken out and put back, so that nothing is borrowed
+    // while the overlay applies. With `panic = "abort"`, a trap there would
+    // leave a borrow that no later call could end.
+    let Some((mut document, source_len)) = DOCUMENT.take() else { return std::ptr::null_mut() };
+    let report = match overlay {
+        Ok(overlay) => apply_overlay(&mut document, &overlay),
+        Err(error) => OverlayReport::failed(error),
+    };
+    DOCUMENT.set(Some((document, source_len)));
+    give(&report.to_json())
 }
 
 /// Returns a buffer with the document as JSON, with lines and `indent`

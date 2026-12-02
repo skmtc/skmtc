@@ -103,7 +103,7 @@ const toProjectInputs = async (projectName: string): Promise<ProjectInputs> => {
  * - Notes for the reader go to stderr, so stdout holds only the document.
  *
  * Exit codes: 0, 1 with `--strict` when an overlay or an action failed, and
- * 2 when the command did not run.
+ * 2 for every other failure.
  */
 export const renderOverlay = async (args: RenderOverlayArgs): Promise<void> => {
   try {
@@ -114,9 +114,13 @@ export const renderOverlay = async (args: RenderOverlayArgs): Promise<void> => {
       throw error
     }
 
+    // Exit 2, never 1: exit 1 means that the command ran and, with
+    // `--strict`, an overlay or an action failed. So nothing here may reach
+    // mod.ts, which exits 1 for an error: not a file of `--output` that
+    // cannot be written, and not a closed stdout.
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`)
 
-    Deno.exit(error instanceof OverlayError ? 2 : 1)
+    Deno.exit(2)
   }
 }
 
@@ -217,7 +221,8 @@ const runOverlay = async ({
     printJsonResult({
       failed,
       overlays: applied.overlays,
-      document: JSON.parse(applied.json)
+      // With `--strict`, a document with a part of its overlays is not a result.
+      document: failed ? null : JSON.parse(applied.json)
     })
 
     return Deno.exit(failed ? 1 : 0)

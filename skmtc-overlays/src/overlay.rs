@@ -126,6 +126,10 @@ fn apply_action(document: &mut Value, action: &Value, target: &str) -> Result<us
     paths.sort_unstable();
     paths.dedup();
 
+    if remove && paths.iter().any(|path| path.is_empty()) {
+        return Err("Cannot remove the root of the document".to_string());
+    }
+
     match update {
         _ if remove => remove_all(document, &paths),
         Some(update) => update_all(document, &paths, update)?,
@@ -137,7 +141,7 @@ fn apply_action(document: &mut Value, action: &Value, target: &str) -> Result<us
 
 fn remove_all(document: &mut Value, paths: &[Path]) {
     for path in paths.iter().rev() {
-        // The root has nothing to be removed from.
+        // `apply_action` refuses the root, which has nothing to be removed from.
         let Some((&position, parent)) = path.split_last() else { continue };
         match document.at_mut(parent) {
             Some(Value::Array(items)) => drop(items.remove(position as usize)),
@@ -265,6 +269,7 @@ mod tests {
             {"target":"$.info[","update":{"a":1}},
             {"target":"$.info"},
             {"target":"$.info","remove":false},
+            {"target":"$","remove":true},
             {"update":{"a":1}}
         ]"#;
         let (document, report) = run(actions);

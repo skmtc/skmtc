@@ -1,3 +1,4 @@
+import { stringToSchema } from '@skmtc/convert'
 import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
 // Types only: the module with the wasm build is loaded in `applyOverlays`.
@@ -89,6 +90,30 @@ export const toOverlayNotes = (overlays: AppliedOverlay[]): OverlayNotes => ({
   )
 })
 
+/**
+ * The document as the module gets it. JSON goes as it is. YAML is read here
+ * with `stringToSchema`, the parser of a run with no overlays, and goes as
+ * JSON.
+ *
+ * The module can read YAML, but its reader is the one of the linter, and two
+ * YAML parsers do not agree on every document: on a key that a merge key
+ * also brings, on a date, on `0o17`. With the YAML read there, one overlay
+ * would change values of the schema that no action names.
+ */
+const toModuleDocument = (document: string): string => {
+  if (document.trimStart().startsWith('{')) {
+    return document
+  }
+
+  try {
+    return JSON.stringify(stringToSchema(document))
+  } catch (error) {
+    throw new OverlayError(
+      `could not apply the overlays: the document cannot be read: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+}
+
 type ApplyOverlaysArgs = {
   /** The OpenAPI document: JSON or YAML. */
   document: string
@@ -118,7 +143,7 @@ export const applyOverlays = async ({
   // the wasm module.
   const { applyOverlayTexts } = await import('@/lib/overlay-wasm.ts')
 
-  const applied = applyOverlayTexts({ document, overlays: texts, indent })
+  const applied = applyOverlayTexts({ document: toModuleDocument(document), overlays: texts, indent })
 
   if ('error' in applied) {
     throw new OverlayError(`could not apply the overlays: the document cannot be read: ${applied.error}`)

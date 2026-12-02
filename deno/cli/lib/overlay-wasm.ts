@@ -59,6 +59,8 @@ const take = (address: number): string | undefined => {
   return text
 }
 
+const GONE = 'The module that applies overlays lost the document. Run the command again.'
+
 type ApplyOverlayTextsArgs = {
   /** The OpenAPI document: JSON or YAML. */
   document: string
@@ -92,11 +94,21 @@ export const applyOverlayTexts = ({
     return { error }
   }
 
-  const reports = overlays.map(overlay =>
-    v.parse(overlayReport, JSON.parse(take(apply(...give(overlay))) ?? 'null'))
-  )
+  const reports: OverlayReport[] = []
+
+  for (const overlay of overlays) {
+    const report = take(apply(...give(overlay)))
+
+    // Null: the module has no document. That is so after a trap in an
+    // earlier call, in a process that lives on, such as `skmtc dev`.
+    if (report === undefined) {
+      return { error: GONE }
+    }
+
+    reports.push(v.parse(overlayReport, JSON.parse(report)))
+  }
 
   const json = take(finish(indent))
 
-  return json === undefined ? { error: 'The document is gone.' } : { json, reports }
+  return json === undefined ? { error: GONE } : { json, reports }
 }

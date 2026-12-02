@@ -24,19 +24,58 @@ type Wasm = {
   finish: (indent: number) => number
 }
 
+/** Whether the exports of a module are those that this file calls. */
+const isWasm = (exports: WebAssembly.Exports | Wasm): exports is Wasm =>
+  exports.memory instanceof WebAssembly.Memory &&
+  [exports.alloc, exports.free, exports.start, exports.apply, exports.finish].every(
+    member => typeof member === 'function'
+  )
+
+const loadWasm = async (): Promise<Wasm> => {
+  const { instance } = await WebAssembly.instantiate(
+    await Deno.readFile(
+      new URL('../target/wasm32-unknown-unknown/release/skmtc_overlays.wasm', import.meta.url)
+    )
+  )
+
+  if (!isWasm(instance.exports)) {
+    throw new Error('skmtc_overlays.wasm does not have the exports that the benchmark calls')
+  }
+
+  return instance.exports
+}
+
 const loadStarted = performance.now()
 
-const wasm = implementation === 'wasm'
-  ? ((
-      await WebAssembly.instantiate(
-        await Deno.readFile(
-          new URL('../target/wasm32-unknown-unknown/release/skmtc_overlays.wasm', import.meta.url)
-        )
-      )
-    ).instance.exports as unknown as Wasm)
-  : undefined
+const wasm = implementation === 'wasm' ? await loadWasm() : undefined
 
 const loadMs = performance.now() - loadStarted
+
+// `stringToSchema` gives the type of an OpenAPI document. `applyOverlay`
+// takes any JSON value, and an Overlay for the other argument.
+const isJsonValue = (value: unknown): value is JsonValue => typeof value === 'object'
+
+const isOverlay = (value: unknown): value is Overlay => typeof value === 'object' && value !== null
+
+const parse = (text: string): JsonValue => {
+  const value: unknown = stringToSchema(text)
+
+  if (!isJsonValue(value)) {
+    throw new Error('the document is not an object')
+  }
+
+  return value
+}
+
+const parseOverlay = (text: string): Overlay => {
+  const value: unknown = stringToSchema(text)
+
+  if (!isOverlay(value)) {
+    throw new Error('the overlay is not an object')
+  }
+
+  return value
+}
 
 const give = (wasm: Wasm, text: string): [number, number] => {
   const bytes = new TextEncoder().encode(text)
@@ -65,8 +104,8 @@ const withTypeScript = (): unknown => {
   console.error = () => {}
 
   const result = overlays.reduce<JsonValue>(
-    (document, overlay) => applyOverlay(document, stringToSchema(overlay) as Overlay),
-    stringToSchema(source) as JsonValue
+    (document, overlay) => applyOverlay(document, parseOverlay(overlay)),
+    parse(source)
   )
 
   console.error = silenced
@@ -74,9 +113,17 @@ const withTypeScript = (): unknown => {
   return result
 }
 
+/**
+ * The document as the CLI gives it to the module (`toModuleDocument` in
+ * `deno/cli/lib/overlay-headless.ts`): JSON as it is, and YAML read with the
+ * parser of a run with no overlays, as JSON.
+ */
+const toModuleDocument = (document: string): string =>
+  document.trimStart().startsWith('{') ? document : JSON.stringify(stringToSchema(document))
+
 /** The wasm module changes the text, and the host parses the JSON it gives. */
 const withWasm = (wasm: Wasm): unknown => {
-  const unreadable = wasm.start(...give(wasm, source))
+  const unreadable = wasm.start(...give(wasm, toModuleDocument(source)))
 
   if (unreadable !== 0) {
     throw new Error(take(wasm, unreadable))
@@ -106,20 +153,18 @@ const canonical = (value: unknown): unknown => {
   return value
 }
 
-const times: number[] = []
-let result: unknown
-
-for (let i = 0; i < RUNS; i++) {
+const runs = Array.from({ length: RUNS }, () => {
   const started = performance.now()
+  const result = run()
 
-  result = run()
+  return { result, ms: performance.now() - started }
+})
 
-  times.push(performance.now() - started)
-}
+const times = runs.map(({ ms }) => ms)
 
 const digest = await crypto.subtle.digest(
   'SHA-256',
-  new TextEncoder().encode(JSON.stringify(canonical(result)))
+  new TextEncoder().encode(JSON.stringify(canonical(runs[0].result)))
 )
 
 const median = times.toSorted((a, b) => a - b)[Math.floor(RUNS / 2)]

@@ -1,5 +1,5 @@
 import { toProjectPath } from '@/lib/to-project-path.ts'
-import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import { toRunOverlays, toSchemaContents } from '@/lib/to-schema-contents.ts'
 import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
 import { toManifestPath } from '@/lib/to-manifest-path.ts'
 
@@ -14,13 +14,13 @@ type ToGenerateLocalArgsArgs = {
 export const toGenerateLocalArgs = async ({
   projectName,
   schemaSourceString,
-  overlays: overlayFlags = []
+  overlays: overlayFlags
 }: ToGenerateLocalArgsArgs) => {
   const projectPath = toProjectPath(projectName)
 
   const clientJsonContents = toClientJsonContents(projectPath)
 
-  const overlays = overlayFlags.length > 0 ? overlayFlags : clientJsonContents?.overlays
+  const overlays = toRunOverlays({ flags: overlayFlags, config: clientJsonContents?.overlays })
 
   if (schemaSourceString) {
     const schemaContents = await toSchemaContents(schemaSourceString, { overlays })
