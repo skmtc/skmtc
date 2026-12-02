@@ -74,7 +74,7 @@
  *      the set.
  *
  *  13. DEAD-LINK CHECK — every relative markdown link in the
- *      reader-facing tree must resolve: `.md` targets must exist on
+ *      reader-facing tree and in contributing/ must resolve: `.md` targets must exist on
  *      disk, and directory links must contain a README.md. The orphan
  *      check (10) guards reachability; this guards resolution — a
  *      reachable page can still carry a broken link (the class that
@@ -1149,11 +1149,25 @@ if (surfaceProblems.length === 0) {
 
 // ---------------------------------------------------------------------
 // 13. Dead-link check — every relative markdown link in the reader
-//     tree must resolve. Reuses the file set loaded for checks 9/10.
+//     tree must resolve. Reuses the file set loaded for checks 9/10,
+//     and adds contributing/. Pages there are for people who change
+//     Skmtc and link to skills/ on purpose, so checks 9/10 skip them.
 // ---------------------------------------------------------------------
 
+const linkCheckTexts = new Map(readerFileTexts)
+const collectContributing = async (root: string): Promise<void> => {
+  for await (const entry of Deno.readDir(root)) {
+    const path = join(root, entry.name)
+    if (entry.isDirectory) await collectContributing(path)
+    else if (entry.name.endsWith('.md')) {
+      linkCheckTexts.set(toDocsRelative(path), await Deno.readTextFile(path))
+    }
+  }
+}
+await collectContributing(join(docsDir, 'contributing'))
+
 const deadLinks: string[] = []
-for (const [relPath, text] of readerFileTexts) {
+for (const [relPath, text] of linkCheckTexts) {
   const lines = text.split("\n")
   lines.forEach((line, index) => {
     for (const match of line.matchAll(/\]\(([^)\s]+?)(?:#[^)]*)?\)/g)) {
@@ -1184,7 +1198,7 @@ for (const [relPath, text] of readerFileTexts) {
 deadLinks.forEach(link => fail(`dead link: ${link}`))
 if (deadLinks.length === 0) {
   pass(
-    `dead-link check: all relative markdown links resolve across ${readerFileTexts.size} reader-facing files`,
+    `dead-link check: all relative markdown links resolve across ${linkCheckTexts.size} reader-facing and contributing files`,
   )
 }
 
