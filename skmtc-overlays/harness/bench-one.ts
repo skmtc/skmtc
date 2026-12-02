@@ -18,6 +18,7 @@ type Wasm = {
   memory: WebAssembly.Memory
   alloc: (length: number) => number
   free: (address: number, length: number) => void
+  /** Null, or a buffer with the reason that the document cannot be read. */
   start: (address: number, length: number) => number
   apply: (address: number, length: number) => number
   finish: (indent: number) => number
@@ -75,7 +76,11 @@ const withTypeScript = (): unknown => {
 
 /** The wasm module changes the text, and the host parses the JSON it gives. */
 const withWasm = (wasm: Wasm): unknown => {
-  wasm.start(...give(wasm, source))
+  const unreadable = wasm.start(...give(wasm, source))
+
+  if (unreadable !== 0) {
+    throw new Error(take(wasm, unreadable))
+  }
 
   overlays.forEach(overlay => take(wasm, wasm.apply(...give(wasm, overlay))))
 

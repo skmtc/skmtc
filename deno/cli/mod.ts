@@ -193,6 +193,13 @@ const run = async () => {
         'and in `stats.tokens` of the --json result.'
     )
     .option(
+      '--overlay <overlay:string>',
+      'Apply an OpenAPI Overlay document (a path or a URL) to the schema before ' +
+        'generation. Can be given more than once. Used in place of `overlays` in the ' +
+        'project config for this run.',
+      { collect: true }
+    )
+    .option(
       '--debug',
       'Run generation under the V8 inspector in source mode (not the bundle) so a ' +
         'debugger can pause on breakpoints in generator code and inspect the live files ' +
@@ -204,7 +211,7 @@ const run = async () => {
     )
     .action(
       async (
-        { watch, json, input, typecheck, tsconfig, tscCmd, anchors, save, countTokens, debug, auto },
+        { watch, json, input, typecheck, tsconfig, tscCmd, anchors, save, countTokens, overlay, debug, auto },
         projectName,
         schemaSourceString
       ) => {
@@ -243,7 +250,8 @@ const run = async () => {
           // undefined` field — undefined when neither was passed.
           anchorsFlag: anchors,
           saveFlag: save,
-          countTokens
+          countTokens,
+          overlays: overlay
         })
       }
     )
@@ -341,6 +349,36 @@ const run = async () => {
         ignoreUnknownFormat: flags.ignoreUnknownFormat,
         resolver: flags.resolver,
         verbose: flags.verbose,
+        quiet: flags.quiet
+      })
+    })
+
+  // `--openapi` and `--overlay` are the flags of openapi-overlays-js, so that
+  // a call of that tool runs with `skmtc overlay` in its place. The document
+  // as an argument, `--project`, `--format`, `--output` and `--json` follow
+  // `skmtc lint`.
+  const overlayCommand = new Command()
+    .description(getCommandDescriptor('overlay').description)
+    .arguments('[document:string]')
+    .option('--json', 'Print one JSON object: the report of each overlay, and the document after the overlays. Cannot be used with --format or --output.')
+    .option('--openapi <document:string>', 'The OpenAPI document, in place of the [document] argument.')
+    .option('--overlay <overlay:string>', 'An OpenAPI Overlay document: a path or a URL. Can be given more than once. The overlays apply in order.', { collect: true })
+    .option('--project <project:string>', 'Use the schema source that the project stores. With no --overlay, apply the `overlays` of the project config.')
+    .option('-f, --format <format:string>', 'How to write the document: yaml or json. Defaults to the format of the document.')
+    .option('-o, --output <path:string>', 'Write the document to a file, not to stdout.')
+    .option('--strict', 'Exit 1, and write no document, when an overlay or an action fails.')
+    .option('-q, --quiet', 'Write the document and nothing else.')
+    .action(async (flags, document) => {
+      const { renderOverlay } = await import('@/commands/overlay.ts')
+      await renderOverlay({
+        document,
+        openapi: flags.openapi,
+        overlays: flags.overlay,
+        projectName: flags.project,
+        format: flags.format,
+        output: flags.output,
+        strict: flags.strict,
+        jsonFlag: flags.json,
         quiet: flags.quiet
       })
     })
@@ -885,6 +923,7 @@ const run = async () => {
     .command('clean', cleanCommand)
     .command('status', statusCommand)
     .command('lint', lintCommand)
+    .command('overlay', overlayCommand)
     .command('eject', ejectCommand)
     .command('adopt', adoptCommand)
     .command('describe', describeCommand)

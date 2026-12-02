@@ -1,0 +1,102 @@
+import * as v from 'valibot'
+// The code that applies overlays: a wasm build of `skmtc-overlays/` at the
+// root of the repository. `overlays/README.md` says which build this is.
+// Only `lib/overlay-headless.ts` reaches this module, through an `import()`,
+// so a run with no overlays does not load it.
+import { alloc, apply, finish, free, memory, start } from '@/overlays/skmtc_overlays.wasm'
+
+/** What one action of an overlay did. */
+const overlayActionReport = v.object({
+  /** The `target` of the action, or '' when it has none. */
+  target: v.string(),
+  /** How many values the target matched. */
+  matches: v.number(),
+  /** Why the action changed nothing. */
+  error: v.nullable(v.string())
+})
+
+/** What one Overlay document did. */
+const overlayReport = v.object({
+  /** Why no action ran: the text is not JSON or YAML, or not an Overlay. */
+  error: v.nullable(v.string()),
+  actions: v.array(overlayActionReport)
+})
+
+export type OverlayActionReport = v.InferOutput<typeof overlayActionReport>
+export type OverlayReport = v.InferOutput<typeof overlayReport>
+
+/**
+ * Copies `text` into the module's memory. The module takes the bytes over,
+ * so they are not freed here. A view for each write: `memory.buffer` is a new
+ * object after the memory grows.
+ */
+const give = (text: string): [address: number, length: number] => {
+  const bytes = new TextEncoder().encode(text)
+  // Unsigned: `alloc` answers with an i32, which is negative above 2 GiB.
+  const address = alloc(bytes.byteLength) >>> 0
+
+  new Uint8Array(memory.buffer, address, bytes.byteLength).set(bytes)
+
+  return [address, bytes.byteLength]
+}
+
+/**
+ * The text of an answer: a little-endian u32 length and that many bytes.
+ * `undefined` for the null pointer. Frees the answer.
+ */
+const take = (address: number): string | undefined => {
+  const at = address >>> 0
+
+  if (at === 0) {
+    return undefined
+  }
+
+  const length = new DataView(memory.buffer).getUint32(at, true)
+  const text = new TextDecoder().decode(new Uint8Array(memory.buffer, at + 4, length))
+
+  free(at, length + 4)
+
+  return text
+}
+
+type ApplyOverlayTextsArgs = {
+  /** The OpenAPI document: JSON or YAML. */
+  document: string
+  /** The Overlay documents, JSON or YAML, in the order to apply them. */
+  overlays: string[]
+  /** The spaces for each level of the JSON. 0 for one line. */
+  indent: number
+}
+
+export type AppliedOverlayTexts = {
+  /** The document after the overlays, as JSON. */
+  json: string
+  /** One report for each overlay, in the same order. */
+  reports: OverlayReport[]
+}
+
+/**
+ * Applies each overlay to the document, in order. An overlay or an action
+ * that fails changes nothing and says why in its report: the caller decides
+ * what that means. For a document that cannot be read, the result is the
+ * reason.
+ */
+export const applyOverlayTexts = ({
+  document,
+  overlays,
+  indent
+}: ApplyOverlayTextsArgs): AppliedOverlayTexts | { error: string } => {
+  const error = take(start(...give(document)))
+
+  if (error !== undefined) {
+    return { error }
+  }
+
+  const reports = overlays.map(overlay =>
+    v.parse(overlayReport, JSON.parse(take(apply(...give(overlay))) ?? 'null'))
+  )
+
+  const json = take(finish(indent))
+
+  return json === undefined ? { error: 'The document is gone.' } : { json, reports }
+}

@@ -4,6 +4,7 @@
 //! the text it has in the source, so a large or a long one is written back
 //! as it was read.
 
+use skmtc_lint::diagnostics::parser_diagnostics;
 use skmtc_lint::doc::{Document, Kind};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +30,12 @@ impl Value {
             return Ok(value);
         }
         let doc = Document::read(source).map_err(|error| error.to_string())?;
+        // That parser reads on after a syntax error, because a linter reports
+        // every problem. Here a document with one is not read at all: an
+        // overlay must not apply to half of a document.
+        if let Some(error) = parser_diagnostics(&doc).iter().find(|result| result.severity == 0) {
+            return Err(format!("{} (line {})", error.message, error.start.line + 1));
+        }
         Ok(from_document(&doc, doc.root))
     }
 
@@ -214,6 +221,13 @@ mod tests {
     fn reads_yaml() {
         let value = Value::parse("a:\n  - 1\n  - two\nb: {c: true}\n".to_string()).unwrap();
         assert_eq!(value.to_json(0), r#"{"a":[1,"two"],"b":{"c":true}}"#);
+    }
+
+    #[test]
+    fn refuses_a_document_with_a_syntax_error() {
+        for source in ["{\"a\": [1, 2", "a:\n  - 1\n b: 2\n", "a: [1, 2\n", "a: 1\na: 2\n"] {
+            assert!(Value::parse(source.to_string()).is_err(), "{source}");
+        }
     }
 
     #[test]

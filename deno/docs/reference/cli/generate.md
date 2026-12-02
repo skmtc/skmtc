@@ -9,7 +9,7 @@ the manifest.
 ## Synopsis
 
 ```
-skmtc generate <project> [schema] [--save] [--watch] [--typecheck] [--tsconfig <path>] [--tsc-cmd <cmd>] [--anchors | --no-anchors] [--count-tokens] [--debug [--auto]] [--json] [--no-input]
+skmtc generate <project> [schema] [--save] [--watch] [--typecheck] [--tsconfig <path>] [--tsc-cmd <cmd>] [--anchors | --no-anchors] [--count-tokens] [--overlay <overlay>] [--debug [--auto]] [--json] [--no-input]
 ```
 
 ## Arguments
@@ -112,6 +112,22 @@ does not load the tokenizer, the summary line is
 has no `tokens` key.
 The count grows with the output: for a large output it can take longer
 than the generation.
+
+### `--overlay <overlay>`
+
+Apply an [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
+document to the schema before generation. The value is a path or an
+http(s) URL. A relative path starts at the Skmtc root. Give the flag
+one time for each overlay: the overlays apply in the order of the
+flags.
+
+With the flag, the run does not use `overlays` of
+`skmtc.config.json`. Without the flag, the run applies that list.
+
+The run stops, with exit 1, when Skmtc cannot read an overlay or when
+an action fails. A target that finds nothing gives a warning on
+stderr. See [How to apply overlays before
+generation](../../using/how-to/apply-overlays.md).
 
 ### `--debug`
 

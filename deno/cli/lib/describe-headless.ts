@@ -30,7 +30,9 @@ export const describeHeadless = async ({
   bundlePath
 }: DescribeHeadlessArgs): Promise<DescribeResult> => {
   const source = schemaSourceString ?? project.clientJson.contents?.source ?? ''
-  const schemaContents = await toSchemaContents(source)
+  const schemaContents = await toSchemaContents(source, {
+    overlays: project.clientJson.overlays
+  })
 
   const result = await describeWithWorker({
     schemaContents: schemaContents.contents,

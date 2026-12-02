@@ -62,6 +62,7 @@ export const renderStatus = async ({
     projectName,
     clientSettings: project.clientJson.contents?.settings,
     schemaSourceString: project.clientJson.contents?.source,
+    overlays: project.clientJson.overlays,
     stackUrl: project.clientJson.contents?.serverUrl
   })
 

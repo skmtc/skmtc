@@ -53,14 +53,21 @@ fn give_prefixed(text: String) -> *mut u8 {
 }
 
 /// Starts with a document: `len` bytes of JSON or YAML at `ptr` (taking
-/// ownership). Returns 0, or -1 for input that is not UTF-8 or that the
-/// parser gives up on.
+/// ownership). Returns null, or a buffer with the reason that the document
+/// cannot be read: it is not UTF-8, or it has a syntax error.
 #[unsafe(no_mangle)]
-pub extern "C" fn start(ptr: *mut u8, len: usize) -> i32 {
-    let document = text(ptr, len).and_then(|source| Value::parse(source).ok()).map(|document| (document, len));
-    let code = if document.is_some() { 0 } else { -1 };
-    DOCUMENT.set(document);
-    code
+pub extern "C" fn start(ptr: *mut u8, len: usize) -> *mut u8 {
+    let document = text(ptr, len).ok_or_else(|| "The document is not UTF-8.".to_string()).and_then(Value::parse);
+    match document {
+        Ok(document) => {
+            DOCUMENT.set(Some((document, len)));
+            std::ptr::null_mut()
+        }
+        Err(error) => {
+            DOCUMENT.set(None);
+            give(&error)
+        }
+    }
 }
 
 /// Applies an Overlay document: `len` bytes of JSON or YAML at `ptr` (taking

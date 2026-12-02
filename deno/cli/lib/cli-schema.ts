@@ -277,6 +277,44 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
     agentMode: 'json-only'
   },
   {
+    name: 'overlay',
+    description:
+      'Apply OpenAPI Overlay documents (1.0.0) to an OpenAPI document (JSON or YAML, a path or a URL) and print the result. Takes --openapi and --overlay as openapi-overlays-js does. With --project and no --overlay it applies the `overlays` of the project config, which gives the document that `generate` reads. Exit 1 with --strict when an overlay or an action fails, 2 when the command did not run. Read-only.',
+    args: ['[document]'],
+    flags: [
+      {
+        flag: '--json',
+        description:
+          'Print one JSON object: the report of each overlay, and the document after the overlays. Cannot be used with --format or --output.'
+      },
+      {
+        flag: '--openapi <document>',
+        description: 'The OpenAPI document, in place of the [document] argument.'
+      },
+      {
+        flag: '--overlay <overlay>',
+        description:
+          'An OpenAPI Overlay document: a path or a URL. Can be given more than once. The overlays apply in order.'
+      },
+      {
+        flag: '--project <project>',
+        description:
+          'Use the schema source that the project stores. With no --overlay, apply the `overlays` of the project config.'
+      },
+      {
+        flag: '--format <format>',
+        description: 'How to write the document: yaml or json. Defaults to the format of the document.'
+      },
+      { flag: '--output <path>', description: 'Write the document to a file, not to stdout.' },
+      {
+        flag: '--strict',
+        description: 'Exit 1, and write no document, when an overlay or an action fails.'
+      },
+      { flag: '--quiet', description: 'Write the document and nothing else.' }
+    ],
+    agentMode: 'json-only'
+  },
+  {
     name: 'eject',
     description:
       'Take ownership of a generated file: rename it to drop the generated suffix, add it to settings.ejected, and record provenance. Generators stop writing it, peer imports follow the owned path on the next generate, and it is never overwritten or deleted.',
@@ -580,6 +618,11 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
         flag: '--count-tokens',
         description:
           'Count the GPT tokens of the generated files: the summary line names them and --json gains stats.tokens.'
+      },
+      {
+        flag: '--overlay <overlay>',
+        description:
+          'Apply an OpenAPI Overlay document (a path or a URL) to the schema before generation. Can be given more than once. Used in place of `overlays` in the project config for this run.'
       },
       {
         flag: '--debug',

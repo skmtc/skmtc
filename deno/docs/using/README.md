@@ -46,6 +46,7 @@ Recipes for specific problems.
 - [Install a generator](how-to/install-a-generator.md)
 - [Configure enrichments](how-to/configure-enrichments.md)
 - [Pin the schema source](how-to/pin-schema-source.md)
+- [Apply overlays before generation](how-to/apply-overlays.md)
 - [Skip or include operations](how-to/skip-or-include-operations.md)
 - [Generate into multiple packages](how-to/generate-into-multiple-packages.md)
 - [Use Skmtc in CI/CD](how-to/use-in-ci-cd.md)

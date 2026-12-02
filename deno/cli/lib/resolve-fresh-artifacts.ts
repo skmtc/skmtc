@@ -20,11 +20,14 @@ import type { ReadOnlyBundle } from '@/lib/create-bundle.ts'
  */
 export const resolveFreshArtifacts = async ({
   schemaSourceString,
+  overlays,
   clientSettings,
   stackUrl,
   buildBundle
 }: {
   schemaSourceString: string | undefined
+  /** The `overlays` of the project config: applied to the schema, as `generate` does. */
+  overlays?: string[]
   clientSettings: ClientSettings | undefined
   stackUrl: string | undefined
   /**
@@ -40,7 +43,7 @@ export const resolveFreshArtifacts = async ({
   try {
     // Resolve the schema before building, so an unreachable source costs
     // no build.
-    const schemaContents = await toSchemaContents(schemaSourceString)
+    const schemaContents = await toSchemaContents(schemaSourceString, { overlays })
 
     // A stack server renders remotely; a local project needs its bundle.
     await using bundle = stackUrl ? undefined : await buildBundle?.()

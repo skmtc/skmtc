@@ -60,6 +60,7 @@ export const renderClean = async ({
     dryRun: dryRunFlag ?? false,
     clientSettings: project.clientJson.contents?.settings,
     schemaSourceString: project.clientJson.contents?.source,
+    overlays: project.clientJson.overlays,
     stackUrl: project.clientJson.contents?.serverUrl
   })
 

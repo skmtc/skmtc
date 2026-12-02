@@ -1,0 +1,159 @@
+import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from '@std/assert'
+import { join } from '@std/path/join'
+import { ClientJson } from '@/lib/client-json.ts'
+import { toConfigOverlays, withConfigOverlays } from '@/lib/config-overlays.ts'
+import { Manager } from '@/lib/manager.ts'
+import { OverlayError } from '@/lib/overlay-headless.ts'
+import { ConfigValidationError } from '@/lib/parse-or-explain.ts'
+import { toGenerateLocalArgs } from '@/lib/to-generate-local-args.ts'
+import { captureConsole, withConfigRoot } from '@/tests/config-files.mock.ts'
+
+const openapi = {
+  openapi: '3.1.0',
+  info: { title: 'pets', version: '1' },
+  paths: {},
+  components: { schemas: { Pet: { type: 'object', properties: { status: { type: 'string' } } } } }
+}
+
+const statusEnum = {
+  overlay: '1.0.0',
+  info: { title: 'status', version: '1' },
+  actions: [
+    { target: '$.components.schemas.Pet.properties.status', update: { enum: ['open', 'closed'] } }
+  ]
+}
+
+const newTitle = {
+  overlay: '1.0.0',
+  info: { title: 'title', version: '1' },
+  actions: [{ target: '$.info', update: { title: 'cats' } }]
+}
+
+/** The schema that `skmtc generate` reads for the project, with the lines it prints on stderr. */
+const readSchema = async (projectName: string, overlays?: string[]) => {
+  const { value, stderr } = await captureConsole(() =>
+    toGenerateLocalArgs({ projectName, schemaSourceString: undefined, watch: undefined, overlays })
+  )
+
+  if (!value) {
+    throw new Error(`no generate args for ${projectName}`)
+  }
+
+  return { document: JSON.parse(value.schemaContents), fileType: value.fileType, stderr }
+}
+
+const config = (overlays?: unknown) => ({
+  'skmtc.config.json': { source: 'openapi.json', overlays, settings: { basePath: 'src' } }
+})
+
+Deno.test('generate applies the overlays of the config to the schema, in order', async () => {
+  await withConfigRoot({ pets: config(['status.json', 'overlays/title.yaml']) }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(join(tempRoot, 'status.json'), JSON.stringify(statusEnum))
+    await Deno.mkdir(join(tempRoot, 'overlays'))
+    await Deno.writeTextFile(
+      join(tempRoot, 'overlays', 'title.yaml'),
+      'overlay: 1.0.0\nactions:\n  - target: $.info\n    update:\n      title: cats\n'
+    )
+
+    const { document, fileType, stderr } = await readSchema('pets')
+
+    assertEquals(document.components.schemas.Pet.properties.status, {
+      type: 'string',
+      enum: ['open', 'closed']
+    })
+    assertEquals(document.info.title, 'cats')
+    assertEquals(fileType, 'json')
+    assertEquals(stderr, [])
+  })
+})
+
+Deno.test('generate reads the schema as it is when the config has no overlays', async () => {
+  await withConfigRoot({ pets: config() }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+
+    assertEquals((await readSchema('pets')).document, openapi)
+  })
+})
+
+Deno.test('generate uses the --overlay flags in place of the overlays of the config', async () => {
+  await withConfigRoot({ pets: config(['status.json']) }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(join(tempRoot, 'status.json'), JSON.stringify(statusEnum))
+    await Deno.writeTextFile(join(tempRoot, 'title.json'), JSON.stringify(newTitle))
+
+    const { document } = await readSchema('pets', ['title.json'])
+
+    assertEquals(document.info.title, 'cats')
+    assertEquals(document.components.schemas.Pet.properties.status, { type: 'string' })
+  })
+})
+
+Deno.test('generate warns for a target that matches nothing and goes on', async () => {
+  await withConfigRoot({ pets: config(['stale.json']) }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(
+      join(tempRoot, 'stale.json'),
+      JSON.stringify({ overlay: '1.0.0', actions: [{ target: '$.components.schemas.Gone', remove: true }] })
+    )
+
+    const { document, stderr } = await readSchema('pets')
+
+    assertEquals(document, openapi)
+    assertEquals(stderr, [
+      'Warning: overlay stale.json: the target $.components.schemas.Gone matched nothing'
+    ])
+  })
+})
+
+Deno.test('generate stops for an action that fails, and for an overlay that it cannot read', async () => {
+  await withConfigRoot({ fails: config(['fails.json']), missing: config(['missing.json']) }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(
+      join(tempRoot, 'fails.json'),
+      JSON.stringify({ overlay: '1.0.0', actions: [{ target: '$.info.title', update: { a: 1 } }] })
+    )
+
+    const failed = await assertRejects(() => readSchema('fails'), OverlayError)
+
+    assertStringIncludes(failed.message, 'fails.json: $.info.title: Cannot apply an update to a non-object value')
+
+    await assertRejects(() => readSchema('missing'), OverlayError, 'could not read the overlay missing.json')
+  })
+})
+
+Deno.test('toConfigOverlays refuses overlays that are not a list of strings', () => {
+  assertEquals(toConfigOverlays({ settings: {} }, 'config'), undefined)
+  assertEquals(toConfigOverlays({ overlays: ['a.yaml'] }, 'config'), ['a.yaml'])
+  assertThrows(() => toConfigOverlays({ overlays: 'a.yaml' }, 'config'), ConfigValidationError)
+  assertThrows(() => toConfigOverlays({ overlays: [1] }, 'config'), ConfigValidationError)
+})
+
+Deno.test('withConfigOverlays puts overlays after source', () => {
+  assertEquals(
+    Object.keys(withConfigOverlays({ source: 'a', settings: {} }, ['b']) ?? {}),
+    ['source', 'overlays', 'settings']
+  )
+  assertEquals(Object.keys(withConfigOverlays({ settings: {} }, ['b']) ?? {}), ['overlays', 'settings'])
+  assertEquals(withConfigOverlays({ settings: {} }, undefined), { settings: {} })
+})
+
+Deno.test('a command that writes the config keeps its overlays', async () => {
+  await withConfigRoot({ pets: config(['status.json']) }, async ({ settingsPath, readFile }) => {
+    const clientJson = await ClientJson.open({
+      path: join(settingsPath('pets'), 'skmtc.config.json'),
+      manager: new Manager()
+    })
+
+    assertEquals(clientJson.overlays, ['status.json'])
+
+    clientJson.updateContents({ source: 'other.json' })
+    await clientJson.write()
+
+    assertEquals(JSON.parse(readFile('pets', 'skmtc.config.json') ?? ''), {
+      source: 'other.json',
+      overlays: ['status.json'],
+      settings: { basePath: 'src' }
+    })
+  })
+})

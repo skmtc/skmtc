@@ -47,6 +47,8 @@ type GenerateSwitchArgs = {
   saveFlag?: boolean
   /** `true` from `--count-tokens`: count the GPT tokens of the output and report them. */
   countTokens?: boolean
+  /** `--overlay`: the overlays for this run, in place of `overlays` in the project config. */
+  overlays?: string[]
   /** Override for the generation run — tests stub this to skip the worker. */
   generateLocalFn?: typeof generateLocal
 }
@@ -112,6 +114,7 @@ export const generateSwitch = async ({
   anchorsFlag,
   saveFlag,
   countTokens,
+  overlays,
   generateLocalFn
 }: GenerateSwitchArgs) => {
   // `--save` stores the schema argument, so it needs one. This is a wrong
@@ -156,7 +159,8 @@ export const generateSwitch = async ({
   const generateLocalArgs = await toGenerateLocalArgs({
     projectName,
     schemaSourceString,
-    watch
+    watch,
+    overlays
   }).catch(error => {
     // A schema that cannot be read (an unreachable URL, an error page) is a
     // failed generate, not a crash.

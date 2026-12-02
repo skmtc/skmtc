@@ -12,6 +12,11 @@ of `settings.parse`) still work and are deprecated: run
   // When set, `skmtc generate <project>` doesn't need a schema arg.
   "source": "./openapi.json",
 
+  // Optional. OpenAPI Overlay documents (paths or URLs, as `source`).
+  // Each command that reads the schema applies them first, in this
+  // order. See `skmtc guide overlays`.
+  "overlays": ["./.skmtc/my-api/overlays/fixes.yaml"],
+
   "settings": {
     // The on-disk anchor for generated output. Required, relative,
     // no `..` segments. Single-package: the consumer app's bundler

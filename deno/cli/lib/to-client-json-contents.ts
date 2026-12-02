@@ -2,8 +2,12 @@ import { basename } from '@std/path/basename'
 import { skmtcClientConfig } from '@skmtc/core/Settings'
 import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { reportConfigDeprecations, toConfigLocation } from '@/lib/project-config.ts'
+import { toConfigOverlays } from '@/lib/config-overlays.ts'
 
-/** The config of the project at `projectPath`; `undefined` when it has none, or it does not parse. */
+/**
+ * The config of the project at `projectPath`, with its `overlays`;
+ * `undefined` when it has none, or it does not parse.
+ */
 export const toClientJsonContents = (projectPath: string) => {
   try {
     const location = toConfigLocation(projectPath)
@@ -11,7 +15,12 @@ export const toClientJsonContents = (projectPath: string) => {
 
     reportConfigDeprecations({ projectPath, location, config })
 
-    return parseOrExplain(skmtcClientConfig, config, `${basename(location.path)} at ${location.path}`)
+    const context = `${basename(location.path)} at ${location.path}`
+
+    return {
+      ...parseOrExplain(skmtcClientConfig, config, context),
+      overlays: toConfigOverlays(config, context)
+    }
   } catch (_error) {
     return undefined
   }

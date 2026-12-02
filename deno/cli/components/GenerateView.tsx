@@ -18,7 +18,7 @@ import { isHttp } from '@/lib/is-http.ts'
 import { existsSync } from '@std/fs/exists'
 import { GenerateBundleTask } from '@/tasks/GenerateBundleTask.tsx'
 import { SchemaLocationTask } from '@/tasks/SchemaLocationTask.tsx'
-import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import { toSchemaContents, withOverlays } from '@/lib/to-schema-contents.ts'
 import { join } from '@std/path/join'
 import { GenerateWorkerTask } from '../tasks/GenerateWorkerTask.tsx'
 
@@ -179,7 +179,9 @@ const RunGenerateTask = ({
   })
 
   useEffect(() => {
-    toSchemaContents(schemaSourceString).then(
+    toSchemaContents(schemaSourceString, {
+      overlays: project.clientJson?.overlays
+    }).then(
       schemaContents =>
         generate({
           project,
@@ -267,7 +269,9 @@ const WatchGenerateTask = ({
       leave({ state: tasksToState(taskState.tasks) })
     }
 
-    SchemaFile.getFromSource(toSchemaSource(schemaSourceString)).then(
+    SchemaFile.getFromSource(toSchemaSource(schemaSourceString))
+      .then(schema => withOverlays(schema, project.clientJson?.overlays))
+      .then(
       ({ contents, fileType }) =>
         generate({
           project,

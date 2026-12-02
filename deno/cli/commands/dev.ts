@@ -68,7 +68,9 @@ export const dev = async ({ projectName, schemaSourceString }: DevArgs) => {
       log(`bundled in ${bundleMs}ms · generating…`)
 
       const generateStart = performance.now()
-      const schemaContents = await toSchemaContents(schemaSource)
+      const schemaContents = await toSchemaContents(schemaSource, {
+        overlays: project.clientJson.overlays
+      })
       const { stats } = await generateLocal({
         bundlePath,
         manifestPath,

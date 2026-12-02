@@ -72,7 +72,9 @@ export const renderDebug = async ({
   // Build the schema document host-side exactly as `generate` does — load the
   // schema, convert Swagger 2 → 3.0 (3.0, 3.1 and 3.2 pass through) and make a
   // clone-safe document.
-  const schemaContents = await toSchemaContents(source).catch(error => {
+  const schemaContents = await toSchemaContents(source, {
+    overlays: project.clientJson.overlays
+  }).catch(error => {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}\n`)
     return Deno.exit(1)
   })
