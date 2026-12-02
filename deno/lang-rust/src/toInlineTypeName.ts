@@ -3,7 +3,8 @@ import { RsName } from '@/src/RsName.ts'
 
 /**
  * What a keyword of the document adds to a type name. A keyword that is
- * not here adds itself (`get`, `anyOf`).
+ * not here adds itself (`get`, `allOf`). A union has the name of its
+ * place, and a member of a union adds its number.
  */
 const keywordNames: ReadonlyMap<string, string> = new Map([
   ['components', ''],
@@ -16,7 +17,9 @@ const keywordNames: ReadonlyMap<string, string> = new Map([
   ['requestBody', 'Body'],
   ['responses', 'Response'],
   ['items', 'Item'],
-  ['additionalProperties', 'Value']
+  ['additionalProperties', 'Value'],
+  ['oneOf', ''],
+  ['anyOf', '']
 ])
 
 /**
@@ -65,6 +68,8 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * - `components/schemas/Order/properties/lines/items` → `OrderLinesItem`
  * - `paths/~1pets/post/requestBody/content/application~1json/schema` →
  *   `PetsPostBody`
+ * - `components/schemas/Reading/properties/value/anyOf/3` →
+ *   `ReadingValue3`
  * - `components/schemas/Order/properties/_` → `OrderU95`: a property with
  *   no letter and no digit adds its code points, and the empty property
  *   adds `Empty`

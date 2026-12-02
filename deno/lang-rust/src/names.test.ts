@@ -29,11 +29,15 @@ Deno.test('RsName writes a field in snake case', () => {
   assertEquals(new RsName('petId').toSnake(), 'pet_id')
   assertEquals(new RsName('HTTPServer').toSnake(), 'http_server')
   assertEquals(new RsName('shipping-address').toSnake(), 'shipping_address')
+  // A digit is a part of its word.
+  assertEquals(new RsName('line1').toSnake(), 'line1')
+  assertEquals(new RsName('OAuth2Client').toSnake(), 'o_auth2_client')
+  assertEquals(new RsName('SHA256Sum').toPascal(), 'Sha256Sum')
 })
 
 Deno.test('RsName gives a valid name for any text', () => {
-  assertEquals(new RsName('2fa').toPascal(), 'X2Fa')
-  assertEquals(new RsName('2fa').toSnake(), '_2_fa')
+  assertEquals(new RsName('2fa').toPascal(), 'X2fa')
+  assertEquals(new RsName('2fa').toSnake(), '_2fa')
   assertEquals(new RsName('+1').toPascal(), 'X1')
   assertEquals(new RsName('+1').toSnake(), '_1')
   assertEquals(new RsName('').toPascal(), 'X')
@@ -99,6 +103,9 @@ Deno.test('toInlineTypeName names an inline schema from its place in the documen
   // A key is never read as a keyword.
   assertEquals(toName('components:schemas:Order:properties:items'), 'OrderItems')
   assertEquals(toName('components:schemas:Order:properties:_'), 'OrderU95')
+  // A union has the name of its place, and a member adds its number.
+  assertEquals(toName('components:schemas:Reading:properties:value:anyOf'), 'ReadingValue')
+  assertEquals(toName('components:schemas:Reading:properties:value:anyOf:3'), 'ReadingValue3')
 })
 
 Deno.test('each identifier kind renders the head of its declaration', () => {

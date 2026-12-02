@@ -1,7 +1,11 @@
 import { rustKeywords, rustPathKeywords } from '@/src/keywords.ts'
 
-/** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+/**
+ * One word of a name: capitals, or a capital and what follows it in lower
+ * case, or letters of a script with no case. A digit is a part of the
+ * word that it is in, as Rust names have it: `line1`, `sha256`.
+ */
+const WORD = /\p{Lu}+(?!\p{Ll})\p{Nd}*|\p{Lu}?[\p{Ll}\p{Nd}]+|\p{Lo}+/gu
 
 /**
  * A name of the document, as Rust writes it.
