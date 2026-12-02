@@ -2,9 +2,8 @@ import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperatio
 import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { RsSnippet } from '@/src/RsSnippet.ts'
-import { register, type RsRegisterArgs } from '@/src/register.ts'
+import { register, registerModule, type RsRegisterArgs } from '@/src/register.ts'
 import type { RsIdentifierType } from '@/src/RsIdentifier.ts'
-import { toModuleFilePath } from '@/src/toModuleName.ts'
 
 /**
  * Builds the base class of a Rust operation projection.
@@ -33,9 +32,9 @@ export const toRsOasOperationProjectionBase = <
       super(args)
 
       if (config.toIndex === undefined) {
-        register(this.context, {
-          modules: [{ path: this.settings.exportPath, names: [this.settings.identifier.name] }],
-          destinationPath: toModuleFilePath(this.settings.exportPath)
+        registerModule(this.context, {
+          path: this.settings.exportPath,
+          names: [this.settings.identifier.name]
         })
       }
     }

@@ -2,9 +2,8 @@ import type { ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import { RsSnippet } from '@/src/RsSnippet.ts'
-import { register, type RsRegisterArgs } from '@/src/register.ts'
+import { register, registerModule, type RsRegisterArgs } from '@/src/register.ts'
 import type { RsIdentifierType } from '@/src/RsIdentifier.ts'
-import { toModuleFilePath } from '@/src/toModuleName.ts'
 
 /**
  * Builds the base class of a Rust model projection.
@@ -33,9 +32,9 @@ export const toRsModelProjectionBase = <EnrichmentType = undefined, ProjectionOp
     constructor(args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>) {
       super(args)
 
-      register(this.context, {
-        modules: [{ path: this.settings.exportPath, names: [this.settings.identifier.name] }],
-        destinationPath: toModuleFilePath(this.settings.exportPath)
+      registerModule(this.context, {
+        path: this.settings.exportPath,
+        names: [this.settings.identifier.name]
       })
     }
 

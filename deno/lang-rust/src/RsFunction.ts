@@ -77,3 +77,14 @@ export class RsParameter {
     return `${this.name}: ${this.type}`
   }
 }
+
+/**
+ * The first parameter of a method that reads its value: `&self`. A
+ * function with this parameter is a method, and a caller writes it after
+ * a dot.
+ */
+export class RsReceiver {
+  toString(): string {
+    return '&self'
+  }
+}

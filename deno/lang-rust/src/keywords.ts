@@ -58,10 +58,27 @@ export const rustKeywords: ReadonlySet<string> = new Set([
 ])
 
 /**
- * The keywords that have no raw form: Rust refuses `r#self`. Each of them
- * is a part of a path.
+ * The type names that Rust code reads with no path: the names of the
+ * prelude, and the names that generated files import from `std` and from
+ * `serde`. A type of the document with one of these names would hide it
+ * in each file that declares or imports the type, so
+ * {@link import('@/src/RsName.ts').RsName.toPascal} gives it a trailing
+ * underscore.
  */
-export const rustPathKeywords: ReadonlySet<string> = new Set(['crate', 'self', 'Self', 'super'])
+export const rustReservedTypeNames: ReadonlySet<string> = new Set([
+  'Box',
+  'Deserialize',
+  'Err',
+  'HashMap',
+  'None',
+  'Ok',
+  'Option',
+  'Result',
+  'Serialize',
+  'Some',
+  'String',
+  'Vec'
+])
 
 /**
  * The crates that every Rust toolchain has. A `use` of one of them is in

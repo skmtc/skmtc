@@ -1,17 +1,19 @@
 import { assertEquals } from '@std/assert'
 import { RsAttribute, RsAttributes, RsNameValue } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
-import { RsChain } from '@/src/RsChain.ts'
+import { RsAwait, RsChain } from '@/src/RsChain.ts'
 import { RsTerminator } from '@/src/RsDefinition.ts'
+import { RsDerive } from '@/src/RsDerive.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'
 import { RsEnum, RsTupleVariant, RsUnitVariant } from '@/src/RsEnum.ts'
-import { RsFunctionValue, RsParameter } from '@/src/RsFunction.ts'
+import { RsFunctionValue, RsParameter, RsReceiver } from '@/src/RsFunction.ts'
 import { RsGeneric } from '@/src/RsGeneric.ts'
-import { RsImpl } from '@/src/RsImpl.ts'
 import { RsIndented } from '@/src/RsIndented.ts'
 import { RsList } from '@/src/RsList.ts'
 import { RsModuleDeclaration } from '@/src/RsModule.ts'
 import { RsField, RsStruct } from '@/src/RsStruct.ts'
+import { RsImplementations, RsTraitImpl } from '@/src/RsTraitImpl.ts'
+import { RsBox, RsOption, RsUnit, RsVec } from '@/src/RsType.ts'
 import { RsUse } from '@/src/RsUse.ts'
 
 Deno.test('RsList leaves out an absent item and keeps a falsy value', () => {
@@ -195,22 +197,6 @@ Deno.test('RsFunctionValue has no arrow with no result', () => {
   assertEquals(`${new RsFunctionValue({ parameters: [], statements: [] })}`, '() {}')
 })
 
-Deno.test('RsImpl renders its functions with a blank line between, as they are when it renders', () => {
-  const items = ['pub fn first() {}']
-  const block = new RsImpl({ name: 'PetsApi', items })
-
-  items.push('pub fn second() {}')
-
-  assertEquals(
-    `${block}`,
-    `impl PetsApi {
-    pub fn first() {}
-
-    pub fn second() {}
-}`
-  )
-})
-
 Deno.test('RsChain renders one call on each line, and leaves out an absent one', () => {
   assertEquals(
     `${new RsChain({ receiver: 'self.client', links: ['.request("GET", "/pets")', undefined, '.await'] })}`,
@@ -218,4 +204,54 @@ Deno.test('RsChain renders one call on each line, and leaves out an absent one',
     .request("GET", "/pets")
     .await`
   )
+})
+
+Deno.test('RsOption wraps a type that can be absent or null, and no other', () => {
+  assertEquals(`${new RsOption({ type: 'String', modifiers: { required: true } })}`, 'String')
+  assertEquals(`${new RsOption({ type: 'String', modifiers: { required: false } })}`, 'Option<String>')
+  // The trap: a required value that is nullable is an Option too, and only once.
+  assertEquals(
+    `${new RsOption({ type: 'String', modifiers: { required: true, nullable: true } })}`,
+    'Option<String>'
+  )
+  assertEquals(
+    `${new RsOption({ type: 'String', modifiers: { required: false, nullable: true } })}`,
+    'Option<String>'
+  )
+})
+
+Deno.test('RsVec, RsBox and RsUnit render the types of the standard library', () => {
+  assertEquals(`${new RsVec(new RsBox('Node'))}`, 'Vec<Box<Node>>')
+  assertEquals(`${new RsUnit()}`, '()')
+})
+
+Deno.test('RsDerive renders its traits on a line of its own', () => {
+  assertEquals(`${new RsDerive(['Debug', 'Clone'])}`, '#[derive(Debug, Clone)]\n')
+})
+
+Deno.test('RsImplementations writes the name of the type into each trait block', () => {
+  const implementations = new RsImplementations({
+    name: 'Pet',
+    implementations: [
+      new RsTraitImpl({ generics: ["'de"], trait: "Deserialize<'de>", body: new RsBlock(['todo!()']) }),
+      undefined,
+      new RsTraitImpl({ trait: 'Default', body: new RsBlock([]) })
+    ]
+  })
+
+  assertEquals(
+    `pub enum Pet {}${implementations}`,
+    `pub enum Pet {}
+
+impl<'de> Deserialize<'de> for Pet {
+    todo!()
+}
+
+impl Default for Pet {}`
+  )
+})
+
+Deno.test('RsReceiver and RsAwait render the two fixed parts of a method', () => {
+  assertEquals(`${new RsReceiver()}`, '&self')
+  assertEquals(`${new RsAwait()}`, '.await')
 })

@@ -1,7 +1,9 @@
+import type { Stringable } from '@skmtc/core/Stringable'
+
 /** Constructor arguments for {@link RsUse}. */
 export type RsUseArgs = {
   /** The path of the module that has the names: `serde`, `super::order`. */
-  path: string
+  path: Stringable
   names: string[]
   /** Whether the names are public from this file too: `pub use`. */
   exported?: boolean
@@ -12,7 +14,7 @@ export type RsUseArgs = {
  * `pub use order::Order;`.
  */
 export class RsUse {
-  path: string
+  path: Stringable
   names: RsUseNames
   exported: boolean
 

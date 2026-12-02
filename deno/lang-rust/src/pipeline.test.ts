@@ -146,6 +146,7 @@ Deno.test('the mod.rs of the folder declares each file and makes each model publ
   const { artifacts } = generate('')
 
   assertEquals(Object.keys(artifacts).toSorted(), [
+    'src/mod.rs',
     'src/models/mod.rs',
     'src/models/pet.rs',
     'src/models/pet_tags.rs'

@@ -39,3 +39,13 @@ export class RsChain {
 ${this.links}`
   }
 }
+
+/**
+ * The link of a chain that waits for a future: `.await`. It follows the
+ * call of an async function.
+ */
+export class RsAwait {
+  toString(): string {
+    return '.await'
+  }
+}

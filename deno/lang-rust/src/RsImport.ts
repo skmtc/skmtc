@@ -1,8 +1,8 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import { rustStandardCrates } from '@/src/keywords.ts'
+import { RsModulePath } from '@/src/RsModulePath.ts'
 import { RsUse } from '@/src/RsUse.ts'
-import { toModuleName } from '@/src/toModuleName.ts'
 
 /**
  * Where a `use` goes in a file. `rustfmt` and the Rust style guide keep
@@ -13,9 +13,15 @@ export type RsImportGroup = 'standard' | 'external' | 'project'
 
 /** Constructor arguments for {@link RsImport}. */
 export type RsImportArgs = {
-  /** The module that has the names: a Rust path (`serde`), or an export path (`@/order.rs`). */
+  /** The module that has the names: a Rust path (`serde`), or an export path (`@/types/order.rs`). */
   module: string
   names: string[]
+  /**
+   * The export path of the file that has the import. The path of a module
+   * of the project starts from it. {@link import('@/src/RsFile.ts').RsFile}
+   * sets it when it takes the import.
+   */
+  from?: string
 }
 
 /**
@@ -25,33 +31,26 @@ export type RsImportArgs = {
  *
  * - a Rust path (`'serde'`, `'std::collections'`), which a generator
  *   registers for a crate;
- * - an export path (`'@/order.rs'`), which is a file of the project. The
- *   engine passes this form for a definition in another file. A file is
- *   a module, and the files of one folder are the modules of one parent,
- *   so the import is `use super::order::Order;`.
+ * - an export path (`'@/types/order.rs'`), which is a file of the project.
+ *   The engine passes this form for a definition in another file, and the
+ *   import is `use super::order::Order;`: see {@link RsModulePath}. The
+ *   `mod.rs` of a folder is the folder, so `{ '@/mod.rs': ['client'] }` in
+ *   `@/operations.rs` is `use super::client;`.
  */
 export class RsImport extends ImportBase {
   module: string
   names: string[]
+  from: string
+  group: RsImportGroup
+  path: RsModulePath | string
 
-  constructor({ module, names }: RsImportArgs) {
+  constructor({ module, names, from = module }: RsImportArgs) {
     super()
     this.module = module
     this.names = names
-  }
-
-  /** The group of the import, from its module. */
-  get group(): RsImportGroup {
-    if (hasWorkspaceAnchor(this.module)) {
-      return 'project'
-    }
-
-    return rustStandardCrates.has(this.module.split('::')[0]) ? 'standard' : 'external'
-  }
-
-  /** The module as a Rust path: `serde`, or `super::order` for a file of the project. */
-  get path(): string {
-    return this.group === 'project' ? `super::${toModuleName(this.module)}` : this.module
+    this.from = from
+    this.group = new RsImportOrigin(module).group
+    this.path = this.group === 'project' ? new RsModulePath({ from, to: module }) : module
   }
 
   /** The names of one module are one `use`. */
@@ -63,12 +62,24 @@ export class RsImport extends ImportBase {
   override merge(other: ImportBase): RsImport {
     return new RsImport({
       module: this.module,
-      names: other instanceof RsImport ? [...this.names, ...other.names] : this.names
+      names: other instanceof RsImport ? [...this.names, ...other.names] : this.names,
+      from: this.from
     })
   }
 
   /** One `use` declaration: `use serde::{Deserialize, Serialize};`. */
   override toString(): string {
     return `${new RsUse({ path: this.path, names: this.names })}`
+  }
+}
+
+/** Where a module is from: the project, the standard library or another crate. */
+class RsImportOrigin {
+  group: RsImportGroup
+
+  constructor(module: string) {
+    const crateGroup = rustStandardCrates.has(module.split('::')[0]) ? 'standard' : 'external'
+
+    this.group = hasWorkspaceAnchor(module) ? 'project' : crateGroup
   }
 }

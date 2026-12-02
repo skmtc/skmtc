@@ -1,4 +1,4 @@
-import { rustKeywords, rustPathKeywords } from '@/src/keywords.ts'
+import { rustKeywords, rustReservedTypeNames } from '@/src/keywords.ts'
 
 /**
  * One word of a name: capitals, or a capital and what follows it in lower
@@ -21,9 +21,11 @@ const WORD = /\p{Lu}+(?!\p{Ll})\p{Nd}*|\p{Lu}?[\p{Ll}\p{Nd}]+|\p{Lo}+/gu
  * - {@link toSnake}: a field, a function, a parameter (`pet_id`);
  * - {@link toModuleName}: a module and its file (`pet_id`).
  *
- * Each form is a valid Rust name for any text. Two texts can give one name
- * (`user-id` and `user_id`): a {@link import('@/src/RsNameScope.ts').RsNameScope}
- * makes the names of one list unique.
+ * Each form is a valid Rust name for any text. A name that Rust keeps for
+ * itself gets a trailing underscore (`type_`, `Result_`), which is the one
+ * form that every keyword has. Two texts can give one name (`user-id` and
+ * `user_id`): a {@link import('@/src/RsNameScope.ts').RsNameScope} makes
+ * the names of one list unique.
  */
 export class RsName {
   words: string[]
@@ -34,13 +36,14 @@ export class RsName {
 
   /**
    * The form of a type: `PetId`. A name that would start with a digit
-   * starts with `X`. `Self` is a keyword with no raw form, and gets a
-   * trailing underscore. A text with no letter and no digit gives `X`.
+   * starts with `X`, and a text with no letter and no digit gives `X`. A
+   * keyword (`Self`) and a name that Rust code reads with no path
+   * (`Option`, `Result`) get a trailing underscore.
    */
   toPascal(): string {
     const name = this.words.map(word => new RsWord(word).toTitle()).join('')
 
-    if (rustKeywords.has(name)) {
+    if (rustKeywords.has(name) || rustReservedTypeNames.has(name)) {
       return `${name}_`
     }
 
@@ -48,42 +51,35 @@ export class RsName {
   }
 
   /**
-   * The form of a field: `pet_id`. A keyword is written in its raw form
-   * (`r#type`), which is the same name to Rust and to serde. A keyword
-   * with no raw form gets a trailing underscore (`self_`). A name that
-   * would start with a digit starts with an underscore. A text with no
-   * letter and no digit gives `x`: `_` alone is not a name that code can
-   * read.
+   * The form of a field: `pet_id`. A keyword gets a trailing underscore
+   * (`type_`). A name that would start with a digit starts with an
+   * underscore. A text with no letter and no digit gives `x`: `_` alone is
+   * not a name that code can read.
    */
   toSnake(): string {
-    const name = this.#toSnakeWords()
-
-    if (rustPathKeywords.has(name)) {
-      return `${name}_`
-    }
-
-    return rustKeywords.has(name) ? `r#${name}` : name
-  }
-
-  /**
-   * The form of a module, which is also the name of its file: `pet_id`.
-   * A keyword gets a trailing underscore (`type_`), so that the file has
-   * a plain name and no module is named `mod`.
-   */
-  toModuleName(): string {
-    const name = this.#toSnakeWords()
-
-    return rustKeywords.has(name) ? `${name}_` : name
-  }
-
-  #toSnakeWords(): string {
     const name = this.words.map(word => new RsWord(word).toLower()).join('_')
 
     if (name === '') {
       return 'x'
     }
 
+    if (rustKeywords.has(name)) {
+      return `${name}_`
+    }
+
     return /^\p{Nd}/u.test(name) ? `_${name}` : name
+  }
+
+  /**
+   * The form of a module, which is also the name of its file: `pet_id`.
+   * A script with no case has one form for a type and for a module
+   * (`参数`), and Rust refuses a module and a type of one name in one
+   * place. Such a module gets `_mod` at its end.
+   */
+  toModuleName(): string {
+    const name = this.toSnake()
+
+    return name === this.toPascal() ? `${name}_mod` : name
   }
 }
 

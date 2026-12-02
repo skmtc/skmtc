@@ -13,12 +13,14 @@
  * - Producers for Rust syntax: {@link RsStruct}, {@link RsField},
  *   {@link RsEnum}, {@link RsUnitVariant}, {@link RsTupleVariant},
  *   {@link RsAttribute}, {@link RsNameValue}, {@link RsGeneric},
- *   {@link RsFunctionValue}, {@link RsParameter}, {@link RsImpl},
- *   {@link RsChain}, {@link RsBlock}, {@link RsIndented}, {@link RsList},
+ *   {@link RsFunctionValue}, {@link RsParameter},
+ *   {@link RsChain}, {@link RsAwait}, {@link RsReceiver}, {@link RsOption},
+ *   {@link RsVec}, {@link RsBox}, {@link RsUnit}, {@link RsDerive},
+ *   {@link RsTraitImpl}, {@link RsBlock}, {@link RsIndented}, {@link RsList},
  *   {@link RsUse} and {@link RsDocComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RsName}, {@link RsNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType},
+ *   {@link toInlineTypeName}, {@link defineInlineType},
  *   {@link toModuleName}, {@link toStringLiteral}.
  *
  * Each module has an export path of its own (`@skmtc/lang-rust/RsStruct`).
@@ -35,13 +37,25 @@ export const fileExtensions = ['.rs'] as const
 
 export { rust } from '@/src/RsLang.ts'
 export { RsSnippet } from '@/src/RsSnippet.ts'
-export { RsFile, GENERATED_NOTICE, type RsFileArgs } from '@/src/RsFile.ts'
+export { RsFile, type RsFileArgs } from '@/src/RsFile.ts'
+export {
+  RsFileDefinitions,
+  RsFileSection,
+  RsGeneratedNotice,
+  RsModuleDeclarations,
+  RsReExports,
+  RsUseGroup,
+  type RsUseGroupArgs
+} from '@/src/RsFileSections.ts'
+export { RsModulePath, type RsModulePathArgs } from '@/src/RsModulePath.ts'
 export { RsImport, type RsImportArgs, type RsImportGroup } from '@/src/RsImport.ts'
 export {
   RsModule,
   RsModuleDeclaration,
+  RsReExport,
   type RsModuleArgs,
-  type RsModuleDeclarationArgs
+  type RsModuleDeclarationArgs,
+  type RsReExportArgs
 } from '@/src/RsModule.ts'
 export { RsUse, RsUseNames, type RsUseArgs } from '@/src/RsUse.ts'
 export {
@@ -55,9 +69,11 @@ export {
   RsTerminator,
   isRsAttributed,
   isRsDocumented,
+  isRsImplemented,
   type RsAttributed,
   type RsDefinitionArgs,
-  type RsDocumented
+  type RsDocumented,
+  type RsImplemented
 } from '@/src/RsDefinition.ts'
 export {
   createAlias,
@@ -65,15 +81,19 @@ export {
   createConst,
   createEnum,
   createFunction,
+  createImpl,
   createStruct,
   isRsEntityType,
   toRsEntityType,
   type CreateConstArgs,
+  type CreateImplArgs,
   type RsEntityType
 } from '@/src/createIdentifier.ts'
 export {
   register,
+  registerModule,
   defineAndRegister,
+  toRsFile,
   type RsRegisterArgs,
   type RsDefineAndRegisterArgs
 } from '@/src/register.ts'
@@ -101,20 +121,35 @@ export {
   type RsUnitVariantArgs
 } from '@/src/RsEnum.ts'
 export { RsGeneric, type RsGenericArgs } from '@/src/RsGeneric.ts'
+export { RsBox, RsOption, RsUnit, RsVec, type RsOptionArgs } from '@/src/RsType.ts'
+export { RsDerive } from '@/src/RsDerive.ts'
+export {
+  RsGenericParameters,
+  RsImplementations,
+  RsTraitImpl,
+  type RsImplementationsArgs,
+  type RsTraitImplArgs
+} from '@/src/RsTraitImpl.ts'
 export {
   RsFunctionValue,
   RsParameter,
+  RsReceiver,
   RsResult,
   type RsFunctionValueArgs,
   type RsParameterArgs
 } from '@/src/RsFunction.ts'
-export { RsImpl, type RsImplArgs } from '@/src/RsImpl.ts'
-export { RsChain, type RsChainArgs } from '@/src/RsChain.ts'
+export { RsAwait, RsChain, type RsChainArgs } from '@/src/RsChain.ts'
 
 export { RsName } from '@/src/RsName.ts'
 export { RsNameScope } from '@/src/RsNameScope.ts'
 export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
-export { MODULE_FILE, toModuleFilePath, toModuleName } from '@/src/toModuleName.ts'
+export { defineInlineType, type DefineInlineTypeArgs } from '@/src/defineInlineType.ts'
+export {
+  MODULE_FILE,
+  isModuleFile,
+  isRootModuleFile,
+  toModuleFilePath,
+  toModuleName
+} from '@/src/toModuleName.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
-export { rustKeywords, rustPathKeywords, rustStandardCrates } from '@/src/keywords.ts'
+export { rustKeywords, rustReservedTypeNames, rustStandardCrates } from '@/src/keywords.ts'

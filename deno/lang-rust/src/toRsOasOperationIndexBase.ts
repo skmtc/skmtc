@@ -5,9 +5,8 @@ import type { OasOperationIndexBaseConfig, OasOperationIndexConstructorArgs } fr
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { RsSnippet } from '@/src/RsSnippet.ts'
-import { register, type RsRegisterArgs } from '@/src/register.ts'
+import { register, registerModule, type RsRegisterArgs } from '@/src/register.ts'
 import { isRsIdentifier, type RsIdentifierType } from '@/src/RsIdentifier.ts'
-import { toModuleFilePath } from '@/src/toModuleName.ts'
 
 /** The kinds of declaration that an `impl` block holds: functions. */
 const memberTypes: ReadonlySet<string> = new Set(['fn', 'asyncFn'])
@@ -23,14 +22,15 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
 
 /**
- * Builds the base class of a Rust Index: a type that gets one function
- * for each operation.
+ * Builds the base class of a Rust Index: an `impl` block that gets one
+ * function for each operation.
  *
- * Rust declares the functions of a type in an `impl` block, after the
- * type. So the Index renders its type and then the block: give
- * `definitions` to a {@link import('@/src/RsImpl.ts').RsImpl} in the
- * constructor. That array grows while the engine generates, and the block
- * reads it when it renders.
+ * Rust declares the functions of a type in an `impl` block, and the block
+ * can be in another file than the type. So the Index is the block:
+ * return `{ type: 'impl', typeName: 'client::Client' }` from
+ * `toIdentifierType`, and render `definitions` in a
+ * {@link import('@/src/RsBlock.ts').RsBlock}. That array grows while the
+ * engine generates, and the block reads it when it renders.
  *
  * It is core's `toOasOperationIndexBase` on {@link RsSnippet}, with Rust's
  * rule for what the block holds (functions), a `type` filter on
@@ -39,7 +39,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  *
  * Rust compiles a file only when another file declares it as a module. So
  * the Index declares the module of its file in the `mod.rs` of the same
- * folder, and makes its name public from there.
+ * folder. A block has no name, so the folder makes no name public from it.
  */
 export const toRsOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, RsIdentifierType>>
@@ -48,10 +48,7 @@ export const toRsOasOperationIndexBase = <EnrichmentType = undefined>(
     constructor(args: OasOperationIndexConstructorArgs<EnrichmentType>) {
       super(args)
 
-      register(this.context, {
-        modules: [{ path: this.settings.exportPath, names: [this.settings.identifier.name] }],
-        destinationPath: toModuleFilePath(this.settings.exportPath)
-      })
+      registerModule(this.context, { path: this.settings.exportPath, names: [] })
     }
 
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {

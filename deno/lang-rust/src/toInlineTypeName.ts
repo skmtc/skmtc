@@ -4,7 +4,7 @@ import { RsName } from '@/src/RsName.ts'
 /**
  * What a keyword of the document adds to a type name. A keyword that is
  * not here adds itself (`get`, `allOf`). A union has the name of its
- * place, and a member of a union adds its number.
+ * place, and a member of a union adds `Variant` and its number.
  */
 const keywordNames: ReadonlyMap<string, string> = new Map([
   ['components', ''],
@@ -35,7 +35,19 @@ const keyedKeywords: ReadonlySet<string> = new Set([
   'requestBodies',
   'parameters',
   'headers',
-  'webhooks'
+  'webhooks',
+  'oneOf',
+  'anyOf'
+])
+
+/**
+ * The word that stands before a key that is a number. A digit is a part
+ * of the word before it, so two numbers with no word between would read as
+ * one: member 1 of parameter 1 would have the name of parameter 11.
+ */
+const keyPrefixes: ReadonlyMap<string, string> = new Map([
+  ['oneOf', 'Variant'],
+  ['anyOf', 'Variant']
 ])
 
 /** What each frame is: a keyword, or the key of the keyword before it. */
@@ -55,7 +67,9 @@ const toSignPart = (key: string): string =>
  * one name. The root path adds nothing, as in core's `toEndpointName`.
  */
 const toKeyPart = (key: string, keyOf: string): string =>
-  new RsName(key).words.length > 0 || (keyOf === 'paths' && key === '/') ? key : toSignPart(key)
+  new RsName(key).words.length > 0 || (keyOf === 'paths' && key === '/')
+    ? `${keyPrefixes.get(keyOf) ?? ''}${key}`
+    : toSignPart(key)
 
 /**
  * The type name of an inline schema, from where it is in the document.
@@ -69,7 +83,7 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * - `paths/~1pets/post/requestBody/content/application~1json/schema` →
  *   `PetsPostBody`
  * - `components/schemas/Reading/properties/value/anyOf/3` →
- *   `ReadingValue3`
+ *   `ReadingValueVariant3`
  * - `components/schemas/Order/properties/_` → `OrderU95`: a property with
  *   no letter and no digit adds its code points, and the empty property
  *   adds `Empty`
@@ -78,9 +92,9 @@ const toKeyPart = (key: string, keyOf: string): string =>
  * schema gives the same name.
  *
  * Two schemas can give one name: the keys `ship_to` and `shipTo` both
- * give `ShipTo`. Look for the type with
- * {@link import('@/src/findInlineType.ts').findInlineType}, which fails
- * the run for a name that is the type of another schema.
+ * give `ShipTo`. Declare the type with
+ * {@link import('@/src/defineInlineType.ts').defineInlineType}, which
+ * gives the second schema of a name a number.
  */
 export const toInlineTypeName = (stackTrail: StackTrail): string =>
   new RsName(

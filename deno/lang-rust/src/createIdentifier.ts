@@ -4,7 +4,7 @@ import { RsIdentifier } from '@/src/RsIdentifier.ts'
  * Single source of truth for the vocabulary: {@link RsEntityType} derives
  * from it, so the type and the {@link isRsEntityType} guard cannot differ.
  */
-const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn', 'asyncFn'] as const
+const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn', 'asyncFn', 'impl'] as const
 
 /**
  * The kinds of declaration that Rust output has:
@@ -18,6 +18,10 @@ const rsEntityTypes = ['struct', 'enum', 'type', 'const', 'fn', 'asyncFn'] as co
  * - `'fn'`: `pub fn list_pets(…) -> … { … }`
  * - `'asyncFn'`: `pub async fn list_pets(…) -> … { … }`, a function that
  *   a caller awaits
+ * - `'impl'`: `impl client::Client { … }`, the methods of a type that
+ *   another file declares. Its `typeName` is the type. The block has no
+ *   name of its own in Rust, so its `name` is only what the engine keeps
+ *   the definition under.
  *
  * The kind does not change an import: `use` names an item of any kind.
  */
@@ -68,3 +72,13 @@ export const createFunction = (name: string): RsIdentifier =>
 /** An async function identifier: `pub async fn list_pets`. */
 export const createAsyncFunction = (name: string): RsIdentifier =>
   new RsIdentifier({ name, type: 'asyncFn' })
+
+/** Arguments for {@link createImpl}. */
+export type CreateImplArgs = {
+  /** The type that gets the methods, as the head writes it: `Client`, `client::Client`. */
+  typeName: string
+}
+
+/** The identifier of a block of methods: `impl client::Client `. */
+export const createImpl = (name: string, { typeName }: CreateImplArgs): RsIdentifier =>
+  new RsIdentifier({ name, typeName, type: 'impl' })

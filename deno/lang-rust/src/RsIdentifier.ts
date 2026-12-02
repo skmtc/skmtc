@@ -14,6 +14,9 @@ export type RsIdentifierArgs = IdentifierBaseArgs & {
   type: RsEntityType
 }
 
+/** The kinds whose head writes a type, which `typeName` holds. */
+const typedKinds: ReadonlySet<RsEntityType> = new Set(['const', 'impl'])
+
 /**
  * Rust's identifier: a name and the kind of declaration it names.
  *
@@ -28,13 +31,14 @@ export type RsIdentifierArgs = IdentifierBaseArgs & {
  * | `const` | `pub const LIMIT: u32 = ` |
  * | `fn` | `pub fn list_pets` |
  * | `asyncFn` | `pub async fn list_pets` |
+ * | `impl` | `impl client::Client ` |
  *
  * {@link import('@/src/RsDefinition.ts').RsDefinition} puts the value after
  * it. To write the name into generated code, read `.name`.
  *
  * `exported` is Rust's `pub`: a name that is not exported is private to
- * its module. `typeName` is the type of a `const`, and no other kind
- * reads it.
+ * its module. `typeName` is the type of a `const` and the type that an
+ * `impl` block gives methods to, and no other kind reads it.
  */
 export class RsIdentifier extends IdentifierBase {
   type: RsEntityType
@@ -43,10 +47,10 @@ export class RsIdentifier extends IdentifierBase {
     super({ name, typeName, exported })
     this.type = type
 
-    if (type === 'const' && typeName === undefined) {
+    if (typedKinds.has(type) && typeName === undefined) {
       throw new Error(
-        `The constant '${name}' has no type. Return the type of the constant as 'typeName' ` +
-          `from toIdentifierType: { type: 'const', typeName: 'u32' }.`
+        `The ${type} '${name}' has no type. Return it as 'typeName' from toIdentifierType: ` +
+          `{ type: 'const', typeName: 'u32' }, { type: 'impl', typeName: 'client::Client' }.`
       )
     }
   }
@@ -67,6 +71,8 @@ export class RsIdentifier extends IdentifierBase {
         return `${visibility}fn ${this.name}`
       case 'asyncFn':
         return `${visibility}async fn ${this.name}`
+      case 'impl':
+        return `impl ${this.typeName} `
     }
   }
 }

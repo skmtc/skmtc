@@ -7,6 +7,7 @@ import { RsDocComment } from '@/src/RsDocComment.ts'
 import type { RsEntityType } from '@/src/createIdentifier.ts'
 import type { RsIdentifier } from '@/src/RsIdentifier.ts'
 import type { RsListItem } from '@/src/RsList.ts'
+import { RsImplementations, type RsTraitImpl } from '@/src/RsTraitImpl.ts'
 
 /** Constructor arguments for {@link RsDefinition}. */
 export type RsDefinitionArgs<Value extends GeneratedValue> = {
@@ -49,9 +50,25 @@ export const isRsAttributed = (value: unknown): value is RsAttributed =>
   Array.isArray(value.attributes)
 
 /**
+ * A value whose type implements traits by hand: a `Deserialize` that a
+ * derive cannot write. The blocks are after the declaration and name the
+ * type, which the value does not know. A value with an `implementations`
+ * field gives them to its definition.
+ */
+export type RsImplemented = {
+  implementations: RsListItem<RsTraitImpl>[]
+}
+
+/** Whether a definition's value carries blocks that implement traits for its type. */
+export const isRsImplemented = (value: unknown): value is RsImplemented =>
+  typeof value === 'object' && value !== null && 'implementations' in value &&
+  Array.isArray(value.implementations)
+
+/**
  * Rust's definition: the doc comment and the attributes of the
- * declaration, the head that the identifier renders, the value, and the
- * semicolon of an alias or a constant.
+ * declaration, the head that the identifier renders, the value, the
+ * semicolon of an alias or a constant, and the blocks that implement
+ * traits for the type ({@link RsImplemented}).
  *
  * ```rust
  * /// A pet in the store.                 the comment, from the value
@@ -72,6 +89,7 @@ export class RsDefinition<
   comment: RsDocComment
   attributes: RsAttributes
   terminator: RsTerminator
+  implementations: RsImplementations
 
   constructor({ context, identifier, value, description }: RsDefinitionArgs<Value>) {
     super({ context, identifier, value })
@@ -81,10 +99,15 @@ export class RsDefinition<
     this.comment = new RsDocComment(description ?? valueDescription)
     this.attributes = new RsAttributes(isRsAttributed(value) ? value.attributes : [])
     this.terminator = new RsTerminator(identifier.type)
+
+    this.implementations = new RsImplementations({
+      name: identifier.name,
+      implementations: isRsImplemented(value) ? value.implementations : []
+    })
   }
 
   override toString(): string {
-    return `${this.comment}${this.attributes}${this.identifier}${this.value}${this.terminator}`
+    return `${this.comment}${this.attributes}${this.identifier}${this.value}${this.terminator}${this.implementations}`
   }
 }
 
