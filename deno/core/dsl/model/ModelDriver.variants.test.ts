@@ -177,7 +177,7 @@ Deno.test('ModelDriver - insertModel with main variant on a peer with no enrichm
 
 // ─── affirmDefinition / generatorKey collision ────────────────────
 
-Deno.test('ModelDriver - variants-aware Projection that forgets to vary toIdentifier collides on second variant', () => {
+Deno.test('ModelDriver - with deduplicate: none, a variants-aware Projection that forgets to vary toIdentifier collides on second variant', () => {
   // BROKEN: toIdentifier ignores `variant`. Two variants of the
   // same refName produce the same identifier name and same export
   // path, but their `generatorKey`s differ (Driver folds variant
@@ -201,6 +201,9 @@ Deno.test('ModelDriver - variants-aware Projection that forgets to vary toIdenti
   const context = makeContext({
     document: makeDoc(['Customer']),
     settings: {
+      // With the default, `increment`, the second variant gets a counter
+      // and a `DUPLICATE_NAME` warning (`toArtifacts.deduplicate.test.ts`).
+      generate: { deduplicate: 'none' },
       enrichments: {
         '@scope/gen-broken-zod': {
           Customer: {

@@ -8,7 +8,7 @@ context-dependent state; nothing that touches `GenerateContext`.
 - `withVariant(baseName, variant)` — folds a variant name into an
   identifier name. Returns `baseName` unchanged for `'main'`;
   PascalCases each kebab segment and appends otherwise. Used by
-  every variants-aware generator's `toIdentifier`.
+  every variants-aware generator's `toIdentifierName`.
 - `toVariantList({opEnrichments, generatorId, operationLabel})` —
   enumerates the variants the engine should fan out over for one
   operation. Throws `"must include a 'main' variant"` when other
@@ -34,7 +34,7 @@ artifact paths goes through these — never re-implement the strip):
 
 - `strings.ts` — `capitalize`, `decapitalize`.
 - `naming.ts` — `toEndpointName`, `toMethodVerb` (used in
-  generator `toIdentifier` bodies).
+  generator `toIdentifierName` bodies).
 - `sanitizePropertyName`, `protectedKeywords` — JS-keyword
   conflict avoidance.
 - `parseModuleName`, `refFns`, `isImported`, `formatNumber`,

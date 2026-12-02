@@ -167,6 +167,9 @@ same `(name, exportPath)` key, behavior depends on the insertion path:
   `Registered definition mismatch: '<name>' in file '<exportPath>'.
   Cached key '<key>' does not match new key '<key>'`. The collision
   is loud, not silent — see `affirmDefinition` in the three Drivers.
+  Two models with one name are the exception: by default the second
+  gets a counter and a `DUPLICATE_NAME` warning
+  (`settings.generate.deduplicate`).
 - **Bare `register({ definitions })` path** (less common — direct
   use of the low-level API): silent **first-write-wins** via
   `Map.has`. The second is dropped with no diagnostic.

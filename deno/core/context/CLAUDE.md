@@ -29,6 +29,21 @@ The engine lives here. Three context classes, one per pipeline phase:
   match operation- and model-shaped skip/include entries against the
   per-variant tuple.
 
+**Name and path clashes (`settings.generate`, #585):**
+
+- `NameClaims.ts` — gives the second model that claims a name in a
+  scope a counter (`deduplicate: increment`). `GenerateContext`
+  names the component models of a projection together, in document
+  order, in `#nameComponentModels` (first use of the projection), and
+  any other model in `#toModelIdentity`. Only the engine claims: the
+  naming static reads (`findModelName`). `#reportCounter` logs a
+  `DUPLICATE_NAME` warning for a model in use. `#toMergedPath` merges
+  export paths that differ only in case
+  (`fileCase: merge`, on `helpers/FoldedPaths.ts`); a path given as
+  written is not merged, and the file plan keeps its own spellings. The scope of a
+  name is `Lang.toNameScope`. Tests:
+  `core/run/toArtifacts.deduplicate.test.ts`, `NameClaims.test.ts`.
+
 **Tests pinning variant invariants:**
 
 - `GenerateContext.variants.test.ts` — operation-level engine fan-out,

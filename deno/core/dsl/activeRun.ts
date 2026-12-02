@@ -1,0 +1,84 @@
+/**
+ * The run that is generating now. A run is synchronous, so there is one at
+ * most. The naming static of a model projection class reads it: the name a
+ * run gave a model, with its counter, is then the answer to a direct call of
+ * the static too. Internal: `mod.ts` does not list this file.
+ */
+
+import type { Lang } from '@/dsl/Lang.ts'
+import type { ToModelExportPathArgs, ToModelIdentifierNameArgs } from '@/dsl/model/types.ts'
+import type { RefParts } from '@/helpers/refFns.ts'
+
+/**
+ * A model projection class as the run names its models: the statics the run
+ * reads, with the run's own enrichments.
+ *
+ * The statics are methods, not function properties. TypeScript compares a
+ * method's parameters both ways, so a projection class with any enrichment
+ * and option types fits.
+ */
+export type NamedModelProjection = {
+  id: string
+  lang: Lang
+  toIdentifierName(args: ToModelIdentifierNameArgs<unknown, unknown>): string
+  toExportPath(args: ToModelExportPathArgs<unknown, unknown>): string
+}
+
+/** Whether `value` is a class with the statics of {@link NamedModelProjection}: a naming static is called on its class, or away from it. */
+export const isNamedModelProjection = (value: unknown): value is NamedModelProjection =>
+  typeof value === 'function' &&
+  'id' in value &&
+  'lang' in value &&
+  'toIdentifierName' in value &&
+  'toExportPath' in value
+
+/** The model a naming static asks the run about. */
+export type ModelNameArgs = {
+  /** The projection class the static was called on. The run keeps a model's name by it. */
+  projection: NamedModelProjection
+  ref: RefParts
+  variant: string
+  /** The caller's options. The run keeps no name with options. */
+  options: unknown
+}
+
+export type ActiveRun = {
+  /** The name the run gave the model, or `undefined` when the run has not named it. */
+  findModelName: (args: ModelNameArgs) => string | undefined
+}
+
+type State = {
+  run: ActiveRun | undefined
+  /** How many callers now ask for names as the generator gives them. */
+  baseNames: number
+}
+
+const state: State = { run: undefined, baseNames: 0 }
+
+/** Calls `fn` with `run` as the run that is generating. */
+export const whileGenerating = <Result>(run: ActiveRun, fn: () => Result): Result => {
+  const previous = state.run
+
+  state.run = run
+
+  try {
+    return fn()
+  } finally {
+    state.run = previous
+  }
+}
+
+/** Calls `fn` with each naming static answering as its generator wrote it: the run asks this way for the name it then resolves. */
+export const withBaseNames = <Result>(fn: () => Result): Result => {
+  state.baseNames += 1
+
+  try {
+    return fn()
+  } finally {
+    state.baseNames -= 1
+  }
+}
+
+/** The run a naming static asks, or `undefined` when it answers as its generator wrote it. */
+export const findActiveRun = (): ActiveRun | undefined =>
+  state.baseNames > 0 ? undefined : state.run

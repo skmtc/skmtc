@@ -218,7 +218,9 @@ your template.
 
 Throws `"Registered definition mismatch"` if the cache contains a
 definition at the same `(name, exportPath)` from a different
-generator.
+generator. For two models with one name, `insertModel` throws only
+when `settings.generate.deduplicate` is `none`. By default the second
+model gets a counter in its name, and `.toName()` returns that name.
 
 Generators typically call this through the projection-base wrapper
 (`this.insertOperation(Peer, op)`) which auto-fills `destinationPath`

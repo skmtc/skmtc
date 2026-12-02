@@ -31,5 +31,8 @@ export const python: Lang = {
   toImport: ({ identifier, module }) => PyImport.fromIdentifier(module, identifier),
 
   toIdentifier: ({ name, type, typeName, exported }) =>
-    new PyIdentifier({ name, typeName, exported, type: toPyEntityType(type) })
+    new PyIdentifier({ name, typeName, exported, type: toPyEntityType(type) }),
+
+  // A name is one definition in a file (a module).
+  toNameScope: ({ path }) => path
 }

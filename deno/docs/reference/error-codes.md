@@ -14,7 +14,9 @@ This file is the lookup reference for specific codes.
 |---|---|---|
 | `manifest.parseIssues[].type` (OAS source) | `INVALID_SCHEMA`, `INVALID_DEPENDENCY_REF`, `MISSING_*_TYPE`, `UNEXPECTED_PROPERTY`, `INVALID_OPERATION`, … | [OAS parse-issue types](#oas-parse-issue-types) |
 | Output of `skmtc generate` (`parseIssues` with `--json`); the manifest on disk keeps the last good run | `RUN_FAILED` | [RUN_FAILED](#run_failed--error) |
+| `manifest.parseIssues[].type` (`generate` phase) | `DUPLICATE_NAME` | [DUPLICATE_NAME](#duplicate_name--warning) |
 | Thrown on stderr during generate | `Registered definition mismatch: '<X>' in file '<Y>' …` | [Registered definition mismatch](#registered-definition-mismatch) |
+| Thrown on stderr during generate | `File '<X>' differs from '<Y>' only in case …` | [Files that differ only in case](#file-x-differs-from-y-only-in-case) |
 | Thrown on stderr during generate | `No entry in the stack has the id '<X>'` / `… generator(s) that are not in the stack` | [No entry in the stack](#no-entry-in-the-stack-has-the-id-x) |
 | Thrown on stderr during generate | `A projection of '<X>' has the type '<T>', and the entry of '<X>' has the type '<U>'` | [Projection and entry types](#a-projection-of-x-has-the-type-t-and-the-entry-of-x-has-the-type-u) |
 | Thrown on stderr during generate | `Max lookups reached` | [Max lookups reached](#max-lookups-reached) |
@@ -709,6 +711,36 @@ this issue.
 **Remediation:** Correct the `$ref` so that it names an item of the
 correct kind, for example `#/components/requestBodies/Pet`.
 
+### `DUPLICATE_NAME` — warning
+
+**When:** In the `generate` phase, two models have one name in the scope
+where the language takes a name as one definition. The scope is a file
+for TypeScript and Python, and a folder for Go, Kotlin and C#. With
+`settings.generate.deduplicate` set to `increment` (the default), the
+second model gets a counter, and the run goes on. There is one issue
+for each model that got a counter and that the run uses. Its `location`
+is the generator key of that model, for example
+`@skmtc/gen-typescript|audit_log|main`.
+
+This issue comes from the `generate` phase and not from the parse. The
+manifest lists it after the parse issues.
+
+**Typical message:**
+`'@skmtc/gen-typescript|audit_log|main' and '@skmtc/gen-typescript|AuditLog|main' both have the name 'AuditLog' in '@/types/auditLog.generated.ts', so '@skmtc/gen-typescript|audit_log|main' has the name 'AuditLog2'. …`
+
+**Remediation:** If the names with the counter are acceptable, no
+action is necessary. The order of `components.schemas` in the document
+decides which model gets the counter. The other model can be one that
+is in no output, because of `include` or `skip`: the names come from
+the document.
+
+To choose the names, give one of the two models
+another name. Use the name enrichment of the generator if it has one,
+or change `toIdentifierName` in a clone of the generator. To make the
+run fail at the second model, set `settings.generate.deduplicate` to
+`none`. See
+[`settings.generate`](settings/client-json-schema.md#settingsgenerate-optional).
+
 ## Generate-time errors
 
 These aren't `ParseIssue`s — they're exceptions raised during the
@@ -726,6 +758,14 @@ file '<Y>'. Cached key '<A>' does not match new key '<B>'`
 to register the same identifier at the same `exportPath`. The
 strict Driver-path integrity check (`affirmDefinition`) caught the
 collision.
+
+Two models with one name do not give this error by default. With
+`settings.generate.deduplicate` set to `increment` (the default), the
+second model gets a counter and a
+[`DUPLICATE_NAME`](#duplicate_name--warning) warning. Two models give
+this error only when the setting is `none`. The message then ends with
+the ways to fix the names. Two operations or two webhooks with one
+name give this error with each value of the setting.
 
 **Example:** generator A's `toIdentifierName` for a `POST /users`
 operation produces `useCreateUsers`. Generator B's `toIdentifierName`
@@ -745,6 +785,34 @@ stray variant key beside `main` in the enrichments block (for
 example a misspelled variant name) fans out an extra variant, and on
 a generator whose naming ignores the variant this surfaces as a key
 mismatch. Check `skmtc.config.json` variant keys first.
+
+### `File '<X>' differs from '<Y>' only in case`
+
+**Full message format:** `File '<X>' differs from '<Y>' only in case.
+On a file system that ignores case, as macOS's and Windows' do by
+default, they are one file. …`
+
+**When:** Two files of the run have paths that differ only in case. On
+a file system that ignores case, the second file replaces the first.
+The message ends with the way to fix the paths. There are two cases:
+
+- `settings.generate.fileCase` is `strict`, and the two paths are
+  export paths.
+- A generator gave one of the paths as written, to `registerInto`,
+  `registerJson`, `registerMarkdown` or as a `destinationPath`. This
+  case fails with each value of `fileCase`. The fix is to write that
+  path in the same case as the other.
+
+With `merge` (the default), core gives no error for two export paths
+that differ only in case. The second path is the first one, and the
+definitions of both go into one file.
+
+**Remediation:** Give one of the two another path. Change
+`toExportPath` in a clone of the generator, or use the name enrichment
+of the generator if it has one. To let core put both definitions in
+one file, set `settings.generate.fileCase` to `merge`, or remove it.
+See
+[`settings.generate`](settings/client-json-schema.md#settingsgenerate-optional).
 
 ### `No entry in the stack has the id '<X>'`
 

@@ -278,6 +278,10 @@ on the same `(name, exportPath)` pair. Either rename one or change
 its export path so the keys differ. See
 `core/dsl/model/ModelDriver.ts` for the check.
 
+Two models with one name do not get this error by default. The second
+model gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning. See
+[`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).
+
 ## Related invariants
 
 ### `toString()` must be pure

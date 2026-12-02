@@ -117,7 +117,13 @@ schema) follow automatically — they discover the path via
   case via `insertModel` / `insertOperation`) detect the mismatch
   and throw `Registered definition mismatch`; bare `register()`
   collisions discard silently. Re-check that the path is unique
-  per input.
+  per input. For two models, the default is a counter on the second
+  name and a `DUPLICATE_NAME` warning
+  (`settings.generate.deduplicate`).
+- **Two paths differ only in case.** By default both definitions go
+  into the file of the path that the run saw first. Each import has
+  that path. With `settings.generate.fileCase` set to `strict`,
+  the second file fails.
 - **TypeScript errors about missing imports.** A consumer file
   imports from the old location. The consumer-side code needs
   updating; the engine doesn't know about it.

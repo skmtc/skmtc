@@ -148,7 +148,8 @@ A table that the LLM consults *before* proposing causes:
 | Wrong output (doesn't compile) | Run `--typecheck`; read TS errors | Trace TS errors back to the generator source |
 | `parseIssue` at `level: 'error'` | Read the issue's `location` | Walk to that path in the OpenAPI doc; check schema validity |
 | `INVALID_DEPENDENCY_REF` | Find the upstream `INVALID_SCHEMA` | Fix the upstream schema; the dependent should heal |
-| `Registered definition mismatch` | Find the two `generatorKey`s | One generator's `toIdentifier` is colliding; clone and disambiguate |
+| `Registered definition mismatch` | Find the two `generatorKey`s | One generator's `toIdentifierName` is colliding; clone and disambiguate |
+| `DUPLICATE_NAME` warning, a model named `X2` | Read the two generator keys in the warning | Two models have one name; give one another name, or keep the counter |
 | `generate` exits 1 with `Failed to create bundle` | Read the `deno bundle` error | Fix the named import or pin; re-run `generate` |
 | `DANGLING_REF` whose message says `leads into a loop of $refs (…)` | A chain of `$ref`s comes back to one it has passed | Point one `$ref` of the loop at a real component |
 
@@ -232,8 +233,11 @@ the typical root cause:
 - Two generators (or two callers within one generator) produce the
   same identifier at the same `exportPath`.
 - Read the two `generatorKey` values from the error message.
-- Disambiguate by editing one generator's `toIdentifier` (typically
-  the cloned one).
+- Disambiguate by editing one generator's `toIdentifierName`
+  (typically the cloned one).
+- Two models with one name do not give this error by default
+  (`settings.generate.deduplicate: increment`). The second gets a
+  counter and a `DUPLICATE_NAME` warning.
 
 ### 7. Anti-patterns specific to debugging
 

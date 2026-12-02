@@ -207,6 +207,12 @@ export type AnyOasDocument = OpenAPIV2.Document | OpenAPIV3.Document | OpenAPIV3
  * `#/components/schemas/Pet`. One for each place the `$ref` is written. What
  * holds the ref is removed; `parse.danglingRefs` does not apply.
  *
+ * `DUPLICATE_NAME` (`warning`) — in the generate phase, two models have one
+ * name where the language takes it as one definition (a file, or a package),
+ * and `generate.deduplicate: increment` gave the second a counter. One for
+ * each model that got a counter. Its `location` is the generator key of
+ * that model.
+ *
  * `RUN_FAILED` (`error`) — the run itself failed outside the per-item
  * catches. Its `location` names the entry and phase, for example
  * `toArtifacts:render`.
@@ -247,6 +253,7 @@ export type OasIssueType =
   | 'ANYOF_AS_UNKNOWN'
   | 'DANGLING_REF'
   | 'REF_TYPE_MISMATCH'
+  | 'DUPLICATE_NAME'
   | 'RUN_FAILED'
 
 /**
@@ -292,6 +299,7 @@ export const oasIssueType = v.union([
   v.literal('ANYOF_AS_UNKNOWN'),
   v.literal('DANGLING_REF'),
   v.literal('REF_TYPE_MISMATCH'),
+  v.literal('DUPLICATE_NAME'),
   v.literal('RUN_FAILED')
 ])
 
