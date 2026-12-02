@@ -4,18 +4,29 @@
  * another namespace, and the `use` lines that the file writes for them.
  */
 import { assertEquals } from '@std/assert'
-import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
+// No own-path export in core: OasOperationIndexConstructorArgs.
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core'
+import type {
+  ModelProjectionConstructorArgs,
+  OasOperationProjectionConstructorArgs
+} from '@skmtc/core/dsl'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { toRefParts } from '@skmtc/core/refFns'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
+import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
 import { PhpClassValue } from '@/src/PhpClassValue.ts'
+import { PhpDocTag } from '@/src/PhpDocBlock.ts'
+import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
+import { PhpMethodSet } from '@/src/PhpMethodSet.ts'
 import { PhpEnumCase, PhpEnumValue } from '@/src/PhpEnumValue.ts'
 import { PhpConstructor, PhpParameter } from '@/src/PhpMethod.ts'
 import { PhpName } from '@/src/PhpName.ts'
 import { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
+import { toPhpOasOperationIndexBase } from '@/src/toPhpOasOperationIndexBase.ts'
+import { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 const ID = '@test/gen-php'
@@ -189,4 +200,185 @@ Deno.test('the engine adds its suffix to the name of each file by default', () =
     'src/Enum/PetStatus.generated.php',
     'src/Model/Pet.generated.php'
   ])
+})
+
+const operationDocument = {
+  openapi: '3.0.3',
+  info: { title: 'Test', version: '1.0.0' },
+  paths: {
+    '/pets': {
+      get: { responses: { '204': { description: 'none' } } },
+      post: { responses: { '204': { description: 'none' } } }
+    }
+  }
+}
+
+const ServiceBase = toPhpOasOperationIndexBase<EmptyEnrichments>({
+  id: ID,
+  toIdentifierName: () => 'PetsService',
+  toIdentifierType: () => ({ type: 'class', typeName: 'final readonly' }),
+  toExportPath: () => '@/Api/PetsService.php'
+})
+
+class PetsService extends ServiceBase {
+  description = 'The pets of the store.'
+  value: PhpClassValue
+
+  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+    super(args)
+
+    this.value = new PhpClassValue({
+      members: [
+        new PhpMethodSet({
+          members: [
+            new PhpConstructor({
+              parameters: [
+                new PhpParameter({ name: 'transport', type: 'Transport', modifiers: ['private'] })
+              ]
+            })
+          ],
+          methods: this.definitions
+        })
+      ]
+    })
+  }
+
+  override toString(): string {
+    return `${this.value}`
+  }
+}
+
+const MethodBase = toPhpOasOperationProjectionBase<EmptyEnrichments>({
+  id: ID,
+  toIdentifierName: ({ operation }) => new PhpName(`${operation.method} pets`).toVariableName(),
+  toIdentifierType: () => ({ type: 'method', typeName: 'public' }),
+  toIndex: () => PetsService
+})
+
+/** The method body: a request of the operation's path with its method. */
+class RequestStatement {
+  method: string
+  path: string
+
+  constructor({ method, path }: { method: string; path: string }) {
+    this.method = method
+    this.path = path
+  }
+
+  toString(): string {
+    return `$this->transport->request(${toStringLiteral(this.method)}, ${toStringLiteral(this.path)});`
+  }
+}
+
+class ServiceMethod extends MethodBase {
+  description: string
+  tags: PhpDocTag[]
+  value: PhpFunctionValue
+
+  constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
+    super(args)
+
+    this.description = `${this.operation.method} ${this.operation.path}`
+    this.tags = [new PhpDocTag({ name: 'throws', value: 'ApiException' })]
+
+    this.value = new PhpFunctionValue({
+      parameters: [],
+      returnType: 'void',
+      statements: [new RequestStatement(this.operation)]
+    })
+
+    this.register({ imports: [{ name: 'Transport', path: '@/Http/Transport.php' }] })
+  }
+
+  override toString(): string {
+    return `${this.value}`
+  }
+}
+
+class NestedClass extends toPhpOasOperationProjectionBase<EmptyEnrichments>({
+  id: ID,
+  toIdentifierName: () => 'Nested',
+  toIdentifierType: () => ({ type: 'class' }),
+  toIndex: () => PetsService
+}) {
+  override toString(): string {
+    return '{}'
+  }
+}
+
+const generateOperations = (projection: typeof ServiceMethod | typeof NestedClass) =>
+  toArtifacts({
+    traceId: 'lang-php-test',
+    spanId: 'lang-php-test',
+    document: { type: 'oas', value: operationDocument as never },
+    settings: { basePath: './src', generatedSuffix: '' },
+    stackTrail: new StackTrail(['lang-php', 'test']),
+    toGeneratorConfigMap: (() => ({
+      [ID]: toOasOperationEntry<EmptyEnrichments>({
+        id: ID,
+        toEnrichmentSchema: () => emptyEnrichmentSchema,
+        projections: [projection],
+        transform({ context, operation, variant }) {
+          context.insertOperation({ projection, operation, variant })
+        }
+      })
+    })) as Parameters<typeof toArtifacts>[0]['toGeneratorConfigMap'],
+    startAt: Date.now(),
+    silent: true
+  })
+
+Deno.test('each operation adds a method to the body of one class', () => {
+  const { artifacts } = generateOperations(ServiceMethod)
+
+  assertEquals(
+    artifacts['src/Api/PetsService.php'],
+    `<?php
+
+// Code generated by Skmtc. DO NOT EDIT.
+
+declare(strict_types=1);
+
+namespace Api;
+
+use Http\\Transport;
+
+/**
+ * The pets of the store.
+ */
+final readonly class PetsService
+{
+    public function __construct(
+        private Transport $transport,
+    ) {
+    }
+
+    /**
+     * get /pets
+     *
+     * @throws ApiException
+     */
+    public function getPets(): void
+    {
+        $this->transport->request('get', '/pets');
+    }
+
+    /**
+     * post /pets
+     *
+     * @throws ApiException
+     */
+    public function postPets(): void
+    {
+        $this->transport->request('post', '/pets');
+    }
+}
+`
+  )
+})
+
+Deno.test('a class Index holds no declaration that is not a method', () => {
+  const { artifacts, manifest } = generateOperations(NestedClass)
+
+  assertEquals(artifacts, {})
+  assertEquals(JSON.stringify(manifest.results).includes('"error"'), true)
 })

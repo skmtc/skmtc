@@ -7,7 +7,8 @@ import type { PhpEntityType } from '@/src/createIdentifier.ts'
 /**
  * What a PHP projection's `toIdentifierType` returns: core's
  * {@link IdentifierType} with its `type` narrowed to {@link PhpEntityType}.
- * `typeName` holds the modifiers of a class: `'final readonly'`.
+ * `typeName` holds the modifiers of a class (`'final readonly'`) or of a
+ * method (`'public'`).
  */
 export type PhpIdentifierType = IdentifierType & { type: PhpEntityType }
 
@@ -16,8 +17,8 @@ export type PhpIdentifierArgs = IdentifierBaseArgs & {
   type: PhpEntityType
 }
 
-/** The modifiers of a class, with a space after the last: `final readonly `. */
-class PhpClassModifiers {
+/** The modifiers of a class or of a method, with a space after the last: `final readonly `. */
+class PhpHeadModifiers {
   modifiers: string | undefined
 
   constructor(modifiers: string | undefined) {
@@ -41,24 +42,28 @@ class PhpClassModifiers {
  * | `interface` | `interface HasId` |
  * | `enum` | `enum OrderStatus` |
  * | `trait` | `trait ReadsJson` |
+ * | `method` | `public function getPet` |
  *
  * {@link import('@/src/PhpDefinition.ts').PhpDefinition} puts the value
  * after it. To write the name into generated code, read `.name`.
  *
- * `typeName` holds the modifiers of a `class`, as the head writes them
- * (`final readonly`). No other kind reads it.
+ * `typeName` holds the modifiers of a `class` (`final readonly`) and of a
+ * `method` (`public`), as the head writes them. No other kind reads it.
+ *
+ * A `method` is a member of a class: only an Index holds one
+ * ({@link import('@/src/toPhpOasOperationIndexBase.ts').toPhpOasOperationIndexBase}).
  *
  * PHP has no class that is private to its file, so `exported` renders
  * nothing.
  */
 export class PhpIdentifier extends IdentifierBase {
   type: PhpEntityType
-  modifiers: PhpClassModifiers
+  modifiers: PhpHeadModifiers
 
   constructor({ name, typeName, exported, type }: PhpIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
-    this.modifiers = new PhpClassModifiers(typeName)
+    this.modifiers = new PhpHeadModifiers(typeName)
   }
 
   override toString(): string {
@@ -71,6 +76,8 @@ export class PhpIdentifier extends IdentifierBase {
         return `enum ${this.name}`
       case 'trait':
         return `trait ${this.name}`
+      case 'method':
+        return `${this.modifiers}function ${this.name}`
     }
   }
 }

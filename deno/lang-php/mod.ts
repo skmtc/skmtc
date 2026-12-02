@@ -8,10 +8,11 @@
  *
  * - The language seam: {@link php} (the `Lang`), {@link PhpSnippet},
  *   {@link PhpFile}, {@link PhpImport}, {@link PhpIdentifier},
- *   {@link PhpDefinition}, the `register` functions and the model
- *   projection base.
+ *   {@link PhpDefinition}, the `register` functions, the model projection
+ *   base, the operation projection base and the Index base.
  * - Producers for PHP syntax: {@link PhpClassValue}, {@link PhpConstructor},
- *   {@link PhpMethod}, {@link PhpParameter}, {@link PhpEnumValue},
+ *   {@link PhpMethod}, {@link PhpFunctionValue}, {@link PhpMethodSet},
+ *   {@link PhpPathFormat}, {@link PhpParameter}, {@link PhpEnumValue},
  *   {@link PhpEnumCase}, {@link PhpArray}, {@link PhpArrayEntry},
  *   {@link PhpSpread}, {@link PhpCall}, {@link PhpNamedArgument},
  *   {@link PhpBlock}, {@link PhpIndented}, {@link PhpList},
@@ -59,10 +60,12 @@ export {
   createClass,
   createEnum,
   createInterface,
+  createMethod,
   createTrait,
   isPhpEntityType,
   toPhpEntityType,
   type CreateClassOptions,
+  type CreateMethodOptions,
   type PhpEntityType
 } from '@/src/createIdentifier.ts'
 export {
@@ -72,6 +75,8 @@ export {
   type PhpDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
+export { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
+export { toPhpOasOperationIndexBase } from '@/src/toPhpOasOperationIndexBase.ts'
 
 export { PhpList, type PhpListItem, type PhpListOptions } from '@/src/PhpList.ts'
 export { PhpIndented } from '@/src/PhpIndented.ts'
@@ -92,6 +97,9 @@ export {
   type PhpMethodArgs,
   type PhpParameterArgs
 } from '@/src/PhpMethod.ts'
+export { PhpFunctionValue, type PhpFunctionValueArgs } from '@/src/PhpFunctionValue.ts'
+export { PhpMethodSet, type PhpMethodSetArgs } from '@/src/PhpMethodSet.ts'
+export { PhpPathFormat } from '@/src/PhpPathFormat.ts'
 export { PhpClassValue, type PhpClassValueArgs } from '@/src/PhpClassValue.ts'
 export {
   PhpEnumCase,

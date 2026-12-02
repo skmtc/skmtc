@@ -4,7 +4,13 @@ import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpImport } from '@/src/PhpImport.ts'
 import { PhpName } from '@/src/PhpName.ts'
 import { PhpNameScope } from '@/src/PhpNameScope.ts'
-import { createClass, createEnum, createInterface, createTrait } from '@/src/createIdentifier.ts'
+import {
+  createClass,
+  createEnum,
+  createInterface,
+  createMethod,
+  createTrait
+} from '@/src/createIdentifier.ts'
 import { php } from '@/src/PhpLang.ts'
 import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { toNamespace } from '@/src/toNamespace.ts'
@@ -210,4 +216,16 @@ Deno.test('toInlineTypeName names an inline object after its place in the docume
     'OrderItems'
   )
   assertEquals(toInlineTypeName(toTrail('components/schemas/Order/properties/_')), 'OrderU95')
+})
+
+Deno.test('a method identifier renders its modifiers and the function keyword', () => {
+  assertEquals(`${createMethod('getPet')}`, 'public function getPet')
+  assertEquals(
+    `${createMethod('fromArray', { modifiers: 'public static' })}`,
+    'public static function fromArray'
+  )
+  assertEquals(
+    `${php.toIdentifier({ name: 'getPet', type: 'method', typeName: 'public' })}`,
+    'public function getPet'
+  )
 })

@@ -4,7 +4,7 @@ import { PhpIdentifier } from '@/src/PhpIdentifier.ts'
  * Single source of truth for the vocabulary: {@link PhpEntityType} derives
  * from it, so the type and the {@link isPhpEntityType} guard cannot differ.
  */
-const phpEntityTypes = ['class', 'interface', 'enum', 'trait'] as const
+const phpEntityTypes = ['class', 'interface', 'enum', 'trait', 'method'] as const
 
 /**
  * The kinds of declaration that PHP output has:
@@ -14,6 +14,8 @@ const phpEntityTypes = ['class', 'interface', 'enum', 'trait'] as const
  * - `'interface'`: `interface HasId { … }`
  * - `'enum'`: `enum OrderStatus: string { … }`
  * - `'trait'`: `trait ReadsJson { … }`
+ * - `'method'`: `public function getPet(…): Pet { … }`, a member of a
+ *   class. Its `typeName` holds its modifiers.
  *
  * PHP has no declaration that gives a second name to a type. A schema
  * that is an array, a map or a scalar has no declaration of its own: a
@@ -58,6 +60,18 @@ export const createInterface = (name: string): PhpIdentifier =>
 
 /** An enum identifier: `enum OrderStatus`. */
 export const createEnum = (name: string): PhpIdentifier => new PhpIdentifier({ name, type: 'enum' })
+
+/** Options for {@link createMethod}. */
+export type CreateMethodOptions = {
+  /** The modifiers, as the head writes them: `'public'`, `'public static'`. */
+  modifiers?: string
+}
+
+/** A method identifier: `public function getPet`. It is a member of a class. */
+export const createMethod = (
+  name: string,
+  { modifiers = 'public' }: CreateMethodOptions = {}
+): PhpIdentifier => new PhpIdentifier({ name, typeName: modifiers, type: 'method' })
 
 /** A trait identifier: `trait ReadsJson`. */
 export const createTrait = (name: string): PhpIdentifier =>

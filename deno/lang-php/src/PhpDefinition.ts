@@ -1,7 +1,8 @@
 import { DefinitionBase } from '@skmtc/core/dsl'
 import type { GeneratedValue } from '@skmtc/core/dsl'
 import type { GenerateContextType } from '@skmtc/core/generate'
-import { PhpDocBlock } from '@/src/PhpDocBlock.ts'
+import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
+import type { PhpListItem } from '@/src/PhpList.ts'
 import type { PhpIdentifier } from '@/src/PhpIdentifier.ts'
 
 /** Constructor arguments for {@link PhpDefinition}. */
@@ -16,10 +17,13 @@ export type PhpDefinitionArgs<Value extends GeneratedValue> = {
 /**
  * A value that has a doc comment above its declaration. PHP writes the
  * description of a declaration above it, where the value cannot render it.
- * A value with a `description` field gives it to its definition.
+ * A value with a `description` field gives it to its definition. A value
+ * with a `tags` field gives its tags too: the `@param`, `@return` and
+ * `@throws` of a method.
  */
 export type PhpDocumented = {
   description: string | undefined
+  tags?: PhpListItem<PhpDocTag>[]
 }
 
 /** Whether a definition's value carries a description for its declaration. */
@@ -54,9 +58,12 @@ export class PhpDefinition<
   constructor({ context, identifier, value, description }: PhpDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    const valueDescription = isPhpDocumented(value) ? value.description : undefined
+    const documented = isPhpDocumented(value) ? value : undefined
 
-    this.doc = new PhpDocBlock({ description: description ?? valueDescription })
+    this.doc = new PhpDocBlock({
+      description: description ?? documented?.description,
+      tags: documented?.tags
+    })
   }
 
   override toString(): string {

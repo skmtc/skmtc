@@ -1,6 +1,6 @@
 import type { Stringable } from '@skmtc/core/dsl'
-import { PhpBlock } from '@/src/PhpBlock.ts'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
+import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
 import { PhpIndented } from '@/src/PhpIndented.ts'
 import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
@@ -112,9 +112,7 @@ export type PhpMethodArgs = {
 export class PhpMethod {
   name: string
   modifiers: PhpModifiers
-  parameters: PhpList
-  returnType: Stringable
-  body: PhpBlock
+  value: PhpFunctionValue
   doc: PhpDocBlock
 
   constructor(
@@ -122,15 +120,12 @@ export class PhpMethod {
   ) {
     this.name = name
     this.modifiers = new PhpModifiers(modifiers)
-    this.parameters = PhpList.toArguments(parameters)
-    this.returnType = returnType
-    this.body = new PhpBlock(statements)
+    this.value = new PhpFunctionValue({ parameters, returnType, statements })
     this.doc = new PhpDocBlock({ description, tags })
   }
 
   toString(): string {
-    return `${this.doc}${this.modifiers}function ${this.name}(${this.parameters}): ${this.returnType}
-${this.body}`
+    return `${this.doc}${this.modifiers}function ${this.name}${this.value}`
   }
 }
 

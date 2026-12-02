@@ -5,10 +5,13 @@ import { PhpCall, PhpNamedArgument } from '@/src/PhpCall.ts'
 import { PhpClassValue } from '@/src/PhpClassValue.ts'
 import { PhpDocBlock, PhpDocTag } from '@/src/PhpDocBlock.ts'
 import { PhpEnumCase, PhpEnumValue } from '@/src/PhpEnumValue.ts'
+import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
 import { PhpIndented } from '@/src/PhpIndented.ts'
 import { PhpList } from '@/src/PhpList.ts'
 import { PhpConstructor, PhpMethod, PhpParameter } from '@/src/PhpMethod.ts'
+import { PhpMethodSet } from '@/src/PhpMethodSet.ts'
 import { PhpNullable } from '@/src/PhpNullable.ts'
+import { PhpPathFormat } from '@/src/PhpPathFormat.ts'
 import { PhpReturn } from '@/src/PhpReturn.ts'
 
 Deno.test('PhpList leaves out an absent item and keeps a falsy value', () => {
@@ -173,4 +176,37 @@ Deno.test('PhpCall renders one argument on each line', () => {
 
 Deno.test('PhpReturn ends a method with a value', () => {
   assertEquals(`${new PhpReturn(new PhpArray([]))}`, 'return [];')
+})
+
+Deno.test('PhpFunctionValue renders the parameters, the return type and the body', () => {
+  assertEquals(
+    `${new PhpFunctionValue({
+      parameters: [new PhpParameter({ name: 'petId', type: 'int' }), undefined],
+      returnType: 'Pet',
+      statements: ['return Pet::fromArray($data);']
+    })}`,
+    '(int $petId): Pet\n{\n    return Pet::fromArray($data);\n}'
+  )
+})
+
+Deno.test('PhpMethodSet reads its methods when it renders', () => {
+  // The trap: a set that copied the array would miss a method that an Index gets later.
+  const methods: string[] = []
+  const set = new PhpMethodSet({ members: ['public int $a;', undefined], methods })
+
+  methods.push('public function b(): void\n{\n}')
+
+  assertEquals(`${set}`, 'public int $a;\n\npublic function b(): void\n{\n}')
+})
+
+Deno.test('PhpPathFormat writes the format of sprintf and lists the placeholders', () => {
+  const format = new PhpPathFormat('/pets/{petId}/toys/{toy-id}')
+
+  assertEquals(`${format}`, "'pets/%s/toys/%s'")
+  assertEquals(format.placeholders, ['petId', 'toy-id'])
+})
+
+Deno.test('PhpPathFormat escapes a percent sign and a quote of the path', () => {
+  assertEquals(`${new PhpPathFormat("/50%/it's")}`, "'50%%/it\\'s'")
+  assertEquals(new PhpPathFormat('/pets').placeholders, [])
 })
