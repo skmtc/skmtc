@@ -120,6 +120,8 @@ import {
   readGuideSources,
   renderGuideTopics
 } from '../.scripts/guide-topics.ts'
+import { readCliReference } from '../.scripts/cli-reference.ts'
+import { COMMAND_DESCRIPTORS } from '../cli/lib/cli-schema.ts'
 import {
   computeApiSurface,
   diffApiSurface,
@@ -1833,6 +1835,36 @@ if (guideTopics !== undefined) {
       `cli guide: ${guideTopics.length} topics match topics.json, name only registered ` +
         `commands, and every \`skmtc guide <topic>\` in ${topicReferences.length} places ` +
         '(topics, docs, skills, CLI source) is a topic'
+    )
+  }
+}
+
+// ---------------------------------------------------------------------
+// 21. CLI reference sync — docs.skmtc.dev renders cli/cli-reference.json
+//     from the @skmtc/cli package on JSR. `deno task build-cli-reference`
+//     writes it from COMMAND_DESCRIPTORS, the guide and the CLI version, so
+//     a change to any of them must build the file again.
+// ---------------------------------------------------------------------
+
+const cliDir = join(denoDir, 'cli')
+const cliReference = await readCliReference(cliDir).catch((error: unknown) => {
+  fail(`cli reference: ${error instanceof Error ? error.message : String(error)}`)
+  return undefined
+})
+
+if (cliReference !== undefined) {
+  const builtReference = await Deno.readTextFile(join(cliDir, 'cli-reference.json')).catch(
+    () => ''
+  )
+
+  if (builtReference === cliReference) {
+    pass(
+      `cli reference: cli/cli-reference.json holds all ${COMMAND_DESCRIPTORS.length} command descriptors`
+    )
+  } else {
+    fail(
+      'cli reference: cli/cli-reference.json is not what the command descriptors, the guide and ' +
+        'the CLI version give. Run `deno task build-cli-reference` and commit the file.'
     )
   }
 }

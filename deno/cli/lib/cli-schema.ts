@@ -14,6 +14,9 @@
  *   - `agent-context-headless.ts` — re-exports {@link COMMAND_DESCRIPTORS}
  *                              so agents can introspect the surface.
  *   - `commands/agent-context.ts` — prints the descriptors as text/JSON.
+ *   - `.scripts/build-cli-reference.ts` — writes them to
+ *                              `cli/cli-reference.json`. After you change a
+ *                              descriptor, run `deno task build-cli-reference`.
  *
  * The handler functions themselves still live in `mod.ts` because
  * each one's `action` signature is typed by the specific arg/flag set

@@ -1,0 +1,1226 @@
+{
+  "cliVersion": "0.17.15",
+  "commands": [
+    {
+      "name": "init",
+      "description": "Initialize a new project in current directory",
+      "args": [
+        "[projectName]",
+        "[basePath]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "model",
+          "summary": "The workspace: root, project, config, bundle and manifest"
+        },
+        {
+          "id": "setup",
+          "summary": "Create a project, install generators and generate"
+        },
+        {
+          "id": "local-generator",
+          "summary": "Register generator source that is already on disk"
+        }
+      ]
+    },
+    {
+      "name": "install",
+      "description": "Install generator",
+      "args": [
+        "[generators...]",
+        "[project]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n{\n  \"projectName\": \"my-api\",\n  \"installed\": [\"@skmtc/gen-zod\"],      // the generators you named\n  \"added\": [                            // the generators that others need\n    {\n      \"moduleName\": \"@skmtc/gen-typescript\",\n      \"version\": \"0.2.37\",\n      \"neededBy\": [{ \"moduleName\": \"@skmtc/gen-zod\", \"resolved\": [\"0.2.37\"] }],\n      \"skipped\": true                   // always: it is in settings.skip\n    }\n  ],\n  \"stillSkipped\": [],                   // named, but settings.skip names it whole\n  \"bundle\": { \"type\": \"bundled\", \"projectName\": \"my-api\", \"bundlePath\": \"...\" },\n  \"verifyWith\": \"cat .skmtc/my-api/deno.json\"\n}\n```\n\n`install` adds each generator that an entry declares in `projections`\nand that the project does not have. It also puts each one in\n`settings.skip`, and it never removes an entry from `skip`. The\nversion is the one that the generator that needs it resolves. If\n`resolved` has different versions, `version` is the highest. When a\ngenerator cannot be added, the command exits 1, or 2 for a core\nconflict. It names that generator and the generator that needs it. A\nfailed command puts the project's files back.\n\nThe post-install rebundle runs for every project — remote-only and\nhybrid alike — so `bundle.type` is always `\"bundled\"`.",
+      "guideTopics": [
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "setup",
+          "summary": "Create a project, install generators and generate"
+        },
+        {
+          "id": "add-generator",
+          "summary": "Add a generator to a project that exists"
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "description": "List generators in a project",
+      "args": [
+        "[project]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "clone",
+      "description": "Copy the source of published generator(s) into a project, to edit it",
+      "args": [
+        "[project]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "-g, --generator <id>",
+          "description": "Generator id to clone. Repeat for multiple."
+        },
+        {
+          "flag": "--force",
+          "description": "Replace a generator that is already cloned: delete its folder and its edits, and clone the published version again."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n{\n  \"projectName\": \"my-api\",\n  \"cloned\": [\n    { \"moduleName\": \"@skmtc/gen-typescript\", \"version\": \"0.0.55\" }\n  ],\n  \"added\": [],                          // as for install\n  \"stillSkipped\": [],\n  \"bundle\": { \"type\": \"bundled\", \"projectName\": \"my-api\", \"bundlePath\": \"...\" },\n  \"verifyWith\": \"ls .skmtc/my-api/\"\n}\n```\n\n`clone` also adds the generators that others need, as `install` does.\nIt adds them as installed packages, not as clones. A failed command\nalso restores a folder that `--force` replaced.\n\n`clone` reads an `@skmtc` generator from the generator registry\n(`SKMTC_REGISTRY_URL` names another one), and from JSR when the\nregistry does not have that version or gives no answer. It writes\neach package that the clone imports into the project's root\n`deno.json`: a clone has no package pins in its own `imports`. Its\n`deno.json` records the pins that it needs in `skmtc.imports`, which\nDeno does not read. The pins that count are the ones of the\ngenerators that the command clones, and the ones that a local\ngenerator that stays has in its own `deno.json`: in that record, or\nin its `imports`.\nThe root's own pin does not count: `clone` replaces it when it does\nnot fit. When no one version fits the pins that count, `clone`\nrefuses with exit 2 before it writes any file, and names each pin.\nAn item from the registry that fails a check stops the command with\nexit 1.\n\n`clone` refuses, with exit 2, a generator that the project already\nhas a clone of: a clone is a one-time copy for local edits. `--force`\nreplaces it: it deletes the folder and its edits.\n\n`clone` also has a **`@skmtc/core` check**. It plans one core pin for the generators it\nclones and the ones that stay. When no version fits, it refuses with\nexit 2 before it writes any file. The clones it replaces do not\ncount, so name every clone you move to a new core in one\n`clone --force` command. `--force` never skips this check. `clone`\nalso refuses, even with `--force`, a folder that holds another\ngenerator.",
+      "guideTopics": [
+        {
+          "id": "model",
+          "summary": "The workspace: root, project, config, bundle and manifest"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "customize",
+          "summary": "Clone a published generator into the project and edit it"
+        }
+      ]
+    },
+    {
+      "name": "remove",
+      "description": "Remove generator from a project",
+      "args": [
+        "[project]",
+        "[generator]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "bundle",
+      "description": "Compile a project's local generators into bundle.js",
+      "args": [
+        "[project]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n// Wrote bundle.js — the only outcome; every project (remote-only\n// included) builds a local bundle, since `generate` loads it:\n{ \"type\": \"bundled\", \"projectName\": \"my-api\", \"bundlePath\": \"...\" }\n```",
+      "guideTopics": [
+        {
+          "id": "bundle",
+          "summary": "When bundle.js is built, and what a build failure means"
+        },
+        {
+          "id": "local-generator",
+          "summary": "Register generator source that is already on disk"
+        }
+      ]
+    },
+    {
+      "name": "clean",
+      "description": "Delete a project's generated files (and manifest) recorded in the manifest, pruning emptied directories",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        },
+        {
+          "flag": "--dry-run",
+          "description": "List the files and directories that would be deleted without touching disk."
+        },
+        {
+          "flag": "--verbose",
+          "description": "List every deleted file and pruned directory in text output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "clean",
+          "summary": "Delete every generated file of a project"
+        }
+      ]
+    },
+    {
+      "name": "status",
+      "description": "Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate — `eject` is what makes a file yours) / missing / unverified, plus orphaned files spared from pruning. Read-only.",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        },
+        {
+          "flag": "--check",
+          "description": "Exit 1 when any generated file is modified or orphaned (CI gate)."
+        },
+        {
+          "flag": "--verbose",
+          "description": "List every file with its status, not just modified ones."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "lint",
+      "description": "Check OpenAPI documents (2.0 to 3.2, JSON or YAML) with the rules of Spectral's `spectral:oas` ruleset. Takes the arguments and flags of `spectral lint`: files, globs and URLs, and `-` for stdin. With no ruleset file it uses the recommended rules. Exit 1 when a result has the severity of --fail-severity or a higher one, 2 when the lint did not run. Read-only.",
+      "args": [
+        "[documents...]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Print one JSON object: for each document the counts and, for each rule, its first 5 problems. Cannot be used with --format or --output."
+        },
+        {
+          "flag": "--project <project>",
+          "description": "Lint the schema source that the project stores."
+        },
+        {
+          "flag": "--ruleset <path>",
+          "description": "A Spectral ruleset file. Defaults to .spectral.yaml, .spectral.yml or .spectral.json in the current folder, then to the recommended rules of spectral:oas."
+        },
+        {
+          "flag": "--format <format>",
+          "description": "How to write the results: stylish (the default), json, text or github-actions."
+        },
+        {
+          "flag": "--output <path>",
+          "description": "Write the results to a file, not to stdout."
+        },
+        {
+          "flag": "--fail-severity <severity>",
+          "description": "Exit 1 for a result of this severity or a higher one: error (the default), warn, info or hint."
+        },
+        {
+          "flag": "--display-only-failures",
+          "description": "Write only the results of the severity of --fail-severity or a higher one."
+        },
+        {
+          "flag": "--stdin-filepath <path>",
+          "description": "The path to give the document from stdin. Its $refs are read from there."
+        },
+        {
+          "flag": "--encoding <encoding>",
+          "description": "The text encoding of the documents. utf8 by default."
+        },
+        {
+          "flag": "--fail-on-unmatched-globs",
+          "description": "Exit 2 when a glob matches no file."
+        },
+        {
+          "flag": "--ignore-unknown-format",
+          "description": "Leave out the warning for a document that is not OpenAPI."
+        },
+        {
+          "flag": "--show-documentation-url",
+          "description": "Accepted for Spectral. The rules of spectral:oas have no page of their own."
+        },
+        {
+          "flag": "--resolver <path>",
+          "description": "Not supported: exits 2. $refs to files are followed without one."
+        },
+        {
+          "flag": "--verbose",
+          "description": "Name each document on stderr before it is linted."
+        },
+        {
+          "flag": "--quiet",
+          "description": "Write the results and nothing else."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": "```jsonc\n{\n  \"failed\": true,              // a result has the severity of --fail-severity or a higher one\n  \"failSeverity\": \"error\",\n  \"ruleset\": \"spectral:oas\",   // or the path of the ruleset file\n  \"counts\": { \"error\": 1, \"warn\": 9, \"info\": 0, \"hint\": 0 },   // all documents\n  \"documents\": [\n    {\n      \"source\": \"/work/openapi.yaml\",    // a path, a URL or \"<STDIN>\"\n      \"files\": [\"/work/openapi.yaml\"],   // the document, then the files its $refs lead to\n      \"counts\": { \"error\": 1, \"warn\": 9, \"info\": 0, \"hint\": 0 },\n      \"rules\": [                         // errors first, then the most problems\n        {\n          \"code\": \"operation-operationId\",\n          \"severity\": \"warn\",\n          \"count\": 2,                    // all the problems of this rule\n          \"problems\": [                  // the first 5\n            { \"message\": \"Operation must have \\\"operationId\\\".\", \"path\": [\"paths\", \"/a\", \"get\"], \"line\": 5, \"character\": 9 }\n          ]\n        }\n      ]\n    }\n  ]\n}\n```\n\n`line` and `character` start at 1. A problem in a file that a `$ref`\nleads to also has `source`, the path of that file. Exit `1` when\n`failed` is true, `0` when it is not. For every result, use `--format\njson`: an array in Spectral's shape, with positions from 0.",
+      "guideTopics": [
+        {
+          "id": "lint",
+          "summary": "Check an OpenAPI document with Spectral's rules, in place of spectral lint"
+        }
+      ]
+    },
+    {
+      "name": "overlay",
+      "description": "Apply OpenAPI Overlay documents (1.0.0) to an OpenAPI document (JSON or YAML, a path or a URL) and print the result. Takes --openapi and --overlay as openapi-overlays-js does. With --project and no --overlay it applies the `overlays` of the project config, which gives the document that `generate` reads. Exit 1 with --strict when an overlay or an action fails, 2 for every other failure. Read-only.",
+      "args": [
+        "[document]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Print one JSON object: the report of each overlay, and the document after the overlays. Cannot be used with --format or --output."
+        },
+        {
+          "flag": "--openapi <document>",
+          "description": "The OpenAPI document, in place of the [document] argument."
+        },
+        {
+          "flag": "--overlay <overlay>",
+          "description": "An OpenAPI Overlay document: a path or a URL. A relative path starts at the current folder, as for [document]. Can be given more than once. The overlays apply in order."
+        },
+        {
+          "flag": "--project <project>",
+          "description": "Use the schema source that the project stores. With no --overlay, apply the `overlays` of the project config."
+        },
+        {
+          "flag": "--format <format>",
+          "description": "How to write the document: yaml or json. Defaults to the format of the document."
+        },
+        {
+          "flag": "--output <path>",
+          "description": "Write the document to a file, not to stdout."
+        },
+        {
+          "flag": "--strict",
+          "description": "Exit 1, and write no document, when an overlay or an action fails. With --json, `document` is then null."
+        },
+        {
+          "flag": "--quiet",
+          "description": "Write the document and nothing else."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": "```jsonc\n{\n  \"failed\": false,             // true only with --strict, when an overlay or an action failed\n  \"overlays\": [\n    {\n      \"source\": \"fixes.yaml\",  // the path or the URL, as it was given\n      \"error\": null,           // why no action of this overlay ran, or null\n      \"actions\": [\n        // matches: how many values the target found. 0 with no error is a\n        // stale target. error: why the action changed nothing, or null.\n        { \"target\": \"$.paths.*.get\", \"matches\": 12, \"error\": null }\n      ]\n    }\n  ],\n  \"document\": { \"openapi\": \"3.1.0\" }   // the document after the overlays; null when failed is true\n}\n```\n\nExit `1` when `failed` is true, `0` when it is not, `2` when the\ncommand did not run.",
+      "guideTopics": [
+        {
+          "id": "overlays",
+          "summary": "Change the schema with OpenAPI Overlays before generation"
+        }
+      ]
+    },
+    {
+      "name": "convert",
+      "description": "Convert an OpenAPI document (JSON or YAML, a path or a URL) to another version of OpenAPI: 2.0, 3.0, 3.1 or 3.2, up or down. Prints the document, and on stderr a note for each thing that the target version cannot say. Exit 1 with --strict when something was lost, 2 for every other failure. Read-only.",
+      "args": [
+        "[document]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Print one JSON object: the two versions, the notes of the conversion, and the document. Cannot be used with --format or --output."
+        },
+        {
+          "flag": "--to <version>",
+          "description": "The version of OpenAPI to convert to: 2.0, 3.0, 3.1 or 3.2. Required."
+        },
+        {
+          "flag": "--project <project>",
+          "description": "Use the schema source that the project stores, in place of the [document] argument."
+        },
+        {
+          "flag": "--format <format>",
+          "description": "How to write the document: yaml or json. Defaults to the format of the document."
+        },
+        {
+          "flag": "--output <path>",
+          "description": "Write the document to a file, not to stdout."
+        },
+        {
+          "flag": "--strict",
+          "description": "Exit 1, and write no document, when the conversion has a warning: something of the document was lost. With --json, `document` is then null."
+        },
+        {
+          "flag": "--quiet",
+          "description": "Write the document and nothing else."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": "```jsonc\n{\n  \"from\": \"2.0\",               // the version that the document had\n  \"to\": \"3.1\",                 // the version of --to\n  \"notes\": [\n    // level: \"info\", or \"warning\" when something of the document was lost.\n    // pointer: where in the document, as a JSON pointer.\n    { \"level\": \"warning\", \"pointer\": \"#/paths/~1pets/get\", \"message\": \"...\" }\n  ],\n  \"document\": { \"openapi\": \"3.1.2\" }   // the converted document; null with --strict when a note is a warning\n}\n```\n\nExit `1` with `--strict` when a note is a warning, `0` when the\ndocument is there, `2` when the command did not run.",
+      "guideTopics": [
+        {
+          "id": "convert",
+          "summary": "Convert an OpenAPI document to another version of OpenAPI"
+        }
+      ]
+    },
+    {
+      "name": "eject",
+      "description": "Take ownership of a generated file: rename it to drop the generated suffix, add it to settings.ejected, and record provenance. Generators stop writing it, peer imports follow the owned path on the next generate, and it is never overwritten or deleted.",
+      "args": [
+        "<project>",
+        "<file>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "adopt",
+      "description": "Return an ejected file to generation: rename it back to its generated name and remove it from settings.ejected. The file is engine-owned again — the next generate overwrites it, so re-eject first if it still carries changes worth keeping.",
+      "args": [
+        "<project>",
+        "<file>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "describe",
+      "description": "Report a project's preview metadata by building and running its bundle without writing to the project: supported subjects (operations / models) per generator, the form-renderable enrichment descriptors, and the schema-derived enrichment defaults.",
+      "args": [
+        "<project>",
+        "[schema]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "deploy",
+      "description": "Store a new immutable version of this project on skmtc-hub, then deploy it as a stack server and report its status. The stack is the project deno.json#name (@account/slug, the package name; the scope may be an org); versions are addressed by semver. When the deno.json version is already on the hub, the next patch after the newest stored version is deployed; a --version already on the hub stops before any upload (exit 2) unless --existing deploys it as it is. Deploying never moves the production alias. To move it, run `skmtc promote`. Exits 1 when the deploy fails, is refused or is not confirmed; the version stays stored.",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        },
+        {
+          "flag": "--version <semver>",
+          "description": "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
+        },
+        {
+          "flag": "--existing",
+          "description": "Deploy the version already stored on the hub, without uploading. Use it after a deploy that was not confirmed, or after a fix on the hub."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n// Deployed — the version is stored, then deployed as a stack server.\n// Exit 0, except `deploy.status: \"error\"` → exit 1.\n{\n  \"type\": \"deployed\",\n  \"projectName\": \"my-api\",\n  \"stack\": { \"account\": \"ada\", \"slug\": \"my-api\" },\n  \"version\": \"3.0.1\",            // the version stored and deployed\n  \"versionPicked\": false,        // true: deno.json's version was stored, the CLI picked this one\n  // null with --existing (nothing uploaded)\n  \"upload\": {\n    \"sourceHash\": \"e3b0c44298fc1c14...\",\n    \"versionUrl\": \"https://skmtc.dev/ada/stacks/my-api/versions/3.0.1\",\n    \"sourceFileCount\": 28,\n    \"sourceTotalBytes\": 96512\n  },\n  // the @skmtc/server pin this run changed in deno.json, or null\n  \"serverPin\": { \"package\": \"@skmtc/server\", \"from\": \"jsr:@skmtc/server@0.3.34\", \"to\": \"jsr:@skmtc/server@0.3.33\" },\n  \"deploy\": {\n    \"status\": \"active\",          // deploying | active | idle | paused | error\n    \"statusReason\": null,        // set when status is \"error\"\n    \"endpointUrl\": \"\",           // always empty: a stack server has no direct URL\n    \"url\": \"https://api.skmtc.dev/v1/stacks/ada/my-api/servers/3.0.1\"\n  }\n}\n\n// Failure — `stage` pinpoints where; `stored: true` means the version\n// is on the hub and cannot change (fix, bump the version, deploy again):\n//   \"version\"  — no deno.json#version and no --version (before any\n//                network call), or the deno.json version is stored and\n//                the next patch cannot be picked (versions list unreadable)\n//   \"identity\" — deno.json#name missing or not @account/slug\n//   \"exists\"   — the --version version is already stored (exit 2): pick\n//                another, or `skmtc deploy <project> --version <v> --existing`\n//   \"source\"   — source collection failed, or deno.lock is missing\n//   \"upload\"   — POST .../versions failed, or 409'd again after a re-pick\n//   \"deploy\"   — POST .../servers failed, was refused (needs the\n//                write:releases scope), is still deploying (409: wait,\n//                then --existing) or was not confirmed (re-run with\n//                --existing; the route is idempotent)\n{\n  \"type\": \"failed\",\n  \"projectName\": \"my-api\",\n  \"reason\": \"Version 3.0.1 already exists. Pass another `--version`, run `skmtc deploy my-api` to deploy the deno.json version (or the next patch when it is stored), or run `skmtc deploy my-api --version 3.0.1 --existing` to deploy the stored version.\",\n  \"stage\": \"exists\",\n  \"stored\": true\n}\n```\n\n**Call a deployed stack** through the hub, at the `url` of the output:\n`https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}` (or\n`production` as the version). To generate, `POST` to that URL plus\n`/artifacts`. A private stack needs a hub token\n(`Authorization: Bearer <token>`).\n\n**Version rule.** `--version <v>` is exact: stored → exit 2. Without it,\nthe `deno.json` version deploys as it is when the hub does not store it.\nWhen the hub does, the CLI deploys the next patch after the stack's newest\nstored release (semver; prereleases do not count; every page of\n`GET /v1/stacks/{account}/{slug}/versions`), prints\n`Version 0.1.5 is stored: deploying 0.1.6.` on stderr, and sets\n`versionPicked: true`. It never writes the picked version into\n`deno.json` — the hub holds the versions. An upload `409` for a version\nthe CLI did not get from `--version` picks again once; a second `409` →\nstage `upload`, exit 1. So CI can deploy every change without bumping.\n\n`skmtc publish` is the old name of `deploy`: same output and exit\ncodes, after one notice line on stderr.",
+      "guideTopics": [
+        {
+          "id": "commands",
+          "summary": "Where the command list is, and the deploy and publish names"
+        },
+        {
+          "id": "output",
+          "summary": "The JSON that each command prints with --json"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "deploy",
+          "summary": "Store a stack version on skmtc-hub and deploy it"
+        },
+        {
+          "id": "promote",
+          "summary": "Point a stack's production alias at a deployed version"
+        }
+      ]
+    },
+    {
+      "name": "promote",
+      "description": "Point a stack's production alias at the stack server of one deployed version. The stack is the project deno.json#name (@account/slug). --version is required. The command reads the stack server first and promotes it only when its status is active. Every caller of the stack's production server then gets that version; to go back, promote the earlier version. The token needs the read:catalog scope (write:catalog includes it) to read the server and write:releases to promote it, so a token that can deploy cannot always promote; a browser sign-in with `skmtc login` has both. Exits 1 when nothing was promoted, when the promotion is not confirmed, or when the promoted server is no longer active; exits 2 without --version or a token.",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token with the read:catalog (or write:catalog) and write:releases scopes. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        },
+        {
+          "flag": "--version <semver>",
+          "description": "Version to promote. Required: there is no default. Its stack server must be active."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n// Promoted — exit 0. With \"type\": \"promoted-not-active\", the version is\n// `production`, but the reply says that its stack server is not active:\n// the same fields, exit 1.\n{\n  \"type\": \"promoted\",\n  \"projectName\": \"my-api\",\n  \"stack\": { \"account\": \"ada\", \"slug\": \"my-api\" },\n  \"version\": \"3.0.1\",\n  // the stack server in the reply to the promotion\n  \"server\": {\n    \"status\": \"active\",          // deploying | active | idle | paused | error\n    \"statusReason\": null,\n    \"endpointUrl\": \"\",           // always empty: a stack server has no direct URL\n    \"url\": \"https://api.skmtc.dev/v1/stacks/ada/my-api/servers/3.0.1\"\n  }\n}\n\n// Failure — exit 1. Only stage \"promote\" can follow a moved alias:\n//   \"version\"  — --version is not a semver version (no --version at all\n//                is a recipe error on stderr, exit 2, with no JSON)\n//   \"identity\" — deno.json#name missing or not @account/slug\n//   \"server\"   — GET .../servers/{version} failed, was refused (needs the\n//                read:catalog scope, which write:catalog includes), found\n//                no stack server (404), or the server is not active.\n//                Nothing was promoted.\n//   \"promote\"  — POST .../servers/{version}/promote was refused (401 and\n//                403 need the write:releases scope; nothing was promoted),\n//                or \"promotion not confirmed\": the alias may have moved.\n//                Safe to run again, but that also undoes a later\n//                promotion of another version.\n{\n  \"type\": \"failed\",\n  \"projectName\": \"my-api\",\n  \"stage\": \"server\",\n  \"reason\": \"The stack server of version 3.0.1 is `paused`, not `active`. Reason: the hub gave no reason. This run promoted nothing.\"\n}\n```",
+      "guideTopics": [
+        {
+          "id": "commands",
+          "summary": "Where the command list is, and the deploy and publish names"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "deploy",
+          "summary": "Store a stack version on skmtc-hub and deploy it"
+        },
+        {
+          "id": "promote",
+          "summary": "Point a stack's production alias at a deployed version"
+        }
+      ]
+    },
+    {
+      "name": "publish",
+      "description": "The old name of `deploy`, kept for one release: runs `skmtc deploy` with the same options and exit codes, after a one-line notice on stderr.",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        },
+        {
+          "flag": "--version <semver>",
+          "description": "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
+        },
+        {
+          "flag": "--existing",
+          "description": "Deploy the version already stored on the hub, without uploading. Use it after a deploy that was not confirmed, or after a fix on the hub."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "commands",
+          "summary": "Where the command list is, and the deploy and publish names"
+        },
+        {
+          "id": "output",
+          "summary": "The JSON that each command prints with --json"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "deploy",
+          "summary": "Store a stack version on skmtc-hub and deploy it"
+        }
+      ]
+    },
+    {
+      "name": "push",
+      "description": "Push this project's skmtc.config.json (config + enrichments) to its skmtc-hub project — the destination is the `project: \"@account/slug\"` field in skmtc.config.json (or --project). Overwrites the hub project's config; the project must already exist on the hub.",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        },
+        {
+          "flag": "--project <ref>",
+          "description": "Hub destination as @account/slug. Defaults to the `project` field in skmtc.config.json."
+        },
+        {
+          "flag": "--force",
+          "description": "Overwrite existing config without the confirmation prompt."
+        },
+        {
+          "flag": "--base-files",
+          "description": "Also push the app's base files (the hand-authored tree the generated code imports) to the preview."
+        },
+        {
+          "flag": "--base-files-only",
+          "description": "Push ONLY the app's base files to the preview; leave the hub project's skmtc.config.json config untouched (skips the config PUT)."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "push",
+          "summary": "Send a project's config to its hub project"
+        }
+      ]
+    },
+    {
+      "name": "pull",
+      "description": "Pull this project's config (enrichments, filters and parse settings) from its skmtc-hub project into the local skmtc.config.json — the hub→local counterpart to push. The destination is the `project: \"@account/slug\"` field in skmtc.config.json (or --project). Replaces the local enrichments/include/skip/parse (under `system` in a project not yet migrated; kept when the hub sends no parse settings); preserves local basePath/packages/source. The project must already exist on the hub.",
+      "args": [
+        "<project>"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        },
+        {
+          "flag": "--project <ref>",
+          "description": "Hub destination as @account/slug. Defaults to the `project` field in skmtc.config.json."
+        },
+        {
+          "flag": "--force",
+          "description": "Overwrite the local config without the confirmation prompt."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "api publish",
+      "description": "Publish an OpenAPI document to skmtc-hub as a revision of the API @account/slug. Needs no Skmtc workspace; <file> is relative to the current directory. Without --visibility the API must already exist; with --visibility it is created when missing.",
+      "args": [
+        "[file]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--api <ref>",
+          "description": "The hub API as @account/slug. Required."
+        },
+        {
+          "flag": "--visibility <visibility>",
+          "description": "public or private. Creates the API when it is missing; without it the API must exist."
+        },
+        {
+          "flag": "--origin-url <url>",
+          "description": "Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`, then, in GitHub Actions with `id-token: write`, a linked repository token for the API."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "api link",
+      "description": "Make a link request on skmtc-hub for a GitHub repository to publish to the API @account/slug, then open the page where an admin checks it and selects Link repository. The repository comes from the origin remote and the workflow from the only file in .github/workflows/ that publishes, unless --repo or --workflow names them. Needs `skmtc login` or a PAT; does not open the browser with --no-open or in CI.",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--api <ref>",
+          "description": "The hub API as @account/slug. Required."
+        },
+        {
+          "flag": "--repo <owner/repo>",
+          "description": "The GitHub repository as <owner>/<repo>. Defaults to the origin remote."
+        },
+        {
+          "flag": "--workflow <path>",
+          "description": "The workflow file, e.g. .github/workflows/publish.yml. Defaults to the only workflow that publishes."
+        },
+        {
+          "flag": "--environment <name>",
+          "description": "The GitHub environment the workflow job runs in. Unset: any environment."
+        },
+        {
+          "flag": "--no-open",
+          "description": "Print the page and do not open the browser. --json alone still opens it; an agent passes --no-open."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "login",
+      "description": "Sign in to skmtc-hub in the browser: prints a link and a code to approve, then stores the token. --with-token stores a personal access token from stdin instead. When a token for the environment is already stored, reports the logged-in handle.",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--with-token",
+          "description": "Read a personal access token from stdin instead of signing in in the browser."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "model",
+          "summary": "The workspace: root, project, config, bundle and manifest"
+        },
+        {
+          "id": "deploy",
+          "summary": "Store a stack version on skmtc-hub and deploy it"
+        },
+        {
+          "id": "promote",
+          "summary": "Point a stack's production alias at a deployed version"
+        },
+        {
+          "id": "push",
+          "summary": "Send a project's config to its hub project"
+        }
+      ]
+    },
+    {
+      "name": "logout",
+      "description": "Sign out of skmtc-hub: revoke a browser sign-in at identity and delete the stored token (~/.skmtc/auth.json). Idempotent.",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": []
+    },
+    {
+      "name": "feedback",
+      "description": "Send a problem or a feature request to the Skmtc team. skmtc-hub files it as a GitHub issue and the command prints its id and URL. Sends the CLI name and version with it. Do not put tokens or personal data in the text.",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--kind <kind>",
+          "description": "problem or feature_request. Required."
+        },
+        {
+          "flag": "--summary <text>",
+          "description": "One line, at most 200 characters. Required."
+        },
+        {
+          "flag": "--details <text>",
+          "description": "At most 8000 characters. Required."
+        },
+        {
+          "flag": "--operation <name>",
+          "description": "The command or operation the feedback is about."
+        },
+        {
+          "flag": "--resource <ref>",
+          "description": "The resource it is about, such as @acme/pets."
+        },
+        {
+          "flag": "--request-id <id>",
+          "description": "The request id from a failed hub command."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "handoff",
+          "summary": "When the job is no longer a CLI job"
+        }
+      ]
+    },
+    {
+      "name": "whoami",
+      "description": "Show the skmtc-hub account, environment and API origin that hub commands such as `api publish` would use, and where the token comes from (--token, $SKMTC_HUB_TOKEN or the stored login).",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "model",
+          "summary": "The workspace: root, project, config, bundle and manifest"
+        }
+      ]
+    },
+    {
+      "name": "generate",
+      "description": "Generate artifacts from a schema",
+      "args": [
+        "<project>",
+        "[schema]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "-w, --watch",
+          "description": "Watch schema for changes (incompatible with --json)."
+        },
+        {
+          "flag": "--typecheck",
+          "description": "After generating, run `tsc --noEmit` against the consumer tsconfig and report the diagnostics in this run's files. Exits 1 when there is one."
+        },
+        {
+          "flag": "--tsconfig <path>",
+          "description": "The tsconfig for --typecheck. Defaults to the nearest tsconfig.json up from basePath."
+        },
+        {
+          "flag": "--tsc-cmd <cmd>",
+          "description": "The tsc command for --typecheck. Defaults to `npx tsc`."
+        },
+        {
+          "flag": "--anchors",
+          "description": "Turn gen-maps (attribution) output on, whatever `settings.anchors.enabled` says."
+        },
+        {
+          "flag": "--no-anchors",
+          "description": "Turn gen-maps (attribution) output off, whatever `settings.anchors.enabled` says."
+        },
+        {
+          "flag": "--save",
+          "description": "Store the [schema] argument as `source` in the project config, so later runs need no schema argument. Stored after a run with no error. Not with --debug."
+        },
+        {
+          "flag": "--count-tokens",
+          "description": "Count the GPT tokens of the generated files: the summary line names them and --json gains stats.tokens."
+        },
+        {
+          "flag": "--overlay <overlay>",
+          "description": "Apply an OpenAPI Overlay document (a path or a URL) to the schema before generation. A relative path starts at the Skmtc root, as for [schema]. Can be given more than once. Used in place of `overlays` in the project config for this run."
+        },
+        {
+          "flag": "--debug",
+          "description": "Run under the V8 inspector in source mode so a debugger can pause on breakpoints in generator code and inspect the live files map at each stop."
+        },
+        {
+          "flag": "--auto",
+          "description": "With --debug, run immediately instead of waiting for a debugger to attach."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n{\n  \"type\": \"generated\",\n  \"projectName\": \"my-api\",\n  \"basePath\": \"mobile-app/src\",\n  \"manifestPath\": \".skmtc/my-api/.settings/manifest.json\",\n  // stats.tokens: only with --count-tokens (never null; test for the key)\n  \"stats\": { \"tokens\": 201029, \"lines\": 1234, \"files\": 753, \"totalTimeMs\": 180 },\n  \"files\": [\"mobile-app/src/types/User.generated.ts\", \"...\"],\n  // errors: array of paths through manifest.results ending at 'error' leaves.\n  // Shape: [traceId, spanId, \"generate\", generatorId, ...item, \"variant\", variant]\n  // item: path, method (OAS) | \"webhook\", name, method | refName (model)\n  \"errors\": [\n    [\"trace-1778185255674\", \"span-1778185255674\", \"generate\",\n     \"@skmtc/gen-zod\", \"BrokenModel\", \"variant\", \"main\"]\n  ],\n  \"parseIssues\": [\n    { \"protocol\": \"oas\", \"level\": \"warning\", \"type\": \"MISSING_OBJECT_TYPE\",\n      \"location\": \"components:schemas:User\", \"message\": \"...\" }\n  ]\n}\n```\n\nWhen `generate` cannot read the schema or apply an overlay, it prints\nthis object and exits `1`. A bundle that does not build, and `--save`\nwith no config to write, print on stderr only:\n\n```jsonc\n{ \"type\": \"failed\", \"projectName\": \"my-api\", \"stage\": \"schema\", \"reason\": \"could not apply the overlays: ...\" }\n```\n\nWith `--typecheck`, gains a `typecheck` field (`{ type: \"passed\" | \"failed\" | \"no-tsconfig\" | \"tsc-error\" | \"skipped\", ... }`).\nA `failed` typecheck → exit 1; generated files stay on disk.\n\nWith `--save`, gains a `savedSource` field (`{ source, configPath, changed, stored }`):\nthe schema argument, the config file it was written to, and `changed: false`\nwhen that source was already stored. `stored: false` when the run had an\n`error` level issue: the source is then not written, and exit is 1.\n\n`stats.tokens` is there only with `--count-tokens`, which counts the\nGPT tokens of the output. Without the flag the run does not load the\ntokenizer, and the summary line is\n`Generated <files> files[ under <basePath>] in <time>ms.`.\n\n**`--watch` and `--json` are mutually exclusive.** `--json` writes a\nsingle result and exits; `--watch` is a long-running stream. Passing\nboth → exit 2 with a recipe error.",
+      "guideTopics": [
+        {
+          "id": "model",
+          "summary": "The workspace: root, project, config, bundle and manifest"
+        },
+        {
+          "id": "config-shape",
+          "summary": "Every key of skmtc.config.json, annotated"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "setup",
+          "summary": "Create a project, install generators and generate"
+        },
+        {
+          "id": "enrichments",
+          "summary": "Give a generator the settings it declares, for one operation or model"
+        },
+        {
+          "id": "pin-source",
+          "summary": "Store the schema source, so generate needs no schema argument"
+        },
+        {
+          "id": "local-generator",
+          "summary": "Register generator source that is already on disk"
+        },
+        {
+          "id": "ci",
+          "summary": "Install a pinned CLI and generate in CI"
+        },
+        {
+          "id": "overlays",
+          "summary": "Change the schema with OpenAPI Overlays before generation"
+        }
+      ]
+    },
+    {
+      "name": "dev",
+      "description": "Watch project files; rebundle + regenerate on change",
+      "args": [
+        "<project>",
+        "[schema]"
+      ],
+      "flags": [],
+      "agentMode": "none",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "customize",
+          "summary": "Clone a published generator into the project and edit it"
+        },
+        {
+          "id": "overlays",
+          "summary": "Change the schema with OpenAPI Overlays before generation"
+        }
+      ]
+    },
+    {
+      "name": "doctor",
+      "description": "Diagnose common SKMTC misconfigurations",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        },
+        {
+          "flag": "--offline",
+          "description": "Skip the registry lookup behind `cli-version-current`, which reports `skipped`. Every other check is filesystem-only."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "model",
+          "summary": "The workspace: root, project, config, bundle and manifest"
+        },
+        {
+          "id": "start",
+          "summary": "The two commands to run first in a workspace"
+        },
+        {
+          "id": "config",
+          "summary": "What skmtc.config.json holds: packages, enrichments and filters"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "doctor-checks",
+          "summary": "What each check of skmtc doctor reads"
+        }
+      ]
+    },
+    {
+      "name": "agent-context",
+      "description": "Print the CLI surface + current SKMTC state for agents",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "start",
+          "summary": "The two commands to run first in a workspace"
+        }
+      ]
+    },
+    {
+      "name": "guide",
+      "description": "Print a topic of the guide this CLI carries: the workspace model, the agent contract, the config reference and task recipes. Lists the topics when none is named. Works offline.",
+      "args": [
+        "[topic]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output."
+        }
+      ],
+      "agentMode": "json-only",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "start",
+          "summary": "The two commands to run first in a workspace"
+        },
+        {
+          "id": "config",
+          "summary": "What skmtc.config.json holds: packages, enrichments and filters"
+        },
+        {
+          "id": "config-shape",
+          "summary": "Every key of skmtc.config.json, annotated"
+        },
+        {
+          "id": "principles",
+          "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "deploy",
+          "summary": "Store a stack version on skmtc-hub and deploy it"
+        }
+      ]
+    },
+    {
+      "name": "migrate config",
+      "description": "Move a project's config to the current names: .settings/client.json becomes .settings/skmtc.config.json, and settings.system becomes settings.parse. Every project under .skmtc/ when no project is named. Idempotent. Exits 1, changing nothing, for a project that has both files.",
+      "args": [
+        "[project]"
+      ],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--dry-run",
+          "description": "Report what would change, and write nothing."
+        },
+        {
+          "flag": "--force",
+          "description": "Apply the changes without asking, also in interactive mode."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": "```jsonc\n{\n  \"projects\": [\n    {\n      \"project\": \"my-api\",\n      \"configPath\": { \"before\": \".../client.json\", \"after\": \".../skmtc.config.json\" },\n      \"renamedFile\": true,\n      \"movedKeys\": [\"allOf\"],   // keys of settings.system moved to settings.parse\n      \"conflicts\": [],\n      \"alreadyMigrated\": false,\n      \"dryRun\": false\n      // \"refused\": \"<reason>\" — only when the project was refused (both files exist); exit 1\n    }\n  ]\n}\n```",
+      "guideTopics": [
+        {
+          "id": "contract",
+          "summary": "Input modes, --json, exit codes and recipe errors"
+        },
+        {
+          "id": "config",
+          "summary": "What skmtc.config.json holds: packages, enrichments and filters"
+        },
+        {
+          "id": "config-shape",
+          "summary": "Every key of skmtc.config.json, annotated"
+        },
+        {
+          "id": "output",
+          "summary": "The JSON that each command prints with --json"
+        },
+        {
+          "id": "doctor-checks",
+          "summary": "What each check of skmtc doctor reads"
+        },
+        {
+          "id": "migrate-config",
+          "summary": "Move a project off client.json and settings.system"
+        }
+      ]
+    },
+    {
+      "name": "create",
+      "description": "Create new generator",
+      "args": [
+        "<project>",
+        "<generator>",
+        "<type>"
+      ],
+      "flags": [
+        {
+          "flag": "-l, --lang <language>",
+          "description": "Target output language for the scaffolded generator. Defaults to typescript."
+        }
+      ],
+      "agentMode": "none",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "local-generator",
+          "summary": "Register generator source that is already on disk"
+        }
+      ]
+    }
+  ]
+}

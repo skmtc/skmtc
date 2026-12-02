@@ -24,6 +24,10 @@
 import { dirname, fromFileUrl, join } from '@std/path'
 import { parse as parseYaml } from 'jsr:@std/yaml@^1'
 import { toDependencyAgeArgs } from '../cli/lib/dependency-age.ts'
+import { readCliReference } from './cli-reference.ts'
+
+/** The package whose `cli-reference.json` names its version. */
+const CLI_PACKAGE = '@skmtc/cli'
 
 /**
  * Scoped runtime permissions for the installed `skmtc` CLI — replaces a
@@ -248,6 +252,10 @@ export const discoverWorkspace = async (rootDir: string): Promise<WorkspacePacka
  * `deno.json`, preserving every other field. Shared by the release cascade
  * (which then publishes) and the `bump` task (which stops here and leaves the
  * publish to CI), so both produce byte-identical edits.
+ *
+ * `cli/cli-reference.json` holds the CLI version, so when `@skmtc/cli` is in
+ * the plan it is written again too. Without that, a bump of core would leave
+ * the file stale, and the package on JSR would name the wrong version.
  */
 export const applyPlan = async (
   order: readonly WorkspacePackage[],
@@ -261,6 +269,10 @@ export const applyPlan = async (
     cfg.version = planned.version
     cfg.imports = planned.imports
     await Deno.writeTextFile(path, JSON.stringify(cfg, null, 2) + '\n')
+
+    if (pkg.name === CLI_PACKAGE) {
+      await Deno.writeTextFile(join(pkg.dir, 'cli-reference.json'), await readCliReference(pkg.dir))
+    }
   }
 }
 
