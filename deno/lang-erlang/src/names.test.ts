@@ -63,6 +63,24 @@ Deno.test('ErlangAtom refuses text that an atom cannot hold', () => {
   assertThrows(() => new ErlangAtom('x'.repeat(256)), Error, 'at most 255 characters')
 })
 
+Deno.test('ErlangAtom counts an emoji as one character, as Erlang does', () => {
+  const emoji = '😀'.repeat(200)
+
+  // 200 characters, and 400 units of UTF-16: `erlc` takes the atom.
+  assertEquals(`${new ErlangAtom(emoji)}`, `'${emoji}'`)
+  assertEquals(ErlangAtom.toLength(emoji), 200)
+  assertThrows(() => new ErlangAtom('😀'.repeat(256)), Error, 'this text has 256')
+})
+
+Deno.test('ErlangName writes the name of a variable', () => {
+  assertEquals(new ErlangName('petId').toVariable(), 'PetId')
+  assertEquals(new ErlangName('pet-id').toVariable(), 'PetId')
+  assertEquals(new ErlangName('X-Request-ID').toVariable(), 'XRequestId')
+  assertEquals(new ErlangName('end').toVariable(), 'End')
+  assertEquals(new ErlangName('2fa').toVariable(), 'X2Fa')
+  assertEquals(new ErlangName('').toVariable(), 'X')
+})
+
 Deno.test('ErlangString writes a string that Erlang reads back', () => {
   assertEquals(`${new ErlangString('a"b\\c\n')}`, '"a\\"b\\\\c\\n"')
   assertEquals(`${new ErlangString("it's")}`, '"it\'s"')

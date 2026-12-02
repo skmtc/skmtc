@@ -11,7 +11,7 @@ const NOT_ASCII = /[^\u0000-\u007f]/g
  * A name of the document, as Erlang writes a name of its own.
  *
  * {@link toAtom} gives the name of a module, a function or a type
- * (`pet_status`).
+ * (`pet_status`), and {@link toVariable} the name of a variable (`PetId`).
  *
  * It is a valid Erlang name for any text, in ASCII: the name of a
  * module is the name of its file, and Erlang allows no character above
@@ -44,5 +44,19 @@ export class ErlangName {
     }
 
     return /^[a-z]/.test(name) ? name : `x${name}`
+  }
+
+  /**
+   * The name of a variable: `PetId`. Erlang reads a name that starts with
+   * a capital letter as a variable, so no reserved word is one. A name that
+   * would start with a digit starts with `X`, and a text with no letter and
+   * no digit gives `X`.
+   */
+  toVariable(): string {
+    const name = this.words
+      .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`)
+      .join('')
+
+    return /^[A-Z]/.test(name) ? name : `X${name}`
   }
 }

@@ -40,7 +40,7 @@ export const fileExtensions = ['.erl'] as const
 export { erlang, MODULE_SCOPE } from '@/src/ErlangLang.ts'
 export { ErlangSnippet } from '@/src/ErlangSnippet.ts'
 export { ErlangFile, type ErlangFileArgs, GENERATED_NOTICE } from '@/src/ErlangFile.ts'
-export { ErlangExport, type ErlangExportArgs } from '@/src/ErlangExport.ts'
+export { ErlangExport, type ErlangExportArgs, ErlangExportLines } from '@/src/ErlangExport.ts'
 export { ErlangSignature, type ErlangSignatureArgs } from '@/src/ErlangSignature.ts'
 export { ErlangImport, type ErlangImportArgs } from '@/src/ErlangImport.ts'
 export {
@@ -70,7 +70,7 @@ export { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationPr
 
 export { ErlangList, type ErlangListItem, type ErlangListOptions } from '@/src/ErlangList.ts'
 export { ErlangIndented } from '@/src/ErlangIndented.ts'
-export { ErlangComment } from '@/src/ErlangComment.ts'
+export { ErlangComment, ErlangCommentLine } from '@/src/ErlangComment.ts'
 export { ErlangDoc, type ErlangDocArgs } from '@/src/ErlangDoc.ts'
 export { ErlangAtom } from '@/src/ErlangAtom.ts'
 export { ErlangBinary } from '@/src/ErlangBinary.ts'

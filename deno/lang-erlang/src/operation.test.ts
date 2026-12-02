@@ -130,7 +130,10 @@ Deno.test('each operation adds a function to the file of its module, which expor
 -module(pets_api).
 -moduledoc "The pets.".
 
--export([get_pets/1, post_pets/1]).
+-export([
+    get_pets/1,
+    post_pets/1
+]).
 
 -spec get_pets(Client) ->
     ok

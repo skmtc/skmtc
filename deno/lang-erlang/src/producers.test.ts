@@ -115,6 +115,7 @@ Deno.test('ErlangMap puts one association on each line, in a type and in an expr
     `${new ErlangMap([new ErlangAssociation({ key: 'method', value: 'get' })])}`,
     '#{\n    method => get\n}',
   )
+  assertEquals(`${new ErlangMap([undefined])}`, '#{}')
 })
 
 Deno.test('ErlangMapUpdate gives a map one more key', () => {
@@ -126,6 +127,10 @@ Deno.test('ErlangMapUpdate gives a map one more key', () => {
 Deno.test('a type and a function of another module are read through its name', () => {
   assertEquals(`${new ErlangLocalType('t')}`, 't()')
   assertEquals(`${new ErlangRemoteType({ module: 'pet_model', name: 't' })}`, 'pet_model:t()')
+  assertEquals(
+    `${new ErlangRemoteType({ module: 'api_client', name: 'error', parameters: ['binary()'] })}`,
+    'api_client:error(binary())',
+  )
   assertEquals(
     `${new ErlangCall({ function: 'from_json', arguments: ['Json'] })}`,
     'from_json(Json)',

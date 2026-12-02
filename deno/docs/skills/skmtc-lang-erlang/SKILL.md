@@ -64,7 +64,7 @@ the module.
 - **A module name is one name in the whole Erlang system.** Modules have
   no package and no folder. A generator adds a suffix (`_model`, `_api`)
   so that a model named `Lists` does not replace `lists` of OTP.
-  `ErlangLang.toNameScope` gives one scope for every model.
+  `erlang.toNameScope` gives one scope (`MODULE_SCOPE`) for every model.
 - **A module reads another module through its name.** `pet_model:t()`
   and `pet_model:from_json(Json)` need no import. `ErlangImport` renders
   nothing, and `register` has no `imports` field.
@@ -139,7 +139,8 @@ attributes. `ErlangFile` renders, in this order:
 2. `-module(name).`, from the name of the file.
 3. Each `module` definition: the `-moduledoc`.
 4. `-export([…]).` with each exported `function`, and `-export_type([…]).`
-   with each exported `type`.
+   with each exported `type`. More than one signature is one on each
+   line, between the brackets.
 5. Each `type` definition.
 6. Each `function` definition.
 
@@ -191,11 +192,11 @@ output.
 |---|---|
 | `ErlangList.toArguments(items)`, `.toUnion`, `.toSequence`, `.toClauses`, `.toLines`, `.toParagraphs` | `a, b`, `a \| b`, a comma or a semicolon and a line break, one item on each line, a blank line between items |
 | `ErlangIndented(content)` | The content one level deeper |
-| `ErlangLocalType(name)`, `ErlangRemoteType({ module, name })` | `t()`, `binary()`, `pet_model:t()` |
+| `ErlangLocalType(name)`, `ErlangRemoteType({ module, name, parameters? })` | `t()`, `binary()`, `pet_model:t()`, `api_client:error(problem_model:t())` |
 | `ErlangCall({ function, arguments })`, `ErlangRemoteCall({ module, function, arguments })` | `from_json(Json)`, `pet_model:from_json(Value)` |
 | `ErlangFunRef({ name, arity })`, `ErlangRemoteFunRef({ module, name, arity })` | `fun from_json/1`, `fun pet_model:from_json/1` |
 | `ErlangTuple(items)` | `{ok, pet_model:t()}` |
-| `ErlangMap(associations)` | `#{ … }` with one association on each line: a map type, and a map expression |
+| `ErlangMap(associations)` | `#{ … }` with one association on each line: a map type, and a map expression. With no association, `#{}` |
 | `ErlangAssociation({ key, value })`, `ErlangExactAssociation` | `key => value`, `key := value` |
 | `ErlangMapUpdate({ map, association })` | `Map#{id => Value}` |
 | `ErlangClause({ head, body })` | `head ->` and the body one level deeper |
@@ -221,6 +222,9 @@ the producers inside it.
   `PetStatus` gives `pet_status`. It is a plain atom in ASCII for any
   text. A reserved word gets a trailing underscore (`end_`), and a name
   that would start with a digit starts with `x`.
+- `new ErlangName(text).toVariable()` for a variable that has the name
+  of a part of the document, such as a path parameter: `petId` gives
+  `PetId`. A name that would start with a digit starts with `X`.
 - **Two texts can give one name.** `pet-id` and `pet_id` give `pet_id`,
   and `Segment` and `SEGMENT` give `segment`. See the pitfalls.
 - `new ErlangAtom(text)` for a key of a map and a value of an enum. The
@@ -228,8 +232,10 @@ the producers inside it.
   (`'in-progress'`, `'end'`), so `json:encode/1` writes the same text
   back. Do not change the case of a key.
 - **An atom holds 255 characters.** `ErlangAtom` stops the run for a
-  longer text. `ErlangAtom.MAX_LENGTH` is the limit, for a generator
-  that chooses another form.
+  longer text. An emoji is one character, as Erlang counts it, and two
+  units in `text.length`. `ErlangAtom.MAX_LENGTH` is the limit and
+  `ErlangAtom.toLength(text)` is the count, for a generator that chooses
+  another form.
 - `new ErlangBinary(text)` for a JSON key or a JSON string in a pattern:
   `<<"status">>`. Text outside ASCII gets the type `utf8`.
 - `new ErlangString(text)` for an Erlang string: `"A \"pet\"."`.
@@ -309,15 +315,14 @@ What the generators take from it:
 9. **Dates stay the value on the wire.** A `date-time` is `binary()`.
 10. **Documentation.** `-moduledoc` and `-doc` attributes of OTP 27,
     above the type or the `-spec`.
-11. **No client process.** The client is a plain map, and it is the
-    first argument of each function.
+11. **No client process.** No process holds the state of a client, and
+    a call takes what it needs as arguments.
 12. **The spec of a function** names each argument as the clause does,
     and gives the types in its `when` part.
 13. **Results.** A function returns `{ok, Value}` or `{error, Reason}`,
-    and does not raise for an answer of the server. `Reason` is a tagged
-    tuple: `{http_error, Status, Body}`, `{transport_error, Reason}`.
-    `Body` is the decoded JSON when it is JSON, and the bytes when it is
-    not.
+    and does not raise for an answer of the server. An answer with a
+    status of an error is `{http_error, Status, Body}`. `Body` is the
+    decoded JSON when it is JSON, and the bytes when it is not.
 14. **JSON is decoded inside `try … catch`**, so a bad body is an error
     value and not a crash. A bare `catch` is deprecated.
 15. **Runtime apart from the code of one API.** The request function,
@@ -337,10 +342,18 @@ Where the generators differ from it, and why:
   response.
 - **Keys are the names of the document** (`petId`, and not `pet_id`), so
   `json:encode/1` writes a value of the type as it is.
-- **The parameters of an operation are one map**, with `:=` for a path
-  parameter. The reference form is one argument for each path parameter
-  and an options map. That form needs the type of each parameter in the
-  spec of the function, and a schema is rendered only by the model
-  generator, under one name.
+- **A client value.** oidcc has no client: it has no base URL and no
+  API key to keep. The client of the generators is a plain map, and it
+  is the first argument of each function.
+- **The transport error has a tag**: `{transport_error, Reason}`. In
+  oidcc it is a term with no tag (`httpc_error() :: term()`), which takes
+  the place of every other member of the error type.
+- **The arguments of an operation.** oidcc has no path parameter. A
+  function takes one argument for each path parameter, then the body,
+  then one map with the query parameters and the headers. When each key
+  of that map is optional, a second function with one argument less
+  passes `#{}`. The pair of arities is the form of `aws-beam/aws-erlang`.
+- **The body of an error is read with its schema**, when the operation
+  documents one. oidcc has one shape for the body of each error.
 - **`httpc` is called directly**, with no adapter behavior, no telemetry,
   no retry and no cache.

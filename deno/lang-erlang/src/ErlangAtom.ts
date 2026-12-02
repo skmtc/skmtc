@@ -9,8 +9,9 @@ import { isPlainAtom } from '@/src/keywords.ts'
  * the same text. Text that Erlang does not read as an atom gets quotes:
  * `pending`, `'shippingAddress'`, `'in-progress'`, `'end'`.
  *
- * An atom holds at most {@link ErlangAtom.MAX_LENGTH} characters. Longer
- * text stops the run: the Erlang compiler refuses it (`illegal atom`).
+ * An atom holds at most {@link ErlangAtom.MAX_LENGTH} characters, where an
+ * emoji is one character ({@link ErlangAtom.toLength}). Longer text stops
+ * the run: the Erlang compiler refuses it (`illegal atom`).
  */
 export class ErlangAtom {
   /** The most characters that an Erlang atom holds. */
@@ -18,11 +19,22 @@ export class ErlangAtom {
 
   value: string | ErlangQuoted
 
+  /**
+   * The number of characters of a text, as Erlang counts them: a character
+   * outside the Basic Multilingual Plane (an emoji) is one, and not the two
+   * units that `text.length` gives it.
+   */
+  static toLength(text: string): number {
+    return Array.from(text).length
+  }
+
   constructor(text: string) {
-    if (text.length > ErlangAtom.MAX_LENGTH) {
+    const length = ErlangAtom.toLength(text)
+
+    if (length > ErlangAtom.MAX_LENGTH) {
       throw new Error(
         `'${text.slice(0, 40)}…' cannot be an Erlang atom: an atom holds at most ` +
-          `${ErlangAtom.MAX_LENGTH} characters, and this text has ${text.length}.`,
+          `${ErlangAtom.MAX_LENGTH} characters, and this text has ${length}.`,
       )
     }
 

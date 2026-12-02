@@ -15,17 +15,20 @@ import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
  *
  * In a type, `:=` is a key that the map must have, and `=>` is one that it
  * can have: {@link import('@/src/ErlangAssociation.ts').ErlangAssociation}.
- * An absent association (`undefined`, `null`) is left out.
+ * An absent association (`undefined`, `null`) is left out. A map with no
+ * association is `#{}`.
  */
 export class ErlangMap {
+  entries: ErlangList
   associations: ErlangIndented
 
   constructor(associations: ErlangListItem<Stringable>[]) {
-    this.associations = new ErlangIndented(ErlangList.toSequence(associations))
+    this.entries = ErlangList.toSequence(associations)
+    this.associations = new ErlangIndented(this.entries)
   }
 
   toString(): string {
-    return `#{
+    return this.entries.values.length === 0 ? '#{}' : `#{
 ${this.associations}
 }`
   }
