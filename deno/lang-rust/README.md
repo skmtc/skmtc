@@ -72,8 +72,9 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
   too, and writes each one after the declaration:
   `impl<'de> Deserialize<'de> for Pet { … }`.
 - **`cargo test` compiles a code block of a comment.** `rustdoc` reads a
-  block with no language as Rust. It also reads a block that says
-  `rust` or only the attributes of a doc test (`no_run`) as Rust. A
+  block with no language as Rust. It also reads a block that has `rust`
+  or an attribute of a doc test (`no_run`) as Rust. Other words in the
+  info string do not change this (`rust,json`). A
   description has JSON, a shell command or Rust for another crate in its
   blocks. So `RsDocComment` gives each of these blocks the language
   `text`.

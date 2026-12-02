@@ -80,12 +80,13 @@ const RUSTDOC_WORD =
 /**
  * The line that opens a code block of a description.
  *
- * `rustdoc` reads a block with no language as Rust code, and so is a
- * block whose info string has only `rust` and the attributes of a doc
- * test (`no_run`, `should_panic`, `edition2021`). `cargo test` compiles
- * each one as a doc test of the crate. A block of a description is JSON,
- * a shell command, or Rust for another crate, so such a block gets the
- * language `text`. A block that names another language stays as it is.
+ * `rustdoc` reads a block with no language as Rust code. It also reads a
+ * block as Rust code when one word of its info string is `rust` or an
+ * attribute of a doc test (`no_run`, `should_panic`, `edition2021`), and
+ * it ignores the other words (`rust,json`). `cargo test` compiles each
+ * such block as a doc test of the crate. A block of a description is
+ * JSON, a shell command, or Rust for another crate, so such a block gets
+ * the language `text`. A block with no rustdoc word stays as it is.
  *
  * ````rust
  * /// ```text
@@ -102,7 +103,7 @@ export class RsDocFenceStart {
     const words = info.split(/[\s,]+/).filter((word) => word !== '')
 
     this.fence = fence
-    this.language = words.every((word) => RUSTDOC_WORD.test(word)) ? 'text' : info.trim()
+    this.language = words.length === 0 || words.some((word) => RUSTDOC_WORD.test(word)) ? 'text' : info.trim()
   }
 
   toString(): string {

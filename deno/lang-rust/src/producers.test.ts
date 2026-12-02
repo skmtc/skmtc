@@ -73,7 +73,8 @@ Deno.test('RsDocComment gives a code fence with no language the language `text`'
 
 Deno.test('RsDocComment gives a Rust code block of a description the language `text`', () => {
   // The trap: Rust in a description is for another crate. rustdoc compiles a
-  // block that says `rust`, or only names its attributes, as a doc test.
+  // block as a doc test when one word of its info string is `rust` or an
+  // attribute of a doc test, and it ignores the other words.
   assertEquals(
     `${new RsDocComment('```rust\nlet x = sdk::Item::default();\n```')}`,
     '/// ```text\n/// let x = sdk::Item::default();\n/// ```\n'
@@ -81,8 +82,12 @@ Deno.test('RsDocComment gives a Rust code block of a description the language `t
   assertEquals(`${new RsDocComment('```no_run\nx\n```')}`, '/// ```text\n/// x\n/// ```\n')
   assertEquals(`${new RsDocComment('```rust,should_panic\nx\n```')}`, '/// ```text\n/// x\n/// ```\n')
   assertEquals(`${new RsDocComment('~~~ edition2021\nx\n~~~')}`, '/// ~~~text\n/// x\n/// ~~~\n')
-  // A language that rustdoc does not compile stays as it is.
-  assertEquals(`${new RsDocComment('```rust,json\n{}\n```')}`, '/// ```rust,json\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment('```rust,json\n{}\n```')}`, '/// ```text\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment('```no_run,json\n{}\n```')}`, '/// ```text\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment('```json rust\n{}\n```')}`, '/// ```text\n/// {}\n/// ```\n')
+  // An info string with no rustdoc word stays as it is: rustdoc does not compile it.
+  assertEquals(`${new RsDocComment('```json\n{}\n```')}`, '/// ```json\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment('```Rust\nx\n```')}`, '/// ```Rust\n/// x\n/// ```\n')
 })
 
 Deno.test('RsDocComment keeps a fence inside a longer fence as text of the block', () => {
