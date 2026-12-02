@@ -1,0 +1,90 @@
+/**
+ * @module @skmtc/lang-scala
+ *
+ * The Scala target-language layer for Skmtc generators.
+ *
+ * A generator that imports its snippet base and its projection base from
+ * this package writes Scala. The package has three groups of exports,
+ * and each module has an export path of its own
+ * (`@skmtc/lang-scala/ScalaSnippet`):
+ *
+ * - The language seam: {@link scala} (the `Lang`), {@link ScalaSnippet},
+ *   {@link ScalaFile}, {@link ScalaImport}, {@link ScalaIdentifier},
+ *   {@link ScalaDefinition}, the `register` functions and the model
+ *   projection base.
+ * - Producers for Scala syntax: {@link ScalaCaseClass}, {@link ScalaField},
+ *   {@link ScalaEnum}, {@link ScalaEnumCase}, {@link ScalaObject},
+ *   {@link ScalaOption}, {@link ScalaIndented}, {@link ScalaList} and
+ *   {@link ScalaDoc}. Each is a class that stores its parts and renders
+ *   them in `toString()`.
+ * - Names and literals: {@link ScalaName}, {@link ScalaNameScope},
+ *   {@link toInlineTypeName}, {@link findInlineType},
+ *   {@link toStringLiteral}, {@link toPackageName}.
+ *
+ * Generated code targets Scala 3.3 or later.
+ */
+
+/** The language id this package targets. */
+export const langId = 'scala' as const
+
+/** File extensions this language package renders. */
+export const fileExtensions = ['.scala'] as const
+
+export { scala } from '@/src/ScalaLang.ts'
+export { ScalaSnippet } from '@/src/ScalaSnippet.ts'
+export { ScalaFile, GENERATED_NOTICE, type ScalaFileArgs } from '@/src/ScalaFile.ts'
+export {
+  ScalaImport,
+  WILDCARD,
+  hasScalaImportFields,
+  type ScalaImportArgs,
+  type ScalaImportFields
+} from '@/src/ScalaImport.ts'
+export {
+  ScalaIdentifier,
+  isScalaIdentifier,
+  type ScalaIdentifierArgs,
+  type ScalaIdentifierType
+} from '@/src/ScalaIdentifier.ts'
+export {
+  ScalaDefinition,
+  isScalaDocumented,
+  type ScalaDefinitionArgs,
+  type ScalaDocumented
+} from '@/src/ScalaDefinition.ts'
+export {
+  createCaseClass,
+  createEnum,
+  createType,
+  isScalaEntityType,
+  toScalaEntityType,
+  type ScalaEntityType
+} from '@/src/createIdentifier.ts'
+export {
+  register,
+  defineAndRegister,
+  type ScalaRegisterArgs,
+  type ScalaDefineAndRegisterArgs
+} from '@/src/register.ts'
+export { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
+
+export { ScalaList, type ScalaListItem, type ScalaListOptions } from '@/src/ScalaList.ts'
+export { ScalaIndented } from '@/src/ScalaIndented.ts'
+export { ScalaDoc } from '@/src/ScalaDoc.ts'
+export { ScalaOption, type ScalaOptionArgs } from '@/src/ScalaOption.ts'
+export { ScalaCaseClass, ScalaField, type ScalaFieldArgs } from '@/src/ScalaCaseClass.ts'
+export {
+  ScalaEnum,
+  ScalaEnumCase,
+  type ScalaEnumArgs,
+  type ScalaEnumCaseArgs
+} from '@/src/ScalaEnum.ts'
+export { ScalaObject, type ScalaObjectArgs } from '@/src/ScalaObject.ts'
+
+export { ScalaName } from '@/src/ScalaName.ts'
+export { ScalaNameScope } from '@/src/ScalaNameScope.ts'
+export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
+export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
+export { toStringLiteral } from '@/src/toStringLiteral.ts'
+export { DEFAULT_PACKAGE, toPackageFolder, toPackageName } from '@/src/toPackageName.ts'
+export { scalaKeywords, scalaMemberNames } from '@/src/keywords.ts'

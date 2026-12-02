@@ -33,6 +33,7 @@
     "./lang-php",
     "./lang-python",
     "./lang-rust",
+    "./lang-scala",
     "./lang-swift",
     "./lang-typescript",
     "./lint-plugin",
