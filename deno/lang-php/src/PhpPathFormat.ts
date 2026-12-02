@@ -1,4 +1,4 @@
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { PhpString } from '@/src/PhpString.ts'
 
 /** A `{name}` part of an OpenAPI path. */
 const PLACEHOLDER = /{([^}]*)}/g
@@ -29,7 +29,7 @@ export class PhpPathFormat {
   }
 
   toString(): string {
-    return toStringLiteral(this.relative.replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%s'))
+    return `${new PhpString(this.relative.replaceAll('%', '%%').replaceAll(PLACEHOLDER, '%s'))}`
   }
 }
 
@@ -45,6 +45,6 @@ export class PhpPathLiteral {
   }
 
   toString(): string {
-    return toStringLiteral(this.format.relative)
+    return `${new PhpString(this.format.relative)}`
   }
 }

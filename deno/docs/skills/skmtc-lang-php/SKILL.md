@@ -276,8 +276,8 @@ in `super(…)`. It then needs no `toString()` of its own:
 - `PhpClassName.parse('GuzzleHttp\\Client')` has the `namespace` and the
   `short` name of a full name.
 - `PhpString(value)` writes a string of the document in single quotes
-  when it renders, with `toStringLiteral`. Use it for each key and enum
-  value. PHP reads no `$` and no escape but two in single quotes.
+  when it renders. Use it for each key and enum value, and never write a
+  quote in a template. PHP reads no `$` and no escape but two in single quotes.
 - `PhpDocBlock` writes `*/` of the document with a space, so text cannot
   end the comment.
 

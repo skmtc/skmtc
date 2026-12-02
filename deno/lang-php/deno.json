@@ -34,7 +34,6 @@
     "./PhpName": "./src/PhpName.ts",
     "./PhpNameScope": "./src/PhpNameScope.ts",
     "./findInlineType": "./src/findInlineType.ts",
-    "./toStringLiteral": "./src/toStringLiteral.ts",
     "./toNamespace": "./src/toNamespace.ts",
     "./keywords": "./src/keywords.ts",
     "./PhpClassName": "./src/PhpClassName.ts",
@@ -65,6 +64,8 @@
     "singleQuote": true,
     "semiColons": false,
     "lineWidth": 100,
-    "exclude": ["**/*.md"]
+    "exclude": [
+      "**/*.md"
+    ]
   }
 }

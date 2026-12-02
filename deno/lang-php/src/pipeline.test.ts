@@ -24,7 +24,7 @@ import { PhpName } from '@/src/PhpName.ts'
 import { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
 import { toPhpOasOperationIndexBase } from '@/src/toPhpOasOperationIndexBase.ts'
 import { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { PhpString } from '@/src/PhpString.ts'
 
 const ID = '@test/gen-php'
 
@@ -62,7 +62,7 @@ class StatusModel extends ModelBase {
       backing: 'string',
       cases: ['available', 'sold'].map(
         (value) =>
-          new PhpEnumCase({ name: new PhpName(value).toCaseName(), value: toStringLiteral(value) }),
+          new PhpEnumCase({ name: new PhpName(value).toCaseName(), value: new PhpString(value) }),
       ),
     })
   }
@@ -264,9 +264,7 @@ class RequestStatement {
   }
 
   toString(): string {
-    return `$this->transport->request(${toStringLiteral(this.method)}, ${
-      toStringLiteral(this.path)
-    });`
+    return `$this->transport->request(${new PhpString(this.method)}, ${new PhpString(this.path)});`
   }
 }
 

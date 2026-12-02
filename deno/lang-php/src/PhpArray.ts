@@ -1,7 +1,7 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
 import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { PhpString } from '@/src/PhpString.ts'
 
 /** Constructor arguments for {@link PhpArrayEntry}. */
 export type PhpArrayEntryArgs = {
@@ -13,16 +13,16 @@ export type PhpArrayEntryArgs = {
 
 /** One entry of an array with string keys: `'shipTo' => $this->shipTo`. */
 export class PhpArrayEntry {
-  key: string
+  key: PhpString
   value: Stringable
 
   constructor({ key, value }: PhpArrayEntryArgs) {
-    this.key = key
+    this.key = new PhpString(key)
     this.value = value
   }
 
   toString(): string {
-    return `${toStringLiteral(this.key)} => ${this.value}`
+    return `${this.key} => ${this.value}`
   }
 }
 

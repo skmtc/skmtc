@@ -27,7 +27,7 @@
  * - Names and literals: {@link PhpName}, {@link PhpClassName},
  *   {@link PhpNameScope}, {@link PhpVariableNames}, {@link PhpCaseNames},
  *   {@link findInlineType}, {@link toGeneratedPath},
- *   {@link toStringLiteral}, {@link toNamespace}.
+ *   {@link toNamespace}.
  *
  * Each module has an export path of its own (`@skmtc/lang-php/PhpList`).
  * Import a module by that path, and not from this file.
@@ -156,6 +156,5 @@ export { PhpName } from '@/src/PhpName.ts'
 export { PhpCaseNames, PhpNameScope, PhpVariableNames } from '@/src/PhpNameScope.ts'
 export { toGeneratedPath } from '@/src/toGeneratedPath.ts'
 export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
-export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { toNamespace } from '@/src/toNamespace.ts'
 export { phpKeywords, phpReservedTypeNames } from '@/src/keywords.ts'

@@ -12,7 +12,7 @@ import {
 } from '@/src/createIdentifier.ts'
 import { php } from '@/src/PhpLang.ts'
 import { toNamespace } from '@/src/toNamespace.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { PhpString } from '@/src/PhpString.ts'
 
 Deno.test('PhpName writes each word with one capital', () => {
   assertEquals(new PhpName('order_status').toClassName(), 'OrderStatus')
@@ -68,12 +68,12 @@ Deno.test('PhpNameScope gives the second claim of a name a number', () => {
   assertEquals(scope.claim('data'), 'data2')
 })
 
-Deno.test('toStringLiteral writes a string that PHP reads back', () => {
-  assertEquals(toStringLiteral("it's"), "'it\\'s'")
-  assertEquals(toStringLiteral('a\\b'), "'a\\\\b'")
+Deno.test('PhpString writes a string that PHP reads back', () => {
+  assertEquals(`${new PhpString("it's")}`, "'it\\'s'")
+  assertEquals(`${new PhpString('a\\b')}`, "'a\\\\b'")
   // The trap: in double quotes PHP would read `$name` and `{$x}` as code.
-  assertEquals(toStringLiteral('$name {$x} "q"\n'), '\'$name {$x} "q"\n\'')
-  assertEquals(toStringLiteral('a\uD83Db'), "'a�b'")
+  assertEquals(`${new PhpString('$name {$x} "q"\n')}`, '\'$name {$x} "q"\n\'')
+  assertEquals(`${new PhpString('a\uD83Db')}`, "'a�b'")
 })
 
 Deno.test('an identifier renders the head of its declaration', () => {
