@@ -228,7 +228,10 @@ Deno.test('ScalaTrait with no self type renders its members only', () => {
 })
 
 Deno.test('ScalaTrait keeps the self type and the members as two named parts', () => {
-  const services = new ScalaTrait({ selfType: 'Client', members: ['lazy val pets = PetsService(this)'] })
+  const services = new ScalaTrait({
+    selfType: 'Client',
+    members: ['lazy val pets = PetsService(this)'],
+  })
   const named = new ScalaTrait({ members: ['def name: String'] })
 
   assertEquals(`${services.selfType}`, '  this: Client =>\n\n')
