@@ -84,7 +84,9 @@ pub fn convert(document: &mut Value, notes: &mut Vec<Note>) {
         moves: std::collections::HashMap::new(),
         base_url: None,
         quiet: false,
+        ref_places: std::collections::HashSet::new(),
     };
+    ctx.ref_places = ref_holders(&ctx.source).into_iter().map(|(place, _)| place).collect();
     // A callback stays in its 3.0 form and can refer to any request body.
     ctx.keep_request_bodies = ctx.components().get("callbacks").is_some_and(|callbacks| !callbacks.is_empty());
     ctx.cookie_parameters = cookie_parameters(&ctx);
@@ -230,6 +232,9 @@ struct Context<'a> {
     split_schemes: Vec<(Box<str>, Vec<Box<str>>)>,
     /// The names of the request bodies in `components` that an operation uses.
     used_request_bodies: Vec<String>,
+    /// The keys of each object in the source that has a `$ref`. A walk
+    /// goes to another place only at one of these.
+    ref_places: std::collections::HashSet<Vec<String>>,
     /// Whether a part that stays in its 3.0 form can refer to a request body.
     keep_request_bodies: bool,
     /// The small renames to an extension, and how many times each was done.
@@ -480,7 +485,13 @@ impl Context<'_> {
         };
         let source = percent_decode(fragment);
         let direct = pointer_parts(reference);
-        let found = self.walk(reference).map(|(path, _)| path).filter(|path| Some(path) != direct.as_ref());
+        // A walk that passes no object with a `$ref` finds the direct place
+        // or nothing. Most references, such as `#/components/schemas/A`, are
+        // like this, and a walk of each one would cost time for each schema.
+        let through = direct.as_ref().is_some_and(|parts| (0..parts.len()).any(|end| self.ref_places.contains(&parts[..end])));
+        let found = through
+            .then(|| self.walk(reference).map(|(path, _)| path).filter(|path| Some(path) != direct.as_ref()))
+            .flatten();
         let (source, through_ref) = match found {
             Some(path) => (path.iter().map(|part| format!("/{}", util::pointer_part(part))).collect(), true),
             None => (source, false),
@@ -1170,29 +1181,96 @@ fn convert_components(root: &mut Value, ctx: &mut Context) {
     }
 }
 
-/// The text of each `$ref` in `value` that is a string, no deeper than
-/// `DEPTH_LIMIT`. It walks with a list, not with recursion.
-fn local_refs(value: &Value) -> Vec<&str> {
+/// Each `$ref` in `value` that is a string, no deeper than `DEPTH_LIMIT`,
+/// with the keys of the object that holds it. It walks with a list, not
+/// with recursion.
+fn ref_holders(value: &Value) -> Vec<(Vec<String>, &str)> {
     let mut found = Vec::new();
-    let mut stack: Vec<(&Value, usize)> = vec![(value, 0)];
-    while let Some((current, depth)) = stack.pop() {
-        if depth > DEPTH_LIMIT {
+    let mut stack: Vec<(&Value, Vec<String>)> = vec![(value, Vec::new())];
+    while let Some((current, place)) = stack.pop() {
+        if place.len() > DEPTH_LIMIT {
             continue;
         }
         match current {
             Value::Object(members) => {
                 for (key, child) in members {
                     match (&**key, child) {
-                        ("$ref", Value::String(reference)) => found.push(&**reference),
-                        _ => stack.push((child, depth + 1)),
+                        ("$ref", Value::String(reference)) => found.push((place.clone(), &**reference)),
+                        _ => {
+                            let mut child_place = place.clone();
+                            child_place.push(key.to_string());
+                            stack.push((child, child_place));
+                        }
                     }
                 }
             }
-            Value::Array(items) => stack.extend(items.iter().map(|item| (item, depth + 1))),
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    let mut child_place = place.clone();
+                    child_place.push(index.to_string());
+                    stack.push((item, child_place));
+                }
+            }
             _ => {}
         }
     }
     found
+}
+
+/// The `$ref`s in `value` that `Context::walk` can take into a request
+/// body through the `$ref` of another place, such as
+/// `#/paths/~1a/post/requestBody/content/application~1json/schema`.
+///
+/// A walk goes to another place only at an object with a `$ref`. So the
+/// places that matter are the request bodies, and each object whose `$ref`
+/// leads to one of these places. A `$ref` needs a walk only when it goes
+/// below such an object. Most references, such as `#/components/schemas/A`,
+/// do not, and a walk of each one would cost time for each schema.
+///
+/// It finds the holders with hash maps, so that a document with many
+/// operations that use a request body and many schemas does not compare
+/// each `$ref` with each of those operations.
+fn refs_to_walk(holders: &[(Vec<String>, &str)]) -> Vec<usize> {
+    use std::collections::{HashMap, HashSet};
+    let targets: Vec<Option<Vec<String>>> = holders.iter().map(|(_, reference)| pointer_parts(reference)).collect();
+    // The holders by each start of their target (the whole target too),
+    // and by their whole target.
+    let mut by_start: HashMap<&[String], Vec<usize>> = HashMap::new();
+    let mut by_target: HashMap<&[String], Vec<usize>> = HashMap::new();
+    for (index, target) in targets.iter().enumerate() {
+        let Some(target) = target else {
+            continue;
+        };
+        for end in 0..=target.len() {
+            by_start.entry(&target[..end]).or_default().push(index);
+        }
+        by_target.entry(target.as_slice()).or_default().push(index);
+    }
+    let request_bodies = ["components".to_string(), "requestBodies".to_string()];
+    let mut ways: HashSet<&[String]> = HashSet::new();
+    let mut todo: Vec<&[String]> = vec![&request_bodies];
+    let mut added = vec![false; holders.len()];
+    // A holder leads to a way when its target is below the way, or when
+    // the way is below its target. Each way is looked at once.
+    while let Some(way) = todo.pop() {
+        if !ways.insert(way) {
+            continue;
+        }
+        let below = by_start.get(way).into_iter().flatten();
+        let above = (0..way.len()).filter_map(|end| by_target.get(&way[..end])).flatten();
+        for &index in below.chain(above) {
+            if !added[index] {
+                added[index] = true;
+                todo.push(&holders[index].0);
+            }
+        }
+    }
+    targets
+        .iter()
+        .enumerate()
+        .filter(|(_, target)| target.as_ref().is_some_and(|target| (0..target.len()).any(|end| ways.contains(&target[..end]))))
+        .map(|(index, _)| index)
+        .collect()
 }
 
 /// Puts in `x-components` the request bodies that the document can need
@@ -1207,9 +1285,11 @@ fn keep_request_bodies(root: &mut Value, ctx: &mut Context) {
     // has another shape. A pointer can also get there through the `$ref`
     // of a request body in an operation, so each pointer counts as the
     // place that it finds too.
+    let holders = ref_holders(&ctx.source);
+    let walks = refs_to_walk(&holders);
     let mut inside: Vec<String> = Vec::new();
-    for reference in local_refs(&ctx.source) {
-        let found = ctx.walk(reference).map(|(path, _)| path);
+    for (index, (_, reference)) in holders.iter().enumerate() {
+        let found = walks.binary_search(&index).is_ok().then(|| ctx.walk(reference).map(|(path, _)| path)).flatten();
         for parts in [pointer_parts(reference), found].into_iter().flatten() {
             if let [components, section, name, _, ..] = parts.as_slice()
                 && components == "components"
@@ -3637,6 +3717,85 @@ mod tests {
             r##""paths":{"/a":{"post":{"consumes":["application/json"],"parameters":[{"name":"body","in":"body","schema":{"type":"string"}}],"produces":["application/json"],"responses":{"200":{"description":"ok","schema":{"$ref":"#/x-components/requestBodies/RB/content/application~1json/schema"}}}}}},"x-components":{"requestBodies":{"RB":{"content":{"application/json":{"schema":{"type":"string"}}}}}}"##,
         );
         assert_eq!(warnings(&notes), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_ref_into_a_request_body_through_two_refs_keeps_it() {
+        check(
+            r##""paths":{"/a":{"post":{"requestBody":{"$ref":"#/components/requestBodies/RB"},"responses":{}}},"/alias":{"$ref":"#/paths/~1a"}},"components":{"requestBodies":{"RB":{"content":{"application/json":{"schema":{"type":"string"}}}}},"schemas":{"S":{"$ref":"#/paths/~1alias/post/requestBody/content/application~1json/schema"}}}"##,
+            r##""paths":{"/a":{"post":{"consumes":["application/json"],"parameters":[{"name":"body","in":"body","schema":{"type":"string"}}],"responses":{}}},"/alias":{"$ref":"#/paths/~1a"}},"definitions":{"S":{"$ref":"#/x-components/requestBodies/RB/content/application~1json/schema"}},"x-components":{"requestBodies":{"RB":{"content":{"application/json":{"schema":{"type":"string"}}}}}}"##,
+        );
+    }
+
+    #[test]
+    fn only_refs_that_can_lead_into_a_request_body_get_a_walk() {
+        let source = parse(
+            r##"{"paths":{"/a":{"post":{"requestBody":{"$ref":"#/components/requestBodies/RB"},"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/paths/~1a/post/requestBody/content/application~1json/schema"}}}}}}},"/alias":{"$ref":"#/paths/~1a"}},"components":{"requestBodies":{"RB":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/A"}}}}},"schemas":{"A":{"properties":{"b":{"$ref":"#/components/schemas/B"},"c":{"$ref":"#/paths/~1alias/post/requestBody"}}},"B":{"type":"string"}}}}"##,
+        );
+        let holders = ref_holders(&source);
+        let mut walked: Vec<&str> = refs_to_walk(&holders).into_iter().map(|index| holders[index].1).collect();
+        walked.sort_unstable();
+        assert_eq!(walked, vec!["#/components/requestBodies/RB", "#/paths/~1a/post/requestBody/content/application~1json/schema", "#/paths/~1alias/post/requestBody"]);
+    }
+
+    #[test]
+    fn many_operations_that_use_a_request_body_convert_fast() {
+        // Each operation that uses the request body leads to it. In release,
+        // 40,000 of them with 20,000 schemas took about 7 seconds of CPU time
+        // when each `$ref` was compared with each of those operations. The
+        // limit is loose, so that a busy machine does not fail the test.
+        let count = if cfg!(debug_assertions) { 1_000 } else { 20_000 };
+        let operations = 2 * count;
+        let schemas: Vec<String> = (0..count)
+            .map(|at| {
+                let properties: Vec<String> =
+                    (0..5).map(|k| format!(r##""p{k}":{{"$ref":"#/components/schemas/S{}"}}"##, (at * 7 + k) % count)).collect();
+                format!(r#""S{at}":{{"type":"object","properties":{{{}}}}}"#, properties.join(","))
+            })
+            .collect();
+        let paths: Vec<String> = (0..operations)
+            .map(|at| format!(r##""/o{at}":{{"post":{{"requestBody":{{"$ref":"#/components/requestBodies/RB"}},"responses":{{}}}}}}"##))
+            .collect();
+        let source = format!(
+            r##"{{"openapi":"3.0.3","paths":{{{}}},"components":{{"requestBodies":{{"RB":{{"content":{{"application/json":{{"schema":{{"$ref":"#/components/schemas/S0"}}}}}}}}}},"schemas":{{{},"T":{{"$ref":"#/paths/~1o1/post/requestBody/content/application~1json/schema"}}}}}}}}"##,
+            paths.join(","),
+            schemas.join(",")
+        );
+        let started = std::time::Instant::now();
+        let (out, _) = run(&source);
+        let elapsed = started.elapsed();
+        assert!(out.contains(r##""p0":{"$ref":"#/definitions/S0"}"##));
+        assert!(out.contains(r##""T":{"$ref":"#/x-components/requestBodies/RB/content/application~1json/schema"}"##));
+        if !cfg!(debug_assertions) {
+            assert!(elapsed < std::time::Duration::from_secs(5), "the step took {elapsed:?}");
+        }
+    }
+
+    #[test]
+    fn many_schemas_that_refer_to_each_other_convert_fast() {
+        // A walk of each `$ref` costs time for each schema. In release, the
+        // step with 20,000 schemas took 13 seconds before it walked only the
+        // references that need it. The limit is loose, so that a busy
+        // machine does not fail the test.
+        let count = if cfg!(debug_assertions) { 2_000 } else { 20_000 };
+        let schemas: Vec<String> = (0..count)
+            .map(|at| {
+                let properties: Vec<String> =
+                    (0..5).map(|k| format!(r##""p{k}":{{"$ref":"#/components/schemas/S{}"}}"##, (at * 7 + k) % count)).collect();
+                format!(r#""S{at}":{{"type":"object","properties":{{{}}}}}"#, properties.join(","))
+            })
+            .collect();
+        let source = format!(
+            r##"{{"openapi":"3.0.3","paths":{{"/a":{{"post":{{"requestBody":{{"$ref":"#/components/requestBodies/RB"}},"responses":{{}}}}}}}},"components":{{"requestBodies":{{"RB":{{"content":{{"application/json":{{"schema":{{"$ref":"#/components/schemas/S0"}}}}}}}}}},"schemas":{{{}}}}}}}"##,
+            schemas.join(",")
+        );
+        let started = std::time::Instant::now();
+        let (out, _) = run(&source);
+        let elapsed = started.elapsed();
+        assert!(out.contains(r##""p0":{"$ref":"#/definitions/S0"}"##));
+        if !cfg!(debug_assertions) {
+            assert!(elapsed < std::time::Duration::from_secs(5), "the step took {elapsed:?}");
+        }
     }
 
     #[test]
