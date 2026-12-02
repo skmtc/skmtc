@@ -26,10 +26,15 @@ output has them as YAML values of the same type: a date such as
 `2017-07-21` becomes the timestamp `2017-07-21T00:00:00.000Z`. JSON
 output has what `JSON.stringify` gives: an ISO date and `null`.
 
-JSON output of a JSON document, and the `document` of `--json`, keep
-each number as the document wrote it, such as `9223372036854775807` and
-`1.0`. YAML output, and each number of a YAML document, go through a
-JavaScript number: an integer above 2^53 can change.
+Each output keeps each number as the document wrote it, such as
+`9223372036854775807` and `1.0`. This applies to JSON output, YAML
+output and the `document` of `--json`, from a JSON or a YAML document.
+YAML output writes an exponent with a dot and a sign, such as `1.0e+3`
+for `1e3`, because a YAML 1.1 reader loads `1e3` as a string. A number
+in a notation that only YAML has, such as `0x1F`, becomes its decimal
+value, such as `31`. A YAML document can have a number that is too large
+for a JavaScript number, such as `1e400`. It becomes `.inf` in YAML
+output and `null` in JSON output.
 
 `convert` reads a document that starts with `{` as JSON. It refuses a
 string with half of a surrogate pair, such as `"\ud83d"`. It refuses a

@@ -1853,19 +1853,36 @@ fn resolve_schema<'a>(schemas: &'a Value, reference: &str) -> Option<&'a Value> 
 /// the way here, to stop at a cycle. `known` has the kind of each reference
 /// that the walk has already read, so a schema that many paths reach is read
 /// once. Without it a chain of shared references takes exponential time.
+/// `cut` is set when the depth limit stops a walk. That limit depends on
+/// the way to a reference, not on the reference. So `known` also keeps the
+/// depth at which a cut kind was read, and the kind is used again only at
+/// that depth or deeper. A kind with no cut keeps `None`. Each reference is
+/// then read again at most once for each depth, so the time stays bounded.
 #[derive(Default)]
 struct KindWalk<'a> {
     seen: Vec<&'a str>,
-    known: HashMap<&'a str, Kind>,
+    known: HashMap<&'a str, (Kind, Option<usize>)>,
+    cut: bool,
 }
 
 fn schema_kind<'a>(schema: &'a Value, schemas: &'a Value, walk: &mut KindWalk<'a>, depth: usize) -> Kind {
-    if !matches!(schema, Value::Object(_)) || depth >= MAX_DEPTH {
+    if !matches!(schema, Value::Object(_)) {
+        return Kind::Other;
+    }
+    if depth >= MAX_DEPTH {
+        walk.cut = true;
         return Kind::Other;
     }
     if let Some(reference) = util::str_at(schema, "$ref") {
-        if let Some(kind) = walk.known.get(reference) {
-            return *kind;
+        if let Some((kind, cut_at)) = walk.known.get(reference) {
+            match cut_at {
+                None => return *kind,
+                Some(at) if depth >= *at => {
+                    walk.cut = true;
+                    return *kind;
+                }
+                Some(_) => {}
+            }
         }
         if walk.seen.contains(&reference) {
             return Kind::Other;
@@ -1873,10 +1890,12 @@ fn schema_kind<'a>(schema: &'a Value, schemas: &'a Value, walk: &mut KindWalk<'a
         let Some(target) = resolve_schema(schemas, reference) else {
             return Kind::Other;
         };
+        let cut_before = std::mem::take(&mut walk.cut);
         walk.seen.push(reference);
         let kind = schema_kind(target, schemas, walk, depth + 1);
         walk.seen.pop();
-        walk.known.insert(reference, kind);
+        walk.known.insert(reference, (kind, walk.cut.then_some(depth)));
+        walk.cut |= cut_before;
         return kind;
     }
     match schema.get("type") {
@@ -3129,6 +3148,51 @@ mod tests {
         );
         let start = std::time::Instant::now();
         let (output, _) = run(&input);
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        assert!(output.contains(r##""content":{"*/*":{"schema":{"$ref":"#/components/schemas/D0"}}}"##));
+    }
+
+    #[test]
+    fn a_kind_cut_short_by_the_depth_limit_is_read_again_nearer_the_top() {
+        // The first member reaches `B` at the depth limit, so that walk does
+        // not read `B`. The second member reaches `B` at depth 2, and must
+        // still read it as an object.
+        let levels = 510;
+        let mut definitions: Vec<String> = (0..=levels)
+            .map(|i| {
+                let next = if i == levels { "B".to_string() } else { format!("C{}", i + 1) };
+                format!(r##""C{i}":{{"allOf":[{{"$ref":"#/definitions/{next}"}}]}}"##)
+            })
+            .collect();
+        definitions.push(r#""B":{"type":"object"}"#.to_string());
+        let input = format!(
+            r##"{{"swagger":"2.0","paths":{{"/p":{{"get":{{"responses":{{"200":{{"description":"ok","schema":{{"allOf":[{{"$ref":"#/definitions/C0"}},{{"$ref":"#/definitions/B"}}]}}}}}}}}}}}},"definitions":{{{}}}}}"##,
+            definitions.join(",")
+        );
+        // The walk is deep, so it runs on a thread with a large stack for
+        // the debug build.
+        let handle = std::thread::Builder::new().stack_size(256 * 1024 * 1024).spawn(move || run(&input).0);
+        let output = handle.ok().and_then(|handle| handle.join().ok()).unwrap_or_default();
+        assert!(output.contains(r#""content":{"application/json":{"schema":{"allOf":"#), "{}", &output[..output.len().min(400)]);
+    }
+
+    #[test]
+    fn a_chain_of_shared_references_past_the_depth_limit_is_fast() {
+        // Each level names the next one twice, and the chain is longer than
+        // the depth limit. A kind cut short by the limit must still be kept,
+        // or this reads 2^500 paths.
+        let levels = 600;
+        let mut definitions: Vec<String> = (0..levels)
+            .map(|i| format!(r##""D{i}":{{"anyOf":[{{"$ref":"#/definitions/D{n}"}},{{"$ref":"#/definitions/D{n}"}}]}}"##, n = i + 1))
+            .collect();
+        definitions.push(format!(r#""D{levels}":{{"type":"object"}}"#));
+        let input = format!(
+            r##"{{"swagger":"2.0","paths":{{"/p":{{"get":{{"responses":{{"200":{{"description":"ok","schema":{{"$ref":"#/definitions/D0"}}}}}}}}}}}},"definitions":{{{}}}}}"##,
+            definitions.join(",")
+        );
+        let start = std::time::Instant::now();
+        let handle = std::thread::Builder::new().stack_size(256 * 1024 * 1024).spawn(move || run(&input).0);
+        let output = handle.ok().and_then(|handle| handle.join().ok()).unwrap_or_default();
         assert!(start.elapsed() < std::time::Duration::from_secs(5));
         assert!(output.contains(r##""content":{"*/*":{"schema":{"$ref":"#/components/schemas/D0"}}}"##));
     }

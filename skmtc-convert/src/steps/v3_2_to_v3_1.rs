@@ -206,10 +206,15 @@ fn for_each_reference(document: &mut Value, visit: &mut dyn FnMut(Place, bool, &
                         ("defaultMapping" | "x-defaultMapping", Value::String(text)) => {
                             visit(Place::Mapping, inner, text)
                         }
+                        // A `mapping` that is not a Discriminator mapping (in
+                        // an extension) can hold objects, so the walk goes on
+                        // into them.
                         ("mapping", Value::Object(entries)) => {
                             for (_, entry) in entries.iter_mut() {
                                 if let Value::String(text) = entry {
                                     visit(Place::Mapping, inner, text);
+                                } else {
+                                    stack.push((entry, false, inner));
                                 }
                             }
                         }
@@ -2332,6 +2337,18 @@ mod tests {
             r##"{"openapi":"3.1.2","components":{"schemas":{"P":{"oneOf":[{"$ref":"#/components/x-mediaTypes/M/schema"}],
             "discriminator":{"propertyName":"k","mapping":{"a":"#/components/x-mediaTypes/M/schema","b":"P"}}}},
             "x-mediaTypes":{"M":{"schema":{"type":"object"}}}}}"##,
+        );
+    }
+
+    /// A `mapping` in an extension can hold objects, and a `$ref` in them
+    /// follows a move.
+    #[test]
+    fn references_under_an_extension_mapping_follow_the_moves() {
+        check(
+            r##"{"openapi":"3.2.0","components":{"mediaTypes":{"M":{"schema":{"type":"object"}}},
+            "x-codegen":{"mapping":{"m":{"$ref":"#/components/mediaTypes/M"}},"other":{"m":{"$ref":"#/components/mediaTypes/M"}}}}}"##,
+            r##"{"openapi":"3.1.2","components":{"x-mediaTypes":{"M":{"schema":{"type":"object"}}},
+            "x-codegen":{"mapping":{"m":{"$ref":"#/components/x-mediaTypes/M"}},"other":{"m":{"$ref":"#/components/x-mediaTypes/M"}}}}}"##,
         );
     }
 

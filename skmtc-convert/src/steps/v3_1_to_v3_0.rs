@@ -1171,7 +1171,12 @@ impl Step<'_> {
         let mut out: Vec<Part> = Vec::new();
         for (index, part) in parts.iter().enumerate() {
             let key = format!("#/{}", walked.iter().map(String::as_str).chain([*part]).collect::<Vec<_>>().join("/"));
-            if let Some(what) = self.removed.get(&key) {
+            // A removed null member has its index of the source. The walk
+            // never saw it, and it saw the members after it at their new
+            // indexes, so in walk space the same key is a member that moved
+            // up into its place.
+            let removed = self.removed.get(&key).filter(|what| !(walk_space && matches!(what, Gone::NullMember)));
+            if let Some(what) = removed {
                 return Err((index + 1 == parts.len(), *what));
             }
             match self.moves.get(&key).filter(|found| !(walk_space && found.walked_at_new_place)) {
@@ -2356,8 +2361,7 @@ mod tests {
     fn a_schema_that_is_too_deep_does_not_stop_the_step() {
         // The reader of JSON stops at 1024 levels, so the value is built here.
         // Each level is a schema in `not` and in `properties`. `MAX_DEPTH`
-        // bounds the walk. A release build runs it on a stack of 1 MiB. A
-        // debug build has much larger frames, so it gets a larger stack.
+        // bounds the walk. A release build runs it on a stack of 1 MiB.
         // This test does not check the wasm module.
         let level = |inner: Value| {
             util::object(vec![
@@ -2372,7 +2376,7 @@ mod tests {
         }
         // Past 12 levels the copies above grow too fast, so the rest is a
         // chain.
-        for _ in 0..3000 {
+        for _ in 0..10000 {
             schema = util::object(vec![("type", parse(r#"["object","null"]"#)), ("not", schema)]);
         }
         let mut document = parse(&with_schema("3.1.0", "{}"));
@@ -2381,7 +2385,10 @@ mod tests {
         {
             util::set(schemas, "A", schema);
         }
-        let stack_size = if cfg!(debug_assertions) { 64 << 20 } else { 1 << 20 };
+        // A debug build has much larger frames. With the bound, the walk
+        // needs about 2 MiB there. With no bound, 3000 levels already need
+        // more than 4 MiB, so on 4 MiB the 10000 levels make the test fail.
+        let stack_size = if cfg!(debug_assertions) { 4 << 20 } else { 1 << 20 };
         let worker = std::thread::Builder::new().stack_size(stack_size).spawn(move || {
             let mut notes = Vec::new();
             convert(&mut document, &mut notes);
@@ -2646,6 +2653,23 @@ mod tests {
         document_case(
             r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"anyOf":[{"type":"null"},{"type":"string"},{"$anchor":"o","type":"object"}]},"R":{"$ref":"#o"}}}}"##,
             r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"A":{"anyOf":[{"type":"string","nullable":true},{"x-anchor":"o","type":"object"}]},"R":{"$ref":"#/components/schemas/A/anyOf/1"}}}}"##,
+        );
+    }
+
+    #[test]
+    fn a_ref_to_an_anchor_that_moved_to_the_index_of_a_removed_null_member_finds_it() {
+        // Regression: the anchor's pointer has the new index, which is the
+        // index of the removed null member in the source. The step took it
+        // for that member and wrote a schema that takes only `null`.
+        let notes = document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"OO":{"oneOf":[{"type":"null"},{"$anchor":"s","type":"string"}]},"R":{"$ref":"#s"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"OO":{"oneOf":[{"x-anchor":"s","type":"string","nullable":true}]},"R":{"$ref":"#/components/schemas/OO/oneOf/0"}}}}"##,
+        );
+        assert!(notes.iter().all(|note| !note.message.contains("only `null`")));
+        // The same one level down, in `items` after `prefixItems`.
+        document_case(
+            r##"{"openapi":"3.1.0","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"T":{"type":"array","prefixItems":[{"type":"integer"}],"items":{"anyOf":[{"type":"null"},{"$anchor":"s","type":"string"}]}},"R":{"$ref":"#s"}}}}"##,
+            r##"{"openapi":"3.0.4","info":{"title":"T","version":"1"},"paths":{},"components":{"schemas":{"T":{"type":"array","x-prefixItems":[{"type":"integer"}],"items":{"anyOf":[{"type":"integer"},{"anyOf":[{"x-anchor":"s","type":"string","nullable":true}]}]}},"R":{"$ref":"#/components/schemas/T/items/anyOf/1/anyOf/0"}}}}"##,
         );
     }
 

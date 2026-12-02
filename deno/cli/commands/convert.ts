@@ -292,6 +292,14 @@ const toYaml = async (document: unknown): Promise<string> => {
       return `${prefix}${texts.length - 1}`
     }
 
+    // The YAML writer writes a large number such as 1e21 as `1e+21`, with no
+    // dot, which a YAML 1.1 reader loads as a string.
+    if (typeof value === 'number' && Number.isFinite(value) && String(value).includes('e')) {
+      texts.push(String(value))
+
+      return `${prefix}${texts.length - 1}`
+    }
+
     if (Array.isArray(value)) {
       return value.map(withNames)
     }
@@ -307,5 +315,34 @@ const toYaml = async (document: unknown): Promise<string> => {
 
   return texts.length === 0
     ? yaml
-    : yaml.replaceAll(new RegExp(`${prefix}(\\d+)`, 'g'), (_name, index: string) => texts[Number(index)] ?? '')
+    : yaml.replaceAll(new RegExp(`${prefix}(\\d+)`, 'g'), (_name, index: string) =>
+        toYamlNumber(texts[Number(index)] ?? '')
+      )
+}
+
+/** JSON number text, in its parts: sign and digits, fraction digits, exponent. */
+const JSON_NUMBER_PARTS = /^(-?\d+)(?:\.(\d+))?(?:[eE]([-+]?)(\d+))?$/
+
+/**
+ * JSON number text in a form that YAML 1.1 and YAML 1.2 readers both load
+ * as a number, with the same digits. YAML 1.1 reads a float only with a dot,
+ * and an exponent only with a sign: `1E5` becomes `1.0E+5`. An integer and a
+ * decimal stay as they are.
+ */
+export const toYamlNumber = (text: string): string => {
+  const parts = JSON_NUMBER_PARTS.exec(text)
+
+  if (parts === null) {
+    return text
+  }
+
+  const [, whole = '', fraction, sign, exponent] = parts
+
+  if (exponent === undefined) {
+    return text
+  }
+
+  const letter = text.includes('E') ? 'E' : 'e'
+
+  return `${whole}.${fraction ?? '0'}${letter}${sign === '' || sign === undefined ? '+' : sign}${exponent}`
 }

@@ -333,17 +333,18 @@ fn fits_device_authorization(value: &Value) -> bool {
         && scopes_fit
 }
 
-/// A Discriminator Object of 3.2, for `x-discriminator` of a schema. It
-/// needs at least one of its fields: `propertyName`, `mapping`, or a default
-/// mapping (as the field or as the `x-defaultMapping` that the walk then
-/// makes the field). The 3.2 to 3.1 step writes `x-discriminator` for each
-/// discriminator with no `propertyName`, so one with only `mapping` comes
-/// back too. Each mapping value is a string.
+/// A Discriminator Object of 3.2, for `x-discriminator` of a schema, in
+/// the only form that the 3.2 to 3.1 step writes there: no `propertyName`.
+/// An `x-discriminator` with `propertyName` is what the 3.0 to 2.0 step
+/// writes, or a vendor extension, so it stays as it is. The object needs
+/// `mapping` or a default mapping (as the field or as the `x-defaultMapping`
+/// that the walk then makes the field), so an empty `x-discriminator`, or
+/// one with only extensions, stays too. Each mapping value is a string.
 fn fits_discriminator(value: &Value) -> bool {
     let mapping_fits = |mapping: &Value| util::members(mapping).is_some_and(|members| members.iter().all(|(_, to)| is_string(to)));
-    has_only_fields(value, &["propertyName", "mapping", "defaultMapping"])
-        && ["propertyName", "mapping", "defaultMapping", "x-defaultMapping"].iter().any(|key| value.get(key).is_some())
-        && ["propertyName", "defaultMapping", "x-defaultMapping"].iter().all(|key| field_fits(value, key, is_string))
+    has_only_fields(value, &["mapping", "defaultMapping"])
+        && ["mapping", "defaultMapping", "x-defaultMapping"].iter().any(|key| value.get(key).is_some())
+        && ["defaultMapping", "x-defaultMapping"].iter().all(|key| field_fits(value, key, is_string))
         && field_fits(value, "mapping", mapping_fits)
 }
 
@@ -459,10 +460,16 @@ fn rewrite_refs(document: &mut Value, moves: &[(String, String)]) {
                         rewrite_reference(child, moves, &order);
                     } else if &**key == "mapping" && is_object(child) {
                         // A mapping value with no `#` is a schema name and
-                        // stays as it is.
+                        // stays as it is. A `mapping` that is not a
+                        // Discriminator mapping (in an extension) can hold
+                        // objects, so the walk goes on into them.
                         if let Value::Object(entries) = child {
                             for (_, entry) in entries.iter_mut() {
-                                rewrite_reference(entry, moves, &order);
+                                if is_string(entry) {
+                                    rewrite_reference(entry, moves, &order);
+                                } else {
+                                    stack.push((entry, false));
+                                }
                             }
                         }
                     } else if NAME_MAP_KEYS.contains(&&**key) && is_object(child) {
@@ -2224,6 +2231,25 @@ mod tests {
         check_in_document(
             r##""components":{"schemas":{"D":{"type":"object","x-discriminator":{"x-defaultMapping":"#/components/schemas/D"}},"Map":{"x-discriminator":{"mapping":{"a":"#/components/schemas/D"}}},"Empty":{"x-discriminator":{}},"Bad":{"x-discriminator":{"other":1}},"Kept":{"discriminator":{"propertyName":"k"},"x-discriminator":{"propertyName":"j"}}},"requestBodies":{"B":{"content":{"application/json":{"x-description":"md","schema":{"type":"object"}},"text/plain":{"x-description":5}}}}}"##,
             r##""components":{"schemas":{"D":{"type":"object","discriminator":{"defaultMapping":"#/components/schemas/D"}},"Map":{"discriminator":{"mapping":{"a":"#/components/schemas/D"}}},"Empty":{"x-discriminator":{}},"Bad":{"x-discriminator":{"other":1}},"Kept":{"discriminator":{"propertyName":"k"},"x-discriminator":{"propertyName":"j"}}},"requestBodies":{"B":{"content":{"application/json":{"description":"md","schema":{"type":"object"}},"text/plain":{"x-description":5}}}}}"##,
+        );
+    }
+
+    /// The 3.0 to 2.0 step writes `x-discriminator` with `propertyName`, and
+    /// its mapping points into `#/definitions`. The down step of 3.2 never
+    /// writes that form, so it stays an extension.
+    #[test]
+    fn x_discriminator_with_property_name_stays() {
+        let schemas = r##""components":{"schemas":{"Pet":{"x-oneOf":[{"$ref":"#/components/schemas/Cat"}],"x-discriminator":{"propertyName":"kind","mapping":{"cat":"#/definitions/Cat"}}},"V":{"x-discriminator":{"propertyName":"kind"}},"Ext":{"oneOf":[{"type":"object"}],"x-discriminator":{"x-vendor":1}}}}"##;
+        check_in_document(schemas, schemas);
+    }
+
+    /// A `mapping` in an extension can hold objects, and a `$ref` in them
+    /// follows a move.
+    #[test]
+    fn references_under_an_extension_mapping_follow_the_moves() {
+        check_in_document(
+            r##""paths":{"/r":{"x-query":{"responses":{}},"x-codegen":{"mapping":{"search":{"$ref":"#/paths/~1r/x-query"},"name":"#/paths/~1r/x-query"},"other":{"search":{"$ref":"#/paths/~1r/x-query"}}}}}"##,
+            r##""paths":{"/r":{"query":{"responses":{}},"x-codegen":{"mapping":{"search":{"$ref":"#/paths/~1r/query"},"name":"#/paths/~1r/query"},"other":{"search":{"$ref":"#/paths/~1r/query"}}}}}"##,
         );
     }
 

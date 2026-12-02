@@ -3,6 +3,7 @@ import { fromFileUrl } from '@std/path/from-file-url'
 import { join } from '@std/path/join'
 import { parse as parseYaml } from '@std/yaml/parse'
 import * as v from 'valibot'
+import { toYamlNumber } from '@/commands/convert.ts'
 import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
 import { withConfigRoot } from '@/tests/config-files.mock.ts'
 
@@ -289,6 +290,45 @@ Deno.test('skmtc convert keeps each number as it was written in YAML output', as
     assertStringIncludes(fromJson.stdout, '\nx-big: 9223372036854775807\n')
     assertStringIncludes(fromJson.stdout, '\nx-scale: 1.0\n')
   })
+})
+
+Deno.test('skmtc convert writes an exponent in YAML output that YAML 1.1 readers load as a number', async () => {
+  const json =
+    '{"openapi":"3.0.3","info":{"title":"Pets","version":"1"},"paths":{},' +
+    '"x-a":1E5,"x-b":1.0e5,"x-c":2.50e-3,"x-d":-1e400,"x-big":9223372036854775807,' +
+    '"x-e":1e+21,"x-f":1e-7}'
+
+  await withDocuments(async dir => {
+    await Deno.writeTextFile(join(dir, 'exp.json'), json)
+
+    const { code, stdout } = await runConvert(['exp.json', '--to', '3.1', '-f', 'yaml'], dir)
+
+    assertEquals(code, 0)
+    // YAML 1.1 reads a float only with a dot and a signed exponent.
+    assertStringIncludes(stdout, '\nx-a: 1.0E+5\n')
+    assertStringIncludes(stdout, '\nx-b: 1.0e+5\n')
+    assertStringIncludes(stdout, '\nx-c: 2.50e-3\n')
+    assertStringIncludes(stdout, '\nx-d: -1.0e+400\n')
+    assertStringIncludes(stdout, '\nx-big: 9223372036854775807\n')
+    // A number that JSON.stringify writes as it was read is not exact, but
+    // the YAML writer would write it with no dot.
+    assertStringIncludes(stdout, '\nx-e: 1.0e+21\n')
+    assertStringIncludes(stdout, '\nx-f: 1.0e-7\n')
+
+    const document = v.parse(v.record(v.string(), v.unknown()), parseYaml(stdout))
+
+    assertEquals(
+      [document['x-a'], document['x-b'], document['x-c'], document['x-e'], document['x-f']],
+      [100000, 100000, 0.0025, 1e21, 1e-7]
+    )
+  })
+})
+
+Deno.test('toYamlNumber keeps integers and decimals, and gives an exponent a dot and a sign', () => {
+  assertEquals(
+    ['9223372036854775807', '-0', '1.0', '1E5', '1.0e5', '1e-5', '-12.5E+7'].map(toYamlNumber),
+    ['9223372036854775807', '-0', '1.0', '1.0E+5', '1.0e+5', '1.0e-5', '-12.5E+7']
+  )
 })
 
 Deno.test('skmtc convert writes JSON for a .yaml file that holds JSON', async () => {
