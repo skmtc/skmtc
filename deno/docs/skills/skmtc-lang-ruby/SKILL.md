@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-ruby
-version: 0.3.0
+version: 0.4.0
 description: >
   The Ruby target-language layer for Skmtc generators (@skmtc/lang-ruby).
   It covers the projection base factories, RubySnippet, the register
@@ -15,11 +15,14 @@ metadata:
 
 # The Ruby layer (@skmtc/lang-ruby)
 
-Read `skmtc-generator` first. The two worked examples are
-`@skmtc/gen-ruby-data` (a model generator) and `@skmtc/gen-ruby-faraday`
-(an SDK: an Index for each service, and an accumulator for the module
-of the services). Generated code targets Ruby 3.2 or later. The style
-of both follows `workos/workos-ruby` (see "The reference SDK").
+Read `skmtc-generator` first. There are two worked examples:
+
+- `@skmtc/gen-ruby-data` is a model generator.
+- `@skmtc/gen-ruby-faraday` is an SDK. It has an Index for each service,
+  and an accumulator for the module of the services.
+
+Generated code targets Ruby 3.2 or later. The style of both follows
+`workos/workos-ruby` (see "The reference SDK").
 
 ## 1. Declare the language
 
@@ -67,11 +70,12 @@ above it.
   `Pet` in a file of `models`, and `Models::Pet` in a file at the top.
   Never write the name of a model into a template by itself.
 - **Use folders to keep names apart.** Models are in `models`, so a
-  component `Error` or `Client` is `Models::Error`, and it is not the
-  hand-written `Error` of the root module.
+  component `Error` is `Models::Error`. It is not the hand-written
+  `Error` of the root module.
 - **Read a constant of Ruby itself from the top.** Generated code is
-  inside the modules of the project, where a model can be named `Data`,
-  `Time` or `File`. `new RubyTopConstant('Time')` writes `::Time`.
+  inside the modules of the project, where a model can have the name
+  `Data`, `Time` or `File`. `new RubyTopConstant('Time')` writes
+  `::Time`.
 - **Each name is in its whole module.** `toNameScope` gives the folder,
   so the engine gives the second model of one name a counter.
 - **Two files of one module can declare one name, and the engine does
@@ -167,7 +171,7 @@ a producer for a comment with YARD tags. The definition renders it with
 the file, so a type in a tag is a producer too (`MethodDocumentation` in
 `gen-ruby-faraday`, `RubyDataClassDocumentation` in `gen-ruby-data`).
 
-**Target code is written in `toString()` only.** A constructor stores
+**Only `toString()` writes target code.** A constructor stores
 producers and facts: a name, a path, a flag. For a piece of Ruby syntax,
 use a producer of section 9. `'nil'` is `new RubyNil()`, and
 `hash["id"]` is `new RubyHashRead({ receiver, key })`.
@@ -178,16 +182,30 @@ Ruby declares a method inside its class. An Index is the class, and its
 members are the methods:
 
 ```ts fragment
-const ServiceBase = toRubyOasOperationIndexBase<EnrichmentSchema>({
+// base.ts
+export const ServiceBase = toRubyOasOperationIndexBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName: ({ operation }) => new OperationService(operation).className,
   toIdentifierType: () => ({ type: 'class', typeName: 'Service' }),
   toExportPath: ({ operation }) => new OperationService(operation).path,
 })
 
+export const ServiceMethodBase = toRubyOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) => …,
+  toIdentifierType: () => ({ type: 'method' }),
+  toIndex: () => Service,
+})
+
 // In the constructor of the Index:
 this.body = new RubyBody(this.definitions)
 ```
+
+Both bases are in `base.ts`. `base.ts` then imports `Service.ts` for
+`toIndex`, and `Service.ts` imports `base.ts` for its base. The class
+`Service` needs its base when its file loads, so `Service.ts` must load
+first. The entry has `import './Service.ts'` as its first import for
+this.
 
 Give `RubyBody` the `definitions` array of the Index itself: the methods
 arrive after the constructor, and the body reads the array when it
@@ -210,9 +228,12 @@ producer that writes the form:
   `hash["at"] && ::Time.iso8601(hash["at"])`, or the value alone for a
   subject that cannot be `nil`.
 - `RubyYardNilable({ type, nilable })` writes `Time, nil` or `Time`.
+- `RubyFallback({ subject, fallback })` writes `(hash["tags"] || [])`.
+  Use it for an array or a map that the document requires: a server can
+  send `null` for it.
 
-A boolean is never given a default with `||`, which would change a real
-`false`.
+Do not give a boolean a default with `||`. A real `false` would become
+the default.
 
 ## 8. Indentation
 
@@ -243,6 +264,10 @@ A producer does not wrap a long line. A project sets
 | `RubySend({ subject, nilable?, method, arguments? })` | A call on a receiver: `Pet.from_hash(item)`, `at&.iso8601`, `@client.request(…)` |
 | `RubyBlockCall({ subject, nilable?, method, parameter, body })` | `items.map { \|item\| item.as_json }` |
 | `RubyGuarded({ subject, value, nilable })` | `subject && value`, or the value alone |
+| `RubyFallback({ subject, fallback })` | `(hash["tags"] \|\| [])` |
+| `RubyTernary({ condition, whenTrue, whenFalse })` | `(pet.respond_to?(:as_json) ? pet.as_json : pet)` |
+| `RubyCase({ subject, branches, fallback })`, `RubyWhen({ value, result })` | `(case pet["kind"] when "cat" then Cat.from_hash(pet) else pet end)`, on one line |
+| `RubyString(text)` | `"shipTo"`: a string of the document as a Ruby string |
 | `RubyKeywordArgument({ name, value })` | `id: hash["id"]` |
 | `RubyHash(pairs)`, `RubyPair({ key, value })` | `{ "id" => id }` with one pair on each line. The key is written as a string literal |
 | `RubyHashRead({ receiver, key })` | `hash["shipTo"]` |
@@ -255,6 +280,7 @@ A producer does not wrap a long line. A project sets
 | `RubySymbol(name)` | `:name` |
 | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute` | `@param id [String] The id.`, `@return [Pet]`, `@!attribute [r] id` with its `@return` below |
 | `RubyYardArray(items)`, `RubyYardHash(values)`, `RubyYardNilable({ type, nilable })` | `Array<Pet>`, `Hash{String => Pet}`, `Pet, nil` |
+| `RubyYardUnion(types)` | `Cat, Dog`. It writes a type that two members give once |
 | `RubyComment(text)` | `# text` on each line, or nothing |
 
 An item that is `undefined` or `null` is absent. `RubyBody` and
@@ -268,17 +294,19 @@ An item that is `undefined` or `null` is absent. `RubyBody` and
   `IN_STOCK`. `.toSnake()` for a method, a parameter and a variable:
   `shipping_address`. `.toFileName()` for a file: `order_item`. Each
   form is a valid Ruby name for any text.
-- `toSnake()` gives a keyword a trailing underscore (`class_`, `end_`).
-  A name that would start with a digit starts with `x_`: Ruby keeps
-  `_1` to `_9` for the parameters of a block.
-- `.toMember()` is for a member of a value. It is `toSnake()`, with a
-  trailing underscore for a name that a method of every Ruby object or
-  of a `Data` value has (`rubyObjectMethods`): a member `class` would
-  replace `order.class`.
+- `toSnake()` adds an underscore to the end of a keyword (`class_`,
+  `end_`). A name that would start with a digit starts with `x_`. Ruby
+  keeps `_1` to `_9` for the parameters of a block.
+- Digits keep the small letters that come after them: `2nd line` gives
+  `x_2nd_line`, and `3d_model` gives `x_3d_model`.
+- `.toMember()` is for a member of a value. It is `toSnake()`, with one
+  more rule. A name that every Ruby object or `Data` value has as a
+  method gets an underscore at its end (`rubyObjectMethods`). A member
+  `class` would replace `order.class`.
 - `new RubyNameScope(reserved).claim(name)` makes the names of one list
-  unique: the members of a class, the constants of a module, the
-  parameters of a method. Put the names that the list has itself in
-  `reserved`.
+  unique. A list is the members of a class, the constants of a module,
+  or the parameters of a method. Put the names that the list has itself
+  in `reserved`.
 - `toStringLiteral(value)` writes a string of the document as a Ruby
   string in double quotes. It escapes each `#`, so `#{…}` in a text of
   the document does not run as code. Use it for each key and each enum
@@ -286,14 +314,12 @@ An item that is `undefined` or `null` is absent. `RubyBody` and
 - `toInlineConstantName(stackTrail, owner?)` names an inline schema from
   its place in the document: `OrderShipTo`. With the `stackTrail` of the
   class that holds it, the name is the one inside that class: `ShipTo`.
-- `findInlineDefinition` finds the declaration of an inline schema from
-  an earlier walk. Use it in place of `context.findDefinition`, which
-  compares the name and the file only.
+  Call it from `base.ts`, where each name of a generator is.
 
 ## 11. A declaration and a type position differ
 
-Ruby code has no place where a type is written. A schema gives three
-things where a value is used, and `toString()` can render one of them:
+Ruby code has no place for a type. A schema gives three things at the
+place of a value, and `toString()` can render one of them:
 
 - the YARD type, for a comment (`Array<Pet>`);
 - the expression that reads the JSON value (`Pet.from_hash(item)`);
@@ -302,26 +328,34 @@ things where a value is used, and `toString()` can render one of them:
 `gen-ruby-data` solves this as follows.
 
 - Its router takes the two expressions that hold the value
-  (`subject.json` and `subject.ruby`), as producers. Each producer of
-  the router renders the YARD type in `toString()`, and holds the two
-  expressions as the fields `decode` and `encode`, with a `converts`
-  flag for a value that is the same in both forms. A producer that holds
-  another reads those fields, so the router returns a type of the
-  generator and not core's `SchemaToValueFn` output.
-- A model with no Ruby declaration (an array, a map, a number) is left
-  out with `isSupported`, and a reference to it is written as its own
-  schema is. One class has the rule for which models have a declaration
-  (`RubyDataDeclaration`).
+  (`subject.json` and `subject.ruby`), as producers.
+- Each producer of the router renders the YARD type in `toString()`. It
+  holds the two expressions as the fields `decode` and `encode`. Its
+  `converts` flag is `false` for a value that is the same in both forms.
+- A producer that holds another reads those fields. So the router
+  returns a type of the generator, and not core's `SchemaToValueFn`
+  output.
+- Ruby has no declaration for an array, a map or a number.
+  `isSupported` leaves such a model out, and a reference to it renders
+  the schema of the model. One class has the rule for which models have
+  a declaration (`RubyDataDeclaration`).
 - An inline object with properties is a class, which a member can only
   name. Inside a class, that class holds it: `Order::Gift`, declared
   below `Order` in the same file. A component cannot have that name, so
   the property `amount` of `Transfer` and a component `TransferAmount`
   never clash. The router passes the holder down (`RubyDataNest`).
-- An inline object with no class around it, such as the body of a
-  request, has a file of its own, with the name of
-  `toInlineConstantName(stackTrail)`.
-- A generator that writes values of its own (the parameters, the body
-  and the response of a method) calls the exported `toRubyDataValue`.
+- An inline object with no class around it has a file of its own. The
+  body of a request is an example. The engine makes its declaration:
+  the producer calls `context.insertNormalizedModel` with the name of
+  `toInlineConstantName(stackTrail)`. The projection has the statics
+  `schemaToValueFn` and `createIdentifier` for this.
+- A generator can write values of its own: the parameters, the body and
+  the response of a method. It calls the exported `toRubyDataValue`.
+
+The engine finds the declaration of an inline schema by its name and its
+file only. Two inline schemas that give one name get one class, which is
+the class of the first. A check for this is the engine's job, so do not
+add one to a generator.
 
 ## 12. Pitfalls
 
@@ -340,7 +374,9 @@ things where a value is used, and `toString()` can render one of them:
 | `missing keyword` on `new` | The member has no default. A member that can be absent gets `defaultValue: new RubyNil()` |
 | A string of the document runs as code | The string was written into a template in quotes. Use `toStringLiteral` |
 | `JSON.generate` writes `"#<data Pet …>"` | A `Data` value has no `to_json` of its own. Give the class `as_json` and `to_json` |
-| `has two schemas for the constant 'PetsPostBody'` | Two inline schemas that no class holds give one name. Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
+| A method has the class of another body as its `body` type | Two inline schemas that no class holds give one name. Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
+| `uninitialized constant …::OMIT` | The project does not have the hand-written `omit.rb`. Copy it from `base-files` of the generator |
+| `Cannot access 'ServiceBase' before initialization` | A file loaded `base.ts` before `Service.ts`. Keep `import './Service.ts'` as the first import of the entry (section 6) |
 
 ## The reference SDK
 
@@ -351,50 +387,62 @@ The style of the generated Ruby follows one SDK that a vendor ships:
 - **Commit read:** `9ce55ea1f27ab6e6e09e46d00d3fced8d8fa2ac7`
   (2026-11-30).
 
-Its own generator writes the files for each API, and a small runtime is
-written by hand. The code is plain Ruby with no DSL between the reader
-and the code, so a generator can copy the shape.
+Its own generator writes the files for each API. A person wrote the
+small runtime once. The code is plain Ruby with no DSL between the
+reader and the code, so a generator can copy the shape.
 
 ### Conventions that the generators copy
 
 1. One root module, and one file that a program loads. All other code is
    in files below it.
-2. One class in a file. The file name is the class name in snake case.
-3. Every file starts with `# frozen_string_literal: true`, and then a
-   line that says the file is generated.
-4. A field has the snake case form of its name on the wire. The wire key
-   is written where the field is read and written (`hash["shipTo"]`).
+2. A component has a file of its own. The file name is the class name in
+   snake case.
+3. Every file starts with `# frozen_string_literal: true`. The next
+   line says that a generator wrote the file.
+4. A field has the snake case form of its name on the wire. The line
+   that reads the field has the wire key, and so does the line that
+   writes it (`hash["shipTo"]`).
 5. A model reads itself from a hash, with one explicit line for each
-   field. There is no reflection and no type DSL. A nested object is
-   read by its class, behind a check for `nil`.
+   field. There is no reflection and no type DSL. The class of a nested
+   object reads it, behind a check for `nil`.
 6. An optional field and a nullable field of a response both become
    `nil`.
 7. An enum is a holder of string constants in SCREAMING_SNAKE_CASE, with
-   `ALL`. A field of an enum type holds the plain string, so a value
+   `ALL`. A field of an enum type holds the plain string. So a value
    that the server adds later does not fail. The YARD type names the
    holder of the constants.
-8. An array changes each item with the class of the item. A map stays a
-   plain `Hash`. The types are in YARD form: `Array<String>`,
+8. An array changes each item with the class of the item. An array that
+   the document requires falls back to `[]` for `null`, and a map to
+   `{}`. The types are in YARD form: `Array<String>`,
    `Hash{String => String}`.
-9. Doc comments are YARD: the summary of the operation, a
-   `@param name [Type] description` for each parameter in the order of
-   the signature, and a `@return [Type]`. A type that can be `nil` is
-   `[String, nil]`.
+9. Doc comments are YARD. A method has the summary of the operation,
+   and a `@param name [Type] description` for each parameter in the
+   order of the signature. Then it has a `@return [Type]`. A type that
+   can be `nil` is `[String, nil]`.
 10. One client class has one reader for each API area, which makes its
     service on the first read (`@pets ||= …`). A service keeps the
     client in `@client`.
 11. A method takes keyword arguments only. The parameters that the
     caller must give come first, and then those with the default `nil`.
-12. A path parameter is escaped and written into the path string. Query
-    parameters are a hash with string keys, and a value that is `nil` is
-    not sent. An array in the query is one parameter for each item.
+12. The method escapes a path parameter and puts it into the path
+    string. Query parameters are a hash with string keys, and the client
+    does not send a value that is `nil`. An array in the query is one
+    parameter for each item.
 13. A method ends with the model of the response. A method with no
     response body returns `nil` and has `@return [void]`.
 14. Errors are one base class, a class for each common status, and a
     connection error. A method never rescues. The body of an error stays
     a plain value.
-15. The runtime is written by hand once (`base-files/client.rb` of
-    `gen-ruby-faraday`). The files for each API are generated.
+15. A person writes the runtime once (`base-files/client.rb` of
+    `gen-ruby-faraday`). The generator writes the files for each API.
+16. A union with a discriminator is a `case` on the discriminator value,
+    with a model class for each member. A value that the mapping does
+    not have stays the hash. Ours needs a `mapping` in the document.
+17. An object with `additionalProperties` beside its properties has one
+    member for the other keys: `additional_properties`.
+18. `OMIT` is the default of a value that is optional and nullable. So a
+    caller can send an explicit `null`. The sentinel is in a
+    hand-written file (`base-files/omit.rb`).
 
 ### Where the generators differ
 
@@ -402,27 +450,48 @@ Our choice is `Data.define` value classes and a Faraday client. WorkOS
 has classes that can change and `Net::HTTP`.
 
 - **A model is `Pet = ::Data.define(…)`**, with `self.from_hash` in
-  place of `initialize(json)`, because `Data` owns `initialize`. The
-  class gives `initialize` keyword defaults and calls `super`, so a
-  caller gives only the members that it has.
+  place of `initialize(json)`, because `Data` owns `initialize`. A class
+  with a member that can be absent gives `initialize` keyword defaults
+  and calls `super`. So a caller gives only the members that it has.
 - **No table of fields and no base class.** `Data` gives `to_h`, `==`,
-  `inspect` and pattern matching.
+  `inspect` and a match by pattern (`case … in`).
 - **`as_json` and `to_json` write the JSON.** `Data#to_h` returns the
-  members by symbol and does not go into nested values, and
-  `JSON.generate` writes a `Data` value as its `inspect` text with no
-  error. So each class has `as_json`, with the wire names, and
-  `to_json`. `Data#to_h` stays as Ruby has it.
-- **A member that the document requires is always written**, so one
-  that is `nil` is sent as `null`. Any other member that is `nil` is
-  left out.
-- **An array or a map that is absent stays `nil`.** WorkOS reads it as
-  an empty value (`|| []`), which changes what a caller sends back.
+  members by symbol and does not go into nested values. `JSON.generate`
+  writes a `Data` value as its `inspect` text with no error. So each
+  class has `as_json`, with the wire names, and `to_json`. `Data#to_h`
+  stays as Ruby has it.
+- **`as_json` always writes a member that the document requires**, so
+  it sends one that is `nil` as `null`. It leaves out any other member
+  that is `nil`.
+- **Models are in the module `Models`** (`PetStore::Models::Pet`), in
+  the folder `models`. WorkOS has its models in the root module
+  (`WorkOS::Organization`). Ours keeps a component `Error` or `Client`
+  apart from the hand-written class of that name.
+- **An inline object is a class that its holder holds** (`Order::Gift`),
+  in the file of the holder. WorkOS has one class in each file.
+- **A map of models changes each value with `transform_values`.**
+  WorkOS keeps a map as a plain `Hash`.
+- **An array or a map that can be absent stays `nil`.** WorkOS reads
+  each one as an empty value (`|| []`). Ours does that only for one
+  that the document requires.
+- **`OMIT` is the default of a member of a model.** In WorkOS it is the
+  default of a parameter of a method. Ours has the body of a request as
+  one model. A model that a caller makes holds `OMIT` in such a member
+  until the caller gives a value.
+- **A union with no discriminator, or with no `mapping`, is `Object`**:
+  the value as `JSON.parse` read it. The guide lists the classes of the
+  members in the YARD type. Ours does not render the members, because a
+  member that Ruby has no form for then stops the run. This is a limit
+  of this version: see "Limits" in the README of `gen-ruby-data`.
 - **A member doc is `@!attribute [r] name` with `@return [Type]`**,
   above the class. WorkOS models have almost none.
-- **A date is a `Time` or a `Date`**, read with `::Time.iso8601` and
-  written with `iso8601`. WorkOS keeps the string.
+- **A date is a `Time` or a `Date`.** `::Time.iso8601` reads a `Time`,
+  and `iso8601(6)` writes it with six digits of a second. WorkOS keeps
+  the string.
 - **The body of a request is one keyword, `body:`**, with the model as
-  its type. WorkOS makes each field of the body a keyword.
+  its type. WorkOS makes each field of the body a keyword. One keyword
+  serves a body that is an object, an array or a `$ref`. A field of the
+  body then cannot clash with a parameter.
 - **A header parameter is a keyword** like any other parameter.
 - **An enum is a `module`**, which is the usual Ruby form for a holder
   of constants. WorkOS writes a `class`.
@@ -430,12 +499,20 @@ has classes that can change and `Net::HTTP`.
   of inflections.
 - **Faraday is the HTTP layer.** `client.rb` does not use the
   `:raise_error` middleware, so no class of Faraday is in the public
-  interface: it reads `response.success?`, raises its own classes, and
+  interface. It reads `response.success?` and raises its own classes. It
   raises a `Faraday::Error` as its `APIConnectionError`.
+- **A 409 raises `ConflictError`, and a status from 500 to 599 raises
+  `InternalServerError`.** WorkOS raises the general `APIError` for
+  both. A caller of ours can rescue a conflict or a server fault by its
+  class.
 
 ### Left out of a stock generator
 
-Retries and backoff, idempotency keys, pagination helpers, connection
-pools, logging, options for one request, deprecation warnings at run
-time, Sorbet files and a generated test suite. A project adds what it
-needs to `client.rb`, or clones the generator.
+A stock generator has none of these:
+
+- retries and backoff, idempotency keys, and pagination helpers;
+- connection pools, logging, and options for one request;
+- deprecation warnings at run time, Sorbet files, and a generated test
+  suite.
+
+A project adds what it needs to `client.rb`, or clones the generator.

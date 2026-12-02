@@ -17,11 +17,11 @@ Renders: `'.rb'`. Generated code targets Ruby 3.2 or later.
 | Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyOasOperationIndexBase` |
 | Identifier kinds | `createConstant`, `createClass`, `createModule`, `createMethod` |
 | Declarations | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyPositionalParameter`, `RubySplat`, `RubySuper`, `RubyComment` |
-| Expressions | `RubyCall`, `RubySend`, `RubyBlockCall`, `RubyGuarded`, `RubyArguments`, `RubyInlineArguments`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyHashRead`, `RubyArray`, `RubyLocal`, `RubyInstanceVariable`, `RubyNil`, `RubyAssignment`, `RubyMemoized`, `RubyReceiver`, `RubySymbol`, `RubyPathTemplate` |
+| Expressions | `RubyCall`, `RubySend`, `RubyBlockCall`, `RubyGuarded`, `RubyFallback`, `RubyTernary`, `RubyCase`, `RubyWhen`, `RubyString`, `RubyArguments`, `RubyInlineArguments`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyHashRead`, `RubyArray`, `RubyLocal`, `RubyInstanceVariable`, `RubyNil`, `RubyAssignment`, `RubyMemoized`, `RubyReceiver`, `RubySymbol`, `RubyPathTemplate` |
 | Constants | `RubyTopConstant`, `RubyConstantRef`, `RubyNestedConstant`, `RubyRequire`, `RubyAutoload` |
-| YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable` |
+| YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable`, `RubyYardUnion` |
 | Lists | `RubyList`, `RubyLateList`, `RubyIndented` |
-| Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toInlineConstantName`, `findInlineDefinition`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
+| Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toInlineConstantName`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
 
 Each module has an export path of its own, beside the package root:
 
@@ -39,12 +39,12 @@ A generator imports from these paths, and not from the root.
   `module PetStore`. Each folder below it is one more module:
   `@/models/pet.rb` declares `PetStore::Models::Pet`. So a generator
   uses a folder to keep its names apart from other names.
-- **A constant is read through its modules.** A file reads a constant
-  of its own folder by the name alone, and a constant of another folder
-  through the modules of that folder. `RubyConstantRef` writes `Pet` or
-  `Models::Pet`. A constant of Ruby itself is read from the top
-  (`RubyTopConstant` writes `::Time`), because a model can be named
-  `Time`.
+- **A file reads a constant through its modules.** It reads a constant
+  of its own folder by the name alone. It reads a constant of another
+  folder through the modules of that folder. `RubyConstantRef` writes
+  `Pet` or `Models::Pet`. A file reads a constant of Ruby itself from
+  the top, because a model can have the name `Time`. `RubyTopConstant`
+  writes `::Time`.
 - **An import has two forms.** A library is a `require` at the top of
   the file: `imports: ['time']`. A constant of another file of the
   project is an `autoload` in the module of the constant:
@@ -56,12 +56,15 @@ A generator imports from these paths, and not from the root.
   the constant, so any load order works.
 - **The first letter of a name is its kind.** A constant starts with a
   capital, and a method or a variable does not. `RubyName` writes a name
-  of the document as a constant (`OrderItem`), a constant that holds a
-  value (`IN_STOCK`), a method or a variable (`shipping_address`), a
-  member of a value (`class_`) or a file name (`order_item`).
+  of the document in five forms:
+  - a constant (`OrderItem`);
+  - a constant that holds a value (`IN_STOCK`);
+  - a method or a variable (`shipping_address`);
+  - a member of a value (`class_`);
+  - a file name (`order_item`).
 - **A name is one definition in a module.** `toNameScope` gives the
-  folder of a file, so the engine gives the second model that claims a
-  name in a folder a counter.
+  folder of a file. So the engine gives a counter to the second model
+  that claims a name in a folder.
 - **A comment is above its declaration.** A definition reads the
   `description` field of its value and writes it as a comment.
 - **A string in double quotes can run code.** `toStringLiteral` writes

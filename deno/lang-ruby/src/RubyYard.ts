@@ -1,5 +1,6 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
+import { RubyList } from '@/src/RubyList.ts'
 
 /**
  * The text of a YARD tag, after its type: a space and the text, or
@@ -151,5 +152,21 @@ export class RubyYardNilable {
 
   toString(): string {
     return this.nilable ? `${this.type}, nil` : `${this.type}`
+  }
+}
+
+/**
+ * The YARD type of a value that is one of several types: `Cat, Dog`. A
+ * type that two members give is written once.
+ */
+export class RubyYardUnion {
+  types: Stringable[]
+
+  constructor(types: Stringable[]) {
+    this.types = types
+  }
+
+  toString(): string {
+    return `${RubyList.toArguments(Array.from(new Set(this.types.map(type => `${type}`))))}`
   }
 }

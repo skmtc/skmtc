@@ -3,9 +3,10 @@ import { rubyKeywords, rubyObjectMethods } from '@/src/keywords.ts'
 /**
  * One word of a name: letters with their capitals, or letters of a script
  * with no case, with the digits that follow them. Digits with no letter
- * before them are a word of their own.
+ * before them start a word, which keeps the small letters that follow
+ * them: `2nd`, `3d`.
  */
-const WORD = /\p{Lu}+(?!\p{Ll})\p{Nd}*|\p{Lu}?\p{Ll}+\p{Nd}*|\p{Lo}+\p{Nd}*|\p{Nd}+/gu
+const WORD = /\p{Lu}+(?!\p{Ll})\p{Nd}*|\p{Lu}?\p{Ll}+\p{Nd}*|\p{Lo}+\p{Nd}*|\p{Nd}+\p{Ll}*/gu
 
 /**
  * A name of the document, as Ruby writes it.

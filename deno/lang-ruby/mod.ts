@@ -17,18 +17,20 @@
  *   {@link RubyArguments}, {@link RubyCall}, {@link RubyKeywordArgument},
  *   {@link RubySymbol}, {@link RubyYardParam}, {@link RubyYardReturn},
  *   {@link RubyYardAttribute}, {@link RubyYardArray}, {@link RubyYardHash},
- *   {@link RubyYardNilable}, {@link RubyHash}, {@link RubyPair},
+ *   {@link RubyYardNilable}, {@link RubyYardUnion}, {@link RubyHash},
+ *   {@link RubyPair},
  *   {@link RubyArray}, {@link RubyReceiver}, {@link RubySend},
  *   {@link RubyBlockCall}, {@link RubyGuarded}, {@link RubyHashRead},
  *   {@link RubyLocal}, {@link RubyInstanceVariable}, {@link RubyNil},
- *   {@link RubyAssignment}, {@link RubyMemoized}, {@link RubyTopConstant},
+ *   {@link RubyAssignment}, {@link RubyMemoized}, {@link RubyString},
+ *   {@link RubyFallback}, {@link RubyTernary},
+ *   {@link RubyCase}, {@link RubyWhen}, {@link RubyTopConstant},
  *   {@link RubyConstantRef}, {@link RubyIndented}, {@link RubyList} and
  *   {@link RubyComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RubyName}, {@link RubyNameScope},
  *   {@link RubyNamespace}, {@link RubyRootNamespace},
- *   {@link toInlineConstantName}, {@link findInlineDefinition} and
- *   {@link toStringLiteral}.
+ *   {@link toInlineConstantName} and {@link toStringLiteral}.
  *
  * Each module also has an export path of its own
  * (`@skmtc/lang-ruby/RubyName`). A generator imports from those paths.
@@ -85,6 +87,17 @@ export {
   type RubyMemoizedArgs,
   type RubySendArgs
 } from '@/src/RubyExpression.ts'
+export {
+  RubyCase,
+  RubyFallback,
+  RubyString,
+  RubyTernary,
+  RubyWhen,
+  type RubyCaseArgs,
+  type RubyFallbackArgs,
+  type RubyTernaryArgs,
+  type RubyWhenArgs
+} from '@/src/RubyControl.ts'
 export { RubyArray } from '@/src/RubyArray.ts'
 export {
   RubyIdentifier,
@@ -158,6 +171,7 @@ export {
   RubyYardParam,
   RubyYardReturn,
   RubyYardText,
+  RubyYardUnion,
   type RubyYardAttributeArgs,
   type RubyYardNilableArgs,
   type RubyYardParamArgs,
@@ -169,6 +183,5 @@ export { RubyReceiver, type RubyReceiverArgs } from '@/src/RubyReceiver.ts'
 export { RubyName } from '@/src/RubyName.ts'
 export { RubyNameScope } from '@/src/RubyNameScope.ts'
 export { toInlineConstantName } from '@/src/toInlineConstantName.ts'
-export { findInlineDefinition, type FindInlineDefinitionArgs } from '@/src/findInlineDefinition.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { rubyKeywords, rubyObjectMethods } from '@/src/keywords.ts'

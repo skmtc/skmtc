@@ -125,36 +125,55 @@ export class RubyFile extends CodeFileBase {
         .map(({ path }) => new RubyRequire(path))
     })
 
-    const body = new RubyBody([
-      ...Array.from(namespaces.values()).flatMap(namespace =>
-        this.#toStatements(namespace, project, [])
-      ),
-      ...this.#toStatements(this.namespace, project, Array.from(this.index.definitions.values()))
-    ])
+    const others = Array.from(namespaces.values()).map(
+      namespace =>
+        new RubyFolderStatements({ namespace, imports: project, definitions: [], path: this.path })
+    )
+
+    const own = new RubyFolderStatements({
+      namespace: this.namespace,
+      imports: project,
+      definitions: Array.from(this.index.definitions.values()),
+      path: this.path
+    })
+
+    const body = new RubyBody([...others.flatMap(({ statements }) => statements), ...own.statements])
 
     return `${header}
 
 module ${this.root.name}${body}
 `
   }
+}
 
-  /**
-   * The `autoload` lines of the constants of one folder, and then the
-   * definitions, inside the modules of the folder. The top folder has no
-   * module below the root, so its statements stand in the root module.
-   */
-  #toStatements(
-    namespace: RubyNamespace,
-    imports: RubyImport[],
-    definitions: Stringable[]
-  ): RubyListItem<Stringable>[] {
-    const folder = dirname(toWorkspacePath(this.path))
+type RubyFolderStatementsArgs = {
+  /** The folder of the constants. */
+  namespace: RubyNamespace
+  /** The imports of the file that name a file of the project. */
+  imports: RubyImport[]
+  /** The definitions of the folder: those of the file, for its own folder. */
+  definitions: Stringable[]
+  /** The path of the file that holds the statements. */
+  path: string
+}
+
+/**
+ * What one folder gives to a file: the `autoload` lines of its
+ * constants, and then the definitions, inside the modules of the folder.
+ * The top folder has no module below the root, so its statements stand
+ * in the root module.
+ */
+class RubyFolderStatements {
+  statements: RubyListItem<Stringable>[]
+
+  constructor({ namespace, imports, definitions, path }: RubyFolderStatementsArgs) {
+    const folder = dirname(toWorkspacePath(path))
 
     const autoloads = imports
-      .filter(({ path }) => new RubyNamespace(path).folder === namespace.folder)
+      .filter(importEntry => new RubyNamespace(importEntry.path).folder === namespace.folder)
       .map(
-        ({ path, name = '' }) =>
-          new RubyAutoload({ name, path: relative(folder, toWorkspacePath(path)) })
+        ({ path: importPath, name = '' }) =>
+          new RubyAutoload({ name, path: relative(folder, toWorkspacePath(importPath)) })
       )
 
     const statements = [
@@ -164,7 +183,8 @@ module ${this.root.name}${body}
 
     const [name, ...rest] = namespace.names
 
-    return name === undefined ? statements : [new RubyModules({ name, rest, statements })]
+    this.statements =
+      name === undefined ? statements : [new RubyModules({ name, rest, statements })]
   }
 }
 
@@ -178,18 +198,28 @@ type RubyFileHeaderArgs = {
  * `require` for each library.
  */
 class RubyFileHeader {
-  parts: RubyList
+  frozen: RubyFrozenStringLiteral
+  /** The leading content of the file, or the line that says the file is generated. */
+  notice: Stringable
+  /** `undefined` for a file that loads no library. */
+  requires: RubyList<RubyRequire> | undefined
 
   constructor({ custom, requires }: RubyFileHeaderArgs) {
-    this.parts = RubyList.toParagraphs([
-      new RubyFrozenStringLiteral(),
-      custom ?? new RubyGeneratedNotice(),
-      requires.length === 0 ? undefined : RubyList.toLines(requires)
-    ])
+    this.frozen = new RubyFrozenStringLiteral()
+    this.notice = custom ?? new RubyGeneratedNotice()
+    this.requires = requires.length === 0 ? undefined : RubyList.toLines(requires)
   }
 
   toString(): string {
-    return `${this.parts}`
+    return this.requires === undefined
+      ? `${this.frozen}
+
+${this.notice}`
+      : `${this.frozen}
+
+${this.notice}
+
+${this.requires}`
   }
 }
 

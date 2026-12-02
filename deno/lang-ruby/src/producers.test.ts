@@ -17,9 +17,19 @@ import {
   RubyYardArray,
   RubyYardAttribute,
   RubyYardHash,
-  RubyYardNilable
+  RubyYardNilable,
+  RubyYardUnion
 } from '@/src/RubyYard.ts'
-import { RubySuper } from '@/src/RubyMethod.ts'
+import { RubyNestedConstant } from '@/src/RubyConstant.ts'
+import {
+  RubyCase,
+  RubyFallback,
+  RubyString,
+  RubyTernary,
+  RubyWhen
+} from '@/src/RubyControl.ts'
+import { RubyAutoload, RubyRequire } from '@/src/RubyImport.ts'
+import { RubySplat, RubySuper } from '@/src/RubyMethod.ts'
 import { RubySymbol } from '@/src/RubySymbol.ts'
 import { RubyYardParam, RubyYardReturn } from '@/src/RubyYard.ts'
 import { RubyBody } from '@/src/RubyBody.ts'
@@ -245,9 +255,48 @@ Deno.test('the YARD types render an array, a hash and a value that can be nil', 
   assertEquals(`${new RubyYardHash('Integer')}`, 'Hash{String => Integer}')
   assertEquals(`${new RubyYardNilable({ type: 'Pet', nilable: true })}`, 'Pet, nil')
   assertEquals(`${new RubyYardNilable({ type: 'Pet', nilable: false })}`, 'Pet')
+  assertEquals(`${new RubyYardUnion(['Cat', new RubyYardArray('Dog'), 'Cat'])}`, 'Cat, Array<Dog>')
   assertEquals(
     `${new RubyYardAttribute({ name: 'id', type: 'String', description: 'The id.' })}`,
     '@!attribute [r] id\n  @return [String] The id.'
+  )
+})
+
+Deno.test('the constants and the lines that load a file render one form each', () => {
+  assertEquals(`${new RubyNestedConstant({ owner: 'Order', name: 'Gift' })}`, 'Order::Gift')
+  assertEquals(
+    `${new RubyNestedConstant({ owner: new RubyNestedConstant({ owner: 'Order', name: 'Gift' }), name: 'Wrap' })}`,
+    'Order::Gift::Wrap'
+  )
+  assertEquals(`${new RubyRequire('time')}`, 'require "time"')
+  assertEquals(
+    `${new RubyAutoload({ name: 'Pet', path: 'models/pet.rb' })}`,
+    'autoload :Pet, ::File.expand_path("models/pet.rb", __dir__)'
+  )
+  assertEquals(`${new RubySplat()}`, '*')
+  assertEquals(`${new RubySplat('args')}`, '*args')
+})
+
+Deno.test('the choices render one expression each', () => {
+  const pet = new RubyLocal('pet')
+
+  assertEquals(`${new RubyString('a"b#{c}')}`, String.raw`"a\"b\#{c}"`)
+  assertEquals(`${new RubyFallback({ subject: 'hash["tags"]', fallback: new RubyArray([]) })}`, '(hash["tags"] || [])')
+  assertEquals(
+    `${new RubyTernary({ condition: 'pet.respond_to?(:as_json)', whenTrue: 'pet.as_json', whenFalse: pet })}`,
+    '(pet.respond_to?(:as_json) ? pet.as_json : pet)'
+  )
+  assertEquals(
+    `${new RubyCase({
+      subject: 'pet["kind"]',
+      branches: [
+        new RubyWhen({ value: new RubyString('cat'), result: 'Cat.from_hash(pet)' }),
+        undefined,
+        new RubyWhen({ value: new RubyString('dog'), result: 'Dog.from_hash(pet)' })
+      ],
+      fallback: pet
+    })}`,
+    '(case pet["kind"] when "cat" then Cat.from_hash(pet) when "dog" then Dog.from_hash(pet) else pet end)'
   )
 })
 
