@@ -12,9 +12,8 @@ method calls your API. The steps use the Petstore 3 document as
 ## What you need
 
 - Rust with Cargo. The output targets the 2021 edition of Rust or later.
-- The Skmtc CLI. See [Install the CLI](generate-an-sdk.md#install-the-cli).
-- Your OpenAPI document. See
-  [Get the OpenAPI document](generate-an-sdk.md#get-the-openapi-document).
+- The Skmtc CLI and your OpenAPI document. See
+  [Install the CLI](generate-an-sdk.md#install-the-cli).
 
 ## Create the crate
 
@@ -46,7 +45,8 @@ skmtc install @skmtc/gen-rust-serde @skmtc/gen-rust-reqwest petstore --json
 
 The `installed` list of the second command has the two generators. For
 what the two commands do, see
-[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project).
+[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project)
+and [Install the two generators](generate-an-sdk.md#install-the-two-generators).
 
 ## Set the settings
 
@@ -128,10 +128,10 @@ async fn main() -> Result<(), petstore::api::Error> {
 }
 ```
 
-Replace `https://api.example.com/api/v3` with the URL of your API. For
-Petstore 3, the URL ends with `/api/v3`, the path of the `servers` URL of
-the document. The name of a method comes from its HTTP method and its
-path: `GET /pet/{petId}` gives `get_api_pet_pet_id`.
+Replace `https://api.example.com/api/v3` with the URL of your API.
+`GET /pet/{petId}` gives the method `get_api_pet_pet_id`. For the URL
+and the parts of a method name, see
+[The URL of the API and the method names](generate-an-sdk.md#the-url-of-the-api-and-the-method-names).
 
 ```bash
 cargo run --example get_pet
@@ -149,11 +149,10 @@ variant of `Error`, see the
 
 ## If two models have one name
 
-The second model gets a number, such as `PetTag2`, in the file of the
-first model. `parseIssues` has a `DUPLICATE_NAME` warning. To choose the
-names, see [Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a
-clone of `@skmtc/gen-rust-serde`, `src/base.ts` has the names of the
-types, the fields and the variants.
+See [Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In Rust,
+the second model goes into the file of the first model. In a clone of
+`@skmtc/gen-rust-serde`, `src/base.ts` has the names of the types, the
+fields and the variants.
 
 ## Limits
 

@@ -14,9 +14,8 @@ method calls your API. The steps use the Petstore 3 document as
 
 - The .NET 9 SDK or later. The records use `JsonStringEnumMemberName`,
   which .NET 8 does not have.
-- The Skmtc CLI. See [Install the CLI](generate-an-sdk.md#install-the-cli).
-- Your OpenAPI document. See
-  [Get the OpenAPI document](generate-an-sdk.md#get-the-openapi-document).
+- The Skmtc CLI and your OpenAPI document. See
+  [Install the CLI](generate-an-sdk.md#install-the-cli).
 
 ## Create the C# project
 
@@ -38,7 +37,8 @@ skmtc install @skmtc/gen-csharp-stj @skmtc/gen-csharp-http petstore --json
 
 The `installed` list of the second command has the two generators. For
 what the two commands do, see
-[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project).
+[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project)
+and [Install the two generators](generate-an-sdk.md#install-the-two-generators).
 
 ## Set the settings
 
@@ -109,10 +109,10 @@ Console.WriteLine(pet);
 
 Replace `https://api.example.com/api/v3/` with the URL of your API. Keep
 the slash at its end: without it, .NET drops the last part of the
-address. For Petstore 3, the URL ends with `/api/v3/`, the path of the
-`servers` URL of the document. Each tag is a property of the client
-(`client.Pet`). The name of a method comes from its HTTP method and its
-path: `GET /pet/{petId}` gives `GetApiPetPetIdAsync`.
+address. Each tag is a property of the client (`client.Pet`).
+`GET /pet/{petId}` gives the method `GetApiPetPetIdAsync`. For the URL
+and the parts of a method name, see
+[The URL of the API and the method names](generate-an-sdk.md#the-url-of-the-api-and-the-method-names).
 
 ```bash
 dotnet run --project PetStore
@@ -129,10 +129,8 @@ A status outside 200 to 299 throws an `ApiException`. See the
 
 ## If two models have one name
 
-The second model gets a number, such as `PetTag2`. `parseIssues` has a
-`DUPLICATE_NAME` warning. To choose the names, see
-[Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone of
-`@skmtc/gen-csharp-stj`, `src/base.ts` has the names.
+See [Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone
+of `@skmtc/gen-csharp-stj`, `src/base.ts` has the names.
 
 ## Limits
 

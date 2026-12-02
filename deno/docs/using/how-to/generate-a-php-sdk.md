@@ -12,9 +12,8 @@ and one method calls your API. The steps use the Petstore 3 document as
 ## What you need
 
 - PHP 8.2 or later, and Composer.
-- The Skmtc CLI. See [Install the CLI](generate-an-sdk.md#install-the-cli).
-- Your OpenAPI document. See
-  [Get the OpenAPI document](generate-an-sdk.md#get-the-openapi-document).
+- The Skmtc CLI and your OpenAPI document. See
+  [Install the CLI](generate-an-sdk.md#install-the-cli).
 
 ## Create the Composer package
 
@@ -51,7 +50,8 @@ skmtc install @skmtc/gen-php-dto @skmtc/gen-php-guzzle petstore --json
 
 The `installed` list of the second command has the two generators. For
 what the two commands do, see
-[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project).
+[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project)
+and [Install the two generators](generate-an-sdk.md#install-the-two-generators).
 
 ## Set the settings
 
@@ -140,11 +140,10 @@ var_dump($pet);
 ```
 
 Replace `https://api.example.com/api/v3/` with the URL of your API. Keep
-the slash at its end: Guzzle then keeps the path of the URL. For Petstore
-3, the URL ends with `/api/v3/`, the path of the `servers` URL of the
-document. Each tag is a service (`$client->pet()`). The name of a method
-comes from its HTTP method and its path: `GET /pet/{petId}` gives
-`getApiPetPetId`.
+the slash at its end: Guzzle then keeps the path of the URL. Each tag is
+a service (`$client->pet()`). `GET /pet/{petId}` gives the method
+`getApiPetPetId`. For the URL and the parts of a method name, see
+[The URL of the API and the method names](generate-an-sdk.md#the-url-of-the-api-and-the-method-names).
 
 ```bash
 php get-pet.php
@@ -158,10 +157,8 @@ A status outside 200 to 299 throws an `ApiException`. See the
 
 ## If two models have one name
 
-The second model gets a number, such as `PetTag2`. `parseIssues` has a
-`DUPLICATE_NAME` warning. To choose the names, see
-[Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone of
-`@skmtc/gen-php-dto`, `src/base.ts` has the names.
+See [Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone
+of `@skmtc/gen-php-dto`, `src/base.ts` has the names.
 
 ## Limits
 

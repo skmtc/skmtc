@@ -1,8 +1,8 @@
 # How to generate an SDK from an OpenAPI document
 
-> Make a client SDK in Rust, Java, C#, PHP, Swift, Scala, Erlang or
-> Ruby with the Skmtc CLI. This page holds the steps that are the same
-> for each language, and links the page of each language.
+> Make a client SDK in a language other than TypeScript with the Skmtc
+> CLI. This page holds the steps that are the same for each language,
+> and links the page of each language.
 
 Each language has two generators. The model generator writes a type for
 each schema of the document. The SDK generator writes a client method
@@ -24,8 +24,8 @@ sends a request and reads the response.
 | Ruby | [Generate a Ruby SDK](generate-a-ruby-sdk.md) | `@skmtc/gen-ruby-data` | `@skmtc/gen-ruby-faraday` |
 
 For the library and the minimum version of each generator, see
-[Languages and generators](../../reference/languages.md). Python, Go and
-TypeScript have generators too, and that page lists them.
+[Languages and generators](../../reference/languages.md). That page also
+lists the languages that have generators but no page here.
 
 ## Install the CLI
 
@@ -70,7 +70,8 @@ The command writes `.skmtc/petstore/.settings/skmtc.config.json`, with
 
 ## Install the two generators
 
-Name the two generators in one `skmtc install` command:
+Name the model generator and the SDK generator of your language in one
+`skmtc install` command. For example, for Rust:
 
 ```bash
 skmtc install @skmtc/gen-rust-serde @skmtc/gen-rust-reqwest petstore --json
@@ -88,14 +89,17 @@ see [How to install a generator](install-a-generator.md).
 
 ## Get a base file from JSR
 
-An SDK generator does not write the code that is the same for each
-document, such as the client. That code is in the `base-files` folder of
-the generator. You copy it into your project once, and you change it as
-your project needs, for example to add retries.
+A generator does not write the code that is the same for each document,
+such as the client. That code is in the `base-files` folder of the
+generator. Each SDK generator has base files. In Swift and Ruby, the
+model generator has base files too. You copy each file into your
+project once, and you change it as your project needs, for example to
+add retries.
 
 The URL of a base file has the version of the generator. Find the
-version in `.skmtc/petstore/deno.json`, after
-`jsr:@skmtc/gen-rust-reqwest@`. Then download the file:
+version in `.skmtc/petstore/deno.json`, after the name of the generator
+and `@`. For example, for Rust, find `jsr:@skmtc/gen-rust-reqwest@`.
+Then download the file:
 
 ```bash
 curl -fsSL https://jsr.io/@skmtc/gen-rust-reqwest/0.1.0/base-files/client.rs -o src/api/client.rs
@@ -136,6 +140,19 @@ Read the result:
   `xml` property gives an `UNEXPECTED_PROPERTY` warning. The generators
   do not read `xml`, and the warning has no effect on the output.
 
+## The URL of the API and the method names
+
+The client gets the URL of your API when you make it. The generators do
+not read `servers` from the document. Give the full URL, with its path.
+For Petstore 3, the URL is `https://petstore3.swagger.io/api/v3`. In C#
+and PHP, put a slash at the end of the URL.
+
+The name of a method has three parts: the HTTP method, the word `api`,
+and the path of the operation. The word `api` is always there, and it
+does not come from the URL. `GET /pet/{petId}` gives
+`get_api_pet_pet_id` in Rust and `getApiPetPetId` in Java. Each
+language writes the name in its own case.
+
 ## Fix a name clash
 
 Two schemas can give one name. For example, `pet_tag` and `PetTag` both
@@ -149,12 +166,11 @@ The warning of a Rust run starts with this text:
 '@skmtc/gen-rust-serde|PetTag|main' and '@skmtc/gen-rust-serde|pet_tag|main' both have the name 'PetTag' in '@/types', so '@skmtc/gen-rust-serde|PetTag|main' has the name 'PetTag2'.
 ```
 
-The generators of these pages have no enrichment for a name. To choose
-the names, do one of these steps:
+To choose the names, do one of these steps:
 
 - Change the name of a schema in the document, or with an overlay. See
   [How to apply overlays](apply-overlays.md).
-- Clone the model generator with
+- Clone the model generator, for example
   `skmtc clone petstore -g @skmtc/gen-rust-serde`. Then change
   `toIdentifierName` in `src/base.ts` of the clone. See the `customize`
   topic of `skmtc guide`.

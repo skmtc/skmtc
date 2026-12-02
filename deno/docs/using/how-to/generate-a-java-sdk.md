@@ -12,21 +12,36 @@ the same for each language are on
 
 ## What you need
 
-- Java 17 or later, and a Java project with the folder `src/main/java`.
-- The Skmtc CLI. See [Install the CLI](generate-an-sdk.md#install-the-cli).
-- Your OpenAPI document. See
-  [Get the OpenAPI document](generate-an-sdk.md#get-the-openapi-document).
+- Java 17 or later, with `javac`.
+- The Skmtc CLI and your OpenAPI document. See
+  [Install the CLI](generate-an-sdk.md#install-the-cli).
 
-## Add Jackson to the build
+## Get the Jackson libraries
 
-Add these libraries to the dependencies of your build:
+The output needs these libraries, version 2.18 or later:
 
-- `com.fasterxml.jackson.core:jackson-databind`, version 2.18 or later;
+- `com.fasterxml.jackson.core:jackson-databind`, with its dependencies
+  `jackson-core` and `jackson-annotations`;
 - `com.fasterxml.jackson.datatype:jackson-datatype-jsr310`, of the same
   version, when the document has a `date-time` or a `date`. Petstore 3
   has a `date-time`.
 
-The client finds each Jackson module on the class path.
+The client finds each Jackson module on the class path. The steps on
+this page use `javac` and put the jar files into `lib`. Download them
+from Maven Central:
+
+```bash
+mkdir -p lib
+maven=https://repo1.maven.org/maven2/com/fasterxml/jackson
+for jar in core/jackson-databind core/jackson-core core/jackson-annotations datatype/jackson-datatype-jsr310; do
+  name=${jar#*/}
+  curl -fsSL "$maven/$jar/2.18.6/$name-2.18.6.jar" -o "lib/$name-2.18.6.jar"
+done
+```
+
+With Gradle or Maven, add `jackson-databind` and
+`jackson-datatype-jsr310` to the dependencies of your build in place of
+the jar files.
 
 ## Create the Skmtc project and install the generators
 
@@ -42,7 +57,8 @@ skmtc install @skmtc/gen-java-jackson @skmtc/gen-java-http petstore --json
 
 The `installed` list of the last command has the two generators. For
 what the commands do, see
-[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project).
+[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project)
+and [Install the two generators](generate-an-sdk.md#install-the-two-generators).
 
 ## Set the settings
 
@@ -93,15 +109,15 @@ package:
 - a service for each tag, such as `PetService.java`;
 - `Api.java`, which gives each service.
 
-## Compile the package
-
-Build your project with your build tool. The build compiles the
-generated files and the three client files with no error.
-
 ## Make one call
 
-Write a class in another package, such as
-`src/main/java/com/acme/app/Main.java`:
+Make the folder of another package:
+
+```bash
+mkdir -p src/main/java/com/acme/app
+```
+
+Write the class `src/main/java/com/acme/app/Main.java`:
 
 ```java
 package com.acme.app;
@@ -129,7 +145,19 @@ the document. Each tag is a service (`api.pet()`). The name of a method
 comes from its HTTP method and its path: `GET /pet/{petId}` gives
 `getApiPetPetId`.
 
-Run the class. The output is the pet, such as:
+Compile the package and the class into `build`:
+
+```bash
+javac --release 17 -cp "lib/*" -d build $(find src/main/java -name "*.java")
+```
+
+The command shows no error. Then run the class:
+
+```bash
+java -cp "build:lib/*" com.acme.app.Main
+```
+
+The output is the pet, such as:
 
 ```text
 Pet[id=7, name=doggie, category=Category[id=1, name=Dogs], photoUrls=[https://example.com/dog.png], tags=[], status=AVAILABLE]
@@ -140,10 +168,8 @@ A status outside 200 to 299 throws an `ApiException`. See the
 
 ## If two models have one name
 
-The second model gets a number, such as `PetTag2`. `parseIssues` has a
-`DUPLICATE_NAME` warning. To choose the names, see
-[Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone of
-`@skmtc/gen-java-jackson`, `src/base.ts` has the names.
+See [Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone
+of `@skmtc/gen-java-jackson`, `src/base.ts` has the names.
 
 ## Limits
 

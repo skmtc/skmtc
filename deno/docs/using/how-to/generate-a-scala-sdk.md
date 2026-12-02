@@ -13,9 +13,8 @@ each language are on [the SDK page of all languages](generate-an-sdk.md).
 ## What you need
 
 - Scala 3.3 or later, with Scala CLI or sbt. The steps use Scala CLI.
-- The Skmtc CLI. See [Install the CLI](generate-an-sdk.md#install-the-cli).
-- Your OpenAPI document. See
-  [Get the OpenAPI document](generate-an-sdk.md#get-the-openapi-document).
+- The Skmtc CLI and your OpenAPI document. See
+  [Install the CLI](generate-an-sdk.md#install-the-cli).
 
 ## Create the Scala project
 
@@ -48,7 +47,8 @@ skmtc install @skmtc/gen-scala-circe @skmtc/gen-scala-sttp petstore --json
 
 The `installed` list of the second command has the two generators. For
 what the two commands do, see
-[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project).
+[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project)
+and [Install the two generators](generate-an-sdk.md#install-the-two-generators).
 
 ## Set the settings
 
@@ -121,12 +121,12 @@ import sttp.client4.*
   println(pet)
 ```
 
-Replace `https://api.example.com/api/v3` with the URL of your API. For
-Petstore 3, the URL ends with `/api/v3`, the path of the `servers` URL of
-the document. The second argument of `Client` is the list of headers of
-each request, such as a token. Each tag is a service (`client.pet`). The
-name of a method comes from its HTTP method and its path:
-`GET /pet/{petId}` gives `getApiPetPetId`.
+Replace `https://api.example.com/api/v3` with the URL of your API. The
+second argument of `Client` is the list of headers of each request,
+such as a token. Each tag is a service (`client.pet`).
+`GET /pet/{petId}` gives the method `getApiPetPetId`. For the URL and
+the parts of a method name, see
+[The URL of the API and the method names](generate-an-sdk.md#the-url-of-the-api-and-the-method-names).
 
 ```bash
 scala-cli run .
@@ -143,10 +143,8 @@ A status outside 200 to 299 gives a `Left` with an `ApiError`. See the
 
 ## If two models have one name
 
-The second model gets a number, such as `PetTag2`. `parseIssues` has a
-`DUPLICATE_NAME` warning. To choose the names, see
-[Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone of
-`@skmtc/gen-scala-circe`, `src/base.ts` has the names.
+See [Fix a name clash](generate-an-sdk.md#fix-a-name-clash). In a clone
+of `@skmtc/gen-scala-circe`, `src/base.ts` has the names.
 
 ## Limits
 

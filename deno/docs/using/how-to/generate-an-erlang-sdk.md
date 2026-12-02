@@ -13,9 +13,8 @@ language are on [the SDK page of all languages](generate-an-sdk.md).
 ## What you need
 
 - Erlang/OTP 27 or later, and rebar3.
-- The Skmtc CLI. See [Install the CLI](generate-an-sdk.md#install-the-cli).
-- Your OpenAPI document. See
-  [Get the OpenAPI document](generate-an-sdk.md#get-the-openapi-document).
+- The Skmtc CLI and your OpenAPI document. See
+  [Install the CLI](generate-an-sdk.md#install-the-cli).
 
 ## Create the Erlang application
 
@@ -45,7 +44,8 @@ skmtc install @skmtc/gen-erlang-json @skmtc/gen-erlang-httpc petstore --json
 
 The `installed` list of the second command has the two generators. For
 what the two commands do, see
-[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project).
+[Create the Skmtc project](generate-an-sdk.md#create-the-skmtc-project)
+and [Install the two generators](generate-an-sdk.md#install-the-two-generators).
 
 ## Set the settings
 
@@ -113,11 +113,10 @@ io:format("~p~n", [pet_api:get_api_pet_pet_id(Client, 7)]),
 halt().'
 ```
 
-Replace `https://api.example.com/api/v3` with the URL of your API. For
-Petstore 3, the URL ends with `/api/v3`, the path of the `servers` URL of
-the document. Each tag is a module (`pet_api`). The name of a function
-comes from its HTTP method and its path: `GET /pet/{petId}` gives
-`get_api_pet_pet_id`.
+Replace `https://api.example.com/api/v3` with the URL of your API. Each
+tag is a module (`pet_api`). `GET /pet/{petId}` gives the function
+`get_api_pet_pet_id`. For the URL and the parts of a function name, see
+[The URL of the API and the method names](generate-an-sdk.md#the-url-of-the-api-and-the-method-names).
 
 The output is `{ok, Pet}`, with the pet as a map, such as:
 

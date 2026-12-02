@@ -52,15 +52,7 @@ Recipes for specific problems.
 - [Use Skmtc in CI/CD](how-to/use-in-ci-cd.md)
 - [Update a schema and regenerate](how-to/update-a-schema.md)
 - [Debug a failing generation](how-to/debug-failing-generation.md)
-- [Make an SDK in another language](how-to/generate-an-sdk.md):
-  [Rust](how-to/generate-a-rust-sdk.md),
-  [Java](how-to/generate-a-java-sdk.md),
-  [C#](how-to/generate-a-csharp-sdk.md),
-  [PHP](how-to/generate-a-php-sdk.md),
-  [Swift](how-to/generate-a-swift-sdk.md),
-  [Scala](how-to/generate-a-scala-sdk.md),
-  [Erlang](how-to/generate-an-erlang-sdk.md) and
-  [Ruby](how-to/generate-a-ruby-sdk.md)
+- [Make an SDK in another language](how-to/generate-an-sdk.md)
 
 ## Recipes
 
