@@ -39,7 +39,8 @@ The engine lives here. Three context classes, one per pipeline phase:
   order, in `#nameComponentModels` (first use of the projection), and
   any other model in `#toModelIdentity`. `#nameOperations` names each
   operation of the document, in one walk, at the first use of an
-  operation projection class. The walk names each declared class.
+  operation projection class. The walk names each declared class, for
+  the operations that its generator takes (`#takesOperation`).
   `#toOperationIdentity` names any other operation. Only the engine claims: the
   naming statics read (`findModelName`, `findOperationName`).
   `#toCandidate` asks the generator for the export path of a name with

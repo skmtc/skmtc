@@ -484,8 +484,12 @@ project that fixes the names. Default: `{}`. In core, the type is
   never gets the name that another component asks for: with `Pet`,
   `pet` and `Pet2`, the names are `Pet`, `Pet3` and `Pet2`.
 
+  The names of the models do not depend on `include`, on `skip`, or on
+  the order in which a run gets to the models. A model can thus have a
+  counter because of a model that is in no output.
+
   Operations get their names in the same way. The first time a run
-  names an operation, core names each operation of the document, for
+  names an operation, core names the operations of the document, for
   each operation projection class that a generator declares. The order
   is the order of `paths`, then the order of the methods of a path.
   Two paths that differ only in punctuation or case can give one name:
@@ -493,9 +497,13 @@ project that fixes the names. Default: `{}`. In core, the type is
   `createApiOrders2`. An Index is one definition for all its
   operations, and gets no counter.
 
-  The names do not depend on `include`, on `skip`, or on the order in
-  which a run gets to the models and the operations. A definition can
-  thus have a counter because of one that is in no output.
+  The names of the operations do not depend on the order in which a
+  run gets to them. They do depend on which operations the generator
+  takes. An operation claims no name when `isSupported` of the
+  generator refuses it, or when `include` or `skip` leaves it out. A
+  generator can write one definition for many operations, as
+  `@skmtc/gen-express` writes `app`. The first operation that it takes
+  must then have the name with no counter.
 
   To choose the names, give one of the two definitions another name.
   Use the name enrichment of the generator if it has one, or change

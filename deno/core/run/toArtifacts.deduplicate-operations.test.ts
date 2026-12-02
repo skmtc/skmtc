@@ -27,7 +27,7 @@ import type { ModelProjectionConstructorArgs } from '@/dsl/model/types.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
-import type { GenerateSettings } from '@/types/Settings.ts'
+import type { ClientSettings, GenerateSettings } from '@/types/Settings.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 
@@ -690,4 +690,99 @@ Deno.test('generate.deduplicate - a document with no clash gives the bytes of co
   assert(Object.keys(fromSubject.artifacts).length > 100)
   assertEquals(await toSha256(fromSubject.artifacts), REMOTE_COM_ON_MAIN)
   assertEquals(await toSha256(fromName.artifacts), REMOTE_COM_ON_MAIN)
+})
+
+/**
+ * A generator that writes one definition for all the operations of a file,
+ * as `@skmtc/gen-express` writes `app`: each operation gives the same name,
+ * the first one inserts the definition, and each one adds a line to it.
+ */
+const AccumulatorBase = toOasOperationProjectionBase<Enrichments>(FileSnippet, {
+  id: 'operations',
+  toIdentifierName: () => 'app',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: () => '@/routes.generated.txt'
+})
+
+class Accumulator extends AccumulatorBase {
+  routes: string[] = []
+
+  override toString(): string {
+    return this.routes.join(', ')
+  }
+}
+
+type AccumulatorRunArgs = {
+  settings?: Pick<ClientSettings, 'include' | 'skip'>
+  isSupported?: (operation: OasOperation) => boolean
+  onArtifact?: (path: string, content: string) => void
+}
+
+const runAccumulator = ({ settings, isSupported = () => true, onArtifact }: AccumulatorRunArgs) => {
+  const stack = {
+    operations: toOasOperationEntry({
+      id: 'operations',
+      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      projections: [Accumulator],
+      isSupported: ({ operation }) => isSupported(operation),
+      transform: ({ context, operation }) => {
+        const exportPath = Accumulator.toExportPath({ operation, enrichments: noEnrichments, variant: 'main' })
+        const app =
+          context.findDefinition({ name: 'app', exportPath }) ??
+          context.insertOperation({ projection: Accumulator, operation }).definition
+
+        assert(app.value instanceof Accumulator)
+        app.value.routes.push(`${operation.method} ${operation.path}`)
+      }
+    })
+  }
+
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
+  const generators = <E = undefined>(): GeneratorsMapContainer<E> => stack
+
+  return toArtifacts({
+    traceId: 'trace',
+    spanId: 'span',
+    document: { type: 'oas', value: operationClash },
+    settings: { basePath: './src', ...settings },
+    toGeneratorConfigMap: generators,
+    startAt: 0,
+    silent: true,
+    stackTrail: new StackTrail(['TEST']),
+    onArtifact
+  })
+}
+
+/** The file of the accumulator in a plain run, after a run that gives each file when it is complete gave the same. */
+const toRoutesBothWays = (args: Omit<AccumulatorRunArgs, 'onArtifact'>): string => {
+  const plain = runAccumulator(args)
+  const given: Record<string, string> = {}
+  const released = runAccumulator({ ...args, onArtifact: (path, content) => (given[path] = content) })
+
+  assertEquals(toIssues(plain, 'RUN_FAILED'), [])
+  assertEquals(toIssues(released, 'RUN_FAILED'), [])
+  assertEquals(toIssues(plain, 'DUPLICATE_NAME'), [])
+  assertEquals(given, plain.artifacts)
+
+  return plain.artifacts['src/routes.generated.txt']
+}
+
+Deno.test('generate.deduplicate - one definition for many operations keeps its name and gets no warning', () => {
+  assertEquals(toRoutesBothWays({}), 'def app = post /orders, post /orders., post /Orders/, post /users')
+})
+
+Deno.test('generate.deduplicate - an operation that the generator does not take claims no name: the first one it takes has the name', () => {
+  // The trap: the first operation of the document is not the first of the
+  // run. With a name for each operation of the document, the definition
+  // would be `app2`, and each later operation would insert one more.
+  const expected = 'def app = post /orders., post /Orders/, post /users'
+
+  assertEquals(toRoutesBothWays({ isSupported: ({ path }) => path !== '/orders' }), expected)
+  assertEquals(toRoutesBothWays({ settings: { skip: [{ operations: { '/orders': { post: [] } } }] } }), expected)
+  assertEquals(
+    toRoutesBothWays({
+      settings: { include: [{ operations: { '/orders.': { post: [] }, '/Orders/': { post: [] }, '/users': { post: [] } } }] }
+    }),
+    expected
+  )
 })
