@@ -130,6 +130,16 @@ Deno.test('ScalaParameter writes the default that it is given, and None for no v
   )
 })
 
+Deno.test('ScalaParameter keeps the typed name and the default as two named parts', () => {
+  const limit = new ScalaParameter({ name: 'limit', type: 'Option[Long]', required: false })
+  const petId = new ScalaParameter({ name: 'petId', type: 'Long' })
+
+  assertEquals(`${limit.typedName}`, 'limit: Option[Long]')
+  assertEquals(`${limit.default}`, ' = None')
+  assertEquals(`${petId.typedName}`, 'petId: Long')
+  assertEquals(`${petId.default}`, '')
+})
+
 Deno.test('ScalaParameter writes val before a member of a class', () => {
   assertEquals(
     `${new ScalaParameter({ name: 'value', type: 'String', member: true })}`,
@@ -215,6 +225,15 @@ Deno.test('ScalaTrait with no self type renders its members only', () => {
     `${createTrait('Named')}${new ScalaTrait({ members: ['def name: String'] })}`,
     'trait Named:\n  def name: String',
   )
+})
+
+Deno.test('ScalaTrait keeps the self type and the members as two named parts', () => {
+  const services = new ScalaTrait({ selfType: 'Client', members: ['lazy val pets = PetsService(this)'] })
+  const named = new ScalaTrait({ members: ['def name: String'] })
+
+  assertEquals(`${services.selfType}`, '  this: Client =>\n\n')
+  assertEquals(`${named.selfType}`, '')
+  assertEquals(`${services.members}`, '  lazy val pets = PetsService(this)')
 })
 
 Deno.test('ScalaMethod renders a parameter on each line, the result and the body', () => {

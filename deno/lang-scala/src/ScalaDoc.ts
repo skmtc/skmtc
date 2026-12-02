@@ -44,6 +44,10 @@ export class ScalaDoc {
       : ScalaList.toLines(described.map((param) => new ScalaDocParam(param)))
   }
 
+  // The description and the `@param` lines can be producers, and the
+  // escapes, the lines and the form (one line or a block) come from their
+  // text. That text is known only when the comment renders, so the work
+  // is here and not in the constructor.
   toString(): string {
     const [first = '', ...rest] = `${ScalaList.toParagraphs([this.description, this.params])}`
       .replaceAll('*/', '*&#47;')

@@ -1,6 +1,6 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaMembers } from '@/src/ScalaMembers.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
+import type { ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaTrait}. */
 export type ScalaTraitArgs = {
@@ -24,24 +24,25 @@ export type ScalaTraitArgs = {
  * renders, so the array can grow after the constructor.
  */
 export class ScalaTrait {
-  selfType: ScalaSelfType | undefined
+  /** The first lines of the body: the self type and a blank line, or nothing. */
+  selfType: ScalaSelfType | ScalaNoSelfType
   members: ScalaMembers
-  /** The self type and the members, with a blank line between them. */
-  body: ScalaList
 
   constructor({ selfType, members }: ScalaTraitArgs) {
-    this.selfType = selfType === undefined ? undefined : new ScalaSelfType(selfType)
+    this.selfType = selfType === undefined ? new ScalaNoSelfType() : new ScalaSelfType(selfType)
     this.members = new ScalaMembers(members)
-    this.body = ScalaList.toParagraphs([this.selfType, this.members])
   }
 
   toString(): string {
     return `:
-${this.body}`
+${this.selfType}${this.members}`
   }
 }
 
-/** The self type of a trait, as the first line of its body: `this: Client =>`. */
+/**
+ * The self type of a trait, as the first line of its body, and a blank
+ * line before the members: `this: Client =>`.
+ */
 class ScalaSelfType {
   type: string
 
@@ -50,6 +51,15 @@ class ScalaSelfType {
   }
 
   toString(): string {
-    return `  this: ${this.type} =>`
+    return `  this: ${this.type} =>
+
+`
+  }
+}
+
+/** A trait with no self type: its body starts with the members. */
+class ScalaNoSelfType {
+  toString(): string {
+    return ''
   }
 }

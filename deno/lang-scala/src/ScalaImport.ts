@@ -43,11 +43,26 @@ export const hasScalaImportFields = (entry: object): entry is ScalaImportFields 
 export class ScalaImport extends ImportBase {
   module: string
   names: string[]
+  /**
+   * What follows the package: `*`, one name, or the names in braces. Each
+   * name is in it once, and the names are sorted. A wildcard imports every
+   * name, so the other names are not written beside it.
+   */
+  selector: string | ScalaSelectors
 
   constructor({ module, names }: ScalaImportArgs) {
     super()
     this.module = module
     this.names = names
+
+    const unique = Array.from(new Set(names)).toSorted()
+    const [first] = unique
+
+    this.selector = unique.includes(WILDCARD)
+      ? WILDCARD
+      : unique.length === 1
+      ? first
+      : new ScalaSelectors(unique)
   }
 
   /** One package is one import. */
@@ -62,22 +77,9 @@ export class ScalaImport extends ImportBase {
     return new ScalaImport({ module: this.module, names: [...this.names, ...names] })
   }
 
-  /**
-   * One import: `import io.circe.Json`, `import io.circe.{Decoder, Encoder}`
-   * with the names sorted, or `import io.circe.syntax.*`. A wildcard
-   * imports every name, so the other names are not written beside it.
-   */
+  /** One import: `import io.circe.Json`, `import io.circe.{Decoder, Encoder}` or `import io.circe.syntax.*`. */
   override toString(): string {
-    const names = Array.from(new Set(this.names)).toSorted()
-    const [first] = names
-
-    const selector = names.includes(WILDCARD)
-      ? WILDCARD
-      : names.length === 1
-      ? first
-      : new ScalaSelectors(names)
-
-    return `import ${this.module}.${selector}`
+    return `import ${this.module}.${this.selector}`
   }
 }
 

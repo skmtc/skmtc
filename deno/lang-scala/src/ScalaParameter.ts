@@ -1,5 +1,4 @@
 import type { Stringable } from '@skmtc/core/Stringable'
-import { ScalaList } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaParameter}. */
 export type ScalaParameterArgs = {
@@ -40,8 +39,10 @@ export class ScalaParameter {
   name: string
   type: Stringable
   defaultValue: Stringable | undefined
-  /** The name with its type, and then the default of a parameter that has one. */
-  declaration: ScalaList
+  /** The name with its type: `limit: Option[Long]`. */
+  typedName: ScalaTypedName
+  /** What follows the type: ` = None`, or nothing for a parameter with no default. */
+  default: ScalaDefault | ScalaNoDefault
 
   constructor(
     { name, type, required = true, member = false, defaultValue = required ? undefined : ABSENT }:
@@ -50,14 +51,35 @@ export class ScalaParameter {
     this.name = name
     this.type = type
     this.defaultValue = defaultValue
+    this.typedName = new ScalaTypedName({ name, type, member })
 
-    this.declaration = new ScalaList([new ScalaTypedName({ name, type, member }), defaultValue], {
-      separator: ' = ',
-    })
+    this.default = defaultValue === undefined
+      ? new ScalaNoDefault()
+      : new ScalaDefault(defaultValue)
   }
 
   toString(): string {
-    return `${this.declaration}`
+    return `${this.typedName}${this.default}`
+  }
+}
+
+/** The default of a parameter, after its type: ` = None`. */
+class ScalaDefault {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return ` = ${this.value}`
+  }
+}
+
+/** A parameter with no default: a caller must give a value. */
+class ScalaNoDefault {
+  toString(): string {
+    return ''
   }
 }
 

@@ -169,3 +169,16 @@ Deno.test('ScalaImport merges two imports of one package into the names of both'
   assertEquals(merged.mergeKey(), 'io.circe')
   assertEquals(`${merged}`, 'import io.circe.{Decoder, Encoder}')
 })
+
+Deno.test('ScalaImport chooses its selector in the constructor: each name once, sorted, and a wildcard over names', () => {
+  const repeated = new ScalaImport({ module: 'io.circe', names: ['Encoder', 'Decoder', 'Encoder'] })
+  const one = new ScalaImport({ module: 'io.circe', names: ['Json', 'Json'] })
+  const wildcard = new ScalaImport({ module: 'io.circe.syntax', names: ['asJson', '*'] })
+
+  assertEquals(`${repeated.selector}`, '{Decoder, Encoder}')
+  assertEquals(one.selector, 'Json')
+  assertEquals(wildcard.selector, '*')
+  assertEquals(`${repeated}`, 'import io.circe.{Decoder, Encoder}')
+  assertEquals(`${one}`, 'import io.circe.Json')
+  assertEquals(`${wildcard}`, 'import io.circe.syntax.*')
+})
