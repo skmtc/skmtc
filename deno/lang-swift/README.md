@@ -16,7 +16,7 @@ Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 | The language seam | `swift`, `SwiftSnippet`, `SwiftFile`, `SwiftImport`, `SwiftIdentifier`, `SwiftDefinition`, `register`, `defineAndRegister` |
 | Projection base | `toSwiftModelProjectionBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
-| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftEnumCase`, `SwiftOptional`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftComment` |
+| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftOptional`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftComment` |
 | Names and literals | `SwiftName`, `SwiftNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 
 Each module has a path of its own, and a generator imports from those

@@ -9,6 +9,7 @@ import { SwiftInitializer, SwiftParameter } from '@/src/SwiftInitializer.ts'
 import { SwiftList } from '@/src/SwiftList.ts'
 import { SwiftOptional } from '@/src/SwiftOptional.ts'
 import { SwiftProperty } from '@/src/SwiftProperty.ts'
+import { SwiftStringCase } from '@/src/SwiftStringCase.ts'
 import { SwiftTypeBody } from '@/src/SwiftTypeBody.ts'
 
 Deno.test('SwiftList leaves out an absent item and keeps a falsy value', () => {
@@ -127,6 +128,20 @@ Deno.test('SwiftEnumCase refuses a raw value with a payload', () => {
     Error,
     "The case 'cat' has a raw value and a payload"
   )
+})
+
+Deno.test('SwiftStringCase writes the string only where the name is not the string', () => {
+  assertEquals(`${new SwiftStringCase({ name: 'shipped', value: 'shipped' })}`, 'case shipped')
+  assertEquals(
+    `${new SwiftStringCase({ name: 'inProgress', value: 'in_progress' })}`,
+    'case inProgress = "in_progress"'
+  )
+  // A keyword in backticks is not its string.
+  assertEquals(
+    `${new SwiftStringCase({ name: '`default`', value: 'default' })}`,
+    'case `default` = "default"'
+  )
+  assertEquals(`${new SwiftStringCase({ name: 'value', value: '' })}`, 'case value = ""')
 })
 
 Deno.test('SwiftTypeBody renders what the type inherits from, and its members', () => {

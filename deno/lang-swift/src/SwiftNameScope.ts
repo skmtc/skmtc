@@ -26,12 +26,13 @@ export class SwiftNameScope {
   #toNumbered(name: string): string {
     // A name in backticks is a keyword, and a keyword with a number is not one.
     const plain = name.replaceAll('`', '')
-    let number = 2
 
-    while (this.#taken.has(`${plain}${number}`)) {
-      number += 1
-    }
+    // One more candidate than the names that are taken: one of them is free.
+    const candidates = Array.from(
+      { length: this.#taken.size + 1 },
+      (_, index) => `${plain}${index + 2}`
+    )
 
-    return `${plain}${number}`
+    return candidates.find(candidate => !this.#taken.has(candidate)) ?? plain
   }
 }

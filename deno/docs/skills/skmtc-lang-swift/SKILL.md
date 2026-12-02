@@ -160,6 +160,7 @@ such as `swift-format format --in-place`.
 | `SwiftInitializer({ parameters, statements, exported? })` | `public init(…) { … }`, one parameter on each line |
 | `SwiftParameter({ name, type, defaultValue? })` | `notes: String? = nil` |
 | `SwiftEnumCase({ name, rawValue?, payload? })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
+| `SwiftStringCase({ name, value })` | A case of an enum of strings, or a key of `CodingKeys`: `case shipped` where the name is the string, and `case inProgress = "in_progress"` where it is not |
 | `SwiftOptional({ type, optional })` | `String?`, or `String` |
 | `SwiftAccess({ exported? })` | `public `, or nothing |
 | `SwiftComment(text)` | `/// text` on each line, or nothing |

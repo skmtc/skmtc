@@ -25,6 +25,7 @@
     "./SwiftProperty": "./src/SwiftProperty.ts",
     "./SwiftInitializer": "./src/SwiftInitializer.ts",
     "./SwiftEnumCase": "./src/SwiftEnumCase.ts",
+    "./SwiftStringCase": "./src/SwiftStringCase.ts",
     "./SwiftName": "./src/SwiftName.ts",
     "./SwiftNameScope": "./src/SwiftNameScope.ts",
     "./toInlineTypeName": "./src/toInlineTypeName.ts",

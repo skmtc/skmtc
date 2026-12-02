@@ -13,7 +13,8 @@
  * - Producers for Swift syntax: {@link SwiftTypeBody},
  *   {@link SwiftInheritance}, {@link SwiftProperty},
  *   {@link SwiftInitializer}, {@link SwiftParameter},
- *   {@link SwiftEnumCase}, {@link SwiftOptional}, {@link SwiftAccess},
+ *   {@link SwiftEnumCase}, {@link SwiftStringCase}, {@link SwiftOptional},
+ *   {@link SwiftAccess},
  *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList} and
  *   {@link SwiftComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
@@ -84,6 +85,7 @@ export {
   type SwiftParameterArgs
 } from '@/src/SwiftInitializer.ts'
 export { SwiftEnumCase, type SwiftEnumCaseArgs } from '@/src/SwiftEnumCase.ts'
+export { SwiftStringCase, type SwiftStringCaseArgs } from '@/src/SwiftStringCase.ts'
 
 export { SwiftName } from '@/src/SwiftName.ts'
 export { SwiftNameScope } from '@/src/SwiftNameScope.ts'
