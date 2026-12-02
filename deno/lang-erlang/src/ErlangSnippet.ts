@@ -1,11 +1,12 @@
-import type { Lang } from '@skmtc/core'
-import { SnippetBase, type GeneratedValue } from '@skmtc/core/dsl'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Lang } from '@skmtc/core/Lang'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
 import { erlang } from '@/src/ErlangLang.ts'
 import {
-  register,
   defineAndRegister,
+  type ErlangDefineAndRegisterArgs,
   type ErlangRegisterArgs,
-  type ErlangDefineAndRegisterArgs
+  register,
 } from '@/src/register.ts'
 import type { ErlangDefinition } from '@/src/ErlangDefinition.ts'
 
@@ -30,7 +31,7 @@ export class ErlangSnippet extends SnippetBase {
 
   /** Makes an {@link ErlangDefinition} from `value` and registers it at `destinationPath`. */
   defineAndRegister<Value extends GeneratedValue>(
-    args: ErlangDefineAndRegisterArgs<Value>
+    args: ErlangDefineAndRegisterArgs<Value>,
   ): ErlangDefinition<Value> {
     return defineAndRegister(this.context, args)
   }

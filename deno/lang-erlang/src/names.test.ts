@@ -1,14 +1,16 @@
 import { assertEquals, assertThrows } from '@std/assert'
 import { ErlangAtom } from '@/src/ErlangAtom.ts'
+import { ErlangBinary } from '@/src/ErlangBinary.ts'
 import { ErlangFile } from '@/src/ErlangFile.ts'
 import { ErlangIdentifier } from '@/src/ErlangIdentifier.ts'
 import { erlang, MODULE_SCOPE } from '@/src/ErlangLang.ts'
 import { ErlangName } from '@/src/ErlangName.ts'
+import { ErlangSignature } from '@/src/ErlangSignature.ts'
+import { ErlangString } from '@/src/ErlangString.ts'
+import { ErlangVariable } from '@/src/ErlangVariable.ts'
 import { createFunction, createModule, createType } from '@/src/createIdentifier.ts'
 import { isPlainAtom } from '@/src/keywords.ts'
-import { toBinaryLiteral } from '@/src/toBinaryLiteral.ts'
 import { toModuleName } from '@/src/toModuleName.ts'
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 Deno.test('ErlangName writes a module name in lower case with underscores', () => {
   assertEquals(new ErlangName('PetStatus').toAtom(), 'pet_status')
@@ -30,15 +32,16 @@ Deno.test('ErlangName gives a plain atom for any text', () => {
 
   const texts = ['2fa', '', '+1', 'End', 'Café', '名前', 'PetStatus']
 
-  assertEquals(texts.map(text => isPlainAtom(new ErlangName(text).toAtom())), texts.map(() => true))
+  assertEquals(
+    texts.map((text) => isPlainAtom(new ErlangName(text).toAtom())),
+    texts.map(() => true),
+  )
 })
 
-Deno.test('ErlangName writes a variable with a capital first letter', () => {
-  assertEquals(new ErlangName('pet_id').toVariable(), 'PetId')
-  assertEquals(new ErlangName('HTTPServer').toVariable(), 'HttpServer')
-  assertEquals(new ErlangName('2fa').toVariable(), 'V2Fa')
-  // The trap: `_` alone is the variable that binds nothing.
-  assertEquals(new ErlangName('_').toVariable(), 'V')
+Deno.test('ErlangVariable has its own name at each depth', () => {
+  assertEquals(`${new ErlangVariable({ name: 'Value', depth: 0 })}`, 'Value')
+  // The trap: Erlang warns about an inner variable with the name of an outer one.
+  assertEquals(`${new ErlangVariable({ name: 'Value', depth: 2 })}`, 'Value2')
 })
 
 Deno.test('ErlangAtom keeps the text and quotes what Erlang does not read as an atom', () => {
@@ -54,19 +57,25 @@ Deno.test('ErlangAtom keeps the text and quotes what Erlang does not read as an 
   assertEquals(`${new ErlangAtom('名前')}`, "'名前'")
 })
 
-Deno.test('toStringLiteral writes a string that Erlang reads back', () => {
-  assertEquals(toStringLiteral('a"b\\c\n'), '"a\\"b\\\\c\\n"')
-  assertEquals(toStringLiteral("it's"), '"it\'s"')
-  assertEquals(toStringLiteral('a\u0001b'), '"a\\x{1}b"')
-  // Half of a surrogate pair is U+FFFD.
-  assertEquals(toStringLiteral('a\uD83Db'), '"a�b"')
+Deno.test('ErlangAtom refuses text that an atom cannot hold', () => {
+  assertEquals(`${new ErlangAtom('x'.repeat(255))}`, 'x'.repeat(255))
+  // The trap: the Erlang compiler stops at an atom of 256 characters (`illegal atom`).
+  assertThrows(() => new ErlangAtom('x'.repeat(256)), Error, 'at most 255 characters')
 })
 
-Deno.test('toBinaryLiteral gives text outside ASCII the type utf8', () => {
-  assertEquals(toBinaryLiteral('status'), '<<"status">>')
-  assertEquals(toBinaryLiteral('a"b'), '<<"a\\"b">>')
+Deno.test('ErlangString writes a string that Erlang reads back', () => {
+  assertEquals(`${new ErlangString('a"b\\c\n')}`, '"a\\"b\\\\c\\n"')
+  assertEquals(`${new ErlangString("it's")}`, '"it\'s"')
+  assertEquals(`${new ErlangString('a\u0001b')}`, '"a\\x{1}b"')
+  // Half of a surrogate pair is U+FFFD.
+  assertEquals(`${new ErlangString('a\uD83Db')}`, '"a�b"')
+})
+
+Deno.test('ErlangBinary gives text outside ASCII the type utf8', () => {
+  assertEquals(`${new ErlangBinary('status')}`, '<<"status">>')
+  assertEquals(`${new ErlangBinary('a"b')}`, '<<"a\\"b">>')
   // The trap: with no type, Erlang takes one byte from each character.
-  assertEquals(toBinaryLiteral('名前'), '<<"名前"/utf8>>')
+  assertEquals(`${new ErlangBinary('名前')}`, '<<"名前"/utf8>>')
 })
 
 Deno.test('toModuleName is the name of the file', () => {
@@ -79,7 +88,7 @@ Deno.test('toModuleName refuses a file that cannot be a module', () => {
   assertThrows(
     () => toModuleName('@/order_model.generated.erl'),
     Error,
-    'set settings.generatedSuffix to ""'
+    'set settings.generatedSuffix to ""',
   )
   assertThrows(() => toModuleName('@/OrderModel.erl'), Error, 'ErlangName(name).toAtom()')
   assertThrows(() => toModuleName('@/end.erl'), Error, 'is not a plain atom')
@@ -96,14 +105,14 @@ Deno.test('an identifier is keyed by its kind, its name and its arity', () => {
   assertEquals(createType('t').declarationKey(), 'type t/0')
   assertEquals(createFunction('t', { arity: 0 }).declarationKey(), 'function t/0')
   assertEquals(createFunction('t', { arity: 2 }).declarationKey(), 'function t/2')
-  assertEquals(createFunction('decode', { arity: 1 }).signature, 'decode/1')
+  assertEquals(`${new ErlangSignature(createFunction('decode', { arity: 1 }))}`, 'decode/1')
 })
 
 Deno.test('a function with no arity stops the run', () => {
   assertThrows(
     () => new ErlangIdentifier({ name: 'decode', type: 'function' }),
     Error,
-    "The function 'decode' has no arity"
+    "The function 'decode' has no arity",
   )
 })
 
@@ -115,7 +124,7 @@ Deno.test('the Lang makes Erlang identifiers and refuses a kind of another langu
   assertThrows(
     () => erlang.toIdentifier({ name: 'Pet', type: 'class' }),
     Error,
-    'Unknown Erlang entity type: class'
+    'Unknown Erlang entity type: class',
   )
 })
 
@@ -129,8 +138,11 @@ Deno.test('a file is the module that its name says', () => {
 
   assertEquals(file.moduleName, 'order_model')
   assertEquals(
-    `${file}`,
-    '%% Code generated by Skmtc. DO NOT EDIT.\n-module(order_model).\n'
+    `${file}`.startsWith('%% Code generated by Skmtc. DO NOT EDIT.\n-module(order_model).\n'),
+    true,
   )
-  assertEquals(`${erlang.toImport({ identifier: createModule('pet_model'), module: '@/pet_model.erl' })}`, '')
+  assertEquals(
+    `${erlang.toImport({ identifier: createModule('pet_model'), module: '@/pet_model.erl' })}`,
+    '',
+  )
 })

@@ -9,15 +9,19 @@
  * - The language seam: {@link erlang} (the `Lang`), {@link ErlangSnippet},
  *   {@link ErlangFile}, {@link ErlangImport}, {@link ErlangIdentifier},
  *   {@link ErlangDefinition}, the `register` functions and the projection
- *   bases for a model, an operation and an Index.
- * - Producers for Erlang syntax: {@link ErlangList},
- *   {@link ErlangIndented}, {@link ErlangComment}, {@link ErlangDoc},
- *   {@link ErlangAtom}, {@link ErlangClause}, {@link ErlangCase},
- *   {@link ErlangFun}, {@link ErlangFunction}, {@link ErlangModule} and
- *   {@link ErlangMapType}. Each is a class that
- *   stores its parts and renders them in `toString()`.
- * - Names and literals: {@link ErlangName}, {@link toModuleName},
- *   {@link toStringLiteral}, {@link toBinaryLiteral} and the reserved
+ *   bases for a model and an operation.
+ * - Producers for Erlang syntax. Each is a class that stores its parts and
+ *   renders them in `toString()`: lists ({@link ErlangList},
+ *   {@link ErlangIndented}), documentation ({@link ErlangComment},
+ *   {@link ErlangDoc}), literals ({@link ErlangAtom}, {@link ErlangBinary},
+ *   {@link ErlangString}, {@link ErlangVariable}), types
+ *   ({@link ErlangRemoteType}, {@link ErlangLocalType}), expressions
+ *   ({@link ErlangCall}, {@link ErlangRemoteCall}, {@link ErlangFunRef}, {@link ErlangRemoteFunRef},
+ *   {@link ErlangTuple}, {@link ErlangMap}, {@link ErlangMapUpdate},
+ *   {@link ErlangAssociation}, {@link ErlangExactAssociation},
+ *   {@link ErlangCase}, {@link ErlangClause}, {@link ErlangFun}) and
+ *   {@link ErlangFunction}.
+ * - Names: {@link ErlangName}, {@link toModuleName} and the reserved
  *   words.
  *
  * Each module also has an export path of its own
@@ -35,58 +39,75 @@ export const fileExtensions = ['.erl'] as const
 
 export { erlang, MODULE_SCOPE } from '@/src/ErlangLang.ts'
 export { ErlangSnippet } from '@/src/ErlangSnippet.ts'
-export {
-  ErlangFile,
-  ErlangExport,
-  GENERATED_NOTICE,
-  type ErlangFileArgs,
-  type ErlangExportArgs
-} from '@/src/ErlangFile.ts'
+export { ErlangFile, type ErlangFileArgs, GENERATED_NOTICE } from '@/src/ErlangFile.ts'
+export { ErlangExport, type ErlangExportArgs } from '@/src/ErlangExport.ts'
+export { ErlangSignature, type ErlangSignatureArgs } from '@/src/ErlangSignature.ts'
 export { ErlangImport, type ErlangImportArgs } from '@/src/ErlangImport.ts'
 export {
   ErlangIdentifier,
-  isErlangIdentifier,
   type ErlangIdentifierArgs,
-  type ErlangIdentifierType
+  type ErlangIdentifierType,
+  isErlangIdentifier,
 } from '@/src/ErlangIdentifier.ts'
 export { ErlangDefinition, type ErlangDefinitionArgs } from '@/src/ErlangDefinition.ts'
 export {
   createFunction,
+  type CreateFunctionArgs,
   createModule,
   createType,
+  type ErlangEntityType,
   isErlangEntityType,
   toErlangEntityType,
-  type CreateFunctionArgs,
-  type ErlangEntityType
 } from '@/src/createIdentifier.ts'
 export {
-  register,
   defineAndRegister,
+  type ErlangDefineAndRegisterArgs,
   type ErlangRegisterArgs,
-  type ErlangDefineAndRegisterArgs
+  register,
 } from '@/src/register.ts'
 export { toErlangModelProjectionBase } from '@/src/toErlangModelProjectionBase.ts'
 export { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationProjectionBase.ts'
-export { toErlangOasOperationIndexBase } from '@/src/toErlangOasOperationIndexBase.ts'
 
 export { ErlangList, type ErlangListItem, type ErlangListOptions } from '@/src/ErlangList.ts'
 export { ErlangIndented } from '@/src/ErlangIndented.ts'
 export { ErlangComment } from '@/src/ErlangComment.ts'
 export { ErlangDoc, type ErlangDocArgs } from '@/src/ErlangDoc.ts'
 export { ErlangAtom } from '@/src/ErlangAtom.ts'
+export { ErlangBinary } from '@/src/ErlangBinary.ts'
+export { ErlangString } from '@/src/ErlangString.ts'
+export { ErlangQuoted, type ErlangQuotedArgs } from '@/src/ErlangQuoted.ts'
+export { ErlangVariable, type ErlangVariableArgs } from '@/src/ErlangVariable.ts'
+export { ErlangRemoteType, type ErlangRemoteTypeArgs } from '@/src/ErlangRemoteType.ts'
+export { ErlangLocalType } from '@/src/ErlangLocalType.ts'
+export {
+  ErlangCall,
+  type ErlangCallArgs,
+  ErlangRemoteCall,
+  type ErlangRemoteCallArgs,
+} from '@/src/ErlangCall.ts'
+export {
+  ErlangFunRef,
+  type ErlangFunRefArgs,
+  ErlangRemoteFunRef,
+  type ErlangRemoteFunRefArgs,
+} from '@/src/ErlangFunRef.ts'
+export { ErlangTuple } from '@/src/ErlangTuple.ts'
+export { ErlangMap, ErlangMapUpdate, type ErlangMapUpdateArgs } from '@/src/ErlangMap.ts'
+export {
+  ErlangAssociation,
+  type ErlangAssociationArgs,
+  ErlangExactAssociation,
+} from '@/src/ErlangAssociation.ts'
 export { ErlangClause, type ErlangClauseArgs } from '@/src/ErlangClause.ts'
 export { ErlangCase, type ErlangCaseArgs } from '@/src/ErlangCase.ts'
 export { ErlangFun } from '@/src/ErlangFun.ts'
 export {
   ErlangFunction,
   type ErlangFunctionArgs,
-  type ErlangParameter
+  ErlangParameter,
+  type ErlangParameterArgs,
 } from '@/src/ErlangFunction.ts'
-export { ErlangModule, type ErlangModuleArgs } from '@/src/ErlangModule.ts'
-export { ErlangMapType } from '@/src/ErlangMapType.ts'
 
 export { ErlangName } from '@/src/ErlangName.ts'
 export { toModuleName } from '@/src/toModuleName.ts'
-export { toStringLiteral } from '@/src/toStringLiteral.ts'
-export { toBinaryLiteral } from '@/src/toBinaryLiteral.ts'
 export { erlangReservedWords, isPlainAtom } from '@/src/keywords.ts'

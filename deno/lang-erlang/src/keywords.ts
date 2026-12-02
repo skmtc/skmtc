@@ -34,7 +34,7 @@ export const erlangReservedWords: ReadonlySet<string> = new Set([
   'rem',
   'try',
   'when',
-  'xor'
+  'xor',
 ])
 
 /** A name that Erlang reads as an atom with no quotes, when it is not a reserved word. */

@@ -1,22 +1,20 @@
 /**
- * The operation bases through the real engine (`toArtifacts`): a module
- * for each tag, which is an Index, and a function for each operation.
+ * The operation base through the real engine (`toArtifacts`): each
+ * operation is a function in the file of its tag, and the file is the
+ * module.
  */
-import type {
-  GeneratorEntry,
-  GeneratorsMapContainer,
-  OasOperationIndexConstructorArgs
-} from '@skmtc/core'
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/dsl'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core/GeneratorType'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import type { EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { ErlangFunction } from '@/src/ErlangFunction.ts'
-import { ErlangModule } from '@/src/ErlangModule.ts'
-import { toErlangOasOperationIndexBase } from '@/src/toErlangOasOperationIndexBase.ts'
+import { createModule } from '@/src/createIdentifier.ts'
+import { ErlangDefinition } from '@/src/ErlangDefinition.ts'
+import { ErlangDoc } from '@/src/ErlangDoc.ts'
+import { ErlangFunction, ErlangParameter } from '@/src/ErlangFunction.ts'
 import { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationProjectionBase.ts'
 
 const ID = '@test/gen-erlang-api'
@@ -27,39 +25,19 @@ const document = {
   paths: {
     '/pets': {
       get: { tags: ['pets'], responses: { '204': { description: 'None.' } } },
-      post: { tags: ['pets'], responses: { '204': { description: 'None.' } } }
-    }
-  }
-}
-
-const PetsBase = toErlangOasOperationIndexBase<EmptyEnrichments>({
-  id: ID,
-  toIdentifierName: () => 'pets_api',
-  toIdentifierType: () => ({ type: 'module' }),
-  toExportPath: () => '@/pets_api.erl'
-})
-
-class PetsModule extends PetsBase {
-  value: ErlangModule
-
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
-    super(args)
-
-    this.value = new ErlangModule({ description: 'The pets.', functions: this.definitions })
-  }
-
-  override toString(): string {
-    return `${this.value}`
-  }
+      post: { tags: ['pets'], responses: { '204': { description: 'None.' } } },
+    },
+  },
 }
 
 const FunctionBase = toErlangOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => `${operation.method}_pets`,
   toIdentifierType: () => ({ type: 'function', typeName: '1' }),
-  toIndex: () => PetsModule
+  toExportPath: () => '@/pets_api.erl',
 })
 
+/** A function for each operation. Each one registers the module, and the file keeps the first. */
 class PetsFunction extends FunctionBase {
   value: ErlangFunction
 
@@ -68,9 +46,19 @@ class PetsFunction extends FunctionBase {
 
     this.value = new ErlangFunction({
       name: this.settings.identifier.name,
-      parameters: [{ name: 'Client', type: 'map()' }],
+      parameters: [new ErlangParameter({ name: 'Client', type: 'map()' })],
       result: 'ok',
-      expressions: ['ok = maps:get(ok, Client)']
+      expressions: ['ok = maps:get(ok, Client)'],
+    })
+
+    this.register({
+      definitions: [
+        new ErlangDefinition({
+          context: args.context,
+          identifier: createModule('pets_api'),
+          value: new ErlangDoc({ text: 'The pets.', attribute: 'moduledoc' }),
+        }),
+      ],
     })
   }
 
@@ -79,28 +67,35 @@ class PetsFunction extends FunctionBase {
   }
 }
 
-/** A member that is not a function. */
-const TypeBase = toErlangOasOperationProjectionBase<EmptyEnrichments>({
-  id: ID,
-  toIdentifierName: () => 'pet_id',
-  toIdentifierType: () => ({ type: 'type' }),
-  toIndex: () => PetsModule
-})
+/** A function whose file names another module. */
+class OrdersFunction extends FunctionBase {
+  constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
+    super(args)
 
-class PetsType extends TypeBase {
+    this.register({
+      definitions: [
+        new ErlangDefinition({
+          context: args.context,
+          identifier: createModule('orders_api'),
+          value: new ErlangDoc({ text: 'The orders.', attribute: 'moduledoc' }),
+        }),
+      ],
+    })
+  }
+
   override toString(): string {
-    return 'binary()'
+    return 'ok'
   }
 }
 
-const run = (projection: typeof PetsFunction | typeof PetsType) => {
+const run = (projection: typeof PetsFunction | typeof OrdersFunction) => {
   const entry = toOasOperationEntry<EmptyEnrichments>({
     id: ID,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     projections: [projection],
     transform: ({ context, operation, variant }) => {
       context.insertOperation({ projection, operation, variant })
-    }
+    },
   })
 
   // One test stack serves every enrichment type the run asks for, so the
@@ -119,11 +114,11 @@ const run = (projection: typeof PetsFunction | typeof PetsType) => {
     stackTrail: new StackTrail(['erlang', 'test']),
     toGeneratorConfigMap,
     startAt: Date.now(),
-    silent: true
+    silent: true,
   })
 }
 
-Deno.test('each operation adds a function to one module, which exports it', () => {
+Deno.test('each operation adds a function to the file of its module, which exports it', () => {
   const { artifacts, manifest } = run(PetsFunction)
 
   assertEquals(JSON.stringify(manifest.results).includes('error'), false)
@@ -133,29 +128,33 @@ Deno.test('each operation adds a function to one module, which exports it', () =
     artifacts['petstore/src/pets_api.erl'],
     `%% Code generated by Skmtc. DO NOT EDIT.
 -module(pets_api).
-
 -moduledoc "The pets.".
+
 -export([get_pets/1, post_pets/1]).
 
--spec get_pets(map()) ->
-    ok.
+-spec get_pets(Client) ->
+    ok
+when
+    Client :: map().
 get_pets(Client) ->
     ok = maps:get(ok, Client).
 
--spec post_pets(map()) ->
-    ok.
+-spec post_pets(Client) ->
+    ok
+when
+    Client :: map().
 post_pets(Client) ->
     ok = maps:get(ok, Client).
-`
+`,
   )
 })
 
-Deno.test('a module Index holds no declaration that is not a function', () => {
-  const { artifacts, manifest } = run(PetsType)
+Deno.test('a module that its file does not name stops the run', () => {
+  const { artifacts, manifest } = run(OrdersFunction)
 
   assertEquals(artifacts, {})
   assertStringIncludes(
     JSON.stringify(manifest.parseIssues),
-    'this Index does not hold that kind of declaration'
+    "The module 'orders_api' cannot be in '@/pets_api.erl'",
   )
 })

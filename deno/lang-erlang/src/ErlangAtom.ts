@@ -1,4 +1,4 @@
-import { toQuoted } from '@/src/escape.ts'
+import { ErlangQuoted } from '@/src/ErlangQuoted.ts'
 import { isPlainAtom } from '@/src/keywords.ts'
 
 /**
@@ -8,15 +8,28 @@ import { isPlainAtom } from '@/src/keywords.ts'
  * The atom is the text itself, so that `json:encode/1` writes it back as
  * the same text. Text that Erlang does not read as an atom gets quotes:
  * `pending`, `'shippingAddress'`, `'in-progress'`, `'end'`.
+ *
+ * An atom holds at most {@link ErlangAtom.MAX_LENGTH} characters. Longer
+ * text stops the run: the Erlang compiler refuses it (`illegal atom`).
  */
 export class ErlangAtom {
-  text: string
+  /** The most characters that an Erlang atom holds. */
+  static MAX_LENGTH = 255
+
+  value: string | ErlangQuoted
 
   constructor(text: string) {
-    this.text = text
+    if (text.length > ErlangAtom.MAX_LENGTH) {
+      throw new Error(
+        `'${text.slice(0, 40)}…' cannot be an Erlang atom: an atom holds at most ` +
+          `${ErlangAtom.MAX_LENGTH} characters, and this text has ${text.length}.`,
+      )
+    }
+
+    this.value = isPlainAtom(text) ? text : new ErlangQuoted({ text, quote: "'" })
   }
 
   toString(): string {
-    return isPlainAtom(this.text) ? this.text : toQuoted({ text: this.text, quote: "'" })
+    return `${this.value}`
   }
 }

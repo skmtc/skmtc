@@ -10,9 +10,10 @@ const erlangEntityTypes = ['module', 'type', 'function'] as const
 /**
  * The kinds of declaration that Erlang output has:
  *
- * - `'module'`: the forms of a whole module, below its `-module` line. The
- *   name is the name of the module, and of its file. Other modules read
- *   its types and functions through that name: `order_model:t()`.
+ * - `'module'`: the module itself: the attributes below its `-module`
+ *   line, such as its `-moduledoc`. The name is the name of the module,
+ *   and of its file. Other modules read its types and functions through
+ *   that name: `order_model:t()`.
  * - `'type'`: `-type order_id() :: binary().`, one type in a module.
  * - `'function'`: `name(…) -> … .`, one function in a module. Its
  *   `typeName` is its arity: Erlang knows a function by its name and the
@@ -51,8 +52,13 @@ export const createType = (name: string): ErlangIdentifier =>
 export type CreateFunctionArgs = {
   /** The number of arguments of the function. */
   arity: number
+  /** Whether the module exports the function. Defaults to `true`. */
+  exported?: boolean
 }
 
 /** A function identifier: the file or the module exports it as `decode/1`. */
-export const createFunction = (name: string, { arity }: CreateFunctionArgs): ErlangIdentifier =>
-  new ErlangIdentifier({ name, typeName: `${arity}`, type: 'function' })
+export const createFunction = (
+  name: string,
+  { arity, exported }: CreateFunctionArgs,
+): ErlangIdentifier =>
+  new ErlangIdentifier({ name, typeName: `${arity}`, exported, type: 'function' })

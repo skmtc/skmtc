@@ -1,5 +1,5 @@
-import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue } from '@skmtc/core/dsl'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { ErlangDoc } from '@/src/ErlangDoc.ts'
 import type { ErlangIdentifier } from '@/src/ErlangIdentifier.ts'
@@ -9,7 +9,7 @@ export type ErlangDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: ErlangIdentifier
   value: Value
-  /** The documentation of the declaration. */
+  /** The documentation of the declaration: a `-doc` attribute above it. */
   description?: string
 }
 
@@ -25,14 +25,16 @@ export type ErlangDefinitionArgs<Value extends GeneratedValue> = {
  * By kind:
  *
  * - A `type` is one form, and the definition closes it with a period.
- * - A `function` has a value that renders its spec and its clauses, each
- *   with its own period:
+ * - A `function` has a value that renders its documentation, its spec and
+ *   its clause, each with its own period:
  *   {@link import('@/src/ErlangFunction.ts').ErlangFunction}.
- * - A `module` has a value that renders every form of the module, each
- *   with its own period. Its documentation is a `-moduledoc`.
+ * - A `module` has a value that renders the attributes of the module
+ *   below its `-module` line, such as its `-moduledoc`. The file renders
+ *   the types and the functions:
+ *   {@link import('@/src/ErlangFile.ts').ErlangFile}.
  */
 export class ErlangDefinition<
-  Value extends GeneratedValue = GeneratedValue
+  Value extends GeneratedValue = GeneratedValue,
 > extends DefinitionBase<Value> {
   declare identifier: ErlangIdentifier
   doc: ErlangDoc
@@ -40,10 +42,7 @@ export class ErlangDefinition<
   constructor({ context, identifier, value, description }: ErlangDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    this.doc = new ErlangDoc({
-      text: description,
-      attribute: identifier.type === 'module' ? 'moduledoc' : 'doc'
-    })
+    this.doc = new ErlangDoc({ text: description })
   }
 
   override toString(): string {

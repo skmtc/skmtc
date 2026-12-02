@@ -1,4 +1,4 @@
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import { ErlangFile } from '@/src/ErlangFile.ts'
 import { ErlangDefinition } from '@/src/ErlangDefinition.ts'
 import { ErlangImport } from '@/src/ErlangImport.ts'
@@ -28,7 +28,7 @@ export const erlang: Lang = {
   toDefinition: ({ context, identifier, value, description }) => {
     if (!isErlangIdentifier(identifier)) {
       throw new Error(
-        `ErlangDefinition needs an ErlangIdentifier to render '${identifier.name}', got a foreign identifier`
+        `ErlangDefinition needs an ErlangIdentifier to render '${identifier.name}', got a foreign identifier`,
       )
     }
 
@@ -42,5 +42,5 @@ export const erlang: Lang = {
     new ErlangIdentifier({ name, typeName, exported, type: toErlangEntityType(type) }),
 
   // A model is a module, and the name of a module is one name in the whole system.
-  toNameScope: () => MODULE_SCOPE
+  toNameScope: () => MODULE_SCOPE,
 }

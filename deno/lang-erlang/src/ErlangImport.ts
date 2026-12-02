@@ -1,4 +1,4 @@
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 
 /** Constructor arguments for {@link ErlangImport}. */
 export type ErlangImportArgs = {

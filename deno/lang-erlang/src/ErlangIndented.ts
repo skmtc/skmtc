@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /**
  * Content one level deeper: each line that is not empty gets four spaces,
@@ -17,7 +17,7 @@ export class ErlangIndented {
   toString(): string {
     return `${this.content}`
       .split('\n')
-      .map(line => (line === '' ? '' : `    ${line}`))
+      .map((line) => (line === '' ? '' : `    ${line}`))
       .join('\n')
   }
 }

@@ -1,7 +1,9 @@
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
-import { toModelProjectionBase } from '@skmtc/core/dsl'
+import {
+  type ModelProjectionBaseConfig,
+  toModelProjectionBase,
+} from '@skmtc/core/toModelProjectionBase'
 import { ErlangSnippet } from '@/src/ErlangSnippet.ts'
-import { register, type ErlangRegisterArgs } from '@/src/register.ts'
+import { type ErlangRegisterArgs, register } from '@/src/register.ts'
 import type { ErlangIdentifierType } from '@/src/ErlangIdentifier.ts'
 
 /**
@@ -16,9 +18,9 @@ import type { ErlangIdentifierType } from '@/src/ErlangIdentifier.ts'
  */
 export const toErlangModelProjectionBase = <
   EnrichmentType = undefined,
-  ProjectionOptions = undefined
+  ProjectionOptions = undefined,
 >(
-  config: ModelProjectionBaseConfig<EnrichmentType, ErlangIdentifierType, ProjectionOptions>
+  config: ModelProjectionBaseConfig<EnrichmentType, ErlangIdentifierType, ProjectionOptions>,
 ) => {
   return class extends toModelProjectionBase(ErlangSnippet, config) {
     register(args: ErlangRegisterArgs): void {

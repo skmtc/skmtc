@@ -1,8 +1,10 @@
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import type { Stringable } from '@skmtc/core/Stringable'
+import { ErlangString } from '@/src/ErlangString.ts'
 
 /** Constructor arguments for {@link ErlangDoc}. */
 export type ErlangDocArgs = {
-  text: string | undefined
+  /** The text, or a producer of it. It is read when the documentation renders. */
+  text: Stringable | undefined
   /** `doc` is above a type or a function. `moduledoc` is for the module. Defaults to `doc`. */
   attribute?: 'doc' | 'moduledoc'
 }
@@ -20,7 +22,7 @@ export type ErlangDocArgs = {
  * is `undefined` or empty renders nothing.
  */
 export class ErlangDoc {
-  text: string | undefined
+  text: Stringable | undefined
   attribute: 'doc' | 'moduledoc'
 
   constructor({ text, attribute = 'doc' }: ErlangDocArgs) {
@@ -29,8 +31,8 @@ export class ErlangDoc {
   }
 
   toString(): string {
-    const text = (this.text ?? '').trim()
+    const text = `${this.text ?? ''}`.trim()
 
-    return text === '' ? '' : `-${this.attribute} ${toStringLiteral(text)}.\n`
+    return text === '' ? '' : `-${this.attribute} ${new ErlangString(text)}.\n`
   }
 }

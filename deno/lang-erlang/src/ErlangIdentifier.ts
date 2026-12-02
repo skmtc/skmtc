@@ -1,5 +1,5 @@
-import { IdentifierBase } from '@skmtc/core/dsl'
-import type { IdentifierType } from '@skmtc/core/dsl'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import type { ErlangEntityType } from '@/src/createIdentifier.ts'
 
 /**
@@ -26,7 +26,7 @@ export type ErlangIdentifierArgs = {
  *
  * | Kind | Head |
  * |---|---|
- * | `module` | nothing: the file writes the `-module` line |
+ * | `module` | nothing: the file writes the `-module` line, and the value the attributes below it |
  * | `type` | `-type order_id() :: ` |
  * | `function` | nothing: the value writes the spec and the clauses, and the name is in both |
  *
@@ -50,7 +50,7 @@ export class ErlangIdentifier extends IdentifierBase {
     if (type === 'function' && !/^\d+$/.test(typeName ?? '')) {
       throw new Error(
         `The function '${name}' has no arity. Return the number of its arguments as 'typeName' ` +
-          `from toIdentifierType: { type: 'function', typeName: '1' }.`
+          `from toIdentifierType: { type: 'function', typeName: '1' }.`,
       )
     }
   }
@@ -60,14 +60,9 @@ export class ErlangIdentifier extends IdentifierBase {
     return this.type === 'function' ? `${this.typeName}` : '0'
   }
 
-  /** The name with its arity, as an export list writes it: `decode/1`. */
-  get signature(): string {
-    return `${this.name}/${this.arity}`
-  }
-
   /** A type and two functions of different arity can share a name, so the key has all three. */
   override declarationKey(): string {
-    return `${this.type} ${this.signature}`
+    return `${this.type} ${this.name}/${this.arity}`
   }
 
   override toString(): string {

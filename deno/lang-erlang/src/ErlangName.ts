@@ -10,16 +10,14 @@ const NOT_ASCII = /[^\u0000-\u007f]/g
 /**
  * A name of the document, as Erlang writes a name of its own.
  *
- * The two forms are:
+ * {@link toAtom} gives the name of a module, a function or a type
+ * (`pet_status`).
  *
- * - {@link toAtom}: a module, a function, a type (`pet_status`);
- * - {@link toVariable}: a variable (`PetStatus`).
- *
- * Each form is a valid Erlang name for any text, in ASCII: the name of a
+ * It is a valid Erlang name for any text, in ASCII: the name of a
  * module is the name of its file, and Erlang allows no character above
  * Latin-1 in it. A letter with an accent gives the letter (`é` is `e`),
  * and a letter of another script gives nothing. Two texts can give one
- * name (`pet-id` and `pet_id`).
+ * name: `pet-id` and `pet_id`, `Segment` and `SEGMENT`.
  *
  * The key of a property and a value of an enum do not use this class:
  * they are atoms of the text itself
@@ -39,25 +37,12 @@ export class ErlangName {
    * (`end_`), and a text with no letter and no digit gives `x`.
    */
   toAtom(): string {
-    const name = this.words.map(word => word.toLowerCase()).join('_')
+    const name = this.words.map((word) => word.toLowerCase()).join('_')
 
     if (erlangReservedWords.has(name)) {
       return `${name}_`
     }
 
     return /^[a-z]/.test(name) ? name : `x${name}`
-  }
-
-  /**
-   * The name of a variable: `PetStatus`. A variable starts with a capital
-   * letter. A name that would start with a digit starts with `V`, and a
-   * text with no letter and no digit gives `V`.
-   */
-  toVariable(): string {
-    const name = this.words
-      .map(word => `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`)
-      .join('')
-
-    return /^[A-Z]/.test(name) ? name : `V${name}`
   }
 }

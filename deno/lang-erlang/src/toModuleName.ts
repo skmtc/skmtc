@@ -15,7 +15,7 @@ export const toModuleName = (path: string): string => {
   if (!fileName.endsWith('.erl')) {
     throw new Error(
       `Export path '${path}' cannot be an Erlang module: the file of a module ends in '.erl'. ` +
-        `Change the path in toExportPath.`
+        `Change the path in toExportPath.`,
     )
   }
 
@@ -25,7 +25,7 @@ export const toModuleName = (path: string): string => {
     throw new Error(
       `Export path '${path}' cannot be an Erlang module: the name of the file is the name of ` +
         `the module, and '${name}' is not a plain atom (a lower-case letter, then letters, ` +
-        `digits and '_'). ${toRepair(name)}`
+        `digits and '_'). ${toRepair(name)}`,
     )
   }
 

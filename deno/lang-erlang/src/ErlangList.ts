@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** An item of an {@link ErlangList}. `undefined` and `null` are absent items. */
 export type ErlangListItem<Item extends Stringable> = Item | undefined | null

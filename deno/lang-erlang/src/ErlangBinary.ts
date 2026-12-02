@@ -1,4 +1,4 @@
-import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { ErlangString } from '@/src/ErlangString.ts'
 
 /** A character outside ASCII. */
 // deno-lint-ignore no-control-regex
@@ -13,5 +13,16 @@ const NOT_ASCII = /[^\u0000-\u007f]/
  * (`<<"名前"/utf8>>`). With no type, Erlang takes one byte from each
  * character, which is not the text.
  */
-export const toBinaryLiteral = (value: string): string =>
-  `<<${toStringLiteral(value)}${NOT_ASCII.test(value) ? '/utf8' : ''}>>`
+export class ErlangBinary {
+  text: string
+  string: ErlangString
+
+  constructor(text: string) {
+    this.text = text
+    this.string = new ErlangString(text)
+  }
+
+  toString(): string {
+    return `<<${this.string}${NOT_ASCII.test(this.text) ? '/utf8' : ''}>>`
+  }
+}

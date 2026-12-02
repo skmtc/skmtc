@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
 import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
 

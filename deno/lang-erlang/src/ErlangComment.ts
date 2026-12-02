@@ -27,7 +27,7 @@ export class ErlangComment {
 
     const lines = text
       .split(/\r?\n/)
-      .map(line => `%%${line.trim() === '' ? '' : ` ${line.trimEnd()}`}`)
+      .map((line) => `%%${line.trim() === '' ? '' : ` ${line.trimEnd()}`}`)
 
     return `${lines.join('\n')}\n`
   }

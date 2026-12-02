@@ -1,7 +1,9 @@
-import { toOasOperationProjectionBase } from '@skmtc/core/dsl'
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
+import {
+  type OasOperationProjectionBaseConfig,
+  toOasOperationProjectionBase,
+} from '@skmtc/core/toOasOperationProjectionBase'
 import { ErlangSnippet } from '@/src/ErlangSnippet.ts'
-import { register, type ErlangRegisterArgs } from '@/src/register.ts'
+import { type ErlangRegisterArgs, register } from '@/src/register.ts'
 import type { ErlangIdentifierType } from '@/src/ErlangIdentifier.ts'
 
 /**
@@ -17,9 +19,9 @@ import type { ErlangIdentifierType } from '@/src/ErlangIdentifier.ts'
  */
 export const toErlangOasOperationProjectionBase = <
   EnrichmentType = undefined,
-  ProjectionOptions = undefined
+  ProjectionOptions = undefined,
 >(
-  config: OasOperationProjectionBaseConfig<EnrichmentType, ErlangIdentifierType, ProjectionOptions>
+  config: OasOperationProjectionBaseConfig<EnrichmentType, ErlangIdentifierType, ProjectionOptions>,
 ) => {
   return class extends toOasOperationProjectionBase(ErlangSnippet, config) {
     register(args: ErlangRegisterArgs): void {

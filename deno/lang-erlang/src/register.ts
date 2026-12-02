@@ -1,5 +1,7 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
-import type { DefinitionBase, GeneratedValue, Stringable } from '@skmtc/core/dsl'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { ErlangFile } from '@/src/ErlangFile.ts'
 import { ErlangDefinition } from '@/src/ErlangDefinition.ts'
@@ -34,27 +36,26 @@ export type ErlangRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: ErlangRegisterArgs & { destinationPath: string }
+  args: ErlangRegisterArgs & { destinationPath: string },
 ): void => {
-  const file =
-    context.getFile(args.destinationPath) ??
+  const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new ErlangFile({
         path: normalizeWorkspacePath(args.destinationPath),
-        settings: context.settings
-      })
+        settings: context.settings,
+      }),
     )
 
   if (!(file instanceof ErlangFile)) {
     throw new Error(
-      `Cannot register Erlang content into '${file.path}': another language made the file`
+      `Cannot register Erlang content into '${file.path}': another language made the file`,
     )
   }
 
   context.register({
     definitions: args.definitions,
     custom: args.custom,
-    destinationPath: file.path
+    destinationPath: file.path,
   })
 }
 
@@ -77,7 +78,7 @@ export type ErlangDefineAndRegisterArgs<Value extends GeneratedValue> = {
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
-  { identifier, value, destinationPath, description }: ErlangDefineAndRegisterArgs<Value>
+  { identifier, value, destinationPath, description }: ErlangDefineAndRegisterArgs<Value>,
 ): ErlangDefinition<Value> => {
   const definition = new ErlangDefinition({ context, identifier, value, description })
 
