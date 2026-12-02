@@ -120,9 +120,14 @@ converts a Swagger 2 document.
 `skmtc generate <project> --overlay <overlay>` uses the overlays of
 its flags for one run, and not this list.
 
-The run stops when Skmtc cannot read an overlay, or when an action
-fails. A target that finds nothing gives a warning on stderr, and the
-run goes on. `skmtc overlay --project <project>` prints the schema
+`generate`, `dev` and `describe` stop when Skmtc cannot read an
+overlay, or when an action fails. `status` and `clean` print a warning
+for that overlay and go on: they then compare files by their recorded
+hashes only. A target that finds nothing gives a warning on stderr, and
+the run goes on.
+
+skmtc-hub does not apply overlays yet. `skmtc push` and
+`skmtc project create` do not send `overlays`, and print a warning. `skmtc overlay --project <project>` prints the schema
 after the overlays. See [`skmtc overlay`](../cli/overlay.md) for what
 an action does.
 

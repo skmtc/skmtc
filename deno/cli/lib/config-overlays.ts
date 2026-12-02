@@ -45,3 +45,14 @@ export const withConfigOverlays = <Config extends Record<string, unknown>>(
     ...entries.slice(sourceAt + 1)
   ])
 }
+
+/**
+ * The warning of a command that sends a project to skmtc-hub (`push`,
+ * `project create`), or `undefined` for a config with no overlays. The hub
+ * gets `source` and `settings` only, and generates with no overlays.
+ */
+export const toHubOverlaysWarning = (overlays: string[] | undefined): string | undefined =>
+  overlays === undefined || overlays.length === 0
+    ? undefined
+    : 'Warning: skmtc-hub does not apply overlays yet. `overlays` of skmtc.config.json is not ' +
+      'sent, so the hub generates from the schema without them.'

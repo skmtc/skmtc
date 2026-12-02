@@ -57,7 +57,7 @@ fn give_prefixed(text: String) -> *mut u8 {
 /// cannot be read: it is not UTF-8, or it has a syntax error.
 #[unsafe(no_mangle)]
 pub extern "C" fn start(ptr: *mut u8, len: usize) -> *mut u8 {
-    let document = text(ptr, len).ok_or_else(|| "The document is not UTF-8.".to_string()).and_then(Value::parse);
+    let document = text(ptr, len).ok_or_else(|| "The document is not UTF-8.".to_string()).and_then(Value::parse_document);
     match document {
         Ok(document) => {
             DOCUMENT.set(Some((document, len)));

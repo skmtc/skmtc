@@ -333,6 +333,18 @@ A generator that prints its own lines must use `console.error`.
 }
 ```
 
+When `generate` cannot read the schema, or cannot apply an overlay, it
+prints this object, prints the reason on stderr too, and exits 1:
+
+```jsonc
+{
+  "type": "failed",
+  "projectName": "my-api",
+  "stage": "schema",
+  "reason": "could not apply the overlays:\n  fixes.yaml: $.info.title: Cannot apply an update to a non-object value"
+}
+```
+
 ### Field reference
 
 - **`type`**: always `"generated"` on success.

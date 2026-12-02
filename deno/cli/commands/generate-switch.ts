@@ -15,7 +15,7 @@ import type { generateLocal } from '@/lib/generate-local.ts'
 import { runTypecheck } from '@/lib/typecheck.ts'
 import { offerConfigMigrations } from '@/lib/config-migration-offer.ts'
 import { saveSource, type SaveReport, toSaveBlocker } from '@/lib/save-source.ts'
-import { toConfigLocation } from '@/lib/project-config.ts'
+import { printJsonResult, toConfigLocation } from '@/lib/project-config.ts'
 import { resolve } from '@std/path'
 
 type GenerateSwitchArgs = {
@@ -162,9 +162,18 @@ export const generateSwitch = async ({
     watch,
     overlays
   }).catch(error => {
-    // A schema that cannot be read (an unreachable URL, an error page) is a
-    // failed generate, not a crash.
-    console.error(`Error: ${error instanceof Error ? error.message : String(error)}\n`)
+    // A schema that cannot be read (an unreachable URL, an error page) and an
+    // overlay that cannot be applied are a failed generate, not a crash.
+    const reason = error instanceof Error ? error.message : String(error)
+
+    console.error(`Error: ${reason}\n`)
+
+    // With --json, stdout has one object for every outcome that is not a
+    // wrong use of the command: an agent parses it before it reads the code.
+    if (jsonFlag) {
+      printJsonResult({ type: 'failed', projectName, stage: 'schema', reason })
+    }
+
     return Deno.exit(1)
   })
 

@@ -43,9 +43,10 @@ fn main() -> ExitCode {
         last = Instant::now();
     };
 
-    let read = |path: &str| std::fs::read_to_string(path).map_err(|error| error.to_string()).and_then(Value::parse);
+    let text = |path: &str| std::fs::read_to_string(path).map_err(|error| error.to_string());
+    let read = |path: &str| text(path).and_then(Value::parse);
 
-    let mut document = match read(&openapi) {
+    let mut document = match text(&openapi).and_then(Value::parse_document) {
         Ok(document) => document,
         Err(error) => {
             eprintln!("{openapi}: {error}");

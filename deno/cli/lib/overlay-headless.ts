@@ -3,6 +3,7 @@ import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
 // Types only: the module with the wasm build is loaded in `applyOverlays`.
 import type { OverlayReport } from '@/lib/overlay-wasm.ts'
+import type { FileType } from '@/lib/types.ts'
 
 /**
  * Overlays without flags and printing: reads the Overlay documents and
@@ -21,8 +22,18 @@ export type AppliedOverlay = OverlayReport & {
 }
 
 export type AppliedOverlays = {
-  /** The document after the overlays, as JSON. */
+  /**
+   * The document after the overlays, as JSON. A date of a YAML document is
+   * its ISO text here, and `.inf` and `.nan` are `null`, as in
+   * `JSON.stringify`.
+   */
   json: string
+  /**
+   * The document as a value, with its dates as `Date` and with `Infinity`
+   * and `NaN`, when it is a YAML document that has one of them. `undefined`
+   * for every other document: `json` then says all of it.
+   */
+  typed: unknown
   overlays: AppliedOverlay[]
 }
 
@@ -90,6 +101,54 @@ export const toOverlayNotes = (overlays: AppliedOverlay[]): OverlayNotes => ({
   )
 })
 
+// A YAML document can have values that JSON has no text for: a date
+// (`2017-07-21` with no quotes is a `Date`), `.inf` and `.nan`. A run with no
+// overlays gives them to generation as they are. So they go through the
+// module as strings with a mark, and `fromModuleDocument` makes the values
+// again. The mark starts with U+0000, which no text of a document starts with.
+const MARK = '\u0000skmtc-overlays:'
+const DATE_MARK = `${MARK}date:`
+const NUMBER_MARK = `${MARK}number:`
+
+/** `MARK` as `JSON.stringify` writes it. */
+const MARK_IN_JSON = JSON.stringify(MARK).slice(1, -1)
+
+/** For `JSON.stringify`: a mark in the place of a date, of `Infinity` and of `NaN`. */
+function toMarked(this: unknown, key: string, value: unknown): unknown {
+  // `value` is the ISO text of a `Date` already. The object has the `Date`.
+  const raw: unknown = typeof this === 'object' && this !== null ? Reflect.get(this, key) : value
+
+  if (raw instanceof Date) {
+    return `${DATE_MARK}${raw.getTime()}`
+  }
+
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    return `${NUMBER_MARK}${value}`
+  }
+
+  return value
+}
+
+/** For `JSON.parse`: the value in the place of its mark. */
+const fromMarked = (_key: string, value: unknown): unknown => {
+  if (typeof value !== 'string' || !value.startsWith(MARK)) {
+    return value
+  }
+
+  if (value.startsWith(DATE_MARK)) {
+    return new Date(Number(value.slice(DATE_MARK.length)))
+  }
+
+  return value.startsWith(NUMBER_MARK) ? Number(value.slice(NUMBER_MARK.length)) : value
+}
+
+type ModuleDocument = {
+  /** The JSON that the module reads. */
+  text: string
+  /** Whether a value of the document is in `text` as a mark. */
+  marked: boolean
+}
+
 /**
  * The document as the module gets it. JSON goes as it is. YAML is read here
  * with `stringToSchema`, the parser of a run with no overlays, and goes as
@@ -100,13 +159,15 @@ export const toOverlayNotes = (overlays: AppliedOverlay[]): OverlayNotes => ({
  * also brings, on a date, on `0o17`. With the YAML read there, one overlay
  * would change values of the schema that no action names.
  */
-const toModuleDocument = (document: string): string => {
+const toModuleDocument = (document: string): ModuleDocument => {
   if (document.trimStart().startsWith('{')) {
-    return document
+    return { text: document, marked: false }
   }
 
   try {
-    return JSON.stringify(stringToSchema(document))
+    const text = JSON.stringify(stringToSchema(document), toMarked)
+
+    return { text, marked: text.includes(MARK_IN_JSON) }
   } catch (error) {
     throw new OverlayError(
       `could not apply the overlays: the document cannot be read: ${error instanceof Error ? error.message : String(error)}`
@@ -143,16 +204,29 @@ export const applyOverlays = async ({
   // the wasm module.
   const { applyOverlayTexts } = await import('@/lib/overlay-wasm.ts')
 
-  const applied = applyOverlayTexts({ document: toModuleDocument(document), overlays: texts, indent })
+  const { text, marked } = toModuleDocument(document)
+
+  const applied = applyOverlayTexts({ document: text, overlays: texts, indent })
 
   if ('error' in applied) {
     throw new OverlayError(`could not apply the overlays: the document cannot be read: ${applied.error}`)
   }
 
-  return {
-    json: applied.json,
-    overlays: applied.reports.map((report, index) => ({ source: sources[index], ...report }))
+  const overlays = applied.reports.map((report, index) => ({ source: sources[index], ...report }))
+
+  if (!marked) {
+    return { json: applied.json, typed: undefined, overlays }
   }
+
+  const typed: unknown = JSON.parse(applied.json, fromMarked)
+
+  return { json: JSON.stringify(typed, null, indent), typed, overlays }
+}
+
+/** The schema after the overlays, as text for generation. */
+export type AppliedSchema = {
+  contents: string
+  fileType: FileType
 }
 
 type ApplyOverlaysStrictArgs = Omit<ApplyOverlaysArgs, 'indent'> & {
@@ -165,12 +239,15 @@ type ApplyOverlaysStrictArgs = Omit<ApplyOverlaysArgs, 'indent'> & {
  * and an action that fails stop the run, so that generated code never comes
  * from a document with a part of its overlays. A target that matches nothing
  * is a warning.
+ *
+ * The text reads to the values that the document has in a run with no
+ * overlays, but for what the overlays change.
  */
 export const applyOverlaysStrict = async ({
   warn,
   ...args
-}: ApplyOverlaysStrictArgs): Promise<string> => {
-  const { json, overlays } = await applyOverlays(args)
+}: ApplyOverlaysStrictArgs): Promise<AppliedSchema> => {
+  const { json, typed, overlays } = await applyOverlays(args)
   const { errors, warnings } = toOverlayNotes(overlays)
 
   if (errors.length > 0) {
@@ -179,5 +256,13 @@ export const applyOverlaysStrict = async ({
 
   warnings.forEach(line => warn(`Warning: overlay ${line}`))
 
-  return json
+  if (typed === undefined) {
+    return { contents: json, fileType: 'json' }
+  }
+
+  // Generation reads the schema from text. Only YAML has text for a date,
+  // `.inf` and `.nan`, so a document with one of them goes on as YAML.
+  const { stringify } = await import('@std/yaml/stringify')
+
+  return { contents: stringify(typed, { lineWidth: -1 }), fileType: 'yaml' }
 }

@@ -233,7 +233,10 @@ const runOverlay = async ({
     return Deno.exit(1)
   }
 
-  const text = outputFormat === 'json' ? `${applied.json}\n` : await toYaml(applied.json)
+  const text =
+    outputFormat === 'json'
+      ? `${applied.json}\n`
+      : await toYaml(applied.typed ?? JSON.parse(applied.json))
 
   if (output === undefined) {
     await writeStdout(text)
@@ -245,8 +248,8 @@ const runOverlay = async ({
 }
 
 /** The document as YAML. Only this output loads the YAML code. */
-const toYaml = async (json: string): Promise<string> => {
+const toYaml = async (document: unknown): Promise<string> => {
   const { stringify } = await import('@std/yaml/stringify')
 
-  return stringify(JSON.parse(json))
+  return stringify(document)
 }

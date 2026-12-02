@@ -1,3 +1,4 @@
+import { OverlayError } from '@/lib/overlay-headless.ts'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toSchemaContents } from '@/lib/to-schema-contents.ts'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
@@ -60,7 +61,13 @@ export const resolveFreshArtifacts = async ({
     })
 
     return artifacts
-  } catch (_error) {
+  } catch (error) {
+    // A broken overlay is the user's to repair, so it is named: without the
+    // line, `status` and `clean` would compare by lock hash and say nothing.
+    if (error instanceof OverlayError) {
+      console.error(`Warning: ${error.message}`)
+    }
+
     return null
   }
 }

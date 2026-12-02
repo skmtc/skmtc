@@ -6,6 +6,9 @@
 
 use skmtc_lint::yaml::{Values, read_values};
 
+const NOT_JSON: &str = "The document starts with `{` and is not JSON that the overlays can read. \
+    They read what JSON.parse reads, but for a string with half of a surrogate pair (such as \"\\ud83d\") and for more than 1024 levels.";
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Null,
@@ -29,6 +32,23 @@ impl Value {
             Some(value) => Ok(value),
             None => read_values(source, &mut FromYaml),
         }
+    }
+
+    /// Reads the document that the overlays apply to.
+    ///
+    /// Text that starts with `{` is JSON for the CLI (`stringToSchema`), so it
+    /// is read as JSON or not at all. With the YAML reader as a second try,
+    /// text that `JSON.parse` refuses would be read, and text that it reads
+    /// would change: that reader gives U+FFFD for half of a surrogate pair.
+    ///
+    /// `json::parse` reads what `JSON.parse` reads, but for two cases that it
+    /// refuses: a string with half of a surrogate pair, which a Rust string
+    /// cannot hold, and more than 1024 levels.
+    pub fn parse_document(source: String) -> Result<Value, String> {
+        if !source.trim_start().starts_with('{') {
+            return Value::parse(source);
+        }
+        crate::json::parse(&source).ok_or_else(|| NOT_JSON.to_string())
     }
 
     /// The position of `key` in an object.
@@ -247,6 +267,17 @@ mod tests {
         for source in ["{\"a\": [1, 2", "a:\n  - 1\n b: 2\n", "a: [1, 2\n", "a: 1\na: 2\n"] {
             assert!(Value::parse(source.to_string()).is_err(), "{source}");
         }
+    }
+
+    #[test]
+    fn a_document_that_starts_as_json_is_json_or_nothing() {
+        // The YAML reader takes each of these. For a document it is not asked.
+        for source in ["{a: 1}", "{\"a\": \"\\ud83d\"}", " {\"a\": 1,}"] {
+            assert!(Value::parse(source.to_string()).is_ok(), "{source}");
+            assert_eq!(Value::parse_document(source.to_string()), Err(NOT_JSON.to_string()), "{source}");
+        }
+        assert_eq!(Value::parse_document("{\"a\": 1}".to_string()).unwrap().to_json(0), r#"{"a":1}"#);
+        assert_eq!(Value::parse_document("a: 1\n".to_string()).unwrap().to_json(0), r#"{"a":1}"#);
     }
 
     #[test]

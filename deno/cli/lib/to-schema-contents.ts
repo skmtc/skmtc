@@ -41,7 +41,8 @@ export const toOverlayWatchPaths = (overlays: string[] = []): string[] =>
     .map(overlay => (isAbsolute(overlay) ? overlay : join(toAbsoluteRootPath(), overlay)))
 
 /**
- * `schema` after the overlays, as JSON. With no overlays, `schema` itself.
+ * `schema` after the overlays: as JSON, or as YAML for a YAML schema with a
+ * value that JSON has no text for. With no overlays, `schema` itself.
  * An overlay that cannot be read or applied throws: see `applyOverlaysStrict`.
  */
 export const withOverlays = async (schema: Schema, overlays: string[] = []): Promise<Schema> => {
@@ -56,19 +57,19 @@ export const withOverlays = async (schema: Schema, overlays: string[] = []): Pro
   // The overlays apply to the document as its author wrote it, before
   // `toDocumentInput` converts a Swagger 2 document: their targets are
   // JSONPaths into that document.
-  const contents = await applyOverlaysStrict({
+  const applied = await applyOverlaysStrict({
     document: schema.contents,
     sources: overlays,
     baseDir: toAbsoluteRootPath(),
     warn: line => console.error(line)
   })
 
-  return { contents, schemaSource: schema.schemaSource, fileType: 'json' }
+  return { ...applied, schemaSource: schema.schemaSource }
 }
 
 /**
  * Reads the schema that `schemaSourceString` names. With `overlays`, the
- * contents are the schema after those overlays, as JSON.
+ * contents are the schema after those overlays: see `withOverlays`.
  */
 export const toSchemaContents = async (
   schemaSourceString: string,

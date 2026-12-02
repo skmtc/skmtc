@@ -16,7 +16,14 @@ skmtc-overlays, a Rust crate that is part of the CLI.
 
 `overlay` reads a YAML document with the YAML parser that
 `skmtc generate` uses. So a value that no action names is the same with
-and without overlays.
+and without overlays. A date, `.inf` and `.nan` keep their types. YAML
+output has them as they were. JSON output has what `JSON.stringify`
+gives: an ISO date and `null`.
+
+`overlay` reads a document that starts with `{` as JSON. It reads what
+`JSON.parse` reads, with two exceptions. It refuses a string with half
+of a surrogate pair, such as `"\ud83d"`. It refuses a document with
+more than 1024 levels.
 
 To apply overlays each time a project generates, list them in the
 project config. See [How to apply overlays before
@@ -177,9 +184,12 @@ with `skmtc overlay` in its place. These are the differences:
   project.
 - The output is JSON for a JSON document. openapi-overlays-js always
   writes YAML. Use `--format yaml` for that.
-- The members of an object stay in the order of the document.
-  openapi-overlays-js moves `info`, `servers`, `paths` and some other
-  names to the start.
+- `overlay` does not move `info`, `servers`, `paths` and some other
+  names to the start, as openapi-overlays-js does. For a JSON document
+  and `--format json`, the members of an object stay in the order of
+  the document. A YAML document, YAML output and `--json` use the order
+  of a JavaScript object. There, a key that is a whole number comes
+  before the other keys. The response code `200` is such a key.
 - A `remove` finds its targets one time and removes them.
   openapi-overlays-js looks again after each removal, so
   `$.servers[0]` removes every server.
@@ -201,7 +211,8 @@ skmtc overlay openapi.yaml --overlay fixes.yaml --overlay names.yaml \
 # The document that `generate` reads for a project
 skmtc overlay --project my-api
 
-# In CI: fail when an overlay no longer applies
+# In CI: fail when an action of an overlay fails. A target that finds
+# nothing is a warning on stderr, and does not fail the step.
 skmtc overlay openapi.yaml --overlay fixes.yaml --strict --output /dev/null
 ```
 

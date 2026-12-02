@@ -427,7 +427,13 @@ Key facts:
   [{ target, matches, error }] }], document }`. `document` is `null`
   when `failed` is `true`.
 - **A change to a local overlay file starts a new run** in
-  `generate --watch` and in `dev`.
+  `skmtc dev`.
+- **`generate --json` prints `{ type: "failed", projectName, stage:
+  "schema", reason }`** and exits `1` when it cannot read the schema or
+  apply an overlay. `status` and `clean` print a warning for an overlay
+  that fails, and go on.
+- **skmtc-hub does not apply overlays yet.** `push` and
+  `project create` do not send `overlays`, and print a warning.
 - **JSONPath:** `$.a.b`, `['a/b']`, `.*`, `..name`, `[0]`, `[-1]`,
   `['a','b']`, and filters such as `[?(@.deprecated == true)]`.
 

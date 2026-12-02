@@ -142,6 +142,39 @@ Deno.test('skmtc overlay --json prints the report of each overlay and the docume
   assertEquals(result.document, await expected('town-remove-example'))
 })
 
+Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that it cannot read', async () => {
+  const dir = await Deno.makeTempDir()
+
+  await Deno.writeTextFile(join(dir, 'dated.yaml'), 'openapi: 3.1.0\nx-date: 2017-07-21\nx-max: .inf\n')
+  await Deno.writeTextFile(join(dir, 'half.json'), '{"openapi":"3.1.0","x-half":"\\ud83d"}')
+
+  const overlay = join(fixtures, 'overlays/empty.yaml')
+
+  const yaml = await runOverlay(['dated.yaml', '--overlay', overlay], dir)
+  const json = await runOverlay(['dated.yaml', '--overlay', overlay, '--format', 'json'], dir)
+
+  // A date again when the YAML is read, not a string.
+  assertEquals(parseYaml(yaml.stdout), {
+    openapi: '3.1.0',
+    'x-date': new Date('2017-07-21'),
+    'x-max': Infinity
+  })
+  assertEquals(JSON.parse(json.stdout), {
+    openapi: '3.1.0',
+    'x-date': '2017-07-21T00:00:00.000Z',
+    'x-max': null
+  })
+
+  // Not read as YAML, which would change the string.
+  const half = await runOverlay(['half.json', '--overlay', overlay], dir)
+
+  assertEquals(half.code, 2)
+  assertStringIncludes(half.stderr, 'half of a surrogate pair')
+  assertEquals(half.stdout, '')
+
+  await Deno.remove(dir, { recursive: true })
+})
+
 Deno.test('skmtc overlay exits 2 when it does not run', async () => {
   const noDocument = await runOverlay([])
   const noOverlay = await runOverlay(['openapi/town.yaml'])
