@@ -148,11 +148,14 @@ renders, so no constructor renders text.
 **An attribute is above its declaration too**, between the comment and
 the head. A value that implements `SwiftAttributed` has a field named
 `attributes` that holds a `SwiftAttributes`. `SwiftDeprecated` is the
-attribute `@available(*, deprecated)`:
+attribute `@available(*, deprecated)`. Give it a message, and the
+compiler shows the message in its warning:
 
 ```ts fragment
 this.attributes = new SwiftAttributes([
-  operation.deprecated === true ? new SwiftDeprecated() : undefined,
+  operation.deprecated === true
+    ? new SwiftDeprecated('Deprecated in the API document.')
+    : undefined,
 ])
 ```
 
@@ -169,7 +172,7 @@ A value that can be absent is an optional: `String?`.
 - A struct cannot hold itself: `var parent: Category?` in `Category`
   does not compile. An array and a dictionary store their values
   outside the struct, so `[Category]` compiles.
-- A struct can store a reference in place inside a cycle
+- A struct cannot store a reference inside a cycle in place
   (`modelRef.suspended || modelRef.inCycle`). For that reference, write
   a type that stores its value outside the struct, such as `Indirect`
   in `gen-swift-codable/base-files/`.
@@ -213,7 +216,7 @@ such as `swift-format format --in-place`.
 | `SwiftAccess({ exported? })` | `public `, or nothing |
 | `SwiftComment(text)` | `/// text` on each line, or nothing |
 | `SwiftAttributes(attributes)` | Each attribute on a line of its own above a declaration, or nothing |
-| `SwiftDeprecated()` | `@available(*, deprecated)` |
+| `SwiftDeprecated(message?)` | `@available(*, deprecated)`, or `@available(*, deprecated, message: "…")` |
 
 An item that is `undefined` or `null` is absent. A producer builds its
 parts in its constructor. `SwiftMemberSet` is the one producer that
@@ -429,8 +432,11 @@ with these conventions before you change what it writes.
 17. One shared function sends and decodes: `session.data(for:)`, a check
     of the status, then `JSONDecoder().decode`
     (`Private/Client/AsyncClient.swift:34-42`).
-18. A status of 400 or above throws an error that holds the status and
-    the body (`Private/URLResponseHandler.swift:64-73`).
+18. A status of 400 or above throws. The SDK first reads the body as a
+    typed `APIErrorResponse`. If that read fails, it throws an enum case
+    with the status code and the `HTTPURLResponse`. The case does not
+    hold the body (`Private/URLResponseHandler.swift:64-73`,
+    `APIError.swift:14-23`).
 19. People write the runtime, and it is the same for every API. It is
     the request value, the URL builder, the send function, the
     configuration and the error. Models, paths and methods are for each
@@ -498,6 +504,7 @@ static constants, and belongs in a clone.
   does not decode the tag first. Core does not give the discriminator
   strings of each member to a generator.
 - Convention 11: `gen-swift-urlsession` writes
-  `@available(*, deprecated)` for a deprecated operation, with no
-  message. A deprecated property and a deprecated parameter get no
-  attribute.
+  `@available(*, deprecated, message:)` for a deprecated operation. A
+  deprecated property gets a line in its comment, and no attribute.
+  With the attribute, the initializer that sets the property gives a
+  warning. A deprecated parameter gets nothing.

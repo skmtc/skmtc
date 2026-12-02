@@ -219,6 +219,10 @@ Deno.test('a definition writes the attributes of its value between the comment a
     '/// List the pets.\n@available(*, deprecated)\npublic func listPets() {}'
   )
   assertEquals(`${new SwiftAttributes([undefined])}`, '')
+  assertEquals(
+    `${new SwiftDeprecated('Do not use "old".')}`,
+    '@available(*, deprecated, message: "Do not use \\"old\\".")'
+  )
 })
 
 Deno.test('the lang refuses an identifier of another language', () => {

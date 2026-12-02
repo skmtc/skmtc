@@ -1,5 +1,6 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
+import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 
 /**
  * The attributes above a declaration, one on each line, with a line break
@@ -30,10 +31,24 @@ export class SwiftAttributes {
 /**
  * The attribute of a declaration that a caller is not to use any more.
  * The Swift compiler gives a warning where code reads the declaration.
+ * The warning shows the message, when there is one.
+ *
+ * ```swift
+ * @available(*, deprecated)
+ * @available(*, deprecated, message: "Use getApiPets.")
+ * ```
  */
 export class SwiftDeprecated {
+  message: SwiftStringLiteral | undefined
+
+  constructor(message?: string) {
+    this.message = message === undefined ? undefined : new SwiftStringLiteral(message)
+  }
+
   toString(): string {
-    return '@available(*, deprecated)'
+    return this.message === undefined
+      ? '@available(*, deprecated)'
+      : `@available(*, deprecated, message: ${this.message})`
   }
 }
 
