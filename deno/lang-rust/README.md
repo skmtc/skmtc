@@ -33,8 +33,8 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 
 - **A file is a module, and another file must declare it.** Rust
   compiles a file only when a `mod` line names it. So each projection
-  with a file of its own adds a line to the `mod.rs` of its folder, and
-  makes its name public from there: `pub mod order;` and
+  with a file of its own adds a line to the `mod.rs` of its folder:
+  `pub mod order;`. A second line makes its name public from there:
   `pub use order::Order;`. A folder is a module too, and the `mod.rs` of
   the folder above declares it: `pub mod types;`. An Index declares its
   file, and a member of an Index adds nothing. Your crate declares the
@@ -51,29 +51,30 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
   `pub mod order;`.
 - **A `use` names an item of a module.** `register` takes the names by
   module: `imports: { serde: ['Serialize', 'Deserialize'] }`. The engine
-  registers a definition in another file, and the file writes the path
-  from itself to that file: `use super::order::Order;` in the same
-  folder, and `use super::types::order::Order;` from the folder above.
+  registers a definition in another file. The file then writes the path
+  from itself to that file. The path is `use super::order::Order;` in
+  the same folder, and `use super::types::order::Order;` from the folder
+  above.
   The path never names the root of the crate, which the engine does not
   know.
 - **A name is one definition in a folder.** The `mod.rs` makes each model
   public from the folder, so `toNameScope` is the folder of the file.
 - **The case of a name is a rule of style.** `RsName` writes a name of
   the document as a type (`PetId`), a field (`pet_id`) or a module
-  (`pet_id`). A name that Rust keeps gets a trailing underscore: the
+  (`pet_id`). A name that Rust keeps gets an underscore at its end: the
   field `type_`, the type `Result_`. A name that would start with a
   digit starts with a letter: the field `x2nd_line`, the type `X2ndLine`.
 - **A comment and the attributes are above the declaration.** A
   definition reads the `description` field and the `attributes` field of
-  its value, and writes them above the head: `/// A pet.`, then
+  its value. It writes them above the head: `/// A pet.`, then
   `#[derive(…)]`. The description is a string, or a producer that the
   comment reads when it renders. It reads the `implementations` field
   too, and writes each one after the declaration:
   `impl<'de> Deserialize<'de> for Pet { … }`.
 - **`cargo test` compiles a code block of a comment.** `rustdoc` reads a
   block with no language as Rust. A description has JSON or a shell
-  command in its blocks, so `RsDocComment` gives a block with no language
-  the language `text`.
+  command in its blocks. So `RsDocComment` gives a block with no
+  language the language `text`.
 - **An inline schema needs a declaration with a name.**
   `defineInlineType` declares it beside the definition that uses it,
   named from its place in the document (`OrderShipTo`). The second
