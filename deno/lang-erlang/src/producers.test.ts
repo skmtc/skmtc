@@ -37,6 +37,13 @@ Deno.test('ErlangComment renders each line as a comment, and nothing for no text
   assertEquals(`${new ErlangComment('  ')}`, '')
 })
 
+Deno.test('ErlangComment keeps the indent of a line, so a nested list stays nested', () => {
+  assertEquals(
+    `${new ErlangComment('Steps:\n- one\n  - sub\n   \nend')}`,
+    '%% Steps:\n%% - one\n%%   - sub\n%%\n%% end\n',
+  )
+})
+
 Deno.test('ErlangDoc renders a doc attribute, and nothing for no text', () => {
   assertEquals(
     `${new ErlangDoc({ text: 'An "order".\nIt has items.' })}`,

@@ -1,15 +1,19 @@
 import { ErlangList } from '@/src/ErlangList.ts'
 
-/** One line of a comment: `%% The id of the order.`, or `%%` for a line with no text. */
+/**
+ * One line of a comment: `%% The id of the order.`, or `%%` for a line
+ * with no text. The indent at the start of a line stays, so a nested list
+ * or a code block keeps its shape.
+ */
 export class ErlangCommentLine {
   text: string
 
   constructor(line: string) {
-    this.text = line.trim()
+    this.text = line.trimEnd()
   }
 
   toString(): string {
-    return this.text === '' ? '%%' : `%% ${this.text}`
+    return this.text.trim() === '' ? '%%' : `%% ${this.text}`
   }
 }
 
