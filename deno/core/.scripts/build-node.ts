@@ -39,6 +39,7 @@ await build({
     { name: './OasOperation', path: './oas/operation/Operation.ts' },
     { name: './OasParameter', path: './oas/parameter/Parameter.ts' },
     { name: './OasRef', path: './oas/ref/Ref.ts' },
+    { name: './OasRefData', path: './oas/ref/ref-types.ts' },
     { name: './OasRequestBody', path: './oas/requestBody/RequestBody.ts' },
     { name: './OasResponse', path: './oas/response/Response.ts' },
     { name: './OasSchema', path: './oas/schema/Schema.ts' },
