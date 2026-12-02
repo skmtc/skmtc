@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-rust",
-  "version": "0.1.88",
+  "version": "0.1.89",
   "private": true,
   "license": "Apache-2.0",
   "exports": {

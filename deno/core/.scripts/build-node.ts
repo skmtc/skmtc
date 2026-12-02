@@ -68,6 +68,8 @@ await build({
     { name: './SkmtcDocument', path: './types/SkmtcDocument.ts' },
     { name: './SupportedSubjects', path: './types/SupportedSubjects.ts' },
     { name: './toArtifacts', path: './run/toArtifacts.ts' },
+    { name: './toModelEntry', path: './dsl/model/toModelEntry.ts' },
+    { name: './toOasOperationEntry', path: './dsl/operation/oas/toOasOperationEntry.ts' },
     { name: './TypeSystem', path: './types/TypeSystem.ts' },
     { name: './validate', path: './app/validate.ts' }
   ],
