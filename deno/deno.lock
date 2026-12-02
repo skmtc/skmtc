@@ -1293,7 +1293,7 @@
       },
       "lang-swift": {
         "dependencies": [
-          "jsr:@skmtc/core@0.64"
+          "jsr:@skmtc/core@~0.64.1"
         ]
       },
       "lang-typescript": {

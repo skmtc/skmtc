@@ -16,8 +16,9 @@ Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 | The language seam | `swift`, `SwiftSnippet`, `SwiftFile`, `SwiftImport`, `SwiftIdentifier`, `SwiftDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftOasOperationIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
-| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftMemberSet`, `SwiftOptional`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftComment` |
-| Names and literals | `SwiftName`, `SwiftNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
+| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftStringLiteral`, `SwiftComment` |
+| Type scopes | `SwiftOwnType`, `SwiftNestedTypes`, `SwiftFileTypes` |
+| Names | `SwiftName`, `SwiftNameScope`, `toInlineTypeName`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 
 Each module has a path of its own, and a generator imports from those
 paths:
@@ -43,12 +44,17 @@ import { toSwiftModelProjectionBase } from '@skmtc/lang-swift/toSwiftModelProjec
   a type (`OrderItem`) or as a member (`unitPrice`). A keyword is in
   backticks (`` `class` ``).
 - **A struct and an enum have a name.** Swift has no struct that a
-  property can write in place of its type. `toInlineTypeName` names an
-  inline schema from its place in the document, and `findInlineType`
-  finds the declaration of an earlier walk.
-- **A comment is above its declaration.** A definition reads the
-  `description` field of its value and writes it as a documentation
-  comment (`///`).
+  property can write in place of its type. A type scope gives an inline
+  schema a type: `SwiftNestedTypes` declares it inside its parent
+  (`Order.ShipTo`), `SwiftFileTypes` declares it in the file of a
+  function or a type alias, and `SwiftOwnType` makes it the declaration
+  of a model.
+- **A comment is above its declaration.** A value with a `comment` field
+  that holds a `SwiftComment` gives it to its definition, which writes
+  it as a documentation comment (`///`).
+- **Swift code is written only in `toString()`.** Each piece of syntax
+  is a producer. A generator stores producers and names, and writes no
+  Swift text in a constructor.
 - **No formatter runs.** A producer writes four spaces for each level. A
   project can set `settings.formatter` to `swift-format`.
 
