@@ -1,0 +1,41 @@
+{
+  "name": "@skmtc/lang-erlang",
+  "version": "0.1.0",
+  "private": false,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./ErlangLang": "./src/ErlangLang.ts",
+    "./ErlangSnippet": "./src/ErlangSnippet.ts",
+    "./ErlangFile": "./src/ErlangFile.ts",
+    "./ErlangImport": "./src/ErlangImport.ts",
+    "./ErlangIdentifier": "./src/ErlangIdentifier.ts",
+    "./ErlangDefinition": "./src/ErlangDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toErlangModelProjectionBase": "./src/toErlangModelProjectionBase.ts",
+    "./ErlangList": "./src/ErlangList.ts",
+    "./ErlangIndented": "./src/ErlangIndented.ts",
+    "./ErlangComment": "./src/ErlangComment.ts",
+    "./ErlangDoc": "./src/ErlangDoc.ts",
+    "./ErlangAtom": "./src/ErlangAtom.ts",
+    "./ErlangClause": "./src/ErlangClause.ts",
+    "./ErlangCase": "./src/ErlangCase.ts",
+    "./ErlangFun": "./src/ErlangFun.ts",
+    "./ErlangMapType": "./src/ErlangMapType.ts",
+    "./ErlangName": "./src/ErlangName.ts",
+    "./toModuleName": "./src/toModuleName.ts",
+    "./toStringLiteral": "./src/toStringLiteral.ts",
+    "./toBinaryLiteral": "./src/toBinaryLiteral.ts",
+    "./keywords": "./src/keywords.ts"
+  },
+  "tasks": {
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "imports": {
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.0",
+    "@std/path": "jsr:@std/path@^1.0.9"
+  }
+}
