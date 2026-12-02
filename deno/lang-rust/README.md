@@ -7,7 +7,7 @@ writes Rust.
 Renders: `'.rs'`. Generated code targets the 2021 edition of Rust or
 later.
 
-**Status:** new in 0.1.0, and not on JSR yet. One generator in
+**Status:** the language layer is new in 0.2.0, and not on JSR yet. One generator in
 `skmtc-generators` uses it: `@skmtc/gen-rust-serde`.
 
 ## What is in it
