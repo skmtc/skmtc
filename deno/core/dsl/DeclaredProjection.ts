@@ -43,6 +43,12 @@ export type DeclaredWebhookProjection = {
  * file plan asks one of them for all. So the answer of that static must not
  * depend on the class it is called on, through `this`. Their enrichments are
  * the same, because core reads them by the generator's id and the subject.
+ *
+ * The static of a projection base reads `this` for one thing: the name of
+ * the definition, when the config builds its path from `name`. Classes that
+ * share the static get the same name from the run, because the run claims a
+ * name by the generator key, which they share. A class that overrides
+ * `toIdentifierName` must override `toExportPath` too.
  */
 export type DeclaredProjection =
   | DeclaredModelProjection

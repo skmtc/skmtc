@@ -60,8 +60,10 @@ an order, a priority or a pass before generation.
   import. On a miss it builds the model.
 - A reference back to a model that is still under construction (a
   cycle) goes through `toModelRef`. See `model.md`.
-- Two generators that claim one name at one path fail the run with
-  `Registered definition mismatch`.
+- A definition can claim the name of another where the engine cannot
+  give it a counter. The run then fails with
+  `Registered definition mismatch`. That is a webhook, a name with
+  options, or a definition that a generator registers itself.
 - Two models or two operations with one name do not fail. The second
   gets a counter (`AuditLog2`, `createApiOrders2`) and a
   `DUPLICATE_NAME` warning, unless `settings.generate.deduplicate` is
