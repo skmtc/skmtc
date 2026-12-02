@@ -39,7 +39,9 @@ Deno.test('RubyName keeps the digits of a word with the word', () => {
 
 Deno.test('RubyName gives a valid name for any text', () => {
   assertEquals(new RubyName('2fa').toConstant(), 'X2Fa')
-  assertEquals(new RubyName('2fa').toSnake(), '_2_fa')
+  assertEquals(new RubyName('2fa').toSnake(), 'x_2_fa')
+  // The trap: Ruby keeps `_1` to `_9` for the parameters of a block.
+  assertEquals(new RubyName('+1').toSnake(), 'x_1')
   assertEquals(new RubyName('404').toScreaming(), 'X_404')
   assertEquals(new RubyName('+1').toConstant(), 'X1')
   assertEquals(new RubyName('').toConstant(), 'X')

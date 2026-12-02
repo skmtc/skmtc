@@ -63,9 +63,11 @@ export class RubyName {
   /**
    * The name of a method, a member, a parameter or a variable:
    * `shipping_address`. A keyword gets a trailing underscore (`class_`,
-   * `end_`). A name that would start with a digit starts with an
-   * underscore. A text with no letter and no digit gives `x`: `_` alone
-   * is the name that Ruby gives to a value that code does not read.
+   * `end_`). A name that would start with a digit starts with `x_`:
+   * `x_1`. An underscore alone before it would not do: Ruby keeps `_1`
+   * to `_9` for the parameters of a block. A text with no letter and no
+   * digit gives `x`: `_` alone is the name that Ruby gives to a value
+   * that code does not read.
    */
   toSnake(): string {
     const name = this.words.map(word => new RubyWord(word).toLower()).join('_')
@@ -78,7 +80,7 @@ export class RubyName {
       return 'x'
     }
 
-    return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `_${name}`
+    return /^[\p{Ll}\p{Lo}]/u.test(name) ? name : `x_${name}`
   }
 
   /**

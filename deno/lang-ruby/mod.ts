@@ -12,7 +12,8 @@
  *   projection base.
  * - Producers for Ruby syntax: {@link RubyBody}, {@link RubyDoBlock},
  *   {@link RubyMethod}, {@link RubyKeywordParameter},
- *   {@link RubyArguments}, {@link RubyKeywordArgument}, {@link RubyHash},
+ *   {@link RubyArguments}, {@link RubyCall}, {@link RubyKeywordArgument},
+ *   {@link RubySymbol}, {@link RubyYardParam}, {@link RubyYardReturn}, {@link RubyHash},
  *   {@link RubyPair}, {@link RubyReceiver}, {@link RubyIndented},
  *   {@link RubyList} and {@link RubyComment}. Each is a class that stores
  *   its parts and renders them in `toString()`.
@@ -90,9 +91,19 @@ export {
 } from '@/src/RubyMethod.ts'
 export {
   RubyArguments,
+  RubyCall,
   RubyKeywordArgument,
+  type RubyCallArgs,
   type RubyKeywordArgumentArgs
 } from '@/src/RubyArguments.ts'
+export { RubySymbol } from '@/src/RubySymbol.ts'
+export {
+  RubyYardParam,
+  RubyYardReturn,
+  RubyYardText,
+  type RubyYardParamArgs,
+  type RubyYardReturnArgs
+} from '@/src/RubyYard.ts'
 export { RubyHash, RubyPair, type RubyPairArgs } from '@/src/RubyHash.ts'
 export { RubyReceiver, type RubyReceiverArgs } from '@/src/RubyReceiver.ts'
 

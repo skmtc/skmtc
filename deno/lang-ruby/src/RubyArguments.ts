@@ -30,6 +30,28 @@ ${new RubyIndented(this.values)}
   }
 }
 
+/** Constructor arguments for {@link RubyCall}. */
+export type RubyCallArgs = {
+  /** What is called: `new`, `Pet.new`. */
+  name: string
+  values: RubyListItem<Stringable>[]
+}
+
+/** A call with one argument on each line: the name, then its {@link RubyArguments}. */
+export class RubyCall {
+  name: string
+  values: RubyArguments
+
+  constructor({ name, values }: RubyCallArgs) {
+    this.name = name
+    this.values = new RubyArguments(values)
+  }
+
+  toString(): string {
+    return `${this.name}${this.values}`
+  }
+}
+
 /** Constructor arguments for {@link RubyKeywordArgument}. */
 export type RubyKeywordArgumentArgs = {
   name: string

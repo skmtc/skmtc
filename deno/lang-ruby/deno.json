@@ -21,6 +21,8 @@
     "./RubyDoBlock": "./src/RubyDoBlock.ts",
     "./RubyMethod": "./src/RubyMethod.ts",
     "./RubyArguments": "./src/RubyArguments.ts",
+    "./RubySymbol": "./src/RubySymbol.ts",
+    "./RubyYard": "./src/RubyYard.ts",
     "./RubyHash": "./src/RubyHash.ts",
     "./RubyReceiver": "./src/RubyReceiver.ts",
     "./RubyName": "./src/RubyName.ts",

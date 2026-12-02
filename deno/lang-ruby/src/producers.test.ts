@@ -1,5 +1,7 @@
 import { assertEquals } from '@std/assert'
-import { RubyArguments, RubyKeywordArgument } from '@/src/RubyArguments.ts'
+import { RubyArguments, RubyCall, RubyKeywordArgument } from '@/src/RubyArguments.ts'
+import { RubySymbol } from '@/src/RubySymbol.ts'
+import { RubyYardParam, RubyYardReturn } from '@/src/RubyYard.ts'
 import { RubyBody } from '@/src/RubyBody.ts'
 import { RubyComment } from '@/src/RubyComment.ts'
 import { RubyDoBlock } from '@/src/RubyDoBlock.ts'
@@ -100,4 +102,29 @@ Deno.test('RubyHash renders one pair on each line, with the key as a string lite
 Deno.test('RubyReceiver writes safe navigation only for a value that can be nil', () => {
   assertEquals(`${new RubyReceiver({ subject: 'items', nilable: false })}map`, 'items.map')
   assertEquals(`${new RubyReceiver({ subject: 'items', nilable: true })}map`, 'items&.map')
+})
+
+Deno.test('RubyCall renders the name and then its arguments', () => {
+  assertEquals(`${new RubyCall({ name: 'new', values: ['id: 1'] })}`, 'new(\n  id: 1\n)')
+})
+
+Deno.test('RubySymbol renders a name as a symbol', () => {
+  assertEquals(`${new RubySymbol('ship_to')}`, ':ship_to')
+})
+
+Deno.test('a YARD tag renders its type, and its text only when it has one', () => {
+  assertEquals(
+    `${new RubyYardParam({ name: 'id', type: 'String', description: 'The id.' })}`,
+    '@param id [String] The id.'
+  )
+  assertEquals(`${new RubyYardParam({ name: 'id', type: 'String, nil' })}`, '@param id [String, nil]')
+  assertEquals(`${new RubyYardReturn({ type: 'Pet' })}`, '@return [Pet]')
+  assertEquals(`${new RubyYardReturn({ type: 'Pet', description: ' ' })}`, '@return [Pet]')
+})
+
+Deno.test('a YARD tag indents each line of its text after the first', () => {
+  assertEquals(
+    `${new RubyYardReturn({ type: 'Hash', description: 'The object.\n\nFor JSON.' })}`,
+    '@return [Hash] The object.\n\n  For JSON.'
+  )
 })

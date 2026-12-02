@@ -2,6 +2,7 @@
 import { ImportBase } from '@skmtc/core'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import { basename } from '@std/path/posix/basename'
+import { RubySymbol } from '@/src/RubySymbol.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /**
@@ -80,6 +81,6 @@ export class RubyImport extends ImportBase {
   override toString(): string {
     return this.name === undefined
       ? `require ${toStringLiteral(this.path)}`
-      : `autoload :${this.name}, File.join(__dir__, ${toStringLiteral(basename(this.path))})`
+      : `autoload ${new RubySymbol(this.name)}, File.join(__dir__, ${toStringLiteral(basename(this.path))})`
   }
 }
