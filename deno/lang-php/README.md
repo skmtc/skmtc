@@ -6,17 +6,17 @@ writes PHP.
 
 Renders: `'.php'`. Generated code targets PHP 8.2 or later.
 
-**Status:** new in 0.1.0. One generator in `skmtc-generators` uses it:
-`@skmtc/gen-php-dto`.
+**Status:** new in 0.1.0. Two generators in `skmtc-generators` use it:
+`@skmtc/gen-php-dto` and `@skmtc/gen-php-guzzle`.
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `php`, `PhpSnippet`, `PhpFile`, `PhpImport`, `PhpIdentifier`, `PhpDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toPhpModelProjectionBase` |
-| Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait` |
-| Producers | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpCall`, `PhpNamedArgument`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpReturn`, `PhpDocBlock`, `PhpDocTag` |
+| Projection bases | `toPhpModelProjectionBase`, `toPhpOasOperationProjectionBase`, `toPhpOasOperationIndexBase` |
+| Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait`, `createMethod` |
+| Producers | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpFunctionValue`, `PhpMethodSet`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpCall`, `PhpNamedArgument`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpReturn`, `PhpVariable`, `PhpPathFormat`, `PhpDocBlock`, `PhpDocTag` |
 | Names and literals | `PhpName`, `PhpNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toNamespace` |
 
 Each module has an export path of its own. Import a module by that path:
@@ -45,15 +45,21 @@ import { PhpList } from '@skmtc/lang-php/PhpList'
   A project that loads classes by PSR-4 sets `settings.generatedSuffix`
   to `""`. A project that loads them from a class map of Composer needs
   no change.
-- **PHP has no second name for a type.** The kinds of declaration are
-  `class`, `interface`, `enum` and `trait`. A schema that is an array, a
+- **A method is a member of a class.** An Index is the class, and its
+  members are definitions of the kind `method`. The Index gives its
+  `definitions` to a `PhpMethodSet`, which renders each method inside the
+  braces of the class.
+- **PHP has no second name for a type.** The kinds of declaration at the
+  top of a file are `class`, `interface`, `enum` and `trait`. A schema that is an array, a
   map or a scalar has no declaration: a generator writes its type where
   it is used.
 - **`null` is the absent value.** PHP has no value for "not there". A
   property that the document does not require, and one that can be
   `null`, are both nullable (`PhpNullable`).
 - **A doc comment is above its declaration.** A definition reads the
-  `description` field of its value and writes it as a doc comment. A doc
+  `description` field of its value and writes it as a doc comment, with
+  the `tags` field of the value below it (`@param`, `@return`,
+  `@throws`). A doc
   comment also says what an `array` holds: `@var list<OrderItem>`
   (`PhpDocBlock`, `PhpDocTag`).
 - **PHP reads the name of a class in any case.** `PhpName` gives a class

@@ -3,9 +3,10 @@ name: skmtc-lang-php
 version: 0.1.0
 description: >
   The PHP target-language layer for Skmtc generators (@skmtc/lang-php). It
-  covers the model projection base factory, PhpSnippet, the register shape
-  with class imports, the four identifier kinds, one folder as one
-  namespace, the head and value render model, null for absent values, the
+  covers the projection base factories, PhpSnippet, the register shape
+  with class imports, the five identifier kinds, one folder as one
+  namespace, the head and value render model, methods as members of a
+  class, null for absent values, the
   declaration, type, doc and read positions of a schema, and the producers
   for classes, enums, methods, arrays and names. Use ALONGSIDE
   skmtc-generator whenever a generator writes PHP.
@@ -15,9 +16,11 @@ metadata:
 
 # The PHP layer (@skmtc/lang-php)
 
-Read `skmtc-generator` first. The worked example is `@skmtc/gen-php-dto`
-(a model generator). Generated code targets PHP 8.2 or later. Its style
-follows `openai-php/client`.
+Read `skmtc-generator` first. The two worked examples are
+`@skmtc/gen-php-dto` (a model generator) and `@skmtc/gen-php-guzzle` (an
+SDK: an Index for each service, and an accumulator for the client).
+Generated code targets PHP 8.2 or later. The style of both follows
+`openai-php/client`.
 
 Import each module by its own path (`@skmtc/lang-php/PhpList`), and not
 from the root of the package.
@@ -45,8 +48,8 @@ export const PhpDtoBase = toPhpModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-The package has one factory, `toPhpModelProjectionBase`. It has no base
-for an operation projection yet.
+The factories are `toPhpModelProjectionBase`,
+`toPhpOasOperationProjectionBase` and `toPhpOasOperationIndexBase`.
 
 ## 2. A folder is a namespace
 
@@ -105,10 +108,14 @@ one more part of the namespace.
 | `interface` | `createInterface(name)` | `interface HasId` + value |
 | `enum` | `createEnum(name)` | `enum OrderStatus` + value |
 | `trait` | `createTrait(name)` | `trait ReadsJson` + value |
+| `method` | `createMethod(name, { modifiers })` | `public function getPet` + value |
 
 - The modifiers of a `class` are the `typeName` of its identifier. In
   `toIdentifierType`, return
-  `{ type: 'class', typeName: 'final readonly' }`.
+  `{ type: 'class', typeName: 'final readonly' }`. The modifiers of a
+  `method` are there too: `{ type: 'method', typeName: 'public' }`.
+- A `method` is a member of a class. Only an Index holds one (section
+  5a), and a file has none at its top level.
 - **PHP has no second name for a type.** A schema that is a scalar, an
   array, a map or a union has no declaration. A generator leaves it out
   with `isSupported` on its entry, and writes its type at each place that
@@ -133,6 +140,29 @@ export class PhpDtoProjection extends PhpDtoBase {
   …
 }
 ```
+
+A value with a `tags` field gives the tags of the doc comment too:
+`tags: [new PhpDocTag({ name: 'throws', value: 'ApiException' })]`. A
+method projection sets it for `@param`, `@return` and `@throws`.
+
+## 5a. A method is a member of a class
+
+PHP declares a method inside the braces of its class. An Index is the
+class, and its members are the methods:
+
+```ts fragment
+this.value = new PhpClassValue({
+  members: [
+    new PhpMethodSet({ members: [constructor], methods: this.definitions }),
+  ],
+})
+```
+
+`PhpMethodSet` renders the members that the class always has, and then
+each method. Give it the `definitions` array of the Index itself: the
+methods arrive after the constructor, and the method set reads the array
+when it renders. A member projection states `toIndex: () => TheIndex`
+and no `toExportPath`. Its value is a `PhpFunctionValue`.
 
 ## 6. `null` is the absent value
 
@@ -201,6 +231,10 @@ to its formatter.
 | `PhpConstructor({ parameters, statements? })` | `public function __construct(`, one parameter on each line, `) {` and `}` |
 | `PhpParameter({ name, type, modifiers?, defaultValue?, description?, tags? })` | `public ?string $note = null`, with its doc comment above |
 | `PhpMethod({ name, modifiers, parameters, returnType, statements, description?, tags? })` | A method with its doc comment above |
+| `PhpFunctionValue({ parameters, returnType, statements })` | `(int $petId): Pet`, then the body in braces: the value of a `method` definition |
+| `PhpMethodSet({ members, methods })` | The members of a class that is an Index, with a blank line between them |
+| `PhpVariable(name)` | `$petId` |
+| `PhpPathFormat(path)` | `'pets/%s'`, and `.placeholders` |
 | `PhpReturn(value)` | `return …;` |
 | `PhpEnumValue({ backing, cases })`, `PhpEnumCase({ name, value, description? })` | `: string`, then `case Pending = 'pending';` for each case |
 | `PhpArray(items)`, `PhpArrayEntry({ key, value })`, `PhpSpread(value)` | `[`, one item on each line, `]`. `'key' => value`. `...value` |
@@ -208,8 +242,8 @@ to its formatter.
 | `PhpNullable({ type, nullable, union? })` | `?Pet`, `Pet`, or `list<Pet>\|null` |
 | `PhpDocBlock({ description?, tags? })`, `PhpDocTag({ name, value })` | A doc comment, or nothing. `@var list<Pet>` |
 
-An item that is `undefined` or `null` is absent. `PhpBlock` and
-`PhpClassValue` read their array when they render.
+An item that is `undefined` or `null` is absent. `PhpBlock`,
+`PhpClassValue` and `PhpMethodSet` read their array when they render.
 
 ## 10. Names and literals
 
@@ -240,7 +274,9 @@ An item that is `undefined` or `null` is absent. `PhpBlock` and
 | `The use statement with non-compound name … has no effect` | A `use` line was written in a template. Register the import: the file leaves it out in the global namespace |
 | `Cannot use X as X because the name is already in use` | A model has the name of a class that the file imports. Give the model another name in `base.ts` |
 | `Cannot redeclare class` | Two files declare one name, or two names that differ in case only. Give one of them another name in `base.ts` |
-| `Optional parameter $a declared before required parameter $b` | Give `PhpConstructor` the parameters with no default first |
+| `Optional parameter $a declared before required parameter $b` | Give `PhpConstructor` and `PhpFunctionValue` the parameters with no default first |
+| A class renders with no methods | `PhpMethodSet` got a copy of `definitions`. Give it the array itself |
+| `this Index does not hold that kind of declaration` | A member of an Index is not a `method`. Return `{ type: 'method', typeName: 'public' }` from its `toIdentifierType` |
 | `Type mixed cannot be marked as nullable` | `mixed` was wrapped in `PhpNullable`. `null` is one of its values |
 | `Cannot use 'String' as class name as it is reserved`, or a parse error at a class name | The name was not made with `PhpName.toClassName()` |
 | `Undefined array key` | A key that can be absent was read with no `?? null` and no `isset` |
