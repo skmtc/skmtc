@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpBlock } from '@/src/PhpBlock.ts'
 import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 

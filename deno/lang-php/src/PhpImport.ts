@@ -1,5 +1,4 @@
-// No own-path export in core: ImportBase.
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toNamespace } from '@/src/toNamespace.ts'
 

@@ -1,6 +1,5 @@
 import { dirname } from '@std/path/posix/dirname'
-// No own-path export in core: matchPackage.
-import { matchPackage } from '@skmtc/core'
+import { matchPackage } from '@skmtc/core/matchPackage'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 

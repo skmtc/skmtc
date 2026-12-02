@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
 import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'

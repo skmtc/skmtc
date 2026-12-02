@@ -4,12 +4,9 @@
  * another namespace, and the `use` lines that the file writes for them.
  */
 import { assertEquals } from '@std/assert'
-// No own-path export in core: OasOperationIndexConstructorArgs.
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core'
-import type {
-  ModelProjectionConstructorArgs,
-  OasOperationProjectionConstructorArgs
-} from '@skmtc/core/dsl'
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { toRefParts } from '@skmtc/core/refFns'
 import type { ClientSettings } from '@skmtc/core/Settings'

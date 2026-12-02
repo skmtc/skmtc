@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** An item of a {@link PhpList}. `undefined` and `null` are absent items. */
 export type PhpListItem<Item extends Stringable> = Item | undefined | null

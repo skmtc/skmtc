@@ -1,6 +1,6 @@
-// No own-path export in core: Lang.
-import type { Lang } from '@skmtc/core'
-import { SnippetBase, type GeneratedValue } from '@skmtc/core/dsl'
+import type { Lang } from '@skmtc/core/Lang'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
 import { php } from '@/src/PhpLang.ts'
 import {
   register,

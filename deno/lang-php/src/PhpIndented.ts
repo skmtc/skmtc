@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** One level of indentation: four spaces, as PSR-12 writes. */
 const INDENT = '    '

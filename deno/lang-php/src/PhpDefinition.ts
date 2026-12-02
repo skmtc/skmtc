@@ -1,5 +1,5 @@
-import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue } from '@skmtc/core/dsl'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
 import type { PhpListItem } from '@/src/PhpList.ts'

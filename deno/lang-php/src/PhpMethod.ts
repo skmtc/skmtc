@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
 import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
 import { PhpIndented } from '@/src/PhpIndented.ts'

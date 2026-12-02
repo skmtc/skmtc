@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** The statement that ends a method with a value: `return $this->id;`. */
 export class PhpReturn {

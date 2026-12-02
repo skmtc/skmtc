@@ -1,7 +1,6 @@
-// No own-path export in core: IdentifierBaseArgs.
-import type { IdentifierBaseArgs } from '@skmtc/core'
-import { IdentifierBase } from '@skmtc/core/dsl'
-import type { IdentifierType } from '@skmtc/core/dsl'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
 import type { PhpEntityType } from '@/src/createIdentifier.ts'
 
 /**
