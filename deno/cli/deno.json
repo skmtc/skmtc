@@ -58,7 +58,7 @@
     "test": "deno test --allow-all",
     "test:watch": "deno test --allow-all --watch",
     "test:coverage": "deno test --allow-all --coverage=coverage",
-    "coverage:report": "deno coverage coverage --lcov > coverage.lcov",
+    "coverage:report": "deno coverage coverage --lcov '--exclude=test\\.(js|mjs|ts|jsx|tsx)$' '--exclude=\\.wasm$' > coverage.lcov",
     "coverage:html": "deno coverage coverage --html"
   }
 }

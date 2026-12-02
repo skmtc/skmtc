@@ -7,8 +7,8 @@ in `skmtc-overlays/` at the root of this repository, made with
 `skmtc-overlays/build-wasm.sh`.
 
 - Rust: 1.100.0
-- Size: 814,219 bytes
-- SHA-256: `2a2aefff9a72d700a26c4862eb4489589bb2cf2bf83e5bc992727d02043e21ca`
+- Size: 761,806 bytes
+- SHA-256: `d4a0d8af2e42141d013f7c660d298aac9367ac821486c95349ac7960517932c6`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-overlays` workflow runs the

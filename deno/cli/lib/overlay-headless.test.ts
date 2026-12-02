@@ -135,6 +135,24 @@ Deno.test('applyOverlays writes JSON with lines for an indent', async () => {
   assertEquals(json, '{\n  "openapi": "3.1.0",\n  "info": {\n    "title": "T"\n  }\n}')
 })
 
+Deno.test('applyOverlays reads a YAML document whose response codes have no quotes', async () => {
+  const { json } = await applyOverlays({
+    document: 'openapi: 3.1.0\npaths:\n  /pets:\n    get:\n      responses:\n        200:\n          description: ok\n',
+    sources: ['overlays/empty.yaml'],
+    baseDir: fixtures
+  })
+
+  assertEquals(JSON.parse(json).paths['/pets'].get.responses, { '200': { description: 'ok' } })
+})
+
+Deno.test('applyOverlays stops for a YAML document with a key twice, and names the line', async () => {
+  await assertRejects(
+    () => applyOverlays({ document: 'a: 1\nb: 2\na: 3\n', sources: ['overlays/empty.yaml'], baseDir: fixtures }),
+    OverlayError,
+    'Duplicate key: a (line 3)'
+  )
+})
+
 Deno.test('applyOverlays stops for an overlay that it cannot read', async () => {
   const error = await assertRejects(() => apply('town', 'there-is-no-such-file'), OverlayError)
 

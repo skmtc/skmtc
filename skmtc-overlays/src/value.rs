@@ -4,8 +4,7 @@
 //! the text it has in the source, so a large or a long one is written back
 //! as it was read.
 
-use skmtc_lint::diagnostics::parser_diagnostics;
-use skmtc_lint::doc::{Document, Kind};
+use skmtc_lint::yaml::{Values, read_values};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -19,24 +18,17 @@ pub enum Value {
 }
 
 impl Value {
-    /// Reads JSON or YAML. The error says where the parser stopped.
+    /// Reads JSON or YAML. The error says why the document cannot be read.
     ///
     /// Strict JSON is read here, in one pass. Any other text goes to the
-    /// parser of `skmtc-lint`, which reads YAML. That parser builds a
-    /// document for lint results first, with the place of each value in the
-    /// source, so it takes about three times as long for the same JSON.
+    /// YAML reader of `skmtc-lint`, which makes the values with no places
+    /// (`read_values`). It refuses a document with a syntax error or with a
+    /// key twice: an overlay must not apply to half of a document.
     pub fn parse(source: String) -> Result<Value, String> {
-        if let Some(value) = crate::json::parse(&source) {
-            return Ok(value);
+        match crate::json::parse(&source) {
+            Some(value) => Ok(value),
+            None => read_values(source, &mut FromYaml),
         }
-        let doc = Document::read(source).map_err(|error| error.to_string())?;
-        // That parser reads on after a syntax error, because a linter reports
-        // every problem. Here a document with one is not read at all: an
-        // overlay must not apply to half of a document.
-        if let Some(error) = parser_diagnostics(&doc).iter().find(|result| result.severity == 0) {
-            return Err(format!("{} (line {})", error.message, error.start.line + 1));
-        }
-        Ok(from_document(&doc, doc.root))
     }
 
     /// The position of `key` in an object.
@@ -192,18 +184,39 @@ pub fn push_json_string(out: &mut String, text: &str) {
     out.push('"');
 }
 
-fn from_document(doc: &Document, id: u32) -> Value {
-    let node = doc.node(id);
-    let text = &doc.source[node.start as usize..node.end as usize];
-    match node.kind {
-        Kind::Null => Value::Null,
-        Kind::Bool => Value::Bool(text == "true"),
-        Kind::Number => Value::Number(text.into()),
-        Kind::String => Value::String(doc.str_value(id).unwrap_or_default().into()),
-        Kind::Array => Value::Array(doc.array_items(id).iter().map(|&item| from_document(doc, item)).collect()),
-        Kind::Object => Value::Object(
-            doc.object_entries(id).iter().map(|entry| (doc.key_in(id, entry).into(), from_document(doc, entry.value))).collect(),
-        ),
+/// Makes a `Value` for each value that the YAML reader finds.
+struct FromYaml;
+
+impl Values for FromYaml {
+    type Value = Value;
+
+    fn null(&mut self) -> Value {
+        Value::Null
+    }
+
+    fn boolean(&mut self, value: bool) -> Value {
+        Value::Bool(value)
+    }
+
+    /// `.nan` and `.inf` have no JSON text. They are `null`, as in
+    /// `JSON.stringify`.
+    fn number(&mut self, text: &str) -> Value {
+        match text {
+            "NaN" | "Infinity" | "-Infinity" => Value::Null,
+            _ => Value::Number(text.into()),
+        }
+    }
+
+    fn string(&mut self, text: &str) -> Value {
+        Value::String(text.into())
+    }
+
+    fn array(&mut self, items: Vec<Value>) -> Value {
+        Value::Array(items)
+    }
+
+    fn object(&mut self, members: Vec<(String, Value)>) -> Value {
+        Value::Object(members.into_iter().map(|(key, value)| (key.into(), value)).collect())
     }
 }
 
@@ -215,6 +228,12 @@ mod tests {
     fn reads_json_and_writes_it_back() {
         let source = r#"{"a":[1,2.50,-3e2],"b":{"c":"x\ny","d":null,"e":true},"f":[],"g":{}}"#;
         assert_eq!(Value::parse(source.to_string()).unwrap().to_json(0), source);
+    }
+
+    #[test]
+    fn reads_yaml_keys_that_are_not_strings_and_numbers_with_no_json_text() {
+        let value = Value::parse("responses:\n  200: ok\nmax: .inf\nbig: 12345678901234567890\n".to_string()).unwrap();
+        assert_eq!(value.to_json(0), r#"{"responses":{"200":"ok"},"max":null,"big":12345678901234567000}"#);
     }
 
     #[test]

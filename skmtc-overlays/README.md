@@ -32,11 +32,22 @@ of Spectral, which reads 13,317 YAML specs of the catalog as
 `@stoplight/yaml` reads them. A second YAML reader would be a second
 set of differences.
 
-The crate does not use the `Document` of `skmtc-lint` for JSON. A
-`Document` holds the place of each value in the source and an index of
-keys, which lint results need and overlays do not. `src/json.rs` reads
-an 11.6 MB JSON document in 21 ms in the wasm module. The path through
-`Document` takes 56 ms.
+The crate does not use the `Document` of `skmtc-lint`. A `Document`
+holds the place of each value in the source and an index of keys, which
+lint results need and overlays do not.
+
+- For YAML, the crate calls `skmtc_lint::yaml::read_values`. It gives
+  each value to a `Values` that the caller writes, and makes no JSON
+  text, no places and no diagnostics. A test in `skmtc-lint` checks that
+  it gives the values of `parse`. A 2.3 MB YAML document takes 22 ms on
+  the native build. The path through `Document` takes 38 ms.
+- For JSON, `src/json.rs` reads the text in one pass. An 11.6 MB JSON
+  document takes 21 ms in the wasm module. The path through `Document`
+  takes 56 ms.
+
+`read_values` refuses a document with a syntax error or with a key
+twice in one map. It reads a key that is not a string, such as the
+`200` of a response, as its text.
 
 The dependency has a cost: a change to `skmtc-lint/` changes the bytes
 of this build, so that change must put a new `skmtc_overlays.wasm` into
@@ -54,15 +65,17 @@ the first run in a new process, which is what one run of the CLI pays.
 `harness/overlays/`: `fixes` changes a few known places, and `sweep`
 has targets with `..` that look at every value.
 
-Measured on 2026-12-02 on a MacBook with Apple silicon, Deno 2.9.8:
+Measured on 2026-12-02 on a MacBook with Apple silicon, Deno 2.9.8.
+Other work ran on the machine, so each time is the lowest of 4 to 6
+processes:
 
 | Document | Overlay | TypeScript first | wasm first | TypeScript warm | wasm warm |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI, YAML, 2.3 MB | `fixes` | 66 ms | 95 ms | 51 ms | 65 ms |
-| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 104 ms | over 120 s | 67 ms |
-| Reapit, JSON, 2.4 MB | `fixes` | 44 ms | 40 ms | 36 ms | 26 ms |
+| OpenAI, YAML, 2.3 MB | `fixes` | 66 ms | 64 ms | 51 ms | 46 ms |
+| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 62 ms | over 120 s | 43 ms |
+| Reapit, JSON, 2.4 MB | `fixes` | 41 ms | 35 ms | 31 ms | 23 ms |
 | Reapit, JSON, 2.4 MB | `sweep` | over 120 s | 42 ms | over 120 s | 26 ms |
-| GitHub, JSON, 11.6 MB | `fixes` | 238 ms | 105 ms | 172 ms | 82 ms |
+| GitHub, JSON, 11.6 MB | `fixes` | 211 ms | 107 ms | 162 ms | 84 ms |
 | GitHub, JSON, 11.6 MB | `sweep` | fails | 103 ms | fails | 78 ms |
 
 For `fixes`, the two give the same document in each row.
@@ -73,12 +86,11 @@ What the numbers say:
   `fixes` and `sweep` to the GitHub document in 11 ms. The rest of the
   time is the cost to read the document, write it as JSON, and parse
   that JSON in JavaScript.
-- **For a JSON document the module is faster**: 1.1 times for 2.4 MB
-  and 2.3 times for 11.6 MB, on the first run.
-- **For a YAML document with a usual overlay the module is slower**, by
-  about 30 ms on the first run for 2.3 MB. The YAML reader of
-  `skmtc-lint` makes a `Document` for lint results first. To make this
-  faster, give that reader a second output with no places.
+- **For a JSON document the module is faster**: 1.2 times for 2.4 MB
+  and 2.0 times for 11.6 MB, on the first run.
+- **For a YAML document with a usual overlay the two take the same
+  time** on the first run. Before `read_values`, the module took 95 ms
+  where it now takes 64 ms.
 - **For a target with `..` the TypeScript package is not usable on a
   large document.** A `remove` there looks at the full document again
   after each removal. On the GitHub document its search stops with

@@ -1,0 +1,186 @@
+import { assertEquals, assertStringIncludes } from '@std/assert'
+import { fromFileUrl } from '@std/path/from-file-url'
+import { join } from '@std/path/join'
+import { parse as parseYaml } from '@std/yaml/parse'
+import { withConfigRoot } from '@/tests/config-files.mock.ts'
+
+// These tests run the CLI as a process: the exit code and the two streams
+// are what a CI step and an agent read, and no unit test sees them.
+
+const cliDir = fromFileUrl(new URL('..', import.meta.url))
+
+// The fixtures of `@skmtc/openapi-overlays`, which are those of the tests of
+// openapi-overlays-js.
+const fixtures = fromFileUrl(new URL('../../openapi-overlays/fixtures', import.meta.url))
+
+type Run = { code: number; stdout: string; stderr: string }
+
+const runOverlay = async (args: string[], cwd = fixtures): Promise<Run> => {
+  const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
+    args: ['run', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'overlay', ...args],
+    cwd,
+    stdin: 'null',
+    stdout: 'piped',
+    stderr: 'piped',
+    env: { NO_COLOR: '1' }
+  }).output()
+
+  const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+
+  return { code, stdout: decode(stdout), stderr: decode(stderr) }
+}
+
+const expected = async (name: string): Promise<unknown> =>
+  parseYaml(await Deno.readTextFile(join(fixtures, 'expected', `${name}.yaml`)))
+
+Deno.test('skmtc overlay prints the document after the overlay, in the format of the document', async () => {
+  const { code, stdout, stderr } = await runOverlay([
+    'openapi/openapi-with-servers.yaml',
+    '--overlay',
+    'overlays/remove-server.yaml'
+  ])
+
+  assertEquals(code, 0)
+  assertEquals(stderr, '')
+  // YAML, as the document is.
+  assertStringIncludes(stdout, 'openapi: 3.1.0\n')
+  assertEquals(parseYaml(stdout), await expected('one-less-server'))
+})
+
+Deno.test('skmtc overlay takes --openapi and --overlay as openapi-overlays-js does', async () => {
+  const { code, stdout } = await runOverlay([
+    '--openapi',
+    'openapi/town.yaml',
+    '--overlay',
+    'overlays/building-description.yaml',
+    '--format',
+    'json'
+  ])
+
+  assertEquals(code, 0)
+  assertEquals(JSON.parse(stdout), await expected('town-building-description'))
+  // With lines, as `JSON.stringify(document, null, 2)` writes it.
+  assertStringIncludes(stdout, '{\n  "openapi": "3.1.0",\n')
+})
+
+Deno.test('skmtc overlay applies more than one --overlay in order, and writes to --output', async () => {
+  const output = await Deno.makeTempFile({ suffix: '.json' })
+
+  const { code, stdout } = await runOverlay([
+    'openapi/town.yaml',
+    '--overlay',
+    'overlays/building-description.yaml',
+    '--overlay',
+    'overlays/remove-descriptions.yaml',
+    '--format',
+    'json',
+    '--output',
+    output
+  ])
+
+  assertEquals(code, 0)
+  assertEquals(stdout, '')
+  // The second overlay removes the description that the first one added.
+  assertEquals((await Deno.readTextFile(output)).includes('"description"'), false)
+
+  await Deno.remove(output)
+})
+
+Deno.test('skmtc overlay goes on after an action that fails, and --strict exits 1 with no document', async () => {
+  const args = ['openapi/immutable.yaml', '--overlay', 'overlays/immutable.yaml']
+  const message = 'Error applying overlay overlays/immutable.yaml: '
+
+  const loose = await runOverlay(args)
+
+  assertEquals(loose.code, 0)
+  assertStringIncludes(loose.stderr, message)
+  assertEquals(parseYaml(loose.stdout), await expected('immutable'))
+
+  const strict = await runOverlay([...args, '--strict'])
+
+  assertEquals(strict.code, 1)
+  assertStringIncludes(strict.stderr, message)
+  assertEquals(strict.stdout, '')
+
+  const quiet = await runOverlay([...args, '--quiet'])
+
+  assertEquals(quiet.stderr, '')
+})
+
+Deno.test('skmtc overlay --json prints the report of each overlay and the document', async () => {
+  const { code, stdout } = await runOverlay([
+    'openapi/town.yaml',
+    '--overlay',
+    'overlays/remove-example.yaml',
+    '--json'
+  ])
+
+  const result = JSON.parse(stdout)
+
+  assertEquals(code, 0)
+  assertEquals(result.failed, false)
+  assertEquals(result.overlays, [
+    {
+      source: 'overlays/remove-example.yaml',
+      error: null,
+      actions: [
+        {
+          target: "$.components.schemas.Building.properties['building'].example",
+          matches: 1,
+          error: null
+        }
+      ]
+    }
+  ])
+  assertEquals(result.document, await expected('town-remove-example'))
+})
+
+Deno.test('skmtc overlay exits 2 when it does not run', async () => {
+  const noDocument = await runOverlay([])
+  const noOverlay = await runOverlay(['openapi/town.yaml'])
+  const twice = await runOverlay(['openapi/town.yaml', '--openapi', 'openapi/town.yaml', '--overlay', 'overlays/empty.yaml'])
+  const format = await runOverlay(['openapi/town.yaml', '--overlay', 'overlays/empty.yaml', '--format', 'xml'])
+  const missing = await runOverlay(['openapi/town.yaml', '--overlay', 'overlays/there-is-none.yaml'])
+  const noSuchDocument = await runOverlay(['openapi/there-is-none.yaml', '--overlay', 'overlays/empty.yaml'])
+
+  assertEquals(
+    [noDocument, noOverlay, twice, format, missing, noSuchDocument].map(({ code }) => code),
+    [2, 2, 2, 2, 2, 2]
+  )
+  assertStringIncludes(noDocument.stderr, 'skmtc overlay [document] --overlay <overlay>')
+  assertStringIncludes(format.stderr, '--format must be one of yaml, json')
+  assertStringIncludes(missing.stderr, 'could not read the overlay overlays/there-is-none.yaml')
+  assertEquals(missing.stdout, '')
+})
+
+Deno.test('skmtc overlay --project prints the schema that generate reads', async () => {
+  const config = {
+    'skmtc.config.json': {
+      source: 'openapi.json',
+      overlays: ['overlays/title.json'],
+      settings: { basePath: 'src' }
+    }
+  }
+
+  await withConfigRoot({ pets: config, plain: { 'skmtc.config.json': { source: 'openapi.json', settings: { basePath: 'src' } } } }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(
+      join(tempRoot, 'openapi.json'),
+      JSON.stringify({ openapi: '3.1.0', info: { title: 'pets', version: '1' }, paths: {} })
+    )
+    await Deno.mkdir(join(tempRoot, 'overlays'))
+    await Deno.writeTextFile(
+      join(tempRoot, 'overlays', 'title.json'),
+      JSON.stringify({ overlay: '1.0.0', actions: [{ target: '$.info', update: { title: 'cats' } }] })
+    )
+
+    const { code, stdout } = await runOverlay(['--project', 'pets'], tempRoot)
+
+    assertEquals(code, 0)
+    assertEquals(JSON.parse(stdout).info.title, 'cats')
+
+    const noOverlays = await runOverlay(['--project', 'plain'], tempRoot)
+
+    assertEquals(noOverlays.code, 2)
+    assertStringIncludes(noOverlays.stderr, 'project "plain" lists no overlays in its config')
+  })
+})

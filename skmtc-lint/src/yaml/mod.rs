@@ -76,6 +76,8 @@ pub fn parse(source: String) -> Result<Document, ParseError> {
         bom: text.has_bom(),
         depth: 0,
         merges: 0,
+        built: 0,
+        repeated: None,
         json: TextBlocks::default(),
         scalar: String::new(),
         nodes: Blocks::default(),
@@ -93,6 +95,76 @@ pub fn parse(source: String) -> Result<Document, ParseError> {
     let text = text.without_input();
     let (json, nodes, items, entries) = (json.into_string(), nodes.into_vec(), items.into_vec(), entries.into_vec());
     Ok(Document::build(json, nodes, items, entries, root, Some(Layout { text, ranges: ranges.into_vec(), diagnostics })))
+}
+
+/// Makes the values of a document for a reader that needs no places, such
+/// as `skmtc-overlays`. `read_values` calls it for each value, a value
+/// after the values in it.
+pub trait Values {
+    type Value;
+
+    fn null(&mut self) -> Self::Value;
+    fn boolean(&mut self, value: bool) -> Self::Value;
+    /// A number, as the text that JavaScript's `String(value)` gives. That is
+    /// `NaN`, `Infinity` or `-Infinity` for the three values JSON has no
+    /// text for.
+    fn number(&mut self, text: &str) -> Self::Value;
+    fn string(&mut self, text: &str) -> Self::Value;
+    fn array(&mut self, items: Vec<Self::Value>) -> Self::Value;
+    /// The members in the order of `parse`, after merge keys.
+    fn object(&mut self, members: Vec<(String, Self::Value)>) -> Self::Value;
+}
+
+/// The values that `parse` gives, made by `values`, without the JSON text
+/// and the places that a `Document` keeps. It takes about half the time.
+///
+/// `parse` reads on after a syntax error, because a linter reports every
+/// problem. This refuses the document: the error is the first syntax error,
+/// or else the first key that a map has twice, with its line. A key that is
+/// not a string, such as the `200` of a response, is an error for Spectral
+/// and is read here: other YAML parsers read it as its text.
+///
+/// It makes no `YamlText` and no diagnostics, which `parse` needs for the
+/// places of its results.
+pub fn read_values<V: Values>(mut source: String, values: &mut V) -> Result<V::Value, String> {
+    // The input of the loader, as `YamlText` makes it.
+    let bom_length = if source.starts_with('\u{FEFF}') { '\u{FEFF}'.len_utf8() } else { 0 };
+    let length = source.len() - bom_length;
+    if length > 0 && !source.ends_with(['\n', '\r']) {
+        source.push('\n');
+    }
+    let input = &source[bom_length..];
+    let loaded = loader::load(input, length).map_err(|loader::Fatal(message)| message.to_string())?;
+    if let Some(error) = loaded.errors.iter().find(|error| !error.is_warning) {
+        return Err(format!("{} (line {})", capitalised(&error.reason), error.line + 1));
+    }
+    let Loaded { mut tree, texts: built, root, anchors, .. } = loaded;
+    let Some(root) = root else { return Ok(values.null()) };
+    tree.let_go(root);
+    let mut writer = Writer {
+        tree,
+        texts: Texts { input, built: &built },
+        anchors: &anchors,
+        bom: bom_length > 0,
+        depth: 0,
+        merges: 0,
+        built: 0,
+        repeated: None,
+        json: TextBlocks::default(),
+        scalar: String::new(),
+        nodes: Blocks::default(),
+        items: Blocks::default(),
+        entries: Blocks::default(),
+        ranges: Blocks::default(),
+    };
+    let value = writer.build(root, None, values).map_err(|error| error.message.to_string())?;
+    match writer.repeated {
+        Some((key, start)) => {
+            let before = &input.as_bytes()[..usize::try_from(start).unwrap_or(0).min(input.len())];
+            Err(format!("Duplicate key: {key} (line {})", 1 + before.iter().filter(|&&byte| byte == b'\n').count()))
+        }
+        None => Ok(value),
+    }
 }
 
 /// `determineScalarType` and the value it stands for.
@@ -206,6 +278,12 @@ struct Writer<'a> {
     depth: usize,
     /// Members merged so far.
     merges: usize,
+    /// Values that `build` made so far.
+    built: usize,
+    /// The first key that a map has twice, and where it starts in the input.
+    /// `read_values` refuses a document with one. `parse` reports each of
+    /// them in its diagnostics.
+    repeated: Option<(String, i32)>,
     json: TextBlocks,
     /// Where a scalar or key is written before it is added to `json`.
     scalar: String,
@@ -427,12 +505,76 @@ impl<'a> Writer<'a> {
         self.push(node, range)
     }
 
+    /// `value` for `read_values`: the same values, made by `values`, with no
+    /// JSON text and no places.
+    fn build<V: Values>(&mut self, id: Id, inside: Option<&'a str>, values: &mut V) -> Result<V::Value, ParseError> {
+        if self.depth >= MAX_DEPTH {
+            return Err(TOO_DEEP);
+        }
+        if self.built >= MAX_NODES {
+            return Err(TOO_MANY);
+        }
+        self.built += 1;
+        self.depth += 1;
+        let built = self.build_kind(id, inside, values);
+        self.depth -= 1;
+        self.tree.done(id);
+        built
+    }
+
+    /// `write` for `read_values`.
+    fn build_kind<V: Values>(&mut self, id: Id, inside: Option<&'a str>, values: &mut V) -> Result<V::Value, ParseError> {
+        match self.kind(id) {
+            Kind::Scalar { .. } => Ok(match scalar(&self.tree, self.texts, id) {
+                None | Some(Scalar::Null) => values.null(),
+                Some(Scalar::Bool(value)) => values.boolean(value),
+                Some(Scalar::Number(value)) => values.number(&js::number_to_string(value)),
+                Some(Scalar::BigInt(digits)) => values.number(&js::number_to_string(digits.parse().unwrap_or(f64::NAN))),
+                Some(Scalar::String(text)) => values.string(&text),
+            }),
+            Kind::Alias { name, target } => match self.alias_target(id, name, target, inside) {
+                Some(target) => self.build(target, Some(name), values),
+                None => Ok(values.null()),
+            },
+            Kind::Seq => {
+                let items = self.tree.take_items(id);
+                let mut children = Vec::with_capacity(items.len());
+                for item in &items {
+                    children.push(match item {
+                        Some(item) => self.build(*item, inside, values)?,
+                        None => values.null(),
+                    });
+                }
+                Ok(values.array(children))
+            }
+            Kind::Map => {
+                let members = self.members(id, inside, true)?;
+                let mut children = Vec::with_capacity(members.len());
+                for member in members {
+                    let Kind::Mapping { key, value } = self.kind(member.mapping) else { continue };
+                    let value = match value {
+                        Some(value) => self.build(value, member.inside, values)?,
+                        None => values.null(),
+                    };
+                    children.push((member.key.into_owned(), value));
+                    self.tree.done(key);
+                    self.tree.done(member.mapping);
+                }
+                Ok(values.object(children))
+            }
+            Kind::Mapping { .. } | Kind::Include => Ok(values.null()),
+        }
+    }
+
     /// A map's members in the order and with the values `walkAST` gives its
     /// container. `findNodeAtPath` looks for a key as it is written, and
     /// expands merge keys one level only (`getMappings`).
     fn members(&mut self, id: Id, inside: Option<&'a str>, outermost: bool) -> Result<Vec<Member<'a>>, ParseError> {
         let mappings = self.tree.take_mappings(id);
         let mut members: Vec<Option<Member<'a>>> = Vec::with_capacity(mappings.len());
+        // For each member, whether its key is written in this map. A member
+        // that a merge key brought in is not.
+        let mut written: Vec<bool> = Vec::with_capacity(mappings.len());
         let mut position: HashMap<Cow<'a, str>, usize> = HashMap::with_capacity(mappings.len());
         for mapping in mappings {
             let Kind::Mapping { key, value } = self.kind(mapping) else { continue };
@@ -447,10 +589,14 @@ impl<'a> Writer<'a> {
                     // `Object.assign`: a new key goes last, a known one
                     // keeps its place.
                     match position.get(&member.key) {
-                        Some(&i) => members[i] = Some(member),
+                        Some(&i) => {
+                            members[i] = Some(member);
+                            written[i] = false;
+                        }
                         None => {
                             position.insert(member.key.clone(), members.len());
                             members.push(Some(member));
+                            written.push(false);
                         }
                     }
                 }
@@ -458,8 +604,12 @@ impl<'a> Writer<'a> {
             }
             // `pushKey`: a repeated key moves to the end.
             if let Some(i) = position.insert(text.clone(), members.len()) {
+                if written[i] && self.repeated.is_none() {
+                    self.repeated = Some((text.to_string(), self.node(key).start));
+                }
                 members[i] = None;
             }
+            written.push(true);
             let found = scalar_text(&self.tree, self.texts, key).is_some_and(|(written, _)| written == text);
             members.push(Some(Member { key: text, mapping, inside, found }));
         }
@@ -517,6 +667,9 @@ fn capitalised(message: &str) -> String {
     }
 }
 
+/// How the message for a key that is not a string starts.
+const KEY_NOT_A_STRING: &str = "Mapping key must be a string scalar";
+
 /// What `walkAST` reports about keys.
 struct KeyChecks<'a> {
     tree: &'a Tree,
@@ -539,7 +692,7 @@ impl<'a> KeyChecks<'a> {
                 for &mapping in mappings {
                     let Kind::Mapping { key, value } = self.kind(mapping) else { continue };
                     let Some(value_of_key) = scalar(self.tree, self.texts, key) else {
-                        self.report(key, "Mapping key must be a string scalar".into(), 1);
+                        self.report(key, KEY_NOT_A_STRING.into(), 1);
                         continue;
                     };
                     let written = scalar_text(self.tree, self.texts, key).map_or("", |(text, _)| text);
@@ -552,7 +705,7 @@ impl<'a> KeyChecks<'a> {
                         Scalar::String(_) => None,
                     };
                     if let Some(type_name) = type_name {
-                        self.report(key, format!("Mapping key must be a string scalar rather than {type_name}"), 0);
+                        self.report(key, format!("{KEY_NOT_A_STRING} rather than {type_name}"), 0);
                     }
                     let text = key_text(value_of_key);
                     if text != "<<" && !seen.insert(text) {
@@ -655,6 +808,102 @@ mod tests {
         let path: Vec<String> = path.iter().map(|s| s.to_string()).collect();
         let (start, end) = doc.range(doc.closest(&path).1);
         ((start.line, start.character), (end.line, end.character))
+    }
+
+    /// Writes the JSON text that `parse` writes.
+    struct Json;
+
+    impl Values for Json {
+        type Value = String;
+
+        fn null(&mut self) -> String {
+            "null".to_string()
+        }
+
+        fn boolean(&mut self, value: bool) -> String {
+            value.to_string()
+        }
+
+        fn number(&mut self, text: &str) -> String {
+            text.to_string()
+        }
+
+        fn string(&mut self, text: &str) -> String {
+            let mut json = String::new();
+            push_json_string(&mut json, text);
+            json
+        }
+
+        fn array(&mut self, items: Vec<String>) -> String {
+            format!("[{}]", items.join(","))
+        }
+
+        fn object(&mut self, members: Vec<(String, String)>) -> String {
+            let members: Vec<String> = members.iter().map(|(key, value)| format!("{}:{value}", self.string(key))).collect();
+            format!("{{{}}}", members.join(","))
+        }
+    }
+
+    #[test]
+    fn read_values_gives_the_values_of_parse() {
+        let sources = [
+            "",
+            "a: 1\nb: [true, ~, 1.50, 0x1F, .inf, 'x', \"y\\n\"]\nc:\n  d: {e: f}\n  g:\n    - h\n    -\n",
+            "base: &base\n  a: 1\n  b: 2\nuse:\n  <<: *base\n  b: 3\n  c: *base\nlist:\n  - <<: [*base, {z: 9}]\n",
+            "a: &a\n  b: *a\n",
+            "1: one\ntrue: yes\nnull: no\n12345678901234567890: big\nn: 12345678901234567890\n",
+            "text: |\n  line one\n  line two\nfolded: >-\n  a\n  b\nempty:\n",
+            "{\"json\": [1, {\"k\": null}], \"s\": \"\\u00e9\"}",
+        ];
+        for source in sources {
+            assert_eq!(read_values(source.to_string(), &mut Json).unwrap(), values(source), "{source}");
+        }
+    }
+
+    /// Every YAML fixture of the harness, when the folder is there.
+    #[test]
+    fn read_values_gives_the_values_of_parse_for_the_fixtures() {
+        let Ok(folder) = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/harness/fixtures")) else { return };
+        let mut compared = 0;
+        for entry in folder.flatten() {
+            let path = entry.path();
+            if !matches!(path.extension().and_then(|extension| extension.to_str()), Some("yaml" | "yml")) {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            // A fixture with a syntax error is one that `read_values` refuses.
+            if let Ok(json) = read_values(source.clone(), &mut Json) {
+                assert_eq!(json, values(&source), "{}", path.display());
+                compared += 1;
+            }
+        }
+        assert!(compared > 0);
+    }
+
+    #[test]
+    fn read_values_reads_a_key_that_is_not_a_string() {
+        let source = "responses:\n  200:\n    description: ok\n  true: x\n";
+        assert_eq!(read_values(source.to_string(), &mut Json).unwrap(), r#"{"responses":{"200":{"description":"ok"},"true":"x"}}"#);
+    }
+
+    #[test]
+    fn read_values_names_the_line_of_what_it_refuses() {
+        let error = |source: &str| read_values(source.to_string(), &mut Json).unwrap_err();
+        assert_eq!(error("a: 1\nb:\n  c: 2\n  c: 3\n"), "Duplicate key: c (line 4)");
+        assert!(error("a: 1\nb: [1, 2\n").ends_with("(line 3)"), "{}", error("a: 1\nb: [1, 2\n"));
+    }
+
+    #[test]
+    fn read_values_reads_a_key_that_a_merge_key_also_brings() {
+        let source = "base: &base {a: 1, b: 2}\nuse:\n  <<: *base\n  a: 3\n";
+        assert_eq!(read_values(source.to_string(), &mut Json).unwrap(), values(source));
+    }
+
+    #[test]
+    fn read_values_refuses_a_document_with_a_syntax_error() {
+        for source in ["a:\n  - 1\n b: 2\n", "a: [1, 2\n", "a: 1\na: 2\n", "{\"a\": [1, 2"] {
+            assert!(read_values(source.to_string(), &mut Json).is_err(), "{source}");
+        }
     }
 
     // Expected values throughout come from @stoplight/yaml 4.3.0.
