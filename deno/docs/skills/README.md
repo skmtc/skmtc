@@ -80,7 +80,7 @@ belongs in the CLI. Until 0.6.0 that text was this skill's `reference.md` and
 | [`skmtc-debug/`](skmtc-debug/) | Diagnose failures — no output, wrong output, errors | Leans on repo-internal diagnostics |
 | [`skmtc-lang-kotlin/`](skmtc-lang-kotlin/) | The Kotlin target-language layer; source↔skill sync enforced by `verify-docs`, worked example pinned by `lang-kotlin/src/skill-example.test.ts` | Kotlin publication deferred |
 | [`skmtc-lang-go/`](skmtc-lang-go/) | The Go target-language layer, for a generator that writes Go: one folder as one package, package imports, methods as members of a type, pointers for absent values | New with `@skmtc/lang-go` 0.2.0; not in the plugin yet |
-| [`skmtc-lang-java/`](skmtc-lang-java/) | The Java target-language layer, for a generator that writes Java: a public type in the file of its name, one folder as one package, imports by full name, a doc comment and annotations above the head | New with `@skmtc/lang-java` 0.1.0; not in the plugin yet |
+| [`skmtc-lang-java/`](skmtc-lang-java/) | The Java target-language layer, for a generator that writes Java: a public type in the file of its name, one folder as one package, imports by full name, declarations that render themselves, nested types for inline schemas, and the conventions of the reference SDK | New with `@skmtc/lang-java` 0.1.0; not in the plugin yet |
 | [`skmtc-retro/`](skmtc-retro/) | Capture session friction/wins to the friction log | Internal feedback tooling |
 | [`skmtc-retro-review/`](skmtc-retro-review/) | Aggregate friction logs into patterns and priorities | Internal feedback tooling |
 | [`docs-writing/`](docs-writing/) | Documentation craft — Diátaxis, style rules, page templates | Internal authoring tooling |
