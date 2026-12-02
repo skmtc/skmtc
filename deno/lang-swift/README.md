@@ -6,17 +6,17 @@ writes Swift.
 
 Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 
-**Status:** new in 0.1.0. One generator in `skmtc-generators` uses it:
-`@skmtc/gen-swift-codable`.
+**Status:** new in 0.1.0. Two generators in `skmtc-generators` use it:
+`@skmtc/gen-swift-codable` and `@skmtc/gen-swift-urlsession`.
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `swift`, `SwiftSnippet`, `SwiftFile`, `SwiftImport`, `SwiftIdentifier`, `SwiftDefinition`, `register`, `defineAndRegister` |
-| Projection base | `toSwiftModelProjectionBase` |
+| Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftOasOperationIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
-| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftOptional`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftComment` |
+| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftMemberSet`, `SwiftOptional`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftComment` |
 | Names and literals | `SwiftName`, `SwiftNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 
 Each module has a path of its own, and a generator imports from those

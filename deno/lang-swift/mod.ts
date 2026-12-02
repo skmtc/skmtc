@@ -8,13 +8,14 @@
  *
  * - The language seam: {@link swift} (the `Lang`), {@link SwiftSnippet},
  *   {@link SwiftFile}, {@link SwiftImport}, {@link SwiftIdentifier},
- *   {@link SwiftDefinition}, the `register` functions and the model
- *   projection base.
+ *   {@link SwiftDefinition}, the `register` functions and the three
+ *   projection bases.
  * - Producers for Swift syntax: {@link SwiftTypeBody},
  *   {@link SwiftInheritance}, {@link SwiftProperty},
  *   {@link SwiftInitializer}, {@link SwiftParameter},
  *   {@link SwiftEnumCase}, {@link SwiftStringCase}, {@link SwiftOptional},
- *   {@link SwiftAccess},
+ *   {@link SwiftAccess}, {@link SwiftFunctionValue}, {@link SwiftCall},
+ *   {@link SwiftArgument}, {@link SwiftChain}, {@link SwiftMemberSet},
  *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList} and
  *   {@link SwiftComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
@@ -68,6 +69,8 @@ export {
   type SwiftDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toSwiftModelProjectionBase } from '@/src/toSwiftModelProjectionBase.ts'
+export { toSwiftOasOperationProjectionBase } from '@/src/toSwiftOasOperationProjectionBase.ts'
+export { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase.ts'
 
 export { SwiftList, type SwiftListItem, type SwiftListOptions } from '@/src/SwiftList.ts'
 export { SwiftIndented } from '@/src/SwiftIndented.ts'
@@ -86,6 +89,23 @@ export {
 } from '@/src/SwiftInitializer.ts'
 export { SwiftEnumCase, type SwiftEnumCaseArgs } from '@/src/SwiftEnumCase.ts'
 export { SwiftStringCase, type SwiftStringCaseArgs } from '@/src/SwiftStringCase.ts'
+export {
+  SwiftFunctionValue,
+  SwiftEffects,
+  SwiftResult,
+  type SwiftFunctionValueArgs,
+  type SwiftEffectsArgs
+} from '@/src/SwiftFunctionValue.ts'
+export {
+  SwiftCall,
+  SwiftArgument,
+  SwiftChain,
+  SwiftChainedCall,
+  type SwiftCallArgs,
+  type SwiftArgumentArgs,
+  type SwiftChainArgs
+} from '@/src/SwiftCall.ts'
+export { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 
 export { SwiftName } from '@/src/SwiftName.ts'
 export { SwiftNameScope } from '@/src/SwiftNameScope.ts'

@@ -3,11 +3,12 @@ name: skmtc-lang-swift
 version: 0.1.0
 description: >
   The Swift target-language layer for Skmtc generators
-  (@skmtc/lang-swift). It covers the model projection base factory,
-  SwiftSnippet, the register shape with module imports, the six
+  (@skmtc/lang-swift). It covers the model, operation and Index base
+  factories, SwiftSnippet, the register shape with module imports, the six
   identifier kinds, the project as one module, the head and value render
   model, access levels, names and keywords, inline types, and the
-  producers for type bodies, properties, initializers and enum cases.
+  producers for type bodies, properties, initializers, enum cases,
+  functions and calls.
   Use ALONGSIDE skmtc-generator whenever a generator writes Swift.
 metadata:
   internal: true
@@ -15,9 +16,10 @@ metadata:
 
 # The Swift layer (@skmtc/lang-swift)
 
-Read `skmtc-generator` first. The worked example is
-`@skmtc/gen-swift-codable`, a model generator. Generated code targets
-Swift 5.9 or later.
+Read `skmtc-generator` first. The worked examples are
+`@skmtc/gen-swift-codable`, a model generator, and
+`@skmtc/gen-swift-urlsession`, an operation generator that writes an SDK.
+Generated code targets Swift 5.9 or later.
 
 ## 1. Declare the language
 
@@ -41,8 +43,13 @@ export const SwiftCodableBase = toSwiftModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-The package has one factory, `toSwiftModelProjectionBase`. It has no
-base for operations yet.
+The package has three factories:
+
+| Factory | For |
+|---|---|
+| `toSwiftModelProjectionBase` | One definition for each model |
+| `toSwiftOasOperationProjectionBase` | One definition for each operation: a function in a file, or a member of an Index (`toIndex`) |
+| `toSwiftOasOperationIndexBase` | A struct or a class that gets one member for each operation (section 9) |
 
 ## 2. The project is one module
 
@@ -161,14 +168,60 @@ such as `swift-format format --in-place`.
 | `SwiftParameter({ name, type, defaultValue? })` | `notes: String? = nil` |
 | `SwiftEnumCase({ name, rawValue?, payload? })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
 | `SwiftStringCase({ name, value })` | A case of an enum of strings, or a key of `CodingKeys`: `case shipped` where the name is the string, and `case inProgress = "in_progress"` where it is not |
+| `SwiftFunctionValue({ parameters, isAsync?, throws?, result?, statements })` | What follows the name of a function: `(petId: Int) async throws -> Pet { … }` |
+| `SwiftCall({ callee, arguments })` | `APIRequest(method: "GET", path: "/pets")` |
+| `SwiftArgument({ label?, value })` | `method: "GET"`, or the value only |
+| `SwiftChain({ receiver, calls })` | A value, and each call on a line of its own with a dot before it |
+| `SwiftMemberSet(members)` | The members that an Index gets, with a blank line between them |
 | `SwiftOptional({ type, optional })` | `String?`, or `String` |
 | `SwiftAccess({ exported? })` | `public `, or nothing |
 | `SwiftComment(text)` | `/// text` on each line, or nothing |
 
-An item that is `undefined` or `null` is absent. `SwiftBlock` and
-`SwiftTypeBody` read their array when they render.
+An item that is `undefined` or `null` is absent. `SwiftBlock`,
+`SwiftTypeBody` and `SwiftMemberSet` read their array when they render.
 
-## 9. Names and literals
+## 9. A member for each operation: the Index
+
+Swift declares a method inside the braces of its type. A service with a
+method for each operation is an Index: `toSwiftOasOperationIndexBase`
+makes the struct, and each method is an operation projection with
+`toIndex` and no `toExportPath`.
+
+```ts fragment
+const ServiceBase = toSwiftOasOperationIndexBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation }) => toServiceName(operation),
+  toIdentifierType: () => ({ type: 'struct' }),
+  toExportPath: ({ operation }) => toServicePath(operation),
+})
+
+export class Service extends ServiceBase {
+  body: SwiftTypeBody
+
+  constructor(args: OasOperationIndexConstructorArgs<EnrichmentSchema>) {
+    super(args)
+
+    this.body = new SwiftTypeBody({
+      inherits: ['Sendable'],
+      members: [new ClientProperty(), new SwiftMemberSet(this.definitions)],
+    })
+  }
+}
+```
+
+- The methods arrive after the constructor of the Index. Give the
+  `definitions` array itself to a `SwiftMemberSet`. Do not copy it.
+- The kind of a method is `func`. Its value is a `SwiftFunctionValue`.
+- An Index holds each kind of Swift declaration except a protocol, which
+  Swift 5.9 refuses inside a type.
+- The entry inserts the method only. The engine makes the Index for the
+  first method.
+- A declaration that belongs to the service and is outside its braces
+  (an `extension` of the client with a property for the service) is a
+  part of the value of the Index, after the body.
+  `gen-swift-urlsession/src/Service.ts` shows this.
+
+## 10. Names and literals
 
 - `new SwiftName(text).toType()` for a struct, an enum and a type
   alias: `order_item` gives `OrderItem`. `.toMember()` for a property, a
@@ -192,7 +245,7 @@ An item that is `undefined` or `null` is absent. `SwiftBlock` and
   character as `\u{1f}`, and keeps a `\(` of the document from an
   interpolation.
 
-## 10. A declaration and a type position differ
+## 11. A declaration and a type position differ
 
 An object with properties is the body of a struct where it is declared,
 and only a name where a type is written. The router contract has no
@@ -218,7 +271,7 @@ argument for the position. `gen-swift-codable` solves this as follows:
 - A generator that writes types of its own (the parameters of a
   function) calls the exported `toSwiftCodableType`.
 
-## 11. Pitfalls
+## 12. Pitfalls
 
 | Symptom | Fix |
 |---|---|
@@ -230,5 +283,5 @@ argument for the position. `gen-swift-codable` solves this as follows:
 | `initializer is inaccessible due to 'internal' protection level`, in the project that uses the models | The struct has no initializer that is written out. Add a `SwiftInitializer` |
 | `value of type 'String?' has no member 'id'`, in an initializer | A parameter is named `self`. Make each name with `SwiftName.toMember()` |
 | `raw value for enum case is not unique` | Two cases have one raw value. Keep each value of the document once |
-| `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name (section 10). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
+| `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name (section 11). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
 | `Cannot register Swift content into '…': another language made the file` | Two generators write one path. Give the Swift file its own path in `toExportPath` |
