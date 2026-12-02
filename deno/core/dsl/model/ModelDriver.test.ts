@@ -113,6 +113,8 @@ const createMockContext = (): GenerateContextType => {
   ])
   const mockContext = {
     pendingStack: [],
+    // The Driver builds the projection inside it.
+    whileBuilding: <Result>(_settings: unknown, construct: () => Result) => construct(),
     toModelContentSettings: spy(({ ref, variant }: { ref: RefParts; variant: string }) => ({
       identifier: createType(ref.refName),
       exportPath: normalizeWorkspacePath('@/path/to/export.ts'),

@@ -45,6 +45,8 @@ type CreateArgs<EnrichmentType = undefined> = {
    * level, the common case.
    */
   indexPath?: IdentifierPath
+  /** The counter of the identifier's name, when the run gave it one: `2` for `Pet2`. */
+  counter?: number
 }
 
 /**
@@ -171,6 +173,13 @@ export class ContentSettings<EnrichmentType = undefined> {
   indexPath?: IdentifierPath
 
   /**
+   * The counter of the identifier's name, when the run gave it one
+   * (`settings.generate.deduplicate`): `2` for `Pet2`. An inline definition
+   * of this definition gets the same counter.
+   */
+  counter?: number
+
+  /**
    * Creates a new ContentSettings instance with enrichments.
    *
    * @param args - Settings configuration
@@ -197,13 +206,15 @@ export class ContentSettings<EnrichmentType = undefined> {
     exportPath,
     enrichments,
     variant,
-    indexPath
+    indexPath,
+    counter
   }: CreateArgs<EnrichmentType>) {
     this.identifier = identifier
     this.exportPath = exportPath
     this.enrichments = enrichments
     this.variant = variant
     this.indexPath = indexPath
+    this.counter = counter
   }
 
   /**

@@ -36,6 +36,7 @@ import type {
   GenerateResult,
   InsertModelOptions,
   InsertNormalizedModelArgs,
+  ClaimInlineNameArgs,
   InsertNormalizedModelOptions,
   InsertNormalizedModelReturn,
   InsertOperationArgs,
@@ -76,16 +77,27 @@ import {
 } from '@/context/Subject.ts'
 import { FilePlan } from '@/context/FilePlan.ts'
 import { BuiltOnRead } from '@/context/BuiltOnRead.ts'
-import { FoldedPaths } from '@/helpers/FoldedPaths.ts'
-import { DUPLICATE_NAME_FIX, NameClaims } from '@/context/NameClaims.ts'
+import { FoldedPaths, toFoldedPath } from '@/helpers/FoldedPaths.ts'
+import {
+  DUPLICATE_NAME_FIX,
+  FILE_SCOPE,
+  INLINE_CLAIMANT,
+  NameClaims,
+  type NameCandidate,
+  type NameSlot
+} from '@/context/NameClaims.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
 import {
+  isNamedModelProjection,
+  isNamedOperationProjection,
   whileGenerating,
   withBaseNames,
   type ModelNameArgs,
-  type NamedModelProjection
+  type NamedModelProjection,
+  type NamedOperationProjection,
+  type OperationNameArgs
 } from '@/dsl/activeRun.ts'
-import { toModelGeneratorKey } from '@/dsl/GeneratorKeys.ts'
+import { toModelGeneratorKey, toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
 export {
@@ -99,7 +111,7 @@ import type * as log from '@std/log'
 import type { Logger } from '@/types/Logger.ts'
 import type { ResultType } from '@/types/Results.ts'
 import type { StackTrail } from './StackTrail.ts'
-import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
+import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import type { SchemaToValueFn, SchemaType } from '@/types/TypeSystem.ts'
 import { Inserted } from '@/dsl/Inserted.ts'
 import type { CaptureChannel, CaptureSink } from '@/anchors/CaptureSink.ts'
@@ -123,6 +135,8 @@ import type {
 } from '@/types/Preview.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
+import type { ToGeneratorKeyArgs, ToOasOperationIndexArgs } from '@/dsl/operation/oas/types.ts'
+import type { Lang } from '@/dsl/Lang.ts'
 import { findUnknownKeys } from '@/enrichments/findUnknownKeys.ts'
 import { parseEnrichmentValue } from '@/enrichments/parseEnrichmentValue.ts'
 import { toWrongEntryTypeMessage } from '@/context/toWrongEntryTypeMessage.ts'
@@ -239,47 +253,123 @@ const toKindRank = ({ type }: GeneratorEntry): number => {
   }
 }
 
-/** The name and the export path of one model and variant in the run. */
-type ModelIdentity = {
+/** The name and the export path of one definition in the run. */
+type RunIdentity = {
   name: string
   exportPath: WorkspacePath
-  /** The model's generator key and the one that has the name the model asked for. Only on a name with a counter. */
-  counted?: { claimant: string; heldBy: string; asked: string; scope: string }
+  /** The counter of the name, when it has one. An inline definition of the definition gets it too. */
+  counter?: number
+  /** The definition's generator key, the one that has what it asked for, and what that is. Only on a name with a counter. */
+  counted?: { claimant: string; heldBy: string; clash: string }
 }
 
-/** A model as its generator names it, before the run gives it its name. */
+/** A projection class as the run reads its language and its generator. */
+type NamingProjection = { id: string; lang: Lang }
+
+/** A definition as its generator names it, before the run gives it its name. */
 type BaseIdentity = {
-  ref: RefParts
-  variant: string
+  /** The key of the subject and the variant, in the projection class. */
+  key: string
   name: string
+  /** The export path for `name`. */
   exportPath: WorkspacePath
-  /** Where the name is one definition: `Lang.toNameScope`. */
-  scope: string
-  /** The model's generator key. */
+  /** The definition's generator key. */
   claimant: string
+  projection: NamingProjection
+  /** The names of the Indexes that lead to the definition. None for a definition of the file. */
+  indexNames: string[]
+  /** The export path as the generator gives it for a name: the one it asks for, when `name` is `undefined`. */
+  toPath: (name: string | undefined) => string
 }
 
-type ToBaseIdentityArgs = {
+/** A definition and the projection class the run keeps its name by. */
+type NamedBase = { projection: object; base: BaseIdentity }
+
+/** A name a definition can get, and the file it then has. */
+type RunCandidate = NameCandidate & { exportPath: WorkspacePath }
+
+type CandidatePlace = { name: string; exportPath: WorkspacePath }
+
+type ToModelBaseArgs = {
   projection: NamedModelProjection
   ref: RefParts
   variant: string
-  /** The name and the export path as the generator gives them. */
-  toBase: () => { name: string; exportPath: string }
+  /** The name as the generator gives it. */
+  toName: () => string
+  /** The export path as the generator gives it for a name. */
+  toPath: (name: string | undefined) => string
 }
 
-type ToModelIdentityArgs = ToBaseIdentityArgs & {
+type ToModelIdentityArgs = ToModelBaseArgs & {
   /** The caller's options. A name with options is not kept. */
   options: unknown
 }
 
+/** An operation projection class as the run names its operations: its Index and its key too. */
+type KeyedOperationProjection = NamedOperationProjection & {
+  toIndex?(args: ToOasOperationIndexArgs<unknown>): KeyedOperationProjection
+  toGeneratorKey?(args: ToGeneratorKeyArgs<unknown>): string
+}
+
+type ToOperationIdentityArgs = {
+  projection: KeyedOperationProjection
+  operation: OasOperation
+  variant: string
+  enrichments: unknown
+  /** The caller's options. A name with options is not kept. */
+  options: unknown
+}
+
+/** An operation projection class whose operations the run names, with the entry of its generator. */
+type OperationNaming = {
+  projection: KeyedOperationProjection
+  entry: OasOperationEntry<unknown>
+}
+
+type ToIdentityArgs = {
+  projection: object
+  /** The key the run keeps the identity by, or `undefined` for one it does not keep. */
+  key: string | undefined
+  /** Names each definition of the projection that the document lists. */
+  nameAll: () => void
+  toBase: () => BaseIdentity
+}
+
 /** The key of a model and a variant. Each part can hold any character: the lengths keep them apart. */
-const toModelIdentityKey = ({ ref, variant }: Pick<BaseIdentity, 'ref' | 'variant'>): string =>
+const toModelIdentityKey = ({ ref, variant }: { ref: RefParts; variant: string }): string =>
   `${ref.refPath.length}:${ref.refName.length}:${ref.refPath}${ref.refName}${variant}`
 
-type KeepModelIdentityArgs = {
+/** The key of an operation and a variant. A method has no character that a length must keep apart. */
+const toOperationIdentityKey = ({
+  operation,
+  variant
+}: {
+  operation: OasOperation
+  variant: string
+}): string => `${operation.path.length}:${operation.method}:${operation.path}${variant}`
+
+/** The names of the Indexes that lead to the definition of `projection`, the outermost first, as the generator names them. */
+const toIndexNames = (
+  projection: KeyedOperationProjection,
+  args: ToOasOperationIndexArgs<unknown>
+): string[] => {
+  const index = projection.toIndex?.(args)
+
+  return index === undefined
+    ? []
+    : [...toIndexNames(index, args), index.toIdentifierName({ ...args, options: undefined })]
+}
+
+/** What two definitions both asked for, for the message of the warning. */
+const toClashText = (slot: NameSlot, base: BaseIdentity): string =>
+  slot.scope === FILE_SCOPE
+    ? `the file '${base.exportPath}'`
+    : `the name '${slot.name}' in '${slot.scope}'`
+
+type KeepIdentityArgs = {
   projection: object
   key: string
-  identity: ModelIdentity
+  identity: RunIdentity
 }
 
 /** `fn()`, or `undefined` when it throws: the fault is reported where the run meets it. */
@@ -438,15 +528,19 @@ export class GenerateContext implements GenerateContextType {
   #failedItems: FailedItem[] = []
   /** Each file's path, by a hash of it folded (case, Unicode form): a file system that ignores case sees one file. */
   #foldedPaths = new FoldedPaths<WorkspacePath>()
-  /** The name of each model, by the scope its language gives the name: `settings.generate.deduplicate`. */
+  /** The name of each definition, by the scope its language gives the name: `settings.generate.deduplicate`. */
   #nameClaims = new NameClaims()
-  /** The model projection classes whose component models have their names. */
+  /** The projection classes whose component models, or whose operations, have their names. */
   #namedProjections = new Set<object>()
   /** The names with a counter that the run has reported. */
-  #reportedCounters = new WeakSet<ModelIdentity>()
+  #reportedCounters = new WeakSet<RunIdentity>()
+  /** The counter of each definition whose projection is built now, the innermost last: `undefined` for a name with none. */
+  #building: (number | undefined)[] = []
+  /** The operations of a run that builds them on read. */
+  #builtOnRead: BuiltOnRead | undefined
   /**
-   * What the run resolved and a user can want to change: each model in use
-   * that got a counter. The run reads it also after a failure.
+   * What the run resolved and a user can want to change: each definition in
+   * use that got a counter. The run reads it also after a failure.
    */
   readonly issues: ParseIssue[] = []
   /** The paths of the files that were given to the host and let go. */
@@ -954,6 +1048,9 @@ export class GenerateContext implements GenerateContextType {
     // Each operation and schema is built when it is read, by the plan too:
     // pass 1 kept no operation's body, and a mark in place of each schema.
     const builtOnRead = BuiltOnRead.start({ document: oasDocument, subjects, reach })
+
+    // The plan asks for export paths, and a path can need the name of each operation.
+    this.#builtOnRead = builtOnRead
     const plan = this.toFilePlan({ subjects, reach })
 
     // From here each step builds its operation again.
@@ -1524,8 +1621,8 @@ export class GenerateContext implements GenerateContextType {
 
   #ejectedBySuffixedPathCache: Map<WorkspacePath, WorkspacePath> | undefined
 
-  /** By a model projection class: the name and the export path of each model and variant it was asked for. */
-  #modelIdentities = new Map<object, Map<string, ModelIdentity>>()
+  /** By a projection class: the name and the export path of each subject and variant it was asked for. */
+  #identities = new Map<object, Map<string, RunIdentity>>()
 
   /**
    * Look up an already-registered file by path, or `undefined` if none
@@ -1802,10 +1899,16 @@ export class GenerateContext implements GenerateContextType {
       return definition as InsertNormalizedModelReturn<V, Schema>
     }
 
-    const cachedDefinition = this.findDefinition({
+    // The name in the run: with a counter when a model or an operation has
+    // `fallbackName` in the scope, or when the definition built now has one.
+    const name = this.claimInlineName({
       name: fallbackName,
-      exportPath: destinationPath
+      destinationPath,
+      lang: projection.lang,
+      projection
     })
+
+    const cachedDefinition = this.findDefinition({ name, exportPath: destinationPath })
 
     // @TODO add check to make sure retrieved definition
     // used same generator and same schema #SKM-47
@@ -1836,7 +1939,7 @@ export class GenerateContext implements GenerateContextType {
 
     const definition = projection.lang.toDefinition({
       context: this,
-      identifier: projection.createIdentifier(fallbackName),
+      identifier: projection.createIdentifier(name),
       value,
       noExport: insertOptions.noExport
     })
@@ -1920,33 +2023,29 @@ export class GenerateContext implements GenerateContextType {
       variant
     })
 
+    const identity = this.#toOperationIdentity({
+      projection: args.projection,
+      operation: args.operation,
+      variant,
+      enrichments,
+      options
+    })
+
+    this.#reportCounter(identity)
+
     return new ContentSettings<EnrichmentType>({
       identifier: args.projection.lang.toIdentifier({
-        name: args.projection.toIdentifierName({
-          operation: args.operation,
-          enrichments,
-          variant,
-          options
-        }),
+        name: identity.name,
         ...args.projection.toIdentifierType(args.operation, this)
       }),
       // A definition in an Index has no file of its own: the Driver passes
       // its Index's, which is a finished export path (normalized, suffixed,
       // ejected).
-      exportPath:
-        args.exportPath ??
-        this.#toContentSettingsExportPath(
-          args.projection.toExportPath({
-            operation: args.operation,
-            enrichments,
-            variant,
-            options
-          }),
-          args.projection.id
-        ),
+      exportPath: args.exportPath ?? identity.exportPath,
       enrichments,
       variant,
-      indexPath: args.indexPath
+      indexPath: args.indexPath,
+      counter: identity.counter
     })
   }
 
@@ -2022,10 +2121,8 @@ export class GenerateContext implements GenerateContextType {
       ref,
       variant,
       options,
-      toBase: () => ({
-        name: projection.toIdentifierName({ ref, enrichments, variant, options }),
-        exportPath: projection.toExportPath({ ref, enrichments, variant, options })
-      })
+      toName: () => projection.toIdentifierName({ ref, enrichments, variant, options }),
+      toPath: name => projection.toExportPath({ ref, enrichments, variant, options, name })
     })
 
     this.#reportCounter(identity)
@@ -2037,7 +2134,8 @@ export class GenerateContext implements GenerateContextType {
       }),
       exportPath: identity.exportPath,
       enrichments,
-      variant
+      variant,
+      counter: identity.counter
     })
   }
 
@@ -2049,24 +2147,49 @@ export class GenerateContext implements GenerateContextType {
    * the variant. With options they can differ, so only a call with no options
    * is kept.
    */
-  #toModelIdentity(args: ToModelIdentityArgs): ModelIdentity {
-    const key = args.options === undefined ? toModelIdentityKey(args) : undefined
+  #toModelIdentity(args: ToModelIdentityArgs): RunIdentity {
+    return this.#toIdentity({
+      projection: args.projection,
+      key: args.options === undefined ? toModelIdentityKey(args) : undefined,
+      nameAll: () => this.#nameComponentModels(args.projection),
+      toBase: () => this.#toModelBase(args)
+    })
+  }
 
-    if (key !== undefined) {
-      this.#nameComponentModels(args.projection)
+  /**
+   * The name and the file of an operation in the run: one for each
+   * projection class, operation and variant. A name with options is not kept.
+   */
+  #toOperationIdentity(args: ToOperationIdentityArgs): RunIdentity {
+    return this.#toIdentity({
+      projection: args.projection,
+      key: args.options === undefined ? toOperationIdentityKey(args) : undefined,
+      nameAll: () => this.#nameOperations(args.projection),
+      toBase: () => this.#toOperationBase(args)
+    })
+  }
+
+  /**
+   * The identity the run keeps under `key`, or a new one. With a key, the
+   * run first names what it can name from the document (`nameAll`). With no
+   * key the identity is not kept.
+   */
+  #toIdentity({ projection, key, nameAll, toBase }: ToIdentityArgs): RunIdentity {
+    if (key === undefined) {
+      return this.#toClaimedIdentity(toBase())
     }
 
-    const kept = key === undefined ? undefined : this.#modelIdentities.get(args.projection)?.get(key)
+    nameAll()
+
+    const kept = this.#identities.get(projection)?.get(key)
 
     if (kept !== undefined) {
       return kept
     }
 
-    const identity = this.#toClaimedIdentity(this.#toBaseIdentity(args))
+    const identity = this.#toClaimedIdentity(toBase())
 
-    if (key !== undefined) {
-      this.#keepModelIdentity({ projection: args.projection, key, identity })
-    }
+    this.#keepIdentity({ projection, key, identity })
 
     return identity
   }
@@ -2075,52 +2198,174 @@ export class GenerateContext implements GenerateContextType {
    * A model as its generator names it. The run asks for the name this way,
    * and then gives the model its name in the run.
    */
-  #toBaseIdentity({ projection, ref, variant, toBase }: ToBaseIdentityArgs): BaseIdentity {
-    const base = withBaseNames(toBase)
-    const exportPath = this.#toContentSettingsExportPath(base.exportPath, projection.id)
+  #toModelBase({ projection, ref, variant, toName, toPath }: ToModelBaseArgs): BaseIdentity {
+    const base = withBaseNames(() => ({ name: toName(), exportPath: toPath(undefined) }))
 
     return {
-      ref,
-      variant,
+      key: toModelIdentityKey({ ref, variant }),
       name: base.name,
-      exportPath,
-      scope: projection.lang.toNameScope?.({ path: exportPath }) ?? exportPath,
-      claimant: toModelGeneratorKey({ generatorId: projection.id, ref, variant })
+      exportPath: this.#toContentSettingsExportPath(base.exportPath, projection.id),
+      claimant: toModelGeneratorKey({ generatorId: projection.id, ref, variant }),
+      projection,
+      indexNames: [],
+      toPath
     }
   }
 
-  #keepModelIdentity({ projection, key, identity }: KeepModelIdentityArgs): void {
-    const byKey = this.#modelIdentities.get(projection) ?? new Map<string, ModelIdentity>()
+  /**
+   * An operation as its generator names it. The claimant is the key of the
+   * definition: one for each operation, or one for all the operations of an
+   * Index, which is thus one definition with one name.
+   */
+  #toOperationBase(args: ToOperationIdentityArgs): BaseIdentity {
+    const { projection, operation, variant, enrichments, options } = args
+    const toPath = (name: string | undefined) =>
+      projection.toExportPath({ operation, enrichments, variant, options, name })
 
-    byKey.set(key, identity)
-    this.#modelIdentities.set(projection, byKey)
+    const base = withBaseNames(() => ({
+      name: projection.toIdentifierName({ operation, enrichments, variant, options }),
+      exportPath: toPath(undefined),
+      indexNames: toIndexNames(projection, { operation, enrichments, variant })
+    }))
+
+    const exportPath = this.#toContentSettingsExportPath(base.exportPath, projection.id)
+
+    // The key of an Index reads the name, the file and the Indexes that lead to it.
+    const settings = new ContentSettings({
+      identifier: new IdentifierBase({ name: base.name }),
+      exportPath,
+      enrichments,
+      variant,
+      indexPath: base.indexNames.map(name => new IdentifierBase({ name }))
+    })
+
+    return {
+      key: toOperationIdentityKey({ operation, variant }),
+      name: base.name,
+      exportPath,
+      claimant:
+        projection.toGeneratorKey?.({ operation, settings }) ??
+        toOasOperationGeneratorKey({ generatorId: projection.id, operation, variant }),
+      projection,
+      indexNames: base.indexNames,
+      toPath
+    }
   }
 
-  /** Whether the second model that claims a name gets a counter: `settings.generate.deduplicate`. */
+  #keepIdentity({ projection, key, identity }: KeepIdentityArgs): void {
+    const byKey = this.#identities.get(projection) ?? new Map<string, RunIdentity>()
+
+    byKey.set(key, identity)
+    this.#identities.set(projection, byKey)
+  }
+
+  /** Whether the second definition that claims a name gets a counter: `settings.generate.deduplicate`. */
   get #countsNames(): boolean {
     return this.settings?.generate?.deduplicate !== 'none'
   }
 
   /**
-   * The model's name in the run: the name it asks for, or that name with a
-   * counter when another definition has it in the scope. The same model gets
-   * the same name each time.
+   * The name that `base` can get for a counter, with its file. `1` is the
+   * name it asks for. A higher counter is that name with the counter, and
+   * the file that the generator gives for that name.
    */
-  #toClaimedIdentity(base: BaseIdentity): ModelIdentity {
+  #toCandidate(base: BaseIdentity, counter: number): RunCandidate {
+    if (counter === 1) {
+      return this.#toCandidateAt(base, { name: base.name, exportPath: base.exportPath })
+    }
+
+    const name = `${base.name}${counter}`
+    const exportPath = withBaseNames(() => base.toPath(name))
+
+    return this.#toCandidateAt(base, {
+      name,
+      exportPath: this.#toContentSettingsExportPath(exportPath, base.projection.id)
+    })
+  }
+
+  /**
+   * What a name needs to be free: no other definition has the name in its
+   * scope and, in a language whose file holds one declaration, no other
+   * definition has the file.
+   */
+  #toCandidateAt(base: BaseIdentity, { name, exportPath }: CandidatePlace): RunCandidate {
+    const { lang } = base.projection
+    const inIndex = base.indexNames.length > 0
+
+    const scope = inIndex
+      ? `${exportPath}#${base.indexNames.join('.')}`
+      : (lang.toNameScope?.({ path: exportPath }) ?? exportPath)
+
+    // A counter moves the file only when the generator builds its path from the name.
+    const holdsFile =
+      lang.oneDeclarationPerFile === true &&
+      !inIndex &&
+      (name === base.name || exportPath !== base.exportPath)
+
+    return {
+      name,
+      exportPath,
+      slots: [
+        { scope, name },
+        ...(holdsFile ? [{ scope: FILE_SCOPE, name: this.#toFileName(exportPath) }] : [])
+      ]
+    }
+  }
+
+  /** A file as `settings.generate.fileCase` compares it: with `merge`, two paths that differ only in case are one file. */
+  #toFileName(path: WorkspacePath): string {
+    return this.#mergesFileCase ? toFoldedPath(path) : path
+  }
+
+  /**
+   * The definition's name in the run: the name it asks for, or that name
+   * with a counter when another definition has it in the scope. The same
+   * definition gets the same name each time.
+   */
+  #toClaimedIdentity(base: BaseIdentity): RunIdentity {
     if (!this.#countsNames) {
       return { name: base.name, exportPath: base.exportPath }
     }
 
-    const claim = this.#nameClaims.claim(base)
+    const { candidate, counter, clash } = this.#nameClaims.claim({
+      claimant: base.claimant,
+      toCandidate: (next: number) => this.#toCandidate(base, next)
+    })
 
     return {
-      name: claim.name,
-      exportPath: base.exportPath,
+      name: candidate.name,
+      exportPath: candidate.exportPath,
+      counter: counter === 1 ? undefined : counter,
       counted:
-        claim.heldBy === undefined
+        clash === undefined
           ? undefined
-          : { claimant: base.claimant, heldBy: claim.heldBy, asked: base.name, scope: base.scope }
+          : { claimant: base.claimant, heldBy: clash.heldBy, clash: toClashText(clash.slot, base) }
     }
+  }
+
+  /** Gives `base` the name it asks for when no other definition has it, and says whether it did. */
+  #takeName({ projection, base }: NamedBase): boolean {
+    const took = this.#nameClaims.take({
+      claimant: base.claimant,
+      candidate: this.#toCandidate(base, 1)
+    })
+
+    if (took) {
+      this.#keepIdentity({
+        projection,
+        key: base.key,
+        identity: { name: base.name, exportPath: base.exportPath }
+      })
+    }
+
+    return took
+  }
+
+  /** Gives each definition that did not get the name it asks for the first counter that is free. */
+  #nameContested(contested: NamedBase[]): void {
+    contested.forEach(({ projection, base }) => {
+      this.#keepIdentity({ projection, key: base.key, identity: this.#toClaimedIdentity(base) })
+    })
   }
 
   /**
@@ -2173,37 +2418,127 @@ export class GenerateContext implements GenerateContextType {
           const base = tryOrUndefined(() => {
             const enrichments = entry.toEnrichments({ context: this, ref, variant })
 
-            return this.#toBaseIdentity({
+            return this.#toModelBase({
               projection,
               ref,
               variant,
-              toBase: () => ({
-                name: projection.toIdentifierName({ ref, enrichments, variant }),
-                exportPath: projection.toExportPath({ ref, enrichments, variant })
-              })
+              toName: () => projection.toIdentifierName({ ref, enrichments, variant }),
+              toPath: name => projection.toExportPath({ ref, enrichments, variant, name })
             })
           })
 
-          return base === undefined ? [] : [base]
+          return base === undefined ? [] : [{ projection, base }]
         })
       })
     )
 
     // Each model first takes the name it asks for, when that name is free. A
     // counter thus never gets the name that a later model asks for.
-    bases.forEach(base => this.#nameClaims.take(base))
+    this.#nameContested(bases.filter(named => !this.#takeName(named)))
+  }
 
-    bases.forEach(base => {
-      this.#keepModelIdentity({
-        projection,
-        key: toModelIdentityKey(base),
-        identity: this.#toClaimedIdentity(base)
+  /**
+   * Gives each operation of the document its name, the first time the run
+   * names an operation: for `projection` and for each operation projection
+   * class that an entry declares, for each variant.
+   *
+   * The order is the document's: `paths`, then the methods of a path, then
+   * the classes in the order of the stack. So the names do not depend on the
+   * order in which a run gets to the operations, as for a model
+   * ({@link #nameComponentModels}). One walk names every declared class: a
+   * run that builds its operations on read builds each one time for this.
+   *
+   * An operation whose statics or enrichments throw is left out: the run
+   * reports the fault when it gets to the operation.
+   */
+  #nameOperations(projection: NamedOperationProjection): void {
+    if (!this.#countsNames || this.#namedProjections.has(projection)) {
+      return
+    }
+
+    const named = this.#toUnnamedOperationProjections(projection)
+    const contested: NamedBase[] = []
+
+    this.#namedProjections.add(projection)
+    named.forEach(each => this.#namedProjections.add(each.projection))
+
+    if (named.length === 0) {
+      return
+    }
+
+    // The reads are not the run's, as for a model. Only an operation that
+    // does not get the name it asks for is kept until the walk is done.
+    this.#enrichmentAudit.withoutRecording(() =>
+      this.#eachOperation(operation => {
+        named
+          .flatMap(each => this.#toOperationBases(each, operation))
+          .filter(base => !this.#takeName(base))
+          .forEach(base => contested.push(base))
       })
+    )
+
+    this.#nameContested(contested)
+  }
+
+  /** `projection` and each operation projection class that an entry declares, when the run has not named its operations, with its entry. */
+  #toUnnamedOperationProjections(projection: NamedOperationProjection): OperationNaming[] {
+    const entries = Object.values(this.toGeneratorConfigMap())
+    const declared: unknown[] = entries.flatMap(entry => entry.projections ?? [])
+    const classes: KeyedOperationProjection[] = declared.filter(isNamedOperationProjection)
+
+    return [...new Set([...classes, projection])]
+      .filter(each => !this.#namedProjections.has(each))
+      .flatMap(each => {
+        const entry = entries.find(({ id }) => id === each.id)
+
+        return entry?.type === 'oasOperation' ? [{ projection: each, entry }] : []
+      })
+  }
+
+  /** One operation as `projection` names it, for each variant the run takes for it, as `#runSubjects` reads them. */
+  #toOperationBases({ projection, entry }: OperationNaming, operation: OasOperation): NamedBase[] {
+    const variants =
+      tryOrUndefined(() =>
+        toVariantList({
+          opEnrichments: this.readEnrichment([projection.id, operation.path, operation.method]),
+          generatorId: projection.id,
+          operationLabel: `${operation.method.toUpperCase()} ${operation.path}`
+        })
+      ) ?? []
+
+    return variants.flatMap(variant => {
+      const base = tryOrUndefined(() =>
+        this.#toOperationBase({
+          projection,
+          operation,
+          variant,
+          options: undefined,
+          enrichments: entry.toEnrichments({ context: this, operation, variant })
+        })
+      )
+
+      return base === undefined ? [] : [{ projection, base }]
     })
   }
 
-  /** Reports a name with a counter, the first time the run uses the model. */
-  #reportCounter(identity: ModelIdentity): void {
+  /**
+   * Calls `fn` with each operation of the document, in the order of the
+   * document. A run that builds its operations on read builds each for the
+   * call and keeps none. A document with no fields yet has no operations.
+   */
+  #eachOperation(fn: (operation: OasOperation) => void): void {
+    if (this.#builtOnRead !== undefined) {
+      this.#builtOnRead.eachOperation(fn)
+      return
+    }
+
+    const operations = tryOrUndefined(() => this.document.value.operations) ?? []
+
+    operations.forEach(fn)
+  }
+
+  /** Reports a name with a counter, the first time the run uses the definition. */
+  #reportCounter(identity: RunIdentity): void {
     const { counted } = identity
 
     if (counted === undefined || this.#reportedCounters.has(identity)) {
@@ -2216,8 +2551,85 @@ export class GenerateContext implements GenerateContextType {
       level: 'warning',
       type: 'DUPLICATE_NAME',
       location: counted.claimant,
-      message: `'${counted.claimant}' and '${counted.heldBy}' both have the name '${counted.asked}' in '${counted.scope}', so '${counted.claimant}' has the name '${identity.name}'. ${DUPLICATE_NAME_FIX}`
+      message: `'${counted.claimant}' and '${counted.heldBy}' both have ${counted.clash}, so '${counted.claimant}' has the name '${identity.name}'. ${DUPLICATE_NAME_FIX}`
     })
+  }
+
+  /**
+   * @internal
+   * Calls `construct` while the definition of `settings` is built. An inline
+   * definition that is made in the call belongs to that definition:
+   * {@link claimInlineName}.
+   */
+  whileBuilding<Result>({ counter }: { counter?: number }, construct: () => Result): Result {
+    this.#building.push(counter)
+
+    try {
+      return construct()
+    } finally {
+      this.#building.pop()
+    }
+  }
+
+  /**
+   * The name in the run of a definition that a generator names itself: an
+   * inline schema. Call it before you make the identifier, with the name
+   * you ask for, and use the name it returns.
+   *
+   * Two rules give the name, and neither reads the order in which a run gets
+   * to the definitions:
+   *
+   * - The definition that is built now has a counter: the inline definition
+   *   gets the same counter. The inline schemas of `createOrders2` thus do
+   *   not get the names of the inline schemas of `createOrders`.
+   * - A model or an operation has the name in the scope: the inline
+   *   definition gets the first counter that none of them has, and the run
+   *   adds a `DUPLICATE_NAME` warning. The component models of `projection`,
+   *   or else of the model that is built now, are named first, so a
+   *   component always has its name.
+   *
+   * Two inline schemas that ask for one name in one scope get that one name:
+   * the run knows them only when it gets to them, so no order of the
+   * document can give one of them a counter. The caller decides what that
+   * is, as before. With `settings.generate.deduplicate: none` the name is
+   * returned as it is.
+   */
+  claimInlineName({ name, destinationPath, lang, projection }: ClaimInlineNameArgs): string {
+    if (!this.#countsNames) {
+      return name
+    }
+
+    const model = projection ?? this.pendingStack.at(-1)?.projection
+
+    if (isNamedModelProjection(model)) {
+      this.#nameComponentModels(model)
+    }
+
+    const counter = this.#building.at(-1)
+    const asked = counter === undefined ? name : `${name}${counter}`
+    const path = this.#toKeptPath(normalizeWorkspacePath(destinationPath))
+    const scope = lang.toNameScope?.({ path }) ?? path
+
+    const { candidate, clash } = this.#nameClaims.claim({
+      claimant: INLINE_CLAIMANT,
+      toCandidate: (next: number) => {
+        const candidateName = next === 1 ? asked : `${asked}${next}`
+
+        return { name: candidateName, slots: [{ scope, name: candidateName }] }
+      }
+    })
+
+    if (clash !== undefined) {
+      this.issues.push({
+        protocol: 'oas',
+        level: 'warning',
+        type: 'DUPLICATE_NAME',
+        location: clash.heldBy,
+        message: `An inline definition and '${clash.heldBy}' both have the name '${asked}' in '${scope}', so the inline definition has the name '${candidate.name}'. ${DUPLICATE_NAME_FIX}`
+      })
+    }
+
+    return candidate.name
   }
 
   /**
@@ -2234,7 +2646,23 @@ export class GenerateContext implements GenerateContextType {
 
     this.#nameComponentModels(projection)
 
-    return this.#modelIdentities.get(projection)?.get(toModelIdentityKey({ ref, variant }))?.name
+    return this.#identities.get(projection)?.get(toModelIdentityKey({ ref, variant }))?.name
+  }
+
+  /**
+   * @internal
+   * The name the run gave an operation, for a naming static that a generator
+   * calls: {@link ActiveRun}. `undefined` for a name with options, and while
+   * the run names the operations.
+   */
+  findOperationName(args: OperationNameArgs): string | undefined {
+    if (args.options !== undefined) {
+      return undefined
+    }
+
+    this.#nameOperations(args.projection)
+
+    return this.#identities.get(args.projection)?.get(toOperationIdentityKey(args))?.name
   }
 
   /**

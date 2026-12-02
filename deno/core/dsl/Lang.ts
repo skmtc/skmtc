@@ -96,6 +96,18 @@ export type Lang = {
    * A language that has none takes the file.
    */
   toNameScope?: (args: { path: string }) => string
+  /**
+   * `true` when a file holds one declaration, which has the name of the
+   * file: a public class in Java, a module in Erlang. A definition of the
+   * file then needs its file to itself. When another definition has the
+   * file, the engine gives the definition the next counter
+   * (`settings.generate.deduplicate`), and the name with the counter goes
+   * to `toExportPath`. With `settings.generate.fileCase: merge`, two files
+   * that differ only in case are one file, so the second definition gets a
+   * counter and the two are not merged. A definition in an Index, and a
+   * definition that a generator names itself, need no file.
+   */
+  oneDeclarationPerFile?: boolean
 }
 
 /**
