@@ -1,7 +1,7 @@
+import * as v from 'valibot'
 import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
 import { applyOverlays, OverlayError, toOverlayNotes } from '@/lib/overlay-headless.ts'
-import { ProjectLoadError } from '@/lib/project-load-error.ts'
 import { SchemaFile, toSchemaSource } from '@/lib/schema-file.ts'
 import { failWithInvalidArg, failWithRecipe } from '@/lib/strict-mode.ts'
 
@@ -51,24 +51,31 @@ type ProjectInputs = {
   rootPath: string
 }
 
-/** The schema source and the overlays that a project stores. */
+const configSource = v.object({ source: v.optional(v.string()) })
+
+/**
+ * The schema source and the overlays that a project stores.
+ *
+ * It reads the config file of that one project, and not the workspace:
+ * `SkmtcRoot.open` reads the config of every project and prints a line for
+ * each deprecated name it finds, which `--quiet` and `--json` must not have.
+ */
 const toProjectInputs = async (projectName: string): Promise<ProjectInputs> => {
-  // Only `--project` needs the workspace, so only it loads this code.
-  const { SkmtcRoot } = await import('@/lib/skmtc-root.ts')
-  const { Manager } = await import('@/lib/manager.ts')
+  // Only `--project` needs these, so only it loads this code.
+  const { toProjectPath } = await import('@/lib/to-project-path.ts')
   const { toAbsoluteRootPath } = await import('@/lib/to-root-path.ts')
-  const { enableConfigMigrationOffer } = await import('@/lib/config-migration-offer.ts')
+  const { toConfigLocation } = await import('@/lib/project-config.ts')
+  const { toConfigOverlays } = await import('@/lib/config-overlays.ts')
 
-  // `overlay` is read-only. Opening the workspace in a terminal can ask to
-  // migrate the config files of every project, and then rewrites them.
-  enableConfigMigrationOffer(false)
+  const { path } = toConfigLocation(toProjectPath(projectName))
 
-  const skmtcRoot = await SkmtcRoot.open(new Manager())
-  const project = skmtcRoot.lookupProject(projectName)
+  const config: unknown = await Deno.readTextFile(path)
+    .then(text => JSON.parse(text))
+    .catch(() => undefined)
 
-  if (project === undefined) {
+  if (config === undefined) {
     return failWithInvalidArg({
-      message: `there is no project "${projectName}"`,
+      message: `there is no project "${projectName}" with a config that can be read (${path})`,
       usage: 'skmtc overlay --project <project>',
       example: 'skmtc overlay --project my-api',
       discover: 'ls .skmtc/  (list existing projects)'
@@ -76,14 +83,15 @@ const toProjectInputs = async (projectName: string): Promise<ProjectInputs> => {
   }
 
   const rootPath = toAbsoluteRootPath()
-  const source = project.clientJson.contents?.source?.trim()
+  const parsed = v.safeParse(configSource, config)
+  const source = parsed.success ? parsed.output.source?.trim() : undefined
 
   // A stored relative path is read from the folder that holds `.skmtc/`.
   const isLocalPath = source !== undefined && !/^https?:\/\//.test(source) && !isAbsolute(source)
 
   return {
     document: source === undefined || source === '' ? undefined : isLocalPath ? join(rootPath, source) : source,
-    overlays: project.clientJson.overlays ?? [],
+    overlays: toConfigOverlays(config, path) ?? [],
     rootPath
   }
 }
@@ -109,11 +117,6 @@ export const renderOverlay = async (args: RenderOverlayArgs): Promise<void> => {
   try {
     await runOverlay(args)
   } catch (error) {
-    // A project that did not load has its own line and exit code in mod.ts.
-    if (error instanceof ProjectLoadError) {
-      throw error
-    }
-
     // Exit 2, never 1: exit 1 means that the command ran and, with
     // `--strict`, an overlay or an action failed. So nothing here may reach
     // mod.ts, which exits 1 for an error: not a file of `--output` that

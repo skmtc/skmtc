@@ -162,26 +162,76 @@ Deno.test('renderDescribe - unknown project fails with a recipe (exit 2)', async
 Deno.test('renderDescribe - a failed bundle build exits 1 with the build error', async () => {
   // A build failure is a precondition failure (exit 1), not a
   // bad-argument recipe error (exit 2).
-  const manager = createMockManager()
-  const project = createMockProject(manager, { name: 'my-api' })
-  project.clientJson.contents = {
-    settings: mockClientJsonContents.settings,
-    source: './openapi.json'
-  }
-  const skmtcRoot = createMockSkmtcRoot(manager, { projects: [project] })
+  // The schema is read before the build, so the test has one to read.
+  const tempDir = await Deno.makeTempDir()
+  const schemaPath = join(tempDir, 'openapi.json')
+  await Deno.writeTextFile(
+    schemaPath,
+    JSON.stringify({ openapi: '3.0.0', info: { title: 'E2E API', version: '1.0.0' }, paths: {} })
+  )
 
-  const { errors, exitCode } = await withCapturedExit(async () => {
-    await renderDescribe({
-      projectName: 'my-api',
-      skmtcRoot,
-      buildBundleFn: () => Promise.reject(new Error('Project "my-api" resolves more than one copy'))
+  try {
+    const manager = createMockManager()
+    const project = createMockProject(manager, { name: 'my-api' })
+    project.clientJson.contents = { settings: mockClientJsonContents.settings, source: schemaPath }
+    const skmtcRoot = createMockSkmtcRoot(manager, { projects: [project] })
+
+    const { errors, exitCode } = await withCapturedExit(async () => {
+      await renderDescribe({
+        projectName: 'my-api',
+        skmtcRoot,
+        buildBundleFn: () => Promise.reject(new Error('Project "my-api" resolves more than one copy'))
+      })
     })
-  })
 
-  assertEquals(exitCode, 1)
-  const joined = errors.join('\n')
-  assertStringIncludes(joined, 'could not build the bundle for "my-api"')
-  assertStringIncludes(joined, 'resolves more than one copy')
+    assertEquals(exitCode, 1)
+    const joined = errors.join('\n')
+    assertStringIncludes(joined, 'could not build the bundle for "my-api"')
+    assertStringIncludes(joined, 'resolves more than one copy')
+  } finally {
+    await Deno.remove(tempDir, { recursive: true })
+  }
+})
+
+Deno.test('renderDescribe - an overlay that cannot be read exits 1 before the build, with its own message', async () => {
+  const tempDir = await Deno.makeTempDir()
+  const schemaPath = join(tempDir, 'openapi.json')
+  await Deno.writeTextFile(
+    schemaPath,
+    JSON.stringify({ openapi: '3.0.0', info: { title: 'E2E API', version: '1.0.0' }, paths: {} })
+  )
+
+  try {
+    const manager = createMockManager()
+    const project = createMockProject(manager, { name: 'my-api' })
+    project.clientJson.contents = { settings: mockClientJsonContents.settings, source: schemaPath }
+    project.clientJson.overlays = [join(tempDir, 'there-is-none.yaml')]
+    const skmtcRoot = createMockSkmtcRoot(manager, { projects: [project] })
+
+    const builds: string[] = []
+
+    const { errors, exitCode } = await withCapturedExit(async () => {
+      await renderDescribe({
+        projectName: 'my-api',
+        skmtcRoot,
+        buildBundleFn: () => {
+          builds.push('built')
+
+          return Promise.reject(new Error('the build must not run'))
+        }
+      })
+    })
+
+    const joined = errors.join('\n')
+
+    assertEquals(exitCode, 1)
+    assertEquals(builds, [])
+    assertStringIncludes(joined, 'could not read the schema for "my-api": could not read the overlay')
+    // Not the hint for a worker failure, which names another cause.
+    assertEquals(joined.includes('@skmtc/core'), false)
+  } finally {
+    await Deno.remove(tempDir, { recursive: true })
+  }
 })
 
 Deno.test('renderDescribe - no schema source fails with a recipe (exit 2)', async () => {

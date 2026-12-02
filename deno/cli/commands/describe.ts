@@ -2,7 +2,11 @@ import { printJsonResult } from '@/lib/project-config.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
 import { failWithRecipe, resolveOutputFormat } from '@/lib/strict-mode.ts'
-import { describeHeadless, type DescribeResult } from '@/lib/describe-headless.ts'
+import {
+  describeHeadless,
+  readDescribeSchema,
+  type DescribeResult
+} from '@/lib/describe-headless.ts'
 import { createReadOnlyBundle, type ReadOnlyBundle } from '@/lib/create-bundle.ts'
 import type { Project } from '@/lib/project.ts'
 
@@ -73,6 +77,19 @@ export const renderDescribe = async ({
     })
   }
 
+  // The schema first, with the overlays of the config: a source or an
+  // overlay that cannot be read costs no build, and has its own message.
+  const schema = await readDescribeSchema({ project, schemaSourceString }).catch(error => {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(`Error: could not read the schema for "${projectName}": ${message}`)
+    return null
+  })
+
+  if (schema === null) {
+    await skmtcRoot.manager.cleanup()
+    Deno.exit(1)
+  }
+
   // describe runs the bundle to read generator capabilities, so it builds
   // one from the current pins and generator source first. A failed build
   // is a precondition failure, not a bad argument: exit 1, not a recipe.
@@ -98,7 +115,8 @@ export const renderDescribe = async ({
   const result = await describeHeadless({
     project,
     schemaSourceString,
-    bundlePath: bundle.bundlePath
+    bundlePath: bundle.bundlePath,
+    schema
   })
     .catch(error => {
       const message = error instanceof Error ? error.message : String(error)

@@ -7,12 +7,30 @@ export type DescribeResult = DescribeResponse & {
   projectName: string
 }
 
+type ReadDescribeSchemaArgs = {
+  project: Project
+  /** Explicit schema override; falls back to `skmtc.config.json#source`. */
+  schemaSourceString: string | undefined
+}
+
+/**
+ * The schema that `describe` reads: the source, after the `overlays` of the
+ * project config. `commands/describe.ts` reads it before it builds the
+ * bundle, so a schema or an overlay that cannot be read costs no build.
+ */
+export const readDescribeSchema = ({ project, schemaSourceString }: ReadDescribeSchemaArgs) =>
+  toSchemaContents(schemaSourceString ?? project.clientJson.contents?.source ?? '', {
+    overlays: project.clientJson.overlays
+  })
+
 type DescribeHeadlessArgs = {
   project: Project
   /** Explicit schema override; falls back to `skmtc.config.json#source`. */
   schemaSourceString: string | undefined
   /** URL of the `bundle.js` the caller has just built (see `createBundle`). */
   bundlePath: string
+  /** The schema, when the caller read it already: see `readDescribeSchema`. */
+  schema?: Awaited<ReturnType<typeof readDescribeSchema>>
 }
 
 /**
@@ -27,12 +45,10 @@ type DescribeHeadlessArgs = {
 export const describeHeadless = async ({
   project,
   schemaSourceString,
-  bundlePath
+  bundlePath,
+  schema: providedSchema
 }: DescribeHeadlessArgs): Promise<DescribeResult> => {
-  const source = schemaSourceString ?? project.clientJson.contents?.source ?? ''
-  const schemaContents = await toSchemaContents(source, {
-    overlays: project.clientJson.overlays
-  })
+  const schemaContents = providedSchema ?? (await readDescribeSchema({ project, schemaSourceString }))
 
   const result = await describeWithWorker({
     schemaContents: schemaContents.contents,

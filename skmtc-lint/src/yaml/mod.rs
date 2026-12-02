@@ -573,7 +573,7 @@ impl<'a> Writer<'a> {
         let mappings = self.tree.take_mappings(id);
         let mut members: Vec<Option<Member<'a>>> = Vec::with_capacity(mappings.len());
         // For each member, whether its key is written in this map. A member
-        // that a merge key brought in is not.
+        // that only a merge key brought in is not.
         let mut written: Vec<bool> = Vec::with_capacity(mappings.len());
         let mut position: HashMap<Cow<'a, str>, usize> = HashMap::with_capacity(mappings.len());
         for mapping in mappings {
@@ -589,10 +589,9 @@ impl<'a> Writer<'a> {
                     // `Object.assign`: a new key goes last, a known one
                     // keeps its place.
                     match position.get(&member.key) {
-                        Some(&i) => {
-                            members[i] = Some(member);
-                            written[i] = false;
-                        }
+                        // `written[i]` stays: a key that is written, then
+                        // merged, then written again is there twice.
+                        Some(&i) => members[i] = Some(member),
                         None => {
                             position.insert(member.key.clone(), members.len());
                             members.push(Some(member));
@@ -890,6 +889,8 @@ mod tests {
     fn read_values_names_the_line_of_what_it_refuses() {
         let error = |source: &str| read_values(source.to_string(), &mut Json).unwrap_err();
         assert_eq!(error("a: 1\nb:\n  c: 2\n  c: 3\n"), "Duplicate key: c (line 4)");
+        // Also with a merge key that brings the key between the two.
+        assert_eq!(error("base: &base {a: 0}\nuse:\n  a: 1\n  <<: *base\n  a: 2\n"), "Duplicate key: a (line 5)");
         assert!(error("a: 1\nb: [1, 2\n").ends_with("(line 3)"), "{}", error("a: 1\nb: [1, 2\n"));
     }
 

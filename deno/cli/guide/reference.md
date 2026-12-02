@@ -385,6 +385,14 @@ generator.
 }
 ```
 
+When `generate` cannot read the schema or apply an overlay, it prints
+this object and exits `1`. A bundle that does not build, and `--save`
+with no config to write, print on stderr only:
+
+```jsonc
+{ "type": "failed", "projectName": "my-api", "stage": "schema", "reason": "could not apply the overlays: ..." }
+```
+
 With `--typecheck`, gains a `typecheck` field (`{ type: "passed" | "failed" | "no-tsconfig" | "tsc-error" | "skipped", ... }`).
 A `failed` typecheck → exit 1; generated files stay on disk.
 
@@ -434,6 +442,29 @@ both → exit 2 with a recipe error.
 leads to also has `source`, the path of that file. Exit `1` when
 `failed` is true, `0` when it is not. For every result, use `--format
 json`: an array in Spectral's shape, with positions from 0.
+
+### `overlay`
+
+```jsonc
+{
+  "failed": false,             // true only with --strict, when an overlay or an action failed
+  "overlays": [
+    {
+      "source": "fixes.yaml",  // the path or the URL, as it was given
+      "error": null,           // why no action of this overlay ran, or null
+      "actions": [
+        // matches: how many values the target found. 0 with no error is a
+        // stale target. error: why the action changed nothing, or null.
+        { "target": "$.paths.*.get", "matches": 12, "error": null }
+      ]
+    }
+  ],
+  "document": { "openapi": "3.1.0" }   // the document after the overlays; null when failed is true
+}
+```
+
+Exit `1` when `failed` is true, `0` when it is not, `2` when the
+command did not run.
 
 ### `deploy`
 

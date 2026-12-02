@@ -8,16 +8,19 @@
 // usage: deno run -A --config ../../deno/deno.json bench.ts <document> [...]
 const OVERLAYS = ['none', 'fixes', 'sweep']
 
-/** A case that takes longer is stopped and shown as "over". */
+/** A case that takes longer is stopped and shown as "over". A case that ends with an error is shown as "fails". */
 const LIMIT_MS = 120_000
 
 type Measurement = { medianMs: number; firstMs: number; loadMs: number; sum: string }
+
+/** A run that gave no times: it ended with an error, or it was stopped at the limit. */
+type NoMeasurement = 'fails' | 'over'
 
 const measure = async (
   implementation: 'ts' | 'wasm',
   documentPath: string,
   overlay: string
-): Promise<Measurement | undefined> => {
+): Promise<Measurement | NoMeasurement> => {
   const command = new Deno.Command(Deno.execPath(), {
     args: [
       'run',
@@ -30,17 +33,35 @@ const measure = async (
       new URL(`./overlays/${overlay}.yaml`, import.meta.url).pathname
     ],
     stdout: 'piped',
-    stderr: 'inherit',
+    // Not shown: a run that fails prints its error, and the table says `fails`.
+    stderr: 'null',
     signal: AbortSignal.timeout(LIMIT_MS)
   })
 
-  const { success, stdout } = await command.output()
+  const { success, signal, stdout } = await command.output()
 
-  return success ? JSON.parse(new TextDecoder().decode(stdout)) : undefined
+  if (success) {
+    return JSON.parse(new TextDecoder().decode(stdout))
+  }
+
+  // The limit ends the process with a signal. Any other end is an error of
+  // the run, such as a stack that ran out.
+  return signal === null ? 'fails' : 'over'
 }
 
-const ms = (value: number | undefined): string =>
-  value === undefined ? `over ${LIMIT_MS / 1000} s` : `${value.toFixed(1)} ms`
+const isMeasurement = (result: Measurement | NoMeasurement): result is Measurement =>
+  typeof result !== 'string'
+
+const ms = (result: Measurement | NoMeasurement, pick: (measurement: Measurement) => number): string => {
+  if (isMeasurement(result)) {
+    return `${pick(result).toFixed(1)} ms`
+  }
+
+  return result === 'over' ? `over ${LIMIT_MS / 1000} s` : 'fails'
+}
+
+const first = (measurement: Measurement): number => measurement.firstMs + measurement.loadMs
+const warm = (measurement: Measurement): number => measurement.medianMs
 
 // "First" is the first run in a new process, which is what one run of the
 // CLI pays. "Warm" is the median of 5 runs in that process.
@@ -57,17 +78,18 @@ for (const documentPath of Deno.args) {
     const ts = await measure('ts', documentPath, overlay)
     const wasm = await measure('wasm', documentPath, overlay)
 
-    const faster =
-      wasm === undefined
-        ? '-'
-        : ts === undefined
-          ? `over ${(LIMIT_MS / (wasm.firstMs + wasm.loadMs)).toFixed(0)}x`
-          : `${(ts.firstMs / (wasm.firstMs + wasm.loadMs)).toFixed(1)}x`
+    const faster = !isMeasurement(wasm)
+      ? '-'
+      : isMeasurement(ts)
+        ? `${(first(ts) / first(wasm)).toFixed(1)}x`
+        : ts === 'over'
+          ? `over ${(LIMIT_MS / first(wasm)).toFixed(0)}x`
+          : '-'
 
-    const same = ts === undefined || wasm === undefined ? '-' : ts.sum === wasm.sum ? 'yes' : 'no'
+    const same = isMeasurement(ts) && isMeasurement(wasm) ? (ts.sum === wasm.sum ? 'yes' : 'no') : '-'
 
     console.log(
-      `| ${name} | ${(size / 1e6).toFixed(1)} MB | ${overlay} | ${ms(ts?.firstMs)} | ${ms(wasm && wasm.firstMs + wasm.loadMs)} | ${ms(ts?.medianMs)} | ${ms(wasm?.medianMs)} | ${faster} | ${same} |`
+      `| ${name} | ${(size / 1e6).toFixed(1)} MB | ${overlay} | ${ms(ts, first)} | ${ms(wasm, first)} | ${ms(ts, warm)} | ${ms(wasm, warm)} | ${faster} | ${same} |`
     )
   }
 }

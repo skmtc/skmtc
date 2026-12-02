@@ -98,17 +98,13 @@ const take = (wasm: Wasm, address: number): string => {
 
 /** What the CLI has today: it parses the text, then changes the object. */
 const withTypeScript = (): unknown => {
-  // In strict mode an action that fails throws, so a case that both
-  // implementations refuse does not count as equal by accident.
-  const silenced = console.error
-  console.error = () => {}
-
+  // Strict: an action that fails throws, the process ends with an error and
+  // the table says `fails`. Without it the package prints the error and goes
+  // on, and a run that applied nothing would look like a fast one.
   const result = overlays.reduce<JsonValue>(
-    (document, overlay) => applyOverlay(document, parseOverlay(overlay)),
+    (document, overlay) => applyOverlay(document, parseOverlay(overlay), { strict: true }),
     parse(source)
   )
-
-  console.error = silenced
 
   return result
 }

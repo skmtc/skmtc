@@ -168,8 +168,9 @@ export const generateSwitch = async ({
 
     console.error(`Error: ${reason}\n`)
 
-    // With --json, stdout has one object for every outcome that is not a
-    // wrong use of the command: an agent parses it before it reads the code.
+    // With --json, a failure of this stage has an object on stdout too: an
+    // agent parses stdout before it reads the exit code. A bundle that does
+    // not build and a `--save` with no config still print on stderr only.
     if (jsonFlag) {
       printJsonResult({ type: 'failed', projectName, stage: 'schema', reason })
     }

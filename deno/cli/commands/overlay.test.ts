@@ -2,6 +2,7 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { fromFileUrl } from '@std/path/from-file-url'
 import { join } from '@std/path/join'
 import { parse as parseYaml } from '@std/yaml/parse'
+import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
 import { withConfigRoot } from '@/tests/config-files.mock.ts'
 
 // These tests run the CLI as a process: the exit code and the two streams
@@ -175,6 +176,12 @@ Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that 
   await Deno.remove(dir, { recursive: true })
 })
 
+Deno.test('skmtc overlay runs with no answer from the registry', () => {
+  // Exit 1 for a registry that does not answer would read as a failed
+  // overlay in CI, and the module that applies overlays is in the binary.
+  assertEquals(shouldSkipRegistryCheck(['overlay', 'openapi.yaml', '--overlay', 'fixes.yaml']), true)
+})
+
 Deno.test('skmtc overlay exits 2 when it does not run', async () => {
   const noDocument = await runOverlay([])
   const noOverlay = await runOverlay(['openapi/town.yaml'])
@@ -210,7 +217,13 @@ Deno.test('skmtc overlay --project prints the schema that generate reads', async
     }
   }
 
-  await withConfigRoot({ pets: config, plain: { 'skmtc.config.json': { source: 'openapi.json', settings: { basePath: 'src' } } } }, async ({ tempRoot }) => {
+  const projects = {
+    pets: config,
+    plain: { 'skmtc.config.json': { source: 'openapi.json', settings: { basePath: 'src' } } },
+    old: { 'client.json': { source: 'openapi.json', settings: { basePath: 'src', system: {} } } }
+  }
+
+  await withConfigRoot(projects, async ({ tempRoot }) => {
     await Deno.writeTextFile(
       join(tempRoot, 'openapi.json'),
       JSON.stringify({ openapi: '3.1.0', info: { title: 'pets', version: '1' }, paths: {} })
@@ -225,6 +238,15 @@ Deno.test('skmtc overlay --project prints the schema that generate reads', async
 
     assertEquals(code, 0)
     assertEquals(JSON.parse(stdout).info.title, 'cats')
+
+    // Another project of the workspace has a deprecated config name. With
+    // --quiet that is not this command's to report, and --json has only the
+    // keys of its documented result.
+    const quiet = await runOverlay(['--project', 'pets', '--quiet'], tempRoot)
+    const json = await runOverlay(['--project', 'pets', '--json'], tempRoot)
+
+    assertEquals([quiet.code, quiet.stderr], [0, ''])
+    assertEquals(Object.keys(JSON.parse(json.stdout)), ['failed', 'overlays', 'document'])
 
     const noOverlays = await runOverlay(['--project', 'plain'], tempRoot)
 
