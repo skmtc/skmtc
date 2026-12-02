@@ -26,16 +26,19 @@ the projects that it is a translation of.
 
 ## Put a new build here
 
-1. Build the module. The script needs Docker, and prints the sum:
+1. Run the sync in `deno/`. It needs Docker and takes minutes:
 
    ```sh
-   skmtc-convert/build-wasm.sh
+   deno task wasm-sync skmtc-convert
    ```
 
-2. Copy `skmtc-convert/target/wasm-out/skmtc_convert.wasm` to this folder.
-3. Change the size and the sum above. For a new Rust version, change it here,
-   in the script and in the workflow.
-4. Run `deno test --allow-all convert lib/convert-headless.test.ts` in
+   It runs `skmtc-convert/build-wasm.sh`, copies
+   `skmtc-convert/target/wasm-out/skmtc_convert.wasm` to this folder, and
+   writes the new size and sum above. For a change to `skmtc-overlays/` or
+   `skmtc-lint/`, sync that crate instead: the sync also builds each crate
+   that uses it. Add `--dry-run` to see the steps first.
+2. For a new Rust version, change it here, in the script and in the workflow.
+3. Run `deno test --allow-all convert lib/convert-headless.test.ts` in
    `deno/cli`.
 
 `lib/convert-wasm.ts` has the exports that the CLI calls.

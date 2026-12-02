@@ -23,17 +23,21 @@ that the two copies of the notices are equal.
 
 ## Put a new build here
 
-1. Build the module. The script needs Docker, and prints the sum:
+1. Run the sync in `deno/`. It needs Docker and takes minutes:
 
    ```sh
-   skmtc-lint/build-wasm.sh
+   deno task wasm-sync skmtc-lint
    ```
 
-2. Copy `skmtc-lint/target/wasm-out/skmtc_lint.wasm` and
-   `skmtc-lint/THIRD_PARTY_NOTICES.md` to this folder.
-3. Change the size and the sum above. For a new Rust version, change it here,
-   in the script and in the workflow.
-4. Run `deno test --allow-all lint lib/lint-headless.test.ts` in `deno/cli`.
+   It runs `skmtc-lint/build-wasm.sh`, copies
+   `skmtc-lint/target/wasm-out/skmtc_lint.wasm` and
+   `skmtc-lint/THIRD_PARTY_NOTICES.md` to this folder, and writes the new
+   size and sum above. The overlays and the converter use this crate, so it
+   also puts new builds in `../overlays/` and `../convert/`. Add `--dry-run`
+   to see the steps first.
+2. For a new Rust version, change it here, in the script and in the workflow.
+3. Run `deno test --allow-all lint overlays convert lib/lint-headless.test.ts
+   lib/overlay-headless.test.ts lib/convert-headless.test.ts` in `deno/cli`.
 
 `lib/lint-wasm.ts` has the exports that the CLI calls. `skmtc-lint/src/wasm.rs`
 defines them.

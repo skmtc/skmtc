@@ -128,5 +128,11 @@ cargo build --release --lib --target wasm32-unknown-unknown
 cd harness && deno run -A --config ../../deno/deno.json bench.ts <document> [...]
 ```
 
+To put a new build into the CLI, run `deno task wasm-sync skmtc-overlays` in
+`deno/`. It runs `build-wasm.sh`, copies the module to `deno/cli/overlays/`
+and writes its size and sum in `deno/cli/overlays/README.md`. It also does the
+same for `skmtc-convert`, which uses this crate. Then run the tests that
+`deno/cli/overlays/README.md` names.
+
 `SKMTC_OVERLAYS_TIMINGS=1 target/release/skmtc-overlays --openapi <file>
 --overlay <file>` prints the time of each step on stderr.

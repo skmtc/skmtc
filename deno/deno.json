@@ -49,6 +49,7 @@
     "build-guide": "deno run --allow-read --allow-write .scripts/build-guide.ts",
     "build-directory-plugin": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/build-directory-plugin.ts",
     "skills": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/skills.ts",
+    "wasm-sync": "deno run --allow-read=../skmtc-lint,../skmtc-overlays,../skmtc-convert,cli/lint,cli/overlays,cli/convert --allow-write=cli/lint,cli/overlays,cli/convert --allow-run=../skmtc-lint/build-wasm.sh,../skmtc-overlays/build-wasm.sh,../skmtc-convert/build-wasm.sh .scripts/wasm-sync.ts",
     "record-api-surface": "deno run --allow-read --allow-write --allow-env --allow-run=deno .scripts/api-surface.ts",
     "record-work": "deno run --no-lock --node-modules-dir=none --allow-read --allow-write --allow-run=deno .scripts/work.ts",
     "check-work": "deno run --no-lock --node-modules-dir=none --allow-read --allow-write --allow-run=deno .scripts/work.ts --check",
