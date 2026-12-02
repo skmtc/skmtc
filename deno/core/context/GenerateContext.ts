@@ -2124,8 +2124,9 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
-   * Gives each component model of `projection` its name, in the order of the
-   * document, the first time the run names a model of the projection.
+   * Gives each component model of `projection` its name, for each of its
+   * variants, in the order of the document, the first time the run names a
+   * model of the projection.
    *
    * The names then come from the document and not from the order in which a
    * run gets to the models: a run that gives each file when it is complete
@@ -2157,21 +2158,34 @@ export class GenerateContext implements GenerateContextType {
     const bases = this.#enrichmentAudit.withoutRecording(() =>
       refNames.flatMap(refName => {
         const ref = toSchemaComponentRef(refName)
-        const base = tryOrUndefined(() => {
-          const enrichments = entry.toEnrichments({ context: this, ref, variant: DEFAULT_VARIANT })
 
-          return this.#toBaseIdentity({
-            projection,
-            ref,
-            variant: DEFAULT_VARIANT,
-            toBase: () => ({
-              name: projection.toIdentifierName({ ref, enrichments, variant: DEFAULT_VARIANT }),
-              exportPath: projection.toExportPath({ ref, enrichments, variant: DEFAULT_VARIANT })
+        // Each variant the run takes for the model, as `#runSubjects` reads them.
+        const variants =
+          tryOrUndefined(() =>
+            toVariantList({
+              opEnrichments: this.readEnrichment([projection.id, toModelKey(ref)]),
+              generatorId: projection.id,
+              operationLabel: refName
+            })
+          ) ?? []
+
+        return variants.flatMap(variant => {
+          const base = tryOrUndefined(() => {
+            const enrichments = entry.toEnrichments({ context: this, ref, variant })
+
+            return this.#toBaseIdentity({
+              projection,
+              ref,
+              variant,
+              toBase: () => ({
+                name: projection.toIdentifierName({ ref, enrichments, variant }),
+                exportPath: projection.toExportPath({ ref, enrichments, variant })
+              })
             })
           })
-        })
 
-        return base === undefined ? [] : [base]
+          return base === undefined ? [] : [base]
+        })
       })
     )
 

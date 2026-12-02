@@ -460,12 +460,13 @@ project that fixes the names. Default: `{}`. In core, the type is
   name enrichment of the generator if it has one, or change
   `toIdentifierName` in a clone of the generator.
 
-  Three kinds of name are not in that first step. The run names them
-  when it gets to them, after the components:
+  That first step names each variant of each component model. Two
+  kinds of name are not in it. The run names them when it gets to them,
+  after the components. Thus, if two of them ask for one name in one
+  scope, the order of the run decides which one gets the counter:
 
   - a model that is not a component: a `$ref` to another place in the
     document
-  - a variant other than `main`
   - a name that a generator asks for with options
 
   The counter is for models. Two operations or two webhooks with one

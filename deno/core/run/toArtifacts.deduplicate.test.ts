@@ -24,6 +24,7 @@ import type { GenerateContextType } from '@/context/generateTypes.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
+import * as v from 'valibot'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` })
@@ -150,23 +151,41 @@ const toModel = (base: typeof FileSnippet, { toName, toPath }: Naming, id = 'mod
   }
 }
 
+/** Takes the empty block that a variant has in the enrichments of a test. */
+const variantEnrichmentSchema = v.object({
+  subject: v.optional(v.object({})),
+  generator: v.optional(v.unknown()),
+  stack: v.optional(v.unknown())
+})
+
 type RunArgs = {
   input: ReturnType<typeof toDocument>
   model: ReturnType<typeof toModel>
   /** A second model generator, `others`, that runs after `models`. */
   other?: ReturnType<typeof toModel>
   generate?: GenerateSettings
-  settings?: Pick<ClientSettings, 'include' | 'skip'>
+  settings?: Pick<ClientSettings, 'include' | 'skip' | 'enrichments'>
+  /** The variants of `models` have enrichments: an empty block for each. */
+  withVariants?: boolean
   onTransform?: (refName: string, context: GenerateContextType) => void
   onArtifact?: (path: string, content: string) => void
 }
 
-const run = ({ input, model, other, generate, settings, onTransform, onArtifact }: RunArgs) => {
+const run = ({
+  input,
+  model,
+  other,
+  generate,
+  settings,
+  withVariants,
+  onTransform,
+  onArtifact
+}: RunArgs) => {
   const generators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
     models: toModelEntry({
       id: 'models',
-      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      toEnrichmentSchema: () => (withVariants === true ? variantEnrichmentSchema : emptyEnrichmentSchema),
       projections: [model],
       transform: ({ context, ref }) => {
         context.insertModel(model, ref)
@@ -458,6 +477,44 @@ Deno.test('generate.deduplicate - the names come from the document: a model keep
   })
   // The model with the counter is in no output, so nothing is reported.
   assertEquals(toIssues(onlyFirst, 'DUPLICATE_NAME'), [])
+})
+
+Deno.test('generate.deduplicate - each variant of a component model has its name from the document, before the run gets to the variant', () => {
+  // A generator whose name does not read the variant: the two variants of
+  // `AuditLog` and the model `audit_log` ask for one name.
+  const model = toModel(FileSnippet, lowerNames)
+  const toName = (refName: string, variant: string) =>
+    model.toIdentifierName({
+      ref: toSchemaComponentRef(refName as RefName),
+      enrichments: noEnrichments,
+      variant
+    })
+  const atFirstSubject: string[] = []
+
+  const toRun = (onArtifact?: (path: string, content: string) => void) =>
+    run({
+      input: nameClash,
+      model,
+      settings: { enrichments: { models: { AuditLog: { main: {}, second: {} } } } },
+      withVariants: true,
+      onTransform: () => {
+        if (atFirstSubject.length === 0) {
+          atFirstSubject.push(toName('AuditLog', 'main'), toName('AuditLog', 'second'), toName('audit_log', 'main'))
+        }
+      },
+      onArtifact
+    })
+
+  const plain = toRun()
+
+  assertEquals(toIssues(plain, 'RUN_FAILED'), [])
+  assertEquals(atFirstSubject, ['auditlog', 'auditlog2', 'auditlog3'])
+
+  const given: Record<string, string> = {}
+  const released = toRun((path, content) => (given[path] = content))
+
+  assertEquals(toIssues(released, 'RUN_FAILED'), [])
+  assertEquals(given, plain.artifacts)
 })
 
 Deno.test('generate.deduplicate - a counter does not get the name that a later model asks for', () => {
