@@ -504,7 +504,7 @@ export class CoreContext {
       const givenFiles: FilesRenderResult['files'] = {}
       let givenBytes = 0
 
-      const { files, previews, inspection, enrichmentWarnings } = stackTrail.trace(
+      const { files, previews, inspection, enrichmentWarnings, issues } = stackTrail.trace(
         'generate',
         st => {
           this.#phaseName = 'generate'
@@ -610,7 +610,7 @@ export class CoreContext {
           ? { artifacts: {}, files: { ...givenFiles, ...renderOutput.files } }
           : {}),
         results: this.#results.toTree(),
-        parseIssues: phase.context.issues,
+        parseIssues: [...phase.context.issues, ...issues],
         enrichmentWarnings,
         inspection,
         logs: [...this.#logLines.lines]
@@ -638,7 +638,11 @@ export class CoreContext {
         files: {},
         previews: {},
         results: this.#results.toTree(),
-        parseIssues: [...priorIssues, fatalIssue],
+        parseIssues: [
+          ...priorIssues,
+          ...(error instanceof GenerationFailure ? error.issues : []),
+          fatalIssue
+        ],
         enrichmentWarnings:
           error instanceof GenerationFailure ? error.enrichmentWarnings : this.#enrichmentWarnings,
         logs: [...this.#logLines.lines]

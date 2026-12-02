@@ -63,5 +63,8 @@ export const typescript: Lang = {
   // the rest spread from `toIdentifierType`. Narrows the opaque `type`
   // string to this language's typed `TsEntityType`.
   toIdentifier: ({ name, type, typeName, exported }) =>
-    new TsIdentifier({ name, typeName, exported, type: toTsEntityType(type) })
+    new TsIdentifier({ name, typeName, exported, type: toTsEntityType(type) }),
+
+  // A name is one definition in a file (a module).
+  toNameScope: ({ path }) => path
 }

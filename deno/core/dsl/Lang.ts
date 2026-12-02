@@ -88,6 +88,14 @@ export type Lang = {
    * language package, never modelled or recovered here.
    */
   toIdentifier: (args: LangToIdentifierArgs) => IdentifierBase
+  /**
+   * Where a name is one definition, for the file at `path`: the path itself
+   * when a name is one definition in a file, or the path of the folder when
+   * it is one in a package or a namespace. The engine gives the second model
+   * that claims a name in a scope a counter (`settings.generate.deduplicate`).
+   * A language that has none takes the file.
+   */
+  toNameScope?: (args: { path: string }) => string
 }
 
 /**

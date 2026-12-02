@@ -30,6 +30,7 @@ import type {
   ToModelExportPathArgs
 } from '@/dsl/model/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { findActiveRun } from '@/dsl/activeRun.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -170,7 +171,35 @@ export const toModelProjectionBase = <
     static id = config.id
     static type = 'model' as const
 
-    static toIdentifierName = config.toIdentifierName.bind(config)
+    /**
+     * The name of a model. In a run it is the name the run gives the model:
+     * the config's name, or that name with a counter when another model has
+     * it (`settings.generate.deduplicate`). The run itself, and any call
+     * outside a run, gets the config's name.
+     */
+    static toIdentifierName(
+      args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>
+    ): string {
+      const run = findActiveRun()
+
+      if (run === undefined) {
+        return config.toIdentifierName(args)
+      }
+
+      return run.toModelName({
+        projection: this,
+        lang: this.lang,
+        generatorId: config.id,
+        ref: args.ref,
+        variant: args.variant,
+        options: args.options,
+        toBase: () => ({
+          name: config.toIdentifierName(args),
+          exportPath: config.toExportPath(args)
+        })
+      })
+    }
+
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = config.toExportPath.bind(config)
     /**

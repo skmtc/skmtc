@@ -274,6 +274,12 @@ export const parseSettings: v.GenericSchema<ParseSettings> = v.object({
   intersections: v.optional(v.picklist(['merge', 'cycles', 'all']))
 })
 
+/** Valibot schema for {@link GenerateSettings}: `skmtc.config.json#settings.generate`. */
+export const generateSettings: v.GenericSchema<GenerateSettings> = v.object({
+  deduplicate: v.optional(v.picklist(['increment', 'none'])),
+  fileCase: v.optional(v.picklist(['merge', 'strict']))
+})
+
 /**
  * The old name of {@link parseSettings}.
  *
@@ -305,6 +311,7 @@ export const clientSettings: v.GenericSchema<ClientSettings> = v.object({
   anchors: v.optional(anchorsSettings),
   parse: v.optional(parseSettings),
   system: v.optional(parseSettings),
+  generate: v.optional(generateSettings),
   inputDirs: v.optional(v.array(v.string())),
   formatter: v.optional(v.string()),
   generatedSuffix: v.optional(v.string()),
@@ -626,6 +633,30 @@ export type ParseSettings = {
 }
 
 /**
+ * How a run resolves two definitions that claim one name, and two files
+ * whose paths differ only in case (`skmtc.config.json#settings.generate`).
+ * Each default lets the run go on. The other value fails the subject, for a
+ * project that fixes the names: in a naming static of a cloned generator,
+ * with an enrichment, or with an override.
+ */
+export type GenerateSettings = {
+  /**
+   * `increment` (the default): the second model that claims a name in a
+   * scope gets a counter (`AuditLog2`), with one warning for each. The scope
+   * is the language's: a file, or a package. `none`: the second model fails
+   * with `Registered definition mismatch`.
+   */
+  deduplicate?: 'increment' | 'none'
+  /**
+   * `merge` (the default): an export path that differs from another one only
+   * in case is that path, in the spelling that was seen first, so the
+   * definitions of both go into one file. `strict`: the second file fails,
+   * because a file system that ignores case sees one file.
+   */
+  fileCase?: 'merge' | 'strict'
+}
+
+/**
  * The old name of {@link ParseSettings}.
  *
  * @deprecated Use `ParseSettings`.
@@ -663,6 +694,8 @@ export type ClientSettings = {
    * @deprecated Use `parse`. `skmtc migrate config <project>` moves it.
    */
   system?: ParseSettings
+  /** How a run resolves a clash of two names or of two file paths. See {@link GenerateSettings}. */
+  generate?: GenerateSettings
   /**
    * Preview input-matcher discovery directories (project-root relative, e.g.
    * `src/fields`, `src/inputs`). A preview/hub concern: the generation engine

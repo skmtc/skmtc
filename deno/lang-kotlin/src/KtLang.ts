@@ -1,5 +1,6 @@
 import type { Lang } from '@skmtc/core'
 import invariant from 'npm:tiny-invariant@1.3.3'
+import { dirname } from '@std/path/posix/dirname'
 import { KtFile } from './KtFile.ts'
 import { KtDefinition } from './KtDefinition.ts'
 import { KtImport } from './KtImport.ts'
@@ -47,5 +48,8 @@ export const kotlin: Lang = {
   // the rest spread from `toIdentifierType`. Narrows the opaque `type`
   // string to this language's typed `KtEntityType`.
   toIdentifier: ({ name, type, typeName, exported }) =>
-    new KtIdentifier({ name, typeName, exported, type: toKtEntityType(type) })
+    new KtIdentifier({ name, typeName, exported, type: toKtEntityType(type) }),
+
+  // A name is one definition in a package, which is a folder.
+  toNameScope: ({ path }) => dirname(path)
 }

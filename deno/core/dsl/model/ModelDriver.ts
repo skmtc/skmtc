@@ -20,6 +20,7 @@ import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { PendingDefinition } from '@/dsl/PendingDefinition.ts'
+import { DUPLICATE_NAME_FIX } from '@/context/NameClaims.ts'
 
 /**
  * The `insertModel` call plus the context. The Driver defaults `variant`
@@ -256,7 +257,7 @@ type AssertSameKeyArgs = {
 const assertSameKey = ({ name, exportPath, cachedKey, generatorKey }: AssertSameKeyArgs): void => {
   if (cachedKey !== generatorKey) {
     throw new Error(
-      `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached key '${cachedKey}' does not match new key '${generatorKey}'`
+      `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached key '${cachedKey}' does not match new key '${generatorKey}'. ${DUPLICATE_NAME_FIX}`
     )
   }
 }

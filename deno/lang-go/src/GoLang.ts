@@ -1,5 +1,6 @@
 import type { Lang } from '@skmtc/core'
 import invariant from 'npm:tiny-invariant@1.3.3'
+import { dirname } from '@std/path/posix/dirname'
 import { GoFile } from '@/src/GoFile.ts'
 import { GoDefinition } from '@/src/GoDefinition.ts'
 import { GoImport } from '@/src/GoImport.ts'
@@ -34,5 +35,8 @@ export const go: Lang = {
   toImport: ({ module }) => new GoImport({ path: module }),
 
   toIdentifier: ({ name, type, typeName, exported }) =>
-    new GoIdentifier({ name, typeName, exported, type: toGoEntityType(type) })
+    new GoIdentifier({ name, typeName, exported, type: toGoEntityType(type) }),
+
+  // A name is one definition in a package, which is a folder.
+  toNameScope: ({ path }) => dirname(path)
 }
