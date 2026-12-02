@@ -26,8 +26,8 @@ Deno.test('ScalaName writes a type in upper camel case and a term in lower camel
 })
 
 Deno.test('ScalaName gives a valid name for any text', () => {
-  assertEquals(new ScalaName('2fa').toType(), 'X2Fa')
-  assertEquals(new ScalaName('2fa').toTerm(), '`2Fa`')
+  assertEquals(new ScalaName('2fa').toType(), 'X2fa')
+  assertEquals(new ScalaName('2fa').toTerm(), '`2fa`')
   assertEquals(new ScalaName('+1').toType(), 'X1')
   assertEquals(new ScalaName('+1').toTerm(), '`1`')
   assertEquals(new ScalaName('').toType(), 'X')
@@ -35,6 +35,16 @@ Deno.test('ScalaName gives a valid name for any text', () => {
   // A script with no capitals has no upper camel case of its own.
   assertEquals(new ScalaName('名前').toType(), 'X名前')
   assertEquals(new ScalaName('名前').toTerm(), '名前')
+})
+
+Deno.test('ScalaName keeps the lower-case letters after a digit in the word of the digit', () => {
+  // The trap: `2nd` as the two words `2` and `nd` gives `2Nd`.
+  assertEquals(new ScalaName('2nd line').toTerm(), '`2ndLine`')
+  assertEquals(new ScalaName('2nd line').toType(), 'X2ndLine')
+  assertEquals(new ScalaName('v2beta').toTerm(), 'v2beta')
+  assertEquals(new ScalaName('oauth2Token').toTerm(), 'oauth2Token')
+  assertEquals(new ScalaName('Int32Integer').toType(), 'Int32Integer')
+  assertEquals(new ScalaName('address_line_2').toTerm(), 'addressLine2')
 })
 
 Deno.test('ScalaName writes a keyword in backticks, and leaves a soft keyword as it is', () => {

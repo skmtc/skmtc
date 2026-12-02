@@ -1,7 +1,11 @@
 import { scalaKeywords, scalaMemberNames } from '@/src/keywords.ts'
 
-/** One word of a name: letters with their capitals, letters of a script with no case, or digits. */
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+/gu
+/**
+ * One word of a name: digits with the lower-case letters after them
+ * (`2nd`), letters with their capitals, or letters of a script with no
+ * case.
+ */
+const WORD = /\p{Nd}+\p{Ll}*|\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+/gu
 
 /**
  * A name of the document, as Scala writes it.

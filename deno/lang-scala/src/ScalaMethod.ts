@@ -49,14 +49,17 @@ ${this.body}`
  */
 export class ScalaParameters {
   parameters: ScalaList
+  /** The parameters, one level deeper than the parentheses. */
+  indented: ScalaIndented
 
   constructor(parameters: ScalaListItem<Stringable>[]) {
     this.parameters = ScalaList.toParameters(parameters)
+    this.indented = new ScalaIndented(this.parameters)
   }
 
   toString(): string {
     return this.parameters.values.length === 0 ? '()' : `(
-${new ScalaIndented(this.parameters)}
+${this.indented}
 )`
   }
 }

@@ -26,15 +26,18 @@ export type ScalaTraitArgs = {
 export class ScalaTrait {
   selfType: ScalaSelfType | undefined
   members: ScalaMembers
+  /** The self type and the members, with a blank line between them. */
+  body: ScalaList
 
   constructor({ selfType, members }: ScalaTraitArgs) {
     this.selfType = selfType === undefined ? undefined : new ScalaSelfType(selfType)
     this.members = new ScalaMembers(members)
+    this.body = ScalaList.toParagraphs([this.selfType, this.members])
   }
 
   toString(): string {
     return `:
-${ScalaList.toParagraphs([this.selfType, this.members])}`
+${this.body}`
   }
 }
 
