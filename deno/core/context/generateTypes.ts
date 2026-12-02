@@ -17,6 +17,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
+import type { Lang } from '@/dsl/Lang.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
 import type { SchemaToNonRef, TypeSystemOutput } from '@/types/TypeSystem.ts'
 import type { FileBase } from '@/dsl/FileBase.ts'
@@ -521,6 +522,22 @@ export type ParseEnrichmentsArgs<EnrichmentType> = {
   schema: v.GenericSchema<EnrichmentType>
 }
 
+/** Arguments for `GenerateContext.claimInlineName`. */
+export type ClaimInlineNameArgs = {
+  /** The name the generator asks for. */
+  name: string
+  /** The file that declares the definition. */
+  destinationPath: string
+  /** The language of the definition: its `toNameScope` gives the scope of the name. */
+  lang: Lang
+  /**
+   * The model projection class that renders the inline schema. The run
+   * names its component models first, so a component always has its name.
+   * Absent: the class of the model that is built now.
+   */
+  projection?: unknown
+}
+
 /** Arguments accepted by `GenerateContext.toOperationContentSettings`. */
 export type ToOperationSettingsArgs<
   V extends GeneratedValue,
@@ -661,6 +678,21 @@ export type GenerateContextType = {
     args: BuildModelSettingsArgs<V, EnrichmentType, ProjectionOptions>
   ) => ContentSettings<EnrichmentType>
   resolveSchemaRefOnce: (ref: RefParts) => OasSchema | OasRef<'schema'>
+  /**
+   * The name in the run of a definition that a generator names itself: an
+   * inline schema. Call it before you make the identifier, and use the name
+   * it returns. The name has a counter when a model or an operation has the
+   * name in the scope, or when the definition that is built now has one
+   * (`settings.generate.deduplicate`).
+   */
+  claimInlineName: (args: ClaimInlineNameArgs) => string
+  /**
+   * @internal
+   * Calls `construct` while the definition of `settings` is built: an inline
+   * definition made in the call gets the counter of `settings`. The Drivers
+   * call it round the constructor of a projection.
+   */
+  whileBuilding: <Result>(settings: { counter?: number }, construct: () => Result) => Result
   /** The Definition named `name` in `exportPath` (or inside the declaration `into`), or `undefined`. */
   findDefinition: ({ name, exportPath, into }: FindDefinitionArgs) => DefinitionBase | undefined
   /**

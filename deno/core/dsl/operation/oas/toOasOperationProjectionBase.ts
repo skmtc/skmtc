@@ -32,9 +32,12 @@ import type {
   ToOasOperationEnrichmentsArgs,
   ToOasOperationIndexArgs,
   ToOasOperationIdentifierNameArgs,
-  ToOasOperationExportPathArgs
+  ToOasOperationExportPathArgs,
+  OasOperationExportPathConfigArgs
 } from '@/dsl/operation/oas/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { findActiveRun, isNamedOperationProjection } from '@/dsl/activeRun.ts'
+import { withDefinitionName } from '@/dsl/withDefinitionName.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -73,8 +76,13 @@ export type OasOperationProjectionBaseConfig<
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
 } & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
 
+/**
+ * A config's `toExportPath`. `name` is the name the run gave the definition,
+ * which can have a counter: build the path from `name` where the file must
+ * have the name of the declaration.
+ */
 type ToExportPath<EnrichmentType, ProjectionOptions> = (
-  args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
+  args: OasOperationExportPathConfigArgs<EnrichmentType, ProjectionOptions>
 ) => string
 
 /**
@@ -143,6 +151,67 @@ export const toExportPathOf = <EnrichmentType, ProjectionOptions>(
   }
 
   return toExportPath.bind(config)
+}
+
+type NamingConfig<EnrichmentType, ProjectionOptions> = {
+  toIdentifierName: (
+    args: ToOasOperationIdentifierNameArgs<EnrichmentType, ProjectionOptions>
+  ) => string
+} & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
+
+/** The statics `toIdentifierName` and `toExportPath` of a class. Each reads the class it is called on. */
+type NamingStatics<EnrichmentType, ProjectionOptions> = {
+  toIdentifierName: (
+    this: unknown,
+    args: ToOasOperationIdentifierNameArgs<EnrichmentType, ProjectionOptions>
+  ) => string
+  toExportPath: (
+    this: unknown,
+    args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
+  ) => string
+}
+
+/**
+ * The statics `toIdentifierName` and `toExportPath` that the class of an
+ * operation projection and the class of an Index have.
+ *
+ * In a run, `toIdentifierName` is the name the run gave the operation: the
+ * config's name, or that name with a counter when another operation has it
+ * (`settings.generate.deduplicate`). The static only reads that name. It is
+ * the config's name when the run has not named the operation, for the run
+ * itself, outside a run, and when the static is called away from its class.
+ *
+ * `toExportPath` gives the config the name of the definition with the other
+ * arguments: the caller's, or else what `toIdentifierName` of the class
+ * answers. The name is asked for only when the config reads it.
+ */
+export const toNamingStatics = <EnrichmentType, ProjectionOptions>(
+  config: NamingConfig<EnrichmentType, ProjectionOptions>
+): NamingStatics<EnrichmentType, ProjectionOptions> => {
+  const toConfigPath = toExportPathOf(config)
+
+  return {
+    toIdentifierName(args) {
+      const run = isNamedOperationProjection(this) ? findActiveRun() : undefined
+      const named = isNamedOperationProjection(this)
+        ? run?.findOperationName({
+          projection: this,
+          operation: args.operation,
+          variant: args.variant,
+          options: args.options
+        })
+        : undefined
+
+      return named ?? config.toIdentifierName(args)
+    },
+    toExportPath(args) {
+      const named = isNamedOperationProjection(this) ? this : undefined
+
+      return toConfigPath(
+        withDefinitionName(args, () => named?.toIdentifierName(args) ?? config.toIdentifierName(args))
+      )
+    }
+  }
 }
 
 type ToEnrichmentsArgs = {
@@ -248,6 +317,8 @@ export const toOasOperationProjectionBase = <
   base: LangSnippetConstructor,
   config: OasOperationProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
 ): OasOperationProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
+  const naming = toNamingStatics(config)
+
   return class extends base {
     static id = config.id
     /**
@@ -271,9 +342,9 @@ export const toOasOperationProjectionBase = <
 
     static type = 'oasOperation' as const
 
-    static toIdentifierName = config.toIdentifierName.bind(config)
+    static toIdentifierName = naming.toIdentifierName
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = toExportPathOf(config)
+    static toExportPath = naming.toExportPath
     static toIndex = config.toIndex?.bind(config)
 
     /**

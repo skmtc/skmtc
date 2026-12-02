@@ -65,6 +65,8 @@ const createMockContext = (options?: {
     // findDefinition is asked: what it answers is the test's.
     getFileByWorkspacePath: spy((path: string) => new MockFile({ path })),
     addFile: spy(<File>(file: File) => file),
+    // The Driver builds the projection inside it.
+    whileBuilding: <Result>(_settings: unknown, construct: () => Result) => construct(),
     // Lazy read off the mock's own `settings` so tests that assign it
     // after construction still hit the fresh value.
     ...toEnrichmentReaders(() => (mockContext as { settings?: unknown }).settings)

@@ -27,8 +27,10 @@ import type {
   NormalizedModelProjection,
   ToModelEnrichmentsArgs,
   ToModelIdentifierNameArgs,
-  ToModelExportPathArgs
+  ToModelExportPathArgs,
+  ModelExportPathConfigArgs
 } from '@/dsl/model/types.ts'
+import { withDefinitionName } from '@/dsl/withDefinitionName.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { findActiveRun, isNamedModelProjection } from '@/dsl/activeRun.ts'
 
@@ -83,7 +85,12 @@ export type ModelProjectionBaseConfig<
    * `string` by default). The tightening rides the type argument.
    */
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
-  toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  /**
+   * The file of the definition. `name` is the name the run gave it, which
+   * can have a counter: build the path from `name` where the file must have
+   * the name of the declaration.
+   */
+  toExportPath: (args: ModelExportPathConfigArgs<EnrichmentType, ProjectionOptions>) => string
   /**
    * Optional: compute the DEFAULT enrichment values for a model from its schema
    * — the seed the CMS persists and the user then edits (vs the entry's `toEnrichments`,
@@ -134,7 +141,7 @@ export interface ModelProjectionBaseClass<
   toIdentifierName: (args: ToModelIdentifierNameArgs<EnrichmentType, ProjectionOptions>) => string
   /** The config's `toIdentifierType`. */
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
-  /** The config's `toExportPath`. */
+  /** The config's `toExportPath`, with the name of the run when the caller gives none. */
   toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
   /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToModelEnrichmentsArgs) => EnrichmentType | undefined
@@ -198,7 +205,24 @@ export const toModelProjectionBase = <
     }
 
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = config.toExportPath.bind(config)
+
+    /**
+     * The file of a model. The config gets the name of the definition with
+     * the other arguments: the caller's, or else what the static
+     * `toIdentifierName` of this class answers, which in a run is the name
+     * of the run. The name is asked for only when the config reads it.
+     */
+    static toExportPath(
+      this: unknown,
+      args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>
+    ): string {
+      const named = isNamedModelProjection(this) ? this : undefined
+
+      return config.toExportPath(
+        withDefinitionName(args, () => named?.toIdentifierName(args) ?? config.toIdentifierName(args))
+      )
+    }
+
     /**
      * Derive the seed enrichment values for a model from its schema (the CMS
      * persists these, then the user edits). Returns `undefined` when the

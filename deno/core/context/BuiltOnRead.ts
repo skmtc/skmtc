@@ -79,6 +79,14 @@ export class BuiltOnRead {
     }
   }
 
+  /**
+   * Calls `fn` with each operation, in document order. An operation that is
+   * not held is built for the call and not kept.
+   */
+  eachOperation(fn: (operation: OasOperation) => void): void {
+    this.#operations.each(fn)
+  }
+
   /** `subject`'s step has run: its operation goes, and each schema no subject left reaches. */
   finish(subject: PlannedSubject): void {
     if (subject instanceof OasOperationSubject) {
@@ -172,6 +180,15 @@ class OperationsOnRead implements OperationLoader {
 
   letGo(place: OperationPlace): void {
     this.#held.delete(toPlaceKey(place))
+  }
+
+  /** Each operation, in document order: the one that is listed or held, or one built for the call. */
+  each(fn: (operation: OasOperation) => void): void {
+    this.#places.forEach(place => {
+      const key = toPlaceKey(place)
+
+      fn(this.#listed?.get(key) ?? this.#held.get(key) ?? this.#source.toOperation(place))
+    })
   }
 
   /** Every operation, in document order. One a step holds now is listed as it is. */
