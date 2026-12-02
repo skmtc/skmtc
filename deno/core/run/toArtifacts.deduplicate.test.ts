@@ -234,7 +234,9 @@ Deno.test('generate.deduplicate - none: the second model fails the run, and the 
 Deno.test('generate.deduplicate - a naming static called in a run answers with the name of the run, and with the name of the generator outside one', () => {
   const model = toModel(FileSnippet, lowerNames)
   const ref = toSchemaComponentRef('audit_log' as RefName)
-  const toName = () => model.toIdentifierName({ ref, enrichments: noEnrichments, variant: 'main' })
+  // Read off its class, as a generator that keeps the static in a variable has it.
+  const { toIdentifierName } = model
+  const toName = () => toIdentifierName({ ref, enrichments: noEnrichments, variant: 'main' })
   const inRun: Record<string, string> = {}
 
   run({ input: nameClash, model, onTransform: refName => (inRun[refName] = toName()) })

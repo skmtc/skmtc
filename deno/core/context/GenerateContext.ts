@@ -2043,7 +2043,7 @@ export class GenerateContext implements GenerateContextType {
    * The name the run gives a model, for a naming static that a generator
    * calls: {@link ActiveRun}.
    */
-  toModelName(args: ModelNameArgs): string {
+  toNameInRun(args: ModelNameArgs): string {
     return this.#toModelIdentity(args).name
   }
 

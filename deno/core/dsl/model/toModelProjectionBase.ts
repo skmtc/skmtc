@@ -167,7 +167,9 @@ export const toModelProjectionBase = <
   base: LangSnippetConstructor,
   config: ModelProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
 ): ModelProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
-  return class extends base {
+  // The naming static names the class here and not through `this`, so a
+  // call of it away from its class has the same answer.
+  const Projection = class extends base {
     static id = config.id
     static type = 'model' as const
 
@@ -186,9 +188,9 @@ export const toModelProjectionBase = <
         return config.toIdentifierName(args)
       }
 
-      return run.toModelName({
-        projection: this,
-        lang: this.lang,
+      return run.toNameInRun({
+        projection: Projection,
+        lang: Projection.lang,
         generatorId: config.id,
         ref: args.ref,
         variant: args.variant,
@@ -271,4 +273,6 @@ export const toModelProjectionBase = <
       )
     }
   }
+
+  return Projection
 }

@@ -24,7 +24,7 @@ export type ModelNameArgs = {
 
 export type ActiveRun = {
   /** The name the run gives the model. */
-  toModelName: (args: ModelNameArgs) => string
+  toNameInRun: (args: ModelNameArgs) => string
 }
 
 type State = {
