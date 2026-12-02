@@ -31,8 +31,10 @@ impl Version {
     pub fn of(document: &Value) -> Option<Version> {
         let text = |key: &str| match document.get(key) {
             Some(Value::String(text)) => Some(text.to_string()),
-            // YAML reads `swagger: 2.0` and `openapi: 3.0` as numbers.
-            Some(Value::Number(text)) => Some(text.to_string()),
+            // YAML reads `swagger: 2.0` and `openapi: 3.0` as the numbers 2 and
+            // 3, and `openapi: 3.1` as 3.1.
+            Some(Value::Number(text)) if text.contains('.') => Some(text.to_string()),
+            Some(Value::Number(text)) => Some(format!("{text}.0")),
             _ => None,
         };
         match (text("swagger"), text("openapi")) {

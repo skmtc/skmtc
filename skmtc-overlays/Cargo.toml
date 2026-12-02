@@ -12,6 +12,13 @@ crate-type = ["rlib", "cdylib"]
 name = "skmtc-overlays"
 path = "src/bin/skmtc-overlays.rs"
 
+# `wasm-exports`: the exports of `src/wasm.rs`. A crate that uses this one
+# as a library (`skmtc-convert`) turns it off, so that its own wasm module
+# does not get these exports, which have the names of its own.
+[features]
+default = ["wasm-exports"]
+wasm-exports = []
+
 # The linter's crate reads the documents (JSON and YAML). Without its
 # `wasm-exports`, so that this crate's wasm module has only its own exports.
 [dependencies]
