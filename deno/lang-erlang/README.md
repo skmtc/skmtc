@@ -5,18 +5,22 @@ its projection base from this package writes Erlang.
 
 Renders: `'.erl'`. Generated code targets Erlang/OTP 27 or later.
 
-**Status:** not on JSR yet. Two generators in `skmtc-generators` use it: `@skmtc/gen-erlang-json`
-and `@skmtc/gen-erlang-httpc`.
+Two generators in `skmtc-generators` use it: `@skmtc/gen-erlang-json` and `@skmtc/gen-erlang-httpc`.
 
 ## What is in it
 
-| Group              | Exports                                                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The language seam  | `erlang`, `ErlangSnippet`, `ErlangFile`, `ErlangImport`, `ErlangIdentifier`, `ErlangDefinition`, `register`, `defineAndRegister`                                                         |
-| Projection bases   | `toErlangModelProjectionBase`, `toErlangOasOperationProjectionBase`, `toErlangOasOperationIndexBase`                                                                                     |
-| Identifier kinds   | `createModule`, `createType`, `createFunction`                                                                                                                                           |
-| Producers          | `ErlangList`, `ErlangIndented`, `ErlangComment`, `ErlangDoc`, `ErlangAtom`, `ErlangClause`, `ErlangCase`, `ErlangFun`, `ErlangFunction`, `ErlangModule`, `ErlangMapType`, `ErlangExport` |
-| Names and literals | `ErlangName`, `toModuleName`, `toStringLiteral`, `toBinaryLiteral`, `isPlainAtom`, `erlangReservedWords`                                                                                 |
+| Group             | Exports                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| The language seam | `erlang`, `ErlangSnippet`, `ErlangFile`, `ErlangImport`, `ErlangIdentifier`, `ErlangDefinition`, `register`, `defineAndRegister`     |
+| Projection bases  | `toErlangModelProjectionBase`, `toErlangOasOperationProjectionBase`                                                                  |
+| Identifier kinds  | `createModule`, `createType`, `createFunction`                                                                                       |
+| Lists and layout  | `ErlangList`, `ErlangIndented`                                                                                                       |
+| Documentation     | `ErlangDoc`, `ErlangComment`                                                                                                         |
+| Literals          | `ErlangAtom`, `ErlangBinary`, `ErlangString`, `ErlangVariable`                                                                       |
+| Types             | `ErlangLocalType`, `ErlangRemoteType`, `ErlangMap`, `ErlangAssociation`, `ErlangExactAssociation`, `ErlangTuple`                     |
+| Expressions       | `ErlangCall`, `ErlangRemoteCall`, `ErlangFunRef`, `ErlangRemoteFunRef`, `ErlangMapUpdate`, `ErlangCase`, `ErlangClause`, `ErlangFun` |
+| Functions         | `ErlangFunction`, `ErlangParameter`                                                                                                  |
+| Names             | `ErlangName`, `toModuleName`, `isPlainAtom`, `erlangReservedWords`                                                                   |
 
 Each module has an export path of its own. Import a module by that path, and not from the package
 root:
@@ -28,35 +32,44 @@ import { ErlangAtom } from '@skmtc/lang-erlang/ErlangAtom'
 
 ## What Erlang changes
 
+- **Set `settings.generatedSuffix` to `""`.** This is the first step of each Erlang project. The
+  default suffix gives `pet.generated.erl`, and a module name has no dot. The run stops and the
+  message names the setting.
 - **A file is a module, and its name is the name of the module.** The file writes the `-module` line
   from its own name. So the name of a file is a plain atom: a lower-case letter, then letters,
   digits and `_`. `ErlangName.toAtom()` gives one for any text.
-- **Set `settings.generatedSuffix` to `""`.** The default suffix gives `pet.generated.erl`, and a
-  module name has no dot. The run stops and the message names the setting.
+- **The file owns the order of the module.** It writes the `-module` line, the `-moduledoc`, the
+  `-export` and `-export_type` attributes, then each type, then each function. A generator registers
+  types and functions, and writes no export attribute.
 - **Every module name is in one scope.** Erlang has no package: two files named `pet.erl` in two
-  folders are one module to the code loader. `toNameScope` gives one scope for every path, so the
-  engine reports two models that ask for one name.
+  folders are one module to the code loader. `toNameScope` gives one scope for every path.
 - **There are no imports.** A module reads a type or a function of another module through its name:
   `order_model:t()`. `register` takes no `imports`, and the import that the engine registers for a
   definition in another file renders nothing.
-- **A declaration is a module, a type or a function.** A `module` definition is every form of a
-  module below the `-module` line: a model generator has one for each model. A `type` is one form,
-  and a `function` is its spec and its clauses. The file lists the exported ones in `-export_type`
-  and `-export`.
-- **A module of functions is an Index.** An SDK has a module for each tag and a function for each
-  operation. The module is an Index (`toErlangOasOperationIndexBase`), and each function is a member
-  of it. `ErlangModule` renders the `-export` attribute and then the functions.
+- **A declaration is a module, a type or a function.** A `module` definition renders the attributes
+  of the module, such as its `-moduledoc`. A `type` is one form. A `function` is its documentation,
+  its spec and its clause (`ErlangFunction`).
 - **A function is known by its name and its arity.** The arity of a `function` identifier is its
-  `typeName`, as text: `{ type: 'function', typeName: '1' }`. `createFunction(name, { arity })`
-  writes it for you.
-- **A description is a `-doc` attribute.** A definition writes its description above the declaration
-  (`-moduledoc` for a module). A comment (`ErlangComment`) is for a field inside a type.
+  `typeName`, as text: `{ type: 'function', typeName: '1' }`. `ErlangFunction` has an `identifier`
+  with the number of its parameters.
+- **A description is a `-doc` attribute.** A definition writes its description above the
+  declaration. A comment (`ErlangComment`) is for a field inside a type.
 - **The text of the document is an atom or a binary.** `ErlangAtom` writes the key of a property or
   a value of an enum as an atom of the same text, with quotes where Erlang needs them
-  (`'in-progress'`). `toBinaryLiteral` writes it as the binary that `json:decode/1` gives
-  (`<<"in-progress">>`).
+  (`'in-progress'`). `ErlangBinary` writes it as the binary that `json:decode/1` gives
+  (`<<"in-progress">>`). An atom holds 255 characters, and `ErlangAtom` stops the run for a longer
+  text.
 - **A generated file says so.** Each file starts with `%% Code generated by Skmtc. DO NOT EDIT.`
-- **No formatter runs.** A producer indents with four spaces and does not wrap lines. A project sets
-  `settings.formatter` to `"erlfmt -w"`.
+- **No formatter runs.** A producer indents with four spaces and does not wrap lines. A project runs
+  `erlfmt` on the output.
+
+## Limits
+
+- Two names of the document can give one module name: `Segment` and `SEGMENT` both give `segment`.
+  The run gives the second model a counter (`segment_model2`), and the file `segment_model.erl`
+  cannot hold that module, so the run stops. The `DUPLICATE_NAME` warning of the run names both
+  schemas. Give one of the two another name in the document or with an overlay, or in
+  `toIdentifierName` of a clone of the generator.
+- `ErlangFunction` writes a function with one parameter or more.
 
 The skill `skmtc-lang-erlang` in `docs/skills/` has the rules for a generator author.
