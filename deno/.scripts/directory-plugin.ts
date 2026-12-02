@@ -19,8 +19,6 @@ import { runGit } from './run-git.ts'
 export const DIRECTORY_PLUGIN_DIR = 'directory-plugin'
 
 const SKILL_SOURCE_URL = 'https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator'
-const SKILL_RAW_URL =
-  'https://raw.githubusercontent.com/skmtc/skmtc/main/deno/docs/skills/skmtc-generator'
 
 /** Folders of a skill that hold code. The directory copy links to them instead. */
 const CODE_FOLDERS = ['skeleton/', 'scripts/']
@@ -33,9 +31,21 @@ type Rewrite = { from: string; to: string }
  * them.
  */
 const REWRITES: ReadonlyArray<Rewrite> = [
+  // The directory refuses a command that downloads code and runs it, so the
+  // copy runs a saved file and links to where it comes from.
+  {
+    from: '## 1. Measure\n\n```',
+    to:
+      `## 1. Measure\n\nSave [\`scripts/complexity.ts\`](${SKILL_SOURCE_URL}/scripts/complexity.ts) from this skill's source as \`complexity.ts\`, then run:\n\n\`\`\``,
+  },
+  {
+    from: '3. **Measure.**\n',
+    to:
+      `3. **Measure.** With [\`scripts/complexity.ts\`](${SKILL_SOURCE_URL}/scripts/complexity.ts) from this skill's source saved as \`complexity.ts\`,\n`,
+  },
   {
     from: '<this skill>/scripts/complexity.ts',
-    to: `${SKILL_RAW_URL}/scripts/complexity.ts`,
+    to: 'complexity.ts',
   },
   {
     from: '`scripts/complexity.ts` in this skill',

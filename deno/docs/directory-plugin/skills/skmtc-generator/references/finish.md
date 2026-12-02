@@ -7,8 +7,10 @@ was a fault.
 
 ## 1. Measure
 
+Save [`scripts/complexity.ts`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts) from this skill's source as `complexity.ts`, then run:
+
 ```
-deno run --allow-read --allow-env https://raw.githubusercontent.com/skmtc/skmtc/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts <generator>/src
+deno run --allow-read --allow-env complexity.ts <generator>/src
 ```
 
 The script scores each function and method: 1, plus one for each `if`,

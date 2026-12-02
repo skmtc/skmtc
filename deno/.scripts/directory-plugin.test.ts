@@ -43,12 +43,14 @@ Deno.test('rewriteCodeLinks fails when a rewrite finds no text', () => {
   )
 })
 
-Deno.test('rewriteCodeLinks points the complexity script at GitHub', () => {
+Deno.test('rewriteCodeLinks links the complexity script and runs a saved copy', () => {
   const files = new Map([
     [
       'a.md',
       'deno run <this skill>/scripts/complexity.ts src and `scripts/complexity.ts` in this skill',
     ],
+    ['finish.md', '## 1. Measure\n\n```\ndeno run <this skill>/scripts/complexity.ts src\n```'],
+    ['SKILL.md', '3. **Measure.**\n   `deno run <this skill>/scripts/complexity.ts src`'],
     [
       'b.md',
       '`skeleton/` in this skill (`../skeleton/` from this file) and `skeleton/` in this skill.',
@@ -61,9 +63,15 @@ Deno.test('rewriteCodeLinks points the complexity script at GitHub', () => {
 
   const rewritten = rewriteCodeLinks(files)
 
+  for (const text of rewritten.values()) {
+    assertEquals(text.includes('raw.githubusercontent.com'), false)
+    assertEquals(text.includes('<this skill>'), false)
+  }
+  assertStringIncludes(rewritten.get('finish.md') ?? '', 'deno run complexity.ts src')
   assertStringIncludes(
-    rewritten.get('a.md') ?? '',
-    'https://raw.githubusercontent.com/skmtc/skmtc/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts',
+    rewritten.get('finish.md') ?? '',
+    '(https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts)',
   )
+  assertStringIncludes(rewritten.get('SKILL.md') ?? '', 'saved as `complexity.ts`')
   assertEquals((rewritten.get('b.md') ?? '').includes('../skeleton/'), false)
 })
