@@ -126,6 +126,12 @@ key. On `insertNormalizedModel` the options reach the `$ref` branch
 only: the inline branch constructs no projection, so put whatever
 distinguishes the call into `fallbackName`.
 
+The engine can add a counter to `fallbackName`. Read the name from
+the result of the insert (`.identifier.name`), and do not write
+`fallbackName` into your output. The counter is there when a model or
+an operation has the name in the scope, and when your operation has a
+counter itself (`settings.generate.deduplicate`).
+
 What the insert gives you is the convention: the name, the file (a
 normalized model goes into YOUR export path) and the form of the
 declaration. When it is not what you want, follow `engine.md`, "Another
