@@ -285,6 +285,9 @@ type BaseIdentity = {
 /** A definition and the projection class the run keeps its name by. */
 type NamedBase = { projection: object; base: BaseIdentity }
 
+/** The definition that a Driver builds now: its name in the run, and the counter of that name. */
+type BuildingDefinition = { name: string; counter: number | undefined }
+
 /** A name a definition can get, and the file it then has. */
 type RunCandidate = NameCandidate & { exportPath: WorkspacePath }
 
@@ -367,6 +370,19 @@ const toClashText = (slot: NameSlot, base: BaseIdentity): string =>
   slot.scope === FILE_SCOPE
     ? `the file '${base.exportPath}'`
     : `the name '${slot.name}' in '${slot.scope}'`
+
+/** The settings of a definition that a Driver builds: its name in the run, and its counter. */
+type BuildingSettings = { identifier: { name: string }; counter?: number }
+
+/**
+ * The name an inline definition asks for: `name`, with the counter of the
+ * definition that is built now when it has one. A name that holds the name
+ * of that definition (in any case) has the counter already.
+ */
+const toInlineAsked = (name: string, building: BuildingDefinition | undefined): string =>
+  building?.counter === undefined || name.toLowerCase().includes(building.name.toLowerCase())
+    ? name
+    : `${name}${building.counter}`
 
 type KeepIdentityArgs = {
   projection: object
@@ -534,10 +550,12 @@ export class GenerateContext implements GenerateContextType {
   #nameClaims = new NameClaims()
   /** The projection classes whose component models, or whose operations, have their names. */
   #namedProjections = new Set<object>()
+  /** Whether the run has named the definitions of the projection classes that its entries declare. */
+  #namedDeclared = false
   /** The names with a counter that the run has reported. */
   #reportedCounters = new WeakSet<RunIdentity>()
-  /** The counter of each definition whose projection is built now, the innermost last: `undefined` for a name with none. */
-  #building: (number | undefined)[] = []
+  /** Each definition whose projection is built now, the innermost last: its name and its counter. */
+  #building: BuildingDefinition[] = []
   /** By a destination path as a generator gives it: the file of its inline definitions. */
   #inlinePaths = new Map<string, WorkspacePath>()
   /** The operations of a run that builds them on read. */
@@ -2373,6 +2391,42 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
+   * Names the definitions of every projection class that an entry of the run
+   * declares, the first time the run names anything: the component models of
+   * each model projection, in the order of the stack, then the operations of
+   * each operation projection ({@link #nameOperations}). Inline definitions
+   * are named after this, so a model or an operation that the document lists
+   * always keeps its name, whichever kind of definition a run gets to first.
+   *
+   * A generator that `settings.skip` names whole runs no subject and claims
+   * no name here. A class that no entry declares is named at its first use.
+   */
+  #nameDeclared(): void {
+    if (this.#namedDeclared || !this.#countsNames) {
+      return
+    }
+
+    this.#namedDeclared = true
+
+    this.#toDeclaredProjections()
+      .filter(each => !isNamedOperationProjection(each))
+      .filter(isNamedModelProjection)
+      .forEach(projection => this.#nameComponentModels(projection))
+
+    this.#nameOperations(undefined)
+  }
+
+  /** The projection classes that the entries of the run declare, without those of a generator that `settings.skip` names whole. */
+  #toDeclaredProjections(): unknown[] {
+    const skipped = this.settings?.skip ?? []
+
+    return Object.values(this.toGeneratorConfigMap())
+      .filter(({ id }) => !skipped.includes(id))
+      .flatMap(entry => entry.projections ?? [])
+      .filter(projection => !skipped.includes(projection.id))
+  }
+
+  /**
    * Gives each component model of `projection` its name, for each of its
    * variants, in the order of the document, the first time the run names a
    * model of the projection.
@@ -2387,6 +2441,8 @@ export class GenerateContext implements GenerateContextType {
    * the fault when it gets to the model.
    */
   #nameComponentModels(projection: NamedModelProjection): void {
+    this.#nameDeclared()
+
     if (!this.#countsNames || this.#namedProjections.has(projection)) {
       return
     }
@@ -2461,15 +2517,20 @@ export class GenerateContext implements GenerateContextType {
    * An operation whose statics or enrichments throw is left out: the run
    * reports the fault when it gets to the operation.
    */
-  #nameOperations(projection: NamedOperationProjection): void {
-    if (!this.#countsNames || this.#namedProjections.has(projection)) {
+  #nameOperations(projection: NamedOperationProjection | undefined): void {
+    this.#nameDeclared()
+
+    if (!this.#countsNames || (projection !== undefined && this.#namedProjections.has(projection))) {
       return
     }
 
     const named = this.#toUnnamedOperationProjections(projection)
     const contested: NamedBase[] = []
 
-    this.#namedProjections.add(projection)
+    if (projection !== undefined) {
+      this.#namedProjections.add(projection)
+    }
+
     named.forEach(each => this.#namedProjections.add(each.projection))
 
     if (named.length === 0) {
@@ -2491,12 +2552,11 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** `projection` and each operation projection class that an entry declares, when the run has not named its operations, with its entry. */
-  #toUnnamedOperationProjections(projection: NamedOperationProjection): OperationNaming[] {
+  #toUnnamedOperationProjections(projection: NamedOperationProjection | undefined): OperationNaming[] {
     const entries = Object.values(this.toGeneratorConfigMap())
-    const declared: unknown[] = entries.flatMap(entry => entry.projections ?? [])
-    const classes: KeyedOperationProjection[] = declared.filter(isNamedOperationProjection)
+    const classes: KeyedOperationProjection[] = this.#toDeclaredProjections().filter(isNamedOperationProjection)
 
-    return [...new Set([...classes, projection])]
+    return [...new Set([...classes, ...(projection === undefined ? [] : [projection])])]
       .filter(each => !this.#namedProjections.has(each))
       .flatMap(each => {
         const entry = entries.find(({ id }) => id === each.id)
@@ -2598,8 +2658,8 @@ export class GenerateContext implements GenerateContextType {
    * definition that is made in the call belongs to that definition:
    * {@link claimInlineName}.
    */
-  whileBuilding<Result>({ counter }: { counter?: number }, construct: () => Result): Result {
-    this.#building.push(counter)
+  whileBuilding<Result>({ identifier, counter }: BuildingSettings, construct: () => Result): Result {
+    this.#building.push({ name: identifier.name, counter })
 
     try {
       return construct()
@@ -2618,12 +2678,15 @@ export class GenerateContext implements GenerateContextType {
    *
    * - The definition that is built now has a counter: the inline definition
    *   gets the same counter. The inline schemas of `createOrders2` thus do
-   *   not get the names of the inline schemas of `createOrders`.
+   *   not get the names of the inline schemas of `createOrders`. A name that
+   *   holds the name of that definition (`createOrders2Body`, in any case)
+   *   has the counter already and gets no other.
    * - A model or an operation has the name in the scope: the inline
    *   definition gets the first counter that none of them has, and the run
-   *   adds a `DUPLICATE_NAME` warning. The component models of `projection`,
-   *   or else of the model that is built now, are named first, so a
-   *   component always has its name.
+   *   adds a `DUPLICATE_NAME` warning. The run names the models and the
+   *   operations of every declared projection class before any inline
+   *   definition, and the component models of `projection`, or else of the
+   *   model that is built now, too, so they always keep their names.
    *
    * Two inline schemas that ask for one name in one scope get that one name:
    * the run knows them only when it gets to them, so no order of the
@@ -2638,12 +2701,13 @@ export class GenerateContext implements GenerateContextType {
 
     const model = projection ?? this.pendingStack.at(-1)?.projection
 
+    this.#nameDeclared()
+
     if (isNamedModelProjection(model)) {
       this.#nameComponentModels(model)
     }
 
-    const counter = this.#building.at(-1)
-    const asked = counter === undefined ? name : `${name}${counter}`
+    const asked = toInlineAsked(name, this.#building.at(-1))
     const path = this.#toInlinePath(destinationPath)
     const scope = lang.toNameScope?.({ path }) ?? path
 

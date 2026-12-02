@@ -16,8 +16,9 @@ machinery. Files:
   It claims no name. The static `toExportPath` gives the config the
   argument `name`. It is the caller's `name`, or else the answer of
   `toIdentifierName` of the class. The static asks for it only when
-  the config reads it. `toNamingStatics` makes both statics, and the
-  Index base uses it too. It has no
+  the config reads it. `toNamingStatics` (internal, in `toNamingStatics.ts`,
+  which `mod.ts` does not list) makes both statics, and the Index base
+  uses it too. It has no
   `isSupported` and no
   enrichment schema: only an entry has them. The entry's
   `toEnrichments` gives the enrichments. Defines NO register — that's

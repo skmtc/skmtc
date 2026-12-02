@@ -689,10 +689,14 @@ export type GenerateContextType = {
   /**
    * @internal
    * Calls `construct` while the definition of `settings` is built: an inline
-   * definition made in the call gets the counter of `settings`. The Drivers
-   * call it round the constructor of a projection.
+   * definition made in the call gets the counter of `settings`, unless its
+   * name holds the name of `settings`. The Drivers call it round the
+   * constructor of a projection.
    */
-  whileBuilding: <Result>(settings: { counter?: number }, construct: () => Result) => Result
+  whileBuilding: <Result>(
+    settings: { identifier: { name: string }; counter?: number },
+    construct: () => Result
+  ) => Result
   /** The Definition named `name` in `exportPath` (or inside the declaration `into`), or `undefined`. */
   findDefinition: ({ name, exportPath, into }: FindDefinitionArgs) => DefinitionBase | undefined
   /**

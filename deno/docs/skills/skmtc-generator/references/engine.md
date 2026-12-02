@@ -89,8 +89,10 @@ an order, a priority or a pass before generation.
   `fallbackName`. The name has a counter when a model or an operation
   has it in the scope. It also has the counter of the definition that
   the engine builds now: the body of `createApiOrders2` is
-  `CreateApiOrdersBody2`. Two inline schemas that ask for one name get
-  no counter.
+  `CreateApiOrdersBody2`. A name that you build from
+  `settings.identifier.name` has that counter already and gets no
+  other: `CreateApiOrders2Body`. Two inline schemas that ask for one
+  name get no counter.
 - **A hit is by name and path, never by input.** The cache returns
   what the first caller built, so everything your output depends on
   must be in the name or the path: the subject, the variant, the
