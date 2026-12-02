@@ -47,6 +47,7 @@
     "version-check": "deno run --allow-read --allow-env --allow-net --allow-run=git .scripts/version-check.ts",
     "bump-plugin": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/bump-plugin.ts",
     "build-guide": "deno run --allow-read --allow-write .scripts/build-guide.ts",
+    "build-directory-plugin": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/build-directory-plugin.ts",
     "skills": "deno run --allow-read --allow-write --allow-env --allow-run=git .scripts/skills.ts",
     "record-api-surface": "deno run --allow-read --allow-write --allow-env --allow-run=deno .scripts/api-surface.ts",
     "record-work": "deno run --no-lock --node-modules-dir=none --allow-read --allow-write --allow-run=deno .scripts/work.ts",
@@ -56,7 +57,7 @@
     "test:coverage": "deno test --allow-all --coverage=coverage",
     "coverage:report": "deno coverage coverage --lcov '--exclude=test\\.(js|mjs|ts|jsx|tsx)$' '--exclude=\\.wasm$' > coverage.lcov",
     "coverage:html": "deno coverage coverage --html",
-    "verify-docs": "deno run --allow-read --allow-env --allow-run=deno,git docs/verify-docs.ts && deno run --allow-read --allow-run docs/friction-log/verify-catalog.ts && deno run --allow-read --allow-write --allow-run --allow-env docs/doc-test.ts"
+    "verify-docs": "deno run --allow-read --allow-env --allow-run=deno,git docs/verify-docs.ts && deno run --allow-read --allow-run docs/friction-log/verify-catalog.ts && deno run --allow-read --allow-write --allow-run --allow-env docs/doc-test.ts && deno run --allow-read --allow-env --allow-run=git .scripts/build-directory-plugin.ts --check"
   },
   "fmt": {
     "exclude": [

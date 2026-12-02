@@ -27,14 +27,24 @@ The published skills ship as two Claude Code plugins. `skmtc` (this folder's
 `.claude-plugin/plugin.json`) carries the generator-authoring skill and the Python layer
 skill, and is the plugin submitted to the Claude directory. `skmtc-cli` is a plugin of its
 own: a `marketplace.json` entry whose source is the `skmtc-cli/` folder, with no
-`plugin.json`. It stays out of `skmtc` because its CI deploy steps read
-`$SKMTC_HUB_TOKEN` and its install step runs `curl … | sh`, which the directory
-holds for review. So `skmtc-cli/` must not link to files outside its folder: an
+`plugin.json`. It stays out of `skmtc` because its CI deploy steps read a hub
+token from the environment and its install step runs `curl … | sh`, which the
+directory holds for review. So `skmtc-cli/` must not link to files outside its folder: an
 install copies only that folder. The `skmtc` marketplace entry lists
 `skmtc-cli` under `dependencies`, so installing `skmtc` installs both. The
 dependency is in `marketplace.json`, not `plugin.json`, so the directory copy
 of `skmtc` depends on nothing. Both plugins share one version, which
 `deno task bump-plugin` moves together.
+
+The Claude directory reads `skmtc` from `deno/docs/directory-plugin`, not from
+this folder. The directory refuses `.ts` and lock files, `allowed-tools` and
+frontmatter beyond plain `key: value` lines from an organization it has not
+verified. `deno task build-directory-plugin` writes that folder from the skills
+in `plugin.json`: their Markdown only, `name` and `description` as the
+frontmatter, and links to the skeleton and `scripts/complexity.ts` on GitHub.
+`verify-docs` fails when the folder is stale, so run the task in the PR that
+edits one of those skills. A marketplace install still reads this folder and
+gets the skeleton.
 
 ### Published
 
