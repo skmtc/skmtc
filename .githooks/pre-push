@@ -9,6 +9,29 @@
 #
 set -e
 
+# A push that only deletes refs pushes no code, so it skips the check.
+# git sends one line per ref: "<local ref> <local sha> <remote ref> <remote sha>".
+# A delete has a local sha of all zeros (40 for SHA-1, 64 for SHA-256).
+ref_count=0
+update_count=0
+while read -r local_ref local_sha remote_ref remote_sha || [ -n "$local_ref" ]; do
+  [ -n "$local_ref" ] || continue
+  ref_count=$((ref_count + 1))
+  case "$local_sha" in
+    *[!0]*) update_count=$((update_count + 1)) ;;
+    *)
+      if [ "${#local_sha}" -ne 40 ] && [ "${#local_sha}" -ne 64 ]; then
+        update_count=$((update_count + 1))
+      fi
+      ;;
+  esac
+done
+
+if [ "$ref_count" -gt 0 ] && [ "$update_count" -eq 0 ]; then
+  echo "pre-push: only deletes, no check."
+  exit 0
+fi
+
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root/deno"
 

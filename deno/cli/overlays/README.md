@@ -33,17 +33,21 @@ The module is in part a translation of other projects:
 
 ## Put a new build here
 
-1. Build the module. The script needs Docker, and prints the sum:
+1. Run the sync in `deno/`. It needs Docker and takes minutes:
 
    ```sh
-   skmtc-overlays/build-wasm.sh
+   deno task wasm-sync skmtc-overlays
    ```
 
-2. Copy `skmtc-overlays/target/wasm-out/skmtc_overlays.wasm` to this folder.
-3. Change the size and the sum above. For a new Rust version, change it here,
-   in the script and in the workflow.
-4. Run `deno test --allow-all overlays lib/overlay-headless.test.ts` in
-   `deno/cli`.
+   It runs `skmtc-overlays/build-wasm.sh`, copies
+   `skmtc-overlays/target/wasm-out/skmtc_overlays.wasm` to this folder, and
+   writes the new size and sum above. The converter uses this crate, so it
+   also puts a new build in `../convert/`. For a change to `skmtc-lint/`, run
+   `deno task wasm-sync skmtc-lint` instead: it does all three. Add
+   `--dry-run` to see the steps first.
+2. For a new Rust version, change it here, in the script and in the workflow.
+3. Run `deno test --allow-all overlays convert lib/overlay-headless.test.ts
+   lib/convert-headless.test.ts` in `deno/cli`.
 
 `lib/overlay-wasm.ts` has the exports that the CLI calls.
 `skmtc-overlays/src/wasm.rs` defines them.

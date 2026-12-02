@@ -429,3 +429,8 @@ every machine. It writes `target/wasm-out/skmtc_convert.wasm` and prints
 the SHA-256. The `skmtc-convert` workflow runs the tests, clippy and that
 script, and compares the sum with the file in `deno/cli/convert/` and
 with the sum in `deno/cli/convert/README.md`.
+
+To put a new build into the CLI, run `deno task wasm-sync skmtc-convert` in
+`deno/`. It runs `build-wasm.sh`, copies the module to `deno/cli/convert/`
+and writes its size and sum in `deno/cli/convert/README.md`. Then run the
+tests that `deno/cli/convert/README.md` names.
