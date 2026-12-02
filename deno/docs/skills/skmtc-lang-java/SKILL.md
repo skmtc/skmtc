@@ -1,16 +1,16 @@
 ---
 name: skmtc-lang-java
-version: 0.1.0
+version: 0.2.0
 description: >
   The Java target-language layer for Skmtc generators (@skmtc/lang-java).
   It covers the projection base factories for a model, an operation and
   an Index, JavaSnippet, the register shape with full type names, the
-  five identifier kinds, one folder as one package, a public type in the
-  file of its name, the head and value render model with a doc comment
-  and annotations above the head, methods as members of a class, and the
-  producers for records, enums, methods, annotations, doc comments and
-  names. Use
-  ALONGSIDE skmtc-generator whenever a generator writes Java.
+  three identifier kinds, one folder as one package, a public type in the
+  file of its name, declarations that render themselves, nested types for
+  inline schemas, methods as members of a class, and the producers for
+  records, enums, classes, methods, annotations, doc comments and names.
+  It has the conventions of the reference Java SDK. Use ALONGSIDE
+  skmtc-generator whenever a generator writes Java.
 metadata:
   internal: true
 ---
@@ -20,7 +20,7 @@ metadata:
 Read `skmtc-generator` first. The worked examples are
 `@skmtc/gen-java-jackson` (a model generator) and `@skmtc/gen-java-http`
 (an SDK: an Index for each service, and an accumulator for the class
-that holds them). Generated code targets Java 17 or later.
+that gives them). Generated code targets Java 17 or later.
 
 ## 1. Declare the language
 
@@ -37,7 +37,7 @@ export const JacksonBase = toJavaModelProjectionBase<EnrichmentSchema>({
   toIdentifierName({ ref }) {
     return new JavaName(toModelName(ref)).toTypeName()
   },
-  toIdentifierType,
+  toIdentifierType: () => ({ type: 'type' }),
   toExportPath({ ref, enrichments, variant }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
@@ -49,18 +49,16 @@ export const JacksonBase = toJavaModelProjectionBase<EnrichmentSchema>({
 The factories are `toJavaModelProjectionBase`,
 `toJavaOasOperationProjectionBase` and `toJavaOasOperationIndexBase`.
 
-## 2. A file, a folder and a package
+## 2. A folder is a package
 
 - **A public type is in the file of its name.** `Order` is in
   `Order.java`. Name the file after the type in `toExportPath`.
 - **The project sets `settings.generatedSuffix` to `""`.** With the
   default suffix the engine names the file `Order.generated.java`, and
-  `javac` refuses it. Each test of a generator sets it too. A file that
-  a snippet names itself gets the suffix of the settings with
-  `applyGeneratedSuffix`, as a model's file does.
+  `javac` refuses it. Each test of a generator sets it too.
 - **A folder is a package.** The `package` line comes from the folders
   of the file: those of `settings.basePath`, then those of the export
-  path. With a folder named `java` among them
+  path (`JavaPackage`). With a folder named `java` among them
   (`./src/main/java/com/acme/orders`), the package is the folders below
   the last one: `com.acme.orders`. With none, it is the last folder.
   With no folder that Java can name, it is `api`.
@@ -68,6 +66,9 @@ The factories are `toJavaModelProjectionBase`,
   of a file. The engine gives the second model of one name in a folder a
   counter, and keeps it in the file of the first, which `javac` refuses.
   Give one of the two another name in `base.ts`.
+- **A type with no file of its own is a nested type.** An inline object
+  and an inline enum are declared inside the type of the file that reads
+  them (section 11).
 
 ## 3. Register
 
@@ -79,8 +80,7 @@ The factories are `toJavaModelProjectionBase`,
 
 `args` is `{ imports?, definitions?, custom? }`. There is no `reExports`.
 
-- Java imports a type by its full name: `imports: ['java.util.List']`. A
-  type of `java.lang` (`String`, `Long`) needs no import.
+- Java imports a type by its full name: `imports: ['java.util.List']`.
 - **`JavaTypeName` renders the simple name and registers the import.**
   The producer that writes a type of a library makes one in its
   constructor, and writes it in its template:
@@ -90,9 +90,11 @@ The factories are `toJavaModelProjectionBase`,
   // toString(): `${this.list}<${this.items}>`
   ```
 
+- A file renders no import for a type of its own package, and none for
+  a type of `java.lang`. So `java.lang.String` is a `qualifiedName` like
+  any other, and a producer needs no branch for it.
 - The engine registers an import for a definition in another file. The
-  file renders it with the package of that file, and renders nothing
-  when the two files are in one package.
+  file renders it with the package of that file.
 - Java has no alias for an import. A file cannot import two types of one
   simple name, and a model of the name of a type that the file reads
   (`List`) hides that type. Give such a model another name in `base.ts`
@@ -102,136 +104,180 @@ The factories are `toJavaModelProjectionBase`,
 
 ## 4. Identifier kinds
 
-| Kind | Factory | Renders |
+| Kind | Factory | Where the declaration goes |
 |---|---|---|
-| `record` | `createRecord(name)` | `public record Order` + value |
-| `enum` | `createEnum(name)` | `public enum OrderStatus ` + value |
-| `class` | `createClass(name)` | `public class Client ` + value |
-| `interface` | `createInterface(name)` | `public interface PetsService ` + value |
-| `method` | `createMethod(name)` | `public Pet getPet` + value |
+| `type` | `createType(name)` | At the top of a file of its name |
+| `nestedType` | `createNestedType(name)` | Inside the type of its file |
+| `method` | `createMethod(name)` | Inside the class that is its Index |
 
-- The value of a `record` starts with `(`, its components. The value of
-  a `method` starts with `(`, its parameters. The value of each other
-  kind starts with `{`.
+- A record, an enum, a class and an interface are all the kind `type`:
+  Java has one namespace for the four. So `toIdentifierType` is
+  `() => ({ type: 'type' })`, and reads no schema.
+- You make a `nestedType` with `JavaNestedType` (section 11), and not
+  with the factory.
 - A `method` is a member of a class, and never a declaration of a file.
-  Its projection states `toIndex` (section 5).
-- An identifier with `exported: false` has no `public`.
+  Its projection states `toIndex` (section 6).
 - Java has no alias. A model that is an array, a map or a scalar is a
   type of its own. `gen-java-jackson` declares it as a record with the
   one component `value`.
 
 ## 5. Head and value
 
-The identifier renders the head of a declaration, and the value renders
-all that follows. The value of a `record` is a `JavaRecord`, and the
-value of an `enum` is a `JavaEnum`. A projection holds one and renders
-it.
+In Java the value renders the head too. A doc comment, the annotations
+and the return type of a method are all before the name, and only the
+value has them. So the identifier renders its name only, the definition
+renders its value only, and one of these producers renders all of the
+declaration:
 
-**A doc comment and the annotations are above the head**, where the
-value cannot write them. A definition reads two fields of its value:
+| Producer | Renders |
+|---|---|
+| `JavaRecord({ name, javadoc?, annotations?, components, members? })` | `public record Order(…) {…}` |
+| `JavaEnum({ name, javadoc?, annotations?, constants })` | `public enum OrderStatus {…}` |
+| `JavaClass({ name, javadoc?, annotations?, members })` | `public final class PetsService {…}` |
+| `JavaMethod({ name, javadoc?, annotations?, returnType?, parameters?, statements })` | `public Pet getPet(Long petId) {…}` |
+
+Give the producer the name of the identifier:
+`settings.identifier.name`. A projection holds one producer and renders
+it:
 
 ```ts fragment
 export class JacksonProjection extends JacksonBase {
-  value: JacksonDeclaration
-  javadoc: JavaDoc               // ends with a line break
-  annotations: JavaAnnotations   // JavaAnnotations.toLines([…])
-  …
-}
-```
+  declaration: JacksonDeclaration
 
-A record has no comment on a component. Describe each component with a
-`JavaDocParam` in the `JavaDoc` of the record.
+  constructor({ context, ref, settings }: ModelProjectionConstructorArgs<EnrichmentSchema>) {
+    super({ context, ref, settings })
 
-**The return type of a method is before its name**, where the value
-cannot write it either. The value of a `method` is a `JavaMethod`, which
-holds the type in `returnType`. A definition reads that field of its
-value too, so a method projection copies it:
+    this.declaration = toJacksonDeclaredValue({
+      context,
+      destinationPath: settings.exportPath,
+      schema: context.resolveSchemaRefOnce(ref),
+      name: settings.identifier.name,
+      nestedTypes: toNestedTypes(context, settings.exportPath),
+    })
+  }
 
-```ts fragment
-export class ServiceMethod extends ServiceMethodBase {
-  javadoc: JavaDoc
-  returnType: Stringable   // a producer: the type of a model, with its import
-  value: JavaMethod
-
-  constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
-    super(args)
-
-    this.value = new JavaMethod({ returnType, parameters, statements })
-    this.returnType = this.value.returnType
+  override toString(): string {
+    return `${this.declaration}`
   }
 }
 ```
 
-With no `returnType`, a `JavaMethod` is `void`.
-
-**A method is inside its class.** An Index is the class, and its members
-are the methods:
+A generator class for one kind of declaration extends the producer, and
+has a constructor only:
 
 ```ts fragment
-this.value = new JavaClassBody({
-  members: [new ClientField(), new ServiceConstructor(name)],
-  methods: this.definitions,
+export class JacksonEnum extends JavaEnum {
+  constructor({ context, destinationPath, name, values, description }: JacksonEnumArgs) {
+    super({ name, javadoc: new JavaDoc({ text: description }), constants: … })
+  }
+}
+```
+
+A record has no comment on a component. Describe each component with a
+`JavaDocParam` in the `JavaDoc` of the record. With no `returnType`, a
+`JavaMethod` is `void`.
+
+## 6. A method is a member of a type
+
+An Index is a class, and its members are its methods. Give the
+`definitions` array of the Index to the `members` of its `JavaClass`:
+
+```ts fragment
+this.declaration = new JavaClass({
+  name,
+  members: [
+    new JavaField({ name: CLIENT_NAME, type: CLIENT_TYPE }),
+    new JavaConstructor({ name, parameters: […], statements: […] }),
+    this.definitions,
+    toNestedTypes(context, exportPath),
+  ],
 })
 ```
 
-`JavaClassBody` renders the members and then each method, in braces.
-Give it the `definitions` array of the Index itself: the methods arrive
-after the constructor, and the body reads the array when it renders. A
-member projection states `toIndex: () => TheIndex` and no
-`toExportPath`. An Index of this package holds methods only. The worked
-example is `@skmtc/gen-java-http`: `Service.ts` is the Index, and
+The methods arrive after the constructor, and the class reads the array
+when it renders. Give it the array itself, and not a copy. A member
+projection states `toIndex: () => TheIndex` and no `toExportPath`. An
+Index of this package holds methods only. The worked example is
+`@skmtc/gen-java-http`: `Service.ts` is the Index, and
 `ServiceMethod.ts` is the member.
 
-## 6. Absent values
+## 7. Absent values
 
 Every type of a component can be `null`, and `null` is the absent value.
 Write the class of a number or a boolean (`Long`, `Boolean`), and not
 the primitive (`long`): `0` is a value of its own, and a generic type
-takes a class only.
+takes a class only. So a required value and one that can be absent have
+one form, and a producer has no modifier to apply.
 
 A record holds a reference, so a model refers to itself, and to a model
 of its own cycle, by name. A cycle needs no other form.
 
-## 7. Indentation
+## 8. Indentation
 
 A producer renders its own lines from column 0. `JavaBlock`,
-`JavaComponents` and `JavaIndented` are the only code that indents, by
-two spaces for each level. Do not write an indent in a template. A
-project sets `settings.formatter` to its own formatter.
+`JavaComponents`, `JavaChain` and `JavaIndented` are the only code that
+indents, by two spaces for each level. A line that continues a statement
+(`JavaChain`) is two levels deeper. Do not write an indent in a
+template. A project sets `settings.formatter` to its own formatter.
 
-## 8. Producers
+## 9. Producers
+
+Section 5 has the four declarations. These are the parts:
 
 | Producer | Renders |
 |---|---|
-| `JavaList.toArguments(items)`, `.toCommaLines`, `.toLines`, `.toParagraphs` | `a, b`; one item on each line with a comma between; one item on each line; a blank line between items |
-| `JavaBlock(items, { separator? })` | `{`, the items one level deeper, `}`. `{}` for none |
-| `JavaRecord({ components, members? })` | `(…) {…}`: the components, and the body |
 | `JavaComponent({ name, type, annotations? })` | `@JsonProperty("id") String id` |
-| `JavaEnum({ constants, members? })` | `{ A("a"), B("b"); … }` |
-| `JavaEnumConstant({ name, arguments?, description? })` | `PENDING("pending")`, with its doc comment above |
+| `JavaEnumConstant({ name, annotations? })` | `@JsonProperty("pending") PENDING` |
+| `JavaField({ name, type })` | `private final ApiClient client;` |
+| `JavaConstructor({ name, annotations?, parameters, statements })` | `public PetsService(ApiClient client) {…}` |
+| `JavaCompactConstructor({ name, annotations? })` | `public Tags {}`, the constructor of a record that takes an annotation |
+| `JavaParameter({ name, type })` | `Long petId` |
+| `JavaAssignment({ field, value })` | `this.client = client;` |
+| `JavaReturn(value)` | `return client;` |
+| `JavaNew({ type, arguments? })` | `new PetsService(client)` |
+| `JavaChain({ receiver, calls })` | A value, and each call on a line of its own below it |
 | `JavaAnnotation({ name, arguments? })` | `@JsonValue`, `@JsonProperty("id")` |
+| `JavaElementValue({ name, value })` | `ignoreUnknown = true`, a named argument of an annotation |
 | `JavaAnnotations.toLines(items)`, `.toInline(items)` | Each annotation with a line break, or with a space, after it. Nothing for none |
 | `JavaTypeName({ context, destinationPath, qualifiedName })` | The simple name, with its import in the file |
+| `JavaMember({ owner, name })` | `JsonInclude.Include.NON_NULL` |
+| `JavaNestedType({ context, destinationPath, declaration })` | The name of a type that the file declares inside its own type |
+| `JavaStringLiteral(value)` | `"pending"`, with each escape |
+| `JavaPathTemplate(path)` | `"/pets/{petId}"`, with each name in `placeholders` |
 | `JavaDoc({ text?, params? })`, `JavaDocParam({ name, text })` | A doc comment with a line break after it, or nothing |
 | `JavaDocText(text)` | Text that a doc comment can hold |
-| `JavaMethod({ returnType?, parameters, statements })` | `(Long petId) {…}`: the parameters, and the body |
-| `JavaParameter({ name, type })` | `Long petId` |
-| `JavaClassBody({ members, methods })` | `{…}`: the members, then the methods of an Index |
-| `JavaChain({ receiver, calls })` | A value, and each call on a line of its own below it |
-| `JavaPathTemplate(path)` | `"/pets/{petId}"`, with each name in `placeholders` |
+| `JavaList.toArguments(items)`, `.toCommaLines`, `.toLines`, `.toParagraphs` | `a, b`; one item on each line with a comma between; one item on each line; a blank line between items |
+| `JavaBlock(items)`, `JavaBlock.toLines(items)` | `{`, the items one level deeper, `}`. `{}` for none |
 
-An item that is `undefined` or `null` is absent. `JavaBlock`,
-`JavaRecord`, `JavaClassBody`, `JavaChain`, `JavaAnnotations` and
-`JavaDoc` read their arrays when they render.
+- An item that is `undefined` or `null` is absent.
+- An item of a `JavaBlock`, and of the `members` of a record or a class,
+  can be a list. The block reads each list when it renders, so a list
+  that grows later is complete in the output.
+- **A constructor stores producers and facts. Only `toString()` holds
+  Java code.** Do not write `` `this.${name} = ${name};` `` in a
+  constructor: that is a `JavaAssignment`. Do not store the result of a
+  template in a field.
+- **An annotation of a library is a class on `JavaAnnotation`**, with a
+  constructor only:
 
-The `text` of a `JavaDoc` is a string, or a producer of text, such as
-`JavaList.toParagraphs([summary, route])`.
+  ```ts fragment
+  export class JacksonIgnoreUnknown extends JavaAnnotation {
+    constructor({ context, destinationPath }: AnnotationArgs) {
+      super({
+        name: new JavaTypeName({ context, destinationPath, qualifiedName: JSON_IGNORE_PROPERTIES }),
+        arguments: new JavaElementValue({ name: 'ignoreUnknown', value: true }),
+      })
+    }
+  }
+  ```
 
-Java has no string with values in it. `JavaPathTemplate` keeps each
-`{name}` of an OpenAPI path in the literal, and the hand-written code
-that sends the request puts a value in its place.
+- The `text` of a `JavaDoc` is a string, or a producer of text, such as
+  `JavaList.toParagraphs([summary, route])`.
+- Java has no string with values in it. `JavaPathTemplate` keeps each
+  `{name}` of an OpenAPI path in the literal, and the hand-written code
+  that sends the request puts a value in its place.
 
-## 9. Names and literals
+## 10. Names and literals
 
 - `new JavaName(text).toTypeName()` for a record, an enum and a class:
   `pet_id` gives `PetId`. `.toMemberName()` for a component, a parameter
@@ -239,57 +285,119 @@ that sends the request puts a value in its place.
   `PET_ID`. Each form is a valid Java name for any text. A word keeps
   the capitals that the document gave it (`HTTPServer`). A text with no
   letter and no digit gives `X`, `x` and `X`.
+- A name can have several texts: `new JavaName('Order', 'ship_to')`
+  gives `OrderShipTo`. This is how an inline schema gets its name
+  (section 11).
 - `toMemberName()` gives a reserved word, and a method of `Object` that
   Java refuses as a record component, a trailing underscore: `class_`,
   `hashCode_`.
 - `new JavaNameScope(reserved).claim(name)` makes the names of one list
-  unique: the components of a record, the constants of an enum. Two keys
-  can give one Java name (`user-id` and `user_id`).
-- `toStringLiteral(value)` writes a string of the document as a Java
-  string. Use it for each key and enum value.
+  unique: the components of a record, the constants of an enum, the
+  parameters of a method. Two keys can give one Java name (`user-id`
+  and `user_id`).
+- `new JavaStringLiteral(value)` writes a string of the document as a
+  Java string. Use it for each key and enum value.
 - `JavaDoc` writes a description through `JavaDocText`. Do not write a
   description into a comment in a template: `*/` ends the comment, and
   Java reads a backslash and `u` as an escape in a comment too.
 
-## 10. A declaration and a type position differ
+## 11. A declaration and a type position differ
 
 An object with properties is a record where it is declared, and only a
-name where a type is written. The router contract has no argument for
-the position. `gen-java-jackson` solves this as follows:
+name where a type is written. A string with an enum is an enum where it
+is declared, and only a name where a type is written. The router
+contract has no argument for the position. `gen-java-jackson` solves
+this as follows:
 
-- `toJacksonType` is the router for a type position.
-  `toJacksonDeclaredValue(typeName)` is the router for the value of a
-  declaration.
-- In a type position, an inline object declares a record in a file of
-  its own and renders its name. The name comes from the schema's
-  `stackTrail`: `toInlineTypeName` of this package gives it.
-- Look for that record with `findInlineType`, not with
-  `context.findDefinition`, which compares the name and the file only:
+- `toJacksonValue` is the router for a type position.
+  `toJacksonDeclaredValue` is the router for a declaration. Both names
+  end with `Value`, which is how the lint rule `skmtc/single-dispatch`
+  knows a router.
+- **An inline schema is a nested type.** In a type position, an inline
+  object makes its record, gives it to a `JavaNestedType`, and renders
+  the name:
 
   ```ts fragment
-  findInlineType(context, { name, stackTrail: objectSchema.stackTrail, destinationPath }) ??
-    this.defineAndRegister({ identifier: createRecord(name), value: record, destinationPath })
+  new JavaNestedType({
+    context,
+    destinationPath,
+    declaration: new JacksonRecord({ context, destinationPath, objectSchema, name: inlineName, nestedTypes: [] }),
+  })
   ```
 
-  Make the value of the record with
-  `stackTrail: objectSchema.stackTrail.clone()`.
-- `toIdentifierType` gives the kind of the definition: `record` or
-  `enum`. The lint rule `skmtc/single-dispatch` allows a test of
-  `schema.type` there.
+  The declaration goes into the list of nested types of the file. The
+  type of the file renders that list in its body: give
+  `toNestedTypes(context, exportPath)` to its `members`. A file whose
+  type does not take the list loses its nested types.
+- **The name of an inline schema comes from what holds it**, and the
+  caller passes it down: `inlineName` in the arguments of the router.
+  A component passes `new JavaName(recordName, key).toTypeName()`
+  (`OrderShipTo`), an array adds `Item`, and a map adds `Value`. An
+  operation generator passes the name of its method and the role:
+  `CreateApiPetsBody`, `GetApiPetsResponse`, `GetApiPetsStatus` for the
+  parameter `status`. No code reads the `stackTrail` of the schema.
+- The first nested type of a name in a file stays. Each name is from a
+  different place of one model or of one method, so two schemas give one
+  name only when two keys give one Java name.
+- A nested type hides a model of the same name in its file. The name of
+  the parent in front (`OrderShipTo`, and not `ShipTo`) keeps the two
+  apart.
 
-## 11. Pitfalls
+## 12. Pitfalls
 
 | Symptom | Fix |
 |---|---|
 | `class Order is public, should be declared in a file named Order.java` | Set `settings.generatedSuffix` to `""`. If the file is the one of another model (`PetStatus2` in `PetStatus.java`), two models give one name: give one of them another name in `base.ts` |
 | `cannot find symbol: class List` | The producer that writes `List` did not make a `JavaTypeName` for it |
+| `cannot find symbol: class OrderShipTo` | The type of the file did not get `toNestedTypes(context, exportPath)` in its `members` |
 | `a type with the same simple name is already defined` | A model has the name of a type that its file imports. Give the model another name in `base.ts` |
 | `incompatible types` at a `String` or a `List` | A model of that name hides the type of Java in the package. Give the model another name in `base.ts` |
 | `illegal unicode escape` | A description was written into a comment as it is. Write it through `JavaDoc` |
 | `illegal record component name hashCode` | The name of a component did not come from `JavaName.toMemberName()` |
 | `record component x is already defined` | Two keys give one name. Claim each name in a `JavaNameScope` |
-| A doc comment or an annotation is missing above a declaration | The value of the definition has no `javadoc` or `annotations` field. A projection takes them from the producer it holds |
-| A method that returns a value is `void` | The projection has no `returnType` field. Copy it from its `JavaMethod` |
-| A class renders with no methods | `JavaClassBody` got a copy of `definitions`. Give it the array itself |
-| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. Declare a record or an enum in a file of its own, with `defineAndRegister` |
-| `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name (section 10). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
+| A declaration has no `public record Order` before its components | The projection renders a part, and not a `JavaRecord`. The value renders all of the declaration (section 5) |
+| A class renders with no methods | The `JavaClass` got a copy of `definitions`. Give it the array itself |
+| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. Declare a record or an enum as a nested type, with `JavaNestedType` |
+| `skmtc/single-dispatch` reports a router | Name it `to<X>Value` |
+
+## The reference SDK
+
+The style of the Java output is that of
+[line-bot-sdk-java](https://github.com/line/line-bot-sdk-java), the
+official SDK of LINE, read at commit
+`871243ca4da4b3e89af042f53b8f3f3136c1876b` (Apache-2.0, Java 17, Jackson
+2). It is the one well-known SDK whose models are records with Jackson
+annotations. Its client is on Retrofit, so the models and the method
+signatures come from it, and the method body is ours.
+
+Its conventions, and what the two generators do with each:
+
+| Convention of the reference | In our output |
+|---|---|
+| One top-level type for each file, named after the type, with a "do not edit" comment first | The same |
+| A model is a `record`, with one component for each property, in schema order | The same |
+| `PascalCase` types, `camelCase` components, and the wire name always in `@JsonProperty` | The same |
+| Optional and nullable are both a `null` reference, with no `Optional<T>`. Numbers and booleans are boxed. The record has `@JsonInclude(Include.NON_NULL)` | The same. A `null` is never sent, so a caller cannot send an explicit `null` |
+| Required properties do not show in the type | The same |
+| A string enum is a Java `enum` with `@JsonProperty` on each constant and an `UNDEFINED` constant with `@JsonEnumDefaultValue` last | The same. The `ObjectMapper` turns on `READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE` |
+| An inline enum is a nested enum in the record that uses it | The same, and an inline object is a nested record |
+| Arrays are `List<T>` and maps are `Map<String, T>` | The same |
+| `int64` is `Long`, `int32` is `Integer`, `number` is `Double`, `uuid` is `UUID`, `date-time` is `OffsetDateTime`, a URI is `URI` | The same. An integer with no format is `Long` |
+| Javadoc from the description, on the type | The same. A record describes each component with `@param`, which the `javadoc` tool reads |
+| Parameters are plain positional arguments, and the body is last. An optional parameter is a nullable reference | The same. The order is path, query, header, body |
+| The method Javadoc is the summary, then one `@param` for each argument, marked `(required)` or `(optional)` | The same |
+| The method returns the decoded model type, and nothing when there is no body | The same, from a blocking call |
+| One shared `ObjectMapper`, configured once in the runtime. Generated code never configures Jackson | The same: the hand-written `ApiClient` has it |
+| Every response outside 2xx becomes one exception type, with the status and the body | The same: `ApiException`. It is not checked |
+| The hand-written runtime is small and apart from the code for each API | The same: three files in `base-files/` |
+
+Where we differ, and why:
+
+| The reference | Ours | Why |
+|---|---|---|
+| Two packages: `model` and `client` | One package | The files of one folder read each other with no import, and a project has one `basePath` |
+| One client type for each API, with methods named from `operationId` | A service class for each tag, and names from the method and the path | The rule of Skmtc for the name of an operation |
+| A union with a discriminator is an interface with `@JsonTypeInfo` and `@JsonSubTypes`, and each member `implements` it | `JsonNode` | A member must name its union, and a model cannot ask core which unions list it |
+| A nested `Builder` in each record | None | It makes each model three times as long |
+| `@javax.annotation.Generated` | None | It needs a dependency. The first line of the file says it |
+| A Retrofit interface, with `CompletableFuture<Result<T>>` | A class on `java.net.http.HttpClient` that returns `T` | The JDK has the client, and a blocking call is the simple default |
