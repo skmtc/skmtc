@@ -104,7 +104,7 @@ operations or two webhooks with one name fail with
 
 The language says where a name is one definition, with the optional
 `toNameScope({ path })` of its `Lang`. TypeScript and Python return the
-path of the file. Go, Kotlin and C# return the folder, because a name
+path of the file. Go, Java, Kotlin and C# return the folder, because a name
 is one definition in a package or a namespace. A language with no
 `toNameScope` takes the file. See
 [`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).

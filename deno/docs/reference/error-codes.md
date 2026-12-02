@@ -715,7 +715,7 @@ correct kind, for example `#/components/requestBodies/Pet`.
 
 **When:** In the `generate` phase, two models have one name in the scope
 where the language takes a name as one definition. The scope is a file
-for TypeScript and Python, and a folder for Go, Kotlin and C#. With
+for TypeScript and Python, and a folder for Go, Java, Kotlin and C#. With
 `settings.generate.deduplicate` set to `increment` (the default), the
 second model gets a counter, and the run goes on. There is one issue
 for each model that got a counter and that the run uses. Its `location`
