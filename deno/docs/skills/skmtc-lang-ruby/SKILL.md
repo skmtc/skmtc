@@ -1,13 +1,13 @@
 ---
 name: skmtc-lang-ruby
-version: 0.1.0
+version: 0.2.0
 description: >
   The Ruby target-language layer for Skmtc generators (@skmtc/lang-ruby).
-  It covers the model projection base factory, RubySnippet, the register
+  It covers the projection base factories, RubySnippet, the register
   shape with requires and autoloads, the four identifier kinds, one
-  folder as one module, the head and value render model, values that can
-  be nil, and the producers for bodies, methods, calls, hashes, YARD tags
-  and names. Use ALONGSIDE skmtc-generator whenever a generator writes
+  folder as one module, the head and value render model, methods as
+  members of a class, values that can be nil, and the producers for
+  bodies, methods, calls, hashes, paths, YARD tags and names. Use ALONGSIDE skmtc-generator whenever a generator writes
   Ruby.
 metadata:
   internal: true
@@ -15,9 +15,10 @@ metadata:
 
 # The Ruby layer (@skmtc/lang-ruby)
 
-Read `skmtc-generator` first. The worked example is
-`@skmtc/gen-ruby-data` (a model generator). Generated code targets Ruby
-3.2 or later.
+Read `skmtc-generator` first. The two worked examples are
+`@skmtc/gen-ruby-data` (a model generator) and `@skmtc/gen-ruby-faraday`
+(an SDK: an Index for each service, and an accumulator for the module
+of the services). Generated code targets Ruby 3.2 or later.
 
 ## 1. Declare the language
 
@@ -43,8 +44,8 @@ export const RubyDataBase = toRubyModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-The package has one factory, `toRubyModelProjectionBase`. It has none
-for operations yet.
+The factories are `toRubyModelProjectionBase`,
+`toRubyOasOperationProjectionBase` and `toRubyOasOperationIndexBase`.
 
 ## 2. A folder is a module
 
@@ -84,7 +85,8 @@ of its own module by the name alone.
   `autoload :Address, File.join(__dir__, "address.rb")` inside its
   module. The engine registers this form for an inserted model, so a
   generator writes it only for a definition that it registers itself
-  (an inline class).
+  (an inline class), and for a constant of a hand-written file
+  (`{ path: '@/client.rb', name: 'Service' }`).
 - The producer that writes a name of a library registers its import, in
   its constructor.
 - With no `custom`, a file has the line
@@ -121,6 +123,9 @@ The identifier renders the head of a declaration, and the value renders
 all that follows. The value of a `module` or a `class` is a `RubyBody`,
 which renders its statements one level deeper and the `end`.
 
+The value of a `method` is a `RubyMethodValue`, which renders the
+parameters, the statements and the `end`.
+
 **A comment is above its declaration**, where the value cannot write it.
 A definition reads the `description` field of its value:
 
@@ -131,6 +136,37 @@ export class RubyDataProjection extends RubyDataBase {
   …
 }
 ```
+
+The description is a string, or a producer that renders the comment. Use
+a producer for the comment of a method with YARD tags. The definition
+renders it with the file, so a type in a tag is a producer too
+(`MethodDocumentation` in `gen-ruby-faraday`).
+
+## 5a. A method is a member of a class
+
+Ruby declares a method inside its class. An Index is the class, and its
+members are the methods:
+
+```ts fragment
+const ServiceBase = toRubyOasOperationIndexBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation }) => toServiceName(operation),
+  toIdentifierType: () => ({ type: 'class', typeName: 'Service' }),
+  toExportPath: ({ operation }) => toServicePath(operation),
+})
+
+// In the constructor of the Index:
+this.body = new RubyBody(this.definitions)
+```
+
+Give `RubyBody` the `definitions` array of the Index itself: the methods
+arrive after the constructor, and the body reads the array when it
+renders. A member projection states `toIdentifierType: () => ({ type:
+'method' })` and `toIndex: () => TheIndex`, and no `toExportPath`. An
+Index holds methods only: any other member stops the run.
+
+The file of a member is the file of its Index. A member that inserts a
+model gets the `autoload` of the model in that file.
 
 ## 6. A value that can be nil
 
@@ -179,7 +215,10 @@ A producer does not wrap a long line. A project sets
 | `RubyBody(statements, { separator? })` | The statements one level deeper, then `end`. It follows a head |
 | `RubyDoBlock(statements)` | `do`, the statements, `end` |
 | `RubyMethod({ name, parameters?, statements, documentation? })` | `def to_h` … `end`, with its comment above. No parentheses for no parameter |
+| `RubyMethodValue({ parameters?, statements, separator? })` | What follows the name of a method: `(id, limit: nil)`, the statements and `end`. The value of a `method` definition |
 | `RubyKeywordParameter({ name, defaultValue? })` | `id:`, or `notes: nil` |
+| `RubyPositionalParameter({ name, defaultValue? })` | `id`, or `body = nil` |
+| `RubyPathTemplate({ path, values? })` | `"pets/#{escape(pet_id)}"` for `/pets/{petId}`, with no leading slash, and `.placeholders` (`['petId']`). `values` has the Ruby expression of each name |
 | `RubyArguments(values)`, `RubyCall({ name, values })` | `(` one argument on each line `)`, and `new(…)` |
 | `RubyKeywordArgument({ name, value })` | `id: hash["id"]` |
 | `RubyHash(pairs)`, `RubyPair({ key, value })` | `{ "id" => id }` with one pair on each line. The key is written as a string literal |
@@ -226,6 +265,9 @@ array when it renders.
 | `refers to a definition in '…', which is in another folder` | Put the two files in one folder in `toExportPath` |
 | `_1 is reserved for numbered parameter` | A name was not made with `RubyName.toSnake()` |
 | `order.class` gives a string | A member has the name of a method of the value. Check the name against `rubyObjectMethods` |
+| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. Return `{ type: 'method' }` from its `toIdentifierType` |
+| A class renders with no methods | `RubyBody` got a copy of `definitions`. Give it the array itself |
+| `uninitialized constant …::Service` at a `class X < Service` line | The superclass is in a hand-written file. Register `{ path, name }` for it in the constructor of the Index |
 | `missing keyword` on `new` | The member has no default. A member that can be absent gets `defaultValue: 'nil'` |
 | A string of the document runs as code | The string was written into a template in quotes. Use `toStringLiteral` |
 | `already initialized constant` | Two files of the module declare one name. Give one of them another name in `base.ts` |

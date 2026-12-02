@@ -27,19 +27,77 @@ export type RubyMethodArgs = {
  */
 export class RubyMethod {
   name: string
-  parameters: RubyParameters
-  body: RubyBody
+  value: RubyMethodValue
   comment: RubyComment
 
-  constructor({ name, parameters = [], statements, documentation }: RubyMethodArgs) {
+  constructor({ name, parameters, statements, documentation }: RubyMethodArgs) {
     this.name = name
-    this.parameters = new RubyParameters(parameters)
-    this.body = new RubyBody(statements, { separator: '\n' })
+    this.value = new RubyMethodValue({ parameters, statements })
     this.comment = new RubyComment(documentation)
   }
 
   toString(): string {
-    return `${this.comment}def ${this.name}${this.parameters}${this.body}`
+    return `${this.comment}def ${this.name}${this.value}`
+  }
+}
+
+/** Constructor arguments for {@link RubyMethodValue}. */
+export type RubyMethodValueArgs = {
+  parameters?: RubyListItem<Stringable>[]
+  statements: RubyListItem<Stringable>[]
+  /** What is between two statements. The default is one line break. */
+  separator?: string
+}
+
+/**
+ * What a method renders after its name: the parameters, the statements
+ * and the `end`.
+ *
+ * ```ruby
+ * (pet_id, limit: nil)
+ *   …
+ * end
+ * ```
+ *
+ * It is the value of a `method` definition, whose identifier renders
+ * `def get_pet`. A method with no parameter has no parentheses.
+ */
+export class RubyMethodValue {
+  parameters: RubyParameters
+  body: RubyBody
+
+  constructor({ parameters = [], statements, separator = '\n' }: RubyMethodValueArgs) {
+    this.parameters = new RubyParameters(parameters)
+    this.body = new RubyBody(statements, { separator })
+  }
+
+  toString(): string {
+    return `${this.parameters}${this.body}`
+  }
+}
+
+/** Constructor arguments for {@link RubyPositionalParameter}. */
+export type RubyPositionalParameterArgs = {
+  name: string
+  /** The value of the parameter when the caller gives none. With none, the caller must give one. */
+  defaultValue?: Stringable
+}
+
+/**
+ * A parameter that the caller gives by its place: `pet_id` for one that
+ * the caller must give, and `body = nil` for one with a default.
+ */
+export class RubyPositionalParameter {
+  name: string
+  defaultValue: Stringable | undefined
+
+  constructor({ name, defaultValue }: RubyPositionalParameterArgs) {
+    this.name = name
+    this.defaultValue = defaultValue
+  }
+
+  toString(): string {
+    return this.defaultValue === undefined ? this.name : `${this.name} = ${this.defaultValue}`
   }
 }
 

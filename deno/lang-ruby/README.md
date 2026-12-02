@@ -6,17 +6,17 @@ writes Ruby.
 
 Renders: `'.rb'`. Generated code targets Ruby 3.2 or later.
 
-**Status:** new in 0.1.0. One generator in `skmtc-generators` uses it:
-`@skmtc/gen-ruby-data`.
+**Status:** new in 0.1.0. Two generators in `skmtc-generators` use it:
+`@skmtc/gen-ruby-data` (models) and `@skmtc/gen-ruby-faraday` (an SDK).
 
 ## What is in it
 
 | Group | Exports |
 |---|---|
 | The language seam | `ruby`, `RubySnippet`, `RubyFile`, `RubyImport`, `RubyIdentifier`, `RubyDefinition`, `register`, `defineAndRegister` |
-| Projection base | `toRubyModelProjectionBase` |
+| Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyOasOperationIndexBase` |
 | Identifier kinds | `createConstant`, `createClass`, `createModule`, `createMethod` |
-| Producers | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyParameters`, `RubyKeywordParameter`, `RubyArguments`, `RubyCall`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyReceiver`, `RubySymbol`, `RubyYardParam`, `RubyYardReturn`, `RubyIndented`, `RubyList`, `RubyComment` |
+| Producers | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyPositionalParameter`, `RubyPathTemplate`, `RubyArguments`, `RubyCall`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyReceiver`, `RubySymbol`, `RubyYardParam`, `RubyYardReturn`, `RubyIndented`, `RubyList`, `RubyComment` |
 | Names and literals | `RubyName`, `RubyNameScope`, `toInlineConstantName`, `findInlineDefinition`, `toStringLiteral`, `toNamespaceName`, `rubyKeywords`, `rubyObjectMethods` |
 
 Each module has an export path of its own, beside the package root:

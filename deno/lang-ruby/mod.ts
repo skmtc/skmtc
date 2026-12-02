@@ -8,10 +8,12 @@
  *
  * - The language seam: {@link ruby} (the `Lang`), {@link RubySnippet},
  *   {@link RubyFile}, {@link RubyImport}, {@link RubyIdentifier},
- *   {@link RubyDefinition}, the `register` functions and the model
- *   projection base.
+ *   {@link RubyDefinition}, the `register` functions, and the projection
+ *   bases for a model, for an operation and for an Index of operations.
  * - Producers for Ruby syntax: {@link RubyBody}, {@link RubyDoBlock},
- *   {@link RubyMethod}, {@link RubyKeywordParameter},
+ *   {@link RubyMethod}, {@link RubyMethodValue},
+ *   {@link RubyKeywordParameter}, {@link RubyPositionalParameter},
+ *   {@link RubyPathTemplate},
  *   {@link RubyArguments}, {@link RubyCall}, {@link RubyKeywordArgument},
  *   {@link RubySymbol}, {@link RubyYardParam}, {@link RubyYardReturn}, {@link RubyHash},
  *   {@link RubyPair}, {@link RubyReceiver}, {@link RubyIndented},
@@ -76,6 +78,8 @@ export {
   type RubyDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toRubyModelProjectionBase } from '@/src/toRubyModelProjectionBase.ts'
+export { toRubyOasOperationProjectionBase } from '@/src/toRubyOasOperationProjectionBase.ts'
+export { toRubyOasOperationIndexBase } from '@/src/toRubyOasOperationIndexBase.ts'
 
 export { RubyList, type RubyListItem, type RubyListOptions } from '@/src/RubyList.ts'
 export { RubyIndented } from '@/src/RubyIndented.ts'
@@ -84,11 +88,16 @@ export { RubyBody, type RubyBodyOptions } from '@/src/RubyBody.ts'
 export { RubyDoBlock } from '@/src/RubyDoBlock.ts'
 export {
   RubyMethod,
+  RubyMethodValue,
   RubyParameters,
   RubyKeywordParameter,
+  RubyPositionalParameter,
   type RubyMethodArgs,
-  type RubyKeywordParameterArgs
+  type RubyMethodValueArgs,
+  type RubyKeywordParameterArgs,
+  type RubyPositionalParameterArgs
 } from '@/src/RubyMethod.ts'
+export { RubyPathTemplate, type RubyPathTemplateArgs } from '@/src/RubyPathTemplate.ts'
 export {
   RubyArguments,
   RubyCall,

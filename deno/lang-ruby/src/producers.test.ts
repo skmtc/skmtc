@@ -8,7 +8,14 @@ import { RubyDoBlock } from '@/src/RubyDoBlock.ts'
 import { RubyHash, RubyPair } from '@/src/RubyHash.ts'
 import { RubyIndented } from '@/src/RubyIndented.ts'
 import { RubyList } from '@/src/RubyList.ts'
-import { RubyKeywordParameter, RubyMethod, RubyParameters } from '@/src/RubyMethod.ts'
+import {
+  RubyKeywordParameter,
+  RubyMethod,
+  RubyMethodValue,
+  RubyParameters,
+  RubyPositionalParameter
+} from '@/src/RubyMethod.ts'
+import { RubyPathTemplate } from '@/src/RubyPathTemplate.ts'
 import { RubyReceiver } from '@/src/RubyReceiver.ts'
 
 Deno.test('RubyList leaves out an absent item and keeps a falsy value', () => {
@@ -126,5 +133,46 @@ Deno.test('a YARD tag indents each line of its text after the first', () => {
   assertEquals(
     `${new RubyYardReturn({ type: 'Hash', description: 'The object.\n\nFor JSON.' })}`,
     '@return [Hash] The object.\n\n  For JSON.'
+  )
+})
+
+Deno.test('RubyMethodValue renders what follows the name of a method', () => {
+  assertEquals(
+    `def get${new RubyMethodValue({
+      parameters: [
+        new RubyPositionalParameter({ name: 'id' }),
+        new RubyPositionalParameter({ name: 'body', defaultValue: 'nil' }),
+        new RubyKeywordParameter({ name: 'limit', defaultValue: 'nil' })
+      ],
+      statements: ['a = 1', undefined, 'a']
+    })}`,
+    'def get(id, body = nil, limit: nil)\n  a = 1\n  a\nend'
+  )
+  assertEquals(
+    `def get${new RubyMethodValue({ statements: ['a', 'b'], separator: '\n\n' })}`,
+    'def get\n  a\n\n  b\nend'
+  )
+})
+
+Deno.test('RubyPathTemplate reads each parameter, and writes the other text as a string', () => {
+  const template = new RubyPathTemplate({
+    path: '/pets/{petId}/toys/{toy-id}',
+    values: new Map([
+      ['petId', 'escape(pet_id)'],
+      ['toy-id', 'escape(toy_id)']
+    ])
+  })
+
+  assertEquals(template.placeholders, ['petId', 'toy-id'])
+  assertEquals(`${template}`, '"pets/#{escape(pet_id)}/toys/#{escape(toy_id)}"')
+})
+
+Deno.test('RubyPathTemplate escapes a quote and a hash of the path, and has no leading slash', () => {
+  assertEquals(`${new RubyPathTemplate({ path: '/pets' })}`, '"pets"')
+  assertEquals(`${new RubyPathTemplate({ path: '/' })}`, '""')
+  assertEquals(new RubyPathTemplate({ path: '/pets' }).placeholders, [])
+  assertEquals(
+    `${new RubyPathTemplate({ path: '/a"b#$c/{id}', values: new Map([['id', 'id']]) })}`,
+    String.raw`"a\"b\#$c/#{id}"`
   )
 })

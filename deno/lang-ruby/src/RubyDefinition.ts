@@ -1,5 +1,5 @@
 import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue } from '@skmtc/core/dsl'
+import type { GeneratedValue, Stringable } from '@skmtc/core/dsl'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { RubyComment } from '@/src/RubyComment.ts'
 import type { RubyIdentifier } from '@/src/RubyIdentifier.ts'
@@ -17,15 +17,21 @@ export type RubyDefinitionArgs<Value extends GeneratedValue> = {
  * A value that has a comment above its declaration. Ruby writes the
  * description of a declaration above it, where the value cannot render
  * it. A value with a `description` field gives it to its definition.
+ *
+ * The description is a string, or a producer that renders the comment: the
+ * description of a method with its YARD tags. The definition renders it
+ * with the file, not when it is made.
  */
 export type RubyDocumented = {
-  description: string | undefined
+  description: Stringable | undefined
 }
 
 /** Whether a definition's value carries a description for its declaration. */
 export const isRubyDocumented = (value: unknown): value is RubyDocumented =>
   typeof value === 'object' && value !== null && 'description' in value &&
-  (typeof value.description === 'string' || value.description === undefined)
+  (typeof value.description === 'string' ||
+    typeof value.description === 'object' ||
+    value.description === undefined)
 
 /**
  * Ruby's definition: the comment of the declaration, the head that the
