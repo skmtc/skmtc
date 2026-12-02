@@ -10,7 +10,16 @@ machinery. Files:
   `operation`, `generatorKey` injection, `insertOperation` /
   `insertModel` / `insertNormalizedModel`) plus the statics
   `toIdentifier` / `toExportPath` /
-  `id` / `type` / the inherited `lang`. It has no `isSupported` and no
+  `id` / `type` / the inherited `lang`. In a run, the static
+  `toIdentifierName` reads the name the run gave the operation, with
+  its counter (`settings.generate.deduplicate`, `dsl/activeRun.ts`).
+  It claims no name. The static `toExportPath` gives the config the
+  argument `name`. It is the caller's `name`, or else the answer of
+  `toIdentifierName` of the class. The static asks for it only when
+  the config reads it. `toNamingStatics` (internal, in `toNamingStatics.ts`,
+  which `mod.ts` does not list) makes both statics, and the Index base
+  uses it too. It has no
+  `isSupported` and no
   enrichment schema: only an entry has them. The entry's
   `toEnrichments` gives the enrichments. Defines NO register — that's
   the veneer's. The constructor reads `args.settings.variant` and

@@ -210,8 +210,8 @@ Thus an item that logs a warning and then completes has the result
 ### `parseIssues`
 
 Array of parse-time diagnostics. After them, it has the
-`DUPLICATE_NAME` warnings of the `generate` phase: one for each model
-in use that got a counter
+`DUPLICATE_NAME` warnings of the `generate` phase. There is one for
+each model, operation or inline definition in use that got a counter
 ([`settings.generate`](settings/client-json-schema.md#settingsgenerate-optional)).
 **Always present** in the manifest — an empty array means no issues,
 not "old core version".

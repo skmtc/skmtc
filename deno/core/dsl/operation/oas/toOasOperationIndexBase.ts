@@ -16,6 +16,7 @@ import {
   type OasOperationFileOrIndex,
   toExportPathOf
 } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
+import { toNamingStatics } from '@/dsl/operation/oas/toNamingStatics.ts'
 import type {
   ToGeneratorKeyArgs,
   ToOasOperationIdentifierNameArgs
@@ -138,6 +139,11 @@ export const toOasOperationIndexBase = <
   base: LangSnippetConstructor,
   config: OasOperationIndexBaseConfig<EnrichmentType, IdType>
 ): OasOperationIndexBaseClass<EnrichmentType, IdType> => {
+  const naming = toNamingStatics<EnrichmentType, undefined>({
+    toConfigName: args => config.toIdentifierName(args),
+    toConfigPath: toExportPathOf(config)
+  })
+
   return class extends base {
     static id = config.id
     static type = 'oasOperation' as const
@@ -151,9 +157,9 @@ export const toOasOperationIndexBase = <
       })
     }
 
-    static toIdentifierName = config.toIdentifierName.bind(config)
+    static toIdentifierName = naming.toIdentifierName
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = toExportPathOf(config)
+    static toExportPath = naming.toExportPath
     static toIndex = config.toIndex?.bind(config)
 
     settings: ContentSettings<EnrichmentType>

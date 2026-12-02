@@ -118,7 +118,25 @@ export type ToOasOperationExportPathArgs<
   enrichments: EnrichmentType
   /** Operation variant the export path should disambiguate (see {@link Variant}) */
   variant: string
+  /**
+   * The name of the definition. The engine gives the name it chose, which
+   * can have a counter (`settings.generate.deduplicate`). A caller of the
+   * static can leave it out: the static then asks the run for it.
+   */
+  name?: string
 } & ProjectionOptionsArg<ProjectionOptions>
+
+/**
+ * What a config's `toExportPath` gets: the arguments of the static, and
+ * always the name of the definition. A path that is built from `name` is
+ * the path of the name with its counter.
+ */
+export type OasOperationExportPathConfigArgs<
+  EnrichmentType = undefined,
+  ProjectionOptions = undefined
+> =
+  & ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
+  & { readonly name: string }
 
 /**
  * Static structural type of an Index projection class — a projection whose

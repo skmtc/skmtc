@@ -194,10 +194,45 @@ Deno.test('operations of different tags get their own Index and file', () => {
   )
 })
 
-Deno.test('two definitions deriving one name collide loudly', () => {
+Deno.test('two definitions deriving one name in an Index: the second gets a counter', () => {
+  const getUsers = toOperation('get', '/users', 'Users')
+  const postUsers = toOperation('post', '/users', 'Users')
+  const context = createContext([getUsers, postUsers])
+
+  const SameNameBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
+    id: '@test/gen-service',
+    toIdentifierName: () => 'handler',
+    toIdentifierType: () => ({ type: 'variable' }),
+    toIndex: () => ServiceIndex
+  })
+
+  class SameName extends SameNameBase {
+    override toString(): string {
+      return '() => null'
+    }
+  }
+
+  // The second operation of the document is inserted first: the names come from the document.
+  const second = context.insertOperation({ projection: SameName, operation: postUsers })
+  const first = context.insertOperation({ projection: SameName, operation: getUsers })
+
+  assertEquals(first.settings.identifier.name, 'handler')
+  assertEquals(second.settings.identifier.name, 'handler2')
+  // The Index is one definition for both operations, and has no counter.
+  assertEquals(first.settings.indexPath?.map(({ name }) => name), ['UsersService'])
+  assertEquals(second.settings.indexPath?.map(({ name }) => name), ['UsersService'])
+  assertEquals(context.issues.map(({ type, location }) => ({ type, location })), [
+    { type: 'DUPLICATE_NAME', location: '@test/gen-service|/users|post|main' }
+  ])
+})
+
+Deno.test('two definitions deriving one name collide loudly with deduplicate none', () => {
   const getUsers = toOperation('get', '/users', 'Users')
   const getUsersAgain = toOperation('get', '/users', 'Users')
-  const context = createContext([getUsers, getUsersAgain])
+  const context = createContext([getUsers, getUsersAgain], {
+    basePath: './src',
+    generate: { deduplicate: 'none' }
+  })
 
   const SameNameBase = toOasOperationProjectionBase<EmptyEnrichments>(TsSnippet, {
     id: '@test/gen-service',

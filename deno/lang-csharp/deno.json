@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-csharp",
-  "version": "0.7.7",
+  "version": "0.7.8",
   "private": true,
   "license": "Apache-2.0",
   "exports": {
@@ -11,6 +11,6 @@
     "test": "deno test --allow-all"
   },
   "imports": {
-    "@skmtc/core": "jsr:@skmtc/core@^0.64.3"
+    "@skmtc/core": "jsr:@skmtc/core@^0.65.0"
   }
 }

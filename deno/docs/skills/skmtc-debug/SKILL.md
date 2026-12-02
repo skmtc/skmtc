@@ -85,7 +85,7 @@ the listed investigation steps in order.
 | `parseIssue` at `level: 'error'` | Read the issue's `location` | Walk to that path in the OpenAPI doc; check schema validity |
 | `INVALID_DEPENDENCY_REF` | Find the upstream `INVALID_SCHEMA` | Fix the upstream schema; dependent issues should heal |
 | `Registered definition mismatch: 'X' in 'Y'` | Read the two `generatorKey` values from the error | Clone one generator and disambiguate `toIdentifierName` |
-| A model has a name with a counter (`AuditLog2`), or a `DUPLICATE_NAME` warning in `manifest.parseIssues` | Read the warning: it names the two models with one name, and its `location` is the generator key of the one with the counter | Give one of the two another name: the generator's name enrichment, or `toIdentifierName` in a clone. `settings.generate.deduplicate: none` makes the second fail |
+| A model, an operation or an inline definition has a name with a counter (`AuditLog2`, `createApiOrders2`), or a `DUPLICATE_NAME` warning in `manifest.parseIssues` | Read the warning: it names the two definitions with one name, and its `location` is the generator key of the one with the counter | Give one of the two another name: the generator's name enrichment, or `toIdentifierName` in a clone. `settings.generate.deduplicate: none` makes the second fail |
 | `File 'X' differs from 'Y' only in case` | `settings.generate.fileCase` is `strict`, or a generator gave one of the paths as written (`registerInto`, `registerJson`, `registerMarkdown`, a `destinationPath`) | For two export paths: give one another path in `toExportPath`, or set `fileCase` to `merge` (the default). For a path given as written: write it in the same case as the other |
 | `generate` exits 1 with `Failed to create bundle` | Read the `deno bundle` error it prints (also in `.settings/error-logs.txt`) | Fix the import or pin it names in the project's `deno.json`, then re-run `generate` |
 | `DANGLING_REF` whose message says `leads into a loop of $refs (…)` | A chain of `$ref`s comes back to one it has passed (`A` → `B` → `A`), so it names no component | Point one `$ref` of the loop at a real component. To keep it, list its kind in `parse.danglingRefs`; `resolve()` then throws `DanglingRefError` for it |
@@ -386,18 +386,23 @@ caller.
    - **One is yours**: Your `toIdentifierName` is computing the same
      name as a peer. Make it more specific (verb prefix, kind suffix,
      etc.).
-   - **Two models of one generator** (3-segment keys,
-     `generatorId|refName|variant`): the project has
-     `settings.generate.deduplicate: none`. With the default,
-     `increment`, the second model gets a counter (`AuditLog2`) and a
-     `DUPLICATE_NAME` warning in `manifest.parseIssues`, and the run
-     goes on. The order of `components.schemas` decides which model
-     gets the counter, so read the warning to see which model has
-     which name.
+   - **Two models or two operations of one generator**: the project
+     has `settings.generate.deduplicate: none`. The keys have 3
+     segments (`generatorId|refName|variant`), or 4 segments with two
+     paths. With the default, `increment`, the second one gets a
+     counter (`AuditLog2`, `createApiOrders2`), and the run goes on.
+     `manifest.parseIssues` has a `DUPLICATE_NAME` warning. The order
+     of the document decides which one gets the counter. Read the
+     warning to see which definition has which name.
+   - **One key has one segment** (the generator id only): a generator
+     registered an inline definition itself. The definition has the
+     name of a model. The generator must ask
+     `context.claimInlineName` for the name.
 4. The error is raised by `OasOperationDriver.affirmDefinition` —
    the cache key uniqueness invariant is enforced strictly for
    Driver-path insertions. (The `insertNormalizedModel`
-   fallback-name path does *not* enforce; see `#SKM-47`.)
+   fallback-name path does *not* enforce for two inline schemas that
+   ask for one name; see `#SKM-47`.)
 
 ### Scenario F: Engine throws "must include a 'main' variant"
 

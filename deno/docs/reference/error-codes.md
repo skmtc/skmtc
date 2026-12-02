@@ -713,14 +713,23 @@ correct kind, for example `#/components/requestBodies/Pet`.
 
 ### `DUPLICATE_NAME` — warning
 
-**When:** In the `generate` phase, two models have one name in the scope
-where the language takes a name as one definition. The scope is a file
-for TypeScript and Python, and a folder for Go, Java, Kotlin and C#. With
+**When:** In the `generate` phase, two definitions have one name in the
+scope where the language takes a name as one definition. The scope is a
+file for TypeScript and Python, and a folder for Go, Java, Kotlin and C#.
+With
 `settings.generate.deduplicate` set to `increment` (the default), the
-second model gets a counter, and the run goes on. There is one issue
-for each model that got a counter and that the run uses. Its `location`
-is the generator key of that model, for example
-`@skmtc/gen-typescript|audit_log|main`.
+second definition gets a counter, and the run goes on. The two can be
+two models, two operations, or an inline definition and a model or an
+operation.
+
+There is one issue for each definition that got a counter
+and that the run uses. Its `location` is the generator key of that
+definition, for example `@skmtc/gen-typescript|audit_log|main`. For an
+inline definition, the `location` is the generator key of the
+definition that has the name.
+
+In a language whose file holds one declaration, two definitions can
+also have one file. The message then names the file.
 
 This issue comes from the `generate` phase and not from the parse. The
 manifest lists it after the parse issues.
@@ -728,17 +737,23 @@ manifest lists it after the parse issues.
 **Typical message:**
 `'@skmtc/gen-typescript|audit_log|main' and '@skmtc/gen-typescript|AuditLog|main' both have the name 'AuditLog' in '@/types/auditLog.generated.ts', so '@skmtc/gen-typescript|audit_log|main' has the name 'AuditLog2'. …`
 
-**Remediation:** If the names with the counter are acceptable, no
-action is necessary. The order of `components.schemas` in the document
-decides which model gets the counter. The other model can be one that
-is in no output, because of `include` or `skip`: the names come from
-the document.
+For an inline definition:
+`An inline definition and '@skmtc/gen-go-json|TransferAmount|main' both have the name 'TransferAmount' in '@/models', so the inline definition has the name 'TransferAmount2'. …`
 
-To choose the names, give one of the two models
+**Remediation:** If the names with the counter are acceptable, no
+action is necessary. The order of the document decides which
+definition gets the counter: `components.schemas` for models, and
+`paths` and then the methods for operations. The other model can be
+one that is in no output, because of `include` or `skip`: the names of
+the models come from the document. An operation that its generator
+does not take claims no name. A model or an operation always has its
+name before an inline definition.
+
+To choose the names, give one of the two definitions
 another name. Use the name enrichment of the generator if it has one,
 or change `toIdentifierName` in a clone of the generator. To make the
-run fail at the second model, set `settings.generate.deduplicate` to
-`none`. See
+run fail at the second definition, set `settings.generate.deduplicate`
+to `none`. See
 [`settings.generate`](settings/client-json-schema.md#settingsgenerate-optional).
 
 ## Generate-time errors
@@ -759,18 +774,21 @@ to register the same identifier at the same `exportPath`. The
 strict Driver-path integrity check (`affirmDefinition`) caught the
 collision.
 
-Two models with one name do not give this error by default. With
-`settings.generate.deduplicate` set to `increment` (the default), the
-second model gets a counter and a
-[`DUPLICATE_NAME`](#duplicate_name--warning) warning. Two models give
-this error only when the setting is `none`. The message then ends with
-the ways to fix the names. Two operations or two webhooks with one
-name give this error with each value of the setting.
+Two models or two operations with one name do not give this error by
+default. With `settings.generate.deduplicate` set to `increment` (the
+default), the second one gets a counter and a
+[`DUPLICATE_NAME`](#duplicate_name--warning) warning. They give this
+error only when the setting is `none`. The message then ends with the
+ways to fix the names. Two webhooks with one name give this error with
+each value of the setting. A definition that a generator registers
+itself, without `context.claimInlineName`, can also give it.
 
-**Example:** generator A's `toIdentifierName` for a `POST /users`
-operation produces `useCreateUsers`. Generator B's `toIdentifierName`
-for the same operation also produces `useCreateUsers`. Both want
-the same `exportPath`. Collision.
+**Example:** with `deduplicate: none`, generator A's
+`toIdentifierName` for a `POST /users` operation produces
+`useCreateUsers`. Generator B's `toIdentifierName` for the same
+operation also produces `useCreateUsers`. Both want the same
+`exportPath`. Collision. With the default, the definition of the
+second generator is `useCreateUsers2`.
 
 **Remediation:**
 
@@ -784,7 +802,8 @@ A configuration cause to check before debugging generator code: a
 stray variant key beside `main` in the enrichments block (for
 example a misspelled variant name) fans out an extra variant, and on
 a generator whose naming ignores the variant this surfaces as a key
-mismatch. Check `skmtc.config.json` variant keys first.
+mismatch. By default it shows as a name with a counter and a
+`DUPLICATE_NAME` warning. Check `skmtc.config.json` variant keys first.
 
 ### `File '<X>' differs from '<Y>' only in case`
 

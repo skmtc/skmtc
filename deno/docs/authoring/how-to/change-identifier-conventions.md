@@ -57,17 +57,15 @@ for the entity-type semantics.
 
 ### Preserve uniqueness across operations
 
-The `(identifier.name, exportPath)` pair is the cache key. If
-two operations within your generator produce the same name in
-the same file, the Driver's `affirmDefinition` detects the
-mismatch (different `generatorKey` per operation) and throws
-`Registered definition mismatch`. Re-inserting the same operation
-is idempotent (same key → cache hit).
+The `(identifier.name, exportPath)` pair is the cache key.
+Re-inserting the same operation is idempotent (same key → cache hit).
 
-Two models with one name do not throw by default. The second model
-gets a counter (`UserSchema2`) and a `DUPLICATE_NAME` warning in the
-manifest. To choose the names, make `toIdentifierName` give each model
-its own name. See
+Two models or two operations with one name do not throw by default.
+The second one gets a counter (`UserSchema2`) and a `DUPLICATE_NAME`
+warning in the manifest. With `settings.generate.deduplicate: none`,
+the Driver's `affirmDefinition` finds the two keys and throws
+`Registered definition mismatch`. To choose the names, make
+`toIdentifierName` give each subject its own name. See
 [`settings.generate`](../../reference/settings/client-json-schema.md#settingsgenerate-optional).
 
 Make sure your naming function produces unique names per

@@ -214,9 +214,9 @@ definition in the same file? It depends on the insertion path:
   `Registered definition mismatch` via `affirmDefinition`
   (`core/dsl/operation/oas/OasOperationDriver.ts`,
   `model/ModelDriver.ts`).
-  The collision is loud. Two models with one name are the exception:
-  by default the second gets a counter and a `DUPLICATE_NAME` warning
-  (`settings.generate.deduplicate`).
+  The collision is loud. Two models or two operations with one name
+  are the exception. By default the second gets a counter and a
+  `DUPLICATE_NAME` warning (`settings.generate.deduplicate`).
 - **Bare `register({ definitions })` path**: silent
   first-write-wins via `Map.has`. The second is dropped.
 

@@ -309,12 +309,14 @@ The error is **loud on purpose**. Silent merging would mean one
 generator's output is ignored without anyone noticing. The throw
 forces the conflict to surface.
 
-Two models with one name are a different case, because a real document
-often has them: `AuditLog` and `audit_log`. By default the engine
-keeps both. The second model gets a counter (`AuditLog2`) and a
-`DUPLICATE_NAME` warning, and each reference has the name of its
-model. Set `settings.generate.deduplicate` to `none` to get the throw
-for models too. See
+Two models or two operations with one name are a different case,
+because a real document often has them: `AuditLog` and `audit_log`,
+`/orders` and `/orders.`. By default the engine keeps both. The second
+one gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning, and
+each reference has the name of its definition. An inline definition
+that asks for the name of a model or an operation gets a counter too.
+Set `settings.generate.deduplicate` to `none` to get the throw for
+these too. See
 [`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).
 
 ## Cache key vs integrity key

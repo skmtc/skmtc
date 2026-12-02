@@ -5,7 +5,7 @@
  */
 
 /** A path as a file system that ignores case compares it. */
-const toFoldedPath = (path: string): string => path.normalize('NFD').toLowerCase()
+export const toFoldedPath = (path: string): string => path.normalize('NFD').toLowerCase()
 
 /** The 32-bit FNV-1a hash of the UTF-16 code units of `text`. */
 export const toFnv1aHash = (text: string): number =>

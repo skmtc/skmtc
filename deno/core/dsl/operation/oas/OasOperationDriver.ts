@@ -21,6 +21,7 @@ import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { DUPLICATE_NAME_FIX } from '@/context/NameClaims.ts'
 
 /**
  * The `insertOperation` call plus the context. The Driver defaults
@@ -208,12 +209,18 @@ export class OasOperationDriver<
       return cachedDefinition
     }
 
-    const value = new this.projection({
-      context: this.context,
-      operation: this.operation,
-      settings: this.settings,
-      options: this.options
-    })
+    // An inline definition that the constructor makes belongs to this
+    // definition: it gets the counter of its name, when it has one.
+    const value = this.context.whileBuilding(
+      this.settings,
+      () =>
+        new this.projection({
+          context: this.context,
+          operation: this.operation,
+          settings: this.settings,
+          options: this.options
+        })
+    )
 
     const definition = this.projection.lang.toDefinition({
       context: this.context,
@@ -252,8 +259,14 @@ export class OasOperationDriver<
       })
 
     if (currentKey !== definition.generatorKey) {
+      // With `increment` the run gave a second operation its counter already,
+      // so this clash is one that the setting does not resolve: a definition
+      // of another kind, or a name with options.
+      const fix =
+        this.context.settings?.generate?.deduplicate === 'none' ? `. ${DUPLICATE_NAME_FIX}` : ''
+
       throw new Error(
-        `Registered definition mismatch: '${definition.identifier.name}' in file '${exportPath}'. Cached key '${definition.generatorKey}' does not match new key '${currentKey}'`
+        `Registered definition mismatch: '${definition.identifier.name}' in file '${exportPath}'. Cached key '${definition.generatorKey}' does not match new key '${currentKey}'${fix}`
       )
     }
 

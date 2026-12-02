@@ -117,9 +117,11 @@ schema) follow automatically — they discover the path via
   case via `insertModel` / `insertOperation`) detect the mismatch
   and throw `Registered definition mismatch`; bare `register()`
   collisions discard silently. Re-check that the path is unique
-  per input. For two models, the default is a counter on the second
-  name and a `DUPLICATE_NAME` warning
-  (`settings.generate.deduplicate`).
+  per input. For two models or two operations, the default is a
+  counter on the second name and a `DUPLICATE_NAME` warning
+  (`settings.generate.deduplicate`). `toExportPath` gets that name as
+  its argument `name`. Build the path from `name` where the file must
+  have the name of its declaration.
 - **Two paths differ only in case.** By default both definitions go
   into the file of the path that the run saw first. Each import has
   that path. With `settings.generate.fileCase` set to `strict`,

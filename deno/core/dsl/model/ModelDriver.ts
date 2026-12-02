@@ -171,16 +171,20 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
       projection: this.projection
     })
 
-    const value = whilePending(
-      { context: this.context, marker },
-      () =>
-        new this.projection({
-          ref: this.ref,
-          context: this.context,
-          settings: this.settings,
-          destinationPath: this.settings.exportPath,
-          options: this.options
-        })
+    // An inline definition that the constructor makes belongs to this
+    // model: it gets the counter of its name, when it has one.
+    const value = whilePending({ context: this.context, marker }, () =>
+      this.context.whileBuilding(
+        this.settings,
+        () =>
+          new this.projection({
+            ref: this.ref,
+            context: this.context,
+            settings: this.settings,
+            destinationPath: this.settings.exportPath,
+            options: this.options
+          })
+      )
     )
 
     const definition = this.projection.lang.toDefinition({

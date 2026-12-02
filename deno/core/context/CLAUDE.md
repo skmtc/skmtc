@@ -29,20 +29,39 @@ The engine lives here. Three context classes, one per pipeline phase:
   match operation- and model-shaped skip/include entries against the
   per-variant tuple.
 
-**Name and path clashes (`settings.generate`, #585):**
+**Name and path clashes (`settings.generate`, #585, #602):**
 
-- `NameClaims.ts` — gives the second model that claims a name in a
-  scope a counter (`deduplicate: increment`). `GenerateContext`
+- `NameClaims.ts` — gives the second definition that claims a name in
+  a scope a counter (`deduplicate: increment`). A claimant asks with a
+  candidate for each counter: a name, and each slot that the name
+  needs. At the first name of a run, `#nameDeclared` names the
+  definitions of every declared projection class of a generator that
+  `settings.skip` does not remove: the models first, then the
+  operations. Inline definitions come after them. `GenerateContext`
   names the component models of a projection together, in document
   order, in `#nameComponentModels` (first use of the projection), and
-  any other model in `#toModelIdentity`. Only the engine claims: the
-  naming static reads (`findModelName`). `#reportCounter` logs a
-  `DUPLICATE_NAME` warning for a model in use. `#toMergedPath` merges
+  any other model in `#toModelIdentity`. `#nameOperations` names each
+  operation of the document, in one walk, at the first use of an
+  operation projection class. The walk names each declared class, for
+  the operations that its generator takes (`#takesOperation`).
+  `#toOperationIdentity` names any other operation. Only the engine claims: the
+  naming statics read (`findModelName`, `findOperationName`).
+  `#toCandidate` asks the generator for the export path of a name with
+  a counter (the argument `name` of `toExportPath`). It adds the file
+  as a slot when the language states `Lang.oneDeclarationPerFile`.
+  `claimInlineName` names a definition that a generator names itself.
+  It names the declared models and operations first. It adds the
+  counter of the definition that a Driver builds now (`whileBuilding`),
+  unless the name contains the name of that definition.
+  `#reportCounter` logs a
+  `DUPLICATE_NAME` warning for a definition in use. `#toMergedPath` merges
   export paths that differ only in case
   (`fileCase: merge`, on `helpers/FoldedPaths.ts`); a path given as
   written is not merged, and the file plan keeps its own spellings. The scope of a
   name is `Lang.toNameScope`. Tests:
-  `core/run/toArtifacts.deduplicate.test.ts`, `NameClaims.test.ts`.
+  `core/run/toArtifacts.deduplicate.test.ts`,
+  `core/run/toArtifacts.deduplicate-operations.test.ts`,
+  `NameClaims.test.ts`.
 
 **Tests pinning variant invariants:**
 

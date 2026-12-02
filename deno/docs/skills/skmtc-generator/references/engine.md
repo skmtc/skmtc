@@ -60,17 +60,39 @@ an order, a priority or a pass before generation.
   import. On a miss it builds the model.
 - A reference back to a model that is still under construction (a
   cycle) goes through `toModelRef`. See `model.md`.
-- Two generators that claim one name at one path fail the run with
-  `Registered definition mismatch`.
-- Two models of one generator with one name do not fail. The second
-  gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning, unless
-  `settings.generate.deduplicate` is `none`. The order of
-  `components.schemas` decides which one gets the counter. Read a
-  peer's name from the insert, or call the static `toIdentifierName` on
-  the peer's class in the run: both give the name with the counter.
-  The static only reads the name. It gives the generator's own name
-  outside a run, for a name with options, and when you call it away
-  from its class (`const { toIdentifierName } = Peer`).
+- A definition can claim the name of another where the engine cannot
+  give it a counter. The run then fails with
+  `Registered definition mismatch`. That is a webhook, a name with
+  options, or a definition that a generator registers itself.
+- Two models or two operations with one name do not fail. The second
+  gets a counter (`AuditLog2`, `createApiOrders2`) and a
+  `DUPLICATE_NAME` warning, unless `settings.generate.deduplicate` is
+  `none`. The order of the document decides which one gets the
+  counter. For models it is the order of `components.schemas`. For
+  operations it is the order of `paths`, then of the methods. An
+  operation that your entry does not take claims no name (`isSupported`,
+  `include`, `skip`). Read a
+  peer's name from the insert, or call
+  the static `toIdentifierName` on the peer's class in the run: both
+  give the name with the counter. The static only reads the name. It
+  gives the generator's own name outside a run, for a name with
+  options, and when you call it away from its class
+  (`const { toIdentifierName } = Peer`).
+- `toExportPath` gets `name`, the name of the definition in the run.
+  Build the path from `name` where the file must have the name of its
+  declaration. The second `Interval` is then in `Interval2.java`. A
+  path that you build from the subject stays as it is.
+- An inline definition that you name yourself gets its name from the
+  engine. Before you make the identifier, call
+  `this.context.claimInlineName({ name, destinationPath, lang })` and
+  use the name it returns. `insertNormalizedModel` does this for its
+  `fallbackName`. The name has a counter when a model or an operation
+  has it in the scope. It also has the counter of the definition that
+  the engine builds now: the body of `createApiOrders2` is
+  `CreateApiOrdersBody2`. A name that you build from
+  `settings.identifier.name` has that counter already and gets no
+  other: `CreateApiOrders2Body`. Two inline schemas that ask for one
+  name get no counter.
 - **A hit is by name and path, never by input.** The cache returns
   what the first caller built, so everything your output depends on
   must be in the name or the path: the subject, the variant, the
@@ -326,7 +348,8 @@ rules are in `typescript.md`.
 | An import is missing, or is in the middle of a file | Register it. A string held a producer |
 | A shared model has two definitions | Refer to the peer through `insertModel`, not by its name |
 | `Registered definition mismatch` | Pass `variant` on. Or two generators claim one name and path |
-| A model has a name with a counter (`AuditLog2`) | Two models have one name. Read the `DUPLICATE_NAME` warning in the manifest, and give one of them another name in `toIdentifierName` |
+| A model or an operation has a name with a counter (`AuditLog2`) | Two of them have one name. Read the `DUPLICATE_NAME` warning in the manifest, and give one of them another name in `toIdentifierName` |
+| A file does not have the name of its declaration (`Interval2` in `Interval.java`) | Build the path from the argument `name` of `toExportPath` |
 | `Registered definition mismatch` that names `Cached options` | The peer's output depends on its options and its name does not. Put the options in `toIdentifierName` |
 | A peer's name is wrong in your output | Read `.identifier.name` or `.toName()` from the result of the insert |
 | `insertResult.identifier` is a type error | You hold an `Inserted` handle from `insertModel`. Use `.toName()` or `.definition` |

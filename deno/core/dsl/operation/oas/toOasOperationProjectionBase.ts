@@ -32,9 +32,11 @@ import type {
   ToOasOperationEnrichmentsArgs,
   ToOasOperationIndexArgs,
   ToOasOperationIdentifierNameArgs,
-  ToOasOperationExportPathArgs
+  ToOasOperationExportPathArgs,
+  OasOperationExportPathConfigArgs
 } from '@/dsl/operation/oas/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { toNamingStatics } from '@/dsl/operation/oas/toNamingStatics.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -73,8 +75,13 @@ export type OasOperationProjectionBaseConfig<
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
 } & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
 
+/**
+ * A config's `toExportPath`. `name` is the name the run gave the definition,
+ * which can have a counter: build the path from `name` where the file must
+ * have the name of the declaration.
+ */
 type ToExportPath<EnrichmentType, ProjectionOptions> = (
-  args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
+  args: OasOperationExportPathConfigArgs<EnrichmentType, ProjectionOptions>
 ) => string
 
 /**
@@ -248,6 +255,11 @@ export const toOasOperationProjectionBase = <
   base: LangSnippetConstructor,
   config: OasOperationProjectionBaseConfig<EnrichmentType, IdType, ProjectionOptions>
 ): OasOperationProjectionBaseClass<EnrichmentType, IdType, ProjectionOptions> => {
+  const naming = toNamingStatics<EnrichmentType, ProjectionOptions>({
+    toConfigName: args => config.toIdentifierName(args),
+    toConfigPath: toExportPathOf(config)
+  })
+
   return class extends base {
     static id = config.id
     /**
@@ -271,9 +283,9 @@ export const toOasOperationProjectionBase = <
 
     static type = 'oasOperation' as const
 
-    static toIdentifierName = config.toIdentifierName.bind(config)
+    static toIdentifierName = naming.toIdentifierName
     static toIdentifierType = config.toIdentifierType.bind(config)
-    static toExportPath = toExportPathOf(config)
+    static toExportPath = naming.toExportPath
     static toIndex = config.toIndex?.bind(config)
 
     /**
