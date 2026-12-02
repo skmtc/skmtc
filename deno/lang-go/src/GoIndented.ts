@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /**
  * Content one level deeper: each line that is not empty gets a tab, which

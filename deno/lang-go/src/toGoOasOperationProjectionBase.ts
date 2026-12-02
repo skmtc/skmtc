@@ -1,5 +1,5 @@
-import { toOasOperationProjectionBase } from '@skmtc/core'
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
+import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
+import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
 import { GoSnippet } from '@/src/GoSnippet.ts'
 import { register, type GoRegisterArgs } from '@/src/register.ts'
 import type { GoIdentifierType } from '@/src/GoIdentifier.ts'

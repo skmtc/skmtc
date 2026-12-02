@@ -1,5 +1,5 @@
-import { toModelProjectionBase } from '@skmtc/core'
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
+import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
+import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { GoSnippet } from '@/src/GoSnippet.ts'
 import { register, type GoRegisterArgs } from '@/src/register.ts'
 import type { GoIdentifierType } from '@/src/GoIdentifier.ts'

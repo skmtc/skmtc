@@ -1,10 +1,9 @@
-import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
-import type {
-  DefinitionBase,
-  FindDefinitionsQuery,
-  IdentifierBase,
-  OasOperationIndexBaseConfig
-} from '@skmtc/core'
+import { matchDefinitions } from '@skmtc/core/CodeFileBase'
+import { toOasOperationIndexBase } from '@skmtc/core/toOasOperationIndexBase'
+import type { FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { OasOperationIndexBaseConfig } from '@skmtc/core/toOasOperationIndexBase'
 import { GoSnippet } from '@/src/GoSnippet.ts'
 import { register, type GoRegisterArgs } from '@/src/register.ts'
 import { isGoIdentifier, type GoIdentifierType } from '@/src/GoIdentifier.ts'

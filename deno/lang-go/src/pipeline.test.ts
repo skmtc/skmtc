@@ -3,25 +3,20 @@
  * struct with a comment, one that is an alias, and an Index type that
  * gets a method for each operation.
  */
-import {
-  GenerateContext,
-  OasDocument,
-  OasInfo,
-  OasOperation,
-  emptyEnrichmentSchema,
-  toModelEntry,
-  toOasOperationEntry,
-  toSchemaComponentRef
-} from '@skmtc/core'
-import type {
-  EmptyEnrichments,
-  GeneratorEntry,
-  GeneratorsMapContainer,
-  ModelProjectionConstructorArgs,
-  OasOperationIndexConstructorArgs,
-  OasOperationProjectionConstructorArgs,
-  RefName
-} from '@skmtc/core'
+import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
+import { GenerateContext } from '@skmtc/core/GenerateContext'
+import { OasDocument } from '@skmtc/core/OasDocument'
+import { OasInfo } from '@skmtc/core/OasInfo'
+import { OasOperation } from '@skmtc/core/OasOperation'
+import { toSchemaComponentRef } from '@skmtc/core/refFns'
+import { toModelEntry } from '@skmtc/core/toModelEntry'
+import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
+import type { EmptyEnrichments } from '@skmtc/core/Enrichments'
+import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core/GeneratorType'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
+import type { RefName } from '@skmtc/core/RefName'
+import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import { Logger } from '@std/log'
 import { assertEquals, assertThrows } from '@std/assert'
 import { GoField, GoStruct, GoTag } from '@/src/GoStruct.ts'

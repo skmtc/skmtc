@@ -1,4 +1,5 @@
-import { ImportBase, hasWorkspaceAnchor } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
+import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /**

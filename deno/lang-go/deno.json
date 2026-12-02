@@ -1,10 +1,15 @@
 {
   "name": "@skmtc/lang-go",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
     ".": "./mod.ts"
+  },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100
   },
   "tasks": {
     "publish": "deno publish --allow-slow-types --allow-dirty",
@@ -12,7 +17,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.64.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.64.1",
     "@std/path": "jsr:@std/path@^1.0.9"
   }
 }

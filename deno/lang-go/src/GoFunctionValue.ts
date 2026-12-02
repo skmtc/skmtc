@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { GoBlock } from '@/src/GoBlock.ts'
 import { GoList, type GoListItem } from '@/src/GoList.ts'
 

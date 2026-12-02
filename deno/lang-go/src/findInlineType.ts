@@ -1,6 +1,8 @@
 import invariant from 'npm:tiny-invariant@1.3.3'
-import { SnippetBase } from '@skmtc/core'
-import type { DefinitionBase, GenerateContextType, StackTrail } from '@skmtc/core'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { StackTrail } from '@skmtc/core/StackTrail'
 
 /** Arguments for {@link findInlineType}. */
 export type FindInlineTypeArgs = {

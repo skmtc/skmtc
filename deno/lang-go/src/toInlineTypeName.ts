@@ -1,4 +1,4 @@
-import type { StackTrail } from '@skmtc/core'
+import type { StackTrail } from '@skmtc/core/StackTrail'
 import { GoName } from '@/src/GoName.ts'
 
 /**

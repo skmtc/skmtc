@@ -1,5 +1,6 @@
-import { DefinitionBase } from '@skmtc/core'
-import type { GeneratedValue, GenerateContextType } from '@skmtc/core'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import { GoComment } from '@/src/GoComment.ts'
 import type { GoIdentifier } from '@/src/GoIdentifier.ts'
 
