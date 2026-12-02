@@ -1,6 +1,8 @@
 import invariant from 'tiny-invariant'
 import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
-import type { DefinitionBase, GeneratedValue, Stringable } from '@skmtc/core/dsl'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { ScalaFile } from '@/src/ScalaFile.ts'
 import { ScalaImport } from '@/src/ScalaImport.ts'
@@ -40,20 +42,19 @@ export type ScalaRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: ScalaRegisterArgs & { destinationPath: string }
+  args: ScalaRegisterArgs & { destinationPath: string },
 ): void => {
-  const file =
-    context.getFile(args.destinationPath) ??
+  const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new ScalaFile({
         path: normalizeWorkspacePath(args.destinationPath),
-        settings: context.settings
-      })
+        settings: context.settings,
+      }),
     )
 
   invariant(
     file instanceof ScalaFile,
-    `Cannot register Scala content into '${file.path}': another language made the file`
+    `Cannot register Scala content into '${file.path}': another language made the file`,
   )
 
   context.register({
@@ -62,12 +63,12 @@ export const register = (
         // An export path has more than one spelling, and the engine registers the normalized one.
         new ScalaImport({
           module: hasWorkspaceAnchor(module) ? normalizeWorkspacePath(module) : module,
-          names
-        })
+          names,
+        }),
     ),
     definitions: args.definitions,
     custom: args.custom,
-    destinationPath: file.path
+    destinationPath: file.path,
   })
 }
 
@@ -88,7 +89,7 @@ export type ScalaDefineAndRegisterArgs<Value extends GeneratedValue> = {
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
-  { identifier, value, destinationPath }: ScalaDefineAndRegisterArgs<Value>
+  { identifier, value, destinationPath }: ScalaDefineAndRegisterArgs<Value>,
 ): ScalaDefinition<Value> => {
   const definition = new ScalaDefinition({ context, identifier, value })
 

@@ -31,7 +31,7 @@ export class ScalaName {
    * with no letter and no digit gives `X`.
    */
   toType(): string {
-    const name = this.words.map(word => new ScalaWord(word).toTitle()).join('')
+    const name = this.words.map((word) => new ScalaWord(word).toTitle()).join('')
 
     return /^\p{Lu}/u.test(name) ? name : `X${name}`
   }
@@ -52,7 +52,7 @@ export class ScalaName {
 
     const name = [
       new ScalaWord(first).toLower(),
-      ...rest.map(word => new ScalaWord(word).toTitle())
+      ...rest.map((word) => new ScalaWord(word).toTitle()),
     ].join('')
 
     if (name === '') {
@@ -94,6 +94,8 @@ class ScalaWord {
     // By code point: a letter outside the Basic Multilingual Plane is two units.
     const [first = '', ...rest] = Array.from(this.text)
 
-    return `${first.toUpperCase().replaceAll(NOT_LETTER_OR_DIGIT, '')}${new ScalaWord(rest.join('')).toLower()}`
+    return `${first.toUpperCase().replaceAll(NOT_LETTER_OR_DIGIT, '')}${
+      new ScalaWord(rest.join('')).toLower()
+    }`
   }
 }

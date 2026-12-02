@@ -11,7 +11,7 @@ const toEscape = (code: number): string =>
  */
 const NEEDS_ESCAPE = new RegExp(
   `[${toEscape(0x7f)}-${toEscape(0x9f)}${toEscape(0x2028)}${toEscape(0x2029)}${toEscape(0xfeff)}]`,
-  'g'
+  'g',
 )
 
 /**
@@ -25,4 +25,4 @@ const NEEDS_ESCAPE = new RegExp(
  * break or a mark in the middle of a literal.
  */
 export const toStringLiteral = (value: string): string =>
-  JSON.stringify(value).replaceAll(NEEDS_ESCAPE, character => toEscape(character.charCodeAt(0)))
+  JSON.stringify(value).replaceAll(NEEDS_ESCAPE, (character) => toEscape(character.charCodeAt(0)))

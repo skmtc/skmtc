@@ -1,5 +1,5 @@
-// No own-path export in @skmtc/core: ImportBase.
-import { ImportBase } from '@skmtc/core'
+import { ImportBase } from '@skmtc/core/ImportBase'
+import { ScalaList } from '@/src/ScalaList.ts'
 
 /** The name that imports every member of a package: `import io.circe.syntax.*`. */
 export const WILDCARD = '*'
@@ -74,9 +74,22 @@ export class ScalaImport extends ImportBase {
     const selector = names.includes(WILDCARD)
       ? WILDCARD
       : names.length === 1
-        ? first
-        : `{${names.join(', ')}}`
+      ? first
+      : new ScalaSelectors(names)
 
     return `import ${this.module}.${selector}`
+  }
+}
+
+/** More than one name of a package, in braces: `{Decoder, Encoder}`. */
+class ScalaSelectors {
+  names: ScalaList
+
+  constructor(names: string[]) {
+    this.names = ScalaList.toArguments(names)
+  }
+
+  toString(): string {
+    return `{${this.names}}`
   }
 }

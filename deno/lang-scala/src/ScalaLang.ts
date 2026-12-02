@@ -1,11 +1,10 @@
-// No own-path export in @skmtc/core: Lang.
-import type { Lang } from '@skmtc/core'
+import type { Lang } from '@skmtc/core/Lang'
 import invariant from 'tiny-invariant'
 import { dirname } from '@std/path/posix/dirname'
 import { ScalaFile } from '@/src/ScalaFile.ts'
 import { ScalaDefinition } from '@/src/ScalaDefinition.ts'
 import { ScalaImport } from '@/src/ScalaImport.ts'
-import { ScalaIdentifier, isScalaIdentifier } from '@/src/ScalaIdentifier.ts'
+import { isScalaIdentifier, ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
 import { toScalaEntityType } from '@/src/createIdentifier.ts'
 
 /**
@@ -25,7 +24,7 @@ export const scala: Lang = {
   toDefinition: ({ context, identifier, value, description }) => {
     invariant(
       isScalaIdentifier(identifier),
-      `ScalaDefinition needs a ScalaIdentifier to render '${identifier.name}', got a foreign identifier`
+      `ScalaDefinition needs a ScalaIdentifier to render '${identifier.name}', got a foreign identifier`,
     )
 
     return new ScalaDefinition({ context, identifier, value, description })
@@ -38,5 +37,5 @@ export const scala: Lang = {
     new ScalaIdentifier({ name, exported, type: toScalaEntityType(type) }),
 
   // A name is one definition in a package, and a folder is a package.
-  toNameScope: ({ path }) => dirname(path)
+  toNameScope: ({ path }) => dirname(path),
 }

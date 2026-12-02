@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** Constructor arguments for {@link ScalaOption}. */
 export type ScalaOptionArgs = {

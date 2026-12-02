@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
 import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 

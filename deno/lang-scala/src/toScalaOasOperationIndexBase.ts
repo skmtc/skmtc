@@ -1,8 +1,9 @@
-// No own-path export in @skmtc/core: toOasOperationIndexBase, matchDefinitions,
-// FindDefinitionsQuery, OasOperationIndexBaseConfig.
-import { matchDefinitions, toOasOperationIndexBase } from '@skmtc/core'
-import type { FindDefinitionsQuery, OasOperationIndexBaseConfig } from '@skmtc/core'
-import type { DefinitionBase, IdentifierBase } from '@skmtc/core/dsl'
+import { matchDefinitions } from '@skmtc/core/CodeFileBase'
+import { toOasOperationIndexBase } from '@skmtc/core/toOasOperationIndexBase'
+import type { FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
+import type { OasOperationIndexBaseConfig } from '@skmtc/core/toOasOperationIndexBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { ScalaSnippet } from '@/src/ScalaSnippet.ts'
 import { register, type ScalaRegisterArgs } from '@/src/register.ts'
 import { isScalaIdentifier, type ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
@@ -33,12 +34,15 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  * operation base.
  */
 export const toScalaOasOperationIndexBase = <EnrichmentType = undefined>(
-  config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, ScalaIdentifierType>>
+  config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, ScalaIdentifierType>>,
 ) => {
-  return class extends toOasOperationIndexBase(ScalaSnippet, { ...config, accepts: acceptsMember }) {
+  return class
+    extends toOasOperationIndexBase(ScalaSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
-      return matchDefinitions(this.definitions, query, identifier =>
-        isScalaIdentifier(identifier) ? identifier.type : undefined
+      return matchDefinitions(
+        this.definitions,
+        query,
+        (identifier) => isScalaIdentifier(identifier) ? identifier.type : undefined,
       )
     }
 

@@ -1,16 +1,16 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaMembers } from '@/src/ScalaMembers.ts'
-import type { ScalaListItem } from '@/src/ScalaList.ts'
+import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaTrait}. */
 export type ScalaTraitArgs = {
   /** The type that a class must have to extend the trait: `Client`. */
-  selfType: string
+  selfType?: string
   members: ScalaListItem<Stringable>[]
 }
 
 /**
- * What a trait with a self type renders after its name: the self type,
+ * What a trait renders after its name: its self type, when it has one,
  * and then each member.
  *
  * ```scala
@@ -24,18 +24,29 @@ export type ScalaTraitArgs = {
  * renders, so the array can grow after the constructor.
  */
 export class ScalaTrait {
-  selfType: string
+  selfType: ScalaSelfType | undefined
   members: ScalaMembers
 
   constructor({ selfType, members }: ScalaTraitArgs) {
-    this.selfType = selfType
+    this.selfType = selfType === undefined ? undefined : new ScalaSelfType(selfType)
     this.members = new ScalaMembers(members)
   }
 
   toString(): string {
     return `:
-  this: ${this.selfType} =>
+${ScalaList.toParagraphs([this.selfType, this.members])}`
+  }
+}
 
-${this.members}`
+/** The self type of a trait, as the first line of its body: `this: Client =>`. */
+class ScalaSelfType {
+  type: string
+
+  constructor(type: string) {
+    this.type = type
+  }
+
+  toString(): string {
+    return `  this: ${this.type} =>`
   }
 }

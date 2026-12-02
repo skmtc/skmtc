@@ -1,6 +1,7 @@
-import { DefinitionBase } from '@skmtc/core/dsl'
-import type { GeneratedValue } from '@skmtc/core/dsl'
+import { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import type { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
 
@@ -9,23 +10,24 @@ export type ScalaDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: ScalaIdentifier
   value: Value
-  /** The comment above the declaration. With none, it is the `description` of the value. */
-  description?: string
+  /** The comment above the declaration. With none, it is the `doc` of the value. */
+  description?: Stringable
 }
 
 /**
  * A value that has a comment above its declaration. Scala writes the
- * description of a declaration above it, where the value cannot render
- * it. A value with a `description` field gives it to its definition.
+ * comment of a declaration above it, where the value cannot render it. A
+ * value with a `doc` field gives it to its definition: a
+ * {@link ScalaDoc}, which the definition renders with the file.
  */
 export type ScalaDocumented = {
-  description: string | undefined
+  doc: Stringable
 }
 
-/** Whether a definition's value carries a description for its declaration. */
+/** Whether a definition's value carries the comment of its declaration. */
 export const isScalaDocumented = (value: unknown): value is ScalaDocumented =>
-  typeof value === 'object' && value !== null && 'description' in value &&
-  (typeof value.description === 'string' || value.description === undefined)
+  typeof value === 'object' && value !== null && 'doc' in value && typeof value.doc === 'object' &&
+  value.doc !== null
 
 /**
  * Scala's definition: the comment of the declaration, the head that the
@@ -39,21 +41,21 @@ export const isScalaDocumented = (value: unknown): value is ScalaDocumented =>
  * ```
  *
  * The engine passes no description for a projection, so the value
- * carries it: see {@link ScalaDocumented}. A `description` argument comes
- * first.
+ * carries the comment: see {@link ScalaDocumented}. A `description`
+ * argument comes first.
  */
 export class ScalaDefinition<
-  Value extends GeneratedValue = GeneratedValue
+  Value extends GeneratedValue = GeneratedValue,
 > extends DefinitionBase<Value> {
   declare identifier: ScalaIdentifier
-  doc: ScalaDoc
+  doc: Stringable
 
   constructor({ context, identifier, value, description }: ScalaDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    const valueDescription = isScalaDocumented(value) ? value.description : undefined
-
-    this.doc = new ScalaDoc(description ?? valueDescription)
+    this.doc = description === undefined && isScalaDocumented(value)
+      ? value.doc
+      : new ScalaDoc({ description })
   }
 
   override toString(): string {

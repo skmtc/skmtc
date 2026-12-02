@@ -1,5 +1,4 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { ScalaFile } from '@/src/ScalaFile.ts'
 import { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
 import { ScalaImport } from '@/src/ScalaImport.ts'
@@ -12,9 +11,8 @@ import {
   createEnum,
   createTrait,
   createType,
-  toScalaEntityType
+  toScalaEntityType,
 } from '@/src/createIdentifier.ts'
-import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { toPackageName } from '@/src/toPackageName.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -88,7 +86,10 @@ Deno.test('toPackageName starts below the root of the Scala sources', () => {
 
 Deno.test('toPackageName takes the last folder of a basePath with no root of sources', () => {
   assertEquals(toPackageName('@/Pet.scala', { basePath: './sdk/pet-store' }), 'petstore')
-  assertEquals(toPackageName('@/models/Pet.scala', { basePath: './sdk/pet-store' }), 'petstore.models')
+  assertEquals(
+    toPackageName('@/models/Pet.scala', { basePath: './sdk/pet-store' }),
+    'petstore.models',
+  )
   assertEquals(toPackageName('@/Pet.scala', undefined), 'api')
   assertEquals(toPackageName('@/models/Pet.scala', {}), 'api.models')
 })
@@ -97,28 +98,6 @@ Deno.test('toPackageName writes a part that is not a plain name in backticks', (
   assertEquals(toPackageName('@/type/Pet.scala', { basePath: './2024' }), '`2024`.`type`')
   // A folder with no letter and no digit adds no part.
   assertEquals(toPackageName('@/--/Pet.scala', { basePath: './acme' }), 'acme')
-})
-
-Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
-  assertEquals(
-    toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', 'shipTo'])),
-    'OrderShipTo'
-  )
-  assertEquals(
-    toInlineTypeName(
-      new StackTrail(['components', 'schemas', 'Order', 'properties', 'lines', 'items'])
-    ),
-    'OrderLinesItem'
-  )
-  // A property named as a keyword of the document is a key, and adds itself.
-  assertEquals(
-    toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', 'items'])),
-    'OrderItems'
-  )
-  assertEquals(
-    toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', '_'])),
-    'OrderU95'
-  )
 })
 
 Deno.test('ScalaIdentifier renders the head of each kind of declaration', () => {
@@ -130,21 +109,24 @@ Deno.test('ScalaIdentifier renders the head of each kind of declaration', () => 
   assertEquals(`${createDef('getApiPets')}`, 'def getApiPets')
   assertEquals(
     `${new ScalaIdentifier({ name: 'Pet', type: 'caseClass', exported: false })}`,
-    'private final case class Pet'
+    'private final case class Pet',
   )
   assertThrows(() => toScalaEntityType('interface'), Error, 'Unknown Scala entity type: interface')
 })
 
 Deno.test('ScalaImport renders one name, a sorted list of names, or the wildcard', () => {
-  assertEquals(`${new ScalaImport({ module: 'io.circe', names: ['Json'] })}`, 'import io.circe.Json')
+  assertEquals(
+    `${new ScalaImport({ module: 'io.circe', names: ['Json'] })}`,
+    'import io.circe.Json',
+  )
   assertEquals(
     `${new ScalaImport({ module: 'io.circe', names: ['Encoder', 'Decoder', 'Encoder'] })}`,
-    'import io.circe.{Decoder, Encoder}'
+    'import io.circe.{Decoder, Encoder}',
   )
   // The trap: a wildcard beside a name imports the name twice.
   assertEquals(
     `${new ScalaImport({ module: 'io.circe.syntax', names: ['EncoderOps', '*'] })}`,
-    'import io.circe.syntax.*'
+    'import io.circe.syntax.*',
   )
 })
 
@@ -156,7 +138,7 @@ Deno.test('ScalaFile renders no import of a file of its own package', () => {
     new ScalaImport({ module: '@/shared/Money.scala', names: ['Money'] }),
     new ScalaImport({ module: 'java.util', names: ['UUID'] }),
     new ScalaImport({ module: 'io.circe', names: ['Encoder'] }),
-    new ScalaImport({ module: 'io.circe', names: ['Decoder'] })
+    new ScalaImport({ module: 'io.circe', names: ['Decoder'] }),
   ])
 
   assertEquals(
@@ -168,7 +150,7 @@ package petstore
 import io.circe.{Decoder, Encoder}
 import java.util.UUID
 import petstore.shared.Money
-`
+`,
   )
 })
 
@@ -182,8 +164,8 @@ Deno.test('ScalaFile refuses a re-export', () => {
   const file = new ScalaFile({ path: '@/Pet.scala', settings: undefined })
 
   assertThrows(
-    () => file.addReExports([{ mergeKey: () => 'a', merge: other => other, toString: () => '' }]),
+    () => file.addReExports([{ mergeKey: () => 'a', merge: (other) => other, toString: () => '' }]),
     Error,
-    'lang-scala writes none'
+    'lang-scala writes none',
   )
 })

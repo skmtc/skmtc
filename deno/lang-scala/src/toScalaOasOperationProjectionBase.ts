@@ -1,6 +1,5 @@
-// No own-path export in @skmtc/core: OasOperationProjectionBaseConfig.
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
-import { toOasOperationProjectionBase } from '@skmtc/core/dsl'
+import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
+import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import { ScalaSnippet } from '@/src/ScalaSnippet.ts'
 import { register, type ScalaRegisterArgs } from '@/src/register.ts'
 import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
@@ -18,9 +17,9 @@ import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
  */
 export const toScalaOasOperationProjectionBase = <
   EnrichmentType = undefined,
-  ProjectionOptions = undefined
+  ProjectionOptions = undefined,
 >(
-  config: OasOperationProjectionBaseConfig<EnrichmentType, ScalaIdentifierType, ProjectionOptions>
+  config: OasOperationProjectionBaseConfig<EnrichmentType, ScalaIdentifierType, ProjectionOptions>,
 ) => {
   return class extends toOasOperationProjectionBase(ScalaSnippet, config) {
     register(args: ScalaRegisterArgs): void {

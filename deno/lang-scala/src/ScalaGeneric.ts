@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaGeneric}. */

@@ -1,61 +1,51 @@
 # @skmtc/lang-scala
 
-The Scala target-language layer for Skmtc generators. A generator that
-imports its snippet base and its projection bases from this package
-writes Scala.
+The Scala target-language layer for Skmtc generators. A generator that imports its snippet base and
+its projection bases from this package writes Scala.
 
 Renders: `'.scala'`. Generated code targets Scala 3.3 or later.
 
-**Status:** not published. Two generators in `skmtc-generators` use it:
-`@skmtc/gen-scala-circe` (models) and `@skmtc/gen-scala-sttp` (an SDK).
+**Status:** not published. Two generators in `skmtc-generators` use it: `@skmtc/gen-scala-circe`
+(models) and `@skmtc/gen-scala-sttp` (an SDK).
 
 ## What is in it
 
-Each module has an export path of its own. Import
-`@skmtc/lang-scala/ScalaSnippet`, and not the package root.
+Each module has an export path of its own. Import `@skmtc/lang-scala/ScalaSnippet`, and not the
+package root.
 
-| Group | Exports |
-|---|---|
-| The language seam | `scala`, `ScalaSnippet`, `ScalaFile`, `ScalaImport`, `ScalaIdentifier`, `ScalaDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toScalaModelProjectionBase`, `toScalaOasOperationProjectionBase`, `toScalaOasOperationIndexBase` |
-| Identifier kinds | `createCaseClass`, `createEnum`, `createType`, `createClass`, `createTrait`, `createDef` |
-| Producers | `ScalaCaseClass`, `ScalaField`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaGeneric`, `ScalaIndented`, `ScalaList`, `ScalaDoc`, `ScalaClass`, `ScalaTrait`, `ScalaMembers`, `ScalaMethod`, `ScalaParameter`, `ScalaChain` |
-| Names and literals | `ScalaName`, `ScalaNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toPackageName` |
+| Group              | Exports                                                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The language seam  | `scala`, `ScalaSnippet`, `ScalaFile`, `ScalaImport`, `ScalaIdentifier`, `ScalaDefinition`, `register`, `defineAndRegister`                                                                                                                      |
+| Projection bases   | `toScalaModelProjectionBase`, `toScalaOasOperationProjectionBase`, `toScalaOasOperationIndexBase`                                                                                                                                               |
+| Identifier kinds   | `createCaseClass`, `createEnum`, `createType`, `createClass`, `createTrait`, `createDef`                                                                                                                                                        |
+| Producers          | `ScalaCaseClass`, `ScalaField`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaGeneric`, `ScalaIndented`, `ScalaList`, `ScalaDoc`, `ScalaClass`, `ScalaTrait`, `ScalaMembers`, `ScalaMethod`, `ScalaParameter`, `ScalaChain` |
+| Names and literals | `ScalaName`, `ScalaNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `toPackageName`                                                                                                                                         |
 
 ## What Scala changes
 
-- **A folder is a package.** Every file of one folder is in one package,
-  and a file reads a name of its package with no import. The import
-  that the engine registers for a definition in another file of the
-  folder renders nothing. An import of a file in another folder renders
-  with the package of that file.
-- **The `package` line comes from the folders.** `'@/'` is the project's
-  `basePath`. The package starts below the last folder of `basePath`
-  that is named `scala` or `scala-…`: a `basePath` of
-  `./src/main/scala/com/acme/petstore` gives `package com.acme.petstore`.
-  With no such folder, the last folder of `basePath` is the first part
-  of the package. With no `basePath`, the package is `api`.
-- **Scala imports names from a package.** `register` takes the names by
-  package: `imports: { 'io.circe': ['Decoder', 'Encoder'] }`. The name
-  `'*'` imports every member. The file renders one sorted line for each
-  package.
-- **A value that can be absent is an `Option`.** Scala types have no
-  `null`. `ScalaOption` writes `Option[String]`.
-- **A keyword is a name in backticks.** `ScalaName` writes a name of the
-  document as a type (`PetId`) or as a term (`petId`). A term that is a
-  keyword is in backticks (`` `type` ``). A term that is a member of
-  every case class gets another name (`notifyValue`).
-- **Indentation is syntax.** Scala 3 reads the indentation of a line as
-  the block it belongs to. A producer renders its lines from column 0,
-  and `ScalaIndented` adds two spaces for each level.
-- **A comment is above its declaration.** A definition reads the
-  `description` field of its value and writes it as a documentation
-  comment.
-- **A method is a member of a class.** An Index is a class, and its
-  members are the methods: give the `definitions` array of the Index to
-  a `ScalaClass`, which reads it when it renders. A member projection
-  states `toIndex: () => TheIndex` and no `toExportPath`.
-- **A generated file says so.** Each file starts with
-  `// Generated by Skmtc. Do not edit.`.
-- **No formatter runs.** A project sets `settings.formatter` to
-  `"scalafmt"`.
+- **A folder is a package.** Every file of one folder is in one package, and a file reads a name of
+  its package with no import. The import that the engine registers for a definition in another file
+  of the folder renders nothing. An import of a file in another folder renders with the package of
+  that file.
+- **The `package` line comes from the folders.** `'@/'` is the project's `basePath`. The package
+  starts below the last folder of `basePath` that is named `scala` or `scala-…`: a `basePath` of
+  `./src/main/scala/com/acme/petstore` gives `package com.acme.petstore`. With no such folder, the
+  last folder of `basePath` is the first part of the package. With no `basePath`, the package is
+  `api`.
+- **Scala imports names from a package.** `register` takes the names by package:
+  `imports: { 'io.circe': ['Decoder', 'Encoder'] }`. The name `'*'` imports every member. The file
+  renders one sorted line for each package.
+- **A value that can be absent is an `Option`.** Scala types have no `null`. `ScalaOption` writes
+  `Option[String]`.
+- **A keyword is a name in backticks.** `ScalaName` writes a name of the document as a type
+  (`PetId`) or as a term (`petId`). A term that is a keyword is in backticks (`` `type` ``). A term
+  that is a member of every case class gets another name (`notifyValue`).
+- **Indentation is syntax.** Scala 3 reads the indentation of a line as the block it belongs to. A
+  producer renders its lines from column 0, and `ScalaIndented` adds two spaces for each level.
+- **A comment is above its declaration.** A definition reads the `description` field of its value
+  and writes it as a documentation comment.
+- **A method is a member of a class.** An Index is a class, and its members are the methods: give
+  the `definitions` array of the Index to a `ScalaClass`, which reads it when it renders. A member
+  projection states `toIndex: () => TheIndex` and no `toExportPath`.
+- **A generated file says so.** Each file starts with `// Generated by Skmtc. Do not edit.`.
+- **No formatter runs.** A project sets `settings.formatter` to `"scalafmt"`.

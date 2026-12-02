@@ -1,7 +1,8 @@
-// No own-path export in @skmtc/core: CodeFileBase, FileIndex, ImportBase, ReExportBase.
-import { CodeFileBase, FileIndex } from '@skmtc/core'
-import type { ImportBase, ReExportBase } from '@skmtc/core'
-import type { DefinitionBase } from '@skmtc/core/dsl'
+import { CodeFileBase } from '@skmtc/core/CodeFileBase'
+import { FileIndex } from '@skmtc/core/FileIndex'
+import type { ImportBase } from '@skmtc/core/ImportBase'
+import type { ReExportBase } from '@skmtc/core/ReExportBase'
+import type { DefinitionBase } from '@skmtc/core/Definition'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { hasScalaImportFields, ScalaImport } from '@/src/ScalaImport.ts'
@@ -43,7 +44,7 @@ export class ScalaFile extends CodeFileBase {
 
   /** The definitions of the file, by name. The first one of a name stays. */
   index: FileIndex<DefinitionBase> = new FileIndex<DefinitionBase>({
-    typeOf: identifier => (identifier instanceof ScalaIdentifier ? identifier.type : undefined)
+    typeOf: (identifier) => (identifier instanceof ScalaIdentifier ? identifier.type : undefined),
   })
 
   /** Imports by the package they read. */
@@ -60,7 +61,7 @@ export class ScalaFile extends CodeFileBase {
     for (const entry of incoming) {
       if (!hasScalaImportFields(entry)) {
         throw new Error(
-          `Cannot add a ${entry.constructor.name} to '${this.path}': it is not a Scala import`
+          `Cannot add a ${entry.constructor.name} to '${this.path}': it is not a Scala import`,
         )
       }
 
@@ -86,13 +87,13 @@ export class ScalaFile extends CodeFileBase {
   override toString(): string {
     const imports = Array.from(this.imports.keys())
       .toSorted()
-      .map(module => this.imports.get(module))
+      .map((module) => this.imports.get(module))
 
     const sections = ScalaList.toParagraphs([
       this.custom ?? GENERATED_NOTICE,
       this.packageName === '' ? undefined : `package ${this.packageName}`,
       imports.length === 0 ? undefined : ScalaList.toLines(imports),
-      ...this.index.definitions.values()
+      ...this.index.definitions.values(),
     ])
 
     return `${sections}\n`

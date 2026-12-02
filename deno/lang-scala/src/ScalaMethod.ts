@@ -1,9 +1,10 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
 import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaMethod}. */
 export type ScalaMethodArgs = {
+  /** Each is a {@link import('@/src/ScalaParameter.ts').ScalaParameter}. */
   parameters: ScalaListItem<Stringable>[]
   /** The type of the value that the method gives. */
   result: Stringable
@@ -54,49 +55,8 @@ export class ScalaParameters {
   }
 
   toString(): string {
-    return this.parameters.values.length === 0
-      ? '()'
-      : `(
+    return this.parameters.values.length === 0 ? '()' : `(
 ${new ScalaIndented(this.parameters)}
 )`
-  }
-}
-
-/** Constructor arguments for {@link ScalaParameter}. */
-export type ScalaParameterArgs = {
-  /** The Scala name: {@link import('@/src/ScalaName.ts').ScalaName.toTerm}. */
-  name: string
-  type: Stringable
-  /** The value of the parameter when the caller gives none: `None`. */
-  defaultValue?: Stringable
-}
-
-/** One parameter of a method: `petId: Long`, `limit: Option[Long] = None`. */
-export class ScalaParameter {
-  name: string
-  type: Stringable
-  defaultValue: ScalaDefaultValue | undefined
-
-  constructor({ name, type, defaultValue }: ScalaParameterArgs) {
-    this.name = name
-    this.type = type
-    this.defaultValue = defaultValue === undefined ? undefined : new ScalaDefaultValue(defaultValue)
-  }
-
-  toString(): string {
-    return `${this.name}: ${this.type}${this.defaultValue ?? ''}`
-  }
-}
-
-/** The default value of a parameter, with the sign before it: ` = None`. */
-class ScalaDefaultValue {
-  value: Stringable
-
-  constructor(value: Stringable) {
-    this.value = value
-  }
-
-  toString(): string {
-    return ` = ${this.value}`
   }
 }

@@ -54,16 +54,16 @@ export const toPackageFolder = (path: string): string => {
  */
 export const toPackageName = (path: string, settings: ClientSettings | undefined): string => {
   const base = toWorkspacePath(settings?.basePath ?? '').split('/')
-  const root = base.findLastIndex(folder => SOURCE_ROOT.test(folder))
+  const root = base.findLastIndex((folder) => SOURCE_ROOT.test(folder))
 
   const folders = [
     ...(root === -1 ? [base.at(-1) || DEFAULT_PACKAGE] : base.slice(root + 1)),
-    ...toPackageFolder(path).split('/')
+    ...toPackageFolder(path).split('/'),
   ]
 
   return folders
-    .map(folder => folder.toLowerCase().replaceAll(/[^a-z0-9_]/g, ''))
-    .filter(part => part !== '')
-    .map(part => (PLAIN_PART.test(part) && !scalaKeywords.has(part) ? part : `\`${part}\``))
+    .map((folder) => folder.toLowerCase().replaceAll(/[^a-z0-9_]/g, ''))
+    .filter((part) => part !== '')
+    .map((part) => (PLAIN_PART.test(part) && !scalaKeywords.has(part) ? part : `\`${part}\``))
     .join('.')
 }

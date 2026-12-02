@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** An item of a {@link ScalaList}. `undefined` and `null` are absent items. */
 export type ScalaListItem<Item extends Stringable> = Item | undefined | null

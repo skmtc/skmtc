@@ -1,12 +1,12 @@
-// No own-path export in @skmtc/core: Lang.
-import type { Lang } from '@skmtc/core'
-import { SnippetBase, type GeneratedValue } from '@skmtc/core/dsl'
+import type { Lang } from '@skmtc/core/Lang'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
 import { scala } from '@/src/ScalaLang.ts'
 import {
-  register,
   defineAndRegister,
+  register,
+  type ScalaDefineAndRegisterArgs,
   type ScalaRegisterArgs,
-  type ScalaDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { ScalaDefinition } from '@/src/ScalaDefinition.ts'
 
@@ -31,7 +31,7 @@ export class ScalaSnippet extends SnippetBase {
 
   /** Makes a {@link ScalaDefinition} from `value` and registers it at `destinationPath`. */
   defineAndRegister<Value extends GeneratedValue>(
-    args: ScalaDefineAndRegisterArgs<Value>
+    args: ScalaDefineAndRegisterArgs<Value>,
   ): ScalaDefinition<Value> {
     return defineAndRegister(this.context, args)
   }

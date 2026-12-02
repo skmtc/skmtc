@@ -49,7 +49,7 @@ export const scalaKeywords: ReadonlySet<string> = new Set([
   'var',
   'while',
   'with',
-  'yield'
+  'yield',
 ])
 
 /**
@@ -69,5 +69,5 @@ export const scalaMemberNames: ReadonlySet<string> = new Set([
   'productIterator',
   'productPrefix',
   'toString',
-  'wait'
+  'wait',
 ])

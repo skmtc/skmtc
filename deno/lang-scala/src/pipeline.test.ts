@@ -6,11 +6,13 @@
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { StackTrail } from '@skmtc/core/StackTrail'
-import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
-import type { ModelProjectionConstructorArgs } from '@skmtc/core/dsl'
+import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
+import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { OpenAPIV3 } from 'openapi-types'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { ScalaCaseClass, ScalaField } from '@/src/ScalaCaseClass.ts'
+import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
+import { ScalaDoc } from '@/src/ScalaDoc.ts'
+import { ScalaParameter } from '@/src/ScalaParameter.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { scala } from '@/src/ScalaLang.ts'
 import { createType, type ScalaEntityType } from '@/src/createIdentifier.ts'
@@ -21,29 +23,29 @@ const ID = '@test/gen-scala'
 
 const KINDS = new Map<string, ScalaEntityType>([
   ['Pet', 'caseClass'],
-  ['PetStatus', 'enum']
+  ['PetStatus', 'enum'],
 ])
 
 const ModelBase = toScalaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: ({ refName }) => ({ type: KINDS.get(refName) ?? 'type' }),
-  toExportPath: ({ ref }) => `@/${ref.refName === 'Money' ? 'shared/' : ''}${ref.refName}.scala`
+  toExportPath: ({ ref }) => `@/${ref.refName === 'Money' ? 'shared/' : ''}${ref.refName}.scala`,
 })
 
 type Args = ModelProjectionConstructorArgs<EmptyEnrichments>
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
+  doc = new ScalaDoc({ description: 'A pet.' })
   value: ScalaCaseClass
 
   constructor(args: Args) {
     super(args)
 
     this.value = new ScalaCaseClass([
-      new ScalaField({ name: 'id', type: 'UUID' }),
-      new ScalaField({ name: 'status', type: 'PetStatus' }),
-      new ScalaField({ name: 'price', type: 'Money' })
+      new ScalaParameter({ name: 'id', type: 'UUID' }),
+      new ScalaParameter({ name: 'status', type: 'PetStatus' }),
+      new ScalaParameter({ name: 'price', type: 'Money' }),
     ])
 
     this.register({
@@ -52,8 +54,8 @@ class PetModel extends ModelBase {
         // A file of the same folder: Scala reads its names with no import.
         '@/PetStatus.scala': ['PetStatus'],
         // A file of another folder is in another package.
-        '@/shared/Money.scala': ['Money']
-      }
+        '@/shared/Money.scala': ['Money'],
+      },
     })
   }
 
@@ -74,9 +76,9 @@ class PetStatusModel extends ModelBase {
         new ScalaEnumCase({
           name: 'Sold',
           parent: this.settings.identifier.name,
-          arguments: [toStringLiteral('sold')]
-        })
-      ]
+          arguments: [toStringLiteral('sold')],
+        }),
+      ],
     })
   }
 
@@ -94,7 +96,7 @@ class MoneyModel extends ModelBase {
 const MODELS = new Map<string, typeof PetModel | typeof PetStatusModel | typeof MoneyModel>([
   ['Pet', PetModel],
   ['PetStatus', PetStatusModel],
-  ['Money', MoneyModel]
+  ['Money', MoneyModel],
 ])
 
 const entry = toModelEntry<EmptyEnrichments>({
@@ -107,7 +109,7 @@ const entry = toModelEntry<EmptyEnrichments>({
     if (model !== undefined) {
       context.insertModel(model, ref)
     }
-  }
+  },
 })
 
 const document: OpenAPIV3.Document = {
@@ -118,9 +120,9 @@ const document: OpenAPIV3.Document = {
     schemas: {
       Pet: { type: 'object' },
       PetStatus: { type: 'string', enum: ['sold'] },
-      Money: { type: 'number' }
-    }
-  }
+      Money: { type: 'number' },
+    },
+  },
 }
 
 const generate = () =>
@@ -136,7 +138,7 @@ const generate = () =>
       typeof toArtifacts
     >[0]['toGeneratorConfigMap'],
     startAt: 0,
-    silent: true
+    silent: true,
   })
 
 Deno.test('a run writes one Scala file for each model, with no error', () => {
@@ -147,7 +149,7 @@ Deno.test('a run writes one Scala file for each model, with no error', () => {
   assertEquals(Object.keys(artifacts).toSorted(), [
     'src/main/scala/petstore/Pet.scala',
     'src/main/scala/petstore/PetStatus.scala',
-    'src/main/scala/petstore/shared/Money.scala'
+    'src/main/scala/petstore/shared/Money.scala',
   ])
 })
 
@@ -169,7 +171,7 @@ final case class Pet(
   status: PetStatus,
   price: Money
 )
-`
+`,
   )
 })
 
@@ -180,7 +182,7 @@ Deno.test('an enum and a type alias render the head of their kind', () => {
     artifacts['src/main/scala/petstore/PetStatus.scala'],
     `enum PetStatus(val value: String):
   case Sold extends PetStatus("sold")
-`
+`,
   )
   assertEquals(
     artifacts['src/main/scala/petstore/shared/Money.scala'],
@@ -189,7 +191,7 @@ Deno.test('an enum and a type alias render the head of their kind', () => {
 package petstore.shared
 
 type Money = BigDecimal
-`
+`,
   )
 })
 

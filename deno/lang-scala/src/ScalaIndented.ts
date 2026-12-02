@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core/dsl'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 /** Options for {@link ScalaIndented}. */
 export type ScalaIndentedOptions = {
@@ -28,7 +28,7 @@ export class ScalaIndented {
 
     return `${this.content}`
       .split('\n')
-      .map(line => (line === '' ? '' : `${indent}${line}`))
+      .map((line) => (line === '' ? '' : `${indent}${line}`))
       .join('\n')
   }
 }

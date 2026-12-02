@@ -1,6 +1,5 @@
-// No own-path export in @skmtc/core: ModelProjectionBaseConfig.
-import type { ModelProjectionBaseConfig } from '@skmtc/core'
-import { toModelProjectionBase } from '@skmtc/core/dsl'
+import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
+import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import { ScalaSnippet } from '@/src/ScalaSnippet.ts'
 import { register, type ScalaRegisterArgs } from '@/src/register.ts'
 import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
@@ -17,9 +16,9 @@ import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
  */
 export const toScalaModelProjectionBase = <
   EnrichmentType = undefined,
-  ProjectionOptions = undefined
+  ProjectionOptions = undefined,
 >(
-  config: ModelProjectionBaseConfig<EnrichmentType, ScalaIdentifierType, ProjectionOptions>
+  config: ModelProjectionBaseConfig<EnrichmentType, ScalaIdentifierType, ProjectionOptions>,
 ) => {
   return class extends toModelProjectionBase(ScalaSnippet, config) {
     register(args: ScalaRegisterArgs): void {

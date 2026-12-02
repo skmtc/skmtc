@@ -12,15 +12,16 @@
  *   {@link ScalaFile}, {@link ScalaImport}, {@link ScalaIdentifier},
  *   {@link ScalaDefinition}, the `register` functions and the three
  *   projection bases.
- * - Producers for Scala syntax: {@link ScalaCaseClass}, {@link ScalaField},
+ * - Producers for Scala syntax: {@link ScalaCaseClass}, {@link ScalaParameter},
  *   {@link ScalaEnum}, {@link ScalaEnumCase}, {@link ScalaObject},
- *   {@link ScalaOption}, {@link ScalaGeneric}, {@link ScalaIndented}, {@link ScalaList},
- *   {@link ScalaDoc}, {@link ScalaClass}, {@link ScalaTrait}, {@link ScalaMembers},
- *   {@link ScalaMethod}, {@link ScalaParameter} and {@link ScalaChain}. Each is a class that stores its parts and renders
- *   them in `toString()`.
+ *   {@link ScalaOption}, {@link ScalaGeneric}, {@link ScalaQualified},
+ *   {@link ScalaIndented}, {@link ScalaList}, {@link ScalaDoc},
+ *   {@link ScalaClass}, {@link ScalaTrait}, {@link ScalaMembers},
+ *   {@link ScalaMethod} and {@link ScalaChain}. Each is a class that stores
+ *   its parts and renders them in `toString()`.
  * - Names and literals: {@link ScalaName}, {@link ScalaNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType},
- *   {@link toStringLiteral}, {@link toPackageName}.
+ *   {@link scalaTypes}, {@link toStringLiteral}, {@link toPackageName},
+ *   {@link toGeneratedPath}.
  *
  * Generated code targets Scala 3.3 or later.
  */
@@ -33,25 +34,25 @@ export const fileExtensions = ['.scala'] as const
 
 export { scala } from '@/src/ScalaLang.ts'
 export { ScalaSnippet } from '@/src/ScalaSnippet.ts'
-export { ScalaFile, GENERATED_NOTICE, type ScalaFileArgs } from '@/src/ScalaFile.ts'
+export { GENERATED_NOTICE, ScalaFile, type ScalaFileArgs } from '@/src/ScalaFile.ts'
 export {
-  ScalaImport,
-  WILDCARD,
   hasScalaImportFields,
+  ScalaImport,
   type ScalaImportArgs,
-  type ScalaImportFields
+  type ScalaImportFields,
+  WILDCARD,
 } from '@/src/ScalaImport.ts'
 export {
-  ScalaIdentifier,
   isScalaIdentifier,
+  ScalaIdentifier,
   type ScalaIdentifierArgs,
-  type ScalaIdentifierType
+  type ScalaIdentifierType,
 } from '@/src/ScalaIdentifier.ts'
 export {
-  ScalaDefinition,
   isScalaDocumented,
+  ScalaDefinition,
   type ScalaDefinitionArgs,
-  type ScalaDocumented
+  type ScalaDocumented,
 } from '@/src/ScalaDefinition.ts'
 export {
   createCaseClass,
@@ -61,14 +62,14 @@ export {
   createTrait,
   createType,
   isScalaEntityType,
+  type ScalaEntityType,
   toScalaEntityType,
-  type ScalaEntityType
 } from '@/src/createIdentifier.ts'
 export {
-  register,
   defineAndRegister,
+  register,
+  type ScalaDefineAndRegisterArgs,
   type ScalaRegisterArgs,
-  type ScalaDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
 export { toScalaOasOperationProjectionBase } from '@/src/toScalaOasOperationProjectionBase.ts'
@@ -76,33 +77,34 @@ export { toScalaOasOperationIndexBase } from '@/src/toScalaOasOperationIndexBase
 
 export { ScalaList, type ScalaListItem, type ScalaListOptions } from '@/src/ScalaList.ts'
 export { ScalaIndented, type ScalaIndentedOptions } from '@/src/ScalaIndented.ts'
-export { ScalaDoc } from '@/src/ScalaDoc.ts'
+export {
+  ScalaDoc,
+  type ScalaDocArgs,
+  ScalaDocParam,
+  type ScalaDocParamArgs,
+} from '@/src/ScalaDoc.ts'
 export { ScalaOption, type ScalaOptionArgs } from '@/src/ScalaOption.ts'
 export { ScalaGeneric, type ScalaGenericArgs } from '@/src/ScalaGeneric.ts'
-export { ScalaCaseClass, ScalaField, type ScalaFieldArgs } from '@/src/ScalaCaseClass.ts'
+export { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
+export { ScalaParameter, type ScalaParameterArgs } from '@/src/ScalaParameter.ts'
+export { ScalaQualified, type ScalaQualifiedArgs } from '@/src/ScalaQualified.ts'
 export {
   ScalaEnum,
-  ScalaEnumCase,
   type ScalaEnumArgs,
-  type ScalaEnumCaseArgs
+  ScalaEnumCase,
+  type ScalaEnumCaseArgs,
 } from '@/src/ScalaEnum.ts'
 export { ScalaObject, type ScalaObjectArgs } from '@/src/ScalaObject.ts'
 export { ScalaMembers } from '@/src/ScalaMembers.ts'
 export { ScalaClass, type ScalaClassArgs } from '@/src/ScalaClass.ts'
 export { ScalaTrait, type ScalaTraitArgs } from '@/src/ScalaTrait.ts'
-export {
-  ScalaMethod,
-  ScalaParameter,
-  ScalaParameters,
-  type ScalaMethodArgs,
-  type ScalaParameterArgs
-} from '@/src/ScalaMethod.ts'
+export { ScalaMethod, type ScalaMethodArgs, ScalaParameters } from '@/src/ScalaMethod.ts'
 export { ScalaChain, type ScalaChainArgs } from '@/src/ScalaChain.ts'
 
 export { ScalaName } from '@/src/ScalaName.ts'
 export { ScalaNameScope } from '@/src/ScalaNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
+export { scalaTypes } from '@/src/scalaTypes.ts'
+export { toGeneratedPath } from '@/src/toGeneratedPath.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { DEFAULT_PACKAGE, toPackageFolder, toPackageName } from '@/src/toPackageName.ts'
 export { scalaKeywords, scalaMemberNames } from '@/src/keywords.ts'
