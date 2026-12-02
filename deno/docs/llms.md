@@ -18,7 +18,7 @@ A primer for AI coding assistants and agents working with Skmtc code. **Flat and
 | Pipeline phases | Parse, Generate, Render (engine) wrapped by Bootstrap, Spawn, Persist (CLI) |
 | Phase boundary | Worker boundary; host converts OAS to a JSON-cloneable v3 document |
 | Cross-generator coordination | `Map` cache keyed by `(name, exportPath)`, identifier and path are pure functions |
-| Output format | Unformatted TypeScript; no Prettier in pipeline |
+| Output format | Unformatted source code; no formatter in pipeline |
 | Customization model | `install` (JSR, enrichments only) or `clone` (source, edit anything) |
 | Settings file | `.skmtc/<project>/.settings/skmtc.config.json` (old name `client.json`: deprecated, still read; fix with `skmtc migrate config <project>`) |
 | Settings shape | `{ source, settings: { basePath, packages, skip, include, enrichments, parse } }` (`settings.parse` was `settings.system`, deprecated) |
@@ -99,7 +99,7 @@ The facts below pin the highest-drift corollaries of the model. These are the as
 
 5. **The variant axis fans out at the engine, not the generator.** A single source item can produce N Definitions via named variants under `enrichments[id][path][method]` (OAS operation) or `[id][refName]` (model). `'main'` is always present — the engine throws at start if a consumer wrote variants without it. Variants flow through `ContentSettings.variant`, the `GeneratorKey`'s trailing segment, and the per-call `variant` arg in every projection static method and entry callback. Cross-generator `insertOperation` / `insertModel` defaults to `'main'`; passing a non-`'main'` variant the peer doesn't declare throws at the Driver (`assertPeerVariantExists`). See [concepts/variants.md](concepts/variants.md).
 
-6. **The engine is language-blind; the import graph declares the language.** A generator imports its projection-base factories and snippet base from its language package (e.g. `toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — language enters the DSL class hierarchy at the lang package's snippet base, and the engine's Drivers read it off the projection class's inherited static (`projection.lang`) when creating files and building `Definition`s. Entries (`toOasOperationEntry` / `toModelEntry`) carry **no `lang` field**; `register` passes plain data (no `Lang`, no `createFile`, no `generatorId`). The lang package also owns the identifier factories (`createVariable` / `createType`), the TS syntax helpers (`List`, `FunctionParameter`, …), and `sanitizePropertyName` (moved from core under F5/F6 — note `17`); core's `Identifier` is neutral data (`name`, opaque `kind`, `exported`, opaque `typeName`) and `EntityType` no longer exists. For each language package and its release status, see [reference/languages.md](reference/languages.md). See [concepts/languages.md](concepts/languages.md).
+6. **The engine is language-blind; the import graph declares the language.** A generator imports its projection-base factories and snippet base from its language package (e.g. `toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — language enters the DSL class hierarchy at the lang package's snippet base, and the engine's Drivers read it off the projection class's inherited static (`projection.lang`) when creating files and building `Definition`s. Entries (`toOasOperationEntry` / `toModelEntry`) carry **no `lang` field**; `register` passes plain data (no `Lang`, no `createFile`, no `generatorId`). The lang package also owns the identifier factories (`createVariable` / `createType`), the TS syntax helpers (`List`, `FunctionParameter`, …), and `sanitizePropertyName` (moved from core under F5/F6 — note `17`); core's `Identifier` is neutral data (`name`, opaque `kind`, `exported`, opaque `typeName`) and `EntityType` no longer exists. Each output language has its own lang package. [reference/languages.md](reference/languages.md) gives each lang package and its release status. See [concepts/languages.md](concepts/languages.md).
 
 ---
 
@@ -176,7 +176,7 @@ Before stating any architectural claim from this document, verify against the ci
 
 ## What Skmtc is
 
-A code generator. Input: an OpenAPI document. Output: a tree of source files (TypeScript types, Zod schemas, React hooks, MSW mocks, forms, server routes) determined by installed generators. Generated files are idiomatic source code committed to the consumer's repo — TypeScript from the published stock generators; the language is set per generator by its lang package (see fact 6).
+A code generator. Input: an OpenAPI document. Output: a tree of source files (TypeScript types, Zod schemas, React hooks, MSW mocks, forms, server routes) determined by installed generators. Generated files are idiomatic source code committed to the consumer's repo. The lang package of each generator sets its language (see fact 6). [reference/languages.md](reference/languages.md) lists the languages.
 
 Engine = `@skmtc/core`. CLI = `@skmtc/cli`. Stock generators = `@skmtc/gen-*`.
 
@@ -186,7 +186,7 @@ Engine = `@skmtc/core`. CLI = `@skmtc/cli`. Stock generators = `@skmtc/gen-*`.
 - **Not a templating engine.** Template literals inside TS classes, not Mustache/Handlebars/EJS files.
 - **Not a plugin framework with a registry.** Generators are JSR packages or local TS files listed in `deno.json#imports`.
 - **Not configurable like most codegen tools.** Customization model is *clone the source*, not *pass a flag*.
-- **Not TypeScript-only at the engine level.** The engine is language-blind; language enters through lang packages (fact 6). For the output language of each stock generator, see [reference/languages.md](reference/languages.md).
+- **Not TypeScript-only.** The engine is language-blind; language enters via lang packages (fact 6). Stock generators write TypeScript and other languages. [reference/languages.md](reference/languages.md) lists each lang package and generator, with its release status.
 - **Not always local.** `GenerateArtifacts.generateWithSandboxApi` posts to a remote service; default is local Worker.
 
 ---
@@ -609,7 +609,7 @@ Self-contained playbooks. Read only the one you need.
 
 #### Fixing a same-name collision error
 
-Two **models** or two **operations** with one name do not fail by default. `settings.generate.deduplicate: increment` gives the second one a counter (`AuditLog2`, `createApiOrders2`) and a `DUPLICATE_NAME` warning in `manifest.parseIssues`. An inline definition that asks for the name of a model or an operation gets a counter too. To choose the names, change `toIdentifierName` in a clone or use the generator's name enrichment. Webhooks, and each definition with `deduplicate: none`, still throw.
+Two **models** with one name do not fail by default: `settings.generate.deduplicate: increment` gives the second one a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning in `manifest.parseIssues`. To choose the names, change `toIdentifierName` in a clone or use the generator's name enrichment. Operations and webhooks, and models with `deduplicate: none`, still throw.
 
 If you see `Registered definition mismatch: 'X' in file 'Y'`:
 

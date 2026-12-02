@@ -74,7 +74,7 @@ local `skmtc` binary is rebuilt when `@skmtc/cli` is part of the release
 `@skmtc/*` pins are rewritten and its version patch-bumped like any other
 dependent, and `deno task bump` works on it — but `release` never
 registry-checks or publishes it. Used for packages that don't exist on
-public jsr.io (the stub `lang-*` veneers, `mcp`, `openapi-overlays`);
+public jsr.io (such as `mcp`);
 publish those manually to the local/private JSR mirror when needed. The
 release fails fast if a publishable package pins a private one. To start
 publishing a private package on jsr.io: create it

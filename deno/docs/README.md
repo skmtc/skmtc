@@ -1,6 +1,6 @@
 # Skmtc
 
-Generate idiomatic TypeScript source code from an OpenAPI document. Types, validators, query hooks, mocks, forms, and server routes — all from one schema, in one run, all consistent with each other.
+Skmtc writes idiomatic source code from an OpenAPI document, in TypeScript or in [another language](reference/languages.md). Types, validators, query hooks, mocks, forms, and server routes — all from one schema, in one run, all consistent with each other.
 
 ```bash
 curl -fsSL https://skmtc.dev/install | sh
@@ -69,7 +69,7 @@ One schema, five files. Add a field, regenerate, all five update consistently. F
 
 **Wrong tool:**
 - You can't install Deno (the CLI runs on Deno; output runs anywhere).
-- You're not on a TypeScript stack.
+- No released generator writes your language or your library. [Languages and generators](reference/languages.md) lists the generators of each language.
 
 See [`explanation/comparison-to-other-tools.md`](explanation/comparison-to-other-tools.md).
 

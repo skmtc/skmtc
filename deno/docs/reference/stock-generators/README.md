@@ -7,6 +7,9 @@
 New here? Read the [overview](overview.md) for what the stock generators
 are and how to use them as starting points to clone and edit.
 
+This reference covers the TypeScript generators. For the generators of
+the other languages, see [Languages and generators](../languages.md).
+
 ## Catalog
 
 | Generator | Produces |

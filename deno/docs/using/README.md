@@ -3,9 +3,10 @@
 > Install generators, configure them, and run Skmtc to generate code
 > from your schemas.
 
-Skmtc generates TypeScript from an OpenAPI document — types,
-validators, query hooks, forms, mocks, and server routes, all from one
-schema in one run, all consistent with each other. Add a field to the
+Skmtc generates code from an OpenAPI document, in TypeScript and the
+other languages of [Languages and generators](../reference/languages.md).
+It writes types, validators, query hooks, forms, mocks, and server
+routes, all from one schema in one run, all consistent with each other. Add a field to the
 schema, regenerate, and every artifact updates together. The output is
 ordinary source code you commit; nothing Skmtc-specific runs in your
 app. Deciding whether Skmtc fits your project at all? Start with the
