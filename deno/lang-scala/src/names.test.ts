@@ -5,7 +5,15 @@ import { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
 import { ScalaImport } from '@/src/ScalaImport.ts'
 import { ScalaName } from '@/src/ScalaName.ts'
 import { ScalaNameScope } from '@/src/ScalaNameScope.ts'
-import { createCaseClass, createEnum, createType, toScalaEntityType } from '@/src/createIdentifier.ts'
+import {
+  createCaseClass,
+  createClass,
+  createDef,
+  createEnum,
+  createTrait,
+  createType,
+  toScalaEntityType
+} from '@/src/createIdentifier.ts'
 import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { toPackageName } from '@/src/toPackageName.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
@@ -117,6 +125,9 @@ Deno.test('ScalaIdentifier renders the head of each kind of declaration', () => 
   assertEquals(`${createCaseClass('Pet')}`, 'final case class Pet')
   assertEquals(`${createEnum('PetStatus')}`, 'enum PetStatus')
   assertEquals(`${createType('Tags')}`, 'type Tags = ')
+  assertEquals(`${createClass('PetsService')}`, 'final class PetsService')
+  assertEquals(`${createTrait('Services')}`, 'trait Services')
+  assertEquals(`${createDef('getApiPets')}`, 'def getApiPets')
   assertEquals(
     `${new ScalaIdentifier({ name: 'Pet', type: 'caseClass', exported: false })}`,
     'private final case class Pet'

@@ -7,6 +7,13 @@ import { ScalaList } from '@/src/ScalaList.ts'
 import { ScalaObject } from '@/src/ScalaObject.ts'
 import { ScalaOption } from '@/src/ScalaOption.ts'
 import { ScalaGeneric } from '@/src/ScalaGeneric.ts'
+import { ScalaChain } from '@/src/ScalaChain.ts'
+import { ScalaClass } from '@/src/ScalaClass.ts'
+import { ScalaMembers } from '@/src/ScalaMembers.ts'
+import { ScalaMethod, ScalaParameter } from '@/src/ScalaMethod.ts'
+import { ScalaTrait } from '@/src/ScalaTrait.ts'
+import { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
+import { createClass, createDef, createTrait } from '@/src/createIdentifier.ts'
 
 Deno.test('ScalaList leaves out an absent item and keeps a falsy value', () => {
   assertEquals(`${ScalaList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
@@ -98,4 +105,79 @@ Deno.test('ScalaObject renders its members one level deeper, with a blank line b
   given Decoder[Pet] =
     ???`
   )
+})
+
+Deno.test('ScalaMembers reads a list that grew after its constructor', () => {
+  const list: (string | undefined)[] = ['def a = 1']
+  const members = new ScalaMembers(list)
+
+  list.push(undefined, 'def b =\n  2')
+
+  assertEquals(`${members}`, '  def a = 1\n\n  def b =\n    2')
+})
+
+Deno.test('ScalaClass renders its parameters, and then each member one level deeper', () => {
+  const members = ['def a = 1']
+  const value = new ScalaClass({ parameters: ['client: Client', undefined], members })
+
+  members.push('def b = 2')
+
+  assertEquals(
+    `${createClass('PetsService')}${value}`,
+    `final class PetsService(client: Client):
+
+  def a = 1
+
+  def b = 2`
+  )
+})
+
+Deno.test('ScalaTrait renders its self type before its members', () => {
+  const value = new ScalaTrait({ selfType: 'Client', members: ['lazy val pets = PetsService(this)'] })
+
+  assertEquals(
+    `${createTrait('Services')}${value}`,
+    `trait Services:
+  this: Client =>
+
+  lazy val pets = PetsService(this)`
+  )
+})
+
+Deno.test('ScalaMethod renders a parameter on each line, the result and the body', () => {
+  const value = new ScalaMethod({
+    parameters: [
+      new ScalaParameter({ name: 'petId', type: 'Long' }),
+      undefined,
+      new ScalaParameter({ name: 'limit', type: 'Option[Long]', defaultValue: 'None' }),
+      new ScalaParameter({ name: 'count', type: 'Int', defaultValue: 0 })
+    ],
+    result: 'Pet',
+    body: 'client\n  .get(petId)'
+  })
+
+  assertEquals(
+    `${createDef('getPet')}${value}`,
+    `def getPet(
+  petId: Long,
+  limit: Option[Long] = None,
+  count: Int = 0
+): Pet =
+  client
+    .get(petId)`
+  )
+})
+
+Deno.test('ScalaMethod renders empty parentheses for no parameters', () => {
+  assertEquals(`${new ScalaMethod({ parameters: [], result: 'Unit', body: '()' })}`, '(): Unit =\n  ()')
+})
+
+Deno.test('ScalaChain renders each call on a line of its own, one level deeper', () => {
+  const chain = new ScalaChain({ receiver: 'client', calls: ['.get("/pets")', undefined, '.as[Pet]'] })
+
+  assertEquals(`${chain}`, 'client\n  .get("/pets")\n  .as[Pet]')
+})
+
+Deno.test('an identifier that is not exported is private', () => {
+  assertEquals(`${new ScalaIdentifier({ name: 'send', type: 'def', exported: false })}`, 'private def send')
 })

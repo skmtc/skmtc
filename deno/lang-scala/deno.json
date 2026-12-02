@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-scala",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "exports": {
@@ -14,6 +14,8 @@
     "./createIdentifier": "./src/createIdentifier.ts",
     "./register": "./src/register.ts",
     "./toScalaModelProjectionBase": "./src/toScalaModelProjectionBase.ts",
+    "./toScalaOasOperationProjectionBase": "./src/toScalaOasOperationProjectionBase.ts",
+    "./toScalaOasOperationIndexBase": "./src/toScalaOasOperationIndexBase.ts",
     "./ScalaList": "./src/ScalaList.ts",
     "./ScalaIndented": "./src/ScalaIndented.ts",
     "./ScalaDoc": "./src/ScalaDoc.ts",
@@ -22,6 +24,11 @@
     "./ScalaCaseClass": "./src/ScalaCaseClass.ts",
     "./ScalaEnum": "./src/ScalaEnum.ts",
     "./ScalaObject": "./src/ScalaObject.ts",
+    "./ScalaMembers": "./src/ScalaMembers.ts",
+    "./ScalaClass": "./src/ScalaClass.ts",
+    "./ScalaTrait": "./src/ScalaTrait.ts",
+    "./ScalaMethod": "./src/ScalaMethod.ts",
+    "./ScalaChain": "./src/ScalaChain.ts",
     "./ScalaName": "./src/ScalaName.ts",
     "./ScalaNameScope": "./src/ScalaNameScope.ts",
     "./keywords": "./src/keywords.ts",

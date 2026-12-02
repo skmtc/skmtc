@@ -10,12 +10,13 @@
  *
  * - The language seam: {@link scala} (the `Lang`), {@link ScalaSnippet},
  *   {@link ScalaFile}, {@link ScalaImport}, {@link ScalaIdentifier},
- *   {@link ScalaDefinition}, the `register` functions and the model
- *   projection base.
+ *   {@link ScalaDefinition}, the `register` functions and the three
+ *   projection bases.
  * - Producers for Scala syntax: {@link ScalaCaseClass}, {@link ScalaField},
  *   {@link ScalaEnum}, {@link ScalaEnumCase}, {@link ScalaObject},
- *   {@link ScalaOption}, {@link ScalaGeneric}, {@link ScalaIndented}, {@link ScalaList} and
- *   {@link ScalaDoc}. Each is a class that stores its parts and renders
+ *   {@link ScalaOption}, {@link ScalaGeneric}, {@link ScalaIndented}, {@link ScalaList},
+ *   {@link ScalaDoc}, {@link ScalaClass}, {@link ScalaTrait}, {@link ScalaMembers},
+ *   {@link ScalaMethod}, {@link ScalaParameter} and {@link ScalaChain}. Each is a class that stores its parts and renders
  *   them in `toString()`.
  * - Names and literals: {@link ScalaName}, {@link ScalaNameScope},
  *   {@link toInlineTypeName}, {@link findInlineType},
@@ -54,7 +55,10 @@ export {
 } from '@/src/ScalaDefinition.ts'
 export {
   createCaseClass,
+  createClass,
+  createDef,
   createEnum,
+  createTrait,
   createType,
   isScalaEntityType,
   toScalaEntityType,
@@ -67,6 +71,8 @@ export {
   type ScalaDefineAndRegisterArgs
 } from '@/src/register.ts'
 export { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
+export { toScalaOasOperationProjectionBase } from '@/src/toScalaOasOperationProjectionBase.ts'
+export { toScalaOasOperationIndexBase } from '@/src/toScalaOasOperationIndexBase.ts'
 
 export { ScalaList, type ScalaListItem, type ScalaListOptions } from '@/src/ScalaList.ts'
 export { ScalaIndented, type ScalaIndentedOptions } from '@/src/ScalaIndented.ts'
@@ -81,6 +87,17 @@ export {
   type ScalaEnumCaseArgs
 } from '@/src/ScalaEnum.ts'
 export { ScalaObject, type ScalaObjectArgs } from '@/src/ScalaObject.ts'
+export { ScalaMembers } from '@/src/ScalaMembers.ts'
+export { ScalaClass, type ScalaClassArgs } from '@/src/ScalaClass.ts'
+export { ScalaTrait, type ScalaTraitArgs } from '@/src/ScalaTrait.ts'
+export {
+  ScalaMethod,
+  ScalaParameter,
+  ScalaParameters,
+  type ScalaMethodArgs,
+  type ScalaParameterArgs
+} from '@/src/ScalaMethod.ts'
+export { ScalaChain, type ScalaChainArgs } from '@/src/ScalaChain.ts'
 
 export { ScalaName } from '@/src/ScalaName.ts'
 export { ScalaNameScope } from '@/src/ScalaNameScope.ts'

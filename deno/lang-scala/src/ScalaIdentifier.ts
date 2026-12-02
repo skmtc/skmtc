@@ -27,6 +27,9 @@ export type ScalaIdentifierArgs = {
  * | `caseClass` | `final case class Pet` |
  * | `enum` | `enum PetStatus` |
  * | `type` | `type Tags = ` |
+ * | `class` | `final class PetsService` |
+ * | `trait` | `trait Services` |
+ * | `def` | `def getApiPets` |
  *
  * {@link import('@/src/ScalaDefinition.ts').ScalaDefinition} puts the value
  * after it. To write the name into generated code, read `.name`.
@@ -52,6 +55,12 @@ export class ScalaIdentifier extends IdentifierBase {
         return `${visibility}enum ${this.name}`
       case 'type':
         return `${visibility}type ${this.name} = `
+      case 'class':
+        return `${visibility}final class ${this.name}`
+      case 'trait':
+        return `${visibility}trait ${this.name}`
+      case 'def':
+        return `${visibility}def ${this.name}`
     }
   }
 }
