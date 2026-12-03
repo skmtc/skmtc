@@ -5,6 +5,7 @@ import {
   compareWithJsr,
   findPageProblems,
   LANGUAGES_PAGE,
+  listPackageNames,
   listPullRequests,
   parseStatus,
   readLanguagePage
@@ -118,41 +119,72 @@ Deno.test('a skill on disk that its section does not link is a problem, and so i
   )
 })
 
+const versions = [
+  { name: 'lang-go', latestVersion: '0.2.7' },
+  { name: 'gen-go-json', latestVersion: '0.1.3' },
+  { name: 'lang-rust', latestVersion: null },
+  { name: 'gen-rust-serde', latestVersion: null }
+]
+
+Deno.test('the packages to read from JSR are each table row, one time each', () => {
+  assertEquals(listPackageNames(page), ['lang-go', 'lang-rust', 'gen-go-json', 'gen-rust-serde'])
+})
+
 Deno.test('JSR and a page that agree give no problems', () => {
   const listing = [
     { name: 'lang-go', latestVersion: '0.2.7' },
     { name: 'gen-go-json', latestVersion: '0.1.3' },
-    { name: 'lang-rust', latestVersion: null },
     { name: 'gen-md-docs', latestVersion: '0.4.5' },
     { name: 'core', latestVersion: '0.64.3' }
   ]
 
-  assertEquals(compareWithJsr({ page, listing }), [])
+  assertEquals(compareWithJsr({ page, versions, listing }), [])
 })
 
 Deno.test('a release on JSR that the page does not show is a problem, and so is an unnamed package', () => {
-  const listing = [
+  const changed = [
     { name: 'lang-go', latestVersion: null },
     { name: 'gen-go-json', latestVersion: '0.1.3' },
     { name: 'lang-rust', latestVersion: '0.2.0' },
-    { name: 'gen-swift-codable', latestVersion: '0.1.0' }
+    { name: 'gen-rust-serde', latestVersion: null }
   ]
+  const listing = [{ name: 'gen-swift-codable', latestVersion: '0.1.0' }]
 
-  assertEquals(compareWithJsr({ page, listing }), [
+  assertEquals(compareWithJsr({ page, versions: changed, listing }), [
     'lang-go: the page says released, and JSR has no version',
     'lang-rust: JSR has 0.2.0, and the page says in review (https://github.com/skmtc/skmtc/pull/594)',
     'gen-swift-codable: JSR has 0.1.0, and the page does not name it'
   ])
 })
 
+// The scope listing is cached for 4 hours, so the status of a named package
+// comes from its own read, never from the listing.
+Deno.test('a stale listing does not change the status of a named package', () => {
+  const released = [
+    { name: 'lang-go', latestVersion: '0.2.8' },
+    { name: 'gen-go-json', latestVersion: '0.1.3' },
+    { name: 'lang-rust', latestVersion: null },
+    { name: 'gen-rust-serde', latestVersion: null }
+  ]
+  const stale = [{ name: 'lang-go', latestVersion: null }, { name: 'lang-rust', latestVersion: '0.2.0' }]
+
+  assertEquals(compareWithJsr({ page, versions: released, listing: stale }), [])
+})
+
+Deno.test('a named package that JSR gave no data for is a problem', () => {
+  assertEquals(compareWithJsr({ page, versions: versions.slice(1), listing: [] }), ['lang-go: no data from JSR'])
+})
+
 // A new release on JSR is no problem: the page names no version.
 Deno.test('a later version on JSR of a released package is no problem', () => {
-  const listing = [
+  const later = [
     { name: 'lang-go', latestVersion: '0.2.9' },
-    { name: 'gen-go-json', latestVersion: '0.1.4' }
+    { name: 'gen-go-json', latestVersion: '0.1.4' },
+    { name: 'lang-rust', latestVersion: null },
+    { name: 'gen-rust-serde', latestVersion: null }
   ]
 
-  assertEquals(compareWithJsr({ page, listing }), [])
+  assertEquals(compareWithJsr({ page, versions: later, listing: [] }), [])
 })
 
 Deno.test('the pull requests of the page are listed one time each', () => {

@@ -3,8 +3,8 @@
   - `deno task verify-docs` reads it without the network. It checks the form of
     each status, and that each language section links the README of each
     package on JSR when it is released and on GitHub when it is not.
-  - `deno task check-languages` compares each status with the JSR scope
-    listing and with the pull request that it links. Run it after a Publish
+  - `deno task check-languages` compares each status with the latest version
+    of the package on JSR and with the pull request that it links. Run it after a Publish
     run releases a `lang-*` or `gen-*` package for the first time, after a
     language pull request merges, and in each pull request that edits this
     page.
@@ -42,13 +42,13 @@ The status of a package is one of four values:
 | Go | `@skmtc/lang-go` | [released](https://jsr.io/@skmtc/lang-go) |
 | Java | `@skmtc/lang-java` | [released](https://jsr.io/@skmtc/lang-java) |
 | Kotlin | `@skmtc/lang-kotlin` | [released](https://jsr.io/@skmtc/lang-kotlin) |
-| Rust | `@skmtc/lang-rust` | in review [skmtc#594](https://github.com/skmtc/skmtc/pull/594) |
-| C# | `@skmtc/lang-csharp` | in review [skmtc#592](https://github.com/skmtc/skmtc/pull/592) |
-| PHP | `@skmtc/lang-php` | in review [skmtc#598](https://github.com/skmtc/skmtc/pull/598) |
-| Swift | `@skmtc/lang-swift` | in review [skmtc#599](https://github.com/skmtc/skmtc/pull/599) |
-| Scala | `@skmtc/lang-scala` | in review [skmtc#600](https://github.com/skmtc/skmtc/pull/600) |
-| Erlang | `@skmtc/lang-erlang` | in review [skmtc#593](https://github.com/skmtc/skmtc/pull/593) |
-| Ruby | `@skmtc/lang-ruby` | in review [skmtc#596](https://github.com/skmtc/skmtc/pull/596) |
+| Rust | `@skmtc/lang-rust` | [released](https://jsr.io/@skmtc/lang-rust) |
+| C# | `@skmtc/lang-csharp` | [released](https://jsr.io/@skmtc/lang-csharp) |
+| PHP | `@skmtc/lang-php` | [released](https://jsr.io/@skmtc/lang-php) |
+| Swift | `@skmtc/lang-swift` | [released](https://jsr.io/@skmtc/lang-swift) |
+| Scala | `@skmtc/lang-scala` | [released](https://jsr.io/@skmtc/lang-scala) |
+| Erlang | `@skmtc/lang-erlang` | [released](https://jsr.io/@skmtc/lang-erlang) |
+| Ruby | `@skmtc/lang-ruby` | [released](https://jsr.io/@skmtc/lang-ruby) |
 
 ## Generators
 
@@ -160,45 +160,52 @@ The per-generator pages are in
 
 ### Rust
 
-- [`@skmtc/lang-rust`](https://github.com/skmtc/skmtc/blob/feat/lang8-rust/deno/lang-rust/README.md)
+- [`@skmtc/lang-rust`](https://jsr.io/@skmtc/lang-rust)
 - [`@skmtc/gen-rust-serde`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-rust/gen-rust-serde/README.md),
   [`@skmtc/gen-rust-reqwest`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-rust/gen-rust-reqwest/README.md)
+- Skill: [`skmtc-lang-rust`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-rust/SKILL.md)
 
 ### C#
 
-- [`@skmtc/lang-csharp`](https://github.com/skmtc/skmtc/blob/feat/lang8-csharp/deno/lang-csharp/README.md)
+- [`@skmtc/lang-csharp`](https://jsr.io/@skmtc/lang-csharp)
 - [`@skmtc/gen-csharp-stj`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-csharp/gen-csharp-stj/README.md),
   [`@skmtc/gen-csharp-http`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-csharp/gen-csharp-http/README.md)
+- Skill: [`skmtc-lang-csharp`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-csharp/SKILL.md)
 
 ### PHP
 
-- [`@skmtc/lang-php`](https://github.com/skmtc/skmtc/blob/feat/lang8-php/deno/lang-php/README.md)
+- [`@skmtc/lang-php`](https://jsr.io/@skmtc/lang-php)
 - [`@skmtc/gen-php-dto`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-php/gen-php-dto/README.md),
   [`@skmtc/gen-php-guzzle`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-php/gen-php-guzzle/README.md)
+- Skill: [`skmtc-lang-php`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-php/SKILL.md)
 
 ### Swift
 
-- [`@skmtc/lang-swift`](https://github.com/skmtc/skmtc/blob/feat/lang8-swift/deno/lang-swift/README.md)
+- [`@skmtc/lang-swift`](https://jsr.io/@skmtc/lang-swift)
 - [`@skmtc/gen-swift-codable`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-swift/gen-swift-codable/README.md),
   [`@skmtc/gen-swift-urlsession`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-swift/gen-swift-urlsession/README.md)
+- Skill: [`skmtc-lang-swift`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-swift/SKILL.md)
 
 ### Scala
 
-- [`@skmtc/lang-scala`](https://github.com/skmtc/skmtc/blob/feat/lang8-scala/deno/lang-scala/README.md)
+- [`@skmtc/lang-scala`](https://jsr.io/@skmtc/lang-scala)
 - [`@skmtc/gen-scala-circe`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-scala/gen-scala-circe/README.md),
   [`@skmtc/gen-scala-sttp`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-scala/gen-scala-sttp/README.md)
+- Skill: [`skmtc-lang-scala`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-scala/SKILL.md)
 
 ### Erlang
 
-- [`@skmtc/lang-erlang`](https://github.com/skmtc/skmtc/blob/feat/lang8-erlang/deno/lang-erlang/README.md)
+- [`@skmtc/lang-erlang`](https://jsr.io/@skmtc/lang-erlang)
 - [`@skmtc/gen-erlang-json`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-erlang/gen-erlang-json/README.md),
   [`@skmtc/gen-erlang-httpc`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-erlang/gen-erlang-httpc/README.md)
+- Skill: [`skmtc-lang-erlang`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-erlang/SKILL.md)
 
 ### Ruby
 
-- [`@skmtc/lang-ruby`](https://github.com/skmtc/skmtc/blob/feat/lang8-ruby/deno/lang-ruby/README.md)
+- [`@skmtc/lang-ruby`](https://jsr.io/@skmtc/lang-ruby)
 - [`@skmtc/gen-ruby-data`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-ruby/gen-ruby-data/README.md),
   [`@skmtc/gen-ruby-faraday`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-ruby/gen-ruby-faraday/README.md)
+- Skill: [`skmtc-lang-ruby`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-ruby/SKILL.md)
 
 ## Packages not in the tables
 

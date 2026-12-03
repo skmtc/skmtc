@@ -19,9 +19,11 @@
  * README of each of its packages on JSR when the package is released and on
  * GitHub when it is not.
  *
- * `deno task check-languages` runs `compareWithJsr` against the JSR scope
- * listing, and `comparePullRequests` against the pull requests that the
- * in-review statuses link. That is a network read, so it is not in CI.
+ * `deno task check-languages` runs `compareWithJsr` against the latest
+ * version of each package the page names, read one package at a time, and
+ * against the JSR scope listing for packages the page does not name. It runs
+ * `comparePullRequests` against the pull requests that the in-review
+ * statuses link. That is a network read, so it is not in CI.
  */
 
 export type InReview = {
@@ -96,6 +98,9 @@ type SectionProblemArgs = {
 
 type CompareWithJsrArgs = {
   page: LanguagePage
+  /** The latest version of each package that the page names, `null` when the package is not on JSR. */
+  versions: JsrPackage[]
+  /** The packages of the JSR scope, only to find the ones the page does not name. */
   listing: JsrPackage[]
 }
 
@@ -309,11 +314,18 @@ const toJsrProblem = (row: PackageRow, latest: string | null): string | undefine
 
 const isLanguagePackage = (name: string): boolean => /^(gen|lang)-/.test(name)
 
-/** Where the page and the JSR scope listing disagree. An empty list when they agree. */
-export const compareWithJsr = ({ page, listing }: CompareWithJsrArgs): string[] => {
-  const latest = new Map(listing.map(item => [item.name, item.latestVersion]))
+/** The package of each table row, each one time: the packages to read from JSR one at a time. */
+export const listPackageNames = (page: LanguagePage): string[] => [
+  ...new Set([...page.packages, ...page.generators].map(row => row.name))
+]
+
+/** Where the page and JSR disagree. An empty list when they agree. */
+export const compareWithJsr = ({ page, versions, listing }: CompareWithJsrArgs): string[] => {
+  const latest = new Map(versions.map(item => [item.name, item.latestVersion]))
   const rows = [...page.packages, ...page.generators]
-  const statusProblems = rows.map(row => toJsrProblem(row, latest.get(row.name) ?? null))
+  const statusProblems = rows.map(row =>
+    latest.has(row.name) ? toJsrProblem(row, latest.get(row.name) ?? null) : `${row.name}: no data from JSR`
+  )
   const listed = new Set([...rows.map(row => row.name), ...page.others])
   const unlisted = listing
     .filter(item => item.latestVersion !== null && isLanguagePackage(item.name) && !listed.has(item.name))
