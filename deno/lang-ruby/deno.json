@@ -1,0 +1,62 @@
+{
+  "name": "@skmtc/lang-ruby",
+  "version": "0.1.0",
+  "private": false,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./RubyLang": "./src/RubyLang.ts",
+    "./RubySnippet": "./src/RubySnippet.ts",
+    "./RubyFile": "./src/RubyFile.ts",
+    "./RubyImport": "./src/RubyImport.ts",
+    "./RubyIdentifier": "./src/RubyIdentifier.ts",
+    "./RubyDefinition": "./src/RubyDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toRubyModelProjectionBase": "./src/toRubyModelProjectionBase.ts",
+    "./toRubyOasOperationProjectionBase": "./src/toRubyOasOperationProjectionBase.ts",
+    "./toRubyOasOperationIndexBase": "./src/toRubyOasOperationIndexBase.ts",
+    "./RubyPathTemplate": "./src/RubyPathTemplate.ts",
+    "./RubyList": "./src/RubyList.ts",
+    "./RubyIndented": "./src/RubyIndented.ts",
+    "./RubyComment": "./src/RubyComment.ts",
+    "./RubyBody": "./src/RubyBody.ts",
+    "./RubyDoBlock": "./src/RubyDoBlock.ts",
+    "./RubyMethod": "./src/RubyMethod.ts",
+    "./RubyArguments": "./src/RubyArguments.ts",
+    "./RubySymbol": "./src/RubySymbol.ts",
+    "./RubyYard": "./src/RubyYard.ts",
+    "./RubyHash": "./src/RubyHash.ts",
+    "./RubyReceiver": "./src/RubyReceiver.ts",
+    "./RubyName": "./src/RubyName.ts",
+    "./RubyNameScope": "./src/RubyNameScope.ts",
+    "./keywords": "./src/keywords.ts",
+    "./toStringLiteral": "./src/toStringLiteral.ts",
+    "./RubyNamespace": "./src/RubyNamespace.ts",
+    "./RubyConstant": "./src/RubyConstant.ts",
+    "./RubyExpression": "./src/RubyExpression.ts",
+    "./RubyArray": "./src/RubyArray.ts",
+    "./RubyControl": "./src/RubyControl.ts",
+    "./toInlineConstantName": "./src/toInlineConstantName.ts"
+  },
+  "tasks": {
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "imports": {
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.65.0",
+    "@std/path": "jsr:@std/path@^1.0.9",
+    "tiny-invariant": "npm:tiny-invariant@1.3.3"
+  },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100
+  },
+  "lint": {
+    "rules": {
+      "exclude": ["no-slow-types"]
+    }
+  }
+}
