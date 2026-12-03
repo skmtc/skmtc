@@ -255,11 +255,34 @@ export const bundleOutsideProject = async ({
   }).output()
 
   if (signal?.aborted) {
-    throw new Error(`\`deno bundle\` took longer than ${timeoutMs}ms.`)
+    throw new Error(toBundleTimeoutMessage({ timeoutMs, stderr }))
   }
   if (!success) {
     throw new Error(toBundleFailureMessage({ projectPath, stderr }))
   }
+}
+
+/** The last lines of `deno bundle` output that a timeout message keeps. */
+const TIMEOUT_STDERR_LINES = 20
+
+type ToBundleTimeoutMessageArgs = {
+  timeoutMs?: number
+  /** What `deno bundle` wrote before it was stopped. */
+  stderr: Uint8Array
+}
+
+/**
+ * Build the error message for a `deno bundle` that ran out of time. The
+ * last lines it wrote show where it stopped, such as the download it
+ * waited for.
+ */
+export const toBundleTimeoutMessage = ({ timeoutMs, stderr }: ToBundleTimeoutMessageArgs): string => {
+  const lastLines = new TextDecoder().decode(stderr).trim().split('\n').slice(-TIMEOUT_STDERR_LINES).join('\n')
+
+  return [
+    `\`deno bundle\` took longer than ${timeoutMs}ms.`,
+    lastLines === '' ? '(no stderr captured)' : `Its last output:\n${lastLines}`
+  ].join('\n\n')
 }
 
 type ToBundleFailureMessageArgs = {

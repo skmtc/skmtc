@@ -1,5 +1,26 @@
-import { assertStringIncludes } from '@std/assert'
-import { toBundleFailureMessage } from '@/lib/create-bundle.ts'
+import { assertEquals, assertStringIncludes } from '@std/assert'
+import { toBundleFailureMessage, toBundleTimeoutMessage } from '@/lib/create-bundle.ts'
+
+Deno.test('toBundleTimeoutMessage', async t => {
+  await t.step('keeps the last lines that `deno bundle` wrote', () => {
+    const lines = Array.from({ length: 30 }, (_, index) => `Download http://127.0.0.1/pkg/${index}`)
+
+    const message = toBundleTimeoutMessage({
+      timeoutMs: 300000,
+      stderr: new TextEncoder().encode(lines.join('\n'))
+    })
+
+    assertStringIncludes(message, 'took longer than 300000ms')
+    assertStringIncludes(message, 'Download http://127.0.0.1/pkg/29')
+    assertEquals(message.includes('Download http://127.0.0.1/pkg/9\n'), false)
+  })
+
+  await t.step('says when `deno bundle` wrote nothing', () => {
+    const message = toBundleTimeoutMessage({ timeoutMs: 10, stderr: new Uint8Array() })
+
+    assertStringIncludes(message, 'no stderr captured')
+  })
+})
 
 Deno.test('toBundleFailureMessage', async t => {
   await t.step('includes the captured `deno bundle` stderr', () => {
