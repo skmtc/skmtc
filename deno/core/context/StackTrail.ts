@@ -7,13 +7,24 @@ import { escapeTrailFrame, isPhaseFrame } from '@/context/documentTrail.ts'
  * changed after they are made, so trails share them: a trail made by
  * {@link StackTrail.clone} or {@link StackTrail.trace} points at the same
  * frames as its source and adds no copy.
+ *
+ * A class, exported as a type only, so only this module makes one: its
+ * private member makes the type nominal, and a hand-built
+ * `{ frame, parent, depth }` with a wrong `depth` is not a `TrailFrame`.
  */
-type TrailFrame = {
-  readonly frame: string
-  readonly parent: TrailFrame | undefined
-  /** Number of frames from the root up to and including this one. */
-  readonly depth: number
+class TrailFrame {
+  /** Never set. A private member is what makes the type nominal. */
+  private declare readonly nominal: undefined
+
+  constructor(
+    readonly frame: string,
+    readonly parent: TrailFrame | undefined,
+    /** Number of frames from the root up to and including this one. */
+    readonly depth: number
+  ) {}
 }
+
+export type { TrailFrame }
 
 /**
  * Where a trail ends: its last frame, or `undefined` for the empty trail.
@@ -23,11 +34,8 @@ type TrailFrame = {
  */
 export type TrailEnd = TrailFrame | undefined
 
-const toTrailFrame = (parent: TrailFrame | undefined, frame: string): TrailFrame => ({
-  frame,
-  parent,
-  depth: (parent?.depth ?? 0) + 1
-})
+const toTrailFrame = (parent: TrailFrame | undefined, frame: string): TrailFrame =>
+  new TrailFrame(frame, parent, (parent?.depth ?? 0) + 1)
 
 const asIs = (frame: string): string => frame
 
@@ -84,12 +92,20 @@ export class StackTrail {
    * console.log(copy.toString());     // 'components:schemas:User'
    * ```
    */
+  clone(): StackTrail {
+    const copy = new StackTrail()
+    copy.#last = this.#last
+
+    return copy
+  }
+
   /**
-   * Where `trail` ends, to keep its position without the `StackTrail`.
-   * The frames are shared, so this copies nothing.
+   * Where this trail ends, to keep its position without the `StackTrail`.
+   * The frames are shared, so this copies nothing. An instance method, so a
+   * trail from another copy of `@skmtc/core` answers from its own class.
    */
-  static toEnd(trail: StackTrail): TrailEnd {
-    return trail.#last
+  toEnd(): TrailEnd {
+    return this.#last
   }
 
   /** A new trail that ends at `end`, with the frames up to it. */
@@ -98,13 +114,6 @@ export class StackTrail {
     trail.#last = end
 
     return trail
-  }
-
-  clone(): StackTrail {
-    const copy = new StackTrail()
-    copy.#last = this.#last
-
-    return copy
   }
 
   /**

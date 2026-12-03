@@ -41,9 +41,7 @@ export class OasBase {
     // an active stack-trail scope; otherwise the node is synthetic and
     // has the empty (positionless) trail.
     this.#trailEnd =
-      context?.currentStackTrail === undefined
-        ? undefined
-        : StackTrail.toEnd(context.currentStackTrail)
+      context?.currentStackTrail === undefined ? undefined : context.currentStackTrail.toEnd()
   }
 
   /**
@@ -59,6 +57,6 @@ export class OasBase {
 
   /** Moves the node to the position of `trail`. A later change to `trail` does not move it. */
   set stackTrail(trail: StackTrail) {
-    this.#trailEnd = StackTrail.toEnd(trail)
+    this.#trailEnd = trail.toEnd()
   }
 }

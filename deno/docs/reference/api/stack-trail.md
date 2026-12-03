@@ -31,7 +31,7 @@ class StackTrail {
 
   // Snapshots and conversions
   clone(): StackTrail
-  static toEnd(trail: StackTrail): TrailEnd
+  toEnd(): TrailEnd
   static fromEnd(end: TrailEnd): StackTrail
   toString(): string
   static fromString(value: string): StackTrail
@@ -175,20 +175,24 @@ Two production call sites use `clone` outside of `trace`:
 - Test fixtures and the rare parser that needs to snapshot a trail
   for deferred logging.
 
-### `toEnd(trail): TrailEnd` and `fromEnd(end): StackTrail` (static)
+### `toEnd(): TrailEnd` and `fromEnd(end): StackTrail` (static)
 
 ```ts
-static toEnd(trail: StackTrail): TrailEnd
+toEnd(): TrailEnd
 static fromEnd(end: TrailEnd): StackTrail
 ```
 
-`toEnd` gives the last frame of a trail, or `undefined` for the
+`toEnd` gives the last frame of this trail, or `undefined` for the
 empty trail. `fromEnd` makes a new trail that ends at that frame.
 Neither copies a frame. Use them to keep a position for a long time
 without a `StackTrail` object. `OasBase` keeps the end of each parsed
 node's trail, and its `stackTrail` getter calls `fromEnd` on each
 read. A change to the trail that the getter gives does not move the
 node.
+
+Only `toEnd` makes a `TrailEnd`. `TrailFrame` is a class, and
+`@skmtc/core` exports it as a type only. Thus an object such as
+`{ frame, parent, depth }` is not a `TrailEnd`.
 
 ### `toString(): string`
 

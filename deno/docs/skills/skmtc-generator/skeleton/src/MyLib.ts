@@ -2,7 +2,7 @@
  * The schema-type router: every schema node dispatches to exactly one
  * snippet class. Every branch returns a snippet OBJECT — text exists
  * only inside toString() bodies. Fine-grained attribution is captured
- * via each snippet's super call (`stackTrail: schema.stackTrail.clone()`).
+ * via each snippet's super call (`stackTrail: schema.stackTrail`).
  */
 import { toGeneratorOnlyKey } from '@skmtc/core'
 import type { Modifiers, SchemaToValueFn, SchemaType } from '@skmtc/core'

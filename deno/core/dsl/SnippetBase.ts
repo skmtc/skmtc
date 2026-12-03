@@ -16,9 +16,10 @@ export type SnippetBaseArgs = {
   /**
    * Position of the originating schema fragment, when the snippet has a
    * single originating node — attribution (gen-maps) input only. Callers
-   * that hold a schema pass `stackTrail: schema?.stackTrail.clone() ??
-   * StackTrail.empty()` — the clone stays at the call site, where the
-   * live, mutable trail is in hand. Omit for snippets with no single
+   * that hold a schema pass `stackTrail: schema?.stackTrail ??
+   * StackTrail.empty()`: a parsed node gives a new trail on each read,
+   * so no clone is needed. A caller that holds a live, mutable trail (a
+   * walker's own) clones it at the call site. Omit for snippets with no single
    * originating node (structural / boilerplate / accumulators) — they
    * carry the empty trail and the resolver falls back to the key-derived
    * pointer.

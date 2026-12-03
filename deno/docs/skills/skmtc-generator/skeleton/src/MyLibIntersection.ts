@@ -35,7 +35,7 @@ export class MyLibIntersection extends TsSnippet {
     super({
       context,
       generatorKey,
-      stackTrail: intersectionSchema.stackTrail.clone(),
+      stackTrail: intersectionSchema.stackTrail,
     })
 
     this.members = intersectionSchema.members.map((member) =>
