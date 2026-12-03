@@ -1,15 +1,71 @@
 {
   "name": "@skmtc/lang-php",
-  "version": "0.1.93",
-  "private": true,
+  "version": "0.2.0",
+  "private": false,
   "license": "Apache-2.0",
   "exports": {
-    ".": "./mod.ts"
+    ".": "./mod.ts",
+    "./PhpLang": "./src/PhpLang.ts",
+    "./PhpSnippet": "./src/PhpSnippet.ts",
+    "./PhpFile": "./src/PhpFile.ts",
+    "./PhpImport": "./src/PhpImport.ts",
+    "./PhpIdentifier": "./src/PhpIdentifier.ts",
+    "./PhpDefinition": "./src/PhpDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toPhpModelProjectionBase": "./src/toPhpModelProjectionBase.ts",
+    "./toPhpOasOperationProjectionBase": "./src/toPhpOasOperationProjectionBase.ts",
+    "./toPhpOasOperationIndexBase": "./src/toPhpOasOperationIndexBase.ts",
+    "./PhpList": "./src/PhpList.ts",
+    "./PhpIndented": "./src/PhpIndented.ts",
+    "./PhpBlock": "./src/PhpBlock.ts",
+    "./PhpDocBlock": "./src/PhpDocBlock.ts",
+    "./PhpNullable": "./src/PhpNullable.ts",
+    "./PhpReturn": "./src/PhpReturn.ts",
+    "./PhpVariable": "./src/PhpVariable.ts",
+    "./PhpMethod": "./src/PhpMethod.ts",
+    "./PhpFunctionValue": "./src/PhpFunctionValue.ts",
+    "./PhpMethodSet": "./src/PhpMethodSet.ts",
+    "./PhpPathFormat": "./src/PhpPathFormat.ts",
+    "./PhpClassValue": "./src/PhpClassValue.ts",
+    "./PhpEnumValue": "./src/PhpEnumValue.ts",
+    "./PhpArray": "./src/PhpArray.ts",
+    "./PhpCall": "./src/PhpCall.ts",
+    "./PhpName": "./src/PhpName.ts",
+    "./PhpNameScope": "./src/PhpNameScope.ts",
+    "./findInlineType": "./src/findInlineType.ts",
+    "./toNamespace": "./src/toNamespace.ts",
+    "./keywords": "./src/keywords.ts",
+    "./PhpClassName": "./src/PhpClassName.ts",
+    "./PhpString": "./src/PhpString.ts",
+    "./PhpAccess": "./src/PhpAccess.ts",
+    "./PhpExpression": "./src/PhpExpression.ts",
+    "./PhpDocType": "./src/PhpDocType.ts",
+    "./toGeneratedPath": "./src/toGeneratedPath.ts"
   },
   "tasks": {
-    "publish": "deno publish --allow-slow-types --allow-dirty"
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "lint": {
+    "rules": {
+      "exclude": [
+        "no-slow-types"
+      ]
+    }
   },
   "imports": {
-    "@skmtc/core": "jsr:@skmtc/core@^0.65.0"
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.65.0",
+    "tiny-invariant": "npm:tiny-invariant@1.3.3",
+    "@std/path": "jsr:@std/path@^1.0.9"
+  },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100,
+    "exclude": [
+      "**/*.md"
+    ]
   }
 }

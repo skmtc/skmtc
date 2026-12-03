@@ -1,45 +1,86 @@
-import { IdentifierBase } from '@skmtc/core'
-import type { IdentifierBaseArgs } from '@skmtc/core'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
+import type { PhpEntityType } from '@/src/createIdentifier.ts'
 
 /**
- * PHP's declaration-type vocabulary — the discriminant {@link PhpDefinition}
- * reads to pick its container keyword (`class` / `interface` / `enum` /
- * `trait`). A second independent consumer of the per-language `type` after
- * Rust.
+ * What a PHP projection's `toIdentifierType` returns: core's
+ * {@link IdentifierType} with its `type` narrowed to {@link PhpEntityType}.
+ * `typeName` holds the modifiers of a class (`'final readonly'`) or of a
+ * method (`'public'`).
  */
-export type PhpEntityType = 'class' | 'interface' | 'enum' | 'trait'
+export type PhpIdentifierType = IdentifierType & { type: PhpEntityType }
 
-/**
- * Constructor arguments for {@link PhpIdentifier} — the neutral
- * {@link IdentifierBaseArgs} plus this language's typed `type`.
- */
+/** Constructor arguments for {@link PhpIdentifier}. */
 export type PhpIdentifierArgs = IdentifierBaseArgs & {
   type: PhpEntityType
 }
 
-/**
- * PHP's concrete {@link IdentifierBase}: adds the typed `type`
- * ({@link PhpEntityType}) the renderer reads to pick its container keyword
- * (`class` / `interface` / `enum` / `trait`).
- *
- * The engine holds it as the neutral `IdentifierBase` (reading only
- * `.name`); {@link PhpDefinition} narrows back to `PhpIdentifier` via
- * {@link isPhpIdentifier} to read `type`.
- */
-export class PhpIdentifier extends IdentifierBase {
-  /** Per-language declaration type — drives the container keyword. */
-  type: PhpEntityType
+/** The modifiers of a class or of a method, with a space after the last: `final readonly `. */
+class PhpHeadModifiers {
+  modifiers: string | undefined
 
-  constructor({ name, typeName, exported, type }: PhpIdentifierArgs) {
-    super({ name, typeName, exported })
-    this.type = type
+  constructor(modifiers: string | undefined) {
+    this.modifiers = modifiers
+  }
+
+  toString(): string {
+    return this.modifiers === undefined || this.modifiers === '' ? '' : `${this.modifiers} `
   }
 }
 
 /**
- * Type guard narrowing a neutral {@link IdentifierBase} to a
- * {@link PhpIdentifier} — the cast-free way the renderer reads `type`.
+ * PHP's identifier: a name and the kind of declaration it names.
+ *
+ * It renders the head of its own declaration, up to the place where the
+ * value starts:
+ *
+ * | Kind | Head |
+ * |---|---|
+ * | `class` | `final readonly class Order` |
+ * | `interface` | `interface HasId` |
+ * | `enum` | `enum OrderStatus` |
+ * | `trait` | `trait ReadsJson` |
+ * | `method` | `public function getPet` |
+ *
+ * {@link import('@/src/PhpDefinition.ts').PhpDefinition} puts the value
+ * after it. To write the name into generated code, read `.name`.
+ *
+ * `typeName` holds the modifiers of a `class` (`final readonly`) and of a
+ * `method` (`public`), as the head writes them. No other kind reads it.
+ *
+ * A `method` is a member of a class: only an Index holds one
+ * ({@link import('@/src/toPhpOasOperationIndexBase.ts').toPhpOasOperationIndexBase}).
+ *
+ * PHP has no class that is private to its file, so `exported` renders
+ * nothing.
  */
-export const isPhpIdentifier = (identifier: IdentifierBase): identifier is PhpIdentifier => {
-  return identifier instanceof PhpIdentifier
+export class PhpIdentifier extends IdentifierBase {
+  type: PhpEntityType
+  modifiers: PhpHeadModifiers
+
+  constructor({ name, typeName, exported, type }: PhpIdentifierArgs) {
+    super({ name, typeName, exported })
+    this.type = type
+    this.modifiers = new PhpHeadModifiers(typeName)
+  }
+
+  override toString(): string {
+    switch (this.type) {
+      case 'class':
+        return `${this.modifiers}class ${this.name}`
+      case 'interface':
+        return `interface ${this.name}`
+      case 'enum':
+        return `enum ${this.name}`
+      case 'trait':
+        return `trait ${this.name}`
+      case 'method':
+        return `${this.modifiers}function ${this.name}`
+    }
+  }
 }
+
+/** Narrows a neutral {@link IdentifierBase} to a {@link PhpIdentifier}. */
+export const isPhpIdentifier = (identifier: IdentifierBase): identifier is PhpIdentifier =>
+  identifier instanceof PhpIdentifier
