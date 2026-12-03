@@ -8,7 +8,8 @@
 
 Every language-specific concern — what a file, an import, or a
 declaration looks like; which identifiers are legal; how names
-sanitize — lives in a per-language package.
+sanitize — lives in a per-language package. Each output language has
+one language package, such as `@skmtc/lang-typescript`.
 For each language package and generator, and its release status, see
 [Languages and generators](../reference/languages.md).
 
@@ -30,9 +31,8 @@ For TypeScript, the package supplies:
 
 - **The `Lang` object** — the four neutral factories Drivers call
   (`createFile` / `toDefinition` / `toImport` / `toIdentifier`).
-  The optional `toNameScope` says where a name is one definition. The
-  optional `oneDeclarationPerFile` says that a file holds one
-  declaration (see [Names](#names)).
+  The optional `toNameScope` says where a name is one definition (see
+  [Names](#names)).
 - **The snippet base** — `TsSnippet`, where the language enters the
   hierarchy.
 - **Projection-base veneers** — `toTs*ProjectionBase`, pre-binding the
@@ -98,26 +98,16 @@ type only for a position that has different rules:
 | C# | `identifier`, `type` | `@class` |
 
 `sanitize` reads one name, so it does not find two names that become the
-same. For definitions, the engine does. The second model or operation
-that claims a name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME`
-warning. Two webhooks with one name fail with
+same. For definitions, the engine does. The second model that claims a
+name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning. Two
+operations or two webhooks with one name fail with
 `Registered definition mismatch`.
 
 The language says where a name is one definition, with the optional
 `toNameScope({ path })` of its `Lang`. TypeScript and Python return the
 path of the file. Go, Java, Kotlin and C# return the folder, because a name
 is one definition in a package or a namespace. A language with no
-`toNameScope` takes the file.
-
-A language can also state that a file holds one declaration, which has
-the name of the file: `oneDeclarationPerFile: true` in its `Lang`. A
-public class in Java and a module in Erlang are such declarations. The
-engine then gives a definition a counter when another definition has
-its file, and the name with the counter goes to `toExportPath`. So two
-declarations whose files differ only in case get two files
-(`SEGMENT.java` and `Segment2.java`), and `fileCase: merge` does not
-put them into one. No language package of this repository states it
-yet. See
+`toNameScope` takes the file. See
 [`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).
 
 ## See also

@@ -32,7 +32,7 @@ instrumented only when it emits.
 ## Why it exists
 
 Skmtc turns one schema into many files through many generators. Once
-the output is on disk it is just TypeScript — nothing in the
+the output is on disk it is just source code — nothing in the
 generated text says *"this `z.string()` came from
 `#/components/schemas/User/properties/email`, rendered by
 `@skmtc/gen-zod`, in the `main` variant."* That linkage is lost the

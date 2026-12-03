@@ -98,6 +98,10 @@ specific projects but expect more frequent shape changes.
   evolving.
 - **`@skmtc/gen-supabase-hono`** — Hono routes for Supabase Edge.
   Similar to gen-express in maturity.
+- **The generators of the other output languages** — younger than
+  the TypeScript generators, with less use. For each language
+  package and generator, and its release status, see
+  [Languages and generators](../reference/languages.md).
 
 ### GraphQL input removed
 
