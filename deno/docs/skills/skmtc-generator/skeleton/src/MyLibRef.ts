@@ -42,7 +42,7 @@ export class MyLibRef extends TsSnippet {
         ref,
         variant: 'main',
       }),
-      stackTrail: ref.stackTrail.clone(),
+      stackTrail: ref.stackTrail,
     })
 
     // A model that is not built yet goes through the ModelDriver: a cache

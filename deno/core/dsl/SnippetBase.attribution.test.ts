@@ -96,8 +96,9 @@ Deno.test('SnippetBase - empty stackTrail when no originating position is passed
 })
 
 Deno.test('SnippetBase - stores the caller-supplied stackTrail snapshot as-is', () => {
-  // The clone lives at the CALL SITE — the boundary where the live,
-  // mutable trail is in hand: `stackTrail: schema.stackTrail.clone()`.
+  // The clone lives at the CALL SITE — the boundary where a live,
+  // mutable trail is in hand. A parsed node's `stackTrail` is already a
+  // new trail on each read: `stackTrail: schema.stackTrail`.
   const live = new StackTrail(['components', 'schemas', 'Pet'])
   const s = new FakeSnippet(stubContext(), () => 'x', live.clone())
 

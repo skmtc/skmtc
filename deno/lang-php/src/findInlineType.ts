@@ -32,7 +32,7 @@ const toSource = (definition: DefinitionBase): string =>
  * schemas too, and fails the run when they differ.
  *
  * The value of the definition says where its schema is: make it with
- * `stackTrail: objectSchema.stackTrail.clone()`.
+ * `stackTrail: objectSchema.stackTrail`.
  *
  * ```ts fragment
  * findInlineType(context, { name, stackTrail: objectSchema.stackTrail, destinationPath }) ??

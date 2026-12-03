@@ -360,7 +360,7 @@ the schema reads them:
 
   A second walk of one schema gets the class of the first. A name that
   is the class of another schema fails the run. Make the value of the
-  class with `stackTrail: schema.stackTrail.clone()`.
+  class with `stackTrail: schema.stackTrail`.
 
 ## 12. Pitfalls
 

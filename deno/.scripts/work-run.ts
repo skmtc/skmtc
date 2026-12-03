@@ -85,7 +85,7 @@ class WorkString extends TsSnippet {
   modifiers: Modifiers
 
   constructor({ context, generatorKey, modifiers, schema }: ValueArgs<OasString>) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.format = schema.format
     this.enums = schema.enums
@@ -104,7 +104,7 @@ class WorkNumber extends TsSnippet {
   modifiers: Modifiers
 
   constructor({ context, generatorKey, modifiers, schema }: ValueArgs<OasNumber>) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
   }
@@ -119,7 +119,7 @@ class WorkInteger extends TsSnippet {
   modifiers: Modifiers
 
   constructor({ context, generatorKey, modifiers, schema }: ValueArgs<OasInteger>) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
   }
@@ -134,7 +134,7 @@ class WorkBoolean extends TsSnippet {
   modifiers: Modifiers
 
   constructor({ context, generatorKey, modifiers, schema }: ValueArgs<OasBoolean>) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
   }
@@ -154,7 +154,7 @@ class WorkUnknown extends TsSnippet {
   type = 'unknown' as const
 
   constructor({ context, generatorKey, schema }: WorkUnknownArgs) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema?.stackTrail })
   }
 
   override toString(): string {
@@ -187,7 +187,7 @@ class WorkArray extends TsSnippet {
   constructor(args: ValueArgs<OasArray>) {
     const { context, destinationPath, generatorKey, modifiers, schema } = args
 
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
     this.items = toWorkValue({
@@ -212,7 +212,7 @@ class WorkUnion extends TsSnippet {
   constructor(args: ValueArgs<OasUnion>) {
     const { context, destinationPath, generatorKey, modifiers, schema } = args
 
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
     this.discriminator = schema.discriminator?.propertyName
@@ -234,7 +234,7 @@ class WorkIntersection extends TsSnippet {
   constructor(args: ValueArgs<OasIntersection>) {
     const { context, destinationPath, generatorKey, modifiers, schema } = args
 
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
     this.members = schema.members.map(member =>
@@ -325,7 +325,7 @@ class WorkObject extends TsSnippet {
     const { context, destinationPath, generatorKey, modifiers, schema } = args
     const { properties, required = [], additionalProperties } = schema
 
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
     this.objectProperties =
@@ -371,7 +371,7 @@ class WorkRef extends TsSnippet {
     super({
       context,
       generatorKey: toModelGeneratorKey({ generatorId: MODEL_ID, ref, variant: 'main' }),
-      stackTrail: ref.stackTrail.clone()
+      stackTrail: ref.stackTrail
     })
 
     const modelRef = toModelRef({

@@ -242,7 +242,7 @@ the position. `gen-go-json` solves this as follows:
 
   A second walk of one schema gets the struct of the first. A name that
   is the struct of another schema fails the run. Make the value of the
-  struct with `stackTrail: objectSchema.stackTrail.clone()`.
+  struct with `stackTrail: objectSchema.stackTrail`.
 - `toIdentifierType` gives the kind of the definition: `type` or
   `alias`. The lint rule `skmtc/single-dispatch` allows a test of
   `schema.type` there.

@@ -30,7 +30,7 @@ export class MyLibNumber extends TsSnippet {
       OasNumber
     >,
   ) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.schema = schema
     this.modifiers = modifiers
@@ -54,7 +54,7 @@ export class MyLibInteger extends TsSnippet {
       OasInteger
     >,
   ) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.schema = schema
     this.modifiers = modifiers
@@ -79,7 +79,7 @@ export class MyLibBoolean extends TsSnippet {
       OasBoolean
     >,
   ) {
-    super({ context, generatorKey, stackTrail: schema.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.schema = schema
     this.modifiers = modifiers
@@ -111,7 +111,7 @@ export class MyLibUnknown extends TsSnippet {
   constructor(
     { context, destinationPath, generatorKey, schema }: MyLibUnknownArgs,
   ) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema?.stackTrail })
 
     this.register({ imports: { [LIB_MODULE]: [LIB] }, destinationPath })
   }
