@@ -1,42 +1,72 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from '@skmtc/core/Stringable'
+import { RsAttributes } from '@/src/RsAttribute.ts'
+import { RsBlock } from '@/src/RsBlock.ts'
+import { RsDocComment } from '@/src/RsDocComment.ts'
+import type { RsListItem } from '@/src/RsList.ts'
 
-/** A single field of a {@link RsStruct}. */
+/**
+ * The body of a struct: what follows the name in `pub struct Pet { … }`.
+ *
+ * ```rust
+ * {
+ *     pub id: i64,
+ *     pub name: Option<String>,
+ * }
+ * ```
+ *
+ * It reads its fields when it renders. The columns are not aligned.
+ */
+export class RsStruct {
+  body: RsBlock
+
+  constructor(fields: RsListItem<Stringable>[]) {
+    this.body = new RsBlock(fields)
+  }
+
+  toString(): string {
+    return `${this.body}`
+  }
+}
+
+/** Constructor arguments for {@link RsField}. */
 export type RsFieldArgs = {
-  /** The field name — used verbatim (Rust DTO fields are snake_case by convention). */
+  /** The Rust name, in snake case. */
   name: string
   type: Stringable
-  /**
-   * Whether the field is exposed. Rust has no casing-based visibility:
-   * an exposed field gets the **`pub` keyword**, an unexposed one gets
-   * nothing — the name is unchanged either way. Defaults to `pub`
-   * (DTO fields are serialized). Contrast Go, where the case of a name is its
-   * visibility: the generator writes it into the name.
-   */
+  /** The attributes of the field, each a producer that ends with its own line break. */
+  attributes?: RsListItem<Stringable>[]
+  description?: string
+  /** Whether code outside the module reads the field: `pub`. Defaults to `true`. */
   exported?: boolean
 }
 
 /**
- * Renders a Rust `struct { … }` body — the value an {@link
- * import('./RsDefinition.ts').RsDefinition} wraps for an object DTO.
+ * One field of a struct, with its comment and its attributes above it:
  *
- * Demonstrates Rust's **visibility-via-`pub`-keyword**: a contrast to Go's
- * visibility-via-casing, both driven from the same neutral `exported`
- * fact. Output is unformatted (tab-indented, no column alignment) —
- * `rustfmt` is the consumer's concern, never the pipeline's.
+ * ```rust
+ * /// The name of the pet.
+ * #[serde(rename = "petName")]
+ * pub pet_name: String,
+ * ```
+ *
+ * A field that is not `exported` is private to its module: `client: reqwest::Client,`.
  */
-export class RsStruct {
-  fields: RsFieldArgs[]
+export class RsField {
+  name: string
+  type: Stringable
+  attributes: RsAttributes
+  comment: RsDocComment
+  exported: boolean
 
-  constructor(fields: RsFieldArgs[]) {
-    this.fields = fields
+  constructor({ name, type, attributes, description, exported = true }: RsFieldArgs) {
+    this.name = name
+    this.type = type
+    this.exported = exported
+    this.attributes = new RsAttributes(attributes)
+    this.comment = new RsDocComment(description)
   }
 
   toString(): string {
-    const lines = this.fields.map(field => {
-      const vis = field.exported === false ? '' : 'pub '
-      return `\t${vis}${field.name}: ${field.type},`
-    })
-
-    return `{\n${lines.join('\n')}\n}`
+    return `${this.comment}${this.attributes}${this.exported ? 'pub ' : ''}${this.name}: ${this.type},`
   }
 }

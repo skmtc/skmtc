@@ -1,45 +1,82 @@
-import { IdentifierBase } from '@skmtc/core'
-import type { IdentifierBaseArgs } from '@skmtc/core'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
+import type { RsEntityType } from '@/src/createIdentifier.ts'
 
 /**
- * Rust's declaration-type vocabulary — the discriminant {@link RsDefinition}
- * reads to pick its keyword. All three are *type*-level entities (`struct`,
- * `enum`, and a `type` alias), so the keyword is recoverable only from this
- * per-language `type`, not from a binary variable/type split.
+ * What a Rust projection's `toIdentifierType` returns: core's
+ * {@link IdentifierType} with its `type` narrowed to {@link RsEntityType}.
  */
-export type RsEntityType = 'struct' | 'enum' | 'type'
+export type RsIdentifierType = IdentifierType & { type: RsEntityType }
 
-/**
- * Constructor arguments for {@link RsIdentifier} — the neutral
- * {@link IdentifierBaseArgs} plus this language's typed `type`.
- */
+/** Constructor arguments for {@link RsIdentifier}. */
 export type RsIdentifierArgs = IdentifierBaseArgs & {
   type: RsEntityType
 }
 
+/** The kinds whose head writes a type, which `typeName` holds. */
+const typedKinds: ReadonlySet<RsEntityType> = new Set(['const', 'impl'])
+
 /**
- * Rust's concrete {@link IdentifierBase}: adds the typed `type`
- * ({@link RsEntityType}) the renderer reads to pick its declaration keyword
- * (`struct` / `enum` / `type`).
+ * Rust's identifier: a name and the kind of declaration it names.
  *
- * The engine holds it as the neutral `IdentifierBase` (reading only
- * `.name`); {@link RsDefinition} narrows back to `RsIdentifier` via
- * {@link isRsIdentifier} to read `type`.
+ * It renders the head of its own declaration, up to the place where the
+ * value starts:
+ *
+ * | Kind | Head |
+ * |---|---|
+ * | `struct` | `pub struct Pet ` |
+ * | `enum` | `pub enum Status ` |
+ * | `type` | `pub type Tags = ` |
+ * | `const` | `pub const LIMIT: u32 = ` |
+ * | `fn` | `pub fn list_pets` |
+ * | `asyncFn` | `pub async fn list_pets` |
+ * | `impl` | `impl client::Client ` |
+ *
+ * {@link import('@/src/RsDefinition.ts').RsDefinition} puts the value after
+ * it. To write the name into generated code, read `.name`.
+ *
+ * `exported` is Rust's `pub`: a name that is not exported is private to
+ * its module. `typeName` is the type of a `const` and the type that an
+ * `impl` block gives methods to, and no other kind reads it.
  */
 export class RsIdentifier extends IdentifierBase {
-  /** Per-language declaration type — drives the declaration keyword. */
   type: RsEntityType
 
   constructor({ name, typeName, exported, type }: RsIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
+
+    if (typedKinds.has(type) && typeName === undefined) {
+      throw new Error(
+        `The ${type} '${name}' has no type. Return it as 'typeName' from toIdentifierType: ` +
+          `{ type: 'const', typeName: 'u32' }, { type: 'impl', typeName: 'client::Client' }.`
+      )
+    }
+  }
+
+  override toString(): string {
+    const visibility = this.exported ? 'pub ' : ''
+
+    switch (this.type) {
+      case 'struct':
+        return `${visibility}struct ${this.name} `
+      case 'enum':
+        return `${visibility}enum ${this.name} `
+      case 'type':
+        return `${visibility}type ${this.name} = `
+      case 'const':
+        return `${visibility}const ${this.name}: ${this.typeName} = `
+      case 'fn':
+        return `${visibility}fn ${this.name}`
+      case 'asyncFn':
+        return `${visibility}async fn ${this.name}`
+      case 'impl':
+        return `impl ${this.typeName} `
+    }
   }
 }
 
-/**
- * Type guard narrowing a neutral {@link IdentifierBase} to an
- * {@link RsIdentifier} — the cast-free way the renderer reads `type`.
- */
-export const isRsIdentifier = (identifier: IdentifierBase): identifier is RsIdentifier => {
-  return identifier instanceof RsIdentifier
-}
+/** Narrows a neutral {@link IdentifierBase} to a {@link RsIdentifier}. */
+export const isRsIdentifier = (identifier: IdentifierBase): identifier is RsIdentifier =>
+  identifier instanceof RsIdentifier

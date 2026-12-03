@@ -1,15 +1,53 @@
 {
   "name": "@skmtc/lang-rust",
-  "version": "0.1.93",
-  "private": true,
+  "version": "0.2.0",
+  "private": false,
   "license": "Apache-2.0",
   "exports": {
-    ".": "./mod.ts"
+    ".": "./mod.ts",
+    "./RsLang": "./src/RsLang.ts",
+    "./RsSnippet": "./src/RsSnippet.ts",
+    "./RsFile": "./src/RsFile.ts",
+    "./RsImport": "./src/RsImport.ts",
+    "./RsModule": "./src/RsModule.ts",
+    "./RsUse": "./src/RsUse.ts",
+    "./RsIdentifier": "./src/RsIdentifier.ts",
+    "./RsDefinition": "./src/RsDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toRsModelProjectionBase": "./src/toRsModelProjectionBase.ts",
+    "./toRsOasOperationProjectionBase": "./src/toRsOasOperationProjectionBase.ts",
+    "./toRsOasOperationIndexBase": "./src/toRsOasOperationIndexBase.ts",
+    "./RsList": "./src/RsList.ts",
+    "./RsIndented": "./src/RsIndented.ts",
+    "./RsBlock": "./src/RsBlock.ts",
+    "./RsDocComment": "./src/RsDocComment.ts",
+    "./RsAttribute": "./src/RsAttribute.ts",
+    "./RsStruct": "./src/RsStruct.ts",
+    "./RsFunction": "./src/RsFunction.ts",
+    "./RsChain": "./src/RsChain.ts",
+    "./RsEnum": "./src/RsEnum.ts",
+    "./RsGeneric": "./src/RsGeneric.ts",
+    "./RsName": "./src/RsName.ts",
+    "./RsNameScope": "./src/RsNameScope.ts",
+    "./toInlineTypeName": "./src/toInlineTypeName.ts",
+    "./defineInlineType": "./src/defineInlineType.ts",
+    "./RsFileSections": "./src/RsFileSections.ts",
+    "./RsModulePath": "./src/RsModulePath.ts",
+    "./RsType": "./src/RsType.ts",
+    "./RsDerive": "./src/RsDerive.ts",
+    "./RsTraitImpl": "./src/RsTraitImpl.ts",
+    "./toModuleName": "./src/toModuleName.ts",
+    "./RsStringLiteral": "./src/RsStringLiteral.ts",
+    "./keywords": "./src/keywords.ts"
   },
   "tasks": {
-    "publish": "deno publish --allow-slow-types --allow-dirty"
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
   },
   "imports": {
-    "@skmtc/core": "jsr:@skmtc/core@^0.65.0"
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.65.0",
+    "@std/path": "jsr:@std/path@^1.0.9"
   }
 }
