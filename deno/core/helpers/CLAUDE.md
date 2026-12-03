@@ -42,7 +42,9 @@ artifact paths goes through these — never re-implement the strip):
   `toResolvedArtifactPath` — narrower-purpose utilities.
 - `toSparseRecord()` — an empty record for integer-like keys (HTTP
   status codes). V8 otherwise backs such a record with an array as long
-  as its largest key; the parsed responses of an operation use it.
+  as its largest key. `toRecordForKeys(keys)` picks it only when a key
+  is an array index (`isArrayIndex`), and a plain `{}` otherwise; the
+  parsed responses use it.
 - `isDeepEqual(left, right)` — equality by content, for the Drivers'
   caller options and the keywords next to a reference.
 - `getPath(value, path)` — a read by literal keys; behind
