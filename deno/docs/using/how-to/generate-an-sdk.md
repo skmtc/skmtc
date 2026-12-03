@@ -71,7 +71,10 @@ The command writes `.skmtc/petstore/.settings/skmtc.config.json`, with
 ## Install the two generators
 
 Name the model generator and the SDK generator of your language in one
-`skmtc install` command. For example, for Rust:
+`skmtc install` command. `skmtc install` reads a generator from JSR, so
+it works only for a generator with the status "released" in
+[Languages and generators](../../reference/languages.md). For example,
+for Rust:
 
 ```bash
 skmtc install @skmtc/gen-rust-serde @skmtc/gen-rust-reqwest petstore --json
