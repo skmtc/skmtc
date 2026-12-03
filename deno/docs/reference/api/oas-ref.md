@@ -81,10 +81,21 @@ their own `oasType` literal.
 Duplicate of `oasType`. Kept for compatibility with the
 `OasSchema` union (which uses `type` as its discriminator).
 
-### `#fields` (private)
+### `refType`, `$ref`, `refName`, `refPath`
 
-`{ refType: T, $ref: string }` — the ref data. Accessed via the
-public getters `refType` and `$ref`.
+The ref data, as fields. `refType` is the kind of component that the
+reference points to. `$ref` is the reference as written. `refName` is
+its last segment, and `refPath` is the pointer before it.
+
+### Keywords next to the reference (getters)
+
+These getters give the keywords next to the reference (see
+`SiblingKeywords`). Examples are `nullable`, `readOnly`, `description`,
+`format`, `minLength`, `properties` and `required`. You cannot set
+them. A getter gives `undefined` when its keyword is absent, and
+`'nullable' in ref` is always true. The getters read one private
+`#siblings` object that holds only the keywords that are present. All
+references without keywords share one empty object.
 
 ### `#document` (private)
 

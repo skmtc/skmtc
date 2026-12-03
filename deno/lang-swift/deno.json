@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-swift",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -52,11 +52,13 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.65.0"
+    "@skmtc/core": "jsr:@skmtc/core@^0.66.0"
   },
   "lint": {
     "rules": {
-      "exclude": ["no-slow-types"]
+      "exclude": [
+        "no-slow-types"
+      ]
     }
   }
 }
