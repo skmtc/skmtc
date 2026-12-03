@@ -8,9 +8,9 @@
 
 Every language-specific concern — what a file, an import, or a
 declaration looks like; which identifiers are legal; how names
-sanitize — lives in a per-language package. `@skmtc/lang-typescript`
-is the production language layer; other language layers are pre-alpha
-and not published for general use.
+sanitize — lives in a per-language package.
+For each language package and generator, and its release status, see
+[Languages and generators](../reference/languages.md).
 
 ## Where the language enters
 

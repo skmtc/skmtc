@@ -26,16 +26,6 @@ are and how to use them as starting points to clone and edit.
 
 ## Not in this reference
 
-The `@skmtc/gen-*` scope has a few more members. They are absent here
-because they are pre-alpha, internal tooling, or younger siblings of a
-documented generator — not because they are secret:
-
-- `@skmtc/gen-daisyui-form` — form generator over daisyUI; the younger
-  sibling of [gen-shadcn-form](gen-shadcn-form.md)
-- `@skmtc/gen-md-docs` — per-operation markdown documentation
-  (internal tooling for search indexing)
-- `@skmtc/gen-kotlin-jackson`, `@skmtc/gen-kotlin-spring` — private,
-  pre-alpha Kotlin track; not published
-- `@skmtc/gen-ts-webhook` — one handler type per OpenAPI 3.1 or 3.2 webhook;
-  covered as the worked example in
-  [webhook generators](../api/webhook-generators.md)
+For each generator of each language, and for the packages that write
+no code for an application, see
+[Languages and generators](../languages.md).
