@@ -55,6 +55,7 @@ Recipes for specific problems.
 - [Use Skmtc in CI/CD](how-to/use-in-ci-cd.md)
 - [Update a schema and regenerate](how-to/update-a-schema.md)
 - [Debug a failing generation](how-to/debug-failing-generation.md)
+- [Make an SDK in another language](how-to/generate-an-sdk.md)
 
 ## Recipes
 

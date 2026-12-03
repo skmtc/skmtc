@@ -81,20 +81,20 @@ generator writes one definition for each operation that it supports.
 | Java | `@skmtc/lang-java` | `@skmtc/gen-java-http` | a client method for each operation | `java.net.http.HttpClient`, jackson-databind 2.18; Java 17 | not released |
 | Kotlin | `@skmtc/lang-kotlin` | `@skmtc/gen-kotlin-jackson` | a model for each schema | Jackson | private |
 | Kotlin | `@skmtc/lang-kotlin` | `@skmtc/gen-kotlin-spring` | a controller method for each operation | Spring Boot | private |
-| Rust | `@skmtc/lang-rust` | `@skmtc/gen-rust-serde` | a model for each schema | serde, serde_json; Rust 2021 edition | in review [skmtc-generators#227](https://github.com/skmtc/skmtc-generators/pull/227) |
-| Rust | `@skmtc/lang-rust` | `@skmtc/gen-rust-reqwest` | a client method for each operation | reqwest 0.12, serde 1; Rust 2021 edition | in review [skmtc-generators#227](https://github.com/skmtc/skmtc-generators/pull/227) |
-| C# | `@skmtc/lang-csharp` | `@skmtc/gen-csharp-stj` | a model for each schema | `System.Text.Json`; C# 12, .NET 9 | in review [skmtc-generators#223](https://github.com/skmtc/skmtc-generators/pull/223) |
-| C# | `@skmtc/lang-csharp` | `@skmtc/gen-csharp-http` | a client method for each operation | `System.Net.Http.HttpClient`; .NET 9 | in review [skmtc-generators#223](https://github.com/skmtc/skmtc-generators/pull/223) |
-| PHP | `@skmtc/lang-php` | `@skmtc/gen-php-dto` | a class for each object schema | no library; PHP 8.2 | in review [skmtc-generators#229](https://github.com/skmtc/skmtc-generators/pull/229) |
-| PHP | `@skmtc/lang-php` | `@skmtc/gen-php-guzzle` | a client method for each operation | Guzzle 7; PHP 8.2 | in review [skmtc-generators#229](https://github.com/skmtc/skmtc-generators/pull/229) |
-| Swift | `@skmtc/lang-swift` | `@skmtc/gen-swift-codable` | a model for each schema | `Codable`, Foundation; Swift 5.9 | in review [skmtc-generators#230](https://github.com/skmtc/skmtc-generators/pull/230) |
-| Swift | `@skmtc/lang-swift` | `@skmtc/gen-swift-urlsession` | a client method for each operation | `URLSession`, Foundation; Swift 5.9 | in review [skmtc-generators#230](https://github.com/skmtc/skmtc-generators/pull/230) |
-| Scala | `@skmtc/lang-scala` | `@skmtc/gen-scala-circe` | a model for each schema | circe-core 0.14.17; Scala 3.3 | in review [skmtc-generators#231](https://github.com/skmtc/skmtc-generators/pull/231) |
-| Scala | `@skmtc/lang-scala` | `@skmtc/gen-scala-sttp` | a client method for each operation | sttp client 4.0.27, circe 0.14.17; Scala 3.3 | in review [skmtc-generators#231](https://github.com/skmtc/skmtc-generators/pull/231) |
-| Erlang | `@skmtc/lang-erlang` | `@skmtc/gen-erlang-json` | a module for each schema | `json` of OTP; Erlang/OTP 27 | in review [skmtc-generators#225](https://github.com/skmtc/skmtc-generators/pull/225) |
-| Erlang | `@skmtc/lang-erlang` | `@skmtc/gen-erlang-httpc` | a client function for each operation | `httpc` of OTP; Erlang/OTP 27 | in review [skmtc-generators#225](https://github.com/skmtc/skmtc-generators/pull/225) |
-| Ruby | `@skmtc/lang-ruby` | `@skmtc/gen-ruby-data` | a `Data` class for each object schema | no library; Ruby 3.2 | in review [skmtc-generators#226](https://github.com/skmtc/skmtc-generators/pull/226) |
-| Ruby | `@skmtc/lang-ruby` | `@skmtc/gen-ruby-faraday` | a client method for each operation | Faraday 2; Ruby 3.2 | in review [skmtc-generators#226](https://github.com/skmtc/skmtc-generators/pull/226) |
+| Rust | `@skmtc/lang-rust` | `@skmtc/gen-rust-serde` | a model for each schema | serde, serde_json; Rust 2021 edition | [released](https://jsr.io/@skmtc/gen-rust-serde) |
+| Rust | `@skmtc/lang-rust` | `@skmtc/gen-rust-reqwest` | a client method for each operation | reqwest 0.12, serde 1; Rust 2021 edition | [released](https://jsr.io/@skmtc/gen-rust-reqwest) |
+| C# | `@skmtc/lang-csharp` | `@skmtc/gen-csharp-stj` | a model for each schema | `System.Text.Json`; C# 12, .NET 9 | not released |
+| C# | `@skmtc/lang-csharp` | `@skmtc/gen-csharp-http` | a client method for each operation | `System.Net.Http.HttpClient`; .NET 9 | not released |
+| PHP | `@skmtc/lang-php` | `@skmtc/gen-php-dto` | a class for each object schema | no library; PHP 8.2 | not released |
+| PHP | `@skmtc/lang-php` | `@skmtc/gen-php-guzzle` | a client method for each operation | Guzzle 7; PHP 8.2 | not released |
+| Swift | `@skmtc/lang-swift` | `@skmtc/gen-swift-codable` | a model for each schema | `Codable`, Foundation; Swift 5.9 | not released |
+| Swift | `@skmtc/lang-swift` | `@skmtc/gen-swift-urlsession` | a client method for each operation | `URLSession`, Foundation; Swift 5.9 | not released |
+| Scala | `@skmtc/lang-scala` | `@skmtc/gen-scala-circe` | a model for each schema | circe-core 0.14.17; Scala 3.3 | not released |
+| Scala | `@skmtc/lang-scala` | `@skmtc/gen-scala-sttp` | a client method for each operation | sttp client 4.0.27, circe 0.14.17; Scala 3.3 | not released |
+| Erlang | `@skmtc/lang-erlang` | `@skmtc/gen-erlang-json` | a module for each schema | `json` of OTP; Erlang/OTP 27 | not released |
+| Erlang | `@skmtc/lang-erlang` | `@skmtc/gen-erlang-httpc` | a client function for each operation | `httpc` of OTP; Erlang/OTP 27 | not released |
+| Ruby | `@skmtc/lang-ruby` | `@skmtc/gen-ruby-data` | a `Data` class for each object schema | no library; Ruby 3.2 | not released |
+| Ruby | `@skmtc/lang-ruby` | `@skmtc/gen-ruby-faraday` | a client method for each operation | Faraday 2; Ruby 3.2 | not released |
 
 A version after a library is the version that the README of the
 generator gives for that library. A library without a version has no
@@ -149,6 +149,7 @@ The per-generator pages are in
 - [`@skmtc/lang-java`](https://jsr.io/@skmtc/lang-java)
 - [`@skmtc/gen-java-jackson`](https://jsr.io/@skmtc/gen-java-jackson),
   [`@skmtc/gen-java-http`](https://github.com/skmtc/skmtc-generators/blob/main/gen-java-http/README.md)
+- How-to: [a Java SDK](../using/how-to/generate-a-java-sdk.md)
 - Skill: [`skmtc-lang-java`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-java/SKILL.md)
 
 ### Kotlin
@@ -161,51 +162,58 @@ The per-generator pages are in
 ### Rust
 
 - [`@skmtc/lang-rust`](https://jsr.io/@skmtc/lang-rust)
-- [`@skmtc/gen-rust-serde`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-rust/gen-rust-serde/README.md),
-  [`@skmtc/gen-rust-reqwest`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-rust/gen-rust-reqwest/README.md)
+- [`@skmtc/gen-rust-serde`](https://jsr.io/@skmtc/gen-rust-serde),
+  [`@skmtc/gen-rust-reqwest`](https://jsr.io/@skmtc/gen-rust-reqwest)
 - Skill: [`skmtc-lang-rust`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-rust/SKILL.md)
+- How-to: [a Rust SDK](../using/how-to/generate-a-rust-sdk.md)
 
 ### C#
 
 - [`@skmtc/lang-csharp`](https://jsr.io/@skmtc/lang-csharp)
-- [`@skmtc/gen-csharp-stj`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-csharp/gen-csharp-stj/README.md),
-  [`@skmtc/gen-csharp-http`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-csharp/gen-csharp-http/README.md)
+- [`@skmtc/gen-csharp-stj`](https://github.com/skmtc/skmtc-generators/blob/main/gen-csharp-stj/README.md),
+  [`@skmtc/gen-csharp-http`](https://github.com/skmtc/skmtc-generators/blob/main/gen-csharp-http/README.md)
 - Skill: [`skmtc-lang-csharp`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-csharp/SKILL.md)
+- How-to: [a C# SDK](../using/how-to/generate-a-csharp-sdk.md)
 
 ### PHP
 
 - [`@skmtc/lang-php`](https://jsr.io/@skmtc/lang-php)
-- [`@skmtc/gen-php-dto`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-php/gen-php-dto/README.md),
-  [`@skmtc/gen-php-guzzle`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-php/gen-php-guzzle/README.md)
+- [`@skmtc/gen-php-dto`](https://github.com/skmtc/skmtc-generators/blob/main/gen-php-dto/README.md),
+  [`@skmtc/gen-php-guzzle`](https://github.com/skmtc/skmtc-generators/blob/main/gen-php-guzzle/README.md)
 - Skill: [`skmtc-lang-php`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-php/SKILL.md)
+- How-to: [a PHP SDK](../using/how-to/generate-a-php-sdk.md)
 
 ### Swift
 
 - [`@skmtc/lang-swift`](https://jsr.io/@skmtc/lang-swift)
-- [`@skmtc/gen-swift-codable`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-swift/gen-swift-codable/README.md),
-  [`@skmtc/gen-swift-urlsession`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-swift/gen-swift-urlsession/README.md)
+- [`@skmtc/gen-swift-codable`](https://github.com/skmtc/skmtc-generators/blob/main/gen-swift-codable/README.md),
+  [`@skmtc/gen-swift-urlsession`](https://github.com/skmtc/skmtc-generators/blob/main/gen-swift-urlsession/README.md)
 - Skill: [`skmtc-lang-swift`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-swift/SKILL.md)
+- How-to: [a Swift SDK](../using/how-to/generate-a-swift-sdk.md)
 
 ### Scala
 
 - [`@skmtc/lang-scala`](https://jsr.io/@skmtc/lang-scala)
-- [`@skmtc/gen-scala-circe`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-scala/gen-scala-circe/README.md),
-  [`@skmtc/gen-scala-sttp`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-scala/gen-scala-sttp/README.md)
+- [`@skmtc/gen-scala-circe`](https://github.com/skmtc/skmtc-generators/blob/main/gen-scala-circe/README.md),
+  [`@skmtc/gen-scala-sttp`](https://github.com/skmtc/skmtc-generators/blob/main/gen-scala-sttp/README.md)
 - Skill: [`skmtc-lang-scala`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-scala/SKILL.md)
+- How-to: [a Scala SDK](../using/how-to/generate-a-scala-sdk.md)
 
 ### Erlang
 
 - [`@skmtc/lang-erlang`](https://jsr.io/@skmtc/lang-erlang)
-- [`@skmtc/gen-erlang-json`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-erlang/gen-erlang-json/README.md),
-  [`@skmtc/gen-erlang-httpc`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-erlang/gen-erlang-httpc/README.md)
+- [`@skmtc/gen-erlang-json`](https://github.com/skmtc/skmtc-generators/blob/main/gen-erlang-json/README.md),
+  [`@skmtc/gen-erlang-httpc`](https://github.com/skmtc/skmtc-generators/blob/main/gen-erlang-httpc/README.md)
 - Skill: [`skmtc-lang-erlang`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-erlang/SKILL.md)
+- How-to: [an Erlang SDK](../using/how-to/generate-an-erlang-sdk.md)
 
 ### Ruby
 
 - [`@skmtc/lang-ruby`](https://jsr.io/@skmtc/lang-ruby)
-- [`@skmtc/gen-ruby-data`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-ruby/gen-ruby-data/README.md),
-  [`@skmtc/gen-ruby-faraday`](https://github.com/skmtc/skmtc-generators/blob/feat/lang8-ruby/gen-ruby-faraday/README.md)
+- [`@skmtc/gen-ruby-data`](https://github.com/skmtc/skmtc-generators/blob/main/gen-ruby-data/README.md),
+  [`@skmtc/gen-ruby-faraday`](https://github.com/skmtc/skmtc-generators/blob/main/gen-ruby-faraday/README.md)
 - Skill: [`skmtc-lang-ruby`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-ruby/SKILL.md)
+- How-to: [a Ruby SDK](../using/how-to/generate-a-ruby-sdk.md)
 
 ## Packages not in the tables
 
