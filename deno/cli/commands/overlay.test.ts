@@ -2,11 +2,16 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { fromFileUrl } from '@std/path/from-file-url'
 import { join } from '@std/path/join'
 import { parse as parseYaml } from '@std/yaml/parse'
+import { type RenderOverlayArgs, renderOverlay } from '@/commands/overlay.ts'
 import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
 import { withConfigRoot } from '@/tests/config-files.mock.ts'
+import { withCapturedExit } from '@/tests/strict-mode-helpers.test.ts'
 
-// These tests run the CLI as a process: the exit code and the two streams
-// are what a CI step and an agent read, and no unit test sees them.
+// The exit code and the two streams are what a CI step and an agent read.
+// `runOverlay` runs the CLI as a process: for the streams of a real run, the
+// arguments as the CLI reads them, and a project found from the folder.
+// `overlay` runs the command in this process, with the same exit code and
+// streams, and no CLI to start: about 0.7 s less for each run.
 
 const cliDir = fromFileUrl(new URL('..', import.meta.url))
 
@@ -31,6 +36,29 @@ const runOverlay = async (args: string[], cwd = fixtures): Promise<Run> => {
   return { code, stdout: decode(stdout), stderr: decode(stderr) }
 }
 
+/** A path of the fixtures, absolute: a run in this process has no folder of its own. */
+const fixture = (path: string): string => join(fixtures, path)
+
+const overlay = async (args: RenderOverlayArgs): Promise<Run> => {
+  const written: string[] = []
+  const write = (text: string): Promise<void> => {
+    written.push(text)
+
+    return Promise.resolve()
+  }
+  // `--json` prints through `printJsonResult`, with `console.log`.
+  const log = console.log
+  console.log = (line: string) => written.push(`${line}\n`)
+
+  try {
+    const { exitCode, errors } = await withCapturedExit(() => renderOverlay({ ...args, write }))
+
+    return { code: exitCode ?? 0, stdout: written.join(''), stderr: errors.map(line => `${line}\n`).join('') }
+  } finally {
+    console.log = log
+  }
+}
+
 const expected = async (name: string): Promise<unknown> =>
   parseYaml(await Deno.readTextFile(join(fixtures, 'expected', `${name}.yaml`)))
 
@@ -49,14 +77,11 @@ Deno.test('skmtc overlay prints the document after the overlay, in the format of
 })
 
 Deno.test('skmtc overlay takes --openapi and --overlay as openapi-overlays-js does', async () => {
-  const { code, stdout } = await runOverlay([
-    '--openapi',
-    'openapi/town.yaml',
-    '--overlay',
-    'overlays/building-description.yaml',
-    '--format',
-    'json'
-  ])
+  const { code, stdout } = await overlay({
+    openapi: fixture('openapi/town.yaml'),
+    overlays: [fixture('overlays/building-description.yaml')],
+    format: 'json'
+  })
 
   assertEquals(code, 0)
   assertEquals(JSON.parse(stdout), await expected('town-building-description'))
@@ -67,17 +92,12 @@ Deno.test('skmtc overlay takes --openapi and --overlay as openapi-overlays-js do
 Deno.test('skmtc overlay applies more than one --overlay in order, and writes to --output', async () => {
   const output = await Deno.makeTempFile({ suffix: '.json' })
 
-  const { code, stdout } = await runOverlay([
-    'openapi/town.yaml',
-    '--overlay',
-    'overlays/building-description.yaml',
-    '--overlay',
-    'overlays/remove-descriptions.yaml',
-    '--format',
-    'json',
-    '--output',
+  const { code, stdout } = await overlay({
+    document: fixture('openapi/town.yaml'),
+    overlays: [fixture('overlays/building-description.yaml'), fixture('overlays/remove-descriptions.yaml')],
+    format: 'json',
     output
-  ])
+  })
 
   assertEquals(code, 0)
   assertEquals(stdout, '')
@@ -88,27 +108,27 @@ Deno.test('skmtc overlay applies more than one --overlay in order, and writes to
 })
 
 Deno.test('skmtc overlay goes on after an action that fails, and --strict exits 1 with no document', async () => {
-  const args = ['openapi/immutable.yaml', '--overlay', 'overlays/immutable.yaml']
-  const message = 'Error applying overlay overlays/immutable.yaml: '
+  const args = { document: fixture('openapi/immutable.yaml'), overlays: [fixture('overlays/immutable.yaml')] }
+  const message = `Error applying overlay ${fixture('overlays/immutable.yaml')}: `
 
-  const loose = await runOverlay(args)
+  const loose = await overlay(args)
 
   assertEquals(loose.code, 0)
   assertStringIncludes(loose.stderr, message)
   assertEquals(parseYaml(loose.stdout), await expected('immutable'))
 
-  const strict = await runOverlay([...args, '--strict'])
+  const strict = await overlay({ ...args, strict: true })
 
   assertEquals(strict.code, 1)
   assertStringIncludes(strict.stderr, message)
   assertEquals(strict.stdout, '')
 
-  const quiet = await runOverlay([...args, '--quiet'])
+  const quiet = await overlay({ ...args, quiet: true })
 
   assertEquals(quiet.stderr, '')
 
   // With --json too, a strict run that failed has no document.
-  const strictJson = await runOverlay([...args, '--strict', '--json'])
+  const strictJson = await overlay({ ...args, strict: true, jsonFlag: true })
   const result = JSON.parse(strictJson.stdout)
 
   assertEquals(strictJson.code, 1)
@@ -116,12 +136,11 @@ Deno.test('skmtc overlay goes on after an action that fails, and --strict exits 
 })
 
 Deno.test('skmtc overlay --json prints the report of each overlay and the document', async () => {
-  const { code, stdout } = await runOverlay([
-    'openapi/town.yaml',
-    '--overlay',
-    'overlays/remove-example.yaml',
-    '--json'
-  ])
+  const { code, stdout } = await overlay({
+    document: fixture('openapi/town.yaml'),
+    overlays: [fixture('overlays/remove-example.yaml')],
+    jsonFlag: true
+  })
 
   const result = JSON.parse(stdout)
 
@@ -129,7 +148,7 @@ Deno.test('skmtc overlay --json prints the report of each overlay and the docume
   assertEquals(result.failed, false)
   assertEquals(result.overlays, [
     {
-      source: 'overlays/remove-example.yaml',
+      source: fixture('overlays/remove-example.yaml'),
       error: null,
       actions: [
         {
@@ -149,10 +168,10 @@ Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that 
   await Deno.writeTextFile(join(dir, 'dated.yaml'), 'openapi: 3.1.0\nx-date: 2017-07-21\nx-max: .inf\n')
   await Deno.writeTextFile(join(dir, 'half.json'), '{"openapi":"3.1.0","x-half":"\\ud83d"}')
 
-  const overlay = join(fixtures, 'overlays/empty.yaml')
+  const overlays = [fixture('overlays/empty.yaml')]
 
-  const yaml = await runOverlay(['dated.yaml', '--overlay', overlay], dir)
-  const json = await runOverlay(['dated.yaml', '--overlay', overlay, '--format', 'json'], dir)
+  const yaml = await overlay({ document: join(dir, 'dated.yaml'), overlays })
+  const json = await overlay({ document: join(dir, 'dated.yaml'), overlays, format: 'json' })
 
   // A date again when the YAML is read, not a string.
   assertEquals(parseYaml(yaml.stdout), {
@@ -167,7 +186,7 @@ Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that 
   })
 
   // Not read as YAML, which would change the string.
-  const half = await runOverlay(['half.json', '--overlay', overlay], dir)
+  const half = await overlay({ document: join(dir, 'half.json'), overlays })
 
   assertEquals(half.code, 2)
   assertStringIncludes(half.stderr, 'half of a surrogate pair')

@@ -1167,41 +1167,7 @@ Deno.test({
     )
 })
 
-const endlessEntries = [
-  // The timer keeps the worker alive, so Deno does not end the wait itself.
-  { name: 'never settles', code: 'setInterval(() => {}, 1000)\nawait new Promise(() => {})' },
-  { name: 'has a loop without an end', code: 'while (true) {}' }
-]
-
-endlessEntries.forEach(({ name, code }) => {
-  Deno.test(`install - an entry that ${name}: fails with the cause, and changes no file`, async () => {
-    await withJsrRegistryServer(toStackRegistry([{ id: '@acme/gen-d' }]), async () => {
-      await withStackProject(
-        {
-          imports: { '@acme/gen-a': './gen-a/mod.ts' },
-          files: { 'gen-a/mod.ts': `${code}\nexport default { id: '@acme/gen-a' }\n` }
-        },
-        async project => {
-          const before = await toProjectSnapshot(project.projectPath)
-
-          const captured = await withCapturedExit(async () => {
-            await renderInstall({
-              skmtcRoot: await project.openRoot(),
-              projectName: project.projectName,
-              generators: ['@acme/gen-d'],
-              noInputFlag: true
-            })
-          })
-
-          assertEquals(captured.exitCode, 1)
-          assertStringIncludes(captured.errors[0], 'did not finish loading in 10 seconds')
-          assertStringIncludes(captured.errors[0], '@acme/gen-a')
-          assertEquals(await toProjectSnapshot(project.projectPath), before)
-        }
-      )
-    })
-  })
-})
+// An entry that never finishes loading: `missing-generators.test.ts`, with a short limit.
 
 Deno.test('install - a failure to clean up does not replace the cause', async () => {
   await withJsrRegistryServer(toStackRegistry([needsB]), async () => {

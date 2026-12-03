@@ -66,6 +66,8 @@ type FindMissingGeneratorsArgs = {
   countAsMissing?: string[]
   /** Bound on each step that can download: `deno info`, then `deno bundle`. */
   timeoutMs: number
+  /** Bound on running the entries, {@link RUN_TIMEOUT_MS} unless a test needs a shorter one. */
+  runTimeoutMs?: number
 }
 
 export type FindMissingGeneratorsFn = (
@@ -87,7 +89,8 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
   configPath,
   contents,
   countAsMissing = [],
-  timeoutMs
+  timeoutMs,
+  runTimeoutMs = RUN_TIMEOUT_MS
 }) => {
   const imports = contents.imports ?? {}
   const importNames = toGeneratorIds(imports)
@@ -151,7 +154,8 @@ export const findMissingGenerators: FindMissingGeneratorsFn = async ({
     await Deno.writeTextFile(runnerPath, STACK_RUNNER)
     const entries = await runStackEntry({
       runnerUrl: toFileUrl(runnerPath).href,
-      importNames
+      importNames,
+      runTimeoutMs
     })
 
     return toMissingGenerators({ entries, resolver, countAsMissing })
@@ -253,12 +257,15 @@ type RunStackEntryArgs = {
   runnerUrl: string
   /** The generators that it loads, for the error message. */
   importNames: string[]
+  /** How long the entries may take to load. */
+  runTimeoutMs: number
 }
 
 /** Runs the bundle with the permissions that `describe` gives a worker. */
 const runStackEntry = async ({
   runnerUrl,
-  importNames
+  importNames,
+  runTimeoutMs
 }: RunStackEntryArgs): Promise<StackEntry[]> => {
   const worker = new Worker(runnerUrl, {
     type: 'module',
@@ -269,12 +276,12 @@ const runStackEntry = async ({
     () =>
       reject(
         new StackReadError(
-          `an entry did not finish loading in ${RUN_TIMEOUT_MS / 1000} seconds. It can have a ` +
+          `an entry did not finish loading in ${runTimeoutMs / 1000} seconds. It can have a ` +
             `top-level \`await\` that never settles, or a loop that does not end. ` +
             `The entries are of ${importNames.join(', ')}.`
         )
       ),
-    RUN_TIMEOUT_MS
+    runTimeoutMs
   )
 
   worker.onmessage = ({ data }: MessageEvent) => {
