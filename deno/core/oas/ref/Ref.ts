@@ -168,10 +168,14 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
   refPath: string
   /**
    * The keywords next to this reference, only those that are present. Most
-   * references have none and share one empty object. As 28 fields, mostly
-   * `undefined`, they made each reference about 330 bytes.
+   * references have none and share one frozen empty object. As 28 fields,
+   * mostly `undefined`, they made each reference about 330 bytes. An own
+   * field, not a private one: `isDeepEqual`, `assertEquals` and
+   * `toInspection` read own fields, so two references with different
+   * keywords stay different, and an inspected reference shows them. Read
+   * one keyword through its getter (`ref.nullable`).
    */
-  #siblings: SiblingKeywords
+  readonly siblings: Readonly<SiblingKeywords>
   #document: SkmtcParsedDocument
   /**
    * What {@link resolve} found, kept for every later call: the target, and
@@ -186,142 +190,142 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    * value-function nullable read picks it up uniformly.
    */
   get nullable(): SiblingKeywords['nullable'] {
-    return this.#siblings.nullable
+    return this.siblings.nullable
   }
 
   /** Use-site `readOnly` (see {@link SiblingKeywords.readOnly}). */
   get readOnly(): SiblingKeywords['readOnly'] {
-    return this.#siblings.readOnly
+    return this.siblings.readOnly
   }
 
   /** Use-site `writeOnly` (see {@link SiblingKeywords.writeOnly}). */
   get writeOnly(): SiblingKeywords['writeOnly'] {
-    return this.#siblings.writeOnly
+    return this.siblings.writeOnly
   }
 
   /** The `type` written next to this reference (see {@link SiblingKeywords._type}). */
   get _type(): SiblingKeywords['_type'] {
-    return this.#siblings._type
+    return this.siblings._type
   }
 
   /** The `title` next to this reference (see {@link SiblingKeywords}). */
   get title(): SiblingKeywords['title'] {
-    return this.#siblings.title
+    return this.siblings.title
   }
 
   /** The `description` next to this reference (see {@link SiblingKeywords}). */
   get description(): SiblingKeywords['description'] {
-    return this.#siblings.description
+    return this.siblings.description
   }
 
   /** The `deprecated` next to this reference (see {@link SiblingKeywords}). */
   get deprecated(): SiblingKeywords['deprecated'] {
-    return this.#siblings.deprecated
+    return this.siblings.deprecated
   }
 
   /** The `example` next to this reference (see {@link SiblingKeywords}). */
   get example(): SiblingKeywords['example'] {
-    return this.#siblings.example
+    return this.siblings.example
   }
 
   /** The `default` next to this reference (see {@link SiblingKeywords}). */
   get default(): SiblingKeywords['default'] {
-    return this.#siblings.default
+    return this.siblings.default
   }
 
   /** The `enum` next to this reference (see {@link SiblingKeywords}). */
   get enums(): SiblingKeywords['enums'] {
-    return this.#siblings.enums
+    return this.siblings.enums
   }
 
   /** The extensions (`x-*`) next to this reference (see {@link SiblingKeywords}). */
   get extensionFields(): SiblingKeywords['extensionFields'] {
-    return this.#siblings.extensionFields
+    return this.siblings.extensionFields
   }
 
   /** The `format` next to this reference (see {@link SiblingKeywords}). */
   get format(): SiblingKeywords['format'] {
-    return this.#siblings.format
+    return this.siblings.format
   }
 
   /** The `minLength` next to this reference (see {@link SiblingKeywords}). */
   get minLength(): SiblingKeywords['minLength'] {
-    return this.#siblings.minLength
+    return this.siblings.minLength
   }
 
   /** The `maxLength` next to this reference (see {@link SiblingKeywords}). */
   get maxLength(): SiblingKeywords['maxLength'] {
-    return this.#siblings.maxLength
+    return this.siblings.maxLength
   }
 
   /** The `pattern` next to this reference (see {@link SiblingKeywords}). */
   get pattern(): SiblingKeywords['pattern'] {
-    return this.#siblings.pattern
+    return this.siblings.pattern
   }
 
   /** The `multipleOf` next to this reference (see {@link SiblingKeywords}). */
   get multipleOf(): SiblingKeywords['multipleOf'] {
-    return this.#siblings.multipleOf
+    return this.siblings.multipleOf
   }
 
   /** The `minimum` next to this reference (see {@link SiblingKeywords}). */
   get minimum(): SiblingKeywords['minimum'] {
-    return this.#siblings.minimum
+    return this.siblings.minimum
   }
 
   /** The `maximum` next to this reference (see {@link SiblingKeywords}). */
   get maximum(): SiblingKeywords['maximum'] {
-    return this.#siblings.maximum
+    return this.siblings.maximum
   }
 
   /** The `exclusiveMinimum` next to this reference (see {@link SiblingKeywords}). */
   get exclusiveMinimum(): SiblingKeywords['exclusiveMinimum'] {
-    return this.#siblings.exclusiveMinimum
+    return this.siblings.exclusiveMinimum
   }
 
   /** The `exclusiveMaximum` next to this reference (see {@link SiblingKeywords}). */
   get exclusiveMaximum(): SiblingKeywords['exclusiveMaximum'] {
-    return this.#siblings.exclusiveMaximum
+    return this.siblings.exclusiveMaximum
   }
 
   /** The `minItems` next to this reference (see {@link SiblingKeywords}). */
   get minItems(): SiblingKeywords['minItems'] {
-    return this.#siblings.minItems
+    return this.siblings.minItems
   }
 
   /** The `maxItems` next to this reference (see {@link SiblingKeywords}). */
   get maxItems(): SiblingKeywords['maxItems'] {
-    return this.#siblings.maxItems
+    return this.siblings.maxItems
   }
 
   /** The `uniqueItems` next to this reference (see {@link SiblingKeywords}). */
   get uniqueItems(): SiblingKeywords['uniqueItems'] {
-    return this.#siblings.uniqueItems
+    return this.siblings.uniqueItems
   }
 
   /** The `properties` next to this reference (see {@link SiblingKeywords}). */
   get properties(): SiblingKeywords['properties'] {
-    return this.#siblings.properties
+    return this.siblings.properties
   }
 
   /** The `required` next to this reference (see {@link SiblingKeywords}). */
   get required(): SiblingKeywords['required'] {
-    return this.#siblings.required
+    return this.siblings.required
   }
 
   /** The `additionalProperties` next to this reference (see {@link SiblingKeywords}). */
   get additionalProperties(): SiblingKeywords['additionalProperties'] {
-    return this.#siblings.additionalProperties
+    return this.siblings.additionalProperties
   }
 
   /** The `minProperties` next to this reference (see {@link SiblingKeywords}). */
   get minProperties(): SiblingKeywords['minProperties'] {
-    return this.#siblings.minProperties
+    return this.siblings.minProperties
   }
 
   /** The `maxProperties` next to this reference (see {@link SiblingKeywords}). */
   get maxProperties(): SiblingKeywords['maxProperties'] {
-    return this.#siblings.maxProperties
+    return this.siblings.maxProperties
   }
 
   /**
@@ -339,7 +343,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     const { refName, refPath } = toRefParts({ $ref: fields.$ref })
     this.refName = refName
     this.refPath = refPath
-    this.#siblings = toPresentSiblings(fields)
+    this.siblings = toPresentSiblings(fields)
     this.#document = context.parsedDocument
   }
 
@@ -796,37 +800,46 @@ type ChainCheck<T extends OasRefData['refType']> = {
 /** The siblings shared by every reference that has none. */
 const NO_SIBLINGS: SiblingKeywords = Object.freeze({})
 
-/** Every keyword a reference keeps from its fields. */
-const SIBLING_FIELDS: (keyof SiblingKeywords)[] = [
-  'nullable',
-  'readOnly',
-  'writeOnly',
-  '_type',
-  'title',
-  'description',
-  'deprecated',
-  'example',
-  'default',
-  'enums',
-  'extensionFields',
-  'format',
-  'minLength',
-  'maxLength',
-  'pattern',
-  'multipleOf',
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-  'properties',
-  'required',
-  'additionalProperties',
-  'minProperties',
-  'maxProperties'
-]
+/**
+ * Every keyword a reference keeps from its fields. Built from a record of
+ * every key of {@link SiblingKeywords}, so a keyword added there and left out
+ * here is a type error, not a keyword every reference drops.
+ */
+const SIBLING_RECORD: Record<keyof SiblingKeywords, true> = {
+  nullable: true,
+  readOnly: true,
+  writeOnly: true,
+  _type: true,
+  title: true,
+  description: true,
+  deprecated: true,
+  example: true,
+  default: true,
+  enums: true,
+  extensionFields: true,
+  format: true,
+  minLength: true,
+  maxLength: true,
+  pattern: true,
+  multipleOf: true,
+  minimum: true,
+  maximum: true,
+  exclusiveMinimum: true,
+  exclusiveMaximum: true,
+  minItems: true,
+  maxItems: true,
+  uniqueItems: true,
+  properties: true,
+  required: true,
+  additionalProperties: true,
+  minProperties: true,
+  maxProperties: true
+}
+
+const isSiblingField = (key: string): key is keyof SiblingKeywords =>
+  Object.hasOwn(SIBLING_RECORD, key)
+
+const SIBLING_FIELDS: (keyof SiblingKeywords)[] = Object.keys(SIBLING_RECORD).filter(isSiblingField)
 
 /** The keywords of `fields` that are present, or {@link NO_SIBLINGS} when none is. */
 const toPresentSiblings = (fields: SiblingKeywords): SiblingKeywords => {

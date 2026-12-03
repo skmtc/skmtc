@@ -93,9 +93,15 @@ These getters give the keywords next to the reference (see
 `SiblingKeywords`). Examples are `nullable`, `readOnly`, `description`,
 `format`, `minLength`, `properties` and `required`. You cannot set
 them. A getter gives `undefined` when its keyword is absent, and
-`'nullable' in ref` is always true. The getters read one private
-`#siblings` object that holds only the keywords that are present. All
-references without keywords share one empty object.
+`'nullable' in ref` is always true.
+
+The getters read the read-only
+`siblings` field. It holds only the keywords that are present. All
+references without keywords share one frozen empty object.
+
+`siblings` is an own field, so `isDeepEqual` and `assertEquals` compare
+the keywords of two references. `skmtc inspect` also shows the
+keywords of a reference under `siblings`.
 
 ### `#document` (private)
 
