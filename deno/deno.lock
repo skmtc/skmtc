@@ -1243,7 +1243,9 @@
       },
       "lang-csharp": {
         "dependencies": [
-          "jsr:@skmtc/core@0.65"
+          "jsr:@skmtc/core@0.65",
+          "jsr:@std/path@^1.0.9",
+          "npm:tiny-invariant@1.3.3"
         ]
       },
       "lang-go": {

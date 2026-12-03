@@ -1,49 +1,73 @@
-import { IdentifierBase } from '@skmtc/core'
-import type { IdentifierBaseArgs, IdentifierType } from '@skmtc/core'
-import type { CsEntityType } from './createIdentifier.ts'
+import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
+import { IdentifierBase } from '@skmtc/core/IdentifierBase'
+import type { IdentifierType } from '@skmtc/core/IdentifierType'
+import type { CsEntityType } from '@/src/createIdentifier.ts'
+import { CsMethodHead, CsVisibility } from '@/src/CsMethodHead.ts'
 
 /**
- * The non-`name` parts of a C# identifier — core's neutral
- * {@link IdentifierType} with its `type` narrowed to C#'s fixed
- * {@link CsEntityType} vocabulary. This is the named form generators annotate
- * `toIdentifierType` with; a projection-base veneer threads it as the config's
- * `IdType` so the return tightens with no recast. The engine spreads it into
- * `lang.toIdentifier({ name, ...identifierType })`.
+ * What a C# projection's `toIdentifierType` returns: core's
+ * {@link IdentifierType} with its `type` narrowed to {@link CsEntityType}.
  */
 export type CsIdentifierType = IdentifierType & { type: CsEntityType }
 
-/**
- * Constructor arguments for {@link CsIdentifier} — the neutral
- * {@link IdentifierBaseArgs} plus this language's typed `type`.
- */
+/** Constructor arguments for {@link CsIdentifier}. */
 export type CsIdentifierArgs = IdentifierBaseArgs & {
   type: CsEntityType
 }
 
 /**
- * C#'s concrete {@link IdentifierBase}: adds the typed `type`
- * ({@link CsEntityType}) the renderer reads to pick its declaration shell
- * (`sealed partial record` / `abstract partial record` / `enum` /
- * `sealed partial class` / `interface`).
+ * C#'s identifier: a name and the kind of declaration it names.
  *
- * The engine holds it as the neutral `IdentifierBase` (reading only
- * `.name`); `CsDefinition` narrows back to `CsIdentifier` via
- * {@link isCsIdentifier} to read `type`.
+ * It renders the head of its own declaration, up to the place where the
+ * value starts:
+ *
+ * | Kind | Head |
+ * |---|---|
+ * | `record` | `public sealed record Pet` |
+ * | `enum` | `public enum PetStatus` |
+ * | `class` | `public sealed partial class PetsService` |
+ * | `interface` | `public partial interface IPetsClient` |
+ * | `method` | `public Task<Pet> GetPetAsync` |
+ *
+ * {@link import('@/src/CsDefinition.ts').CsDefinition} puts the value
+ * after it. To write the name into generated code, read `.name`.
+ *
+ * The `typeName` of a method is its return type. With none, the method
+ * returns `void`.
+ *
+ * A class and an interface are `partial`: a hand-written file of the
+ * project and a generated one can each declare a part of the type. A
+ * record is its data, and has one declaration.
+ *
+ * An identifier with `exported: false` is `internal`: the project reads
+ * it, and code outside the assembly does not.
  */
 export class CsIdentifier extends IdentifierBase {
-  /** Per-language declaration type — drives the declaration shell. */
   type: CsEntityType
 
   constructor({ name, typeName, exported, type }: CsIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
   }
+
+  override toString(): string {
+    const visibility = new CsVisibility(this.exported)
+
+    switch (this.type) {
+      case 'record':
+        return `${visibility} sealed record ${this.name}`
+      case 'enum':
+        return `${visibility} enum ${this.name}`
+      case 'class':
+        return `${visibility} sealed partial class ${this.name}`
+      case 'interface':
+        return `${visibility} partial interface ${this.name}`
+      case 'method':
+        return `${new CsMethodHead({ identifier: this })}`
+    }
+  }
 }
 
-/**
- * Type guard narrowing a neutral {@link IdentifierBase} to a
- * {@link CsIdentifier} — the cast-free way the renderer reads `type`.
- */
-export const isCsIdentifier = (identifier: IdentifierBase): identifier is CsIdentifier => {
-  return identifier instanceof CsIdentifier
-}
+/** Narrows a neutral {@link IdentifierBase} to a {@link CsIdentifier}. */
+export const isCsIdentifier = (identifier: IdentifierBase): identifier is CsIdentifier =>
+  identifier instanceof CsIdentifier

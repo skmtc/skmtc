@@ -1,58 +1,56 @@
-import type { Stringable } from '@skmtc/core'
+import type { Stringable } from '@skmtc/core/Stringable'
+import { CsList, type CsListItem } from '@/src/CsList.ts'
+
+/** Constructor arguments for {@link CsAttribute}. */
+export type CsAttributeArgs = {
+  /** The name of the attribute class, with no `Attribute` at its end: `JsonPropertyName`. */
+  name: string
+  /** The arguments, as C# writes them: `"id"`, `Condition = JsonIgnoreCondition.Never`. */
+  arguments?: CsListItem<Stringable>[]
+}
 
 /**
- * Renders a C# attribute: `[JsonExtensionData]`,
- * `[JsonPropertyName("user_id")]`,
- * `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`.
+ * One attribute, with a line break after it:
  *
- * Generic grammar only — args are {@link Stringable} and pre-quoted /
- * pre-built by the caller. WHICH attribute to emit is generator policy
- * (the serialization seam lives in `gen-csharp`; a Newtonsoft sibling
- * replaces the gen-side value files only); this package only renders
- * what it is handed.
+ * ```csharp
+ * [JsonPropertyName("id")]
+ * ```
+ *
+ * An attribute with no arguments has no brackets: `[Obsolete]`.
+ *
+ * The package names no attribute of its own. The generator that knows the
+ * library gives the name, and registers the namespace of the attribute.
  */
 export class CsAttribute {
   name: string
-  args: Stringable[]
+  arguments: CsList
 
-  constructor(name: string, args: Stringable[] = []) {
+  constructor({ name, arguments: values = [] }: CsAttributeArgs) {
     this.name = name
-    this.args = args
+    this.arguments = CsList.toArguments(values)
   }
 
   toString(): string {
-    return this.args.length ? `[${this.name}(${this.args.join(', ')})]` : `[${this.name}]`
+    return this.arguments.values.length === 0
+      ? `[${this.name}]
+`
+      : `[${this.name}(${this.arguments})]
+`
   }
 }
 
 /**
- * The protocol by which a Definition's VALUE supplies class-level
- * attributes to {@link import('./CsDefinition.ts').CsDefinition}.
- *
- * `Lang.toDefinition`'s neutral signature has no attributes slot, so
- * attributes ride on the value: a generator's projection sets an
- * `attributes` field, and `CsDefinition.toString()` detects it via
- * {@link isCsAttributed} and renders the attributes one per line above
- * the declaration shell. Remember the spec-28 gotcha: the Driver wraps
- * the PROJECTION, so the projection must mirror the field as a getter.
+ * The attributes above a declaration or a member: each on a line of its
+ * own. A member with no attributes renders nothing.
  */
-export type CsAttributed = {
-  attributes: CsAttribute[]
-}
+export class CsAttributes {
+  attributes: CsList<CsAttribute>
 
-/**
- * Type guard for the {@link CsAttributed} protocol — narrows without casts.
- */
-export const isCsAttributed = (value: unknown): value is CsAttributed => {
-  if (typeof value !== 'object' || value === null) {
-    return false
+  constructor(attributes: CsListItem<CsAttribute>[]) {
+    this.attributes = new CsList(attributes, { separator: '' })
   }
 
-  if (!('attributes' in value)) {
-    return false
+  toString(): string {
+    return `${this.attributes}`
   }
-
-  return (
-    Array.isArray(value.attributes) && value.attributes.every(item => item instanceof CsAttribute)
-  )
 }

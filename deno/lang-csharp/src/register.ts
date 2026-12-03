@@ -1,88 +1,97 @@
-import { normalizeWorkspacePath } from '@skmtc/core'
-import type { DefinitionBase, GenerateContextType, GeneratedValue } from '@skmtc/core'
-import { CsFile } from './CsFile.ts'
-import { CsImport, type CsImportNameArg } from './CsImport.ts'
-import { CsDefinition } from './CsDefinition.ts'
-import type { CsIdentifier } from './CsIdentifier.ts'
+import invariant from 'tiny-invariant'
+import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Stringable } from '@skmtc/core/Stringable'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import { CsFile } from '@/src/CsFile.ts'
+import { CsImport } from '@/src/CsImport.ts'
+import { CsDefinition } from '@/src/CsDefinition.ts'
+import type { CsIdentifier } from '@/src/CsIdentifier.ts'
 
 /**
- * C#'s concise register vocabulary — the generator-facing form.
+ * What a C# generator can register in a file.
  *
- * Owned by this package: each language defines its own concise args type
- * exposing only what the language supports. C# has **no re-exports**, so
- * there is deliberately no `reExports` field — a generator trying to
- * register one is a compile-time error, not a runtime no-op (the Kotlin
- * precedent, D8).
+ * There is no `reExports` field: C# has no re-export.
  */
 export type CsRegisterArgs = {
   /**
-   * Import statements to include, keyed by module: a dotted namespace
-   * (`'System.Text.Json'`) for BCL or external libraries, or an
-   * `@/`-export path for project files. The symbol-level names exist at
-   * the register boundary (dedup + alias bookkeeping); rendering
-   * collapses to namespace-level `using` directives.
+   * The namespaces that the file imports:
+   * `['System', 'System.Text.Json.Serialization']`. The producer that
+   * writes a name of a namespace registers its import. A namespace that
+   * is `undefined` is no import: a keyword (`string`) has none.
    */
-  imports?: Record<string, CsImportNameArg[]>
-  /** Definition objects to include in the destination file. */
+  imports?: (string | undefined)[]
+  /** Definitions to add to the file. */
   definitions?: (DefinitionBase | undefined)[]
+  /**
+   * Leading content of the file, above its first `using`. It replaces the
+   * lines that say the file is generated. The last value that is not
+   * `undefined` stays.
+   */
+  custom?: Stringable
 }
 
 /**
- * C#'s register function — the single implementation behind
- * {@link CsSnippet.register} and the projection-base veneers.
+ * C#'s register function, behind {@link import('@/src/CsSnippet.ts').CsSnippet}'s
+ * `register` and the projection bases.
  *
- * Converts the concise import form into {@link CsImport} objects, creates
- * the destination {@link CsFile} on first write (caller-side creation —
- * the language is right here), and hands pure data to the neutral
- * `context.register`. No `generatorId`, no `Lang` object: the language is
- * this module.
+ * It makes the {@link CsFile} on the first write, changes the namespaces
+ * into {@link CsImport} objects, and passes them to the engine. It throws
+ * when the file exists and another language made it.
  */
 export const register = (
   context: GenerateContextType,
   args: CsRegisterArgs & { destinationPath: string }
 ): void => {
-  // The file is looked up once, by the path as given; its own `path` is the
-  // normalized one.
-  const { path: destinationPath } =
+  const file =
     context.getFile(args.destinationPath) ??
     context.addFile(
-      new CsFile({ path: normalizeWorkspacePath(args.destinationPath), settings: context.settings })
+      new CsFile({
+        path: normalizeWorkspacePath(args.destinationPath),
+        settings: context.settings
+      })
     )
 
+  invariant(
+    file instanceof CsFile,
+    `Cannot register C# content into '${file.path}': another language made the file`
+  )
+
   context.register({
-    imports: Object.entries(args.imports ?? {}).map(([module, names]) =>
-      CsImport.fromConcise(module, names)
-    ),
+    // An export path has more than one spelling, and the engine registers the normalized one.
+    imports: (args.imports ?? [])
+      .filter(path => path !== undefined)
+      .map(
+        path =>
+          new CsImport({ path: hasWorkspaceAnchor(path) ? normalizeWorkspacePath(path) : path })
+      ),
     definitions: args.definitions,
-    destinationPath
+    custom: args.custom,
+    destinationPath: file.path
   })
 }
 
-/**
- * Arguments for {@link defineAndRegister}.
- */
+/** Arguments for {@link defineAndRegister}. */
 export type CsDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: CsIdentifier
   value: Value
   destinationPath: string
-  noExport?: boolean
 }
 
 /**
- * Build a {@link CsDefinition} from `value` and register it at
- * `destinationPath`. The transform-level counterpart of
- * `this.defineAndRegister` — a transform (a closure with no class) imports
- * this directly; the language comes from the import, like everything else.
+ * Makes a {@link CsDefinition} from `value` and registers it at
+ * `destinationPath`.
  *
- * No cache check — callers wrap with `context.findDefinition` first where
- * dedup is wanted (the gen-msw accumulator pattern; remember the note-30
- * lesson 4: a `findDefinition` hit with the wrong value type THROWS).
+ * It does not look for a definition of the same name first. Call
+ * `context.findDefinition` before it where one definition must serve many
+ * callers.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
-  { identifier, value, destinationPath, noExport }: CsDefineAndRegisterArgs<Value>
+  { identifier, value, destinationPath }: CsDefineAndRegisterArgs<Value>
 ): CsDefinition<Value> => {
-  const definition = new CsDefinition({ context, identifier, value, noExport })
+  const definition = new CsDefinition({ context, identifier, value })
 
   register(context, { definitions: [definition], destinationPath })
 

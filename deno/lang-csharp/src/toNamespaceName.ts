@@ -1,44 +1,44 @@
 import { dirname } from '@std/path/posix/dirname'
-import { toWorkspacePath } from '@skmtc/core'
-import { csHardKeywords, isCsIdentifierName } from './hardKeywords.ts'
+import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
+import type { ClientSettings } from '@skmtc/core/Settings'
+import { CsName } from '@/src/CsName.ts'
+
+/** The namespace of a project whose `basePath` has no folder name that C# can use. */
+export const DEFAULT_NAMESPACE = 'Api'
 
 /**
- * Derives the file-scoped `namespace` directive from a C# file's export
- * path — the segments after the `@/` root ARE the namespace parts
- * (the folder-=-namespace convention .NET analyzers expect;
- * `client.json#settings.basePath` points at the consumer's project
- * source root).
- *
- * - `@/Acme/Api/Models/User.generated.cs` → `'Acme.Api.Models'`
- * - `@/User.cs` → `''` (the global namespace — legal, discouraged;
- *   {@link import('./CsFile.ts').CsFile} renders no `namespace` line)
- *
- * Throws when any directory segment is not a plain C# identifier or is
- * a reserved keyword — a generator authored a path that cannot be a
- * namespace (`@/my-models/User.cs`). C# could escape such segments
- * (`namespace @class.Foo` is legal), but loud beats `@`-escaped
- * namespace names — the Kotlin precedent (D7). This is C#'s
- * `validateDestinationPath`.
+ * The folder that holds the file at `path`, below `basePath`: `''` for a
+ * file at the top. Every file of one folder is in one namespace.
  */
-export const toNamespaceName = (path: string): string => {
-  const withoutRoot = toWorkspacePath(path)
+export const toNamespaceFolder = (path: string): string => {
+  const folder = dirname(toWorkspacePath(path))
 
-  const directory = dirname(withoutRoot)
+  return folder === '.' ? '' : folder
+}
 
-  if (directory === '.' || directory === '') {
-    return ''
-  }
+/**
+ * The namespace of the file at `path`.
+ *
+ * C# names a namespace after the project and the folders of the file,
+ * each in Pascal case:
+ *
+ * - `@/Pet.cs`, with `settings.basePath` of `./src/pet-store` → `PetStore`
+ * - `@/Models/Pet.cs`, with the same `basePath` → `PetStore.Models`
+ * - `@/Pet.cs`, with no `basePath` → `Api` ({@link DEFAULT_NAMESPACE})
+ *
+ * The first part is the last folder of `settings.basePath`: point it at
+ * the folder of the C# project. A namespace does not have to match a
+ * folder, so the default is a correct program.
+ */
+export const toNamespaceName = (path: string, settings: ClientSettings | undefined): string => {
+  const root = new CsName(toWorkspacePath(settings?.basePath ?? '').split('/').at(-1) ?? '')
 
-  const segments = directory.split('/')
-
-  for (const segment of segments) {
-    if (!isCsIdentifierName(segment) || csHardKeywords.has(segment)) {
-      throw new Error(
-        `Export path '${path}' cannot map to a C# namespace: ` +
-          `segment '${segment}' is not a valid namespace name part`
-      )
-    }
-  }
-
-  return segments.join('.')
+  return [root.words.length === 0 ? DEFAULT_NAMESPACE : root.toPascal()]
+    .concat(
+      toNamespaceFolder(path)
+        .split('/')
+        .filter(folder => folder !== '')
+        .map(folder => new CsName(folder).toPascal())
+    )
+    .join('.')
 }
