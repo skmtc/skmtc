@@ -22,6 +22,11 @@ class TrailFrame {
     /** Number of frames from the root up to and including this one. */
     readonly depth: number
   ) {}
+
+  /** Shows the whole trail on one line, not the nested chain of parents. */
+  [Symbol.for('Deno.customInspect')](): string {
+    return `TrailFrame(${StackTrail.fromEnd(this).toString()})`
+  }
 }
 
 export type { TrailFrame }

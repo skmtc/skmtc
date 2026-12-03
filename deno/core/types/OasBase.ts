@@ -15,6 +15,13 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 import { StackTrail, type TrailEnd } from '@/context/StackTrail.ts'
 
 /**
+ * Key of the node's trail end. A symbol, not a `#private` field, so
+ * `assertEquals` and `console.log` see a node's position; it stays out of
+ * `Object.keys` and `JSON.stringify`.
+ */
+const trailEnd: unique symbol = Symbol('trailEnd')
+
+/**
  * Base class for parsed nodes that carry a source-document position.
  *
  * Each schema / operation class extends this so the parse position is
@@ -34,13 +41,13 @@ export class OasBase {
    * a parsed document has one node per schema, and a `StackTrail` each
    * cost about 7 MB on a large document.
    */
-  #trailEnd: TrailEnd
+  private [trailEnd]: TrailEnd
 
   constructor(context?: Pick<ParseContextType, 'currentStackTrail'>) {
     // Attribution is always on — keep the position when parsing within
     // an active stack-trail scope; otherwise the node is synthetic and
     // has the empty (positionless) trail.
-    this.#trailEnd =
+    this[trailEnd] =
       context?.currentStackTrail === undefined ? undefined : context.currentStackTrail.toEnd()
   }
 
@@ -52,11 +59,11 @@ export class OasBase {
    * empty trail, so `isEmpty()` cleanly means "synthetic".
    */
   get stackTrail(): StackTrail {
-    return StackTrail.fromEnd(this.#trailEnd)
+    return StackTrail.fromEnd(this[trailEnd])
   }
 
   /** Moves the node to the position of `trail`. A later change to `trail` does not move it. */
   set stackTrail(trail: StackTrail) {
-    this.#trailEnd = trail.toEnd()
+    this[trailEnd] = trail.toEnd()
   }
 }

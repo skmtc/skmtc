@@ -1,4 +1,4 @@
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertNotEquals } from '@std/assert'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { OasBase } from '@/types/OasBase.ts'
 
@@ -69,3 +69,15 @@ Deno.test(
     assertEquals(node.stackTrail.stackTrail, ['components', 'schemas', 'Owner'])
   }
 )
+
+Deno.test('OasBase - assertEquals sees the position of a node', () => {
+  assertEquals(at('components', 'schemas', 'Pet'), at('components', 'schemas', 'Pet'))
+  assertNotEquals(at('components', 'schemas', 'Pet'), at('components', 'schemas', 'Owner'))
+})
+
+Deno.test('StackTrail - a trail end inspects as its trail on one line', () => {
+  assertEquals(
+    Deno.inspect(new StackTrail(['components', 'schemas', 'Pet']).toEnd()),
+    'TrailFrame(components:schemas:Pet)'
+  )
+})
