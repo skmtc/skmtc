@@ -1,38 +1,22 @@
 /**
  * @module @skmtc/lang-typescript
  *
- * SKMTC language package for **TypeScript** (the anchor language) — where
- * the TypeScript language enters the DSL.
+ * The TypeScript target-language layer for Skmtc generators.
  *
- * Owns everything language-shaped:
+ * A generator that imports its snippet base and its projection bases from
+ * this package writes TypeScript. The package has three groups of exports:
  *
- * - The concrete DSL subclasses of `@skmtc/core`'s neutral bases
- *   (`TsFile` → `CodeFileBase`, `TsImport` → `ImportBase`, `TsReExport` →
- *   `ReExportBase`, `TsDefinition` → `DefinitionBase`), each rendering
- *   itself in its own `toString()` — pinned byte-identical to the engine's
- *   legacy rendering by `src/*.test.ts`.
- * - The snippet base ({@link TsSnippet}) — where language enters the class
- *   hierarchy; registering snippets are keyless.
- * - The concise register vocabulary ({@link TsRegisterArgs},
- *   {@link ImportNameArg}) and the register family ({@link register},
- *   {@link defineAndRegister}) — convert locally, ensure the destination
- *   file, hand pure data to the neutral `context.register`.
- * - The projection-base veneers ({@link toTsModelProjectionBase},
- *   {@link toTsOasOperationProjectionBase}) — pre-bind `base: TsSnippet` and
- *   add the own-file `register` / cross-file `registerInto` ergonomics.
- * - The {@link typescript} `Lang` object — the engine-facing factories,
- *   read by Drivers off the projection class's inherited static.
- *
- * A generator declares its language through its import graph: it imports
- * its projection-base factory and snippet base from this package; entries
- * carry no `lang`. The TypeScript syntax helpers (`List`, `NextList`,
- * `FunctionParameter`, `PathParams`, `toPathParams`, `toPathTemplate`,
- * `identifiers`, `keyValues`, `withDescription`) and the naming layer
- * (`handleKey` for property keys, `sanitizePropertyName` for destructured
- * properties, `sanitizeIdentifier` for binding names, `toParameterVariable`
- * for the variable of a parameter) live
- * HERE (moved from core under F5/F6 —
- * see ../../notes/lang/17-naming-layer-and-helpers-move.md).
+ * - The language seam: {@link typescript} (the `Lang`), {@link TsSnippet},
+ *   {@link TsFile}, {@link TsImport}, {@link TsDefinition}, the `register`
+ *   functions ({@link register} and {@link defineAndRegister}) and the
+ *   projection bases: {@link toTsModelProjectionBase},
+ *   {@link toTsOasOperationProjectionBase}, {@link toTsOasOperationIndexBase}
+ *   and {@link toTsWebhookProjectionBase}.
+ * - Producers for TypeScript syntax: {@link List}, {@link FunctionParameter},
+ *   {@link PathParams} and {@link TsClass}. Each is a class that stores its
+ *   parts and renders them in `toString()`.
+ * - Names: {@link TsIdentifier}, the `create` functions such as
+ *   {@link createType}, and {@link sanitizeIdentifier}.
  */
 
 /** The language id this package targets. */

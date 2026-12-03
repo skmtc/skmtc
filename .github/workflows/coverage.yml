@@ -110,4 +110,4 @@ jobs:
 
       - name: Run tests
         working-directory: deno
-        run: deno test --allow-all
+        run: deno task test:all

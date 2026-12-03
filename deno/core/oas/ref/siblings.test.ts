@@ -54,9 +54,16 @@ const document = {
           // Every member of Animal is an object, so `type: object` agrees.
           animal: { allOf: [ref('Animal')], type: 'object', description: 'An animal.' },
           // Pet has a string member and an integer one, so `type: string` does not.
-          narrowPet: { allOf: [ref('Pet')], type: 'string' }
+          narrowPet: { allOf: [ref('Pet')], type: 'string' },
+          // A keyword next to the reference is itself a reference with a keyword.
+          ownedPet: {
+            allOf: [ref('OwnedPet')],
+            properties: { owner: { allOf: [ref('Person')], nullable: true } }
+          }
         }
       },
+      Person: { type: 'object', properties: { name: { type: 'string' } } },
+      OwnedPet: { type: 'object', properties: { owner: ref('Person') } },
       // No `type`: the parser reads an `enum` of strings as a string.
       Letter: { enum: ['a', 'b'] },
       Cat: { type: 'object', properties: { purrs: { type: 'boolean' } } },
@@ -77,7 +84,7 @@ const parse = () => {
 
   const schemas = parsed.type === 'oas' ? parsed.value.components?.schemas : undefined
   const toObject = (name: string): OasObject => {
-    const schema = schemas?.[(name as RefName)]
+    const schema = schemas?.[name as RefName]
 
     if (!(schema instanceof OasObject) || !schema.properties) {
       throw new Error(`${name} did not parse to an object`)
@@ -124,15 +131,18 @@ Deno.test('resolve() applies the keywords next to a reference to a copy of the t
   ])
 })
 
-Deno.test('object keywords add properties and required names; array keywords keep the items', () => {
-  const { site } = parse()
-  const base = atSite(site.base)
-  const tags = atSite(site.tags)
+Deno.test(
+  'object keywords add properties and required names; array keywords keep the items',
+  () => {
+    const { site } = parse()
+    const base = atSite(site.base)
+    const tags = atSite(site.tags)
 
-  assertEquals(base.type === 'object' ? Object.keys(base.properties ?? {}) : [], ['a', 'b'])
-  assertEquals(base.type === 'object' ? base.required : [], ['a', 'b'])
-  assertEquals(tags.type === 'array' ? [tags.minItems, tags.items.type] : [], [1, 'string'])
-})
+    assertEquals(base.type === 'object' ? Object.keys(base.properties ?? {}) : [], ['a', 'b'])
+    assertEquals(base.type === 'object' ? base.required : [], ['a', 'b'])
+    assertEquals(tags.type === 'array' ? [tags.minItems, tags.items.type] : [], [1, 'string'])
+  }
+)
 
 Deno.test('keywords next to a union, and along a chain of references, apply too', () => {
   const { site } = parse()
@@ -144,16 +154,19 @@ Deno.test('keywords next to a union, and along a chain of references, apply too'
   assertEquals(short.type === 'string' ? [short.minLength, short.maxLength] : [], [2, 10])
 })
 
-Deno.test('a self-reference with keywords parses, and its copy shares the target properties', () => {
-  const { node } = parse()
-  const next = node.properties?.next
-  const copy = atSite(next)
+Deno.test(
+  'a self-reference with keywords parses, and its copy shares the target properties',
+  () => {
+    const { node } = parse()
+    const next = node.properties?.next
+    const copy = atSite(next)
 
-  assertEquals(copy.description, 'The next node.')
-  assertEquals(copy.type === 'object' ? copy.deprecated : undefined, true)
-  // No new reference is made, so following it again ends where it began.
-  assertStrictEquals(copy.type === 'object' ? copy.properties?.next : undefined, next)
-})
+    assertEquals(copy.description, 'The next node.')
+    assertEquals(copy.type === 'object' ? copy.deprecated : undefined, true)
+    // No new reference is made, so following it again ends where it began.
+    assertStrictEquals(copy.type === 'object' ? copy.properties?.next : undefined, next)
+  }
+)
 
 Deno.test('a reference with nothing next to it resolves to the shared instance itself', () => {
   const { site } = parse()
@@ -174,24 +187,30 @@ Deno.test('a use-site flag alone is a sibling: the reference resolves to a copy 
   assertEquals(flagged?.isRef() ? flagged.hasValueSiblings() : undefined, false)
 })
 
-Deno.test("OasRef.clone(ref) merges another site's keywords over its own, and points at the same target", () => {
-  const { site, schemas } = parse()
-  // Short is `{ allOf: [Name], maxLength: 10 }`; the site adds minLength 2.
-  const short = schemas?.[('Short' as RefName)]
-  const at = site.short
+Deno.test(
+  "OasRef.clone(ref) merges another site's keywords over its own, and points at the same target",
+  () => {
+    const { site, schemas } = parse()
+    // Short is `{ allOf: [Name], maxLength: 10 }`; the site adds minLength 2.
+    const short = schemas?.['Short' as RefName]
+    const at = site.short
 
-  if (!short?.isRef() || !at?.isRef() || !at.isSchemaRef()) {
-    throw new Error('expected references')
+    if (!short?.isRef() || !at?.isRef() || !at.isSchemaRef()) {
+      throw new Error('expected references')
+    }
+
+    const copy = short.clone(at)
+
+    assertEquals([copy.refName, copy.minLength, copy.maxLength], ['Name', 2, 10])
+    const resolved = copy.resolve()
+    assertEquals(
+      resolved.type === 'string' ? [resolved.minLength, resolved.maxLength] : [],
+      [2, 10]
+    )
+    // The trap: Short keeps only its own keyword.
+    assertEquals([short.minLength, short.maxLength], [undefined, 10])
   }
-
-  const copy = short.clone(at)
-
-  assertEquals([copy.refName, copy.minLength, copy.maxLength], ['Name', 2, 10])
-  const resolved = copy.resolve()
-  assertEquals(resolved.type === 'string' ? [resolved.minLength, resolved.maxLength] : [], [2, 10])
-  // The trap: Short keeps only its own keyword.
-  assertEquals([short.minLength, short.maxLength], [undefined, 10])
-})
+)
 
 Deno.test('clone(ref) carries the use-site flags onto the copy at a site with keywords', () => {
   const { site } = parse()
@@ -240,6 +259,22 @@ Deno.test('toSkippedSiblings() names what clone leaves out, and the copy goes wi
   assertEquals('minLength' in longTags, false)
   assertEquals([wrongExample.example, wrongExample.description], [undefined, 'Still described.'])
 })
+
+Deno.test(
+  'a reference next to a reference keeps its own keywords: a nullable owner is a change',
+  () => {
+    const { site, schemas } = parse()
+    const ownedPet = atSite(site.ownedPet)
+    const owner = ownedPet.type === 'object' ? ownedPet.properties?.owner : undefined
+
+    assertEquals(ownedPet === schemas?.['OwnedPet' as RefName], false)
+    assertEquals(owner?.isRef() ? owner.nullable : 'not a reference', true)
+    assertEquals(
+      site.ownedPet?.isRef() ? site.ownedPet.hasValueSiblings() : 'not a reference',
+      true
+    )
+  }
+)
 
 Deno.test('hasValueSiblings() counts only the keywords the target takes', () => {
   const { site } = parse()
@@ -290,46 +325,51 @@ const badValues = {
   // Values of the wrong type are not in the OpenAPI types.
 } as unknown as OpenAPIV3.Document
 
-Deno.test('a keyword next to a reference with a value of the wrong type is left out and reported', () => {
-  const context = new ParseContext({
-    input: { type: 'oas', value: badValues },
-    logger: new log.Logger('test', 'ERROR'),
-    silent: true
-  })
-  const parsed = context.parse(new StackTrail(['TEST']))
-  const schemas = parsed.type === 'oas' ? parsed.value.components?.schemas : undefined
-  const siteSchema = schemas?.[('Site' as RefName)]
-  const site = siteSchema?.type === 'object' ? (siteSchema.properties ?? {}) : {}
-  const issues = context.issues
-  const badLength = atSite(site.badLength)
-  const badRequired = atSite(site.badRequired)
+Deno.test(
+  'a keyword next to a reference with a value of the wrong type is left out and reported',
+  () => {
+    const context = new ParseContext({
+      input: { type: 'oas', value: badValues },
+      logger: new log.Logger('test', 'ERROR'),
+      silent: true
+    })
+    const parsed = context.parse(new StackTrail(['TEST']))
+    const schemas = parsed.type === 'oas' ? parsed.value.components?.schemas : undefined
+    const siteSchema = schemas?.['Site' as RefName]
+    const site = siteSchema?.type === 'object' ? (siteSchema.properties ?? {}) : {}
+    const issues = context.issues
+    const badLength = atSite(site.badLength)
+    const badRequired = atSite(site.badRequired)
 
-  // The trap: `.max("10")`, and `required: ['i', 'd']` from spreading the string.
-  assertEquals(badLength.type === 'string' ? badLength.maxLength : 'not a string', undefined)
-  assertEquals(
-    badRequired.type === 'object'
-      ? [badRequired.required, badRequired.minProperties]
-      : 'not an object',
-    [['a'], 1]
-  )
-  assertEquals(
-    issues
-      .filter(({ location }) => location.includes('badLength') || location.includes('badRequired'))
-      .map(({ type, level, message }) => [type, level, message]),
-    [
+    // The trap: `.max("10")`, and `required: ['i', 'd']` from spreading the string.
+    assertEquals(badLength.type === 'string' ? badLength.maxLength : 'not a string', undefined)
+    assertEquals(
+      badRequired.type === 'object'
+        ? [badRequired.required, badRequired.minProperties]
+        : 'not an object',
+      [['a'], 1]
+    )
+    assertEquals(
+      issues
+        .filter(
+          ({ location }) => location.includes('badLength') || location.includes('badRequired')
+        )
+        .map(({ type, level, message }) => [type, level, message]),
       [
-        'INVALID_SCHEMA',
-        'warning',
-        'Removed invalid maxLength next to a reference: Invalid type: Expected number but received "10"'
-      ],
-      [
-        'INVALID_SCHEMA',
-        'warning',
-        'Removed invalid required next to a reference: Invalid type: Expected Array but received "id"'
+        [
+          'INVALID_SCHEMA',
+          'warning',
+          'Removed invalid maxLength next to a reference: Invalid type: Expected number but received "10"'
+        ],
+        [
+          'INVALID_SCHEMA',
+          'warning',
+          'Removed invalid required next to a reference: Invalid type: Expected Array but received "id"'
+        ]
       ]
-    ]
-  )
-})
+    )
+  }
+)
 
 const document31 = {
   openapi: '3.1.0',
@@ -353,7 +393,7 @@ Deno.test('keywords apply next to a 3.1 type list', () => {
     silent: true
   }).parse(new StackTrail(['TEST']))
   const schemas = parsed.type === 'oas' ? parsed.value.components?.schemas : undefined
-  const site = schemas?.[('Site' as RefName)]
+  const site = schemas?.['Site' as RefName]
   const maybe = atSite(site?.type === 'object' ? site.properties?.maybe : undefined)
 
   assertEquals(maybe.type === 'string' ? [maybe.minLength, maybe.nullable] : [], [3, true])

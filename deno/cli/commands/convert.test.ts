@@ -3,12 +3,16 @@ import { fromFileUrl } from '@std/path/from-file-url'
 import { join } from '@std/path/join'
 import { parse as parseYaml } from '@std/yaml/parse'
 import * as v from 'valibot'
-import { toYamlNumber } from '@/commands/convert.ts'
+import { type RenderConvertArgs, renderConvert, toYamlNumber } from '@/commands/convert.ts'
 import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
 import { withConfigRoot } from '@/tests/config-files.mock.ts'
+import { withCapturedExit } from '@/tests/strict-mode-helpers.test.ts'
 
-// These tests run the CLI as a process: the exit code and the two streams
-// are what a CI step and an agent read, and no unit test sees them.
+// The exit code and the two streams are what a CI step and an agent read.
+// `runConvert` runs the CLI as a process: for the streams of a real run, the
+// arguments as the CLI reads them, and a project found from the folder.
+// `convert` runs the command in this process, with the same exit code and
+// streams, and no CLI to start: about 0.7 s less for each run.
 
 const cliDir = fromFileUrl(new URL('..', import.meta.url))
 
@@ -27,6 +31,18 @@ const runConvert = async (args: string[], cwd: string): Promise<Run> => {
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
   return { code, stdout: decode(stdout), stderr: decode(stderr) }
+}
+
+const convert = async (args: RenderConvertArgs): Promise<Run> => {
+  const written: string[] = []
+  const write = (text: string): Promise<void> => {
+    written.push(text)
+
+    return Promise.resolve()
+  }
+  const { exitCode, errors } = await withCapturedExit(() => renderConvert({ ...args, write }))
+
+  return { code: exitCode ?? 0, stdout: written.join(''), stderr: errors.map(line => `${line}\n`).join('') }
 }
 
 const SWAGGER_YAML = `swagger: "2.0"
@@ -118,9 +134,9 @@ Deno.test('skmtc convert prints the document in the version asked for, in the fo
 
 Deno.test('skmtc convert takes --format, and a short or a full version for --to', async () => {
   await withDocuments(async dir => {
-    const asJson = await runConvert(['swagger.yaml', '--to', '3', '--format', 'json'], dir)
-    const asYaml = await runConvert(['openapi.json', '--to', '3.1.0', '-f', 'yaml'], dir)
-    const down = await runConvert(['openapi.json', '--to', '2', '--quiet'], dir)
+    const asJson = await convert({ document: join(dir, 'swagger.yaml'), to: '3', format: 'json' })
+    const asYaml = await convert({ document: join(dir, 'openapi.json'), to: '3.1.0', format: 'yaml' })
+    const down = await convert({ document: join(dir, 'openapi.json'), to: '2', quiet: true })
 
     assertEquals([asJson.code, asYaml.code, down.code], [0, 0, 0])
     assertStringIncludes(v.parse(versionFields, JSON.parse(asJson.stdout)).openapi ?? '', '3.0.')
@@ -133,7 +149,7 @@ Deno.test('skmtc convert takes --format, and a short or a full version for --to'
 
 Deno.test('skmtc convert writes to --output', async () => {
   await withDocuments(async dir => {
-    const { code, stdout } = await runConvert(['swagger.yaml', '--to', '3.0', '--output', 'out.json', '-f', 'json'], dir)
+    const { code, stdout } = await convert({ document: join(dir, 'swagger.yaml'), to: '3.0', output: join(dir, 'out.json'), format: 'json' })
 
     assertEquals([code, stdout], [0, ''])
 
@@ -145,7 +161,7 @@ Deno.test('skmtc convert writes to --output', async () => {
 
 Deno.test('skmtc convert writes a document that has the version already with no change', async () => {
   await withDocuments(async dir => {
-    const { code, stdout, stderr } = await runConvert(['openapi.json', '--to', '3.0', '--strict'], dir)
+    const { code, stdout, stderr } = await convert({ document: join(dir, 'openapi.json'), to: '3.0', strict: true })
 
     assertEquals([code, stderr], [0, ''])
     // `3.0.3` stays: the version is not moved to the newest patch.
@@ -161,10 +177,10 @@ Deno.test('skmtc convert writes a document that has the version already as it wa
     await Deno.writeTextFile(join(dir, 'same.yaml'), yaml)
     await Deno.writeTextFile(join(dir, 'same.json'), json)
 
-    const fromYaml = await runConvert(['same.yaml', '--to', '3.1'], dir)
-    const fromJson = await runConvert(['same.json', '--to', '3.1.0'], dir)
+    const fromYaml = await convert({ document: join(dir, 'same.yaml'), to: '3.1' })
+    const fromJson = await convert({ document: join(dir, 'same.json'), to: '3.1.0' })
     // Another format is a new text.
-    const toJson = await runConvert(['same.yaml', '--to', '3.1', '-f', 'json'], dir)
+    const toJson = await convert({ document: join(dir, 'same.yaml'), to: '3.1', format: 'json' })
 
     assertEquals([fromYaml.code, fromYaml.stdout], [0, yaml])
     assertEquals([fromJson.code, fromJson.stdout], [0, json])
@@ -179,8 +195,8 @@ Deno.test('skmtc convert keeps each number of a JSON document as it was written'
   await withDocuments(async dir => {
     await Deno.writeTextFile(join(dir, 'int64.json'), document)
 
-    const plain = await runConvert(['int64.json', '--to', '3.1'], dir)
-    const json = await runConvert(['int64.json', '--to', '3.1', '--json'], dir)
+    const plain = await convert({ document: join(dir, 'int64.json'), to: '3.1' })
+    const json = await convert({ document: join(dir, 'int64.json'), to: '3.1', jsonFlag: true })
 
     assertEquals([plain.code, json.code], [0, 0])
 
@@ -200,7 +216,7 @@ Deno.test('skmtc convert keeps each number of a JSON document as it was written'
 
 Deno.test('skmtc convert --json prints the versions, the notes and the document', async () => {
   await withDocuments(async dir => {
-    const { code, stdout } = await runConvert(['swagger.yaml', '--to', '3.1', '--json'], dir)
+    const { code, stdout } = await convert({ document: join(dir, 'swagger.yaml'), to: '3.1', jsonFlag: true })
 
     assertEquals(code, 0)
 
@@ -214,15 +230,15 @@ Deno.test('skmtc convert --json prints the versions, the notes and the document'
 
 Deno.test('skmtc convert prints each note on stderr, and --strict exits 1 with no document for a warning', async () => {
   await withDocuments(async dir => {
-    const args = ['query.json', '--to', '2.0']
+    const args = { document: join(dir, 'query.json'), to: '2.0' }
 
-    const report = v.parse(result, JSON.parse((await runConvert([...args, '--json'], dir)).stdout))
+    const report = v.parse(result, JSON.parse((await convert({ ...args, jsonFlag: true })).stdout))
     const warnings = report.notes.filter(({ level }) => level === 'warning')
 
-    const loose = await runConvert(args, dir)
-    const strict = await runConvert([...args, '--strict'], dir)
-    const quiet = await runConvert([...args, '--strict', '--quiet'], dir)
-    const strictJson = await runConvert([...args, '--strict', '--json'], dir)
+    const loose = await convert(args)
+    const strict = await convert({ ...args, strict: true })
+    const quiet = await convert({ ...args, strict: true, quiet: true })
+    const strictJson = await convert({ ...args, strict: true, jsonFlag: true })
 
     // One line for each note, on stderr.
     const lines = report.notes.map(
@@ -248,12 +264,12 @@ Deno.test('skmtc convert prints each note on stderr, and --strict exits 1 with n
 
 Deno.test('skmtc convert --strict writes the document when the conversion gives no warning', async () => {
   await withDocuments(async dir => {
-    const args = ['openapi.json', '--to', '3.1']
+    const args = { document: join(dir, 'openapi.json'), to: '3.1' }
 
-    const report = v.parse(result, JSON.parse((await runConvert([...args, '--json'], dir)).stdout))
-    const loose = await runConvert(args, dir)
-    const strict = await runConvert([...args, '--strict'], dir)
-    const strictJson = v.parse(result, JSON.parse((await runConvert([...args, '--strict', '--json'], dir)).stdout))
+    const report = v.parse(result, JSON.parse((await convert({ ...args, jsonFlag: true })).stdout))
+    const loose = await convert(args)
+    const strict = await convert({ ...args, strict: true })
+    const strictJson = v.parse(result, JSON.parse((await convert({ ...args, strict: true, jsonFlag: true })).stdout))
 
     assertEquals(report.notes.filter(({ level }) => level === 'warning'), [])
     assertEquals([loose.code, strict.code], [0, 0])
@@ -273,9 +289,9 @@ Deno.test('skmtc convert keeps each number as it was written in YAML output', as
     await Deno.writeTextFile(join(dir, 'big.yaml'), swagger)
     await Deno.writeTextFile(join(dir, 'big.json'), json)
 
-    const fromYaml = await runConvert(['big.yaml', '--to', '3.1'], dir)
-    const fromYamlJson = await runConvert(['big.yaml', '--to', '3.1', '-f', 'json'], dir)
-    const fromJson = await runConvert(['big.json', '--to', '3.1', '-f', 'yaml'], dir)
+    const fromYaml = await convert({ document: join(dir, 'big.yaml'), to: '3.1' })
+    const fromYamlJson = await convert({ document: join(dir, 'big.yaml'), to: '3.1', format: 'json' })
+    const fromJson = await convert({ document: join(dir, 'big.json'), to: '3.1', format: 'yaml' })
 
     assertEquals([fromYaml.code, fromYamlJson.code, fromJson.code], [0, 0, 0])
 
@@ -301,7 +317,7 @@ Deno.test('skmtc convert writes an exponent in YAML output that YAML 1.1 readers
   await withDocuments(async dir => {
     await Deno.writeTextFile(join(dir, 'exp.json'), json)
 
-    const { code, stdout } = await runConvert(['exp.json', '--to', '3.1', '-f', 'yaml'], dir)
+    const { code, stdout } = await convert({ document: join(dir, 'exp.json'), to: '3.1', format: 'yaml' })
 
     assertEquals(code, 0)
     // YAML 1.1 reads a float only with a dot and a signed exponent.
@@ -338,8 +354,8 @@ Deno.test('skmtc convert writes JSON for a .yaml file that holds JSON', async ()
   await withDocuments(async dir => {
     await Deno.writeTextFile(join(dir, 'n.yaml'), document)
 
-    const same = await runConvert(['n.yaml', '--to', '3.0'], dir)
-    const up = await runConvert(['n.yaml', '--to', '3.1'], dir)
+    const same = await convert({ document: join(dir, 'n.yaml'), to: '3.0' })
+    const up = await convert({ document: join(dir, 'n.yaml'), to: '3.1' })
 
     // The text sets the format, so the document comes back as it was read.
     assertEquals([same.code, same.stdout], [0, document])
@@ -367,14 +383,12 @@ Deno.test('skmtc convert exits 2 when it does not run', async () => {
     const jsonAndFormat = await runConvert(['swagger.yaml', '--to', '3.1', '--json', '--format', 'json'], dir)
     const jsonAndOutput = await runConvert(['swagger.yaml', '--to', '3.1', '--json', '--output', 'out.json'], dir)
     const twice = await runConvert(['swagger.yaml', '--project', 'pets', '--to', '3.1'], dir)
-    const noSuchDocument = await runConvert(['there-is-none.yaml', '--to', '3.1'], dir)
-    const noVersion = await runConvert(['no-version.json', '--to', '3.1'], dir)
-    const half = await runConvert(['half.json', '--to', '3.1'], dir)
+    // An error of the conversion itself: in this process.
+    const noSuchDocument = await convert({ document: join(dir, 'there-is-none.yaml'), to: '3.1' })
+    const noVersion = await convert({ document: join(dir, 'no-version.json'), to: '3.1' })
+    const half = await convert({ document: join(dir, 'half.json'), to: '3.1' })
     // Exit 1 is only for --strict: a result that cannot be written is exit 2.
-    const noSuchFolder = await runConvert(
-      ['swagger.yaml', '--to', '3.1', '--output', join(dir, 'there-is-no-such-folder', 'out.yaml')],
-      dir
-    )
+    const noSuchFolder = await convert({ document: join(dir, 'swagger.yaml'), to: '3.1', output: join(dir, 'there-is-no-such-folder', 'out.yaml') })
 
     const runs = [
       noDocument,

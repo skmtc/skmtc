@@ -31,6 +31,9 @@ export type RenderConvertArgs = {
   strict?: boolean
   jsonFlag?: boolean
   quiet?: boolean
+  // Optional dependencies for testing
+  /** Writes the result. Stdout unless a test reads it. */
+  write?: (text: string) => Promise<void>
 }
 
 const isConvertFormat = (format: string): format is ConvertFormat =>
@@ -115,19 +118,21 @@ const toProjectDocument = async (projectName: string): Promise<string | undefine
  * 2 for every other failure.
  */
 export const renderConvert = async (args: RenderConvertArgs): Promise<void> => {
-  try {
-    await runConvert(args)
-  } catch (error) {
+  const code = await runConvert(args).catch(error => {
     // Exit 2, never 1: exit 1 means that the command ran and, with
     // `--strict`, the conversion lost something. So nothing here may reach
     // mod.ts, which exits 1 for an error: not a file of `--output` that
     // cannot be written, and not a closed stdout.
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`)
 
-    Deno.exit(2)
-  }
+    return 2
+  })
+
+  // One exit, outside the catch: a test that stubs `Deno.exit` gets the code.
+  Deno.exit(code)
 }
 
+/** The exit code of the conversion: 0, or 1 when `--strict` finds a warning. */
 const runConvert = async ({
   document,
   to,
@@ -136,8 +141,9 @@ const runConvert = async ({
   output,
   strict = false,
   jsonFlag = false,
-  quiet = false
-}: RenderConvertArgs): Promise<void> => {
+  quiet = false,
+  write = writeStdout
+}: RenderConvertArgs): Promise<number> => {
   if (to === undefined) {
     return failWithRecipe({
       command: 'convert',
@@ -210,7 +216,7 @@ const runConvert = async ({
   if (jsonFlag) {
     // Not `printJsonResult`: this command reads no config through the code
     // that reports deprecated names, so there is nothing to add.
-    await writeStdout(
+    await write(
       toJsonResult({
         from: converted.from,
         to: converted.to,
@@ -220,12 +226,12 @@ const runConvert = async ({
       })
     )
 
-    return Deno.exit(failed ? 1 : 0)
+    return failed ? 1 : 0
   }
 
   // With `--strict`, a document that lost something is not a result.
   if (failed) {
-    return Deno.exit(1)
+    return 1
   }
 
   // A document that has the version already is written as it was read,
@@ -240,12 +246,12 @@ const runConvert = async ({
       : await toYaml(converted.typed ?? parseExactJson(converted.json))
 
   if (output === undefined) {
-    await writeStdout(text)
+    await write(text)
   } else {
     await Deno.writeTextFile(output, text)
   }
 
-  Deno.exit(0)
+  return 0
 }
 
 /** The format of a document's text: the module reads text that starts with `{` as JSON. */

@@ -41,7 +41,7 @@ export class MyLibObject extends TsSnippet {
     super({
       context,
       generatorKey,
-      stackTrail: objectSchema.stackTrail.clone(),
+      stackTrail: objectSchema.stackTrail,
     })
 
     this.modifiers = modifiers

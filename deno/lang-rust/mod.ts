@@ -97,9 +97,13 @@ export {
   type RsRegisterArgs,
   type RsDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { RsProjectionRegister } from '@/src/RsProjectionRegister.ts'
 export { toRsModelProjectionBase } from '@/src/toRsModelProjectionBase.ts'
+export type { RsModelProjectionInstance, RsModelProjectionBaseClass } from '@/src/toRsModelProjectionBase.ts'
 export { toRsOasOperationProjectionBase } from '@/src/toRsOasOperationProjectionBase.ts'
+export type { RsOasOperationProjectionInstance, RsOasOperationProjectionBaseClass } from '@/src/toRsOasOperationProjectionBase.ts'
 export { toRsOasOperationIndexBase } from '@/src/toRsOasOperationIndexBase.ts'
+export type { RsOasOperationIndexInstance, RsOasOperationIndexBaseClass } from '@/src/toRsOasOperationIndexBase.ts'
 
 export { RsList, type RsListItem, type RsListOptions } from '@/src/RsList.ts'
 export { RsIndented } from '@/src/RsIndented.ts'

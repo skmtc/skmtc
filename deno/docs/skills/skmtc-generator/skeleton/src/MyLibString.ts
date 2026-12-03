@@ -31,7 +31,7 @@ export class MyLibString extends TsSnippet {
     super({
       context,
       generatorKey,
-      stackTrail: stringSchema.stackTrail.clone(),
+      stackTrail: stringSchema.stackTrail,
     })
 
     this.stringSchema = stringSchema

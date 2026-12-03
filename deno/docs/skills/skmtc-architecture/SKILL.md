@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.4
+version: 0.1.5
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
@@ -93,11 +93,10 @@ needs facts 1, 2 and 5 most.
 > **language-blind** (core 0.8.0+): a generator declares its target
 > language by importing its projection-base factories and snippet
 > base from a `@skmtc/lang-*` package — the import graph alone
-> carries the language; entries have no `lang` field. TypeScript
-> (`@skmtc/lang-typescript`) and Kotlin (`@skmtc/lang-kotlin`, proven
-> by `gen-kotlin` DTOs + `gen-kotlin-spring` controllers) are the
-> production languages; other `lang-*` packages (C#, …) are the
-> roadmap.
+> carries the language; entries have no `lang` field. Each output
+> language has one `lang-*` package. For each language package and
+> generator, and its release status, see
+> [`reference/languages.md`](../../reference/languages.md).
 
 The crucial reframing for an infrastructure builder: **Skmtc is an
 engine with several thin hosts, not a CLI.** The CLI is one host.
@@ -145,7 +144,7 @@ another host of the same engine.**
 |---|---|
 | **Strong fit** | An OpenAPI document is the contract; you need *multiple* artifact types from it; you want generated code committed to the repo. |
 | **Overkill** | You only need types (`openapi-typescript`); you only need a typed fetch client (`@hey-api/openapi-ts`); schemas are dynamic at runtime (use a runtime renderer). |
-| **Wrong tool** | Can't run Deno *and* won't use the hosted Sandbox API; you need production output in a language with no `@skmtc/lang-*` package yet (today that is everything except TypeScript — use `openapi-generator`). |
+| **Wrong tool** | Can't run Deno *and* won't use the hosted Sandbox API; no released generator writes your language, or the kind of code you need in it (see the "Writes" column of [`reference/languages.md`](../../reference/languages.md)). Use `openapi-generator`, or write a generator. |
 
 Skmtc's closest peer is `kubb` — multi-target, TypeScript-native.
 The distinguishing bet is the **customization model**: clones (source
@@ -441,7 +440,8 @@ each package's `deno.json` — treat that as canonical, not this skill.
   `DENO_DEPLOYMENT_ID` / `DENO_REGION` flowing into the manifest).
 
 The project is **Deno-locked**, and that is an accepted trade. The
-*generated output*, however, runs anywhere TypeScript runs.
+*generated output*, however, does not need Deno: it runs anywhere
+its language runs.
 
 ### Key third-party dependencies
 

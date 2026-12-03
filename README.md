@@ -9,8 +9,9 @@
 [![Deno](https://img.shields.io/badge/Deno-2.5+-green.svg)](https://deno.land/)
 [![Discord](https://img.shields.io/badge/Discord-join%20chat-1dce73.svg)](https://discord.com/invite/Mg88C8Xu5Y)
 
-## Skmtc is an OpenAPI code generation framework for TypeScript
+## Skmtc is an OpenAPI code generation framework
 
+- **Many languages** - TypeScript and other languages: see [Languages and generators](deno/docs/reference/languages.md)
 - **Fast** - Github OpenAPI to Zod in 0.51 seconds - 9.5x faster than Orval
 - **Composable and modular** - Encapsulate generation logic in modules and reuse
 - **Code not config** - Full control over output, variable names and file structure

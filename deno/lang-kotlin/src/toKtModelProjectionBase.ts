@@ -3,6 +3,22 @@ import type { ModelProjectionBaseConfig } from '@skmtc/core'
 import { KtSnippet } from './KtSnippet.ts'
 import { register, type KtRegisterArgs } from './register.ts'
 import type { KtIdentifierType } from './KtIdentifier.ts'
+import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core'
+import type { KtProjectionRegister } from './KtProjectionRegister.ts'
+
+/** What a model projection gets from its Kotlin base class, on `this`. */
+export interface KtModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends ModelProjectionInstance<EnrichmentType, ProjectionOptions>, KtProjectionRegister {}
+
+/**
+ * The class that {@link toKtModelProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link KtModelProjectionInstance}.
+ */
+export interface KtModelProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<ModelProjectionBaseClass<EnrichmentType, KtIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>): KtModelProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: KtModelProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Build a Kotlin model projection base class.
@@ -35,7 +51,7 @@ import type { KtIdentifierType } from './KtIdentifier.ts'
  */
 export const toKtModelProjectionBase = <EnrichmentType = undefined, ProjectionOptions = undefined>(
   config: ModelProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>
-) => {
+): KtModelProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toModelProjectionBase(KtSnippet, config) {
     /**
      * Register imports/definitions in this projection's **own** export file

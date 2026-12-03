@@ -3,6 +3,23 @@ import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperatio
 import { JavaSnippet } from '@/src/JavaSnippet.ts'
 import { register, type JavaRegisterArgs } from '@/src/register.ts'
 import type { JavaIdentifierType } from '@/src/JavaIdentifier.ts'
+import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
+import type { JavaProjectionRegister } from '@/src/JavaProjectionRegister.ts'
+
+/** What an OAS operation projection gets from its Java base class, on `this`. */
+export interface JavaOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, JavaProjectionRegister {}
+
+/**
+ * The class that {@link toJavaOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link JavaOasOperationProjectionInstance}.
+ */
+export interface JavaOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<OasOperationProjectionBaseClass<EnrichmentType, JavaIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>): JavaOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: JavaOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Builds the base class of a Java operation projection.
@@ -20,7 +37,7 @@ export const toJavaOasOperationProjectionBase = <
   ProjectionOptions = undefined
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, JavaIdentifierType, ProjectionOptions>
-) => {
+): JavaOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(JavaSnippet, config) {
     register(args: JavaRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })

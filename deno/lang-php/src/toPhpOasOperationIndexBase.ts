@@ -7,6 +7,8 @@ import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { PhpSnippet } from '@/src/PhpSnippet.ts'
 import { type PhpRegisterArgs, register } from '@/src/register.ts'
 import { isPhpIdentifier, type PhpIdentifierType } from '@/src/PhpIdentifier.ts'
+import type { OasOperationIndexInstance, OasOperationIndexBaseClass, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { PhpProjectionRegister } from '@/src/PhpProjectionRegister.ts'
 
 /** The body of a class that an Index fills holds methods, and nothing else. */
 const acceptsMember = (identifier: IdentifierBase): boolean =>
@@ -17,6 +19,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its PHP base class, on `this`. */
+export interface PhpOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, PhpProjectionRegister {}
+
+/**
+ * The class that {@link toPhpOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link PhpOasOperationIndexInstance}.
+ */
+export interface PhpOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, PhpIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): PhpOasOperationIndexInstance<EnrichmentType>
+  prototype: PhpOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a PHP Index: a class that gets one method for
@@ -36,7 +52,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toPhpOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, PhpIdentifierType>>,
-) => {
+): PhpOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(PhpSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(

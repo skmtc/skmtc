@@ -72,9 +72,13 @@ export {
   type SwiftRegisterArgs,
   type SwiftDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { SwiftProjectionRegister } from '@/src/SwiftProjectionRegister.ts'
 export { toSwiftModelProjectionBase } from '@/src/toSwiftModelProjectionBase.ts'
+export type { SwiftModelProjectionInstance, SwiftModelProjectionBaseClass } from '@/src/toSwiftModelProjectionBase.ts'
 export { toSwiftOasOperationProjectionBase } from '@/src/toSwiftOasOperationProjectionBase.ts'
+export type { SwiftOasOperationProjectionInstance, SwiftOasOperationProjectionBaseClass } from '@/src/toSwiftOasOperationProjectionBase.ts'
 export { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase.ts'
+export type { SwiftOasOperationIndexInstance, SwiftOasOperationIndexBaseClass } from '@/src/toSwiftOasOperationIndexBase.ts'
 
 export { SwiftList, type SwiftListItem, type SwiftListOptions } from '@/src/SwiftList.ts'
 export { SwiftIndented } from '@/src/SwiftIndented.ts'

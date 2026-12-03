@@ -1,9 +1,28 @@
-import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
+import type {
+  OasOperationProjectionBaseClass,
+  OasOperationProjectionBaseConfig,
+  OasOperationProjectionInstance
+} from '@skmtc/core/toOasOperationProjectionBase'
 import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { RsSnippet } from '@/src/RsSnippet.ts'
 import { register, registerModule, type RsRegisterArgs } from '@/src/register.ts'
 import type { RsIdentifierType } from '@/src/RsIdentifier.ts'
+import type { RsProjectionRegister } from '@/src/RsProjectionRegister.ts'
+
+/** What an OAS operation projection gets from its Rust base class, on `this`. */
+export interface RsOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, RsProjectionRegister {}
+
+/**
+ * The class that {@link toRsOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link RsOasOperationProjectionInstance}.
+ */
+export interface RsOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<OasOperationProjectionBaseClass<EnrichmentType, RsIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>): RsOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: RsOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Builds the base class of a Rust operation projection.
@@ -26,7 +45,7 @@ export const toRsOasOperationProjectionBase = <
   ProjectionOptions = undefined
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, RsIdentifierType, ProjectionOptions>
-) => {
+): RsOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(RsSnippet, config) {
     constructor(args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>) {
       super(args)

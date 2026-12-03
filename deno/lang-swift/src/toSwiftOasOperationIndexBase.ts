@@ -7,6 +7,8 @@ import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { SwiftSnippet } from '@/src/SwiftSnippet.ts'
 import { register, type SwiftRegisterArgs } from '@/src/register.ts'
 import { isSwiftIdentifier, type SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'
+import type { OasOperationIndexInstance, OasOperationIndexBaseClass, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { SwiftProjectionRegister } from '@/src/SwiftProjectionRegister.ts'
 
 /**
  * The body of a type holds a function, and a type that is declared
@@ -20,6 +22,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * over the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its Swift base class, on `this`. */
+export interface SwiftOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, SwiftProjectionRegister {}
+
+/**
+ * The class that {@link toSwiftOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link SwiftOasOperationIndexInstance}.
+ */
+export interface SwiftOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, SwiftIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): SwiftOasOperationIndexInstance<EnrichmentType>
+  prototype: SwiftOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a Swift Index: a struct or a class that gets
@@ -40,7 +56,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toSwiftOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, SwiftIdentifierType>>
-) => {
+): SwiftOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(SwiftSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, identifier =>

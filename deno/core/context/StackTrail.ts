@@ -7,19 +7,40 @@ import { escapeTrailFrame, isPhaseFrame } from '@/context/documentTrail.ts'
  * changed after they are made, so trails share them: a trail made by
  * {@link StackTrail.clone} or {@link StackTrail.trace} points at the same
  * frames as its source and adds no copy.
+ *
+ * A class, exported as a type only, so only this module makes one: its
+ * private member makes the type nominal, and a hand-built
+ * `{ frame, parent, depth }` with a wrong `depth` is not a `TrailFrame`.
  */
-type TrailFrame = {
-  readonly frame: string
-  readonly parent: TrailFrame | undefined
-  /** Number of frames from the root up to and including this one. */
-  readonly depth: number
+class TrailFrame {
+  /** Never set. A private member is what makes the type nominal. */
+  private declare readonly nominal: undefined
+
+  constructor(
+    readonly frame: string,
+    readonly parent: TrailFrame | undefined,
+    /** Number of frames from the root up to and including this one. */
+    readonly depth: number
+  ) {}
+
+  /** Shows the whole trail on one line, not the nested chain of parents. */
+  [Symbol.for('Deno.customInspect')](): string {
+    return `TrailFrame(${StackTrail.fromEnd(this).toString()})`
+  }
 }
 
-const toTrailFrame = (parent: TrailFrame | undefined, frame: string): TrailFrame => ({
-  frame,
-  parent,
-  depth: (parent?.depth ?? 0) + 1
-})
+export type { TrailFrame }
+
+/**
+ * Where a trail ends: its last frame, or `undefined` for the empty trail.
+ * A holder that keeps a position for a long time keeps this in place of a
+ * {@link StackTrail}, and makes the trail when it is read
+ * ({@link StackTrail.toEnd}, {@link StackTrail.fromEnd}).
+ */
+export type TrailEnd = TrailFrame | undefined
+
+const toTrailFrame = (parent: TrailFrame | undefined, frame: string): TrailFrame =>
+  new TrailFrame(frame, parent, (parent?.depth ?? 0) + 1)
 
 const asIs = (frame: string): string => frame
 
@@ -81,6 +102,23 @@ export class StackTrail {
     copy.#last = this.#last
 
     return copy
+  }
+
+  /**
+   * Where this trail ends, to keep its position without the `StackTrail`.
+   * The frames are shared, so this copies nothing. An instance method, so a
+   * trail from another copy of `@skmtc/core` answers from its own class.
+   */
+  toEnd(): TrailEnd {
+    return this.#last
+  }
+
+  /** A new trail that ends at `end`, with the frames up to it. */
+  static fromEnd(end: TrailEnd): StackTrail {
+    const trail = new StackTrail()
+    trail.#last = end
+
+    return trail
   }
 
   /**

@@ -93,6 +93,12 @@ language package owns.
    - `register.ts`.
 4. Write the three projection bases: `to<X>ModelProjectionBase`,
    `to<X>OasOperationProjectionBase` and `to<X>OasOperationIndexBase`.
+   Give each one a named return type, as `lang-go` does. Write an
+   interface for the class (`<X>ModelProjectionBaseClass`). Write an
+   interface for its instance (`<X>ModelProjectionInstance`). Put `register` and
+   `registerInto` in `<X>ProjectionRegister`. The reference on
+   docs.skmtc.dev cannot show a function that returns a class with no
+   name.
 5. Write the names:
    - `<X>Name` makes a type name and a member name from a schema name;
    - `<X>NameScope` holds the names of one declaration;
@@ -308,6 +314,9 @@ reply with evidence. The second review reports no open fault.
      - the fallback examples;
      - the compile tools;
      - `### Workspace Structure`.
+7. After the language package is on JSR, add it to the package reference
+   on docs.skmtc.dev. `docs/package-reference.md` in skmtc-hub has the
+   steps, under "Add a page or a package".
 
 **Check:** `deno task verify-docs` exits 0 in `deno/`. `ste check`
 reports nothing for each file that you changed.

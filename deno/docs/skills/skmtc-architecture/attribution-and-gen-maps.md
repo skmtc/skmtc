@@ -32,7 +32,7 @@ instrumented only when it emits.
 ## Why it exists
 
 Skmtc turns one schema into many files through many generators. Once
-the output is on disk it is just TypeScript — nothing in the
+the output is on disk it is just source code — nothing in the
 generated text says *"this `z.string()` came from
 `#/components/schemas/User/properties/email`, rendered by
 `@skmtc/gen-zod`, in the `main` variant."* That linkage is lost the
@@ -143,8 +143,10 @@ capture       instrumentation    build sidecars          .maps/
 
 ### Stage 1 — location capture during Parse
 
-Capture is unconditional. Every parsed OAS node snapshots
-the visitor's `StackTrail` into its `OasBase` base at construction —
+Capture is unconditional. Every parsed OAS node keeps the last frame
+of the visitor's `StackTrail` in its `OasBase` base at construction.
+The frames are shared, so the node keeps a reference and no copy.
+`node.stackTrail` makes a new trail from that frame on each read, and
 `toLocation()` renders it as a JSON Pointer. This runs on every parse,
 whether or not emission is configured. A producer's schema pointer is
 later derived from that trail (`stackTrail.toSchemaPointer()`); a
@@ -410,9 +412,9 @@ enabled:
 Location capture is always on, and it is cheap. The cost is emission,
 which you opt into.
 
-- **Location capture (always on).** Parse snapshots each node's
-  `StackTrail` into its `OasBase` — the trail is already carried
-  through parse, so this is a reference, not new work.
+- **Location capture (always on).** Each parsed node keeps the last
+  frame of its `StackTrail` in its `OasBase`. The trail is already
+  carried through parse, so this is a reference, not new work.
 - **Instrumentation (only in a run with `postPass`).** Every
   `SnippetBase` of such a run gets the capturing `toString`. A run
   with no `postPass` installs none: on a large document the wrappers

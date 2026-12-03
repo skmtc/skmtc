@@ -322,7 +322,7 @@ argument for the position. `gen-csharp-stj` solves this as follows:
 
   A second walk of one schema gets the record of the first. A name that
   is the record of another schema fails the run. Make the value of the
-  record with `stackTrail: objectSchema.stackTrail.clone()`.
+  record with `stackTrail: objectSchema.stackTrail`.
 - A generator that writes types of its own (the parameters of a method)
   calls `toCsStjType`. It imports that router by its own path:
   `@skmtc/gen-csharp-stj/CsStj`.

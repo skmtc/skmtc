@@ -193,9 +193,9 @@ function toKtEntityType(type: string): KtEntityType
   {@link import('./KtIdentifier.ts').KtIdentifier}'s declaration-head
   render, the only place they are used.)
 
-Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:35:14
+Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:51:14
 
-function toKtModelProjectionBase<EnrichmentType = undefined, ProjectionOptions = undefined>(config: ModelProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>)
+function toKtModelProjectionBase<EnrichmentType = undefined, ProjectionOptions = undefined>(config: ModelProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>): KtModelProjectionBaseClass<EnrichmentType, ProjectionOptions>
   Build a Kotlin model projection base class.
 
   Thin veneer over core's `toModelProjectionBase`: passes `KtSnippet` as the
@@ -224,9 +224,9 @@ function toKtModelProjectionBase<EnrichmentType = undefined, ProjectionOptions =
   `ProjectionOptions` — the caller options the projection declares (see
   core's `ProjectionOptions`) — is forwarded to the config unchanged.
 
-Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:35:14
+Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:53:14
 
-function toKtOasOperationIndexBase<EnrichmentType = undefined>(config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>)
+function toKtOasOperationIndexBase<EnrichmentType = undefined>(config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>): KtOasOperationIndexBaseClass<EnrichmentType>
   The Kotlin veneer over core's Index projection base: an Index for a
   class or interface body, with Kotlin's rule for what the body holds and
   a `type` filter on its reads, and the same `register` / `registerInto` the
@@ -235,9 +235,9 @@ function toKtOasOperationIndexBase<EnrichmentType = undefined>(config: WithoutAc
   The subclass renders the body from `definitions`, in arrival order;
   where they sit in the declaration is the subclass's choice.
 
-Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:34:14
+Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:50:14
 
-function toKtOasOperationProjectionBase<EnrichmentType = undefined, ProjectionOptions = undefined>(config: OasOperationProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>)
+function toKtOasOperationProjectionBase<EnrichmentType = undefined, ProjectionOptions = undefined>(config: OasOperationProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>): KtOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions>
   Build a Kotlin OAS operation projection base class — the first
   operation-keyed Kotlin projection family (demanded by
   gen-kotlin-sdk's Response models, arc note `32` §C4; earlier
@@ -307,7 +307,7 @@ Defined in deno/lang-kotlin/mod.ts:34:14
 const fileExtensions: ".kt"[]
   File extensions this language package renders.
 
-Defined in deno/lang-kotlin/src/KtLang.ts:16:14
+Defined in deno/lang-kotlin/src/KtLang.ts:17:14
 
 const kotlin: Lang
   The Kotlin {@link Lang} — carried as the static `lang` on
@@ -685,6 +685,61 @@ class KtSnippet extends SnippetBase
   defineAndRegister(args: KtDefineAndRegisterArgs<Value>): KtDefinition<Value>
     Build a {@link KtDefinition} from `value` and register it at
     `destinationPath`.
+
+Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:16:1
+
+interface KtModelProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined> extends Omit<ModelProjectionBaseClass<EnrichmentType, KtIdentifierType, ProjectionOptions>, "prototype">
+  The class that {@link toKtModelProjectionBase} returns: core's statics, and a
+  constructor that gives a {@link KtModelProjectionInstance}.
+
+  constructor(args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>)
+  prototype: KtModelProjectionInstance<EnrichmentType, ProjectionOptions>
+
+Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:9:1
+
+interface KtModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined> extends ModelProjectionInstance<EnrichmentType, ProjectionOptions>, KtProjectionRegister
+  What a model projection gets from its Kotlin base class, on `this`.
+
+Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:38:1
+
+interface KtOasOperationIndexBaseClass<EnrichmentType = undefined> extends Omit<OasOperationIndexBaseClass<EnrichmentType, KtIdentifierType>, "prototype">
+  The class that {@link toKtOasOperationIndexBase} returns: core's statics, and a
+  constructor that gives a {@link KtOasOperationIndexInstance}.
+
+  constructor(args: OasOperationIndexConstructorArgs<EnrichmentType>)
+  prototype: KtOasOperationIndexInstance<EnrichmentType>
+
+Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:31:1
+
+interface KtOasOperationIndexInstance<EnrichmentType = undefined> extends OasOperationIndexInstance<EnrichmentType>, KtProjectionRegister
+  What an Index projection gets from its Kotlin base class, on `this`.
+
+Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:16:1
+
+interface KtOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined> extends Omit<OasOperationProjectionBaseClass<EnrichmentType, KtIdentifierType, ProjectionOptions>, "prototype">
+  The class that {@link toKtOasOperationProjectionBase} returns: core's statics, and a
+  constructor that gives a {@link KtOasOperationProjectionInstance}.
+
+  constructor(args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>)
+  prototype: KtOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+
+Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:9:1
+
+interface KtOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined> extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, KtProjectionRegister
+  What an OAS operation projection gets from its Kotlin base class, on `this`.
+
+Defined in deno/lang-kotlin/src/KtProjectionRegister.ts:3:1
+
+interface KtProjectionRegister
+  The methods of a Kotlin projection that add imports and definitions to a file.
+
+  register(args: KtRegisterArgs): void
+    Register imports and definitions in this projection's own export file
+    (`this.settings.exportPath`). For a different file use
+    {@link registerInto}.
+  registerInto(destinationPath: string, args: KtRegisterArgs): void
+    Register imports and definitions in the file you name. {@link register}
+    always uses this projection's own export file.
 
 Defined in deno/lang-kotlin/src/createIdentifier.ts:71:1
 

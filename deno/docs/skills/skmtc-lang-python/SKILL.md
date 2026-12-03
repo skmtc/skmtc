@@ -232,7 +232,7 @@ the position. `gen-pydantic` solves this as follows:
   A second walk of one schema gets the class of the first. A name that
   is the class of another schema fails the run, and the run writes no
   file. The message names both schemas. Make the value of the class with
-  `stackTrail: objectSchema.stackTrail.clone()`: that is how the function
+  `stackTrail: objectSchema.stackTrail`: that is how the function
   knows the schema of a class.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.

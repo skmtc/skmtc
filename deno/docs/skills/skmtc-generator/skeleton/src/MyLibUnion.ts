@@ -40,7 +40,7 @@ export class MyLibUnion extends TsSnippet {
       schema,
     }: MyLibUnionArgs,
   ) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema?.stackTrail })
 
     this.members = members.map((member) =>
       toMyLibValue({

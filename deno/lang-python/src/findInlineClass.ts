@@ -37,7 +37,7 @@ const toSource = (definition: DefinitionBase): string =>
  * caller makes the value of the class with the `stackTrail` of the schema:
  *
  * ```ts
- * const model = new PydanticModel({ context, objectSchema, ... }) // stackTrail: objectSchema.stackTrail.clone()
+ * const model = new PydanticModel({ context, objectSchema, ... }) // stackTrail: objectSchema.stackTrail
  *
  * findInlineClass(context, { name, stackTrail: objectSchema.stackTrail, destinationPath }) ??
  *   this.defineAndRegister({ identifier: createClass(name), value: model, destinationPath })

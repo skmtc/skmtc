@@ -3,6 +3,23 @@ import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjecti
 import { ScalaSnippet } from '@/src/ScalaSnippet.ts'
 import { register, type ScalaRegisterArgs } from '@/src/register.ts'
 import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
+import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
+import type { ScalaProjectionRegister } from '@/src/ScalaProjectionRegister.ts'
+
+/** What an OAS operation projection gets from its Scala base class, on `this`. */
+export interface ScalaOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, ScalaProjectionRegister {}
+
+/**
+ * The class that {@link toScalaOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link ScalaOasOperationProjectionInstance}.
+ */
+export interface ScalaOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<OasOperationProjectionBaseClass<EnrichmentType, ScalaIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>): ScalaOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: ScalaOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Builds the base class of a Scala operation projection.
@@ -20,7 +37,7 @@ export const toScalaOasOperationProjectionBase = <
   ProjectionOptions = undefined,
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, ScalaIdentifierType, ProjectionOptions>,
-) => {
+): ScalaOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(ScalaSnippet, config) {
     register(args: ScalaRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })

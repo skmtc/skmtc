@@ -74,7 +74,7 @@ local `skmtc` binary is rebuilt when `@skmtc/cli` is part of the release
 `@skmtc/*` pins are rewritten and its version patch-bumped like any other
 dependent, and `deno task bump` works on it — but `release` never
 registry-checks or publishes it. Used for packages that don't exist on
-public jsr.io (the stub `lang-*` veneers, `mcp`, `openapi-overlays`);
+public jsr.io (such as `mcp`);
 publish those manually to the local/private JSR mirror when needed. The
 release fails fast if a publishable package pins a private one. To start
 publishing a private package on jsr.io: create it
@@ -220,7 +220,7 @@ The CLI uses Cliffy framework with these patterns:
 ## Instructions
 
 - Always run a type check using `deno check ./**/*.ts ./**/*.tsx` at the end of session to verify results
-- `deno task check` runs the full CI suite locally (doc-sync + the function call counts of `deno task check-work` + workspace type-check & tests). A version-controlled `pre-push` hook (`<repo>/.githooks/pre-push`) runs it before every push so failures surface locally, not in GitHub Actions. Enable it per-clone with `git config core.hooksPath .githooks`. It takes several minutes. Let it finish, and never skip it.
+- `deno task check` runs the full CI suite locally (doc-sync + the function call counts of `deno task check-work` + workspace type-check & tests). The tests run through `deno task test:all`: every folder but `cli/` with `--parallel`, then `cli/` one file at a time. Many `cli` tests call `Deno.chdir`, which moves the whole process, and some read a CLI subprocess's output on a timer, so they fail when files run side by side. A new top-level `exclude` in `deno.json` must also go into the `--ignore` list of `test:all` and `test:coverage`: `--ignore` replaces it. A version-controlled `pre-push` hook (`<repo>/.githooks/pre-push`) runs it before every push so failures surface locally, not in GitHub Actions. Enable it per-clone with `git config core.hooksPath .githooks`. It takes several minutes. Let it finish, and never skip it.
 - Use absolute import paths prefixed with `@/`, not of relative path imports
 - **Update the docs in the same PR as the code.** A change to behaviour that `docs/` describes (the reference and concept pages, and the skills under `docs/skills/`) updates those pages in the PR that makes the change. Before you open the PR, grep `docs/` for each identifier, setting, issue type and message you added, changed or removed, and edit each passage that no longer holds. A reviewer treats a stale passage as a finding, the same as a bug.
 

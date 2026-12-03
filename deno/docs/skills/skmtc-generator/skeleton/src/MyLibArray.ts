@@ -36,7 +36,7 @@ export class MyLibArray extends TsSnippet {
       schema,
     }: MyLibArrayArgs,
   ) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail.clone() })
+    super({ context, generatorKey, stackTrail: schema?.stackTrail })
 
     this.modifiers = modifiers
 

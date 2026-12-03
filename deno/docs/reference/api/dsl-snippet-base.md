@@ -60,8 +60,9 @@ Subclasses pass `context` through `super({ context })`. The
 projection-base factories pass `generatorKey` as well, derived from
 the generator's `id`, the operation or the model's ref, and the
 variant. Snippets built from a schema node pass
-`stackTrail: schema.stackTrail.clone()` so attribution (gen-maps)
-can point output back at the source fragment.
+`stackTrail: schema.stackTrail` so attribution (gen-maps)
+can point output back at the source fragment. Each read of a parsed
+node's `stackTrail` gives a new trail, so no clone is necessary.
 
 You rarely instantiate the bases directly — you subclass `TsSnippet`
 (or extend a projection base built on it).
@@ -97,9 +98,10 @@ cache directly; their parent Projection does).
 ### `stackTrail: StackTrail`
 
 Position of the schema fragment this snippet was built from —
-attribution input only. Pass a clone
-(`schema.stackTrail.clone()`); the empty trail means "no single
-originating node".
+attribution input only. Pass the node's trail
+(`schema.stackTrail`), which is a new trail on each read. Clone a
+trail only when you hold a live one that a walker changes. The empty
+trail means "no single originating node".
 
 ## Methods (on `TsSnippet`)
 
