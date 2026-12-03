@@ -3,12 +3,16 @@ import type {
   DefinitionBase,
   FindDefinitionsQuery,
   IdentifierBase,
-  OasOperationIndexBaseConfig
+  OasOperationIndexBaseClass,
+  OasOperationIndexBaseConfig,
+  OasOperationIndexConstructorArgs,
+  OasOperationIndexInstance
 } from '@skmtc/core'
 import { PySnippet } from '@/src/PySnippet.ts'
 import { register, type PyRegisterArgs } from '@/src/register.ts'
 import { isPyIdentifier, type PyIdentifierType } from '@/src/PyIdentifier.ts'
 import type { PyEntityType } from '@/src/createIdentifier.ts'
+import type { PyProjectionRegister } from '@/src/PyProjectionRegister.ts'
 
 /** The kinds a class body holds: methods and class attributes. */
 const memberTypes: ReadonlySet<PyEntityType> = new Set(['def', 'async-def', 'variable'])
@@ -21,6 +25,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * over the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its Python base class, on `this`. */
+export interface PyOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, PyProjectionRegister {}
+
+/**
+ * The class that {@link toPyOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link PyOasOperationIndexInstance}.
+ */
+export interface PyOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, PyIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): PyOasOperationIndexInstance<EnrichmentType>
+  prototype: PyOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a Python Index: a `class` whose body gets one
@@ -38,7 +56,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toPyOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, PyIdentifierType>>
-) => {
+): PyOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(PySnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, identifier =>

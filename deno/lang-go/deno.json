@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-go",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "private": false,
   "license": "Apache-2.0",
   "exports": {

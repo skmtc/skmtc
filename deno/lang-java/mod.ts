@@ -62,9 +62,13 @@ export {
   type JavaRegisterArgs,
   type JavaDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { JavaProjectionRegister } from '@/src/JavaProjectionRegister.ts'
 export { toJavaModelProjectionBase } from '@/src/toJavaModelProjectionBase.ts'
+export type { JavaModelProjectionInstance, JavaModelProjectionBaseClass } from '@/src/toJavaModelProjectionBase.ts'
 export { toJavaOasOperationProjectionBase } from '@/src/toJavaOasOperationProjectionBase.ts'
+export type { JavaOasOperationProjectionInstance, JavaOasOperationProjectionBaseClass } from '@/src/toJavaOasOperationProjectionBase.ts'
 export { toJavaOasOperationIndexBase } from '@/src/toJavaOasOperationIndexBase.ts'
+export type { JavaOasOperationIndexInstance, JavaOasOperationIndexBaseClass } from '@/src/toJavaOasOperationIndexBase.ts'
 
 export { JavaList, type JavaListItem, type JavaListOptions } from '@/src/JavaList.ts'
 export { JavaIndented, INDENT } from '@/src/JavaIndented.ts'

@@ -1,12 +1,18 @@
 import { matchDefinitions } from '@skmtc/core/CodeFileBase'
 import { toOasOperationIndexBase } from '@skmtc/core/toOasOperationIndexBase'
 import type { FindDefinitionsQuery } from '@skmtc/core/CodeFileBase'
-import type { OasOperationIndexBaseConfig, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type {
+  OasOperationIndexBaseClass,
+  OasOperationIndexBaseConfig,
+  OasOperationIndexConstructorArgs,
+  OasOperationIndexInstance
+} from '@skmtc/core/toOasOperationIndexBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { RsSnippet } from '@/src/RsSnippet.ts'
 import { register, registerModule, type RsRegisterArgs } from '@/src/register.ts'
 import { isRsIdentifier, type RsIdentifierType } from '@/src/RsIdentifier.ts'
+import type { RsProjectionRegister } from '@/src/RsProjectionRegister.ts'
 
 /** The kinds of declaration that an `impl` block holds: functions. */
 const memberTypes: ReadonlySet<string> = new Set(['fn', 'asyncFn'])
@@ -20,6 +26,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * over the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its Rust base class, on `this`. */
+export interface RsOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, RsProjectionRegister {}
+
+/**
+ * The class that {@link toRsOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link RsOasOperationIndexInstance}.
+ */
+export interface RsOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, RsIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): RsOasOperationIndexInstance<EnrichmentType>
+  prototype: RsOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a Rust Index: an `impl` block that gets one
@@ -43,7 +63,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toRsOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, RsIdentifierType>>
-) => {
+): RsOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(RsSnippet, { ...config, accepts: acceptsMember }) {
     constructor(args: OasOperationIndexConstructorArgs<EnrichmentType>) {
       super(args)

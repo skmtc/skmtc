@@ -65,8 +65,11 @@ export {
   type ErlangRegisterArgs,
   register,
 } from '@/src/register.ts'
+export type { ErlangProjectionRegister } from '@/src/ErlangProjectionRegister.ts'
 export { toErlangModelProjectionBase } from '@/src/toErlangModelProjectionBase.ts'
+export type { ErlangModelProjectionInstance, ErlangModelProjectionBaseClass } from '@/src/toErlangModelProjectionBase.ts'
 export { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationProjectionBase.ts'
+export type { ErlangOasOperationProjectionInstance, ErlangOasOperationProjectionBaseClass } from '@/src/toErlangOasOperationProjectionBase.ts'
 
 export { ErlangList, type ErlangListItem, type ErlangListOptions } from '@/src/ErlangList.ts'
 export { ErlangIndented } from '@/src/ErlangIndented.ts'

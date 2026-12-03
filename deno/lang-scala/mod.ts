@@ -71,9 +71,13 @@ export {
   type ScalaDefineAndRegisterArgs,
   type ScalaRegisterArgs,
 } from '@/src/register.ts'
+export type { ScalaProjectionRegister } from '@/src/ScalaProjectionRegister.ts'
 export { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
+export type { ScalaModelProjectionInstance, ScalaModelProjectionBaseClass } from '@/src/toScalaModelProjectionBase.ts'
 export { toScalaOasOperationProjectionBase } from '@/src/toScalaOasOperationProjectionBase.ts'
+export type { ScalaOasOperationProjectionInstance, ScalaOasOperationProjectionBaseClass } from '@/src/toScalaOasOperationProjectionBase.ts'
 export { toScalaOasOperationIndexBase } from '@/src/toScalaOasOperationIndexBase.ts'
+export type { ScalaOasOperationIndexInstance, ScalaOasOperationIndexBaseClass } from '@/src/toScalaOasOperationIndexBase.ts'
 
 export { ScalaList, type ScalaListItem, type ScalaListOptions } from '@/src/ScalaList.ts'
 export { ScalaIndented, type ScalaIndentedOptions } from '@/src/ScalaIndented.ts'

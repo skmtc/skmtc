@@ -7,6 +7,8 @@ import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { JavaSnippet } from '@/src/JavaSnippet.ts'
 import { register, type JavaRegisterArgs } from '@/src/register.ts'
 import { isJavaIdentifier, type JavaIdentifierType } from '@/src/JavaIdentifier.ts'
+import type { OasOperationIndexInstance, OasOperationIndexBaseClass, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { JavaProjectionRegister } from '@/src/JavaProjectionRegister.ts'
 
 /** The Index is a class of operations, and holds methods only. */
 const acceptsMember = (identifier: IdentifierBase): boolean =>
@@ -17,6 +19,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * over the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its Java base class, on `this`. */
+export interface JavaOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, JavaProjectionRegister {}
+
+/**
+ * The class that {@link toJavaOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link JavaOasOperationIndexInstance}.
+ */
+export interface JavaOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, JavaIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): JavaOasOperationIndexInstance<EnrichmentType>
+  prototype: JavaOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a Java Index: a class that gets one method for
@@ -35,7 +51,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toJavaOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, JavaIdentifierType>>
-) => {
+): JavaOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(JavaSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, identifier =>

@@ -7,6 +7,8 @@ import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { ScalaSnippet } from '@/src/ScalaSnippet.ts'
 import { register, type ScalaRegisterArgs } from '@/src/register.ts'
 import { isScalaIdentifier, type ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
+import type { OasOperationIndexInstance, OasOperationIndexBaseClass, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { ScalaProjectionRegister } from '@/src/ScalaProjectionRegister.ts'
 
 /** The body of a class holds methods. */
 const acceptsMember = (identifier: IdentifierBase): boolean =>
@@ -17,6 +19,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * over the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its Scala base class, on `this`. */
+export interface ScalaOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, ScalaProjectionRegister {}
+
+/**
+ * The class that {@link toScalaOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link ScalaOasOperationIndexInstance}.
+ */
+export interface ScalaOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, ScalaIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): ScalaOasOperationIndexInstance<EnrichmentType>
+  prototype: ScalaOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a Scala Index: a class that gets one method
@@ -35,7 +51,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toScalaOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, ScalaIdentifierType>>,
-) => {
+): ScalaOasOperationIndexBaseClass<EnrichmentType> => {
   return class
     extends toOasOperationIndexBase(ScalaSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {

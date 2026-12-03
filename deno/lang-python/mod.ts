@@ -62,9 +62,13 @@ export {
   type PyRegisterArgs,
   type PyDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { PyProjectionRegister } from '@/src/PyProjectionRegister.ts'
 export { toPyModelProjectionBase } from '@/src/toPyModelProjectionBase.ts'
+export type { PyModelProjectionInstance, PyModelProjectionBaseClass } from '@/src/toPyModelProjectionBase.ts'
 export { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjectionBase.ts'
+export type { PyOasOperationProjectionInstance, PyOasOperationProjectionBaseClass } from '@/src/toPyOasOperationProjectionBase.ts'
 export { toPyOasOperationIndexBase } from '@/src/toPyOasOperationIndexBase.ts'
+export type { PyOasOperationIndexInstance, PyOasOperationIndexBaseClass } from '@/src/toPyOasOperationIndexBase.ts'
 
 export { PyList, type PyListItem, type PyListOptions } from '@/src/PyList.ts'
 export { PyIndented } from '@/src/PyIndented.ts'

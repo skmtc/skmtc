@@ -3,6 +3,23 @@ import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjecti
 import { CsSnippet } from '@/src/CsSnippet.ts'
 import { type CsRegisterArgs, register } from '@/src/register.ts'
 import type { CsIdentifierType } from '@/src/CsIdentifier.ts'
+import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
+import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
+import type { CsProjectionRegister } from '@/src/CsProjectionRegister.ts'
+
+/** What an OAS operation projection gets from its C# base class, on `this`. */
+export interface CsOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, CsProjectionRegister {}
+
+/**
+ * The class that {@link toCsOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link CsOasOperationProjectionInstance}.
+ */
+export interface CsOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<OasOperationProjectionBaseClass<EnrichmentType, CsIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>): CsOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: CsOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Builds the base class of a C# operation projection.
@@ -20,7 +37,7 @@ export const toCsOasOperationProjectionBase = <
   ProjectionOptions = undefined
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, CsIdentifierType, ProjectionOptions>
-) => {
+): CsOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(CsSnippet, config) {
     register(args: CsRegisterArgs): void {
       register(this.context, {
