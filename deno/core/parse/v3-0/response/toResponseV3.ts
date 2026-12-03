@@ -1,3 +1,4 @@
+import { toRecordForKeys } from '@/helpers/toSparseRecord.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toHeadersV3 } from '../header/toHeadersV3.ts'
 import { toLinksV3 } from '../link/toLinksV3.ts'
@@ -46,8 +47,9 @@ const toResponseEntriesV3 = ({
   stackTrail,
   context
 }: ToResponseEntriesV3Args): Record<string, OasResponse | OasRef<'response'>> => {
-  const output: Record<string, OasResponse | OasRef<'response'>> = {}
   const entries = Object.entries(responses)
+  // Sparse when a key is a status code: see `toSparseRecord`. Names such as `NotFound`, `default` and `2XX` get a plain record.
+  const output = toRecordForKeys<OasResponse | OasRef<'response'>>(entries.map(([key]) => key))
 
   for (const [key, value] of entries) {
     const parsed = tryParseAt({

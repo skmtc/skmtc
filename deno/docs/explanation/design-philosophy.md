@@ -96,7 +96,7 @@ See [Error handling philosophy](error-handling-philosophy.md).
 
 ### 4. Output as source code, not a runtime library
 
-> Skmtc ships nothing at runtime. Generated TypeScript is committed to the consumer's repo and lives like any other source code.
+> Skmtc ships nothing at runtime. The consumer commits the generated code to its repo, where it lives like any other source code.
 
 #### What it means in practice
 
