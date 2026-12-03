@@ -31,6 +31,8 @@ class StackTrail {
 
   // Snapshots and conversions
   clone(): StackTrail
+  static toEnd(trail: StackTrail): TrailEnd
+  static fromEnd(end: TrailEnd): StackTrail
   toString(): string
   static fromString(value: string): StackTrail
   toJSON(): string
@@ -172,6 +174,21 @@ Two production call sites use `clone` outside of `trace`:
   consumer trail would mutate as the walker returned.
 - Test fixtures and the rare parser that needs to snapshot a trail
   for deferred logging.
+
+### `toEnd(trail): TrailEnd` and `fromEnd(end): StackTrail` (static)
+
+```ts
+static toEnd(trail: StackTrail): TrailEnd
+static fromEnd(end: TrailEnd): StackTrail
+```
+
+`toEnd` gives the last frame of a trail, or `undefined` for the
+empty trail. `fromEnd` makes a new trail that ends at that frame.
+Neither copies a frame. Use them to keep a position for a long time
+without a `StackTrail` object. `OasBase` keeps the end of each parsed
+node's trail, and its `stackTrail` getter calls `fromEnd` on each
+read. A change to the trail that the getter gives does not move the
+node.
 
 ### `toString(): string`
 

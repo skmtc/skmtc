@@ -15,6 +15,14 @@ type TrailFrame = {
   readonly depth: number
 }
 
+/**
+ * Where a trail ends: its last frame, or `undefined` for the empty trail.
+ * A holder that keeps a position for a long time keeps this in place of a
+ * {@link StackTrail}, and makes the trail when it is read
+ * ({@link StackTrail.toEnd}, {@link StackTrail.fromEnd}).
+ */
+export type TrailEnd = TrailFrame | undefined
+
 const toTrailFrame = (parent: TrailFrame | undefined, frame: string): TrailFrame => ({
   frame,
   parent,
@@ -76,6 +84,22 @@ export class StackTrail {
    * console.log(copy.toString());     // 'components:schemas:User'
    * ```
    */
+  /**
+   * Where `trail` ends, to keep its position without the `StackTrail`.
+   * The frames are shared, so this copies nothing.
+   */
+  static toEnd(trail: StackTrail): TrailEnd {
+    return trail.#last
+  }
+
+  /** A new trail that ends at `end`, with the frames up to it. */
+  static fromEnd(end: TrailEnd): StackTrail {
+    const trail = new StackTrail()
+    trail.#last = end
+
+    return trail
+  }
+
   clone(): StackTrail {
     const copy = new StackTrail()
     copy.#last = this.#last
