@@ -1,70 +1,31 @@
 /**
- * @module SKMTC Core
+ * @module @skmtc/core
  *
- * SKMTC is a powerful TypeScript/Deno library
- * for processing OpenAPI v3 documents and generating code artifacts. It provides a
- * comprehensive three-phase pipeline for parsing, generating, and rendering OpenAPI
- * schemas into various output formats.
+ * The engine of Skmtc. It reads an OpenAPI document and runs generators on
+ * it. A generator turns the document into code files.
  *
- * ## Quick Start
+ * Generators import these parts of the engine from this package:
  *
- * ```typescript
- * import { toArtifacts } from '@skmtc/core';
+ * - The entries and the projection bases of models, operations and webhooks:
+ *   {@link toModelEntry}, {@link toModelProjectionBase},
+ *   {@link toOasOperationEntry}, {@link toOasOperationProjectionBase},
+ *   {@link toOasOperationIndexBase}, {@link toWebhookEntry} and
+ *   {@link toWebhookProjectionBase}.
+ * - The parsed OpenAPI document: {@link OasDocument}, {@link OasOperation},
+ *   {@link OasWebhook}, and the schema classes, such as {@link OasObject}.
+ * - {@link GenerateContext}, which inserts the projections of other
+ *   generators and registers files and imports.
+ * - The bases that each language package extends: {@link SnippetBase},
+ *   {@link CodeFileBase}, {@link DefinitionBase}, {@link ImportBase} and
+ *   {@link IdentifierBase}.
+ * - The enrichment helpers: {@link toGeneratorEnrichment} and
+ *   {@link toStackEnrichment}.
  *
- * const result = await toArtifacts({
- *   traceId: 'my-trace',
- *   spanId: 'my-span',
- *   documentObject: openApiDoc,
- *   settings: clientSettings,
- *   toGeneratorConfigMap: () => generatorMap,
- *   startAt: Date.now(),
- *   silent: false
- * });
+ * A generator writes code in one language. It imports its projection bases
+ * and its snippet base from a language package, such as
+ * `@skmtc/lang-typescript`, and not from core.
  *
- * console.log(result.artifacts); // Generated code files
- * console.log(result.manifest);  // Generation metadata
- * ```
- *
- * ## Architecture
- *
- * The library follows a three-phase pipeline:
- * - **Parse Phase**: Converts OpenAPI v3 JSON into internal OAS objects
- * - **Generate Phase**: Transforms OAS objects into generator artifacts
- * - **Render Phase**: Renders artifacts to formatted files
- *
- * ## Key Components
- *
- * - {@link CoreContext} - Main orchestration class for the pipeline
- * - {@link toArtifacts} - Primary transformation function
- * - {@link SnippetBase} - Abstract root for both Projections (named, exported
- *   artifacts) and Snippets (anonymous, embedded values)
- * - {@link toModelProjectionBase} and {@link toOasOperationProjectionBase} -
- *   the projection-base factories
- *   language packages build their veneers on
- * - {@link List} - Powerful string manipulation and code generation utility
- *
- * ## Type System
- *
- * The library provides comprehensive TypeScript types for OpenAPI schemas,
- * generator configurations, and output artifacts. All major types are
- * validated using Valibot schemas for runtime safety.
- *
- * @example Basic Usage
- * ```typescript
- * import { CoreContext } from '@skmtc/core';
- *
- * const context = new CoreContext({
- *   spanId: 'my-span',
- *   silent: false
- * });
- *
- * const result = await context.toArtifacts({
- *   documentObject: myOpenApiDoc,
- *   settings: mySettings,
- *   toGeneratorConfigMap: () => myGenerators,
- *   silent: false
- * });
- * ```
+ * {@link toArtifacts} runs the generators on one document.
  */
 
 export * from './app/validate.ts'
