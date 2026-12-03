@@ -25,6 +25,9 @@ export type RenderOverlayArgs = {
   strict?: boolean
   jsonFlag?: boolean
   quiet?: boolean
+  // Optional dependencies for testing
+  /** Writes the result. Stdout unless a test reads it. */
+  write?: (text: string) => Promise<void>
 }
 
 const isOverlayFormat = (format: string): format is OverlayFormat =>
@@ -122,19 +125,21 @@ const toProjectInputs = async (projectName: string): Promise<ProjectInputs> => {
  * 2 for every other failure.
  */
 export const renderOverlay = async (args: RenderOverlayArgs): Promise<void> => {
-  try {
-    await runOverlay(args)
-  } catch (error) {
+  const code = await runOverlay(args).catch(error => {
     // Exit 2, never 1: exit 1 means that the command ran and, with
     // `--strict`, an overlay or an action failed. So nothing here may reach
     // mod.ts, which exits 1 for an error: not a file of `--output` that
     // cannot be written, and not a closed stdout.
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`)
 
-    Deno.exit(2)
-  }
+    return 2
+  })
+
+  // One exit, outside the catch: a test that stubs `Deno.exit` gets the code.
+  Deno.exit(code)
 }
 
+/** The exit code of the run: 0, or 1 when `--strict` finds a failed overlay or action. */
 const runOverlay = async ({
   document,
   openapi,
@@ -144,8 +149,9 @@ const runOverlay = async ({
   output,
   strict = false,
   jsonFlag = false,
-  quiet = false
-}: RenderOverlayArgs): Promise<void> => {
+  quiet = false,
+  write = writeStdout
+}: RenderOverlayArgs): Promise<number> => {
   if (document !== undefined && openapi !== undefined) {
     return invalid('give the document once: as the first argument or with --openapi')
   }
@@ -236,12 +242,12 @@ const runOverlay = async ({
       document: failed ? null : JSON.parse(applied.json)
     })
 
-    return Deno.exit(failed ? 1 : 0)
+    return failed ? 1 : 0
   }
 
   // With `--strict`, a document with a part of its overlays is not a result.
   if (failed) {
-    return Deno.exit(1)
+    return 1
   }
 
   const text =
@@ -250,12 +256,12 @@ const runOverlay = async ({
       : await toYaml(applied.typed ?? JSON.parse(applied.json))
 
   if (output === undefined) {
-    await writeStdout(text)
+    await write(text)
   } else {
     await Deno.writeTextFile(output, text)
   }
 
-  Deno.exit(0)
+  return 0
 }
 
 /** The document as YAML. Only this output loads the YAML code. */
