@@ -26,6 +26,7 @@
     "./convert",
     "./core",
     "./lang-csharp",
+    "./lang-erlang",
     "./lang-go",
     "./lang-java",
     "./lang-kotlin",

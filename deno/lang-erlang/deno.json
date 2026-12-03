@@ -1,0 +1,58 @@
+{
+  "name": "@skmtc/lang-erlang",
+  "version": "0.1.0",
+  "private": false,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./ErlangLang": "./src/ErlangLang.ts",
+    "./ErlangSnippet": "./src/ErlangSnippet.ts",
+    "./ErlangFile": "./src/ErlangFile.ts",
+    "./ErlangExport": "./src/ErlangExport.ts",
+    "./ErlangSignature": "./src/ErlangSignature.ts",
+    "./ErlangImport": "./src/ErlangImport.ts",
+    "./ErlangIdentifier": "./src/ErlangIdentifier.ts",
+    "./ErlangDefinition": "./src/ErlangDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toErlangModelProjectionBase": "./src/toErlangModelProjectionBase.ts",
+    "./toErlangOasOperationProjectionBase": "./src/toErlangOasOperationProjectionBase.ts",
+    "./ErlangAssociation": "./src/ErlangAssociation.ts",
+    "./ErlangAtom": "./src/ErlangAtom.ts",
+    "./ErlangBinary": "./src/ErlangBinary.ts",
+    "./ErlangCall": "./src/ErlangCall.ts",
+    "./ErlangCase": "./src/ErlangCase.ts",
+    "./ErlangClause": "./src/ErlangClause.ts",
+    "./ErlangComment": "./src/ErlangComment.ts",
+    "./ErlangDoc": "./src/ErlangDoc.ts",
+    "./ErlangFun": "./src/ErlangFun.ts",
+    "./ErlangFunRef": "./src/ErlangFunRef.ts",
+    "./ErlangFunction": "./src/ErlangFunction.ts",
+    "./ErlangIndented": "./src/ErlangIndented.ts",
+    "./ErlangList": "./src/ErlangList.ts",
+    "./ErlangLocalType": "./src/ErlangLocalType.ts",
+    "./ErlangMap": "./src/ErlangMap.ts",
+    "./ErlangName": "./src/ErlangName.ts",
+    "./ErlangQuoted": "./src/ErlangQuoted.ts",
+    "./ErlangRemoteType": "./src/ErlangRemoteType.ts",
+    "./ErlangString": "./src/ErlangString.ts",
+    "./ErlangTuple": "./src/ErlangTuple.ts",
+    "./ErlangVariable": "./src/ErlangVariable.ts",
+    "./keywords": "./src/keywords.ts",
+    "./toModuleName": "./src/toModuleName.ts"
+  },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100
+  },
+  "tasks": {
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "imports": {
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.65.0",
+    "@std/path": "jsr:@std/path@^1.0.9"
+  }
+}
