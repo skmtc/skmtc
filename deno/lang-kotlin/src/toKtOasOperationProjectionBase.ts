@@ -3,6 +3,22 @@ import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
 import { KtSnippet } from './KtSnippet.ts'
 import { register, type KtRegisterArgs } from './register.ts'
 import type { KtIdentifierType } from './KtIdentifier.ts'
+import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass, OasOperationProjectionConstructorArgs } from '@skmtc/core'
+import type { KtProjectionRegister } from './KtProjectionRegister.ts'
+
+/** What an OAS operation projection gets from its Kotlin base class, on `this`. */
+export interface KtOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, KtProjectionRegister {}
+
+/**
+ * The class that {@link toKtOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link KtOasOperationProjectionInstance}.
+ */
+export interface KtOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<OasOperationProjectionBaseClass<EnrichmentType, KtIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>): KtOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: KtOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Build a Kotlin OAS operation projection base class — the first
@@ -37,7 +53,7 @@ export const toKtOasOperationProjectionBase = <
   ProjectionOptions = undefined
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>
-) => {
+): KtOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(KtSnippet, config) {
     /**
      * Register imports/definitions in this projection's **own** export file

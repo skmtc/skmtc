@@ -7,6 +7,8 @@ import type { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import { CsSnippet } from '@/src/CsSnippet.ts'
 import { type CsRegisterArgs, register } from '@/src/register.ts'
 import { type CsIdentifierType, isCsIdentifier } from '@/src/CsIdentifier.ts'
+import type { OasOperationIndexInstance, OasOperationIndexBaseClass, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { CsProjectionRegister } from '@/src/CsProjectionRegister.ts'
 
 /** A class Index holds methods, and nothing else. */
 const acceptsMember = (identifier: IdentifierBase): boolean =>
@@ -17,6 +19,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its C# base class, on `this`. */
+export interface CsOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, CsProjectionRegister {}
+
+/**
+ * The class that {@link toCsOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link CsOasOperationIndexInstance}.
+ */
+export interface CsOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, CsIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): CsOasOperationIndexInstance<EnrichmentType>
+  prototype: CsOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a C# Index: a class that gets one method for
@@ -35,7 +51,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toCsOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, CsIdentifierType>>
-) => {
+): CsOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(CsSnippet, {
     ...config,
     accepts: acceptsMember

@@ -3,11 +3,15 @@ import type {
   DefinitionBase,
   FindDefinitionsQuery,
   IdentifierBase,
-  OasOperationIndexBaseConfig
+  OasOperationIndexBaseClass,
+  OasOperationIndexBaseConfig,
+  OasOperationIndexConstructorArgs,
+  OasOperationIndexInstance
 } from '@skmtc/core'
 import { KtSnippet } from './KtSnippet.ts'
 import { register, type KtRegisterArgs } from './register.ts'
 import { isKtIdentifier, type KtIdentifierType } from './KtIdentifier.ts'
+import type { KtProjectionRegister } from './KtProjectionRegister.ts'
 
 /**
  * What a Kotlin class or interface body holds: functions and properties.
@@ -24,6 +28,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean => {
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
 
+/** What an Index projection gets from its Kotlin base class, on `this`. */
+export interface KtOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, KtProjectionRegister {}
+
+/**
+ * The class that {@link toKtOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link KtOasOperationIndexInstance}.
+ */
+export interface KtOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, KtIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): KtOasOperationIndexInstance<EnrichmentType>
+  prototype: KtOasOperationIndexInstance<EnrichmentType>
+}
+
 /**
  * The Kotlin veneer over core's Index projection base: an Index for a
  * class or interface body, with Kotlin's rule for what the body holds and
@@ -35,7 +53,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toKtOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>
-) => {
+): KtOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(KtSnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, identifier =>

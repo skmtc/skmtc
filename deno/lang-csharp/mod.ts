@@ -66,9 +66,13 @@ export {
   type CsRegisterArgs,
   type CsDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { CsProjectionRegister } from '@/src/CsProjectionRegister.ts'
 export { toCsModelProjectionBase } from '@/src/toCsModelProjectionBase.ts'
+export type { CsModelProjectionInstance, CsModelProjectionBaseClass } from '@/src/toCsModelProjectionBase.ts'
 export { toCsOasOperationProjectionBase } from '@/src/toCsOasOperationProjectionBase.ts'
+export type { CsOasOperationProjectionInstance, CsOasOperationProjectionBaseClass } from '@/src/toCsOasOperationProjectionBase.ts'
 export { toCsOasOperationIndexBase } from '@/src/toCsOasOperationIndexBase.ts'
+export type { CsOasOperationIndexInstance, CsOasOperationIndexBaseClass } from '@/src/toCsOasOperationIndexBase.ts'
 
 export { CsList, type CsListItem, type CsListOptions } from '@/src/CsList.ts'
 export { CsIndented } from '@/src/CsIndented.ts'

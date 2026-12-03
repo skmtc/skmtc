@@ -98,6 +98,10 @@ export {
   type KtRegisterArgs,
   type KtDefineAndRegisterArgs
 } from './src/register.ts'
+export type { KtProjectionRegister } from './src/KtProjectionRegister.ts'
 export { toKtModelProjectionBase } from './src/toKtModelProjectionBase.ts'
+export type { KtModelProjectionInstance, KtModelProjectionBaseClass } from './src/toKtModelProjectionBase.ts'
 export { toKtOasOperationProjectionBase } from './src/toKtOasOperationProjectionBase.ts'
+export type { KtOasOperationProjectionInstance, KtOasOperationProjectionBaseClass } from './src/toKtOasOperationProjectionBase.ts'
 export { toKtOasOperationIndexBase } from './src/toKtOasOperationIndexBase.ts'
+export type { KtOasOperationIndexInstance, KtOasOperationIndexBaseClass } from './src/toKtOasOperationIndexBase.ts'

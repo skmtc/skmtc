@@ -85,9 +85,13 @@ export {
   type PhpRegisterArgs,
   register,
 } from '@/src/register.ts'
+export type { PhpProjectionRegister } from '@/src/PhpProjectionRegister.ts'
 export { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
+export type { PhpModelProjectionInstance, PhpModelProjectionBaseClass } from '@/src/toPhpModelProjectionBase.ts'
 export { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
+export type { PhpOasOperationProjectionInstance, PhpOasOperationProjectionBaseClass } from '@/src/toPhpOasOperationProjectionBase.ts'
 export { toPhpOasOperationIndexBase } from '@/src/toPhpOasOperationIndexBase.ts'
+export type { PhpOasOperationIndexInstance, PhpOasOperationIndexBaseClass } from '@/src/toPhpOasOperationIndexBase.ts'
 
 export { PhpList, type PhpListItem, type PhpListOptions } from '@/src/PhpList.ts'
 export { PhpIndented } from '@/src/PhpIndented.ts'

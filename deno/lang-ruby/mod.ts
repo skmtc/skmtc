@@ -127,9 +127,13 @@ export {
   type RubyRegisterArgs,
   type RubyDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { RubyProjectionRegister } from '@/src/RubyProjectionRegister.ts'
 export { toRubyModelProjectionBase } from '@/src/toRubyModelProjectionBase.ts'
+export type { RubyModelProjectionInstance, RubyModelProjectionBaseClass } from '@/src/toRubyModelProjectionBase.ts'
 export { toRubyOasOperationProjectionBase } from '@/src/toRubyOasOperationProjectionBase.ts'
+export type { RubyOasOperationProjectionInstance, RubyOasOperationProjectionBaseClass } from '@/src/toRubyOasOperationProjectionBase.ts'
 export { toRubyOasOperationIndexBase } from '@/src/toRubyOasOperationIndexBase.ts'
+export type { RubyOasOperationIndexInstance, RubyOasOperationIndexBaseClass } from '@/src/toRubyOasOperationIndexBase.ts'
 
 export {
   RubyLateList,

@@ -3,6 +3,22 @@ import type { OasOperationProjectionBaseConfig } from '@skmtc/core'
 import { PySnippet } from '@/src/PySnippet.ts'
 import { register, type PyRegisterArgs } from '@/src/register.ts'
 import type { PyIdentifierType } from '@/src/PyIdentifier.ts'
+import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass, OasOperationProjectionConstructorArgs } from '@skmtc/core'
+import type { PyProjectionRegister } from '@/src/PyProjectionRegister.ts'
+
+/** What an OAS operation projection gets from its Python base class, on `this`. */
+export interface PyOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, PyProjectionRegister {}
+
+/**
+ * The class that {@link toPyOasOperationProjectionBase} returns: core's statics, and a
+ * constructor that gives a {@link PyOasOperationProjectionInstance}.
+ */
+export interface PyOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined>
+  extends Omit<OasOperationProjectionBaseClass<EnrichmentType, PyIdentifierType, ProjectionOptions>, 'prototype'> {
+  new (args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>): PyOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+  prototype: PyOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * Builds the base class of a Python operation projection.
@@ -20,7 +36,7 @@ export const toPyOasOperationProjectionBase = <
   ProjectionOptions = undefined
 >(
   config: OasOperationProjectionBaseConfig<EnrichmentType, PyIdentifierType, ProjectionOptions>
-) => {
+): PyOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toOasOperationProjectionBase(PySnippet, config) {
     register(args: PyRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })

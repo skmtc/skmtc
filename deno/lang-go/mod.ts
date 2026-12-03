@@ -68,9 +68,13 @@ export {
   type GoRegisterArgs,
   type GoDefineAndRegisterArgs
 } from '@/src/register.ts'
+export type { GoProjectionRegister } from '@/src/GoProjectionRegister.ts'
 export { toGoModelProjectionBase } from '@/src/toGoModelProjectionBase.ts'
+export type { GoModelProjectionInstance, GoModelProjectionBaseClass } from '@/src/toGoModelProjectionBase.ts'
 export { toGoOasOperationProjectionBase } from '@/src/toGoOasOperationProjectionBase.ts'
+export type { GoOasOperationProjectionInstance, GoOasOperationProjectionBaseClass } from '@/src/toGoOasOperationProjectionBase.ts'
 export { toGoOasOperationIndexBase } from '@/src/toGoOasOperationIndexBase.ts'
+export type { GoOasOperationIndexInstance, GoOasOperationIndexBaseClass } from '@/src/toGoOasOperationIndexBase.ts'
 
 export { GoList, type GoListItem, type GoListOptions } from '@/src/GoList.ts'
 export { GoIndented } from '@/src/GoIndented.ts'

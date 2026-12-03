@@ -8,6 +8,8 @@ import {
 import { RubySnippet } from '@/src/RubySnippet.ts'
 import { register, type RubyRegisterArgs } from '@/src/register.ts'
 import { isRubyIdentifier, type RubyIdentifierType } from '@/src/RubyIdentifier.ts'
+import type { OasOperationIndexInstance, OasOperationIndexBaseClass, OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import type { RubyProjectionRegister } from '@/src/RubyProjectionRegister.ts'
 
 /** A class and a module hold methods, and nothing else. */
 const acceptsMember = (identifier: IdentifierBase): boolean =>
@@ -18,6 +20,20 @@ const acceptsMember = (identifier: IdentifierBase): boolean =>
  * over the union of the config, which a plain `Omit` makes one type.
  */
 type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> : never
+
+/** What an Index projection gets from its Ruby base class, on `this`. */
+export interface RubyOasOperationIndexInstance<EnrichmentType = undefined>
+  extends OasOperationIndexInstance<EnrichmentType>, RubyProjectionRegister {}
+
+/**
+ * The class that {@link toRubyOasOperationIndexBase} returns: core's statics, and a
+ * constructor that gives a {@link RubyOasOperationIndexInstance}.
+ */
+export interface RubyOasOperationIndexBaseClass<EnrichmentType = undefined>
+  extends Omit<OasOperationIndexBaseClass<EnrichmentType, RubyIdentifierType>, 'prototype'> {
+  new (args: OasOperationIndexConstructorArgs<EnrichmentType>): RubyOasOperationIndexInstance<EnrichmentType>
+  prototype: RubyOasOperationIndexInstance<EnrichmentType>
+}
 
 /**
  * Builds the base class of a Ruby Index: a class or a module that gets
@@ -36,7 +52,7 @@ type WithoutAccepts<Config> = Config extends unknown ? Omit<Config, 'accepts'> :
  */
 export const toRubyOasOperationIndexBase = <EnrichmentType = undefined>(
   config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, RubyIdentifierType>>
-) => {
+): RubyOasOperationIndexBaseClass<EnrichmentType> => {
   return class extends toOasOperationIndexBase(RubySnippet, { ...config, accepts: acceptsMember }) {
     override findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined {
       return matchDefinitions(this.definitions, query, identifier =>
