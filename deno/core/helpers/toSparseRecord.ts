@@ -2,7 +2,7 @@
 const SPARSE_INDEX = '4294967294'
 
 /** The largest array index, as a number. */
-const MAX_INDEX = 4294967294
+const MAX_INDEX = Number(SPARSE_INDEX)
 
 /**
  * An empty record that keeps keys like HTTP status codes (`'200'`, `'500'`)

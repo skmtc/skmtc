@@ -38,3 +38,28 @@ Deno.test('toRecordForKeys - starts empty, with or without an array index', () =
   assertEquals(Object.keys(toRecordForKeys(['200', 'default'])), [])
   assertEquals(Object.keys(toRecordForKeys(['NotFound'])), [])
 })
+
+// V8 reports the element storage only through natives syntax, which needs a
+// start-up flag, so the check runs in a child process.
+const STORAGE_PROBE = `
+import { toRecordForKeys, toSparseRecord } from '${import.meta.resolve('./toSparseRecord.ts')}'
+const isSparse = new Function('o', 'return %HasDictionaryElements(o)')
+console.log(JSON.stringify([
+  isSparse({}),
+  isSparse(toSparseRecord()),
+  isSparse(toRecordForKeys(['200', 'default'])),
+  isSparse(toRecordForKeys(['NotFound', 'default', '2XX']))
+]))
+`
+
+Deno.test('toRecordForKeys - sparse only when a key is an array index', async () => {
+  const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
+    args: ['eval', '--v8-flags=--allow-natives-syntax', STORAGE_PROBE],
+    stdout: 'piped',
+    stderr: 'piped'
+  }).output()
+  const decoder = new TextDecoder()
+
+  assertEquals(code, 0, decoder.decode(stderr))
+  assertEquals(JSON.parse(decoder.decode(stdout)), [false, true, true, false])
+})
