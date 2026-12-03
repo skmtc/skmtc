@@ -1,0 +1,62 @@
+{
+  "name": "@skmtc/lang-swift",
+  "version": "0.1.0",
+  "private": false,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./SwiftLang": "./src/SwiftLang.ts",
+    "./SwiftSnippet": "./src/SwiftSnippet.ts",
+    "./SwiftFile": "./src/SwiftFile.ts",
+    "./SwiftImport": "./src/SwiftImport.ts",
+    "./SwiftIdentifier": "./src/SwiftIdentifier.ts",
+    "./SwiftDefinition": "./src/SwiftDefinition.ts",
+    "./createIdentifier": "./src/createIdentifier.ts",
+    "./register": "./src/register.ts",
+    "./toSwiftModelProjectionBase": "./src/toSwiftModelProjectionBase.ts",
+    "./toSwiftOasOperationProjectionBase": "./src/toSwiftOasOperationProjectionBase.ts",
+    "./toSwiftOasOperationIndexBase": "./src/toSwiftOasOperationIndexBase.ts",
+    "./SwiftList": "./src/SwiftList.ts",
+    "./SwiftIndented": "./src/SwiftIndented.ts",
+    "./SwiftBlock": "./src/SwiftBlock.ts",
+    "./SwiftComment": "./src/SwiftComment.ts",
+    "./SwiftAttributes": "./src/SwiftAttributes.ts",
+    "./SwiftAccess": "./src/SwiftAccess.ts",
+    "./SwiftOptional": "./src/SwiftOptional.ts",
+    "./SwiftInheritance": "./src/SwiftInheritance.ts",
+    "./SwiftTypeBody": "./src/SwiftTypeBody.ts",
+    "./SwiftProperty": "./src/SwiftProperty.ts",
+    "./SwiftComputedProperty": "./src/SwiftComputedProperty.ts",
+    "./SwiftInitializer": "./src/SwiftInitializer.ts",
+    "./SwiftParameter": "./src/SwiftParameter.ts",
+    "./SwiftAssignment": "./src/SwiftAssignment.ts",
+    "./SwiftArrayType": "./src/SwiftArrayType.ts",
+    "./SwiftDictionaryType": "./src/SwiftDictionaryType.ts",
+    "./SwiftGenericType": "./src/SwiftGenericType.ts",
+    "./SwiftExtension": "./src/SwiftExtension.ts",
+    "./SwiftStringLiteral": "./src/SwiftStringLiteral.ts",
+    "./SwiftTypeScope": "./src/SwiftTypeScope.ts",
+    "./SwiftEnumCase": "./src/SwiftEnumCase.ts",
+    "./SwiftStringCase": "./src/SwiftStringCase.ts",
+    "./SwiftFunctionValue": "./src/SwiftFunctionValue.ts",
+    "./SwiftCall": "./src/SwiftCall.ts",
+    "./SwiftMemberSet": "./src/SwiftMemberSet.ts",
+    "./SwiftName": "./src/SwiftName.ts",
+    "./SwiftNameScope": "./src/SwiftNameScope.ts",
+    "./toInlineTypeName": "./src/toInlineTypeName.ts",
+    "./keywords": "./src/keywords.ts"
+  },
+  "tasks": {
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "imports": {
+    "@/": "./",
+    "@skmtc/core": "jsr:@skmtc/core@^0.65.0"
+  },
+  "lint": {
+    "rules": {
+      "exclude": ["no-slow-types"]
+    }
+  }
+}

@@ -1,0 +1,53 @@
+import type { Stringable } from '@skmtc/core/Stringable'
+import { SwiftAccess } from '@/src/SwiftAccess.ts'
+import { SwiftBlock } from '@/src/SwiftBlock.ts'
+import { SwiftIndented } from '@/src/SwiftIndented.ts'
+import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
+import type { SwiftParameter } from '@/src/SwiftParameter.ts'
+
+/** Constructor arguments for {@link SwiftInitializer}. */
+export type SwiftInitializerArgs = {
+  parameters: SwiftListItem<SwiftParameter>[]
+  statements: SwiftListItem<Stringable>[]
+  /** Whether code outside the module can call the initializer. Defaults to `true`. */
+  exported?: boolean
+}
+
+/**
+ * An initializer of a struct or a class.
+ *
+ * ```swift
+ * public init(
+ *     id: String,
+ *     notes: String? = nil
+ * ) {
+ *     self.id = id
+ *     self.notes = notes
+ * }
+ * ```
+ *
+ * Swift writes an initializer for a struct itself, but only for code of
+ * the same module. A `public` struct needs one that is written out. With
+ * no parameter it is `public init() {}`.
+ */
+export class SwiftInitializer {
+  access: SwiftAccess
+  parameters: SwiftList<SwiftParameter>
+  indentedParameters: SwiftIndented
+  body: SwiftBlock
+
+  constructor({ parameters, statements, exported }: SwiftInitializerArgs) {
+    this.access = new SwiftAccess({ exported })
+    this.parameters = SwiftList.toParameters(parameters)
+    this.indentedParameters = new SwiftIndented(this.parameters)
+    this.body = new SwiftBlock(statements)
+  }
+
+  toString(): string {
+    return this.parameters.values.length === 0
+      ? `${this.access}init() ${this.body}`
+      : `${this.access}init(
+${this.indentedParameters}
+) ${this.body}`
+  }
+}
