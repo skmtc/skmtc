@@ -1,3 +1,4 @@
+import { toSparseRecord } from '@/helpers/toSparseRecord.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toHeadersV3 } from '../header/toHeadersV3.ts'
 import { toLinksV3 } from '../link/toLinksV3.ts'
@@ -52,7 +53,8 @@ const toResponseEntriesV3 = ({
   stackTrail,
   context
 }: ToResponseEntriesV3Args): Record<string, OasResponse | OasRef<'response'>> => {
-  const output: Record<string, OasResponse | OasRef<'response'>> = {}
+  // Status codes are integer keys: see `toSparseRecord` for why the record starts sparse.
+  const output = toSparseRecord<OasResponse | OasRef<'response'>>()
   const entries = Object.entries(responses)
 
   for (const [key, value] of entries) {

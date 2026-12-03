@@ -40,6 +40,9 @@ artifact paths goes through these — never re-implement the strip):
 - `parseModuleName`, `refFns`, `isImported`, `formatNumber`,
   `isEmpty`, `isGeneratorName`, `collateExamples`,
   `toResolvedArtifactPath` — narrower-purpose utilities.
+- `toSparseRecord()` — an empty record for integer-like keys (HTTP
+  status codes). V8 otherwise backs such a record with an array as long
+  as its largest key; the parsed responses of an operation use it.
 - `isDeepEqual(left, right)` — equality by content, for the Drivers'
   caller options and the keywords next to a reference.
 - `getPath(value, path)` — a read by literal keys; behind
