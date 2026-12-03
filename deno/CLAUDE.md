@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 SKMTC is a Deno-based monorepo that generates code artifacts from OpenAPI v3 documents. It consists of a core library for schema processing and a CLI tool for interactive code generation.
 
+Add an output language: read docs/contributing/add-a-language.md
+
 ## Key Commands
 
 ### Root Workspace
