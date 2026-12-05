@@ -42,5 +42,11 @@ export const erlang: Lang = {
     new ErlangIdentifier({ name, typeName, exported, type: toErlangEntityType(type) }),
 
   // A model is a module, and the name of a module is one name in the whole system.
+  //
+  // `oneDeclarationPerFile` is not set. It is a fact of the whole language for
+  // the engine, and an Erlang file also holds the functions of an operation
+  // module: with it, the second function of a file gets a counter. A model
+  // needs no more than the scope above, because two modules of one name get a
+  // counter, and a path that is built from `name` is the file of that name.
   toNameScope: () => MODULE_SCOPE,
 }

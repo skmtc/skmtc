@@ -79,8 +79,8 @@ export class ErlangFile extends CodeFileBase {
           `the name of the module, and this file is the module '${this.moduleName}'. ` +
           `If the name has a number at its end, two schemas of the document give one module ` +
           `name (such as 'Segment' and 'SEGMENT'), and the run gave the second a counter: its ` +
-          `DUPLICATE_NAME warning names both. Give one of the two another name in the ` +
-          `document or with an overlay, or in toIdentifierName of a clone of the generator. ` +
+          `DUPLICATE_NAME warning names both. The generator must build the path from the ` +
+          `'name' argument of toExportPath, which has the counter. ` +
           `If the path has a suffix such as '.generated', set settings.generatedSuffix to "" ` +
           `in skmtc.config.json.`,
       )

@@ -66,10 +66,11 @@ import { ErlangAtom } from '@skmtc/lang-erlang/ErlangAtom'
 ## Limits
 
 - Two names of the document can give one module name: `Segment` and `SEGMENT` both give `segment`.
-  The run gives the second model a counter (`segment_model2`). The file `segment_model.erl`
-  cannot hold that module, so the run stops. The `DUPLICATE_NAME` warning of the run names both
-  schemas. Give one of the two another name in the document or with an overlay. A clone of the
-  generator can also change `toIdentifierName`.
+  The run gives the second model a counter (`segment_model2`), and its `DUPLICATE_NAME` warning
+  names both schemas. A generator that builds its path from the `name` argument of `toExportPath`
+  writes the module to `segment_model2.erl`. A generator that builds its path from
+  `toIdentifierName` keeps the path of the first, the file `segment_model.erl` cannot hold the
+  module, and the run stops.
 - `ErlangFunction` writes a function with one parameter or more.
 
 The skill `skmtc-lang-erlang` in `docs/skills/` has the rules for a generator author.

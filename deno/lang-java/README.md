@@ -49,6 +49,12 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
 - **A name is one type in a package.** `toNameScope` gives the folder of
   a file. The engine gives the second model of one name in a folder a
   counter.
+- **A file holds one public type.** The `Lang` sets
+  `oneDeclarationPerFile`. Two types whose files differ only in case
+  (`SEGMENT` and `Segment`) are not merged into one file: the second
+  gets a counter. Build the path from the `name` argument of
+  `toExportPath`, and the counted type is in the file of its name
+  (`Segment2.java`).
 - **Java has no alias.** A second name of a type is a type of its own. A
   generator decides how to declare a model that is not an object or an
   enum.

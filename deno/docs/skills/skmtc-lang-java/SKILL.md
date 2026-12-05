@@ -39,11 +39,8 @@ export const JacksonBase = toJavaModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName: ({ ref }) => new JavaName(toModelName(ref)).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ ref, enrichments, variant }) {
-    const name = this.toIdentifierName({ ref, enrichments, variant })
-
-    return `@/${name}.java`
-  },
+  // `name` is the name that the run gave the model, with its counter.
+  toExportPath: ({ name }) => `@/${name}.java`,
 })
 ```
 
@@ -53,7 +50,9 @@ The factories are `toJavaModelProjectionBase`,
 ## 2. A folder is a package
 
 - **A public type is in the file of its name.** `Order` is in
-  `Order.java`. Name the file after the type in `toExportPath`.
+  `Order.java`. Build the path from the `name` argument of
+  `toExportPath`, and not from `toIdentifierName`: `name` has the
+  counter that the run gave the model.
 - **The project sets `settings.generatedSuffix` to `""`.** With the
   default suffix the engine names the file `Order.generated.java`, and
   `javac` refuses it. Each test of a generator sets it too.
@@ -65,8 +64,12 @@ The factories are `toJavaModelProjectionBase`,
   With no folder that Java can name, it is `api`.
 - **Each name is in the whole package.** `toNameScope` gives the folder
   of a file. The engine gives the second model of one name in a folder a
-  counter. It keeps that model in the file of the first, and `javac`
-  refuses the file. Give one of the two another name in `base.ts`.
+  counter (`Interval2`). The Java `Lang` sets `oneDeclarationPerFile`,
+  so two types whose files differ only in case (`SEGMENT` and
+  `Segment`) also get a counter and are not merged. A path that is
+  built from `name` is then `Interval2.java`. A path that is built from
+  `toIdentifierName` keeps the counted model in the file of the first,
+  and `javac` refuses the file.
 - **A type with no file of its own is a nested type.** The type of a
   file declares each inline object and each inline enum that the file
   reads (section 11).
