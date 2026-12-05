@@ -3,8 +3,12 @@
  * each read of an entry gives the same object or a new copy. These tests run
  * each document in three forms, as parsed JSON, deep-frozen, and as a
  * document that gives a new copy of each entry of `paths` and
- * `components.*` on every read, with and without `onArtifact`, in OpenAPI
- * 3.0, 3.1 and 3.2.
+ * `components.*` on every read, with and without `onArtifact`.
+ *
+ * One test file for each of OpenAPI 3.0, 3.1 and 3.2 registers these tests
+ * (`run/toArtifacts.documentIdentity.v3-*.test.ts`). `deno test --parallel`
+ * runs files side by side and the tests of one file in turn, so one file for
+ * all three versions took as long as the three together.
  */
 import { assert, assertEquals } from '@std/assert'
 import { parse as parseYaml } from '@std/yaml'
@@ -12,8 +16,6 @@ import type { OpenAPIV3 } from 'openapi-types'
 import { assertSameBothWays, run, toDocument, toIssues } from '@/test/dumpRun.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
-
-const openapis = ['3.0.3', '3.1.0', '3.2.0']
 
 type Raw = Record<string, unknown>
 
@@ -165,7 +167,7 @@ const toOutsideCycleDocument = (openapi: string) => {
   })
 }
 
-for (const openapi of openapis) {
+const registerCycleTests = (openapi: string) => {
   Deno.test(`${openapi} a ref in an allOf cycle is kept as a ref in each form of the document`, () => {
     const files = assertSameInEachForm(toCycleDocument(openapi))
 
@@ -210,7 +212,7 @@ components:
     'object cycle document'
   )
 
-for (const openapi of openapis) {
+const registerObjectCycleTests = (openapi: string) => {
   // The parser gives up on A deep inside it, at a depth the stack decides. The
   // walk that finds the refs in a cycle stops at the object it is already in,
   // so C, whose merge asks for those refs, still parses.
@@ -233,10 +235,10 @@ for (const openapi of openapis) {
 
 const fixtures = ['cf-cycle.json', 'cloudflare.json', 'deno.json', 'openrouter.yaml', 'petstore.json', 'remote-com.json', 'stripe.json']
 
-for (const fileName of fixtures) {
-  const fixture = readFixture(fileName)
+const registerFixtureTests = (openapi: string) => {
+  for (const fileName of fixtures) {
+    const fixture = readFixture(fileName)
 
-  for (const openapi of openapis) {
     Deno.test(`${openapi} ${fileName} gives the same files and issues in each form of the document`, () => {
       assertSameInEachForm(toFixtureDocument(fixture, openapi))
     })
@@ -288,7 +290,7 @@ const assertSameInAnyOrder = (expected: OpenAPIV3.Document, documents: OpenAPIV3
   })
 }
 
-for (const openapi of openapis) {
+const registerOrderTests = (openapi: string) => {
   Deno.test(`${openapi} the order of components.schemas does not change which refs are kept`, () => {
     assertSameInAnyOrder(
       toCycleDocument(openapi),
@@ -302,4 +304,12 @@ for (const openapi of openapis) {
       fixtureOrders.map(order => toFixtureDocument(fixture, openapi, order))
     )
   })
+}
+
+/** Registers the document identity tests for a document labeled `openapi`, such as `3.1.0`. */
+export const registerDocumentIdentityTests = (openapi: string): void => {
+  registerCycleTests(openapi)
+  registerObjectCycleTests(openapi)
+  registerFixtureTests(openapi)
+  registerOrderTests(openapi)
 }
