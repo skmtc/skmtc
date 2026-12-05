@@ -70,6 +70,11 @@ The factories are `toJavaModelProjectionBase`,
   built from `name` is then `Interval2.java`. A path that is built from
   `toIdentifierName` keeps the counted model in the file of the first,
   and `javac` refuses the file.
+- **The rule is for each definition outside an Index, not only for a
+  model.** An operation projection with no `toIndex` whose
+  `toExportPath` gives one file for many operations gets a counter on
+  each definition after the first. Give such operations an Index
+  (section 6): the methods of an Index share its file.
 - **A type with no file of its own is a nested type.** The type of a
   file declares each inline object and each inline enum that the file
   reads (section 11).
@@ -394,7 +399,7 @@ it.
 
 | Symptom | Fix |
 |---|---|
-| `class Order is public, should be declared in a file named Order.java` | Set `settings.generatedSuffix` to `""`. If the file is the one of another model (`PetStatus2` in `PetStatus.java`), two models give one name: give one of them another name in `base.ts` |
+| `class Order is public, should be declared in a file named Order.java` | Set `settings.generatedSuffix` to `""`. If the file is the one of another model (`PetStatus2` in `PetStatus.java`), two models give one name, and the run gave the second a counter: build the path from the `name` argument of `toExportPath` (section 2) |
 | `cannot find symbol: class List` | The producer that writes `List` did not make a `JavaTypeName` for it |
 | `cannot find symbol: class ShipTo` | The type of the file did not get `toNestedTypes(context, exportPath)` in its `members` |
 | `Cannot declare the nested type 'ShipTo' in '@/Order.java'` | Two nested types of one file have one name. Take each name with `claimNestedName` |

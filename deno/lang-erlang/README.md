@@ -70,7 +70,8 @@ import { ErlangAtom } from '@skmtc/lang-erlang/ErlangAtom'
   names both schemas. A generator that builds its path from the `name` argument of `toExportPath`
   writes the module to `segment_model2.erl`. A generator that builds its path from
   `toIdentifierName` keeps the path of the first, the file `segment_model.erl` cannot hold the
-  module, and the run stops.
+  module, and the run stops. With such a generator, give one of the two schemas another name in
+  the document or with an overlay.
 - `ErlangFunction` writes a function with one parameter or more.
 
 The skill `skmtc-lang-erlang` in `docs/skills/` has the rules for a generator author.

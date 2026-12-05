@@ -46,7 +46,11 @@ export const erlang: Lang = {
   // `oneDeclarationPerFile` is not set. It is a fact of the whole language for
   // the engine, and an Erlang file also holds the functions of an operation
   // module: with it, the second function of a file gets a counter. A model
-  // needs no more than the scope above, because two modules of one name get a
-  // counter, and a path that is built from `name` is the file of that name.
+  // whose name is from `ErlangName.toAtom()` needs no more than the scope
+  // above: such a name is in lower case, so two files never differ only in
+  // case. Two modules of one name get a counter, and a path that is built
+  // from `name` is the file of that name. A generator that makes a module
+  // name with capitals in it does not have this: two names that differ only
+  // in case get no counter and one file.
   toNameScope: () => MODULE_SCOPE,
 }

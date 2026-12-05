@@ -54,7 +54,9 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
   (`SEGMENT` and `Segment`) are not merged into one file: the second
   gets a counter. Build the path from the `name` argument of
   `toExportPath`, and the counted type is in the file of its name
-  (`Segment2.java`).
+  (`Segment2.java`). The rule is for each definition outside an Index:
+  two operation projections with no Index that give one file also get a
+  counter on the second.
 - **Java has no alias.** A second name of a type is a type of its own. A
   generator decides how to declare a model that is not an object or an
   enum.
