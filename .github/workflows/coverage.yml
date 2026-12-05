@@ -22,9 +22,18 @@ on:
       - 'README.md'
       - '.github/workflows/coverage.yml'
 
+# A new push to a pull request replaces the run of the push before it. Runs
+# on main are never cancelled: each commit there keeps its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   coverage:
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    # This job has taken up to 13 minutes; one that hangs must not hold a
+    # runner for hours.
+    timeout-minutes: 20
 
     # No JSR_URL override: everything resolves from public jsr.io.
     # @skmtc/* has published there since 2026-07-05 (the publish
@@ -92,6 +101,10 @@ jobs:
   # No coverage upload from here: the Ubuntu job owns that.
   tests-windows:
     runs-on: windows-latest
+    # Wider than the Ubuntu job: this one usually takes 7 to 12 minutes, but a
+    # run that passed has taken 37 (run 47107902074), and a slow runner must
+    # not turn main red.
+    timeout-minutes: 45
 
     steps:
       # The runner's git defaults to core.autocrlf=true, which would
