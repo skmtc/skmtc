@@ -41,9 +41,8 @@ export const ErlangJsonBase = toErlangModelProjectionBase<EnrichmentSchema>({
     return `${new ErlangName(toModelName(ref)).toAtom()}_model`
   },
   toIdentifierType: () => ({ type: 'module' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/${this.toIdentifierName({ ref, enrichments, variant })}.erl`
-  },
+  // `name` is the name that the run gave the model, with its counter.
+  toExportPath: ({ name }) => `@/${name}.erl`,
 })
 ```
 
@@ -56,7 +55,10 @@ One `.erl` file is one module, and the name of the file is the name of
 the module.
 
 - **Make the path from the name.** `toExportPath` returns
-  `@/<module name>.erl`. `toModuleName(path)` reads the module name back
+  `@/<module name>.erl`, built from its `name` argument: `name` has the
+  counter that the run gave the model (`segment_model2`). The Erlang
+  `Lang` does not set `oneDeclarationPerFile`, because the functions of
+  an operation module share one file. `toModuleName(path)` reads the module name back
   from a path. A path that is not a plain atom and `.erl` stops the run.
 - **Set `settings.generatedSuffix` to `""`.** The default suffix gives
   `pet_model.generated.erl`, and a module name has no dot. The first
@@ -277,7 +279,7 @@ JSON. `gen-erlang-json` solves this as follows:
 | Symptom | Fix |
 |---|---|
 | `cannot be an Erlang module … 'pet.generated'` | Set `settings.generatedSuffix` to `""` in `skmtc.config.json` |
-| `The module 'segment_model2' cannot be in '@/segment_model.erl'` | Two schemas give one module name (`Segment` and `SEGMENT`), and the run gave the second a counter. The counter is in the name and not in the path, so no file can hold the module. The `DUPLICATE_NAME` warning of the run names both. Give one another name in the document or with an overlay, or change `toIdentifierName` in a clone of the generator |
+| `The module 'segment_model2' cannot be in '@/segment_model.erl'` | Two schemas give one module name (`Segment` and `SEGMENT`), and the run gave the second a counter. The generator builds its path from `toIdentifierName`, so the counter is in the name and not in the path, and no file can hold the module. Build the path from the `name` argument of `toExportPath`. With a generator that you do not change, give one schema another name in the document or with an overlay. The `DUPLICATE_NAME` warning of the run names both schemas |
 | `Registered definition mismatch: 'create_api_orders'` | Two paths give one function name. Core's `toEndpointName` gives `/orders` and `/orders.` one name. `ErlangName` also gives `/application.changeStage` and `/application.change_stage` one name, and `{envelope_id}` and `{envelopeID}` one name. Change one path with an overlay, or the name in `base.ts` of a clone |
 | `illegal atom` from `erlc`, or `cannot be an Erlang atom: an atom holds at most 255 characters` | A key or an enum value is too long for an atom. Keep an enum value as a binary. A key of this length needs another document |
 | An enum value `"true"` is sent as the JSON boolean | The value was made an atom. Keep `true`, `false` and `null` as binaries (section 10) |

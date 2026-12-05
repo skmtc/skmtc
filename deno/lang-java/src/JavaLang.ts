@@ -36,5 +36,10 @@ export const java: Lang = {
     new JavaIdentifier({ name, typeName, exported, type: toJavaEntityType(type) }),
 
   // A name is one type in a package, which is a folder.
-  toNameScope: ({ path }) => dirname(path)
+  toNameScope: ({ path }) => dirname(path),
+
+  // A public type is in the file of its name. Two types whose files differ
+  // only in case thus cannot share one file: the engine gives the second a
+  // counter, and a path that is built from `name` is the file of that name.
+  oneDeclarationPerFile: true
 }
