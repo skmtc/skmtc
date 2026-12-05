@@ -117,6 +117,7 @@ export type TypeSystemArgs<Schema extends SchemaType> = {
   destinationPath: string
   schema: Schema
   required: boolean | undefined
+  identifier?: IdentifierBase
 }
 
 export type SchemaType =
@@ -130,6 +131,16 @@ The function's job: receive a schema-plus-context, switch on
 `schema.type`, return the matching variant. The return type is
 constrained by the input — `Schema['type'] === 'array'` mandates a
 `TypeSystemArray` return.
+
+`identifier` is the identifier of the definition that the value is
+for. The engine sets it in the one place where it calls a router:
+`insertNormalizedModel` of an inline schema. A router that gets it
+renders the value of the declaration of that name and kind. A router
+that gets none renders a type inside another value, as in each call
+that a generator makes itself. In TypeScript a declaration and a type
+are one expression, so a TypeScript router does not read it. In a
+language where the two differ (a class body against a name), it is how
+one router gives both answers.
 
 The convention is a `switch` whose `default` assigns the schema to
 `never`. Adding a new schema variant to `OasSchema` is then a compile
@@ -350,13 +361,19 @@ The engine then calls the projection's `schemaToValueFn`:
 
 ```ts
 // core/context/GenerateContext.ts
+const identifier = projection.createIdentifier(name)
+
 const value = projection.schemaToValueFn({
   context: this,
   schema,
   destinationPath,
-  required: true
+  required: true,
+  identifier
 })
 ```
+
+The identifier is made first, and the router gets it: the value is the
+value of that definition.
 
 `insertNormalizedModel` wraps the result in a `Definition` and
 registers it. The static `schemaToValueFn` is the contract that

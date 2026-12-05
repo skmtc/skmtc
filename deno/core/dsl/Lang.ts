@@ -98,8 +98,10 @@ export type Lang = {
   toNameScope?: (args: { path: string }) => string
   /**
    * `true` when a file holds one declaration, which has the name of the
-   * file: a public class in Java, a module in Erlang. A definition of the
-   * file then needs its file to itself. When another definition has the
+   * file: a public class in Java. A definition of the file then needs its
+   * file to itself. It is a fact of the whole language: do not set it when
+   * some files hold many definitions, as the functions of an Erlang module
+   * do. When another definition has the
    * file, the engine gives the definition the next counter
    * (`settings.generate.deduplicate`), and the name with the counter goes
    * to `toExportPath`. With `settings.generate.fileCase: merge`, two files
