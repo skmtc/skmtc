@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { type BatchResult, isTestFile, parseTestCliArgs, runBatches, toBatches, toTestCounts } from './test-cli.ts'
+import { type BatchResult, isTestFile, parseTestCliArgs, runBatches, toBatches, toShardBatches, toTestCounts } from './test-cli.ts'
 
 Deno.test('isTestFile - takes the names deno test runs, and no other', () => {
   assertEquals(
@@ -13,12 +13,14 @@ Deno.test('isTestFile - takes the names deno test runs, and no other', () => {
 })
 
 Deno.test('parseTestCliArgs - reads the options and the files, and has a default number of jobs', () => {
-  assertEquals(parseTestCliArgs([], 8), { jobs: 8, coverage: undefined, files: [] })
+  assertEquals(parseTestCliArgs([], 8), { jobs: 8, coverage: undefined, files: [], shard: undefined })
   assertEquals(parseTestCliArgs(['--jobs=2', '--coverage=coverage', 'cli/a.test.ts'], 8), {
     jobs: 2,
     coverage: 'coverage',
-    files: ['cli/a.test.ts']
+    files: ['cli/a.test.ts'],
+    shard: undefined
   })
+  assertEquals(parseTestCliArgs(['--shard=2/3'], 8).shard, { index: 2, count: 3 })
 })
 
 Deno.test('parseTestCliArgs - refuses an unknown option, a repeated one, an empty folder and a number of jobs that is not 1 or more', () => {
@@ -28,6 +30,9 @@ Deno.test('parseTestCliArgs - refuses an unknown option, a repeated one, an empt
   assertThrows(() => parseTestCliArgs(['-q'], 8), Error, 'Unknown option -q')
   assertThrows(() => parseTestCliArgs(['--jobs=2', '--jobs=4'], 8), Error, 'more than once: --jobs=2 --jobs=4')
   assertThrows(() => parseTestCliArgs(['--coverage='], 8), Error, '--coverage takes a folder')
+  assertThrows(() => parseTestCliArgs(['--shard=3/2'], 8), Error, '--shard takes a part')
+  assertThrows(() => parseTestCliArgs(['--shard=0/2'], 8), Error, '--shard takes a part')
+  assertThrows(() => parseTestCliArgs(['--shard=half'], 8), Error, '--shard takes a part')
 })
 
 Deno.test('toTestCounts - reads the last summary line, with or without colour', () => {
@@ -92,4 +97,12 @@ Deno.test('runBatches - a batch whose run throws is a failed batch, and the othe
       { files: ['c'], success: true, output: '' }
     ]
   )
+})
+
+Deno.test('toShardBatches - the shards together hold every batch once', () => {
+  const batches = ['a', 'b', 'c', 'd', 'e']
+
+  assertEquals(toShardBatches(batches, { index: 1, count: 2 }), ['a', 'c', 'e'])
+  assertEquals(toShardBatches(batches, { index: 2, count: 2 }), ['b', 'd'])
+  assertEquals(toShardBatches(batches, { index: 1, count: 1 }), batches)
 })

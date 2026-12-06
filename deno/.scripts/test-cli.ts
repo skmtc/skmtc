@@ -18,6 +18,7 @@
  * Usage:
  *   deno task test:cli
  *   deno task test:cli --jobs=2
+ *   deno task test:cli --shard=1/2            (the first of two parts, for two CI jobs)
  *   deno task test:cli --coverage=coverage    (raw data, for `deno task coverage:report`)
  *   deno task test:cli cli/lib/install-headless.test.ts
  *
@@ -40,23 +41,45 @@ export type TestCliArgs = {
   coverage: string | undefined
   /** The test files to run, in place of every test file under `cli`. */
   files: string[]
+  /** Which part of the batches to run, when the run is split over several machines. */
+  shard: Shard | undefined
 }
+
+/** Part `index` of `count` parts, counted from 1. */
+export type Shard = { index: number; count: number }
+
+const toShard = (arg: string): Shard => {
+  const match = arg.match(/^--shard=(\d+)\/(\d+)$/)
+  const shard = match ? { index: Number(match[1]), count: Number(match[2]) } : undefined
+
+  if (!shard || shard.index < 1 || shard.index > shard.count) {
+    throw new Error(`--shard takes a part and a number of parts, such as --shard=1/2, got ${arg}`)
+  }
+
+  return shard
+}
+
+/** The batches of one shard: every `count`-th batch, so each shard has large files and small ones. */
+export const toShardBatches = <Batch>(batches: readonly Batch[], { index, count }: Shard): Batch[] =>
+  batches.filter((_, position) => position % count === index - 1)
 
 /** The arguments of the task. `defaultJobs` is the number of processes at a time when `--jobs` is absent. */
 export const parseTestCliArgs = (args: readonly string[], defaultJobs: number): TestCliArgs => {
   const options = args.filter(arg => arg.startsWith('-'))
   const jobsArgs = options.filter(arg => arg.startsWith('--jobs='))
   const coverageArgs = options.filter(arg => arg.startsWith('--coverage='))
+  const shardArgs = options.filter(arg => arg.startsWith('--shard='))
   // One dash counts too: `-q` would go to `deno test` as an option with no
   // file, and that runs every test of the workspace in one process.
-  const unknown = options.find(arg => !jobsArgs.includes(arg) && !coverageArgs.includes(arg))
+  const known = [...jobsArgs, ...coverageArgs, ...shardArgs]
+  const unknown = options.find(arg => !known.includes(arg))
 
   if (unknown) {
-    throw new Error(`Unknown option ${unknown}. Options: --jobs=<number>, --coverage=<folder>`)
+    throw new Error(`Unknown option ${unknown}. Options: --jobs=<number>, --coverage=<folder>, --shard=<part>/<parts>`)
   }
 
-  if (jobsArgs.length > 1 || coverageArgs.length > 1) {
-    throw new Error(`An option is given more than once: ${[...jobsArgs, ...coverageArgs].join(' ')}`)
+  if (jobsArgs.length > 1 || coverageArgs.length > 1 || shardArgs.length > 1) {
+    throw new Error(`An option is given more than once: ${known.join(' ')}`)
   }
 
   const [jobsArg] = jobsArgs
@@ -75,7 +98,8 @@ export const parseTestCliArgs = (args: readonly string[], defaultJobs: number): 
   return {
     jobs,
     coverage: coverageArg?.slice('--coverage='.length),
-    files: args.filter(arg => !arg.startsWith('-'))
+    files: args.filter(arg => !arg.startsWith('-')),
+    shard: shardArgs.length > 0 ? toShard(shardArgs[0]) : undefined
   }
 }
 
@@ -226,17 +250,22 @@ const toRunBatch =
 
 if (import.meta.main) {
   try {
-    const { jobs, coverage, files: given } = parseTestCliArgs(Deno.args, navigator.hardwareConcurrency)
+    const { jobs, coverage, files: given, shard } = parseTestCliArgs(Deno.args, navigator.hardwareConcurrency)
     const files = given.length > 0 ? given : await findTestFiles()
 
     if (files.length === 0) throw new Error('No test file found under cli')
 
     // Files named on the command line run as one batch, in the order given.
-    const batches = given.length > 0 ? [given] : toBatches(files)
+    const whole = given.length > 0 ? [given] : toBatches(files)
+    const batches = shard ? toShardBatches(whole, shard) : whole
     const start = performance.now()
     const toLabel = (batch: readonly string[]): string => (batch.length === 1 ? batch[0] : `${batch.length} files from ${batch[0]}`)
 
-    console.log(`Running ${files.length} test files in ${batches.length} processes, ${jobs} at a time`)
+    const fileCount = batches.flat().length
+
+    console.log(
+      `Running ${fileCount} test files in ${batches.length} processes, ${jobs} at a time${shard ? ` (part ${shard.index} of ${shard.count})` : ''}`
+    )
 
     const results = await runBatches(batches, jobs, toRunBatch(coverage), ({ files: batch, success, output, seconds }) => {
       console.log(`\n--- ${success ? 'ok' : 'FAILED'} ${toLabel(batch)} (${seconds.toFixed(1)}s)\n${output.trimEnd()}`)
@@ -254,7 +283,7 @@ if (import.meta.main) {
     }
 
     console.log(
-      `\n${failed.length > 0 ? 'FAILED' : 'ok'} | ${files.length} files | ${sum('passed')} passed | ${sum('failed')} failed | ${sum('ignored')} ignored (${seconds}s)`
+      `\n${failed.length > 0 ? 'FAILED' : 'ok'} | ${fileCount} files | ${sum('passed')} passed | ${sum('failed')} failed | ${sum('ignored')} ignored (${seconds}s)`
     )
 
     if (failed.length > 0) Deno.exit(1)
