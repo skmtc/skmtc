@@ -1,14 +1,19 @@
 #!/usr/bin/env -S deno run --allow-read --allow-run
 /**
- * Runs the `cli` tests with one `deno test` process for each test file,
- * several processes at a time.
+ * Runs the `cli` tests in several `deno test` processes at a time.
  *
  * `deno test --parallel` runs the files as threads of one process. Many `cli`
  * tests change what the whole process sees, the working folder with
  * `Deno.chdir` and environment variables such as `JSR_URL` and `DENO_DIR`,
- * so one file's folder or registry leaks into another's. A process for each
- * file gives each its own folder and environment, so the files can run side
- * by side as they are.
+ * so one file's folder or registry leaks into another's. Separate processes
+ * each have their own folder and environment, so the files can run side by
+ * side as they are.
+ *
+ * The files go into batches, and each batch is one process that runs its
+ * files in turn. The largest files get a process each, because they take
+ * the longest. The rest share: starting a process and loading the modules
+ * of the CLI costs more than most small files take to run, above all on
+ * Windows, where a process for each file was slower than no parallel run.
  *
  * Usage:
  *   deno task test:cli
@@ -16,8 +21,8 @@
  *   deno task test:cli --coverage=coverage    (raw data, for `deno task coverage:report`)
  *   deno task test:cli cli/lib/install-headless.test.ts
  *
- * The output of a file prints when the file ends, so the lines of two files
- * never mix. The files that failed are named again at the end.
+ * The output of a batch prints when the batch ends, so the lines of two
+ * batches never mix. The batches that failed are named again at the end.
  */
 
 import { walk } from '@std/fs'
@@ -29,7 +34,7 @@ const TEST_FILE = /(^|[._/\\])test\.(ts|tsx|mts|js|mjs|jsx)$/
 export const isTestFile = (path: string): boolean => TEST_FILE.test(path)
 
 export type TestCliArgs = {
-  /** How many files run at a time. */
+  /** How many processes run at a time. */
   jobs: number
   /** The folder `deno test --coverage` writes to, when coverage is wanted. */
   coverage: string | undefined
@@ -37,14 +42,28 @@ export type TestCliArgs = {
   files: string[]
 }
 
-/** The arguments of the task. `defaultJobs` is the number of files at a time when `--jobs` is absent. */
+/** The arguments of the task. `defaultJobs` is the number of processes at a time when `--jobs` is absent. */
 export const parseTestCliArgs = (args: readonly string[], defaultJobs: number): TestCliArgs => {
-  const jobsArg = args.find(arg => arg.startsWith('--jobs='))
-  const coverageArg = args.find(arg => arg.startsWith('--coverage='))
-  const unknown = args.find(arg => arg.startsWith('--') && arg !== jobsArg && arg !== coverageArg)
+  const options = args.filter(arg => arg.startsWith('-'))
+  const jobsArgs = options.filter(arg => arg.startsWith('--jobs='))
+  const coverageArgs = options.filter(arg => arg.startsWith('--coverage='))
+  // One dash counts too: `-q` would go to `deno test` as an option with no
+  // file, and that runs every test of the workspace in one process.
+  const unknown = options.find(arg => !jobsArgs.includes(arg) && !coverageArgs.includes(arg))
 
   if (unknown) {
     throw new Error(`Unknown option ${unknown}. Options: --jobs=<number>, --coverage=<folder>`)
+  }
+
+  if (jobsArgs.length > 1 || coverageArgs.length > 1) {
+    throw new Error(`An option is given more than once: ${[...jobsArgs, ...coverageArgs].join(' ')}`)
+  }
+
+  const [jobsArg] = jobsArgs
+  const [coverageArg] = coverageArgs
+
+  if (coverageArg === '--coverage=') {
+    throw new Error('--coverage takes a folder, such as --coverage=coverage')
   }
 
   const jobs = jobsArg ? Number(jobsArg.slice('--jobs='.length)) : defaultJobs
@@ -56,7 +75,7 @@ export const parseTestCliArgs = (args: readonly string[], defaultJobs: number): 
   return {
     jobs,
     coverage: coverageArg?.slice('--coverage='.length),
-    files: args.filter(arg => !arg.startsWith('--'))
+    files: args.filter(arg => !arg.startsWith('-'))
   }
 }
 
@@ -77,31 +96,62 @@ export const toTestCounts = (output: string): TestCounts => {
   return { passed: toCount('passed'), failed: toCount('failed'), ignored: toCount('ignored') }
 }
 
-export type FileResult = { file: string; success: boolean; output: string; seconds: number }
+/** How many of the largest files get a process each. */
+const ALONE = 8
+
+/** How many of the other files share one process. */
+const BATCH_SIZE = 12
 
 /**
- * Runs `runFile` for each file, `jobs` at a time, and gives the results in
- * the order the files ended. `onResult` is called as each file ends.
+ * `files`, largest first, as batches: one for each of the first `alone`
+ * files, then the rest `batchSize` at a time. A batch takes every
+ * `batchSize`-th file of the rest, so each has files of every size and no
+ * batch gets all the large ones.
  */
-export const runFiles = async (
-  files: readonly string[],
+export const toBatches = (files: readonly string[], alone: number = ALONE, batchSize: number = BATCH_SIZE): string[][] => {
+  const rest = files.slice(alone)
+  const count = Math.ceil(rest.length / batchSize)
+
+  return [
+    ...files.slice(0, alone).map(file => [file]),
+    ...Array.from({ length: count }, (_, batch) => rest.filter((_, index) => index % count === batch))
+  ]
+}
+
+export type BatchResult = { files: readonly string[]; success: boolean; output: string; seconds: number }
+
+/**
+ * Runs `runBatch` for each batch, `jobs` at a time, and gives the results in
+ * the order the batches ended. `onResult` is called as each batch ends. A
+ * batch whose run throws, such as a process that could not start, is a
+ * failed batch with the error as its output, and the other batches still run.
+ */
+export const runBatches = async (
+  batches: readonly (readonly string[])[],
   jobs: number,
-  runFile: (file: string) => Promise<FileResult>,
-  onResult: (result: FileResult) => void
-): Promise<FileResult[]> => {
-  const queue = [...files]
-  const results: FileResult[] = []
+  runBatch: (files: readonly string[]) => Promise<BatchResult>,
+  onResult: (result: BatchResult) => void
+): Promise<BatchResult[]> => {
+  const queue = [...batches]
+  const results: BatchResult[] = []
 
   const work = async (): Promise<void> => {
-    for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-      const result = await runFile(file)
+    for (let files = queue.shift(); files !== undefined; files = queue.shift()) {
+      const result = await runBatch(files).catch(
+        (error): BatchResult => ({
+          files,
+          success: false,
+          output: `Could not run the files: ${error instanceof Error ? error.message : String(error)}`,
+          seconds: 0
+        })
+      )
 
       results.push(result)
       onResult(result)
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(jobs, files.length) }, work))
+  await Promise.all(Array.from({ length: Math.min(jobs, batches.length) }, work))
 
   return results
 }
@@ -110,54 +160,86 @@ const denoRoot = fromFileUrl(new URL('..', import.meta.url))
 
 /** Every test file under `cli`, relative to the workspace root with `/` separators, largest first. */
 const findTestFiles = async (): Promise<string[]> => {
-  const entries = await Array.fromAsync(walk(`${denoRoot}cli`, { includeDirs: false, skip: [/node_modules/] }))
+  const entries = await Array.fromAsync(walk(`${denoRoot}cli`, { includeDirs: false }))
   const sized = await Promise.all(
     entries
-      .filter(({ path }) => isTestFile(path))
-      .map(async ({ path }) => ({
-        file: relative(denoRoot, path).split(SEPARATOR).join('/'),
-        size: (await Deno.stat(path)).size
-      }))
+      .map(({ path }) => ({ path, file: relative(denoRoot, path).split(SEPARATOR).join('/') }))
+      // The path from the workspace root, so a `node_modules` above the
+      // repository leaves nothing out.
+      .filter(({ file }) => isTestFile(file) && !file.split('/').includes('node_modules'))
+      .map(async ({ path, file }) => ({ file, size: (await Deno.stat(path)).size }))
   )
 
   // The largest files start first: a long file that started last would run
   // alone at the end while the other processes had nothing left to do.
+  // `toBatches` also takes the first of them as the ones that run alone.
   return sized.sort((first, second) => second.size - first.size || first.file.localeCompare(second.file)).map(({ file }) => file)
 }
 
-const decoder = new TextDecoder()
+/** The longest one batch may run. The slowest file takes about four minutes on a loaded laptop. */
+const BATCH_TIMEOUT_MS = 10 * 60 * 1000
 
-const toRunFile =
-  (coverage: string | undefined) =>
-  async (file: string): Promise<FileResult> => {
+/** Reads `stream` to its end, adding each chunk to `chunks` as it arrives. */
+const collect = async (stream: ReadableStream<Uint8Array>, chunks: Uint8Array[]): Promise<void> => {
+  for await (const chunk of stream) chunks.push(chunk)
+}
+
+const toRunBatch =
+  (coverage: string | undefined, timeoutMs: number = BATCH_TIMEOUT_MS) =>
+  async (files: readonly string[]): Promise<BatchResult> => {
     const start = performance.now()
-    const { success, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
+    const child = new Deno.Command(Deno.execPath(), {
       // Raw data only: a report from each process would read the data of
-      // every file before it. `deno task coverage:report` makes one report.
-      args: ['test', '--allow-all', ...(coverage ? [`--coverage=${coverage}`, '--coverage-raw-data-only'] : []), file],
+      // every process before it. `deno task coverage:report` makes one report.
+      args: ['test', '--allow-all', ...(coverage ? [`--coverage=${coverage}`, '--coverage-raw-data-only'] : []), ...files],
       cwd: denoRoot,
       stdout: 'piped',
       stderr: 'piped'
-    }).output()
+    }).spawn()
 
-    return {
-      file,
-      success,
-      output: `${decoder.decode(stdout)}${decoder.decode(stderr)}`,
-      seconds: (performance.now() - start) / 1000
-    }
+    // One list for both streams, so the lines keep the order they came in.
+    const chunks: Uint8Array[] = []
+    const state = { timedOut: false }
+    // A batch that never ends is stopped and reported with what it wrote, so
+    // the run shows the test that hung.
+    const timer = setTimeout(() => {
+      state.timedOut = true
+      try {
+        child.kill('SIGKILL')
+      } catch {
+        // The process ended as the limit passed.
+      }
+    }, timeoutMs)
+
+    const [{ success }] = await Promise.all([child.status, collect(child.stdout, chunks), collect(child.stderr, chunks)])
+
+    clearTimeout(timer)
+
+    const decoder = new TextDecoder()
+    const output = chunks.map(chunk => decoder.decode(chunk, { stream: true })).join('')
+    const seconds = (performance.now() - start) / 1000
+
+    return state.timedOut
+      ? { files, success: false, output: `${output}\nStopped: the batch ran for more than ${Math.round(timeoutMs / 1000)} seconds`, seconds }
+      : { files, success, output, seconds }
   }
 
 if (import.meta.main) {
   try {
     const { jobs, coverage, files: given } = parseTestCliArgs(Deno.args, navigator.hardwareConcurrency)
     const files = given.length > 0 ? given : await findTestFiles()
+
+    if (files.length === 0) throw new Error('No test file found under cli')
+
+    // Files named on the command line run as one batch, in the order given.
+    const batches = given.length > 0 ? [given] : toBatches(files)
     const start = performance.now()
+    const toLabel = (batch: readonly string[]): string => (batch.length === 1 ? batch[0] : `${batch.length} files from ${batch[0]}`)
 
-    console.log(`Running ${files.length} test files, ${jobs} at a time`)
+    console.log(`Running ${files.length} test files in ${batches.length} processes, ${jobs} at a time`)
 
-    const results = await runFiles(files, jobs, toRunFile(coverage), ({ file, success, output, seconds }) => {
-      console.log(`\n--- ${success ? 'ok' : 'FAILED'} ${file} (${seconds.toFixed(1)}s)\n${output.trimEnd()}`)
+    const results = await runBatches(batches, jobs, toRunBatch(coverage), ({ files: batch, success, output, seconds }) => {
+      console.log(`\n--- ${success ? 'ok' : 'FAILED'} ${toLabel(batch)} (${seconds.toFixed(1)}s)\n${output.trimEnd()}`)
     })
 
     const failed = results.filter(({ success }) => !success)
@@ -166,7 +248,9 @@ if (import.meta.main) {
     const seconds = Math.round((performance.now() - start) / 1000)
 
     if (failed.length > 0) {
-      console.error(`\nFailed files:\n${failed.map(({ file }) => `  ${file}`).join('\n')}`)
+      // The output of each batch above names the tests that failed. This is
+      // the command that runs a failed batch again by itself.
+      console.error(`\nFailed:\n${failed.map(({ files: batch }) => `  deno task test:cli ${batch.join(' ')}`).join('\n')}`)
     }
 
     console.log(
