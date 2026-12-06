@@ -1938,11 +1938,16 @@ export class GenerateContext implements GenerateContextType {
       return cachedDefinition as InsertNormalizedModelReturn<V, Schema>
     }
 
+    // The identifier comes first: the router renders the value of this
+    // definition, and reads its name and kind from the identifier.
+    const identifier = projection.createIdentifier(name)
+
     const value = projection.schemaToValueFn({
       context: this,
       schema,
       destinationPath,
-      required: true
+      required: true,
+      identifier
     })
 
     // The inline-schema fallback builds the Definition through the
@@ -1961,7 +1966,7 @@ export class GenerateContext implements GenerateContextType {
 
     const definition = projection.lang.toDefinition({
       context: this,
-      identifier: projection.createIdentifier(name),
+      identifier,
       value,
       noExport: insertOptions.noExport
     })

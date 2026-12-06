@@ -6,6 +6,7 @@ import type { GenerateContextType } from '../context/generateTypes.ts'
 import type { CustomValue } from '../dsl/CustomValue.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
+import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 
 /**
  * Union type representing all possible type system values in the SKMTC code generation system.
@@ -594,6 +595,17 @@ export type TypeSystemArgs<Schema extends SchemaType> = {
   schema: Schema
   /** Whether the schema field is required */
   required: boolean | undefined
+  /**
+   * The identifier of the definition that the value is for. The engine sets
+   * it when it calls a router for the value of a definition
+   * (`insertNormalizedModel` of an inline schema): the router then renders
+   * the declaration of that name and kind. Absent: the value is a type
+   * inside another value, as in each call that a generator makes itself.
+   *
+   * A language in which a declaration and a type are one expression
+   * (TypeScript) does not read it.
+   */
+  identifier?: IdentifierBase
 }
 
 /**

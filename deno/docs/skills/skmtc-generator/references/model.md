@@ -186,12 +186,15 @@ Two decisions have one place each:
   `skmtc/single-dispatch` allows a test of `schema.type` in a function
   with that name, and reports the same test in a function with any
   other name.
-- **The value is decided in the router.** The router contract has no
-  argument for the position, so a generator whose declaration differs
-  from its type position makes one router for each position.
-  `toPydanticValue(position)` in `@skmtc/gen-pydantic` is the worked
-  example: its object case gives a class body for a declaration, and a
-  name for a type.
+- **The value is decided in the router.** The router gets an optional
+  `identifier` (core 0.67.2): the identifier of the definition that the
+  value is for. The engine sets it when it calls the router from
+  `insertNormalizedModel`. With an identifier, the object case gives
+  the body of the declaration of that name. With none, it gives a
+  name, for a type inside another value. A projection that calls its
+  own router for its declaration passes `settings.identifier`.
+  `@skmtc/gen-pydantic` was written before the argument: it makes one
+  router for each of the two (`toPydanticValue(position)`).
 
 - **The declaration and the type position differ, so one `toString()`
   cannot serve both.**
