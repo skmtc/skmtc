@@ -7,7 +7,10 @@ import {
   runBatches,
   SLOW_FILES,
   toBatches,
+  toRunLine,
   toRunOrder,
+  toRunPart,
+  toShardBatches,
   toTestCounts
 } from './test-cli.ts'
 
@@ -23,12 +26,14 @@ Deno.test('isTestFile - takes the names deno test runs, and no other', () => {
 })
 
 Deno.test('parseTestCliArgs - reads the options and the files, and has a default number of jobs', () => {
-  assertEquals(parseTestCliArgs([], 8), { jobs: 8, coverage: undefined, files: [] })
+  assertEquals(parseTestCliArgs([], 8), { jobs: 8, coverage: undefined, files: [], shard: undefined })
   assertEquals(parseTestCliArgs(['--jobs=2', '--coverage=coverage', 'cli/a.test.ts'], 8), {
     jobs: 2,
     coverage: 'coverage',
-    files: ['cli/a.test.ts']
+    files: ['cli/a.test.ts'],
+    shard: undefined
   })
+  assertEquals(parseTestCliArgs(['--shard=2/3'], 8).shard, { index: 2, count: 3 })
 })
 
 Deno.test('parseTestCliArgs - refuses an unknown option, a repeated one, an empty folder and a number of jobs that is not 1 or more', () => {
@@ -38,6 +43,9 @@ Deno.test('parseTestCliArgs - refuses an unknown option, a repeated one, an empt
   assertThrows(() => parseTestCliArgs(['-q'], 8), Error, 'Unknown option -q')
   assertThrows(() => parseTestCliArgs(['--jobs=2', '--jobs=4'], 8), Error, 'more than once: --jobs=2 --jobs=4')
   assertThrows(() => parseTestCliArgs(['--coverage='], 8), Error, '--coverage takes a folder')
+  assertThrows(() => parseTestCliArgs(['--shard=3/2'], 8), Error, '--shard takes a part')
+  assertThrows(() => parseTestCliArgs(['--shard=0/2'], 8), Error, '--shard takes a part')
+  assertThrows(() => parseTestCliArgs(['--shard=half'], 8), Error, '--shard takes a part')
 })
 
 Deno.test('toTestCounts - reads the last summary line, with or without colour', () => {
@@ -102,6 +110,33 @@ Deno.test('runBatches - a batch whose run throws is a failed batch, and the othe
       { files: ['c'], success: true, output: '' }
     ]
   )
+})
+
+Deno.test('toShardBatches - the shards together hold every batch once', () => {
+  const batches = ['a', 'b', 'c', 'd', 'e']
+
+  assertEquals(toShardBatches(batches, { index: 1, count: 2 }), ['a', 'd', 'e'])
+  assertEquals(toShardBatches(batches, { index: 2, count: 2 }), ['b', 'c'])
+  assertEquals(toShardBatches(batches, { index: 2, count: 3 }), ['b', 'e'])
+  assertEquals(toShardBatches(['a'], { index: 2, count: 2 }), [])
+  assertEquals(toShardBatches(batches, { index: 1, count: 1 }), batches)
+})
+
+Deno.test('toRunPart - a part with no batch is an error, not a run that passes', () => {
+  const whole = [['a'], ['b'], ['c']]
+
+  assertEquals(toRunPart(whole, undefined), whole)
+  assertEquals(toRunPart(whole, { index: 2, count: 2 }), [['b'], ['c']])
+  // Files named on the command line are one batch.
+  assertEquals(toRunPart([['a', 'b']], { index: 1, count: 2 }), [['a', 'b']])
+  assertThrows(() => toRunPart([['a', 'b']], { index: 2, count: 2 }), Error, 'Part 2 of 2 has no test file to run')
+})
+
+Deno.test('toRunLine - counts the files of this part and names the part', () => {
+  const batches = [['a'], ['b', 'c']]
+
+  assertEquals(toRunLine(batches, 4, undefined), 'Running 3 test files in 2 processes, 4 at a time')
+  assertEquals(toRunLine(batches, 4, { index: 1, count: 2 }), 'Running 3 test files in 2 processes, 4 at a time (part 1 of 2)')
 })
 
 Deno.test('toRunOrder - slow files go first in their own order, then the rest, largest first', () => {

@@ -99,12 +99,28 @@ jobs:
   # separator is the one difference the Ubuntu job can never exercise
   # (issue #147: OS-native joins leaking `\` into generated import text).
   # No coverage upload from here: the Ubuntu job owns that.
+  #
+  # Three jobs side by side, so that Windows takes about as long as the
+  # Ubuntu job: one for every folder but `cli`, and two that each run half
+  # of the `cli` batches. Together they run what `deno task test:all` runs.
   tests-windows:
+    name: tests-windows (${{ matrix.name }})
     runs-on: windows-latest
-    # Wider than the Ubuntu job: this one usually takes 7 to 12 minutes, but a
-    # run that passed has taken 37 (run 47107902074), and a slow runner must
-    # not turn main red.
-    timeout-minutes: 45
+    strategy:
+      # One part that fails does not stop the others: each reports its own tests.
+      fail-fast: false
+      matrix:
+        include:
+          - name: all but cli
+            task: test:rest
+          - name: cli 1 of 2
+            task: test:cli --shard=1/2
+          - name: cli 2 of 2
+            task: test:cli --shard=2/2
+    # Each part takes 2 to 3 minutes. The limit is far wider, because a
+    # slow runner must not turn main red: when all of this was one job that
+    # took 7 to 12 minutes, a run that passed took 37 (run 47107902074).
+    timeout-minutes: 30
 
     steps:
       # The runner's git defaults to core.autocrlf=true, which would
@@ -123,4 +139,4 @@ jobs:
 
       - name: Run tests
         working-directory: deno
-        run: deno task test:all
+        run: deno task ${{ matrix.task }}
