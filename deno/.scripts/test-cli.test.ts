@@ -1,5 +1,15 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { type BatchResult, isTestFile, parseTestCliArgs, runBatches, toBatches, toTestCounts } from './test-cli.ts'
+import { exists } from '@std/fs'
+import {
+  type BatchResult,
+  isTestFile,
+  parseTestCliArgs,
+  runBatches,
+  SLOW_FILES,
+  toBatches,
+  toRunOrder,
+  toTestCounts
+} from './test-cli.ts'
 
 Deno.test('isTestFile - takes the names deno test runs, and no other', () => {
   assertEquals(
@@ -92,4 +102,23 @@ Deno.test('runBatches - a batch whose run throws is a failed batch, and the othe
       { files: ['c'], success: true, output: '' }
     ]
   )
+})
+
+Deno.test('toRunOrder - slow files go first in their own order, then the rest, largest first', () => {
+  const sized = [
+    { file: 'small', size: 1 },
+    { file: 'slow-b', size: 2 },
+    { file: 'large', size: 9 },
+    { file: 'slow-a', size: 3 },
+    { file: 'also-large', size: 9 }
+  ]
+
+  assertEquals(toRunOrder(sized, ['slow-a', 'slow-b']), ['slow-a', 'slow-b', 'also-large', 'large', 'small'])
+})
+
+Deno.test('SLOW_FILES - each one is a test file that exists', async () => {
+  for (const file of SLOW_FILES) {
+    assertEquals(isTestFile(file), true, file)
+    assertEquals(await exists(new URL(`../${file}`, import.meta.url)), true, `${file} is renamed or gone: update SLOW_FILES`)
+  }
 })
