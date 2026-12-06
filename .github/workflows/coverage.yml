@@ -117,10 +117,10 @@ jobs:
             task: test:cli --shard=1/2
           - name: cli 2 of 2
             task: test:cli --shard=2/2
-    # Wider than the Ubuntu job: this one usually takes 7 to 12 minutes, but a
-    # run that passed has taken 37 (run 47107902074), and a slow runner must
-    # not turn main red.
-    timeout-minutes: 45
+    # Each part takes 2 to 3 minutes. The limit is far wider, because a
+    # slow runner must not turn main red: when all of this was one job that
+    # took 7 to 12 minutes, a run that passed took 37 (run 47107902074).
+    timeout-minutes: 30
 
     steps:
       # The runner's git defaults to core.autocrlf=true, which would

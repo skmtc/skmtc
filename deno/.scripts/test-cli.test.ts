@@ -102,7 +102,9 @@ Deno.test('runBatches - a batch whose run throws is a failed batch, and the othe
 Deno.test('toShardBatches - the shards together hold every batch once', () => {
   const batches = ['a', 'b', 'c', 'd', 'e']
 
-  assertEquals(toShardBatches(batches, { index: 1, count: 2 }), ['a', 'c', 'e'])
-  assertEquals(toShardBatches(batches, { index: 2, count: 2 }), ['b', 'd'])
+  assertEquals(toShardBatches(batches, { index: 1, count: 2 }), ['a', 'd', 'e'])
+  assertEquals(toShardBatches(batches, { index: 2, count: 2 }), ['b', 'c'])
+  assertEquals(toShardBatches(batches, { index: 2, count: 3 }), ['b', 'e'])
+  assertEquals(toShardBatches(['a'], { index: 2, count: 2 }), [])
   assertEquals(toShardBatches(batches, { index: 1, count: 1 }), batches)
 })

@@ -59,9 +59,17 @@ const toShard = (arg: string): Shard => {
   return shard
 }
 
-/** The batches of one shard: every `count`-th batch, so each shard has large files and small ones. */
+/**
+ * The batches of one shard. The batches are in order of size, and they are
+ * dealt out and back, to parts 1, 2, 2, 1, 1, 2 for two parts, so no part
+ * gets the larger batch of each round.
+ */
 export const toShardBatches = <Batch>(batches: readonly Batch[], { index, count }: Shard): Batch[] =>
-  batches.filter((_, position) => position % count === index - 1)
+  batches.filter((_, position) => {
+    const turn = position % (2 * count)
+
+    return (turn < count ? turn : 2 * count - 1 - turn) === index - 1
+  })
 
 /** The arguments of the task. `defaultJobs` is the number of processes at a time when `--jobs` is absent. */
 export const parseTestCliArgs = (args: readonly string[], defaultJobs: number): TestCliArgs => {
@@ -258,6 +266,10 @@ if (import.meta.main) {
     // Files named on the command line run as one batch, in the order given.
     const whole = given.length > 0 ? [given] : toBatches(files)
     const batches = shard ? toShardBatches(whole, shard) : whole
+
+    // A part with no batch would pass with no test run: files named on the
+    // command line are one batch, so only part 1 of them has anything.
+    if (batches.length === 0) throw new Error(`Part ${shard?.index} of ${shard?.count} has no test file to run`)
     const start = performance.now()
     const toLabel = (batch: readonly string[]): string => (batch.length === 1 ? batch[0] : `${batch.length} files from ${batch[0]}`)
 
