@@ -71,6 +71,26 @@ export const toShardBatches = <Batch>(batches: readonly Batch[], { index, count 
     return (turn < count ? turn : 2 * count - 1 - turn) === index - 1
   })
 
+/**
+ * The batches this run takes: all of `whole`, or the part `shard` names. A
+ * part with no batch is an error, because it would pass with no test run:
+ * files named on the command line are one batch, so only part 1 of them has
+ * anything.
+ */
+export const toRunPart = <Batch>(whole: readonly Batch[], shard: Shard | undefined): readonly Batch[] => {
+  const batches = shard ? toShardBatches(whole, shard) : whole
+
+  if (shard && batches.length === 0) {
+    throw new Error(`Part ${shard.index} of ${shard.count} has no test file to run`)
+  }
+
+  return batches
+}
+
+/** The line that opens a run, with the part when the run is one part of several. */
+export const toRunLine = (batches: readonly (readonly string[])[], jobs: number, shard: Shard | undefined): string =>
+  `Running ${batches.flat().length} test files in ${batches.length} processes, ${jobs} at a time${shard ? ` (part ${shard.index} of ${shard.count})` : ''}`
+
 /** The arguments of the task. `defaultJobs` is the number of processes at a time when `--jobs` is absent. */
 export const parseTestCliArgs = (args: readonly string[], defaultJobs: number): TestCliArgs => {
   const options = args.filter(arg => arg.startsWith('-'))
@@ -128,8 +148,33 @@ export const toTestCounts = (output: string): TestCounts => {
   return { passed: toCount('passed'), failed: toCount('failed'), ignored: toCount('ignored') }
 }
 
-/** How many of the largest files get a process each. */
-const ALONE = 8
+/**
+ * Files that take long for their size: each runs `deno bundle` or a mock
+ * registry in most of its tests. They go first and get a process each, as
+ * the largest files do, so that two of them never share a process and run
+ * in turn.
+ */
+export const SLOW_FILES: readonly string[] = [
+  'cli/lib/install-headless.test.ts',
+  'cli/lib/install-headless.failures.test.ts',
+  'cli/lib/install-headless.versions.test.ts',
+  'cli/lib/install-headless.workspace.test.ts'
+]
+
+/** Slow files first, in the order of `slow`, then the rest, largest first. */
+export const toRunOrder = (sized: readonly { file: string; size: number }[], slow: readonly string[] = SLOW_FILES): string[] => {
+  const toRank = (file: string): number => (slow.includes(file) ? slow.indexOf(file) : slow.length)
+
+  return [...sized]
+    .sort(
+      (first, second) =>
+        toRank(first.file) - toRank(second.file) || second.size - first.size || first.file.localeCompare(second.file)
+    )
+    .map(({ file }) => file)
+}
+
+/** How many files get a process each: the slow files and the 8 largest of the rest. */
+const ALONE = SLOW_FILES.length + 8
 
 /** How many of the other files share one process. */
 const BATCH_SIZE = 12
@@ -202,13 +247,14 @@ const findTestFiles = async (): Promise<string[]> => {
       .map(async ({ path, file }) => ({ file, size: (await Deno.stat(path)).size }))
   )
 
-  // The largest files start first: a long file that started last would run
-  // alone at the end while the other processes had nothing left to do.
-  // `toBatches` also takes the first of them as the ones that run alone.
-  return sized.sort((first, second) => second.size - first.size || first.file.localeCompare(second.file)).map(({ file }) => file)
+  // The slow files and the largest ones start first: a long file that
+  // started last would run alone at the end while the other processes had
+  // nothing left to do. `toBatches` also takes the first of them as the ones
+  // that run alone.
+  return toRunOrder(sized)
 }
 
-/** The longest one batch may run. The slowest file takes about four minutes on a loaded laptop. */
+/** The longest one batch may run. The slowest file takes about a minute and a half on a loaded laptop. */
 const BATCH_TIMEOUT_MS = 10 * 60 * 1000
 
 /** Reads `stream` to its end, adding each chunk to `chunks` as it arrives. */
@@ -264,20 +310,11 @@ if (import.meta.main) {
     if (files.length === 0) throw new Error('No test file found under cli')
 
     // Files named on the command line run as one batch, in the order given.
-    const whole = given.length > 0 ? [given] : toBatches(files)
-    const batches = shard ? toShardBatches(whole, shard) : whole
-
-    // A part with no batch would pass with no test run: files named on the
-    // command line are one batch, so only part 1 of them has anything.
-    if (batches.length === 0) throw new Error(`Part ${shard?.index} of ${shard?.count} has no test file to run`)
+    const batches = toRunPart(given.length > 0 ? [given] : toBatches(files), shard)
     const start = performance.now()
     const toLabel = (batch: readonly string[]): string => (batch.length === 1 ? batch[0] : `${batch.length} files from ${batch[0]}`)
 
-    const fileCount = batches.flat().length
-
-    console.log(
-      `Running ${fileCount} test files in ${batches.length} processes, ${jobs} at a time${shard ? ` (part ${shard.index} of ${shard.count})` : ''}`
-    )
+    console.log(toRunLine(batches, jobs, shard))
 
     const results = await runBatches(batches, jobs, toRunBatch(coverage), ({ files: batch, success, output, seconds }) => {
       console.log(`\n--- ${success ? 'ok' : 'FAILED'} ${toLabel(batch)} (${seconds.toFixed(1)}s)\n${output.trimEnd()}`)
@@ -295,7 +332,7 @@ if (import.meta.main) {
     }
 
     console.log(
-      `\n${failed.length > 0 ? 'FAILED' : 'ok'} | ${fileCount} files | ${sum('passed')} passed | ${sum('failed')} failed | ${sum('ignored')} ignored (${seconds}s)`
+      `\n${failed.length > 0 ? 'FAILED' : 'ok'} | ${batches.flat().length} files | ${sum('passed')} passed | ${sum('failed')} failed | ${sum('ignored')} ignored (${seconds}s)`
     )
 
     if (failed.length > 0) Deno.exit(1)

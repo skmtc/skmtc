@@ -1,5 +1,18 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { type BatchResult, isTestFile, parseTestCliArgs, runBatches, toBatches, toShardBatches, toTestCounts } from './test-cli.ts'
+import { exists } from '@std/fs'
+import {
+  type BatchResult,
+  isTestFile,
+  parseTestCliArgs,
+  runBatches,
+  SLOW_FILES,
+  toBatches,
+  toRunLine,
+  toRunOrder,
+  toRunPart,
+  toShardBatches,
+  toTestCounts
+} from './test-cli.ts'
 
 Deno.test('isTestFile - takes the names deno test runs, and no other', () => {
   assertEquals(
@@ -107,4 +120,40 @@ Deno.test('toShardBatches - the shards together hold every batch once', () => {
   assertEquals(toShardBatches(batches, { index: 2, count: 3 }), ['b', 'e'])
   assertEquals(toShardBatches(['a'], { index: 2, count: 2 }), [])
   assertEquals(toShardBatches(batches, { index: 1, count: 1 }), batches)
+})
+
+Deno.test('toRunPart - a part with no batch is an error, not a run that passes', () => {
+  const whole = [['a'], ['b'], ['c']]
+
+  assertEquals(toRunPart(whole, undefined), whole)
+  assertEquals(toRunPart(whole, { index: 2, count: 2 }), [['b'], ['c']])
+  // Files named on the command line are one batch.
+  assertEquals(toRunPart([['a', 'b']], { index: 1, count: 2 }), [['a', 'b']])
+  assertThrows(() => toRunPart([['a', 'b']], { index: 2, count: 2 }), Error, 'Part 2 of 2 has no test file to run')
+})
+
+Deno.test('toRunLine - counts the files of this part and names the part', () => {
+  const batches = [['a'], ['b', 'c']]
+
+  assertEquals(toRunLine(batches, 4, undefined), 'Running 3 test files in 2 processes, 4 at a time')
+  assertEquals(toRunLine(batches, 4, { index: 1, count: 2 }), 'Running 3 test files in 2 processes, 4 at a time (part 1 of 2)')
+})
+
+Deno.test('toRunOrder - slow files go first in their own order, then the rest, largest first', () => {
+  const sized = [
+    { file: 'small', size: 1 },
+    { file: 'slow-b', size: 2 },
+    { file: 'large', size: 9 },
+    { file: 'slow-a', size: 3 },
+    { file: 'also-large', size: 9 }
+  ]
+
+  assertEquals(toRunOrder(sized, ['slow-a', 'slow-b']), ['slow-a', 'slow-b', 'also-large', 'large', 'small'])
+})
+
+Deno.test('SLOW_FILES - each one is a test file that exists', async () => {
+  for (const file of SLOW_FILES) {
+    assertEquals(isTestFile(file), true, file)
+    assertEquals(await exists(new URL(`../${file}`, import.meta.url)), true, `${file} is renamed or gone: update SLOW_FILES`)
+  }
 })
