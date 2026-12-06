@@ -96,8 +96,33 @@ export const toTestCounts = (output: string): TestCounts => {
   return { passed: toCount('passed'), failed: toCount('failed'), ignored: toCount('ignored') }
 }
 
-/** How many of the largest files get a process each. */
-const ALONE = 8
+/**
+ * Files that take long for their size: each runs `deno bundle` or a mock
+ * registry in most of its tests. They go first and get a process each, as
+ * the largest files do, so that two of them never share a process and run
+ * in turn.
+ */
+export const SLOW_FILES: readonly string[] = [
+  'cli/lib/install-headless.test.ts',
+  'cli/lib/install-headless.failures.test.ts',
+  'cli/lib/install-headless.versions.test.ts',
+  'cli/lib/install-headless.workspace.test.ts'
+]
+
+/** Slow files first, in the order of `slow`, then the rest, largest first. */
+export const toRunOrder = (sized: readonly { file: string; size: number }[], slow: readonly string[] = SLOW_FILES): string[] => {
+  const toRank = (file: string): number => (slow.includes(file) ? slow.indexOf(file) : slow.length)
+
+  return [...sized]
+    .sort(
+      (first, second) =>
+        toRank(first.file) - toRank(second.file) || second.size - first.size || first.file.localeCompare(second.file)
+    )
+    .map(({ file }) => file)
+}
+
+/** How many files get a process each: the slow files and the 8 largest of the rest. */
+const ALONE = SLOW_FILES.length + 8
 
 /** How many of the other files share one process. */
 const BATCH_SIZE = 12
@@ -170,13 +195,14 @@ const findTestFiles = async (): Promise<string[]> => {
       .map(async ({ path, file }) => ({ file, size: (await Deno.stat(path)).size }))
   )
 
-  // The largest files start first: a long file that started last would run
-  // alone at the end while the other processes had nothing left to do.
-  // `toBatches` also takes the first of them as the ones that run alone.
-  return sized.sort((first, second) => second.size - first.size || first.file.localeCompare(second.file)).map(({ file }) => file)
+  // The slow files and the largest ones start first: a long file that
+  // started last would run alone at the end while the other processes had
+  // nothing left to do. `toBatches` also takes the first of them as the ones
+  // that run alone.
+  return toRunOrder(sized)
 }
 
-/** The longest one batch may run. The slowest file takes about four minutes on a loaded laptop. */
+/** The longest one batch may run. The slowest file takes about a minute and a half on a loaded laptop. */
 const BATCH_TIMEOUT_MS = 10 * 60 * 1000
 
 /** Reads `stream` to its end, adding each chunk to `chunks` as it arrives. */

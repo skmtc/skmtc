@@ -138,7 +138,6 @@ Deno.test('installHeadless - surfaces underlying install error instead of swallo
   )
 })
 
-
 Deno.test('install - adds a missing generator to deno.json and to settings.skip', async () => {
   await withJsrRegistryServer(toStackRegistry([needsB, genB]), async () => {
     await withStackProject({}, async project => {
