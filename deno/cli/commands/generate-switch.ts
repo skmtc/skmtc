@@ -217,6 +217,12 @@ export const generateSwitch = async ({
   // Without a schema source there is nothing to watch, and the paths around
   // this one give the recipe error, or ask for the schema in a terminal.
   if (watch && generateLocalArgs) {
+    // As `buildForRun` does for a single run. The watch run writes
+    // `deno.json` and `worker.ts`, and would make a project of a wrong name.
+    if (!isProjectName(projectName)) {
+      return failWithProjectRecipe()
+    }
+
     const runGenerateWatch =
       generateWatchFn ?? (await import('@/lib/generate-watch.ts')).generateWatch
 

@@ -1,12 +1,14 @@
 import { basename } from '@std/path/basename'
+import { join } from '@std/path/join'
 import chokidar from 'chokidar'
-import { type BundleProject, openBundleProject } from '@/lib/bundle-project.ts'
+import { openBundleProject } from '@/lib/bundle-project.ts'
 import { createBundle } from '@/lib/create-bundle.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
 import { Manager } from '@/lib/manager.ts'
 import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
 import { toGenerateLocalArgs } from '@/lib/to-generate-local-args.ts'
+import { toGenerateMessageString } from '@/lib/to-generate-message-string.ts'
 import { toProjectPath } from '@/lib/to-project-path.ts'
 import { toLocalWatchPaths, toRunOverlays } from '@/lib/to-schema-contents.ts'
 
@@ -30,14 +32,41 @@ const log = (message: string): void => {
   console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`)
 }
 
-/** A path whose change starts no run: what a run itself writes, and what it does not read. */
+/**
+ * A path whose change starts no run: what a run itself writes, and what it
+ * does not read. `deno.lock` is here because the build can write it.
+ */
 export const shouldIgnore = (path: string): boolean =>
   basename(path).startsWith(STACK_CONFIG_PREFIX) ||
   path.includes('/.settings/') ||
   path.endsWith('/bundle.js') ||
   path.endsWith('/worker.ts') ||
+  path.endsWith('/deno.lock') ||
   path.includes('/node_modules/') ||
   path.includes('/.git/')
+
+/** The anchors folder that `generateLocal` writes when the config names none. */
+const DEFAULT_ANCHORS_OUT = '.maps'
+
+/**
+ * The folder of the anchor sidecars of the project. With anchors on, each run
+ * deletes it and writes it again, and by default it is in the project folder.
+ */
+export const toAnchorsPath = (projectName: string): string => {
+  const projectPath = toProjectPath(projectName)
+  const out = toClientJsonContents(projectPath)?.settings?.anchors?.out
+
+  return join(projectPath, out ?? DEFAULT_ANCHORS_OUT)
+}
+
+/**
+ * {@link shouldIgnore}, and the anchors folder with all that is in it. A
+ * change there that started a run would start the next one, with no end.
+ */
+export const toShouldIgnore =
+  (anchorsPath: string) =>
+  (path: string): boolean =>
+    shouldIgnore(path) || path === anchorsPath || path.startsWith(`${anchorsPath}/`)
 
 type ToWatchPathsArgs = Pick<GenerateWatchArgs, 'projectName' | 'overlays'> & {
   schemaSource: string
@@ -61,22 +90,18 @@ export const toWatchPaths = ({ projectName, schemaSource, overlays }: ToWatchPat
   ]
 }
 
-type WatchRunArgs = GenerateWatchArgs & {
-  project: BundleProject
-}
-
 /**
  * The runs of one `skmtc generate --watch`. One run at a time: a change that
  * comes in during a run starts one more run after it, and not one for each
  * change.
  */
 class WatchRun {
-  #args: WatchRunArgs
+  #args: GenerateWatchArgs
   #running = false
   #queued = false
   #debounce: ReturnType<typeof setTimeout> | undefined
 
-  constructor(args: WatchRunArgs) {
+  constructor(args: GenerateWatchArgs) {
     this.#args = args
   }
 
@@ -115,8 +140,7 @@ class WatchRun {
   }
 
   async #generate(reuse: boolean): Promise<void> {
-    const { project, projectName, schemaSourceString, overlays, anchorsFlag, countTokens } =
-      this.#args
+    const { projectName, schemaSourceString, overlays, anchorsFlag, countTokens } = this.#args
 
     // Read again for each run: the config and the schema can change between runs.
     const generateLocalArgs = await toGenerateLocalArgs({ projectName, schemaSourceString, overlays })
@@ -128,26 +152,35 @@ class WatchRun {
     }
 
     // A project with `serverUrl` generates on its stack server and builds nothing.
-    const bundlePath = generateLocalArgs.stackUrl ? undefined : await this.#bundle(project, reuse)
+    const bundlePath = generateLocalArgs.stackUrl ? undefined : await this.#bundle(reuse)
 
-    const generateStart = performance.now()
-    const { stats } = await generateLocal({
+    const { stats, parseIssues, enrichmentWarnings } = await generateLocal({
       ...generateLocalArgs,
       bundlePath,
       anchorsFlag,
       countTokens
     })
-    const generateMs = Math.round(performance.now() - generateStart)
-    const errorSuffix = stats.errors.length ? ` · ${stats.errors.length} errors` : ''
 
-    log(`generated ${stats.files} files in ${generateMs}ms${errorSuffix}`)
+    // The summary of a single run: a run that failed in the worker has its
+    // cause in `parseIssues`, and no other line shows it.
+    log(
+      toGenerateMessageString({
+        stats,
+        parseIssues,
+        enrichmentWarnings,
+        basePath: generateLocalArgs.clientSettings?.basePath
+      })
+    )
   }
 
-  async #bundle(project: BundleProject, reuse: boolean): Promise<string> {
+  async #bundle(reuse: boolean): Promise<string> {
     const bundleStart = performance.now()
 
     log('bundling…')
 
+    // Opened for each build: `worker.ts` is written from the generators that
+    // the project `deno.json` lists now, and not from those it had at the start.
+    const project = await openBundleProject(this.#args.projectName, new Manager())
     const bundlePath = await createBundle({ project, reuse })
 
     log(`bundled in ${Math.round(performance.now() - bundleStart)}ms · generating…`)
@@ -166,8 +199,14 @@ export const generateWatch = async ({
   schemaSource,
   ...args
 }: GenerateWatchArgs & { schemaSource: string }): Promise<never> => {
-  const project = await openBundleProject(args.projectName, new Manager())
-  const watchRun = new WatchRun({ ...args, project })
+  const watchRun = new WatchRun(args)
+  const closers: Array<() => Promise<void>> = []
+
+  // Before the first run, which can take seconds: Ctrl-C then exits 0 too.
+  Deno.addSignalListener('SIGINT', () => {
+    log('shutting down…')
+    void Promise.all(closers.map(close => close())).then(() => Deno.exit(0))
+  })
 
   await watchRun.run({ reuse: true })
 
@@ -177,22 +216,27 @@ export const generateWatch = async ({
     overlays: args.overlays
   })
 
-  watchPaths.forEach(path => log(`watching ${path}`))
-
   const watcher = chokidar.watch(watchPaths, {
-    ignored: shouldIgnore,
+    ignored: toShouldIgnore(toAnchorsPath(args.projectName)),
     ignoreInitial: true,
     persistent: true
   })
 
+  closers.push(() => watcher.close())
+
   watcher.on('add', path => watchRun.onChange(path))
   watcher.on('change', path => watchRun.onChange(path))
   watcher.on('unlink', path => watchRun.onChange(path))
-
-  Deno.addSignalListener('SIGINT', () => {
-    log('shutting down…')
-    void watcher.close().then(() => Deno.exit(0))
+  // An `error` event with no listener is thrown, and ends the process.
+  watcher.on('error', error => {
+    log(`watch error: ${error instanceof Error ? error.message : String(error)}`)
   })
+
+  // The first scan of the paths takes time, and a change made during it
+  // starts no run. The `watching` lines are printed when it is done.
+  await new Promise<void>(resolve => watcher.once('ready', () => resolve()))
+
+  watchPaths.forEach(path => log(`watching ${path}`))
 
   return await new Promise<never>(() => {})
 }

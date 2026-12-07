@@ -198,6 +198,29 @@ Deno.test('generateSwitch - --watch starts the watch run with the source of the 
   ])
 })
 
+// The risk: the watch run writes `deno.json` and `worker.ts`, so a name
+// with a typing error made a new project and watched it.
+Deno.test('generateSwitch - --watch with a name that is no project gives the recipe error, and no project', async () => {
+  const generateWatchFn: typeof generateWatch = () => Promise.reject(new Error('the watch run started'))
+
+  await withConfigRoot({ pets: { 'skmtc.config.json': {} } }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), '{"openapi":"3.1.0"}')
+
+    const { errors, exitCode } = await withCapturedExit(async () => {
+      await generateSwitch({
+        projectName: 'pest',
+        schemaSourceString: 'openapi.json',
+        watch: true,
+        generateWatchFn
+      })
+    })
+
+    assertEquals(exitCode, 2)
+    assertStringIncludes(errors[0], 'missing required argument: <project>')
+    assertEquals(existsSync(join(tempRoot, '.skmtc', 'pest')), false)
+  })
+})
+
 // With no source there is nothing to watch: the answer is the recipe error
 // of a single run, and not a watch run that fails each time.
 Deno.test('generateSwitch - --watch with no schema source gives the recipe error, and no watch run', async () => {

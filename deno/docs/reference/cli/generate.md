@@ -247,14 +247,25 @@ first run can use the `bundle.js` on disk.
 
 These paths in the project folder start no run:
 
-- `.settings/`, `bundle.js` and `worker.ts`. A run writes them.
+- `.settings/`, `bundle.js`, `worker.ts` and `deno.lock`. A run writes
+  them.
+- The anchors folder: `settings.anchors.out`, or `.maps`. A run with
+  anchors on writes it.
 - `.skmtc-stack-*`. These are temporary files of `install` and
   `clone`.
 - `node_modules/` and `.git/`.
 
+The command reads the list of paths one time, at the start. Start the
+command again after you change `source`, `overlays` or
+`settings.anchors.out` in the config.
+
 The command waits 250 ms after the last change before it starts a run.
 Thus, a group of saves from an editor starts one run. A change during a
 run starts one more run after it.
+
+Each run prints the summary of a run without `--watch`: the files, the
+parse issues and the enrichment warnings. With `--count-tokens`, it
+prints the token count too.
 
 A run that fails prints its error with a time, and the command
 continues. Correct the file and save it again.
@@ -264,11 +275,14 @@ Each line of the output starts with the time:
 ```
 [18:19:02] bundling…
 [18:19:02] bundled in 5ms · generating…
-[18:19:02] generated 1 files in 27ms
+[18:19:02] Generated 1 files under ./src in 27ms.
 [18:19:02] watching /app/.skmtc/my-api
 [18:19:02] watching /app/openapi.json
 [18:19:03] changed: /app/openapi.json
 ```
+
+The `watching` lines show that the command is ready. A change before
+them starts no run.
 
 Before the first run, the command reads the config and the schema one
 time. An error there ends the command, with the exit code of a run

@@ -412,9 +412,12 @@ one with `--watch` → exit 2 with a recipe error.
 **`generate <project> --watch`** generates, then generates again after
 each change to the project folder (`.skmtc/<project>/`), the schema
 file or an overlay file. Each run reads the config again and builds the
-bundle. It prints lines with a time, such as
-`[18:19:02] generated 12 files in 27ms`, and no JSON. A run that fails
-prints `error: <message>` and the command goes on. `Ctrl+C` exits 0.
+bundle. It prints lines with a time and no JSON. Each run prints the
+summary of a single run, such as
+`[18:19:02] Generated 12 files under ./src in 27ms.`, with its parse
+issues. A run that fails prints `error: <message>` and the command goes
+on. `Ctrl+C` exits 0. After a change to `source` or `overlays` in the
+config, start the command again: the paths are read one time.
 
 ### `lint`
 

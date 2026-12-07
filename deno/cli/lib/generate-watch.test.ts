@@ -1,6 +1,11 @@
 import { assertEquals } from '@std/assert/equals'
 import { join } from '@std/path/join'
-import { shouldIgnore, toWatchPaths } from '@/lib/generate-watch.ts'
+import {
+  shouldIgnore,
+  toAnchorsPath,
+  toShouldIgnore,
+  toWatchPaths
+} from '@/lib/generate-watch.ts'
 import { toStackConfigName } from '@/lib/stack-config-name.ts'
 import { toProjectPath } from '@/lib/to-project-path.ts'
 import { withConfigRoot } from '@/tests/config-files.mock.ts'
@@ -16,7 +21,35 @@ Deno.test('shouldIgnore - what a run itself writes starts no run', () => {
   assertEquals(shouldIgnore('/app/.skmtc/api/bundle.js'), true)
   assertEquals(shouldIgnore('/app/.skmtc/api/worker.ts'), true)
   assertEquals(shouldIgnore('/app/.skmtc/api/.settings/manifest.json'), true)
+  assertEquals(shouldIgnore('/app/.skmtc/api/deno.lock'), true)
+  assertEquals(shouldIgnore('/app/.skmtc/api/deno.json'), false)
   assertEquals(shouldIgnore('/app/.skmtc/api/gen-zod/src/mod.ts'), false)
+})
+
+// With anchors on, each run deletes the sidecar folder and writes it again.
+// It is in the project folder, so a run would start the next one, with no end.
+Deno.test('toShouldIgnore - the anchors folder of the project starts no run', async () => {
+  const anchors = (out?: string) => ({
+    'skmtc.config.json': { settings: { basePath: 'src', anchors: { enabled: true, out } } }
+  })
+
+  await withConfigRoot({ pets: anchors(), shop: anchors('maps/anchors') }, () => {
+    const pets = toProjectPath('pets')
+    const shop = toProjectPath('shop')
+
+    assertEquals(toAnchorsPath('pets'), join(pets, '.maps'))
+    assertEquals(toAnchorsPath('shop'), join(shop, 'maps/anchors'))
+
+    const ignoresPets = toShouldIgnore(toAnchorsPath('pets'))
+
+    assertEquals(ignoresPets(join(pets, '.maps')), true)
+    assertEquals(ignoresPets(join(pets, '.maps', 'src', 'pet.ts.map.json')), true)
+    assertEquals(ignoresPets(join(pets, '.mapsets', 'mod.ts')), false)
+    assertEquals(ignoresPets(join(pets, 'gen-zod', 'src', 'mod.ts')), false)
+    assertEquals(ignoresPets(join(pets, 'bundle.js')), true)
+
+    assertEquals(toShouldIgnore(toAnchorsPath('shop'))(join(shop, 'maps/anchors/a.json')), true)
+  })
 })
 
 const config = (overlays?: string[]) => ({
