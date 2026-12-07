@@ -58,10 +58,9 @@ export const printGenerateResult = ({
           totalTimeMs: result.stats.totalTime
         },
         files: result.filePaths,
-        // Generated files left untouched because they carry manual
-        // edits — the human-readable warning already landed on stderr;
-        // this is the structured mirror. Always present (empty when
-        // nothing was protected) so consumers can pin to it.
+        // Always empty: edit protection was removed, and `generate`
+        // overwrites every generated file. The key stays so the `--json`
+        // result keeps its shape for consumers.
         protectedFiles: result.protectedPaths,
         // Artifact keys refused for resolving outside the app root. Always
         // present (empty when nothing was refused) so consumers can pin to it.
