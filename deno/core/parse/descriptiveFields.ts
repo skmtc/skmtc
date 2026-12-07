@@ -9,7 +9,8 @@ import {
 
 // Tags and external docs describe the document; they do not change how an
 // operation renders. A malformed one is left out with a warning, and its
-// parent is kept. Shared by the 3.0, 3.1 and 3.2 parsers.
+// parent is kept. An operation `tags` that is a string is read as one tag,
+// also with a warning. Shared by the 3.0, 3.1 and 3.2 parsers.
 
 export type ToTagListArgs<Tag> = {
   tags: Tag[]
@@ -40,6 +41,64 @@ export const toTagList = <Tag>({
   })
 
   return undefined
+}
+
+export type ToOperationTagsArgs = {
+  /** As the input type has it; a document can hold any value here. */
+  tags: string[] | undefined
+  /** Trail that ends in the `tags` key. */
+  stackTrail: StackTrail
+  context: ParseContextType
+}
+
+/**
+ * Check the `tags` of an operation or a webhook. A string that is not empty
+ * is read as one tag, with one `INVALID_TAG` warning. Any other value that is
+ * not an array is left out by `toTagList`. An entry that is not a string logs
+ * one `INVALID_TAG` warning and is left out.
+ */
+export const toOperationTags = ({
+  tags,
+  stackTrail,
+  context
+}: ToOperationTagsArgs): string[] | undefined => {
+  if (tags === undefined) {
+    return undefined
+  }
+
+  const value: unknown = tags
+
+  if (typeof value === 'string' && value !== '') {
+    context.logIssueNoKey({
+      stackTrail,
+      parent: value,
+      level: 'warning',
+      type: 'INVALID_TAG',
+      message: '"tags" must be an array; read the string as one tag'
+    })
+
+    return [value]
+  }
+
+  return toTagList({ tags, stackTrail, context })?.flatMap((tag, index) => {
+    const entry: unknown = tag
+
+    if (typeof entry === 'string') {
+      return [entry]
+    }
+
+    stackTrail.trace(`${index}`, st =>
+      context.logIssueNoKey({
+        stackTrail: st,
+        parent: entry,
+        level: 'warning',
+        type: 'INVALID_TAG',
+        message: 'Operation tag is not a string; left out'
+      })
+    )
+
+    return []
+  })
 }
 
 export type IsValidTagArgs = {

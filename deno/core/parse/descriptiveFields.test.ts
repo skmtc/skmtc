@@ -5,7 +5,8 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 
 // Tags and external docs do not change how an operation renders. A malformed
-// tag entry is left out with an INVALID_TAG warning; an invalid
+// tag entry is left out with an INVALID_TAG warning, and an operation
+// `tags` that is a string is read as one tag with the same warning; an invalid
 // `externalDocs` is left out with an INVALID_EXTERNAL_DOCS warning and its
 // parent (document, tag, operation, webhook, schema) is kept.
 
@@ -189,6 +190,98 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       ])
       assertEquals(document.tags, undefined)
       assertEquals(document.operations.length, 1)
+    })
+  }
+
+  const operationTagsDocument = (tags: unknown) =>
+    toDocument(openapi, {
+      paths: { '/pets': { get: { ...operationWith(undefined), tags } } }
+    })
+
+  const operationTag = (
+    location: string,
+    message = '"tags" must be an array; read the string as one tag'
+  ): Logged => ({ type: 'INVALID_TAG', level: 'warning', message, location })
+
+  Deno.test(`${openapi} operation tags that is a string is read as one tag`, () => {
+    const { document, logged } = parse(operationTagsDocument('ai'))
+
+    assertEquals(logged, [operationTag('TEST:paths:/pets:get:tags')])
+    assertEquals(
+      document.operations.map(({ tags }) => tags),
+      [['ai']]
+    )
+  })
+
+  Deno.test(`${openapi} webhook tags that is a string is read as one tag`, () => {
+    const { document, logged } = parse(
+      toDocument(openapi, {
+        webhooks: { newPet: { post: { ...operationWith(undefined), tags: 'ai' } } }
+      })
+    )
+
+    assertEquals(logged, [operationTag('TEST:webhooks:newPet:post:tags')])
+    assertEquals(
+      document.webhooks.map(({ tags }) => tags),
+      [['ai']]
+    )
+  })
+
+  Deno.test(`${openapi} operation tags that is a string is not split`, () => {
+    const { document, logged } = parse(operationTagsDocument('ai, chat'))
+
+    assertEquals(logged, [operationTag('TEST:paths:/pets:get:tags')])
+    assertEquals(
+      document.operations.map(({ tags }) => tags),
+      [['ai, chat']]
+    )
+  })
+
+  for (const [label, tags] of [
+    ['an empty string', ''],
+    ['null', null],
+    ['false', false],
+    ['0', 0],
+    ['an object', {}]
+  ] as const) {
+    Deno.test(`${openapi} operation tags that is ${label} is left out with one warning`, () => {
+      const { document, logged } = parse(operationTagsDocument(tags))
+
+      assertEquals(logged, [
+        operationTag('TEST:paths:/pets:get:tags', '"tags" must be an array; left out')
+      ])
+      assertEquals(document.operations.length, 1)
+      assertEquals(document.operations[0].tags, undefined)
+    })
+  }
+
+  Deno.test(`${openapi} an operation tag that is not a string is left out`, () => {
+    const { document, logged } = parse(operationTagsDocument(['pets', 5, null, 'store']))
+
+    assertEquals(
+      logged,
+      [1, 2].map(index =>
+        operationTag(
+          `TEST:paths:/pets:get:tags:${index}`,
+          'Operation tag is not a string; left out'
+        )
+      )
+    )
+    assertEquals(
+      document.operations.map(({ tags }) => tags),
+      [['pets', 'store']]
+    )
+  })
+
+  for (const [label, tags] of [
+    ['a list of strings', ['pets']],
+    ['no tags', undefined]
+  ] satisfies [string, string[] | undefined][]) {
+    Deno.test(`${openapi} operation with ${label} logs nothing`, () => {
+      const { document, logged } = parse(operationTagsDocument(tags))
+
+      assertEquals(logged, [])
+      assertEquals(document.operations[0].tags, tags)
     })
   }
 
