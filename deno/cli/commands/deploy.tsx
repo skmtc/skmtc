@@ -19,9 +19,6 @@ import { renderApp } from '@/commands/render-app.tsx'
 export const description =
   'Store a new immutable version of this project on skmtc-hub and deploy it. Versions are addressed by semver. When the deno.json version is already stored, the next patch after the newest stored version is deployed; a stored --version is refused unless --existing deploys it as it is.'
 
-/** The one line `skmtc publish` prints to stderr before it runs `deploy`. */
-export const PUBLISH_ALIAS_NOTICE = '`skmtc publish` is now `skmtc deploy`'
-
 type RenderDeployArgs = {
   skmtcRoot?: SkmtcRoot
   projectName: string | undefined
@@ -117,15 +114,6 @@ export const renderDeploy = async ({
   }
 
   renderApp({ renderFn, AppComponent, initialState })
-}
-
-/**
- * `skmtc publish`, the old name of `deploy`: the notice on stderr, so
- * `--json` stdout stays one document, then the same code as `deploy`.
- */
-export const renderPublishAlias = async (args: RenderDeployArgs) => {
-  console.error(PUBLISH_ALIAS_NOTICE)
-  await renderDeploy(args)
 }
 
 type PrintDeployResultOptions = {

@@ -22,7 +22,7 @@ skmtc lint [documents...] [--project <project>] [--ruleset <path>]
            [--fail-severity <severity>] [--display-only-failures]
 ```
 
-Like `status` and `doctor`, `lint` has no interactive Ink variant.
+Like `clean` and `doctor`, `lint` has no interactive Ink variant.
 
 ## Arguments
 
@@ -219,4 +219,3 @@ and Linux.
 ## See also
 
 - [`generate`](./generate.md) — makes code from the document.
-- [`status`](./status.md) — a second read-only check for CI.

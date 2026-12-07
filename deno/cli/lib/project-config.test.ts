@@ -11,7 +11,6 @@ import { runAgentContext } from '@/lib/agent-context-headless.ts'
 import { printAgentContext } from '@/commands/agent-context.ts'
 import { checkProjectConfigNames, runDoctor } from '@/lib/doctor-headless.ts'
 import { printDoctorResult } from '@/commands/doctor.ts'
-import { migrateVariantsHeadless } from '@/lib/migrate-variants-headless.ts'
 import { Project } from '@/lib/project.ts'
 import { createMockManager } from '@/tests/mocks/manager.mock.ts'
 import { captureConsole, withConfigRoot } from '@/tests/config-files.mock.ts'
@@ -150,24 +149,6 @@ Deno.test('Project.open - a client.json that skmtc.config.json hides is an ignor
     const context = runAgentContext({ cliVersion: '0.0.0' })
     assertEquals(context.deprecations, [ignored])
   })
-})
-
-Deno.test('a command that writes config writes the file it read: skmtc migrate variants on each name', async () => {
-  for (const fileName of ['client.json', 'skmtc.config.json'] as const) {
-    const config = { settings: { system: { not: 'unknown' }, skip: [{ 'gen-a': { '/pets': ['get'] } }] } }
-
-    await withConfigRoot({ pets: { [fileName]: config } }, async ({ readFile }) => {
-      const result = await migrateVariantsHeadless({ projectName: 'pets' })
-      const other = fileName === 'client.json' ? 'skmtc.config.json' : 'client.json'
-
-      assertEquals(result.alreadyMigrated, false)
-      assertEquals(readFile('pets', other), undefined)
-      // It keeps `system` and the file name: only `migrate config` renames them.
-      assertEquals(JSON.parse(readFile('pets', fileName) ?? '{}'), {
-        settings: { system: { not: 'unknown' }, skip: [{ 'gen-a': { '/pets': { get: [] } } }] }
-      })
-    })
-  }
 })
 
 Deno.test('a command that writes config writes the file it read: Project.open cleanup on each name', async () => {

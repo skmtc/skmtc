@@ -16,10 +16,6 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // guide prints text that is part of the binary.
   'guide',
   'clean',
-  // status is read-only against the local manifest + lock. Its fresh
-  // render builds a bundle outside the project from the locked pins,
-  // bounded by a timeout, and degrades when that fails.
-  'status',
   // lint reads the documents it is given. The linter is part of the binary.
   'lint',
   // overlay reads the documents and the overlays it is given. The module
@@ -28,13 +24,8 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // convert reads only the document it is given. The module that converts
   // documents is part of the binary.
   'convert',
-  // migrate config and migrate variants rewrite the local config only.
+  // migrate config rewrites the local config only.
   'migrate',
-  // describe builds the project's bundle outside the project from the
-  // locked pins, then runs it to read generator capabilities. (generate
-  // --debug is covered by 'generate' above — it runs the local worker.ts
-  // source.)
-  'describe',
   // login/logout/whoami talk to the hub (or just the local filesystem),
   // not the JSR registry.
   'login',
@@ -80,9 +71,7 @@ export const COMMANDS_THAT_NEED_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   'bundle',
   // deploy pins @skmtc/server in the project's deno.json and refreshes
   // deno.lock, which resolves packages from JSR.
-  'deploy',
-  // publish is the old name of deploy and runs the same code.
-  'publish'
+  'deploy'
 ])
 
 export const shouldSkipRegistryCheck = (args: readonly string[]): boolean => {

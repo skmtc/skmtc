@@ -150,7 +150,7 @@ Deno.test('no module of the CLI imports from a barrel of @skmtc/core, types incl
   assert(
     imports.some(
       ({ from, targets }) =>
-        from === 'lib/describe-worker.ts' && targets.includes(`${coreUrl}context/ParseIssue.ts`)
+        from === 'lib/generate-local.ts' && targets.includes(`${coreUrl}context/ParseIssue.ts`)
     )
   )
 

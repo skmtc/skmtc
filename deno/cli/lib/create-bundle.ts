@@ -164,8 +164,7 @@ type CreateReadOnlyBundleArgs = {
  * is used as it is, and `--frozen` keeps `deno.lock` unchanged. Throws
  * when the project can't be built that way — a missing `@skmtc/worker` or
  * `@skmtc/core` pin, or pins that changed since the last build — which
- * `skmtc generate` fixes. For the commands that must not write
- * (`status`, `clean`, `describe`).
+ * `skmtc generate` fixes. For `clean`, which must not write.
  */
 export const createReadOnlyBundle = async ({
   projectName,

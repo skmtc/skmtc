@@ -431,15 +431,8 @@ STATUS=$(SKMTC_HUB_TOKEN=$PAT skmtc deploy my-api --json | jq -r '.deploy.status
 echo "deploy: $STATUS"
 ```
 
-## `skmtc publish`
-
-`skmtc publish` is the old name of this command. For one release it runs
-`deploy` with the same options and exit codes, after one line on stderr:
-`` `skmtc publish` is now `skmtc deploy` ``. See [publish](publish.md).
-
 ## See also
 
 - [promote](promote.md) — point the `production` alias at a deployed version
-- [publish](publish.md) — the old name of `deploy`
 - [project](project.md) — create a hub project that pins a stack version
 - [overview](overview.md) — shared flags and strict-mode semantics

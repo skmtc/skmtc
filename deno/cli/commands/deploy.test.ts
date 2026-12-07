@@ -1,11 +1,6 @@
 import { assertEquals } from '@std/assert/equals'
 import { assertStringIncludes } from '@std/assert/string-includes'
-import {
-  printDeployResult,
-  PUBLISH_ALIAS_NOTICE,
-  renderDeploy,
-  renderPublishAlias
-} from '@/commands/deploy.tsx'
+import { printDeployResult, renderDeploy } from '@/commands/deploy.tsx'
 import { COMMANDS_THAT_SKIP_REGISTRY_CHECK, shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
 import type { DeployHeadlessResult } from '@/lib/deploy-headless.ts'
 import { getCommandDescriptor } from '@/lib/cli-schema.ts'
@@ -153,48 +148,13 @@ Deno.test('renderDeploy - a stored --version exits 2', async () => {
   assertEquals(JSON.parse(stdout).stage, 'exists')
 })
 
-Deno.test('renderPublishAlias - the notice is on stderr only; stdout is the deploy JSON', async () => {
-  await using project = await makeStackProject()
-  const manager = createMockManager()
-  const mockProject = createMockProject(manager, { name: 'my-api' })
-  mockProject.toPath = () => project.projectPath
-  const skmtcRoot = createMockSkmtcRoot(manager, { projects: [mockProject] })
-  const args = {
-    skmtcRoot,
-    projectName: 'my-api',
-    token: 'pat-123',
-    env: 'staging' as const,
-    version: '3.0.1',
-    jsonFlag: true
-  }
-
-  let alias: Awaited<ReturnType<typeof withCapturedExit>> | undefined
-  let deploy: Awaited<ReturnType<typeof withCapturedExit>> | undefined
-  await withStackHub({ exists: () => toJsonResponse(stackVersionPayload, 200) }, async () => {
-    alias = await withCapturedExit(() => renderPublishAlias(args))
-    deploy = await withCapturedExit(() => renderDeploy(args))
-  })
-  if (!alias || !deploy) throw new Error('expected both runs')
-
-  assertEquals(alias.stderr.split('\n')[0], PUBLISH_ALIAS_NOTICE)
-  assertEquals(PUBLISH_ALIAS_NOTICE, '`skmtc publish` is now `skmtc deploy`')
-  assertEquals(alias.stdout, deploy.stdout)
-  assertEquals(JSON.parse(alias.stdout).stage, 'exists')
-  assertEquals(alias.exitCode, deploy.exitCode)
-  assertEquals(alias.exitCode, 2)
-  assertEquals(deploy.stderr.includes(PUBLISH_ALIAS_NOTICE), false)
-})
-
-Deno.test('deploy and publish run the registry check (not in the skip list)', () => {
+Deno.test('deploy runs the registry check (not in the skip list)', () => {
   assertEquals(COMMANDS_THAT_SKIP_REGISTRY_CHECK.has('deploy'), false)
-  assertEquals(COMMANDS_THAT_SKIP_REGISTRY_CHECK.has('publish'), false)
   assertEquals(shouldSkipRegistryCheck(['deploy', 'my-api', '--existing']), false)
-  assertEquals(shouldSkipRegistryCheck(['publish', 'my-api']), false)
 })
 
-Deno.test('migrate skips the registry check: migrate config and migrate variants only touch local files', () => {
+Deno.test('migrate skips the registry check: migrate config only touches local files', () => {
   assertEquals(shouldSkipRegistryCheck(['migrate', 'config', 'my-api']), true)
-  assertEquals(shouldSkipRegistryCheck(['migrate', 'variants', 'my-api', '--json']), true)
 })
 
 Deno.test('deploy command - descriptor registers --version and --existing', () => {
@@ -206,13 +166,4 @@ Deno.test('deploy command - descriptor registers --version and --existing', () =
   assertEquals(flags.includes('--version'), true)
   assertEquals(flags.includes('--existing'), true)
   assertEquals(descriptor.description.includes('ublish'), false)
-})
-
-Deno.test('publish command - descriptor is the deploy alias with the same flags', () => {
-  const publish = getCommandDescriptor('publish')
-  const deploy = getCommandDescriptor('deploy')
-
-  assertEquals(publish.flags, deploy.flags)
-  assertEquals(publish.args, deploy.args)
-  assertStringIncludes(publish.description, '`deploy`')
 })
