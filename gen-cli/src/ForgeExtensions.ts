@@ -33,7 +33,7 @@ const forgeOperationSchema = v.object({
   'x-forge-availability': v.optional(availabilitySchema),
   'x-forge-require-confirmation': v.optional(v.string()),
   'x-forge-epilogue': v.optional(v.string()),
-  'x-forge-params': v.optional(v.record(v.string(), forgeParameterSchema)),
+  'x-forge-params': v.optional(v.record(v.string(), forgeParameterSchema), {}),
   // As Forge: an element that is not an object is no alias.
   'x-forge-aliases': v.optional(
     v.pipe(
@@ -108,7 +108,7 @@ export class ForgeExtensions {
     this.availability = extensions['x-forge-availability']
     this.confirm = extensions['x-forge-require-confirmation']
     this.epilogue = extensions['x-forge-epilogue']
-    this.parameters = extensions['x-forge-params'] ?? {}
+    this.parameters = extensions['x-forge-params']
     this.aliases = extensions['x-forge-aliases']
   }
 }

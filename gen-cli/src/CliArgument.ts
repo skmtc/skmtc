@@ -68,6 +68,8 @@ export class CliArgument extends TsSnippet {
   }
 
   override toString(): string {
-    return `.addArgument(new Argument('${this.usage}', ${JSON.stringify(`${this.field.description}`)})${this.value.call})`
+    return `.addArgument(new Argument('${this.usage}', ${
+      JSON.stringify(`${this.field.description}`)
+    })${this.value.call})`
   }
 }

@@ -698,3 +698,66 @@ Open, in order:
    `${list.values.length > 0 ? … : ''}` fragments; gen-typescript renders a
    nullable integer enum `[1, null]` as `(1 |  | null)`, which is not valid
    TypeScript, and a null string member as `'null'`.
+
+## gen-cli: its own inputs (2026-12-07)
+
+The owner asked why gen-cli does not show the drop of the trial (gen-md-docs
+222 to 101 branches, gen-zod 54 to 28). There are three causes:
+
+- The trial's `Maybe` was a class with `when`, `fromPredicate`, `nonEmpty`
+  and `otherwise`, and its tool gave these forms a score of 0. The decision
+  stayed, inside the framework class. Core has no such form: the test for a
+  part that can be absent is in the `from` of that part, and the tool counts
+  it.
+- The trial also changed the structure of the two generators. gen-cli got
+  that change before the `Maybe` work (483 to 397).
+- Most of gen-cli's absence tests read its own inputs, not core data (see
+  "The objective, restated").
+
+Decided (owner, 2026-12-07): core gets no helper function for `Maybe`
+(`mapMaybe`, `when`). The test stays in the `from` of the part.
+
+A pass on gen-cli's own inputs, with no helper and no change to core. The
+output for the Cloudflare document is the same after each step
+(`214f9d5b68f6`, 6,598 files), and the 93 tests pass.
+
+| Step | Decision points |
+| --- | --- |
+| Before | 354 |
+| One entry for each body property, in place of four records by name | 328 |
+| `CliValue` holds a `Maybe` call; one class for "the native key wins over the vendor key" | 319 |
+| The body's document facts in one class; `from` on `--body` and `--content-type` | 311 |
+| A valibot default in gen-cli's own schemas for `x-forge-*` records | 307 |
+
+What removed a decision:
+
+- A list of entries in place of records by name. A lookup in a record needs
+  a fallback (`shape.versions[name] ?? []`); a field of an entry does not.
+- A value that is always given. `PropertyVersion.alternatives` is a list of
+  one schema, not `undefined`. A property's name is an input, not
+  `path.at(-1) ?? ''`.
+- One class for a rule that several classes repeated: `SchemaKeys`,
+  `OperationKeys`, `BodyDocument`.
+- A `from` in place of one condition that the constructor and `toString()`
+  each tested again (`CliContentTypeOption`: 5 to 2).
+
+What did not: a `from` in place of one condition that is tested one time.
+The decision moves, and the count stays.
+
+`CliStringValue` and `CliBooleanValue` were producers that rendered `''`.
+They existed only to hold `kind` and `takesValue`. `CliValue` is now a plain
+class with a `call: Maybe<CliChoices | CliArgParser>`, and a string or a flag
+has `call: nothing`.
+
+Of the 307 that remain, 136 are router arms, `&&`, `||` and `if`, and 39 are
+a `??` with a value from another source (`override.x ?? document.x`). These
+are rules. 30 are a `??` with an empty default. About 15 of them can still
+go with a change to core:
+
+- 12 read enrichments (`enrichment.parameters ?? {}`). A valibot default
+  removes them, but `toGeneratorEnrichment` takes `v.GenericSchema<T>`, which
+  has one type for the input and the output.
+- 3 read a boolean that core gives as `undefined` (`deprecated`, `explode`
+  and `required` on a parameter or a body).
+
+So gen-cli ends near 290 (−27% from 397), not 260.

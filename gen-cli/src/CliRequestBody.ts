@@ -388,31 +388,33 @@ class CliLeafConstraints {
     // workflow restart. One that every member has is checked by its object's group (R36).
     const isInSomeMembers = (leaf: CliLeaf): boolean => toTopMembers(leaf).size < memberCount
 
-    this.byWire = Object.fromEntries(leaves.filter((leaf) => isMemberSpecific(leaf) || isInSomeMembers(leaf)).map((leaf) => {
-      const members = leaf.versions.map(({ member }) => member)
-      const others = leaves.filter(({ wire }) => wire !== leaf.wire)
-      const needs = (other: CliLeaf): boolean => {
-        const shared = toSharedSteps(leaf.path, other.path)
+    this.byWire = Object.fromEntries(
+      leaves.filter((leaf) => isMemberSpecific(leaf) || isInSomeMembers(leaf)).map((leaf) => {
+        const members = leaf.versions.map(({ member }) => member)
+        const others = leaves.filter(({ wire }) => wire !== leaf.wire)
+        const needs = (other: CliLeaf): boolean => {
+          const shared = toSharedSteps(leaf.path, other.path)
 
-        // Every version of a member, as a union property gives one for each of its own members.
-        return !other.required && members.every((member) => {
-          const own = other.versions.filter((version) => version.member === member)
+          // Every version of a member, as a union property gives one for each of its own members.
+          return !other.required && members.every((member) => {
+            const own = other.versions.filter((version) => version.member === member)
 
-          return own.length > 0 && own.every((version) => version.steps.slice(shared).every(Boolean))
-        })
-      }
+            return own.length > 0 && own.every((version) => version.steps.slice(shared).every(Boolean))
+          })
+        }
 
-      return [leaf.wire, {
-        // Only an option in fewer members than its top-level property: the property gives the others theirs.
-        conflicts: distinct && isMemberSpecific(leaf)
-          ? others.filter((other) => !other.versions.some(({ member }) => members.includes(member))).map(({ wire }) =>
-            wire
-          )
-          : [],
-        // As cf: an optional object that the option is inside is given.
-        implies: others.filter(needs).map(({ wire }) => wire),
-      }]
-    }))
+        return [leaf.wire, {
+          // Only an option in fewer members than its top-level property: the property gives the others theirs.
+          conflicts: distinct && isMemberSpecific(leaf)
+            ? others.filter((other) => !other.versions.some(({ member }) => members.includes(member))).map(({ wire }) =>
+              wire
+            )
+            : [],
+          // As cf: an optional object that the option is inside is given.
+          implies: others.filter(needs).map(({ wire }) => wire),
+        }]
+      }),
+    )
   }
 }
 
@@ -748,10 +750,13 @@ const isFileSchema = (schema: OasSchema | OasRef<'schema'> | CustomValue | undef
   match(schema?.resolve())
     .returnType<boolean>()
     .with({ type: 'string', format: 'binary' }, () => true)
-    .with({ type: 'array' }, ({ items }) =>
-      match(items.resolve()).returnType<boolean>().with({ type: 'string', format: 'binary' }, () => true).otherwise(() =>
-        false
-      ))
+    .with(
+      { type: 'array' },
+      ({ items }) =>
+        match(items.resolve()).returnType<boolean>().with({ type: 'string', format: 'binary' }, () => true).otherwise(
+          () => false,
+        ),
+    )
     .otherwise(() => false)
 
 /** Arguments for {@link CliPropertyFields}. */

@@ -7,13 +7,14 @@ import { checkExtensions } from './checkExtensions.ts'
 type ForgeCommandNode = {
   description?: string
   'x-forge-epilogue'?: string
-  groups?: Record<string, ForgeCommandNode>
+  /** The nested groups, by name. None when the node leaves them out. */
+  groups: Record<string, ForgeCommandNode>
 }
 
-const forgeCommandNodeSchema: v.GenericSchema<ForgeCommandNode> = v.object({
+const forgeCommandNodeSchema: v.GenericSchema<unknown, ForgeCommandNode> = v.object({
   description: v.optional(v.string()),
   'x-forge-epilogue': v.optional(v.string()),
-  groups: v.optional(v.record(v.string(), v.lazy(() => forgeCommandNodeSchema))),
+  groups: v.optional(v.record(v.string(), v.lazy(() => forgeCommandNodeSchema)), {}),
 })
 
 /** One `x-forge-group-info` entry. */
@@ -22,9 +23,9 @@ type ForgeGroupInfo = {
   'x-forge-epilogue'?: string
 }
 
-/** The root `x-forge-*` keys this generator reads: group help only. */
+/** The root `x-forge-*` keys this generator reads: group help only. A key the document leaves out is empty. */
 const forgeRootSchema = v.object({
-  'x-forge-commands': v.optional(v.record(v.string(), forgeCommandNodeSchema)),
+  'x-forge-commands': v.optional(v.record(v.string(), forgeCommandNodeSchema), {}),
   'x-forge-group-info': v.optional(
     v.record(
       v.string(),
@@ -33,6 +34,7 @@ const forgeRootSchema = v.object({
         v.object({ description: v.optional(v.string()), 'x-forge-epilogue': v.optional(v.string()) }),
       ),
     ),
+    {},
   ),
 })
 
@@ -77,7 +79,7 @@ class ForgeCommandEntries {
         ? []
         : [[new GroupKey({ names }).key, { description: node.description, epilogue: node['x-forge-epilogue'] }]]
 
-      return [...own, ...new ForgeCommandEntries({ prefix: names, nodes: node.groups ?? {} }).entries]
+      return [...own, ...new ForgeCommandEntries({ prefix: names, nodes: node.groups }).entries]
     })
   }
 }
@@ -105,9 +107,9 @@ export class GroupCatalog {
 
     this.problems = problems
 
-    const fromCommands = new ForgeCommandEntries({ prefix: [], nodes: forge['x-forge-commands'] ?? {} }).entries
+    const fromCommands = new ForgeCommandEntries({ prefix: [], nodes: forge['x-forge-commands'] }).entries
 
-    const fromGroupInfo: [string, GroupHelp][] = Object.entries(forge['x-forge-group-info'] ?? {}).flatMap(
+    const fromGroupInfo: [string, GroupHelp][] = Object.entries(forge['x-forge-group-info']).flatMap(
       ([top, paths]) =>
         Object.entries(paths).flatMap(([path, info]: [string, ForgeGroupInfo]): [string, GroupHelp][] =>
           info.description === undefined ? [] : [[

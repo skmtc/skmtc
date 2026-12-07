@@ -257,10 +257,13 @@ class CliUnionValue {
 
     this.value = match(members)
       .returnType<CliValue>()
-      .when(() => every(['string']), () =>
-        enums.every((values) => values !== undefined)
-          ? new CliEnumValue({ context, values: [...new Set(enums.flatMap((values) => values ?? []))] })
-          : STRING_VALUE)
+      .when(
+        () => every(['string']),
+        () =>
+          enums.every((values) => values !== undefined)
+            ? new CliEnumValue({ context, values: [...new Set(enums.flatMap((values) => values ?? []))] })
+            : STRING_VALUE,
+      )
       .when(() => every(['integer']), () => new CliParsedValue({ ...at, kind: 'integer', parser: 'parseInteger' }))
       .when(
         () => every(['number', 'integer']),
