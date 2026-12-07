@@ -1,4 +1,4 @@
-import { type GenerateContextType, List as Words } from '@skmtc/core'
+import { type GenerateContextType, List as Words, type Maybe, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match } from 'ts-pattern'
 import type { CliRequestBody } from './CliRequestBody.ts'
@@ -45,33 +45,40 @@ class RawBodyHelp {
 }
 
 /** Arguments for {@link CliBodyOption}. */
-type CliBodyOptionArgs = CliBodyArgs
+type CliBodyOptionArgs = {
+  context: GenerateContextType
+  /** How to give the body. */
+  input: string
+  /** The document's description of the body. */
+  about: Maybe<string>
+}
 
 /**
  * `.option('--body <value>', ...)`: the whole body (spec R16). The help tells
- * how to give it, then gives the document's description of the body. `''`
- * when the operation has no body that the CLI can build.
+ * how to give it, then gives the document's description of the body.
  */
 export class CliBodyOption extends TsSnippet {
-  /** `undefined` when the operation has no body that the CLI can build. */
-  description: string | undefined
+  description: string
 
-  constructor({ context, requestBody, names }: CliBodyOptionArgs) {
+  constructor({ context, input, about }: CliBodyOptionArgs) {
     super({ context })
 
-    const input = match(requestBody.defaultMediaType?.kind)
-      .returnType<string | undefined>()
-      .with(undefined, () => undefined)
-      .with('raw', () => new RawBodyHelp({ requestBody, names }).text)
-      .otherwise(() => STRUCTURED_HELP)
+    this.description = `${new Words([input, about], ' ')}`
+  }
 
-    this.description = input === undefined
-      ? undefined
-      : `${new Words([input, requestBody.description], ' ')}`
+  /** The option, or `nothing` when the operation has no body that the CLI can build. */
+  static from({ context, requestBody, names }: CliBodyArgs): Maybe<CliBodyOption> {
+    const about = requestBody.description
+
+    return match(requestBody.defaultMediaType?.kind)
+      .returnType<Maybe<CliBodyOption>>()
+      .with(undefined, () => nothing)
+      .with('raw', () => new CliBodyOption({ context, input: new RawBodyHelp({ requestBody, names }).text, about }))
+      .otherwise(() => new CliBodyOption({ context, input: STRUCTURED_HELP, about }))
   }
 
   override toString(): string {
-    return this.description === undefined ? '' : `.option('--body <value>', ${JSON.stringify(this.description)})`
+    return `.option('--body <value>', ${JSON.stringify(this.description)})`
   }
 }
 
@@ -79,37 +86,50 @@ export class CliBodyOption extends TsSnippet {
 type CliContentTypeOptionArgs = {
   context: GenerateContextType
   destinationPath: string
-  requestBody: CliRequestBody
-}
-
-/**
- * `--content-type`, when the body has more than one media type (spec R20).
- * `''` when it has one or none.
- */
-export class CliContentTypeOption extends TsSnippet {
-  /** The media types the CLI can send, in declared order. Empty when there is no choice. */
+  /** The media types the CLI can send, in declared order. */
   mediaTypes: string[]
   /** The one it sends when the option is not given. */
   defaultMediaType: string
+}
 
-  constructor({ context, destinationPath, requestBody }: CliContentTypeOptionArgs) {
+/** Arguments for {@link CliContentTypeOption.from}. */
+type CliContentTypeChoiceArgs = {
+  context: GenerateContextType
+  destinationPath: string
+  requestBody: CliRequestBody
+}
+
+/** `--content-type`: the media type of the body, where the body has more than one (spec R20). */
+export class CliContentTypeOption extends TsSnippet {
+  mediaTypes: string[]
+  defaultMediaType: string
+
+  constructor({ context, destinationPath, mediaTypes, defaultMediaType }: CliContentTypeOptionArgs) {
     super({ context })
 
-    this.mediaTypes = requestBody.mediaTypes.length < 2 ? [] : requestBody.mediaTypes.map(({ mediaType }) => mediaType)
-    this.defaultMediaType = requestBody.defaultMediaType?.mediaType ?? ''
+    this.mediaTypes = mediaTypes
+    this.defaultMediaType = defaultMediaType
 
     // Its own import: a command with no field options registers no `Option` otherwise.
-    if (this.mediaTypes.length > 0) {
-      this.register({ imports: { commander: ['Option'] }, destinationPath })
-    }
+    this.register({ imports: { commander: ['Option'] }, destinationPath })
+  }
+
+  /** The option, or `nothing` when the body has one media type or none. */
+  static from({ context, destinationPath, requestBody }: CliContentTypeChoiceArgs): Maybe<CliContentTypeOption> {
+    const { mediaTypes, defaultMediaType } = requestBody
+
+    return mediaTypes.length < 2 || defaultMediaType === undefined ? nothing : new CliContentTypeOption({
+      context,
+      destinationPath,
+      mediaTypes: mediaTypes.map(({ mediaType }) => mediaType),
+      defaultMediaType: defaultMediaType.mediaType,
+    })
   }
 
   override toString(): string {
-    return this.mediaTypes.length === 0
-      ? ''
-      : `.addOption(new Option('--content-type <value>', "The media type of the body.").choices(${
-        JSON.stringify(this.mediaTypes)
-      }).default(${JSON.stringify(this.defaultMediaType)}))`
+    return `.addOption(new Option('--content-type <value>', "The media type of the body.").choices(${
+      JSON.stringify(this.mediaTypes)
+    }).default(${JSON.stringify(this.defaultMediaType)}))`
   }
 }
 
@@ -124,14 +144,14 @@ type CliBodyInputArgs = CliBodyArgs & {
  * there is a choice of media type (spec R16, R20).
  */
 export class CliBodyInput extends TsSnippet {
-  body: CliBodyOption
-  contentType: CliContentTypeOption
+  body: Maybe<CliBodyOption>
+  contentType: Maybe<CliContentTypeOption>
 
   constructor({ context, destinationPath, requestBody, names }: CliBodyInputArgs) {
     super({ context })
 
-    this.body = new CliBodyOption({ context, requestBody, names })
-    this.contentType = new CliContentTypeOption({ context, destinationPath, requestBody })
+    this.body = CliBodyOption.from({ context, requestBody, names })
+    this.contentType = CliContentTypeOption.from({ context, destinationPath, requestBody })
   }
 
   override toString(): string {

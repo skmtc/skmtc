@@ -1,8 +1,8 @@
 import {
   type CustomValue,
-  fromUndefined,
   isEmpty,
   type Maybe,
+  nothing,
   type OasObject,
   type OasOperation,
   type OasRef,
@@ -627,9 +627,38 @@ class BodyContentChoice {
   }
 }
 
+/** Arguments for {@link BodyDocument}. */
+type BodyDocumentArgs = {
+  operation: OasOperation
+}
+
+/** What an operation with no body says about it. */
+const NO_BODY = { content: {}, required: false, description: nothing }
+
+/** What the document says about the operation's body. An operation with no body has no media type. */
+class BodyDocument {
+  /** `undefined` when the operation has no body. */
+  requestBody: OasRequestBody | undefined
+  /** The media types of the body, in declared order. */
+  mediaTypes: string[]
+  required: boolean
+  description: Maybe<string>
+
+  constructor({ operation }: BodyDocumentArgs) {
+    this.requestBody = operation.requestBody?.resolve()
+
+    const { content, required, description } = this.requestBody ?? NO_BODY
+
+    this.mediaTypes = Object.keys(content)
+    this.required = required ?? false
+    this.description = description
+  }
+}
+
 /** Arguments for {@link BodyMediaTypes}. */
 type BodyMediaTypesArgs = {
-  requestBody: OasRequestBody | undefined
+  /** The media types of the body, in declared order. */
+  names: string[]
 }
 
 /**
@@ -640,8 +669,8 @@ class BodyMediaTypes {
   mediaTypes: CliBodyMedia[]
   defaultMediaType: CliBodyMedia | undefined
 
-  constructor({ requestBody }: BodyMediaTypesArgs) {
-    this.mediaTypes = Object.keys(requestBody?.content ?? {}).flatMap((mediaType) => {
+  constructor({ names }: BodyMediaTypesArgs) {
+    this.mediaTypes = names.flatMap((mediaType) => {
       const kind = new CliBodyMediaKind({ mediaType }).kind
 
       return kind === undefined ? [] : [{ mediaType, kind }]
@@ -679,22 +708,22 @@ export class CliRequestBody {
   schema: OasSchema | OasRef<'schema'> | undefined
 
   constructor({ operation, overrides }: CliRequestBodyArgs) {
-    const requestBody = operation.requestBody?.resolve()
-    const media = new BodyMediaTypes({ requestBody })
+    const document = new BodyDocument({ operation })
+    const media = new BodyMediaTypes({ names: document.mediaTypes })
     const content = new BodyContentChoice({
-      requestBody,
+      requestBody: document.requestBody,
       media: media.defaultMediaType,
       mediaTypes: media.mediaTypes,
       parameterNames: new Set(operation.toParams(['path', 'query', 'header']).map(({ name }) => name)),
       overrides,
     }).content
 
-    this.present = requestBody !== undefined
+    this.present = document.requestBody !== undefined
     this.mediaTypes = media.mediaTypes
     this.defaultMediaType = media.defaultMediaType
     this.supported = !this.present || this.mediaTypes.length > 0
-    this.required = requestBody?.required ?? false
-    this.description = fromUndefined(requestBody?.description)
+    this.required = document.required
+    this.description = document.description
     this.schema = content.schema
     this.fields = content.fields
     this.parts = content.parts
