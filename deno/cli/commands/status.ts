@@ -21,7 +21,7 @@ type RenderStatusArgs = {
  * `status` never writes generated files. It classifies every
  * generated file the project's manifest records against the generated
  * lock (clean / modified / missing / unverified, plus orphaned files
- * spared from pruning). It rebuilds the project's `bundle.js`, resolves
+ * that the lock tracks and the manifest does not). It rebuilds the project's `bundle.js`, resolves
  * the schema and renders fresh content on demand to disambiguate a
  * formatter-config change from a hand edit, degrading to lock-hash-only
  * comparison when the bundle can't be built or the schema can't be
@@ -120,14 +120,14 @@ export const printStatusResult = (
 
       if (counts.modified > 0) {
         console.log(
-          `\nModified files carry manual edits — \`generate\` will leave them untouched. ` +
-            `Move lasting changes into enrichments or hand-written modules, or revert to resume generation.`
+          `\nModified files carry manual edits — the next \`generate\` overwrites them. ` +
+            `Move lasting changes into enrichments or hand-written modules.`
         )
       }
 
       if (result.orphaned.length > 0) {
         console.log(
-          `\n${result.orphaned.length} orphaned file(s) — edited, and no longer produced by any generator:`
+          `\n${result.orphaned.length} orphaned file(s) — in the lock, and not in the manifest:`
         )
         for (const path of result.orphaned) {
           console.log(`  ! ${path}`)

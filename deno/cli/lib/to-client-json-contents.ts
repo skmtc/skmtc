@@ -3,6 +3,7 @@ import { skmtcClientConfig } from '@skmtc/core/Settings'
 import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { reportConfigDeprecations, toConfigLocation } from '@/lib/project-config.ts'
 import { toConfigOverlays } from '@/lib/config-overlays.ts'
+import { assertNoEjectedFiles } from '@/lib/config-ejected.ts'
 
 type ReadConfig = { config: unknown; context: string }
 
@@ -26,7 +27,8 @@ const readConfig = (projectPath: string): ReadConfig | undefined => {
  *
  * Throws a `ConfigValidationError` for `overlays` that is not a list of
  * strings. A run that reads the config as if it had none would generate
- * with no overlays and say nothing.
+ * with no overlays and say nothing. Throws one too for a path in
+ * `settings.ejected`: see `assertNoEjectedFiles`.
  */
 export const toClientJsonContents = (projectPath: string) => {
   const read = readConfig(projectPath)
@@ -37,8 +39,20 @@ export const toClientJsonContents = (projectPath: string) => {
 
   const overlays = toConfigOverlays(read.config, read.context)
 
+  const contents = toParsedConfig(read)
+
+  if (contents === undefined) {
+    return undefined
+  }
+
+  assertNoEjectedFiles(read.config, read.context)
+
+  return { ...contents, overlays }
+}
+
+const toParsedConfig = ({ config, context }: ReadConfig) => {
   try {
-    return { ...parseOrExplain(skmtcClientConfig, read.config, read.context), overlays }
+    return parseOrExplain(skmtcClientConfig, config, context)
   } catch (_error) {
     return undefined
   }

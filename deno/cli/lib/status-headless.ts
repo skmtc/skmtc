@@ -6,7 +6,7 @@
  *   - `clean`      — disk matches what the last generate run wrote
  *                    (directly, or via formatter-drift resolution)
  *   - `modified`   — disk was hand-edited since the last run; the next
- *                    generate will protect this file, not overwrite it
+ *                    generate overwrites it
  *   - `missing`    — the manifest records it but it's gone from disk;
  *                    the next generate rewrites it
  *   - `unverified` — no lock entry (pre-lock project or fresh clone
@@ -14,8 +14,8 @@
  *                    it until a generate run seeds the lock
  *
  * `orphaned` lists lock entries for files the manifest no longer
- * tracks — stale-but-edited files a previous generate spared from
- * pruning. They are the user's now; listed so they aren't forgotten.
+ * tracks: a lock and a manifest that disagree. The entries clear on the
+ * next generate.
  *
  * Never writes generated files. Rebuilds the project's `bundle.js`,
  * then resolves the schema and renders fresh content on demand (the
@@ -49,10 +49,7 @@ export type StatusHeadlessResult = {
   /** True when the project has no manifest — nothing to report. */
   noManifest: boolean
   files: StatusFileEntry[]
-  /**
-   * Lock-tracked paths absent from the manifest: stale-but-edited
-   * files a previous generate spared from pruning.
-   */
+  /** Lock-tracked paths absent from the manifest. */
   orphaned: string[]
   counts: Record<FileStatus, number>
   /** True when nothing needs attention (no modified, no orphaned). */

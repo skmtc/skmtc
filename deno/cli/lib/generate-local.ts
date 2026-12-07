@@ -1,10 +1,6 @@
 import { join } from '@std/path'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
-import {
-  isFailedRun,
-  writeGeneratedFiles,
-  type WriteGeneratedFilesResult
-} from '@/lib/write-generated-files.ts'
+import { isFailedRun, writeGeneratedFiles } from '@/lib/write-generated-files.ts'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { reanchorSidecar, upgradeSidecar } from '@skmtc/core/Anchors/upgradeSidecar'
 import { writeSidecars } from '@skmtc/core/Anchors/writeSidecars'

@@ -643,6 +643,18 @@ Accepted by the validator (`core/types/Settings.ts`'s
 schema source lives at the **top-level** `source` field. Vestigial;
 safe to omit.
 
+### `settings.ejected` (removed)
+
+CLI 0.17 wrote this list for `skmtc eject`. File ejection is removed
+in CLI 0.18. The CLI stops with a validation error when the list has a
+path in it. Without that stop, `skmtc generate` and `skmtc clean`
+delete a file at a path in the list.
+
+To continue:
+
+1. Move each file in the list to a path that no generator writes.
+2. Delete `settings.ejected` from the config.
+
 ## Examples
 
 ### Minimal
