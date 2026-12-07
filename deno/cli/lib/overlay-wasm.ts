@@ -7,12 +7,14 @@ import { alloc, apply, finish, free, memory, start } from '@/overlays/skmtc_over
 
 /** What one action of an overlay did. */
 const overlayActionReport = v.object({
-  /** The `target` of the action, or '' when it has none. */
+  /** The `target` of the action. */
   target: v.string(),
   /** How many values the target matched. */
   matches: v.number(),
-  /** Why the action changed nothing. */
-  error: v.nullable(v.string())
+  /** Why the action failed. It changed nothing. */
+  error: v.nullable(v.string()),
+  /** Why an action that did not fail changed nothing. */
+  warning: v.nullable(v.string())
 })
 
 /** What one Overlay document did. */

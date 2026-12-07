@@ -108,7 +108,7 @@ const toProjectInputs = async (projectName: string): Promise<ProjectInputs> => {
 }
 
 /**
- * `skmtc overlay` applies OpenAPI Overlay documents (1.0.0) to an OpenAPI
+ * `skmtc overlay` applies OpenAPI Overlay documents (1.0, 1.1, 1.2) to an OpenAPI
  * document and prints the result. It takes `--openapi` and `--overlay` as
  * openapi-overlays-js does, so a call of that tool runs with `skmtc overlay`
  * in its place. Like `lint` it has no Ink variant.

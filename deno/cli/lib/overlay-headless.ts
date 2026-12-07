@@ -82,23 +82,31 @@ export const readOverlay = async ({ source, baseDir }: ReadOverlayArgs): Promise
 export type OverlayNotes = {
   /** An overlay that is not an Overlay document, or an action that failed. */
   errors: string[]
-  /** A target that matched nothing: the overlay is older than the document. */
+  /**
+   * A target that matched nothing: the overlay is older than the document.
+   * Also an action that has nothing to do.
+   */
   warnings: string[]
 }
 
 export const toOverlayNotes = (overlays: AppliedOverlay[]): OverlayNotes => ({
   errors: overlays.flatMap(({ source, error, actions }) => [
     ...(error === null ? [] : [`${source}: ${error}`]),
-    ...actions.flatMap(action =>
-      action.error === null ? [] : [`${source}: ${action.target || '(no target)'}: ${action.error}`]
-    )
+    ...actions.flatMap(action => (action.error === null ? [] : [`${source}: ${action.target}: ${action.error}`]))
   ]),
   warnings: overlays.flatMap(({ source, actions }) =>
-    actions.flatMap(action =>
-      action.error === null && action.matches === 0
-        ? [`${source}: the target ${action.target} matched nothing`]
-        : []
-    )
+    actions.flatMap(action => {
+      if (action.error !== null) {
+        return []
+      }
+
+      // An action with nothing to do says so, with or without a match.
+      if (action.warning !== null) {
+        return [`${source}: ${action.target}: ${action.warning}`]
+      }
+
+      return action.matches === 0 ? [`${source}: the target ${action.target} matched nothing`] : []
+    })
   )
 })
 

@@ -282,7 +282,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'overlay',
     description:
-      'Apply OpenAPI Overlay documents (1.0.0) to an OpenAPI document (JSON or YAML, a path or a URL) and print the result. Takes --openapi and --overlay as openapi-overlays-js does. With --project and no --overlay it applies the `overlays` of the project config, which gives the document that `generate` reads. Exit 1 with --strict when an overlay or an action fails, 2 for every other failure. Read-only.',
+      'Apply OpenAPI Overlay documents (1.0, 1.1 or 1.2) to an OpenAPI document (JSON or YAML, a path or a URL) and print the result. Takes --openapi and --overlay as openapi-overlays-js does. With --project and no --overlay it applies the `overlays` of the project config, which gives the document that `generate` reads. Exit 1 with --strict when an overlay or an action fails, 2 for every other failure. Read-only.',
     args: ['[document]'],
     flags: [
       {

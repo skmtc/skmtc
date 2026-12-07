@@ -1,290 +1,193 @@
-//! The JSONPath that Overlay targets are written in. A translation of
-//! `deno/openapi-overlays/jsonpath.ts`, with the same syntax:
+//! JSONPath, as RFC 9535 defines it: the query language of the targets of
+//! an Overlay.
 //!
-//! - the root `$` (it can be left out: `info.version`)
-//! - a child: `.name`, `['name']`, `["name"]`
-//! - a wildcard: `.*`, `[*]`
-//! - every descendant: `..name`, `..*`, `..[...]`
-//! - an index `[0]`, `[-1]`, and a union `['a','b']`, `[0,1]`
-//! - a filter `[?(@.field == 'value')]` with `== != < <= > >=`, `&& || !`,
-//!   brackets, `@.field` alone (the field has a truthy value), paths
-//!   (`@.a.b`), and string, number, boolean and null literals
+//! All of the RFC is here: the name, wildcard, index, slice and filter
+//! selectors, child and descendant segments, the comparisons and logical
+//! operators of a filter, and the functions `length`, `count`, `match`,
+//! `search` and `value`. A query that the grammar of the RFC does not take,
+//! or whose function calls are not well-typed, is an error. There are no
+//! extensions.
 //!
-//! A path in a filter that leads nowhere gives no value. It is not an error.
+//! `tests/jsonpath_cts.rs` runs the JSONPath Compliance Test Suite.
 //!
 //! A match is the path of child positions from the root to the value, so the
 //! caller can change the document after the query.
 
-use crate::value::Value;
+use crate::iregexp::IRegexp;
+use crate::value::{Value, json_equal};
 
 /// The child positions from the root to a value.
 pub type Path = Vec<u32>;
 
-#[derive(Debug)]
-enum Key {
-    Name(String),
-    Index(i64),
-}
+/// An index, a start, an end or a step is in the range of I-JSON:
+/// -(2^53)+1 to (2^53)-1.
+const MAX_INT: i64 = 9_007_199_254_740_991;
 
 #[derive(Debug)]
 enum Selector {
-    Name(String),
+    Name(Box<str>),
     Wildcard,
-    Union(Vec<Key>),
-    Filter(Expr),
+    Index(i64),
+    Slice { start: Option<i64>, end: Option<i64>, step: i64 },
+    Filter(Box<Logical>),
 }
 
 #[derive(Debug)]
-struct Step {
+struct Segment {
+    /// `..`: the selectors apply to the value and to every value in it.
     descendant: bool,
-    selector: Selector,
+    selectors: Vec<Selector>,
 }
 
-/// A parsed expression.
+/// A parsed query.
 #[derive(Debug)]
 pub struct Query {
-    steps: Vec<Step>,
+    segments: Vec<Segment>,
 }
 
 impl Query {
-    /// Parses an expression. The error says what is wrong with it.
-    pub fn parse(expression: &str) -> Result<Query, String> {
-        parse_path(expression).map(|steps| Query { steps })
+    /// Parses a query. The error says what is wrong with it.
+    pub fn parse(query: &str) -> Result<Query, String> {
+        let mut parser = Parser { source: query, at: 0, depth: 0 };
+        if parser.eat('$').is_none() {
+            return Err(parser.error("A JSONPath starts with `$`"));
+        }
+        let segments = parser.segments()?;
+        if parser.at != query.len() {
+            return Err(parser.error("Expected `.` or `[`"));
+        }
+        Ok(Query { segments })
     }
 
-    /// Every match in `root`, in the order of the document. A value that the
-    /// expression reaches in two ways is there twice.
+    /// The nodelist of the query in `root`, in the order of the RFC. A value
+    /// that the query reaches in two ways is there twice.
     pub fn paths(&self, root: &Value) -> Vec<Path> {
         let mut out = Vec::new();
-        walk(root, &self.steps, &mut Vec::new(), &mut out);
+        walk(root, root, &self.segments, &mut Vec::new(), &mut |_, path| out.push(path.clone()));
         out
     }
 }
 
+/// The normalized path (section 2.7 of the RFC) of the value at `path`.
+pub fn normalized_path(root: &Value, path: &[u32]) -> String {
+    let mut out = String::from("$");
+    let mut node = root;
+    for &position in path {
+        match node {
+            Value::Object(members) => {
+                let Some((name, _)) = members.get(position as usize) else { break };
+                out.push_str("['");
+                for char in name.chars() {
+                    match char {
+                        '\'' => out.push_str("\\'"),
+                        '\\' => out.push_str("\\\\"),
+                        '\u{8}' => out.push_str("\\b"),
+                        '\u{c}' => out.push_str("\\f"),
+                        '\n' => out.push_str("\\n"),
+                        '\r' => out.push_str("\\r"),
+                        '\t' => out.push_str("\\t"),
+                        char if (char as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", char as u32)),
+                        char => out.push(char),
+                    }
+                }
+                out.push_str("']");
+            }
+            _ => out.push_str(&format!("[{position}]")),
+        }
+        match node.child(position as usize) {
+            Some(child) => node = child,
+            None => break,
+        }
+    }
+    out
+}
+
 // --- The query ---------------------------------------------------------------
 
-fn walk(node: &Value, steps: &[Step], path: &mut Path, out: &mut Vec<Path>) {
-    let Some((step, rest)) = steps.split_first() else {
-        out.push(path.clone());
+/// Gives `out` each value that `segments` select from `node`, with its path.
+fn walk<'a>(root: &'a Value, node: &'a Value, segments: &[Segment], path: &mut Path, out: &mut dyn FnMut(&'a Value, &Path)) {
+    let Some((segment, rest)) = segments.split_first() else {
+        out(node, path);
         return;
     };
-    if step.descendant {
-        descend(node, step, rest, path, out);
+    if segment.descendant {
+        descend(root, node, segment, rest, path, out);
     } else {
-        select(node, step, rest, path, out);
+        select(root, node, segment, rest, path, out);
     }
 }
 
-/// `select` on `node` and then on each value below it, parents first.
-fn descend(node: &Value, step: &Step, rest: &[Step], path: &mut Path, out: &mut Vec<Path>) {
-    select(node, step, rest, path, out);
+/// `select` on `node` and then on each value in it: a value before the
+/// values in it, and the items of an array in their order.
+fn descend<'a>(root: &'a Value, node: &'a Value, segment: &Segment, rest: &[Segment], path: &mut Path, out: &mut dyn FnMut(&'a Value, &Path)) {
+    select(root, node, segment, rest, path, out);
     for position in 0..node.len() {
         if let Some(child) = node.child(position) {
             path.push(position as u32);
-            descend(child, step, rest, path, out);
+            descend(root, child, segment, rest, path, out);
             path.pop();
         }
     }
 }
 
-/// Goes on with `rest` from each child of `node` that the selector takes.
-fn select(node: &Value, step: &Step, rest: &[Step], path: &mut Path, out: &mut Vec<Path>) {
+/// Goes on with `rest` from each child of `node` that a selector of the
+/// segment takes, selector by selector.
+fn select<'a>(root: &'a Value, node: &'a Value, segment: &Segment, rest: &[Segment], path: &mut Path, out: &mut dyn FnMut(&'a Value, &Path)) {
     let mut take = |position: usize| {
         if let Some(child) = node.child(position) {
             path.push(position as u32);
-            walk(child, rest, path, out);
+            walk(root, child, rest, path, out);
             path.pop();
         }
     };
-    match &step.selector {
-        Selector::Name(name) => {
-            if let Some(position) = node.position(name) {
-                take(position);
-            }
-        }
-        Selector::Wildcard => (0..node.len()).for_each(take),
-        Selector::Union(keys) => {
-            for key in keys {
-                if let Some(position) = key_position(node, key) {
+    for selector in &segment.selectors {
+        match (selector, node) {
+            (Selector::Name(name), Value::Object(_)) => {
+                if let Some(position) = node.position(name) {
                     take(position);
                 }
             }
-        }
-        Selector::Filter(expr) => {
-            for position in 0..node.len() {
-                if node.child(position).is_some_and(|child| expr.holds(child)) {
-                    take(position);
+            (Selector::Wildcard, _) => (0..node.len()).for_each(&mut take),
+            (Selector::Index(index), Value::Array(items)) => {
+                let len = items.len() as i64;
+                let at = if *index < 0 { len + index } else { *index };
+                if (0..len).contains(&at) {
+                    take(at as usize);
                 }
             }
-        }
-    }
-}
-
-/// Where a key of a union is in `node`. A number is an index of an array,
-/// from the end when it is negative, or the key of an object.
-fn key_position(node: &Value, key: &Key) -> Option<usize> {
-    match (key, node) {
-        (Key::Index(index), Value::Array(items)) => {
-            let at = if *index < 0 { items.len() as i64 + index } else { *index };
-            (at >= 0 && at < items.len() as i64).then_some(at as usize)
-        }
-        (Key::Index(index), _) => node.position(&index.to_string()),
-        (Key::Name(name), _) => node.position(name),
-    }
-}
-
-// --- The path ----------------------------------------------------------------
-
-fn parse_path(expression: &str) -> Result<Vec<Step>, String> {
-    let source: Vec<char> = expression.trim().chars().collect();
-    let mut steps = Vec::new();
-    let mut i = if source.first() == Some(&'$') { 1 } else { 0 };
-
-    while i < source.len() {
-        let mut descendant = false;
-        if source[i] == '.' && source.get(i + 1) == Some(&'.') {
-            descendant = true;
-            i += 2;
-        } else if source[i] == '.' {
-            i += 1;
-        }
-
-        if i >= source.len() {
-            return Err(format!("Unexpected end of JSONPath: {expression}"));
-        }
-
-        if source[i] == '[' {
-            let end = find_bracket_end(&source, i)?;
-            let inner: String = source[i + 1..end].iter().collect();
-            steps.push(Step { descendant, selector: parse_bracket(&inner)? });
-            i = end + 1;
-        } else if source[i] == '*' {
-            steps.push(Step { descendant, selector: Selector::Wildcard });
-            i += 1;
-        } else {
-            let start = i;
-            while i < source.len() && source[i] != '.' && source[i] != '[' {
-                i += 1;
-            }
-            let name = source[start..i].iter().collect::<String>().trim().to_string();
-            if name.is_empty() {
-                return Err(format!("Empty JSONPath segment in: {expression}"));
-            }
-            let selector = if name == "*" { Selector::Wildcard } else { Selector::Name(name) };
-            steps.push(Step { descendant, selector });
-        }
-    }
-
-    Ok(steps)
-}
-
-/// The index of the `]` that closes the `[` at `start`. Brackets in quotes
-/// do not count.
-fn find_bracket_end(source: &[char], start: usize) -> Result<usize, String> {
-    let mut depth = 0;
-    let mut quote: Option<char> = None;
-    let mut i = start;
-
-    while i < source.len() {
-        let char = source[i];
-        if let Some(open) = quote {
-            if char == '\\' {
-                i += 1;
-            } else if char == open {
-                quote = None;
-            }
-        } else if char == '\'' || char == '"' {
-            quote = Some(char);
-        } else if char == '[' {
-            depth += 1;
-        } else if char == ']' {
-            depth -= 1;
-            if depth == 0 {
-                return Ok(i);
-            }
-        }
-        i += 1;
-    }
-
-    Err(format!("Unbalanced brackets in JSONPath: {}", source.iter().collect::<String>()))
-}
-
-fn parse_bracket(inner: &str) -> Result<Selector, String> {
-    let trimmed = inner.trim();
-
-    if trimmed == "*" {
-        return Ok(Selector::Wildcard);
-    }
-
-    if trimmed.starts_with('?') {
-        return match (trimmed.find('('), trimmed.rfind(')')) {
-            (Some(open), Some(close)) if close > open => Ok(Selector::Filter(parse_filter(&trimmed[open + 1..close])?)),
-            _ => Err(format!("Malformed filter: {inner}")),
-        };
-    }
-
-    let keys: Vec<Key> = split_union(trimmed).iter().map(|token| parse_key(token)).collect();
-    if keys.is_empty() {
-        return Err(format!("Empty bracket selector: {inner}"));
-    }
-    Ok(Selector::Union(keys))
-}
-
-/// The parts of a union: split at the commas that are not in quotes.
-fn split_union(body: &str) -> Vec<String> {
-    let mut parts = Vec::new();
-    let mut current = String::new();
-    let mut quote: Option<char> = None;
-
-    let mut chars = body.chars();
-    while let Some(char) = chars.next() {
-        if let Some(open) = quote {
-            current.push(char);
-            if char == '\\' {
-                // The character after a backslash never closes the quote.
-                current.extend(chars.next());
-            } else if char == open {
-                quote = None;
-            }
-        } else if char == '\'' || char == '"' {
-            quote = Some(char);
-            current.push(char);
-        } else if char == ',' {
-            parts.push(std::mem::take(&mut current));
-        } else {
-            current.push(char);
-        }
-    }
-    parts.push(current);
-
-    parts.iter().map(|part| part.trim().to_string()).filter(|part| !part.is_empty()).collect()
-}
-
-fn parse_key(token: &str) -> Key {
-    let quoted = token.len() >= 2 && ((token.starts_with('\'') && token.ends_with('\'')) || (token.starts_with('"') && token.ends_with('"')));
-    if quoted {
-        // `\'`, `\"` and `\\` stand for the character after the backslash.
-        let mut name = String::new();
-        let mut chars = token[1..token.len() - 1].chars().peekable();
-        while let Some(char) = chars.next() {
-            match (char, chars.peek()) {
-                ('\\', Some(&next)) if matches!(next, '\'' | '"' | '\\') => {
-                    name.push(next);
-                    chars.next();
+            (Selector::Slice { start, end, step }, Value::Array(items)) => slice(items.len() as i64, *start, *end, *step, &mut take),
+            (Selector::Filter(filter), _) => {
+                for position in 0..node.len() {
+                    if node.child(position).is_some_and(|child| filter.holds(root, child)) {
+                        take(position);
+                    }
                 }
-                _ => name.push(char),
             }
+            _ => {}
         }
-        return Key::Name(name);
     }
-    let digits = token.strip_prefix('-').unwrap_or(token);
-    if !digits.is_empty()
-        && digits.bytes().all(|byte| byte.is_ascii_digit())
-        && let Ok(index) = token.parse()
-    {
-        return Key::Index(index);
+}
+
+/// The positions of a slice of an array with `len` items (section 2.3.4.2.2).
+fn slice(len: i64, start: Option<i64>, end: Option<i64>, step: i64, take: &mut dyn FnMut(usize)) {
+    let normalize = |index: i64| if index >= 0 { index } else { len + index };
+    if step > 0 {
+        let lower = normalize(start.unwrap_or(0)).clamp(0, len);
+        let upper = normalize(end.unwrap_or(len)).clamp(0, len);
+        let mut at = lower;
+        while at < upper {
+            take(at as usize);
+            at += step;
+        }
+    } else if step < 0 {
+        let upper = normalize(start.unwrap_or(len - 1)).clamp(-1, len - 1);
+        let lower = normalize(end.unwrap_or(-len - 1)).clamp(-1, len - 1);
+        let mut at = upper;
+        while lower < at {
+            take(at as usize);
+            at += step;
+        }
     }
-    Key::Name(token.to_string())
 }
 
 // --- The filter --------------------------------------------------------------
@@ -299,339 +202,640 @@ enum Op {
     Ge,
 }
 
+/// A query in a filter: from the current value (`@`) or from the root (`$`).
 #[derive(Debug)]
-enum Operand {
-    /// `@` and the keys after it.
-    Path(Vec<Key>),
-    Str(String),
-    Num(f64),
-    Bool(bool),
-    Null,
+struct SubQuery {
+    absolute: bool,
+    segments: Vec<Segment>,
+}
+
+/// An expression that is true or false.
+#[derive(Debug)]
+enum Logical {
+    Or(Box<Logical>, Box<Logical>),
+    And(Box<Logical>, Box<Logical>),
+    Not(Box<Logical>),
+    Compare(Comparable, Op, Comparable),
+    /// The query selects one value or more.
+    Exists(SubQuery),
+    /// `match` (all of the text) or `search` (a part of it).
+    Matches { text: Comparable, pattern: Pattern, full: bool },
 }
 
 #[derive(Debug)]
-enum Expr {
-    Or(Box<Expr>, Box<Expr>),
-    And(Box<Expr>, Box<Expr>),
-    Not(Box<Expr>),
-    Compare(Operand, Op, Operand),
-    Truthy(Operand),
+enum Pattern {
+    /// A literal, read once. `None`: not a string, or not an I-Regexp, so
+    /// the function is false for every text.
+    Fixed(Option<IRegexp>),
+    /// A value of the document, read for each call.
+    From(Comparable),
 }
 
-/// What an operand is for one value. The filter compares as JavaScript's
-/// `===` does, because the TypeScript package does.
+/// An expression that gives a value, or nothing.
+#[derive(Debug)]
+enum Comparable {
+    Literal(Value),
+    /// A singular query: one value at most.
+    Query(SubQuery),
+    Length(Box<Comparable>),
+    Count(SubQuery),
+    ValueOf(SubQuery),
+}
+
+/// What a `Comparable` gives for one value.
 #[derive(Clone, Copy)]
-enum Seen<'a> {
-    /// A path that leads nowhere.
+enum Operand<'a> {
     Nothing,
-    Null,
-    Bool(bool),
-    Num(f64),
-    Str(&'a str),
-    /// An array or an object: equal only to itself.
-    Container(*const Value),
+    Node(&'a Value),
+    /// The result of `length` or `count`.
+    Number(f64),
 }
 
-impl Expr {
-    fn holds(&self, node: &Value) -> bool {
+impl<'a> Operand<'a> {
+    fn number(self) -> Option<f64> {
         match self {
-            Expr::Or(left, right) => left.holds(node) || right.holds(node),
-            Expr::And(left, right) => left.holds(node) && right.holds(node),
-            Expr::Not(operand) => !operand.holds(node),
-            Expr::Truthy(operand) => match operand.see(node) {
-                Seen::Nothing | Seen::Null => false,
-                Seen::Bool(value) => value,
-                Seen::Num(value) => value != 0.0 && !value.is_nan(),
-                Seen::Str(value) => !value.is_empty(),
-                Seen::Container(_) => true,
-            },
-            Expr::Compare(left, op, right) => {
-                let (a, b) = (left.see(node), right.see(node));
-                match op {
-                    Op::Eq => same(a, b),
-                    Op::Ne => !same(a, b),
-                    _ => ordered(a, b, *op),
-                }
-            }
+            Operand::Number(number) => Some(number),
+            Operand::Node(Value::Number(text)) => text.parse().ok(),
+            _ => None,
+        }
+    }
+
+    fn string(self) -> Option<&'a str> {
+        match self {
+            Operand::Node(Value::String(text)) => Some(text),
+            _ => None,
         }
     }
 }
 
-fn same(a: Seen, b: Seen) -> bool {
+/// `==` (section 2.3.5.2.2).
+fn equal(a: Operand, b: Operand) -> bool {
     match (a, b) {
-        (Seen::Nothing, Seen::Nothing) | (Seen::Null, Seen::Null) => true,
-        (Seen::Bool(a), Seen::Bool(b)) => a == b,
-        (Seen::Num(a), Seen::Num(b)) => a == b,
-        (Seen::Str(a), Seen::Str(b)) => a == b,
-        (Seen::Container(a), Seen::Container(b)) => std::ptr::eq(a, b),
+        (Operand::Nothing, Operand::Nothing) => true,
+        (Operand::Nothing, _) | (_, Operand::Nothing) => false,
+        (Operand::Node(a), Operand::Node(b)) => json_equal(a, b),
+        _ => matches!((a.number(), b.number()), (Some(a), Some(b)) if a == b),
+    }
+}
+
+/// `<`: only between two numbers or two strings. Strings compare by Unicode
+/// scalar value, which is the order of the bytes of UTF-8.
+fn less(a: Operand, b: Operand) -> bool {
+    match (a.number(), b.number(), a.string(), b.string()) {
+        (Some(a), Some(b), ..) => a < b,
+        (.., Some(a), Some(b)) => a < b,
         _ => false,
     }
 }
 
-/// `<`, `<=`, `>` and `>=`: only between two numbers or two strings.
-fn ordered(a: Seen, b: Seen, op: Op) -> bool {
-    use std::cmp::Ordering::{Equal, Greater, Less};
-    let order = match (a, b) {
-        (Seen::Num(a), Seen::Num(b)) => a.partial_cmp(&b),
-        // The order of JavaScript strings: by UTF-16 code unit.
-        (Seen::Str(a), Seen::Str(b)) => Some(a.encode_utf16().cmp(b.encode_utf16())),
-        _ => None,
-    };
-    matches!((order, op), (Some(Less), Op::Lt | Op::Le) | (Some(Greater), Op::Gt | Op::Ge) | (Some(Equal), Op::Le | Op::Ge))
+impl SubQuery {
+    /// Gives `out` each value of the query.
+    fn nodes<'a>(&self, root: &'a Value, current: &'a Value, out: &mut dyn FnMut(&'a Value)) {
+        let start = if self.absolute { root } else { current };
+        walk(root, start, &self.segments, &mut Vec::new(), &mut |node, _| out(node));
+    }
+
+    fn count(&self, root: &Value, current: &Value) -> usize {
+        let mut count = 0;
+        self.nodes(root, current, &mut |_| count += 1);
+        count
+    }
+
+    /// The value of the query, when it selects exactly one.
+    fn single<'a>(&self, root: &'a Value, current: &'a Value) -> Operand<'a> {
+        let mut found = Operand::Nothing;
+        let mut count = 0;
+        self.nodes(root, current, &mut |node| {
+            found = Operand::Node(node);
+            count += 1;
+        });
+        if count == 1 { found } else { Operand::Nothing }
+    }
+
+    /// A singular query has only name and index selectors, one for each
+    /// segment, and no descendant segment.
+    fn is_singular(&self) -> bool {
+        self.segments.iter().all(|segment| !segment.descendant && matches!(segment.selectors[..], [Selector::Name(_) | Selector::Index(_)]))
+    }
 }
 
-impl Operand {
-    fn see<'a>(&'a self, node: &'a Value) -> Seen<'a> {
+impl Comparable {
+    fn see<'a>(&'a self, root: &'a Value, current: &'a Value) -> Operand<'a> {
         match self {
-            Operand::Str(value) => Seen::Str(value),
-            Operand::Num(value) => Seen::Num(*value),
-            Operand::Bool(value) => Seen::Bool(*value),
-            Operand::Null => Seen::Null,
-            Operand::Path(keys) => {
-                let mut current = node;
-                for key in keys {
-                    let next = match (key, current) {
-                        (Key::Index(index), Value::Array(items)) => usize::try_from(*index).ok().and_then(|at| items.get(at)),
-                        (Key::Index(index), _) => current.get(&index.to_string()),
-                        (Key::Name(name), _) => current.get(name),
-                    };
-                    match next {
-                        Some(value) => current = value,
-                        None => return Seen::Nothing,
-                    }
+            Comparable::Literal(value) => Operand::Node(value),
+            Comparable::Query(query) | Comparable::ValueOf(query) => query.single(root, current),
+            Comparable::Count(query) => Operand::Number(query.count(root, current) as f64),
+            Comparable::Length(of) => match of.see(root, current) {
+                Operand::Node(Value::String(text)) => Operand::Number(text.chars().count() as f64),
+                Operand::Node(value @ (Value::Array(_) | Value::Object(_))) => Operand::Number(value.len() as f64),
+                _ => Operand::Nothing,
+            },
+        }
+    }
+}
+
+impl Logical {
+    fn holds(&self, root: &Value, current: &Value) -> bool {
+        match self {
+            Logical::Or(left, right) => left.holds(root, current) || right.holds(root, current),
+            Logical::And(left, right) => left.holds(root, current) && right.holds(root, current),
+            Logical::Not(operand) => !operand.holds(root, current),
+            Logical::Exists(query) => query.count(root, current) > 0,
+            Logical::Compare(left, op, right) => {
+                let (a, b) = (left.see(root, current), right.see(root, current));
+                match op {
+                    Op::Eq => equal(a, b),
+                    Op::Ne => !equal(a, b),
+                    Op::Lt => less(a, b),
+                    Op::Gt => less(b, a),
+                    Op::Le => less(a, b) || equal(a, b),
+                    Op::Ge => less(b, a) || equal(a, b),
                 }
-                match current {
-                    Value::Null => Seen::Null,
-                    Value::Bool(value) => Seen::Bool(*value),
-                    Value::Number(text) => Seen::Num(text.parse().unwrap_or(f64::NAN)),
-                    Value::String(text) => Seen::Str(text),
-                    Value::Array(_) | Value::Object(_) => Seen::Container(current),
+            }
+            Logical::Matches { text, pattern, full } => {
+                let Some(text) = text.see(root, current).string() else { return false };
+                let run = |pattern: &IRegexp| if *full { pattern.matches(text) } else { pattern.searches(text) };
+                match pattern {
+                    Pattern::Fixed(pattern) => pattern.as_ref().is_some_and(run),
+                    Pattern::From(from) => from.see(root, current).string().and_then(IRegexp::new).is_some_and(|pattern| run(&pattern)),
                 }
             }
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-enum Token {
-    At,
-    Dot,
-    Open,
-    Close,
-    BracketOpen,
-    BracketClose,
-    Op(Op),
-    And,
-    Or,
-    Not,
-    Str(String),
-    Num(String),
-    Ident(String),
+// --- The parser --------------------------------------------------------------
+
+/// What stands where a comparison or a test can have an operand.
+enum Parsed {
+    Literal(Value),
+    Query(SubQuery),
+    /// A function with a result of ValueType.
+    Value(Comparable),
+    /// A function with a result of LogicalType.
+    Logical(Box<Logical>),
 }
 
-fn is_ident_char(char: char) -> bool {
-    char.is_ascii_alphanumeric() || matches!(char, '_' | '-' | '$')
-}
-
-fn tokenize_filter(expression: &str) -> Result<Vec<Token>, String> {
-    let source: Vec<char> = expression.chars().collect();
-    let mut tokens = Vec::new();
-    let mut i = 0;
-    let starts = |at: usize, text: &str| source[at..].iter().copied().take(text.len()).eq(text.chars());
-
-    while i < source.len() {
-        let char = source[i];
-
-        if char.is_whitespace() {
-            i += 1;
-            continue;
-        }
-
-        if char == '\'' || char == '"' {
-            let mut value = String::new();
-            let mut j = i + 1;
-            while j < source.len() && source[j] != char {
-                if source[j] == '\\' {
-                    value.extend(source.get(j + 1));
-                    j += 2;
-                } else {
-                    value.push(source[j]);
-                    j += 1;
-                }
-            }
-            tokens.push(Token::Str(value));
-            i = j + 1;
-            continue;
-        }
-
-        // The longest first: `===` before `==`, `<=` before `<`.
-        let symbols = [
-            ("===", Token::Op(Op::Eq)),
-            ("!==", Token::Op(Op::Ne)),
-            ("==", Token::Op(Op::Eq)),
-            ("!=", Token::Op(Op::Ne)),
-            ("<=", Token::Op(Op::Le)),
-            (">=", Token::Op(Op::Ge)),
-            ("&&", Token::And),
-            ("||", Token::Or),
-            ("@", Token::At),
-            (".", Token::Dot),
-            ("[", Token::BracketOpen),
-            ("]", Token::BracketClose),
-            ("(", Token::Open),
-            (")", Token::Close),
-            ("<", Token::Op(Op::Lt)),
-            (">", Token::Op(Op::Gt)),
-            ("!", Token::Not),
-        ];
-        if let Some((text, token)) = symbols.iter().find(|(text, _)| starts(i, text)) {
-            tokens.push(token.clone());
-            i += text.len();
-            continue;
-        }
-
-        let digit_next = source.get(i + 1).is_some_and(|next| next.is_ascii_digit());
-        if char.is_ascii_digit() || (char == '-' && digit_next) {
-            let mut j = i + 1;
-            while j < source.len() && (source[j].is_ascii_digit() || source[j] == '.') {
-                j += 1;
-            }
-            tokens.push(Token::Num(source[i..j].iter().collect()));
-            i = j;
-            continue;
-        }
-
-        if is_ident_char(char) {
-            let mut j = i;
-            while j < source.len() && is_ident_char(source[j]) {
-                j += 1;
-            }
-            tokens.push(Token::Ident(source[i..j].iter().collect()));
-            i = j;
-            continue;
-        }
-
-        return Err(format!("Unexpected character '{char}' in filter: {expression}"));
-    }
-
-    Ok(tokens)
-}
-
-/// Reads the text between the brackets of `[?(…)]`.
-fn parse_filter(expression: &str) -> Result<Expr, String> {
-    let mut parser = FilterParser { tokens: tokenize_filter(expression)?, at: 0, expression };
-    let expr = parser.or()?;
-    if parser.at != parser.tokens.len() {
-        return Err(format!("Unexpected trailing tokens in filter: {expression}"));
-    }
-    Ok(expr)
-}
-
-struct FilterParser<'a> {
-    tokens: Vec<Token>,
+struct Parser<'a> {
+    source: &'a str,
+    /// A byte offset, at the start of a character.
     at: usize,
-    expression: &'a str,
+    /// How many `[` and `(` are open at `at`.
+    depth: usize,
 }
 
-impl FilterParser<'_> {
-    fn peek(&self) -> Option<&Token> {
-        self.tokens.get(self.at)
+/// The most `[` and `(` that one query has open at a time. The parser calls
+/// itself for each, so a query with no limit can use all of the stack, and
+/// an Overlay can come from a URL.
+const MAX_DEPTH: usize = 128;
+
+/// The first character of a name after a `.`: a letter, `_`, or a character
+/// that is not ASCII.
+fn is_name_first(char: char) -> bool {
+    char.is_ascii_alphabetic() || char == '_' || (char as u32) >= 0x80
+}
+
+impl Parser<'_> {
+    fn error(&self, what: &str) -> String {
+        format!("{what} at position {} of the JSONPath {}", self.source[..self.at].chars().count() + 1, self.source)
     }
 
-    fn advance(&mut self) -> Option<Token> {
-        let token = self.tokens.get(self.at).cloned();
-        self.at += 1;
-        token
+    fn peek(&self) -> Option<char> {
+        self.source[self.at..].chars().next()
     }
 
-    fn expect(&mut self, token: Token, text: &str) -> Result<(), String> {
-        match self.advance() {
-            Some(found) if found == token => Ok(()),
-            _ => Err(format!("Expected '{text}' in filter: {}", self.expression)),
+    fn next(&mut self) -> Option<char> {
+        let char = self.peek()?;
+        self.at += char.len_utf8();
+        Some(char)
+    }
+
+    fn eat(&mut self, char: char) -> Option<()> {
+        (self.peek() == Some(char)).then(|| self.at += char.len_utf8())
+    }
+
+    fn eat_text(&mut self, text: &str) -> bool {
+        let found = self.source[self.at..].starts_with(text);
+        if found {
+            self.at += text.len();
+        }
+        found
+    }
+
+    fn expect(&mut self, char: char) -> Result<(), String> {
+        self.eat(char).ok_or_else(|| self.error(&format!("Expected `{char}`")))
+    }
+
+    /// Blank space: a space, a tab, a line feed or a carriage return.
+    fn skip_space(&mut self) {
+        while let Some(' ' | '\t' | '\n' | '\r') = self.peek() {
+            self.at += 1;
         }
     }
 
-    fn or(&mut self) -> Result<Expr, String> {
+    /// `segments = *(S segment)`
+    fn segments(&mut self) -> Result<Vec<Segment>, String> {
+        let mut segments = Vec::new();
+        loop {
+            let before = self.at;
+            self.skip_space();
+            if !matches!(self.peek(), Some('.' | '[')) {
+                self.at = before;
+                return Ok(segments);
+            }
+            segments.push(self.segment()?);
+        }
+    }
+
+    fn segment(&mut self) -> Result<Segment, String> {
+        if self.eat_text("..") {
+            let selectors = match self.peek() {
+                Some('[') => self.bracketed()?,
+                _ => vec![self.shorthand()?],
+            };
+            return Ok(Segment { descendant: true, selectors });
+        }
+        let selectors = match self.eat('.') {
+            Some(()) => vec![self.shorthand()?],
+            None => self.bracketed()?,
+        };
+        Ok(Segment { descendant: false, selectors })
+    }
+
+    /// What follows a `.`: `*` or a name.
+    fn shorthand(&mut self) -> Result<Selector, String> {
+        if self.eat('*').is_some() {
+            return Ok(Selector::Wildcard);
+        }
+        let start = self.at;
+        if !self.peek().is_some_and(is_name_first) {
+            return Err(self.error("Expected a name or `*`"));
+        }
+        while self.peek().is_some_and(|char| is_name_first(char) || char.is_ascii_digit()) {
+            self.next();
+        }
+        Ok(Selector::Name(self.source[start..self.at].into()))
+    }
+
+    /// `"[" S selector *(S "," S selector) S "]"`
+    fn bracketed(&mut self) -> Result<Vec<Selector>, String> {
+        self.expect('[')?;
+        self.open()?;
+        let mut selectors = Vec::new();
+        loop {
+            self.skip_space();
+            selectors.push(self.selector()?);
+            self.skip_space();
+            match self.next() {
+                Some(',') => {}
+                Some(']') => {
+                    self.depth -= 1;
+                    return Ok(selectors);
+                }
+                _ => {
+                    return Err(self.error("Expected `,` or `]`"));
+                }
+            }
+        }
+    }
+
+    /// Counts a `[` or a `(` that the parser has just read.
+    fn open(&mut self) -> Result<(), String> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(self.error(&format!("More than {MAX_DEPTH} `[` and `(` are open")));
+        }
+        Ok(())
+    }
+
+    fn selector(&mut self) -> Result<Selector, String> {
+        match self.peek() {
+            Some('\'' | '"') => Ok(Selector::Name(self.string()?.into())),
+            Some('*') => {
+                self.at += 1;
+                Ok(Selector::Wildcard)
+            }
+            Some('?') => {
+                self.at += 1;
+                self.skip_space();
+                Ok(Selector::Filter(Box::new(self.or()?)))
+            }
+            _ => self.index_or_slice(),
+        }
+    }
+
+    /// `int`, or `[start S] ":" S [end S] [":" [S step]]`.
+    fn index_or_slice(&mut self) -> Result<Selector, String> {
+        let start = self.optional_int()?;
+        let after_start = self.at;
+        self.skip_space();
+        if self.eat(':').is_none() {
+            self.at = after_start;
+            return start.map(Selector::Index).ok_or_else(|| self.error("Expected a selector"));
+        }
+        self.skip_space();
+        let end = self.optional_int()?;
+        let after_end = self.at;
+        self.skip_space();
+        let step = if self.eat(':').is_some() {
+            self.skip_space();
+            self.optional_int()?
+        } else {
+            self.at = after_end;
+            None
+        };
+        Ok(Selector::Slice { start, end, step: step.unwrap_or(1) })
+    }
+
+    /// `int = "0" / (["-"] DIGIT1 *DIGIT)`, when one starts here.
+    fn optional_int(&mut self) -> Result<Option<i64>, String> {
+        let start = self.at;
+        let negative = self.eat('-').is_some();
+        let digits = self.at;
+        while self.peek().is_some_and(|char| char.is_ascii_digit()) {
+            self.at += 1;
+        }
+        let text = &self.source[digits..self.at];
+        if text.is_empty() {
+            if negative {
+                return Err(self.error("Expected a digit"));
+            }
+            return Ok(None);
+        }
+        if (text.starts_with('0') && text.len() > 1) || (negative && text == "0") {
+            self.at = start;
+            return Err(self.error("A whole number has no `0` at its start, and is not `-0`"));
+        }
+        match self.source[start..self.at].parse::<i64>() {
+            Ok(int) if (-MAX_INT..=MAX_INT).contains(&int) => Ok(Some(int)),
+            _ => {
+                self.at = start;
+                Err(self.error("The number is too large"))
+            }
+        }
+    }
+
+    /// A string in single or double quotes.
+    fn string(&mut self) -> Result<String, String> {
+        let Some(quote) = self.next() else { return Err(self.error("Expected a string")) };
+        let mut text = String::new();
+        loop {
+            match self.next() {
+                None => return Err(self.error("The string has no end")),
+                Some(char) if char == quote => return Ok(text),
+                Some('\\') => text.push(self.escape(quote)?),
+                Some(char) if (char as u32) < 0x20 => return Err(self.error("A string cannot have a control character")),
+                Some(char) => text.push(char),
+            }
+        }
+    }
+
+    /// The character of an escape, after its backslash.
+    fn escape(&mut self, quote: char) -> Result<char, String> {
+        match self.next() {
+            Some('b') => Ok('\u{8}'),
+            Some('f') => Ok('\u{c}'),
+            Some('n') => Ok('\n'),
+            Some('r') => Ok('\r'),
+            Some('t') => Ok('\t'),
+            Some(char @ ('/' | '\\')) => Ok(char),
+            Some(char @ ('\'' | '"')) if char == quote => Ok(char),
+            Some('u') => {
+                let high = self.hex4()?;
+                let code = match high {
+                    0xd800..0xdc00 => {
+                        if !self.eat_text("\\u") {
+                            return Err(self.error("Half of a surrogate pair"));
+                        }
+                        let low = self.hex4()?;
+                        if !(0xdc00..0xe000).contains(&low) {
+                            return Err(self.error("Half of a surrogate pair"));
+                        }
+                        0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00)
+                    }
+                    _ => high,
+                };
+                char::from_u32(code).ok_or_else(|| self.error("Half of a surrogate pair"))
+            }
+            _ => Err(self.error("An escape that JSONPath does not have")),
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, String> {
+        let digits = self.source.get(self.at..self.at + 4).filter(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let Some(digits) = digits else { return Err(self.error("Expected four hexadecimal digits")) };
+        self.at += 4;
+        u32::from_str_radix(digits, 16).map_err(|_| self.error("Expected four hexadecimal digits"))
+    }
+
+    // --- The filter ---
+
+    /// `logical-or-expr = logical-and-expr *(S "||" S logical-and-expr)`
+    fn or(&mut self) -> Result<Logical, String> {
         let mut left = self.and()?;
-        while self.peek() == Some(&Token::Or) {
-            self.at += 1;
-            left = Expr::Or(Box::new(left), Box::new(self.and()?));
+        loop {
+            let before = self.at;
+            self.skip_space();
+            if !self.eat_text("||") {
+                self.at = before;
+                return Ok(left);
+            }
+            self.skip_space();
+            left = Logical::Or(Box::new(left), Box::new(self.and()?));
         }
-        Ok(left)
     }
 
-    fn and(&mut self) -> Result<Expr, String> {
-        let mut left = self.unary()?;
-        while self.peek() == Some(&Token::And) {
-            self.at += 1;
-            left = Expr::And(Box::new(left), Box::new(self.unary()?));
+    /// `logical-and-expr = basic-expr *(S "&&" S basic-expr)`
+    fn and(&mut self) -> Result<Logical, String> {
+        let mut left = self.basic()?;
+        loop {
+            let before = self.at;
+            self.skip_space();
+            if !self.eat_text("&&") {
+                self.at = before;
+                return Ok(left);
+            }
+            self.skip_space();
+            left = Logical::And(Box::new(left), Box::new(self.basic()?));
         }
-        Ok(left)
     }
 
-    fn unary(&mut self) -> Result<Expr, String> {
-        if self.peek() == Some(&Token::Not) {
-            self.at += 1;
-            return Ok(Expr::Not(Box::new(self.unary()?)));
+    /// `basic-expr = paren-expr / comparison-expr / test-expr`
+    fn basic(&mut self) -> Result<Logical, String> {
+        if self.eat('!').is_some() {
+            self.skip_space();
+            let operand = if self.peek() == Some('(') {
+                self.paren()?
+            } else {
+                let operand = self.operand()?;
+                self.test(operand)?
+            };
+            return Ok(Logical::Not(Box::new(operand)));
         }
-        self.comparison()
-    }
-
-    fn comparison(&mut self) -> Result<Expr, String> {
-        if self.peek() == Some(&Token::Open) {
-            self.at += 1;
-            let inner = self.or()?;
-            self.expect(Token::Close, ")")?;
-            return Ok(inner);
+        if self.peek() == Some('(') {
+            return self.paren();
         }
 
         let left = self.operand()?;
-        if let Some(&Token::Op(op)) = self.peek() {
-            self.at += 1;
-            return Ok(Expr::Compare(left, op, self.operand()?));
-        }
-        Ok(Expr::Truthy(left))
+        let before = self.at;
+        self.skip_space();
+        let Some(op) = self.op() else {
+            self.at = before;
+            return self.test(left);
+        };
+        let left = self.comparable(left)?;
+        self.skip_space();
+        let right = self.operand()?;
+        Ok(Logical::Compare(left, op, self.comparable(right)?))
     }
 
-    fn operand(&mut self) -> Result<Operand, String> {
-        match self.advance() {
-            None => Err(format!("Unexpected end of filter: {}", self.expression)),
-            Some(Token::At) => {
-                let mut keys = Vec::new();
-                loop {
-                    match self.peek() {
-                        Some(Token::Dot) => {
-                            self.at += 1;
-                            match self.advance() {
-                                Some(Token::Ident(name)) => keys.push(Key::Name(name)),
-                                _ => return Err(format!("Expected identifier after '.' in filter: {}", self.expression)),
-                            }
-                        }
-                        Some(Token::BracketOpen) => {
-                            self.at += 1;
-                            match self.advance() {
-                                Some(Token::Str(name) | Token::Ident(name)) => keys.push(Key::Name(name)),
-                                Some(Token::Num(text)) => keys.push(match text.parse() {
-                                    Ok(index) => Key::Index(index),
-                                    Err(_) => Key::Name(text),
-                                }),
-                                _ => return Err(format!("Expected key after '[' in filter: {}", self.expression)),
-                            }
-                            self.expect(Token::BracketClose, "]")?;
-                        }
-                        _ => return Ok(Operand::Path(keys)),
+    /// `"(" S logical-expr S ")"`
+    fn paren(&mut self) -> Result<Logical, String> {
+        self.expect('(')?;
+        self.open()?;
+        self.skip_space();
+        let inner = self.or()?;
+        self.skip_space();
+        self.expect(')')?;
+        self.depth -= 1;
+        Ok(inner)
+    }
+
+    fn op(&mut self) -> Option<Op> {
+        // The longer first: `<=` before `<`.
+        [("==", Op::Eq), ("!=", Op::Ne), ("<=", Op::Le), (">=", Op::Ge), ("<", Op::Lt), (">", Op::Gt)]
+            .into_iter()
+            .find_map(|(text, op)| self.eat_text(text).then_some(op))
+    }
+
+    /// A test: a query, which is true when it selects a value, or a function
+    /// with a result of LogicalType.
+    fn test(&self, operand: Parsed) -> Result<Logical, String> {
+        match operand {
+            Parsed::Query(query) => Ok(Logical::Exists(query)),
+            Parsed::Logical(logical) => Ok(*logical),
+            Parsed::Literal(_) => Err(self.error("A literal alone is not a test. Compare it with a value")),
+            Parsed::Value(_) => Err(self.error("The result of this function is a value, not true or false. Compare it with a value")),
+        }
+    }
+
+    /// One side of a comparison, or an argument of ValueType: a literal, a
+    /// singular query, or a function with a result of ValueType.
+    fn comparable(&self, operand: Parsed) -> Result<Comparable, String> {
+        match operand {
+            Parsed::Literal(value) => Ok(Comparable::Literal(value)),
+            Parsed::Value(comparable) => Ok(comparable),
+            Parsed::Query(query) if query.is_singular() => Ok(Comparable::Query(query)),
+            Parsed::Query(_) => Err(self.error("A query that can select more than one value cannot be compared. Use only names and indexes")),
+            Parsed::Logical(_) => Err(self.error("The result of this function is true or false, and cannot be compared")),
+        }
+    }
+
+    /// A literal, a query from `@` or `$`, or a function call.
+    fn operand(&mut self) -> Result<Parsed, String> {
+        match self.peek() {
+            Some(start @ ('@' | '$')) => {
+                self.at += 1;
+                Ok(Parsed::Query(SubQuery { absolute: start == '$', segments: self.segments()? }))
+            }
+            Some('\'' | '"') => Ok(Parsed::Literal(Value::String(self.string()?.into()))),
+            Some('-' | '0'..='9') => self.number(),
+            Some('a'..='z') => {
+                let start = self.at;
+                while let Some('a'..='z' | '0'..='9' | '_') = self.peek() {
+                    self.at += 1;
+                }
+                let name = &self.source[start..self.at];
+                if self.eat('(').is_some() {
+                    return self.function(name);
+                }
+                match name {
+                    "true" => Ok(Parsed::Literal(Value::Bool(true))),
+                    "false" => Ok(Parsed::Literal(Value::Bool(false))),
+                    "null" => Ok(Parsed::Literal(Value::Null)),
+                    _ => {
+                        self.at = start;
+                        Err(self.error("Expected a value, a query or a function"))
                     }
                 }
             }
-            Some(Token::Str(value)) => Ok(Operand::Str(value)),
-            Some(Token::Num(text)) => Ok(Operand::Num(text.parse().unwrap_or(f64::NAN))),
-            Some(Token::Ident(name)) => Ok(match name.as_str() {
-                "true" => Operand::Bool(true),
-                "false" => Operand::Bool(false),
-                "null" => Operand::Null,
-                _ => Operand::Str(name),
-            }),
-            Some(token) => Err(format!("Unexpected token '{token:?}' in filter: {}", self.expression)),
+            _ => Err(self.error("Expected a value, a query or a function")),
+        }
+    }
+
+    /// `number = (int / "-0") [ frac ] [ exp ]`
+    fn number(&mut self) -> Result<Parsed, String> {
+        let start = self.at;
+        let _ = self.eat('-');
+        match self.peek() {
+            Some('0') => self.at += 1,
+            Some('1'..='9') => self.digits()?,
+            _ => return Err(self.error("Expected a digit")),
+        }
+        if self.eat('.').is_some() {
+            self.digits()?;
+        }
+        if let Some('e' | 'E') = self.peek() {
+            self.at += 1;
+            if let Some('-' | '+') = self.peek() {
+                self.at += 1;
+            }
+            self.digits()?;
+        }
+        Ok(Parsed::Literal(Value::Number(self.source[start..self.at].into())))
+    }
+
+    /// One digit or more.
+    fn digits(&mut self) -> Result<(), String> {
+        let start = self.at;
+        while let Some('0'..='9') = self.peek() {
+            self.at += 1;
+        }
+        if self.at == start { Err(self.error("Expected a digit")) } else { Ok(()) }
+    }
+
+    /// The call of the function `name`, after its `(`. The arguments have
+    /// the types that the function declares (section 2.4).
+    fn function(&mut self, name: &str) -> Result<Parsed, String> {
+        // The `(` of a call is open too: `length` takes the value of a
+        // `length`, so calls can be in calls.
+        self.open()?;
+        self.skip_space();
+        let parsed = match name {
+            "length" => Parsed::Value(Comparable::Length(Box::new(self.value_argument()?))),
+            "count" => Parsed::Value(Comparable::Count(self.nodes_argument()?)),
+            "value" => Parsed::Value(Comparable::ValueOf(self.nodes_argument()?)),
+            "match" | "search" => {
+                let text = self.value_argument()?;
+                self.skip_space();
+                self.expect(',')?;
+                self.skip_space();
+                let pattern = match self.value_argument()? {
+                    Comparable::Literal(Value::String(pattern)) => Pattern::Fixed(IRegexp::new(&pattern)),
+                    Comparable::Literal(_) => Pattern::Fixed(None),
+                    from => Pattern::From(from),
+                };
+                Parsed::Logical(Box::new(Logical::Matches { text, pattern, full: name == "match" }))
+            }
+            _ => return Err(self.error(&format!("JSONPath has no function `{name}`. It has `length`, `count`, `match`, `search` and `value`"))),
+        };
+        self.skip_space();
+        self.expect(')')?;
+        self.depth -= 1;
+        Ok(parsed)
+    }
+
+    /// An argument of ValueType.
+    fn value_argument(&mut self) -> Result<Comparable, String> {
+        let operand = self.operand()?;
+        self.comparable(operand)
+    }
+
+    /// An argument of NodesType: a query.
+    fn nodes_argument(&mut self) -> Result<SubQuery, String> {
+        match self.operand()? {
+            Parsed::Query(query) => Ok(query),
+            _ => Err(self.error("The argument of this function is a query")),
         }
     }
 }
@@ -644,24 +848,24 @@ mod tests {
         "info": {"title": "T", "version": "1.0.0"},
         "servers": [{"url": "a", "description": "Dev"}, {"url": "b", "description": "Prod"}],
         "paths": {
-            "/pets": {"get": {"summary": "List", "deprecated": true, "responses": {"200": {"description": "ok"}, "404": {"description": "no"}}}},
-            "/pets/{id}": {"get": {"summary": "One"}, "delete": {"x-weight": 5}}
+            "/pets": {"get": {"summary": "List", "deprecated": true, "tags": ["pets", "x"], "responses": {"200": {"description": "ok"}, "404": {"description": "no"}}}},
+            "/pets/{id}": {"get": {"summary": "One", "deprecated": false}, "delete": {"x-weight": 5}}
         }
     }"#;
 
     /// The JSON of each match.
-    fn find(expression: &str) -> Vec<String> {
-        let mut root = Value::parse(DOC.to_string()).unwrap();
-        let paths = Query::parse(expression).unwrap().paths(&root);
-        paths.iter().map(|path| root.at_mut(path).unwrap().to_json(0)).collect()
+    fn find(query: &str) -> Vec<String> {
+        let root = Value::parse(DOC.to_string()).unwrap();
+        let paths = Query::parse(query).unwrap_or_else(|error| panic!("{error}")).paths(&root);
+        paths.iter().map(|path| root.at(path).unwrap().to_json(0)).collect()
     }
 
     #[test]
     fn children() {
         assert_eq!(find("$.info.title"), ["\"T\""]);
-        assert_eq!(find("info.title"), ["\"T\""]);
-        assert_eq!(find("$['info']['version']"), ["\"1.0.0\""]);
+        assert_eq!(find("$['info'][\"version\"]"), ["\"1.0.0\""]);
         assert_eq!(find("$.paths['/pets'].get.summary"), ["\"List\""]);
+        assert_eq!(find("$.paths['/pets'].get.responses['404'].description"), ["\"no\""]);
         assert_eq!(find("$.info.missing"), [] as [&str; 0]);
         assert_eq!(find("$"), [Value::parse(DOC.to_string()).unwrap().to_json(0)]);
     }
@@ -676,38 +880,101 @@ mod tests {
     }
 
     #[test]
-    fn indexes_and_unions() {
+    fn indexes_slices_and_more_than_one_selector() {
         assert_eq!(find("$.servers[0].url"), ["\"a\""]);
         assert_eq!(find("$.servers[-1].url"), ["\"b\""]);
         assert_eq!(find("$.servers[1,0].url"), ["\"b\"", "\"a\""]);
         assert_eq!(find("$.servers[2]"), [] as [&str; 0]);
+        assert_eq!(find("$.servers[::-1].url"), ["\"b\"", "\"a\""]);
+        assert_eq!(find("$.servers[1:].url"), ["\"b\""]);
         assert_eq!(find("$.info['title','version']"), ["\"T\"", "\"1.0.0\""]);
-        assert_eq!(find("$.paths['/pets'].get.responses[404].description"), ["\"no\""]);
-        // A quote after a backslash is a part of the key, and the comma after
-        // the key still splits the union.
-        let root = Value::parse(r#"{"info":{"it's":1,"title":"T","a,b":2}}"#.to_string()).unwrap();
-        assert_eq!(Query::parse(r"$.info['it\'s','title']").unwrap().paths(&root).len(), 2);
-        assert_eq!(Query::parse("$.info['a,b','title']").unwrap().paths(&root).len(), 2);
+        // An index is not the name of a member.
+        assert_eq!(find("$.paths['/pets'].get.responses[404]"), [] as [&str; 0]);
     }
 
     #[test]
     fn filters() {
         assert_eq!(find("$.servers[?(@.description == 'Dev')].url"), ["\"a\""]);
-        assert_eq!(find("$.servers[?( @.description != \"Dev\" )].url"), ["\"b\""]);
-        assert_eq!(find("$.paths.*[?(@.deprecated)].summary"), ["\"List\""]);
-        assert_eq!(find("$.paths.*[?(!@.deprecated)].summary"), ["\"One\""]);
+        assert_eq!(find("$.servers[?@.description != \"Dev\"].url"), ["\"b\""]);
+        // A query alone is true when the value is there, whatever it is.
+        assert_eq!(find("$.paths.*[?@.deprecated].summary"), ["\"List\"", "\"One\""]);
+        assert_eq!(find("$.paths.*[?@.deprecated == true].summary"), ["\"List\""]);
+        assert_eq!(find("$.paths.*[?!@.deprecated]"), ["{\"x-weight\":5}"]);
         assert_eq!(find("$.paths.*[?(@['x-weight'] >= 5)]"), ["{\"x-weight\":5}"]);
-        assert_eq!(find("$.paths.*[?(@['x-weight'] > 5 || @.summary === 'One')].summary"), ["\"One\""]);
-        assert_eq!(find("$.paths.*[?(@.deprecated == true && (@.summary == 'List'))].summary"), ["\"List\""]);
-        assert_eq!(find("$..[?(@.url == 'b')].description"), ["\"Prod\""]);
+        assert_eq!(find("$.paths.*[?@['x-weight'] > 5 || @.summary == 'One'].summary"), ["\"One\""]);
+        assert_eq!(find("$..[?@.url == 'b'].description"), ["\"Prod\""]);
+        assert_eq!(find("$.paths[?@.get.tags[?@ == 'pets']].get.summary"), ["\"List\""]);
+        assert_eq!(find("$.paths.*.get.tags[?@ == 'x']"), ["\"x\""]);
+        assert_eq!(find("$.servers[?@.url == $.servers[1].url].description"), ["\"Prod\""]);
         // A path that leads nowhere is not an error.
-        assert_eq!(find("$..[?(@.a.b.c == 1)]"), [] as [&str; 0]);
+        assert_eq!(find("$..[?@.a.b.c == 1]"), [] as [&str; 0]);
+    }
+
+    #[test]
+    fn functions() {
+        assert_eq!(find("$.paths[?match(@.get.summary, 'L.*')].get.summary"), ["\"List\""]);
+        assert_eq!(find("$.paths[?search(@.get.summary, 'n')].get.summary"), ["\"One\""]);
+        assert_eq!(find("$.paths[?length(@.get.tags) == 2].get.summary"), ["\"List\""]);
+        assert_eq!(find("$.paths[?count(@.*) > 1].get.summary"), ["\"One\""]);
+        assert_eq!(find("$.paths[?value(@..['x-weight']) == 5].get.summary"), ["\"One\""]);
+    }
+
+    #[test]
+    fn a_query_has_a_limit_on_what_is_open() {
+        let parens = |count: usize| format!("$[?{}@.a{}]", "(".repeat(count), ")".repeat(count));
+        assert!(Query::parse(&parens(100)).is_ok());
+        assert!(Query::parse(&parens(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
+
+        let filters = |count: usize| format!("${}{}", "[?@".repeat(count), "]".repeat(count));
+        assert!(Query::parse(&filters(100)).is_ok());
+        assert!(Query::parse(&filters(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
+
+        let calls = |count: usize| format!("$[?{}@.a{} == 1]", "length(".repeat(count), ")".repeat(count));
+        assert!(Query::parse(&calls(100)).is_ok());
+        assert!(Query::parse(&calls(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
+
+        // What is closed does not count: many segments, one after the other.
+        assert!(Query::parse(&format!("${}", "[?(@.a)]".repeat(1000))).is_ok());
     }
 
     #[test]
     fn errors() {
-        for expression in ["$.", "$..", "$.a[", "$.a[]", "$.a[?(@.b ==)]", "$.a[?@.b]", "$.a[?(@.b ~ 1)]", "$.a[?(@.b == 1 2)]"] {
-            assert!(Query::parse(expression).is_err(), "{expression}");
+        for query in [
+            "info.title",
+            "$.",
+            "$..",
+            "$.a[",
+            "$.a[]",
+            "$ ",
+            " $",
+            "$.a[?(@.b ==)]",
+            "$.a[?(@.b === 1)]",
+            "$.a[?(@.b ~ 1)]",
+            "$.a[?(@.b == 1 2)]",
+            "$.a[?@.b == x]",
+            "$.a[?@.* == 1]",
+            "$.a[?length(@.b)]",
+            "$.a[?match(@.b, 'x') == true]",
+            "$.a[?count(1) == 1]",
+            "$.a[?unknown(@.b)]",
+            "$.a[01]",
+            "$.a[-0]",
+            "$['a\\x']",
+            "$.a[9007199254740992]",
+        ] {
+            assert!(Query::parse(query).is_err(), "{query}");
         }
+    }
+
+    #[test]
+    fn an_error_says_where() {
+        assert_eq!(Query::parse("$.a[?@.b === 1]").unwrap_err(), "Expected a value, a query or a function at position 12 of the JSONPath $.a[?@.b === 1]");
+    }
+
+    #[test]
+    fn normalized_paths() {
+        let root = Value::parse(r#"{"a":[1,{"it's":2,"b\\c\n":3}]}"#.to_string()).unwrap();
+        let paths: Vec<String> = Query::parse("$..*").unwrap().paths(&root).iter().map(|path| normalized_path(&root, path)).collect();
+        assert_eq!(paths, ["$['a']", "$['a'][0]", "$['a'][1]", "$['a'][1]['it\\'s']", "$['a'][1]['b\\\\c\\n']"]);
     }
 }

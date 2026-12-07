@@ -389,10 +389,12 @@ skmtc overlay --project <project> --json                   # the schema that gen
 skmtc generate <project> --overlay fixes.yaml --json       # other overlays for one run
 ```
 
-An OpenAPI Overlay is a JSON or YAML file with a list of actions. Each
-action has a JSONPath `target`, and an `update` to merge into each
-value that the target finds, or `remove: true`. Use one when the
-OpenAPI document is wrong and you cannot change it.
+An OpenAPI Overlay (1.0, 1.1 or 1.2) is a JSON or YAML file with
+`overlay`, `info` and a list of actions. Each action has a JSONPath
+`target`. It also has an `update` to merge into each value that the
+target finds, a `copy` (1.1) to merge a value of the document into it,
+or `remove: true`. Use one when the OpenAPI document is wrong and you
+cannot change it.
 
 To apply overlays on each run, list them in the project config, next
 to `source`:
@@ -416,16 +418,20 @@ Key facts:
 - **Targets are for the document as its author wrote it.** For a
   Swagger 2 document, write Swagger 2 paths.
 - **`generate` stops when an action fails**, with exit `1`: it never
-  generates from a schema with a part of its overlays. An `update` on
-  a string or a number fails. Point the target at the object that
-  holds the value.
+  generates from a schema with a part of its overlays. A file that is
+  not an Overlay of its version also stops it: the message says why.
+- **`update` and `copy` merge by kind** in an Overlay 1.1 or 1.2. An
+  object takes an object, an array takes any value at its end, and a
+  string, a number, a boolean or `null` takes one of these four. In a
+  merge of two objects, a string cannot take an array: remove the
+  member first. An Overlay 1.0 cannot update a string or a number.
 - **A target that finds nothing is a warning** on stderr. The usual
   cause is that the vendor renamed the value.
 - **`skmtc overlay` exits `0`** when it wrote the document, `1` with
   `--strict` when an action failed, and `2` for every other failure.
   `--json` gives `{ failed, overlays: [{ source, error, actions:
-  [{ target, matches, error }] }], document }`. `document` is `null`
-  when `failed` is `true`.
+  [{ target, matches, error, warning }] }], document }`. `document` is
+  `null` when `failed` is `true`.
 - **A change to a local overlay file starts a new run** in
   `skmtc dev`.
 - **`generate --json` prints `{ type: "failed", projectName, stage:
@@ -434,8 +440,12 @@ Key facts:
   that fails, and go on.
 - **skmtc-hub does not apply overlays yet.** `push` and
   `project create` do not send `overlays`, and print a warning.
-- **JSONPath:** `$.a.b`, `['a/b']`, `.*`, `..name`, `[0]`, `[-1]`,
-  `['a','b']`, and filters such as `[?(@.deprecated == true)]`.
+- **JSONPath is RFC 9535, and nothing more:** `$.a.b`, `['a/b']`,
+  `.*`, `..name`, `[0]`, `[-1]`, `[1:3]`, `['a','b']`, and filters such
+  as `[?@.deprecated == true]` and `[?match(@.name, 'get.*')]`. A
+  target starts with `$`. A name with a `-` goes in brackets:
+  `$.info['x-status']`. `[?@.deprecated]` is true when the member is
+  there, for `false` too.
 
 <!-- topic convert: Convert an OpenAPI document to another version of OpenAPI -->
 ## Converting an OpenAPI document to another version

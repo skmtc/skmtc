@@ -115,7 +115,7 @@ than the generation.
 
 ### `--overlay <overlay>`
 
-Apply an [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
+Apply an [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.2.0.html)
 document to the schema before generation. The value is a path or an
 http(s) URL. A relative path starts at the Skmtc root. Give the flag
 one time for each overlay: the overlays apply in the order of the
@@ -341,7 +341,7 @@ prints this object, prints the reason on stderr too, and exits 1:
   "type": "failed",
   "projectName": "my-api",
   "stage": "schema",
-  "reason": "could not apply the overlays:\n  fixes.yaml: $.info.title: Cannot apply an update to a non-object value"
+  "reason": "could not apply the overlays:\n  fixes.yaml: $.info.title: The target selects a primitive value, which takes only a primitive value. The new value is an object"
 }
 ```
 

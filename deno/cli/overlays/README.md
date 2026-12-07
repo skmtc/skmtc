@@ -7,8 +7,8 @@ in `skmtc-overlays/` at the root of this repository, made with
 `skmtc-overlays/build-wasm.sh`.
 
 - Rust: 1.100.0
-- Size: 770,215 bytes
-- SHA-256: `43959982ee7b8bdde50bcbae507f76a1073b14d0612ae9c56d27e4d876705a42`
+- Size: 884,997 bytes
+- SHA-256: `f45e5624cd433c2426d61f71595fd160c411ce48880da23c2d612c4b7709d797`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-overlays` workflow runs the
@@ -21,10 +21,11 @@ changes.
 
 The module is in part a translation of other projects:
 
-- The actions and the JSONPath are a translation of `@skmtc/openapi-overlays`
-  (`deno/openapi-overlays`), a port of
+- The merge of an Overlay 1.0 started as a translation of
+  `@skmtc/openapi-overlays` (`deno/openapi-overlays`), a port of
   [openapi-overlays-js](https://github.com/lornajane/openapi-overlays-js) by
-  Lorna Mitchell (Apache-2.0).
+  Lorna Mitchell (Apache-2.0). The JSONPath is not a translation: it is
+  written from RFC 9535.
 - The YAML reader is the one of `skmtc-lint`.
   `../lint/THIRD_PARTY_NOTICES.md` has the copyright notices and licenses of
   the projects that it is a translation of.

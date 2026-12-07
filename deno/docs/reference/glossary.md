@@ -426,10 +426,10 @@ type-integrity check.
 
 ### Overlay
 
-An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
-document: a list of actions that change an OpenAPI document. Each
-action has a JSONPath `target`, and an `update` to merge or
-`remove: true`. A project lists its overlays in `overlays` of
+An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.2.0.html)
+document of version 1.0, 1.1 or 1.2: a list of actions that change an
+OpenAPI document. Each action has a JSONPath `target` (RFC 9535), and
+an `update` or a `copy` to merge, or `remove: true`. A project lists its overlays in `overlays` of
 `skmtc.config.json`, and Skmtc applies them to the schema before it
 generates. `skmtc overlay` applies them and prints the result. See
 [How to apply overlays](../using/how-to/apply-overlays.md).

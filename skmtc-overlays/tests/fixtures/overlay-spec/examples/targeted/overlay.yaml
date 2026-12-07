@@ -1,0 +1,29 @@
+overlay: 1.2.0
+info:
+  title: The targeted, wildcard and array modification examples, as one Overlay
+  version: 1.0.0
+actions:
+  - target: $.paths['/foo'].get.description
+    update: This is the new description
+  - target: $.paths['/bar'].get.description
+    update: This is the updated description
+  - target: $.paths['/bar']
+    update:
+      post:
+        description: This is an updated description of a child object
+        x-safe: false
+  - target: $.paths.*.get
+    update:
+      x-safe: true
+  - target: $.paths.*.get.parameters[?@.name=='filter' && @.in=='query']
+    update:
+      schema:
+        $ref: '#/components/schemas/filterSchema'
+  - target: $.paths.*.get.parameters
+    update:
+      name: newParam
+      in: query
+  - target: $.paths.*.get.parameters[?@.name == 'dummy']
+    remove: true
+  - target: $.paths.*.get.tags[?@ == 'dummy']
+    remove: true

@@ -1,0 +1,20 @@
+openapi: 3.2.0
+info:
+  title: Example API
+  version: 1.0.0
+paths:
+  /foo:
+    get:
+      description: Foo
+      parameters:
+        - name: filter
+          in: query
+        - name: dummy
+          in: query
+      tags: [dummy, kept]
+  /bar:
+    get:
+      description: Bar
+      parameters:
+        - name: dummy
+          in: header

@@ -103,6 +103,11 @@ impl Value {
     }
 
     /// The value at a path of child positions.
+    pub fn at(&self, path: &[u32]) -> Option<&Value> {
+        path.iter().try_fold(self, |value, &position| value.child(position as usize))
+    }
+
+    /// The value at a path of child positions.
     pub fn at_mut(&mut self, path: &[u32]) -> Option<&mut Value> {
         path.iter().try_fold(self, |value, &position| value.child_mut(position as usize))
     }
@@ -160,6 +165,20 @@ impl Value {
                 out.push('}');
             }
         }
+    }
+}
+
+/// Two values are the same JSON: numbers by their value (`1` and `1.0`),
+/// and objects with no regard to the order of their members.
+pub fn json_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => a == b || matches!((a.parse::<f64>(), b.parse::<f64>()), (Ok(a), Ok(b)) if a == b),
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| json_equal(a, b)),
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len() && a.iter().all(|(key, a)| b.iter().find(|(name, _)| name == key).is_some_and(|(_, b)| json_equal(a, b)))
+        }
+        (Value::Array(_) | Value::Object(_) | Value::Number(_), _) => false,
+        _ => a == b,
     }
 }
 
@@ -284,6 +303,15 @@ mod tests {
     fn writes_the_layout_of_json_stringify() {
         let value = Value::parse(r#"{"a":[1,{"b":[]}],"c":{}}"#.to_string()).unwrap();
         assert_eq!(value.to_json(2), "{\n  \"a\": [\n    1,\n    {\n      \"b\": []\n    }\n  ],\n  \"c\": {}\n}");
+    }
+
+    #[test]
+    fn json_equal_compares_numbers_by_value_and_objects_without_order() {
+        let read = |source: &str| Value::parse(source.to_string()).unwrap();
+        assert!(json_equal(&read(r#"{"a":1,"b":[1.0,{"c":null}]}"#), &read(r#"{"b":[1,{"c":null}],"a":1e0}"#)));
+        assert!(!json_equal(&read(r#"{"a":[1,2]}"#), &read(r#"{"a":[2,1]}"#)));
+        assert!(!json_equal(&read(r#"{"a":1}"#), &read(r#"{"a":1,"b":2}"#)));
+        assert!(!json_equal(&read(r#"["1"]"#), &read("[1]")));
     }
 
     #[test]

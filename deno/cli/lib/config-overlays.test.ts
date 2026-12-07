@@ -59,7 +59,7 @@ Deno.test('generate applies the overlays of the config to the schema, in order',
     await Deno.mkdir(join(tempRoot, 'overlays'))
     await Deno.writeTextFile(
       join(tempRoot, 'overlays', 'title.yaml'),
-      'overlay: 1.0.0\nactions:\n  - target: $.info\n    update:\n      title: cats\n'
+      'overlay: 1.0.0\ninfo:\n  title: T\n  version: 1.0.0\nactions:\n  - target: $.info\n    update:\n      title: cats\n'
     )
 
     const { document, fileType, stderr } = await readSchema('pets')
@@ -100,7 +100,8 @@ Deno.test('generate warns for a target that matches nothing and goes on', async 
     await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
     await Deno.writeTextFile(
       join(tempRoot, 'stale.json'),
-      JSON.stringify({ overlay: '1.0.0', actions: [{ target: '$.components.schemas.Gone', remove: true }] })
+      JSON.stringify({ overlay: '1.0.0',
+      info: { title: 'T', version: '1' }, actions: [{ target: '$.components.schemas.Gone', remove: true }] })
     )
 
     const { document, stderr } = await readSchema('pets')
@@ -117,12 +118,13 @@ Deno.test('generate stops for an action that fails, and for an overlay that it c
     await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
     await Deno.writeTextFile(
       join(tempRoot, 'fails.json'),
-      JSON.stringify({ overlay: '1.0.0', actions: [{ target: '$.info.title', update: { a: 1 } }] })
+      JSON.stringify({ overlay: '1.0.0',
+      info: { title: 'T', version: '1' }, actions: [{ target: '$.info.title', update: { a: 1 } }] })
     )
 
     const failed = await assertRejects(() => readSchema('fails'), OverlayError)
 
-    assertStringIncludes(failed.message, 'fails.json: $.info.title: Cannot apply an update to a non-object value')
+    assertStringIncludes(failed.message, 'fails.json: $.info.title: Cannot apply an update to a value that is not an object or an array')
 
     await assertRejects(() => readSchema('missing'), OverlayError, 'could not read the overlay missing.json')
   })
