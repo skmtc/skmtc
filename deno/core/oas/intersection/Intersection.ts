@@ -219,8 +219,8 @@ const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
     properties: ref.properties,
     required: ref.required,
     additionalProperties: ref.additionalProperties,
-    minProperties: ref.minProperties,
-    maxProperties: ref.maxProperties
+    minProperties: fromUndefined(ref.minProperties),
+    maxProperties: fromUndefined(ref.maxProperties)
   })
   member.stackTrail = ref.stackTrail
 

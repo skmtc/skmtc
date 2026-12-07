@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -127,8 +128,8 @@ const toParsedObject = <Nullable extends boolean | undefined>({
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),
           nullable,
-          example,
-          enums,
+          example: fromUndefined(example),
+          enums: fromUndefined(enums),
           properties: stackTrail.trace('properties', st =>
             toOptionalSchemasV3({
               schemas: properties,
@@ -137,13 +138,13 @@ const toParsedObject = <Nullable extends boolean | undefined>({
             })
           ),
           required,
-          maxProperties,
-          minProperties,
+          maxProperties: fromUndefined(maxProperties),
+          minProperties: fromUndefined(minProperties),
           additionalProperties: stackTrail.trace('additionalProperties', st =>
             toAdditionalPropertiesV3({ additionalProperties, stackTrail: st, context })
           ),
           extensionFields,
-          default: defaultValue,
+          default: fromUndefined(defaultValue),
           deprecated,
           readOnly,
           writeOnly

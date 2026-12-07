@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from '@/oas/array/Array.ts'
@@ -190,7 +191,7 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
           title: toProse(title),
           description: toProse(description),
           nullable,
-          defaultValue,
+          defaultValue: fromUndefined(defaultValue),
           items: stackTrail.trace('items', st => {
             // `items` is optional in JSON Schema 2020-12: an array schema
             // without it has unknown items — `{}` falls through toSchemaV3
@@ -198,11 +199,11 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
             return toSchemaV3({ schema: items ?? {}, stackTrail: st, context })
           }),
           extensionFields,
-          example,
+          example: fromUndefined(example),
           uniqueItems,
-          maxItems,
-          minItems,
-          enums,
+          maxItems: fromUndefined(maxItems),
+          minItems: fromUndefined(minItems),
+          enums: fromUndefined(enums),
           readOnly,
           writeOnly,
           deprecated

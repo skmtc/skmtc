@@ -667,9 +667,15 @@ Open, in order:
    to `nothing`, `undefined` still "no override"). Still open: gen-md-docs's
    `toText` and the other trims in the stock generators can go, and the
    JSDoc output change on the stock tests is not measured.
-   Step 2 of the same move is also open: the constructor inputs become
-   required `Maybe` values, with no `undefined`, for every `Maybe` field.
-   About 1,825 construction sites in core's tests then need the values.
+   The parsers also convert the other `Maybe` fields where they read them,
+   with `fromUndefined`: 102 sites in 18 files (`format`, `default`,
+   `example`, `enums` and the limits). The constructors still call
+   `fromUndefined`, so a field that is left out reads as `nothing`. For
+   these fields each value is thus converted two times until step 2.
+   Step 2 of the same move is open: the constructor inputs become required
+   `Maybe` values, with no `undefined`, and the constructors convert
+   nothing. About 1,825 construction sites in core's tests then need the
+   values, and 17 parser sites that leave fields out (`new OasString({})`).
 3. The structure pass: the valibot and arktype ports added module-level
    string helpers (`toBooleanEnum`, `toEnumSyntax`, `toMemberlessEnum`);
    make them parts. Lint rules for the proven patterns.

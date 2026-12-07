@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -256,16 +257,16 @@ export const toParsedString = <Nullable extends boolean | undefined>({
         {
           title: toProse(title),
           description: toProse(description),
-          enums,
+          enums: fromUndefined(enums),
           nullable,
-          example,
-          format,
-          maxLength,
-          minLength,
-          pattern,
+          example: fromUndefined(example),
+          format: fromUndefined(format),
+          maxLength: fromUndefined(maxLength),
+          minLength: fromUndefined(minLength),
+          pattern: fromUndefined(pattern),
           readOnly,
           writeOnly,
-          default: defaultValue,
+          default: fromUndefined(defaultValue),
           extensionFields,
           deprecated
         },
