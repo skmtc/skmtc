@@ -29,7 +29,7 @@ class ProgramDocument {
   /** The names under `components.securitySchemes`. */
   schemes: string[]
   /** The document root's extensions, for `x-forge-commands` and `x-forge-group-info`. */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor({ context }: ProgramSettingsArgs) {
     const document = new OpenApiDocument({ context }).value
@@ -37,7 +37,7 @@ class ProgramDocument {
     this.name = document.info.title
     this.version = document.info.version
     this.description = document.info.description
-    this.schemes = Object.keys(document.components?.securitySchemes ?? {})
+    this.schemes = Object.keys(document.components.securitySchemes)
     this.extensionFields = document.extensionFields
   }
 }
@@ -66,7 +66,7 @@ export class ProgramSettings {
   /** When set, replaces the `security` of the document and of every operation (spec R28). */
   security: string[][] | undefined
   /** The document root's extensions, for `x-forge-commands` and `x-forge-group-info`. */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor({ context }: ProgramSettingsArgs) {
     const enrichment = toGeneratorEnrichment(context, denoJson.name, generatorEnrichmentSchema) ?? {}

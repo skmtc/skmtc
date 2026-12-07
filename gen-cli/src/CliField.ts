@@ -1,6 +1,6 @@
-import type { OasParameter, OasSchema } from '@skmtc/core'
-import { omitNothing } from './omitNothing.ts'
+import { type Maybe, Nothing, nothing, type OasParameter, type OasSchema } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
+import { CliProse } from './CliProse.ts'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
 import { type ExtensionFieldsArgs, ForgeParameterExtensions, ForgeSchemaExtensions } from './ForgeExtensions.ts'
@@ -18,7 +18,7 @@ type CliFieldValues = {
   name: CliWords
   named: boolean
   short: string | undefined
-  description: string
+  description: Maybe<string>
   required: boolean
   mandatory: boolean
   deprecated: boolean
@@ -59,7 +59,8 @@ export class CliField {
   /** Whether the name came from an override, so a clash is an error (spec R15). */
   named: boolean
   short: string | undefined
-  description: string
+  /** `nothing` when the field has no description. */
+  description: Maybe<string>
   /** Whether the API requires the value. `--schema` prints it. */
   required: boolean
   /** Whether commander requires the option. A body property is never mandatory: `--body` can carry it. */
@@ -155,22 +156,22 @@ type SchemaDocumentArgs = {
  * property's. An override wins over each of these.
  */
 class SchemaDocument {
-  /** Not trimmed. `''` when there is none. */
-  description: string
+  /** Not trimmed. */
+  description: Maybe<string>
   deprecated: boolean
   /** `x-forge-sensitive`. */
   sensitive: boolean
-  /** Shown in help only (spec R12). */
+  /** Shown in help only (spec R12). `nothing` when the schema has none. */
   shownDefault: unknown
   problems: string[]
 
   constructor({ schema }: SchemaDocumentArgs) {
     const forgeSchema = new ForgeSchemaExtensions({ extensionFields: schema.extensionFields })
 
-    this.description = omitNothing(schema.description) ?? ''
+    this.description = schema.description
     this.deprecated = 'deprecated' in schema && schema.deprecated === true
     this.sensitive = forgeSchema.sensitive ?? false
-    this.shownDefault = 'default' in schema ? omitNothing(schema.default) : undefined
+    this.shownDefault = 'default' in schema ? schema.default : nothing
     this.problems = forgeSchema.problems
   }
 }
@@ -194,7 +195,7 @@ class ParameterDocument {
   /** A path parameter is required when the document does not say. */
   required: boolean
   /** The parameter's description, else its schema's. Not trimmed. */
-  description: string
+  description: Maybe<string>
   deprecated: boolean
   /** `x-forge-sensitive` on the schema. */
   sensitive: boolean
@@ -217,7 +218,7 @@ class ParameterDocument {
       .otherwise(() => 'query')
     this.rename = forgeParameter.name
     this.required = parameter.required ?? parameter.location === 'path'
-    this.description = omitNothing(parameter.description) ?? schemaDocument.description
+    this.description = Nothing.is(parameter.description) ? schemaDocument.description : parameter.description
     this.deprecated = parameter.deprecated ?? false
     this.sensitive = schemaDocument.sensitive
     this.explode = parameter.explode ?? true
@@ -257,7 +258,7 @@ export class CliParameterField extends CliField {
       name: name.words,
       named: name.named,
       short: override.short,
-      description: (override.description ?? document.description).trim(),
+      description: new CliProse({ text: override.description ?? document.description }).text,
       required,
       mandatory: required,
       deprecated: document.deprecated,
@@ -349,7 +350,7 @@ export class CliPropertyField extends CliField {
       name: name.words,
       named: name.named,
       short: override.short,
-      description: (override.description ?? document.description).trim(),
+      description: new CliProse({ text: override.description ?? document.description }).text,
       required: override.required ?? required,
       mandatory: false,
       deprecated: document.deprecated,

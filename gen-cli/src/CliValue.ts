@@ -1,7 +1,6 @@
 import type { GenerateContextType, OasSchema, OasUnion } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
-import { omitNothing } from './omitNothing.ts'
 import type { CliField } from './CliField.ts'
 import { CliUnionMembers } from './CliRequestBody.ts'
 import type { FromFile, Scalar } from './enrichments.ts'
@@ -185,7 +184,7 @@ export class CliValueChoice {
         ({ schema }) =>
           new CliEnumValue({
             context,
-            values: (schema.enums ?? []).flatMap((value) => value === null ? [] : [value]),
+            values: schema.enums.flatMap((value) => value === null ? [] : [value]),
           }),
       )
       // Spec R19: a `format: binary` body property takes `@path`. The body base
@@ -242,7 +241,7 @@ class CliUnionValue {
       members.length > 0 && members.every(({ type }) => types.includes(type))
     const enums = members.map((member) =>
       match(member)
-        .with({ type: 'string' }, ({ enums: values }) => omitNothing(values))
+        .with({ type: 'string', enums: P.array() }, ({ enums: values }) => values)
         .otherwise(() => undefined)
     )
 

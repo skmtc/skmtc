@@ -1,9 +1,7 @@
 import type { GenerateContextType, OasOperation } from '@skmtc/core'
-import { omitNothing } from './omitNothing.ts'
 import type { CliOption } from './CliOption.ts'
 import type { CliBodyMedia, CliRawParts, CliRequestBody } from './CliRequestBody.ts'
 import { CliWords } from './CliWords.ts'
-import { OpenApiDocument } from './OpenApiDocument.ts'
 import type { CommandInputs } from './CommandInputs.ts'
 
 /** One positional, as the run base file reads it. */
@@ -55,9 +53,9 @@ const toPromptShape = ({ field, value }: CliOption): PromptShape | undefined => 
 
   switch (value.kind) {
     case 'string':
-      return { kind: field.sensitive ? 'secret' : 'text', question: field.description }
+      return { kind: field.sensitive ? 'secret' : 'text', question: `${field.description}` }
     case 'enum':
-      return { kind: 'enum', question: field.description, choices: value.choices }
+      return { kind: 'enum', question: `${field.description}`, choices: value.choices }
     default:
       return undefined
   }
@@ -169,7 +167,7 @@ export class CliRequestData {
       binaryOutput,
     }: CliRequestDataArgs,
   ) {
-    const requirements = omitNothing(operation.security) ?? new OpenApiDocument({ context }).value.security ?? []
+    const requirements = operation.toEffectiveSecurity()
     const { positionals, sent: fields } = inputs
     const options = inputs.options.filter(({ field }) => field.location !== 'body')
     const bodyOptions = inputs.options.filter(({ field }) => field.location === 'body')

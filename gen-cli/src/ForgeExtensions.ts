@@ -72,7 +72,7 @@ const isExtensionRecord = (value: unknown): value is Record<string, unknown> =>
 /** Arguments for {@link ForgeExtensions}. */
 type ForgeExtensionsArgs = {
   /** An Operation Object's extensions, or one `x-forge-aliases` entry. */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -115,7 +115,7 @@ export class ForgeExtensions {
 
 /** Arguments for the classes that read the `x-` keys of one Parameter or Schema Object. */
 export type ExtensionFieldsArgs = {
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 }
 
 /** The `x-forge-*` keys of a Parameter Object that this generator reads. */

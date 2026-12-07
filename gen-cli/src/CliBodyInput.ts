@@ -1,4 +1,4 @@
-import type { GenerateContextType } from '@skmtc/core'
+import { type GenerateContextType, List as Words } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match } from 'ts-pattern'
 import type { CliRequestBody } from './CliRequestBody.ts'
@@ -67,7 +67,7 @@ export class CliBodyOption extends TsSnippet {
 
     this.description = input === undefined
       ? undefined
-      : [input, requestBody.description].filter((part) => part !== '').join(' ')
+      : `${new Words([input, requestBody.description], ' ')}`
   }
 
   override toString(): string {

@@ -45,7 +45,7 @@ type CliAuthEntryArgs = {
   envPrefix: string
   /** Whether the document has more than one `apiKey` scheme, so each needs its own variable. */
   manyApiKeys: boolean
-  /** The `auth` enrichment for this scheme, if any. */
+  /** The `auth` enrichment for this scheme. `{}` when there is none. */
   override: AuthOverride | undefined
 }
 
@@ -59,8 +59,8 @@ type CliAuthEntryArgs = {
 class CliAuthEntry {
   auth: CliAuthShape | undefined
 
-  constructor({ name, scheme, envPrefix, manyApiKeys, override }: CliAuthEntryArgs) {
-    const token = override?.env ?? `${envPrefix}_TOKEN`
+  constructor({ name, scheme, envPrefix, manyApiKeys, override = {} }: CliAuthEntryArgs) {
+    const token = override.env ?? `${envPrefix}_TOKEN`
 
     this.auth = match(scheme)
       .returnType<CliAuthShape | undefined>()
@@ -70,15 +70,15 @@ class CliAuthEntry {
       }))
       .with({ type: 'http', scheme: P.when((value) => value.toLowerCase() === 'basic') }, () => ({
         type: 'basic',
-        usernameEnv: override?.usernameEnv ?? `${envPrefix}_USERNAME`,
-        passwordEnv: override?.passwordEnv ?? `${envPrefix}_PASSWORD`,
+        usernameEnv: override.usernameEnv ?? `${envPrefix}_USERNAME`,
+        passwordEnv: override.passwordEnv ?? `${envPrefix}_PASSWORD`,
       }))
       .with({ type: P.union('oauth2', 'openIdConnect') }, () => ({ type: 'bearer', env: token }))
       .with({ type: 'apiKey' }, ({ name: keyName, location }) => ({
         type: 'apiKey',
         in: location,
         name: keyName,
-        env: override?.env ??
+        env: override.env ??
           (manyApiKeys ? `${envPrefix}_${new CliWords({ text: name }).constant}` : `${envPrefix}_API_KEY`),
       }))
       // Other HTTP schemes, such as digest, have no way in from the environment.
@@ -88,19 +88,21 @@ class CliAuthEntry {
 
 /** Arguments for {@link ServerUrl}. */
 type ServerUrlArgs = {
-  /** The document's first server, or `undefined` when it has none. */
-  server: OasServer | undefined
+  /** The document's servers. */
+  servers: readonly OasServer[]
 }
 
 /** The base URL (spec R26): the first server's URL, with the default of each of its variables. `''` with no server. */
 class ServerUrl {
   url: string
 
-  constructor({ server }: ServerUrlArgs) {
-    this.url = Object.entries(server?.variables ?? {}).reduce(
-      (url, [name, variable]) => url.replaceAll(`{${name}}`, variable.default),
-      server?.url ?? '',
-    )
+  constructor({ servers }: ServerUrlArgs) {
+    this.url = servers.slice(0, 1).map((server) =>
+      Object.entries(server.variables).reduce(
+        (url, [name, variable]) => url.replaceAll(`{${name}}`, variable.default),
+        server.url,
+      )
+    ).join('')
   }
 }
 
@@ -123,13 +125,13 @@ export class CliApi extends TsSnippet {
     super({ context })
 
     const document = new OpenApiDocument({ context }).value
-    const schemes = Object.entries(document.components?.securitySchemes ?? {}).map((
+    const schemes = Object.entries(document.components.securitySchemes).map((
       [name, scheme],
     ) => [name, scheme.resolve()] as const)
     const manyApiKeys = schemes.filter(([, scheme]) => scheme.type === 'apiKey').length > 1
 
     this.data = {
-      baseUrl: new ServerUrl({ server: document.servers?.[0] }).url,
+      baseUrl: new ServerUrl({ servers: document.servers }).url,
       envPrefix: settings.envPrefix,
       auth: Object.fromEntries(schemes.flatMap(([name, scheme]) => {
         const auth = new CliAuthEntry({

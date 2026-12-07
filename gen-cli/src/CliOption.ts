@@ -1,4 +1,4 @@
-import type { GenerateContextType } from '@skmtc/core'
+import { type GenerateContextType, List as Words, Nothing, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import type { CliField } from './CliField.ts'
 import { CliFlags } from './CliFlags.ts'
@@ -146,14 +146,15 @@ class CliOptionHelp {
   text: string
 
   constructor({ field }: CliOptionHelpArgs) {
-    const showsDefault = field.shownDefault !== undefined && field.sentDefault === undefined
+    const showsDefault = !Nothing.is(field.shownDefault) && field.sentDefault === undefined
 
-    this.text = [
+    // The parts that apply, with a space between them.
+    this.text = `${new Words([
       field.description,
-      field.location === 'body' && field.required ? '(required in the body)' : undefined,
-      field.deprecated ? '(deprecated)' : undefined,
-      showsDefault ? `(default: ${JSON.stringify(field.shownDefault)})` : undefined,
-    ].filter((part) => part !== undefined && part !== '').join(' ')
+      field.location === 'body' && field.required ? '(required in the body)' : nothing,
+      field.deprecated ? '(deprecated)' : nothing,
+      showsDefault ? `(default: ${JSON.stringify(field.shownDefault)})` : nothing,
+    ], ' ')}`
   }
 }
 

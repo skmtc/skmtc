@@ -15,13 +15,13 @@ export type CheckedExtensions<T> = {
  */
 export const checkExtensions = <TEntries extends v.ObjectEntries>(
   schema: v.ObjectSchema<TEntries, undefined>,
-  fields: Record<string, unknown> | undefined,
+  fields: Readonly<Record<string, unknown>>,
 ): CheckedExtensions<v.InferOutput<v.ObjectSchema<TEntries, undefined>>> => {
   const entries: v.ObjectEntries = schema.entries
   const problems: string[] = []
 
   const valid = Object.fromEntries(
-    Object.entries(fields ?? {}).filter(([key, value]) => {
+    Object.entries(fields).filter(([key, value]) => {
       const entry = Object.hasOwn(entries, key) ? entries[key] : undefined
 
       if (entry === undefined) {

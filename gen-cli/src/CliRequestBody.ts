@@ -1,6 +1,7 @@
 import {
   type CustomValue,
   isEmpty,
+  type Maybe,
   type OasObject,
   type OasOperation,
   type OasRef,
@@ -9,7 +10,7 @@ import {
   type OasUnion,
 } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
-import { omitNothing } from './omitNothing.ts'
+import { CliProse } from './CliProse.ts'
 import { CliFieldName, CliPropertyField, CliPropertyRename } from './CliField.ts'
 import { CliWords } from './CliWords.ts'
 import type { PropertyOverride, Scalar } from './enrichments.ts'
@@ -128,8 +129,8 @@ class CliObjectMember {
     const shape = match(schema)
       .returnType<ObjectMemberShape>()
       .with({ type: 'object' }, (object) => ({
-        properties: Object.entries(object.properties ?? {}),
-        required: object.required ?? [],
+        properties: Object.entries(object.properties),
+        required: object.required,
       }))
       .otherwise(() => ({ properties: [], required: [] }))
 
@@ -187,7 +188,7 @@ class CliMergedChoices {
         match(schema.resolve())
           .returnType<Scalar[] | undefined>()
           .with({ type: 'string', enums: P.array() }, (string) =>
-            (string.enums ?? []).flatMap((value) => value === null ? [] : [value]))
+            string.enums.flatMap((value) => value === null ? [] : [value]))
           .otherwise(() =>
             undefined
           )
@@ -546,7 +547,7 @@ class RawForm {
     const rawSchema = requestBody.toSchema(media.mediaType)
     const properties = match(multipart === undefined ? undefined : requestBody.toSchema(multipart.mediaType)?.resolve())
       .returnType<BodyProperty[]>()
-      .with({ type: 'object' }, ({ properties }) => Object.entries(properties ?? {}))
+      .with({ type: 'object' }, ({ properties }) => Object.entries(properties))
       .otherwise(() => [])
     const payload = properties.find(([, schema]) =>
       rawSchema?.isRef() === true && schema.isRef() && schema.$ref === rawSchema.$ref
@@ -668,7 +669,7 @@ export class CliRequestBody {
   mediaTypes: CliBodyMedia[]
   defaultMediaType: CliBodyMedia | undefined
   required: boolean
-  description: string
+  description: Maybe<string>
   fields: CliPropertyField[]
   /** The multipart form a raw body can also be sent as, with its parts as field options (spec R19a). */
   parts: CliRawParts | undefined
@@ -691,7 +692,7 @@ export class CliRequestBody {
     this.defaultMediaType = media.defaultMediaType
     this.supported = !this.present || this.mediaTypes.length > 0
     this.required = requestBody?.required ?? false
-    this.description = (omitNothing(requestBody?.description) ?? '').trim()
+    this.description = new CliProse({ text: requestBody?.description }).text
     this.schema = content.schema
     this.fields = content.fields
     this.parts = content.parts
@@ -778,7 +779,7 @@ type CliNestedWordsArgs = {
   /** The flag words of the object the property is in, for a nested one. */
   prefix: CliWords | undefined
   override: PropertyOverride | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -906,7 +907,7 @@ class ObjectPropertyFields implements FieldsPart {
           .otherwise(() => [])
       )
     )
-    const names = [...new Set(objects.flatMap(({ object: member }) => Object.keys(member.properties ?? {})))]
+    const names = [...new Set(objects.flatMap(({ object: member }) => Object.keys(member.properties)))]
     const part = !flatten || names.length === 0 || path.length > MAX_NESTING
       ? new SinglePropertyField({ ...args, schema: object })
       : new FlattenedObjectFields({ ...args, object, objects, names })
@@ -949,15 +950,15 @@ class FlattenedObjectFields implements FieldsPart {
         path: [...path, childName],
         prefix: words,
         versions: objects.flatMap(({ version, object: member }) => {
-          const child = member.properties?.[childName]
+          const child = member.properties[childName]
 
           return child === undefined ? [] : [{
             member: version.member,
             schema: child,
-            steps: [...version.steps, (member.required ?? []).includes(childName)],
+            steps: [...version.steps, member.required.includes(childName)],
           }]
         }),
-        required: required && objects.every(({ object: member }) => (member.required ?? []).includes(childName)),
+        required: required && objects.every(({ object: member }) => member.required.includes(childName)),
         overrides,
         conflicts,
         implies,
@@ -995,7 +996,7 @@ class UnionPropertyFields implements FieldsPart {
     const objects = members.filter((member) =>
       match(member)
         .returnType<boolean>()
-        .with({ type: 'object' }, ({ properties }) => !isEmpty(properties ?? {}))
+        .with({ type: 'object' }, ({ properties }) => !isEmpty(properties))
         .otherwise(() => false)
     )
     const part = !flatten || objects.length === 0 || path.length > MAX_NESTING

@@ -85,7 +85,7 @@ class ForgeCommandEntries {
 /** Arguments for {@link GroupCatalog}. */
 type GroupCatalogArgs = {
   /** The document root's extensions. */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /** The generator enrichment `groups`, by dotted group path. */
   groups: Record<string, GroupHelp> | undefined
 }
