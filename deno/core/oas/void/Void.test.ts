@@ -112,13 +112,11 @@ Deno.test('OasVoid - constructor with empty object behaves same as no arguments'
   assertEquals(voidSchema1.description, voidSchema2.description)
 })
 
-Deno.test('OasVoid - an empty title or description is nothing', () => {
-  const voidSchema = new OasVoid({
-    title: '',
-    description: ''
-  })
+Deno.test('OasVoid - stores the title and description it gets, and reads one left out as nothing', () => {
+  // The parsers turn an empty text into `nothing` (toProse). The class converts nothing.
+  const voidSchema = new OasVoid({ title: '' })
 
-  assertEquals(voidSchema.title, nothing)
+  assertEquals(voidSchema.title, '')
   assertEquals(voidSchema.description, nothing)
 })
 

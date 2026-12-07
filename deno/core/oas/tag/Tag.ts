@@ -1,4 +1,4 @@
-import { toProse } from '@/helpers/toProse.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 
@@ -20,7 +20,7 @@ export class OasTag {
   #fields: TagFields & { description: Maybe<string>; summary: Maybe<string> }
 
   constructor(fields: TagFields) {
-    this.#fields = { ...fields, description: toProse(fields.description), summary: toProse(fields.summary) }
+    this.#fields = { ...fields, description: fromUndefined(fields.description), summary: fromUndefined(fields.summary) }
   }
 
   get name(): string {

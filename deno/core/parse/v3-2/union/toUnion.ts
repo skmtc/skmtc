@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasUnion } from '@/oas/union/Union.ts'
@@ -90,8 +91,8 @@ export const toUnion = ({
     () =>
       new OasUnion(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           externalDocs: stackTrail.trace('externalDocs', st =>
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),

@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from '@/oas/array/Array.ts'
 import { toSchemaV3 } from '@/parse/v3-1/schema/toSchemasV3.ts'
@@ -186,8 +187,8 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
     () =>
       new OasArray(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
           defaultValue,
           items: stackTrail.trace('items', st => {

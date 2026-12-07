@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import { isRef } from '@/helpers/refFns.ts'
@@ -230,7 +231,7 @@ const toParameterV3 = ({
   const fields: ParameterFields = {
     name,
     location: parsedLocation,
-    description,
+    description: toProse(description),
     required: defaultRequired,
     deprecated,
     style: parsedStyle,

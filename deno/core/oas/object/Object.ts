@@ -1,7 +1,6 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isObjectValue } from '@/oas/schema/siblings.ts'
@@ -240,8 +239,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
 
   constructor(fields: OasObjectFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
     this.externalDocs = fields.externalDocs
     this.properties = fields.properties ?? emptyRecord
     this.required = fields.required ?? emptyArray

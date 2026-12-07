@@ -1,4 +1,4 @@
-import { toProse } from '@/helpers/toProse.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasContact } from '../contact/Contact.ts'
 import type { OasLicense } from '../license/License.ts'
@@ -97,7 +97,7 @@ export class OasInfo {
    * @param fields - API information fields including title, version, description, and contact details
    */
   constructor(fields: InfoFields) {
-    this.#fields = { ...fields, description: toProse(fields.description) }
+    this.#fields = { ...fields, description: fromUndefined(fields.description) }
   }
 
   /**

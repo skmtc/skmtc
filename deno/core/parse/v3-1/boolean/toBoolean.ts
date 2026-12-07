@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasBoolean } from '@/oas/boolean/Boolean.ts'
@@ -166,8 +167,8 @@ export const toParsedBoolean = <Nullable extends boolean | undefined>({
       new OasBoolean(
         {
           nullable,
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           example,
           enums: enums,
           default: defaultValue,

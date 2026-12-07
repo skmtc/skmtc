@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasString } from '@/oas/string/String.ts'
@@ -253,8 +254,8 @@ export const toParsedString = <Nullable extends boolean | undefined>({
     () =>
       new OasString<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           enums,
           nullable,
           example,

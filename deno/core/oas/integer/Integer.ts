@@ -1,7 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
@@ -142,8 +141,8 @@ export class OasInteger<
 
   constructor(fields: IntegerFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
     this.nullable = fields.nullable
     this.format = fromUndefined(fields.format)
     this.enums = fromUndefined(fields.enums)

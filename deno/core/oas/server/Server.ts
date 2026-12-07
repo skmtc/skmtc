@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
 
 /**
@@ -72,7 +72,7 @@ export class OasServer {
    * @param fields - Server configuration including URL, description, and variables
    */
   constructor(fields: ServerFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.name = fields.name
     this.url = fields.url
     this.variables = fields.variables ?? emptyRecord

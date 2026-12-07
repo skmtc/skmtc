@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasRef } from '../ref/Ref.ts'
 
 /**
@@ -44,8 +44,8 @@ export class OasExample {
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: ExampleFields) {
-    this.summary = toProse(fields.summary)
-    this.description = toProse(fields.description)
+    this.summary = fromUndefined(fields.summary)
+    this.description = fromUndefined(fields.description)
     this.value = fields.value
     this.dataValue = fields.dataValue
     this.serializedValue = fields.serializedValue

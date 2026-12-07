@@ -1,6 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasServer } from '../server/Server.ts'
@@ -116,8 +115,8 @@ export class OasPathItem {
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: PathItemFields = {}) {
-    this.summary = toProse(fields.summary)
-    this.description = toProse(fields.description)
+    this.summary = fromUndefined(fields.summary)
+    this.description = fromUndefined(fields.description)
     this.parameters = fields.parameters ?? emptyArray
     this.servers = fromUndefined(fields.servers)
     this.extensionFields = fields.extensionFields ?? emptyRecord

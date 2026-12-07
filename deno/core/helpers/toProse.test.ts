@@ -4,14 +4,15 @@ import { omitNothing } from '@/helpers/omitNothing.ts'
 import { Nothing, nothing } from '@/dsl/Nothing.ts'
 
 Deno.test('toProse gives nothing for text the document leaves out, leaves empty, or fills with whitespace', () => {
-  for (const value of [undefined, nothing, '', '  ', '\n\t']) {
+  for (const value of [undefined, '', '  ', '\n\t']) {
     assertEquals(Nothing.is(toProse(value)), true, JSON.stringify(value))
   }
 })
 
-Deno.test('toProse keeps text with content as written, whitespace around it included', () => {
+Deno.test('toProse removes the whitespace around a text, and keeps the whitespace inside it', () => {
   assertEquals(toProse('A user'), 'A user')
-  assertEquals(toProse('  A user\n'), '  A user\n')
+  assertEquals(toProse('  A user\n'), 'A user')
+  assertEquals(toProse('First.\n\n  Second.\r\n'), 'First.\n\n  Second.')
 })
 
 Deno.test('omitNothing gives undefined for nothing, and any other value unchanged', () => {

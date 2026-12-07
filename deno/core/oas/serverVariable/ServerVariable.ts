@@ -1,6 +1,5 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 
 /**
  * Fields for configuring an OpenAPI server variable object.
@@ -50,7 +49,7 @@ export class OasServerVariable {
   /** OpenAPI specification extensions */
   extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ServerVariableFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.default = fields.default
     this.enums = fromUndefined(fields.enums)
     this.extensionFields = fields.extensionFields ?? emptyRecord

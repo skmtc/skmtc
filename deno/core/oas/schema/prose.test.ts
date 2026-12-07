@@ -31,9 +31,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
   })
 
   Deno.test(`${openapi} description: '' next to a reference removes the target's, and gives nothing`, () => {
-    // The merge reads the raw '' before the class turns it into `nothing`. If
-    // the class turned it into `nothing` first, `??` would fall back to the
-    // target's text.
+    // The reference keeps its keywords as written, and the merge reads the one it
+    // gives through toProse. A keyword it leaves out keeps the target's text.
     const toSchema = parse(openapi, { Target: target, Site: { allOf: [{ $ref: '#/components/schemas/Target' }], description: '' } })
 
     assertEquals(toSchema('Site').description, nothing)
@@ -45,5 +44,23 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(toSchema('Bare').description, nothing)
     assertEquals(toSchema('Blank').description, nothing)
+  })
+
+  Deno.test(`${openapi} a description has no whitespace around it, and keeps the line breaks inside it`, () => {
+    const toSchema = parse(openapi, {
+      Padded: { type: 'object', title: ' Padded ', description: '\n  First line.\n\n  Second line.\n' }
+    })
+
+    assertEquals(toSchema('Padded').title, 'Padded')
+    assertEquals(toSchema('Padded').description, 'First line.\n\n  Second line.')
+  })
+
+  Deno.test(`${openapi} a description next to a reference has no whitespace around it`, () => {
+    const toSchema = parse(openapi, {
+      Target: target,
+      Site: { allOf: [{ $ref: '#/components/schemas/Target' }], description: 'Site text\n' }
+    })
+
+    assertEquals(toSchema('Site').description, 'Site text')
   })
 }

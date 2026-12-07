@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
@@ -63,7 +64,7 @@ export const toServerVariableV3 = ({
   })
 
   return new OasServerVariable({
-    description,
+    description: toProse(description),
     default: defaultValue,
     enums,
     extensionFields

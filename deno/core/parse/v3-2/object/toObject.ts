@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasObject } from '@/oas/object/Object.ts'
@@ -120,8 +121,8 @@ const toParsedObject = <Nullable extends boolean | undefined>({
     () =>
       new OasObject<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           externalDocs: stackTrail.trace('externalDocs', st =>
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),

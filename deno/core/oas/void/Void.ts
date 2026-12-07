@@ -1,5 +1,5 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -162,8 +162,8 @@ export class OasVoid extends OasBase {
 
   constructor(fields: VoidFields = {}, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
   }
 
   static empty(): OasVoid {

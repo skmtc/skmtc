@@ -1,6 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { Method } from '../../types/Method.ts'
@@ -121,9 +120,9 @@ export class OasWebhook extends OasBase {
     this.method = fields.method
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
-    this.summary = toProse(fields.summary)
+    this.summary = fromUndefined(fields.summary)
     this.tags = fields.tags ?? emptyArray
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses

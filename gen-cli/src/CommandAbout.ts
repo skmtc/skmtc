@@ -20,7 +20,7 @@ export class CommandAbout {
    * commander then lists the description.
    */
   summary: Maybe<string>
-  /** The operation's description, else its summary, as written. */
+  /** The operation's description, else its summary. */
   description: Maybe<string>
   /** What the parent's help lists for the command. `''` when the command has no text. */
   listed: string
@@ -31,12 +31,12 @@ export class CommandAbout {
       .returnType<Maybe<string>>()
       .with('alpha', 'beta', 'preview', 'deprecated', 'legacy', (value) => `[${value}]`)
       .otherwise(() => operation.deprecated ? '[deprecated]' : nothing)
-    const firstLine = Nothing.is(description) ? nothing : description.trim().split('\n')[0]
-    const line = Nothing.is(summary) ? firstLine : summary.trim()
+    const firstLine = Nothing.is(description) ? nothing : description.split('\n')[0]
+    const line = Nothing.is(summary) ? firstLine : summary
 
     this.description = Nothing.is(description) ? summary : description
     // The label and the line, with a space between the two that are present.
     this.listed = `${new List([label, line], ' ')}`
-    this.summary = this.listed === `${this.description}`.trim() ? nothing : this.listed
+    this.summary = this.listed === `${this.description}` ? nothing : this.listed
   }
 }

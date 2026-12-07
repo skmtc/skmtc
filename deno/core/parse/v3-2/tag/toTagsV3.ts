@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasTag } from '@/oas/tag/Tag.ts'
@@ -138,8 +139,8 @@ export const toTagV3 = ({ tag, stackTrail, context }: ToTagV3Args): OasTag => {
 
   const fields: TagFields = {
     name,
-    description,
-    summary,
+    description: toProse(description),
+    summary: toProse(summary),
     parent,
     kind,
     externalDocs: parsedExternalDocs,

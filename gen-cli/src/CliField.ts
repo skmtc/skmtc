@@ -58,7 +58,7 @@ export class CliField {
   /** Whether the name came from an override, so a clash is an error (spec R15). */
   named: boolean
   short: string | undefined
-  /** With no whitespace around it. `nothing` when the field has no description. */
+  /** `nothing` when the field has no description. */
   description: Maybe<string>
   /** Whether the API requires the value. `--schema` prints it. */
   required: boolean
@@ -93,8 +93,7 @@ export class CliField {
     this.name = values.name
     this.named = values.named
     this.short = values.short
-    // Core gives a description as written. The option's help joins it with other parts, so it is trimmed here.
-    this.description = Nothing.is(values.description) ? nothing : values.description.trim()
+    this.description = values.description
     this.required = values.required
     this.mandatory = values.mandatory
     this.deprecated = values.deprecated
@@ -156,7 +155,6 @@ type SchemaDocumentArgs = {
  * property's. An override wins over each of these.
  */
 class SchemaDocument {
-  /** As written. */
   description: Maybe<string>
   deprecated: boolean
   /** `x-forge-sensitive`. */
@@ -194,7 +192,7 @@ class ParameterDocument {
   rename: string | undefined
   /** A path parameter is required when the document does not say. */
   required: boolean
-  /** The parameter's description, else its schema's, as written. */
+  /** The parameter's description, else its schema's. */
   description: Maybe<string>
   deprecated: boolean
   /** `x-forge-sensitive` on the schema. */

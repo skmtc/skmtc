@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
@@ -417,10 +418,14 @@ const fitsFormat = (type: OasSchema['type'], format: unknown): boolean => {
 /** The document's name for a keyword: `enum` for `enums`. */
 const toDocumentKeyword = (keyword: SiblingKeyword): string => (keyword === 'enums' ? 'enum' : keyword)
 
-/** The annotations of `target` with those of `siblings` applied: a sibling's value wins, and extension fields merge. */
+/**
+ * The annotations of `target` with those of `siblings` applied: a sibling's value wins, and extension fields merge.
+ * A sibling `title` or `description` is the document's own text, so it is read through `toProse` here: `''` next to
+ * a reference gives `nothing`, which removes the target's text.
+ */
 export const toSiblingAnnotations = (target: OasSchema, siblings: SiblingKeywords | undefined) => ({
-  title: siblings?.title ?? target.title,
-  description: siblings?.description ?? target.description,
+  title: siblings?.title === undefined ? target.title : toProse(siblings.title),
+  description: siblings?.description === undefined ? target.description : toProse(siblings.description),
   extensionFields: target.extensionFields === undefined && siblings?.extensionFields === undefined
     ? undefined
     : { ...target.extensionFields, ...siblings?.extensionFields }

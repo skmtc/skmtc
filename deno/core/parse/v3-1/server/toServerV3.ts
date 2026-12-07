@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasServer } from '@/oas/server/Server.ts'
@@ -82,7 +83,7 @@ export const toServerV3 = ({ server, stackTrail, context }: ToServerV3Args): Oas
   })
 
   return new OasServer({
-    description,
+    description: toProse(description),
     url,
     variables: toOptionalServerVariablesV3({ serverVariables: variables, stackTrail, context }),
     extensionFields

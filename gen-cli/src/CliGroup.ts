@@ -52,7 +52,7 @@ export class CliGroup extends CliParent {
       identifier: path.identifier,
       exportPath: path.indexFile,
       hidden: false,
-      summary: `${description}`.trim(),
+      summary: `${description}`,
     })
   }
 

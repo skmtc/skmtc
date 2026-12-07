@@ -1,7 +1,7 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
@@ -99,8 +99,8 @@ export class OasIntersection extends OasBase {
 
   constructor(fields: IntersectionFields, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
     this.externalDocs = fields.externalDocs
     this.nullable = fields.nullable
     this.readOnly = fields.readOnly

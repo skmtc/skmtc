@@ -3,8 +3,6 @@ import {
   fromUndefined,
   isEmpty,
   type Maybe,
-  Nothing,
-  nothing,
   type OasObject,
   type OasOperation,
   type OasRef,
@@ -694,9 +692,7 @@ export class CliRequestBody {
     this.defaultMediaType = media.defaultMediaType
     this.supported = !this.present || this.mediaTypes.length > 0
     this.required = requestBody?.required ?? false
-    const description = fromUndefined(requestBody?.description)
-
-    this.description = Nothing.is(description) ? nothing : description.trim()
+    this.description = fromUndefined(requestBody?.description)
     this.schema = content.schema
     this.fields = content.fields
     this.parts = content.parts

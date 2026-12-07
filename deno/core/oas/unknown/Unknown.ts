@@ -1,7 +1,7 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
@@ -59,8 +59,8 @@ export class OasUnknown extends OasBase {
 
   constructor(fields: UnknownFields = {}, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = toJsonValue(fields.example)
     this.nullable = fields.nullable

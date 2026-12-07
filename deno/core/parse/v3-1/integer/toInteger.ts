@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasInteger } from '@/oas/integer/Integer.ts'
@@ -130,8 +131,8 @@ export const toParsedInteger = <Nullable extends boolean | undefined>({
     () =>
       new OasInteger<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
           format,
           enums,

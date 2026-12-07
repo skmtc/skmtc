@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
@@ -26,8 +27,8 @@ export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnk
     () =>
       new OasUnknown(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
           extensionFields,
           example

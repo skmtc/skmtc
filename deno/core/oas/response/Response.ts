@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
@@ -223,8 +223,8 @@ export class OasResponse extends OasBase {
   extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ResponseFields, context?: ParseContextType) {
     super(context)
-    this.summary = toProse(fields.summary)
-    this.description = toProse(fields.description)
+    this.summary = fromUndefined(fields.summary)
+    this.description = fromUndefined(fields.description)
     this.headers = fields.headers ?? emptyRecord
     this.links = fields.links ?? emptyRecord
     this.content = fields.content ?? emptyRecord

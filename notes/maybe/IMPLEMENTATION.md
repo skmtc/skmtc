@@ -143,12 +143,19 @@ same with `example`. With `Nothing`, a key that is left out is `Nothing`, and
 ### Prose that is empty
 
 `title`, `description` and `summary` become `Nothing` when they are `''` or
-hold only whitespace. Core does this after the sibling merge, not in the
-parser:
+hold only whitespace. A text that is present has no whitespace around it.
+The parsers do this where they read the text from the document
+(`toProse(value: string | undefined)`), since 2026-12-07. Before that date
+the OAS class constructors did it, and they did not trim. A constructor now
+stores the value it gets, and reads a field that is left out as `nothing`.
 
 - A reference site can remove the target's text with
-  `{ allOf: [{ $ref }], description: '' }`. The merge sees `''`, so `''` wins.
-  After the merge, the field is `Nothing`.
+  `{ allOf: [{ $ref }], description: '' }`. `OasRef` keeps its keywords as
+  written. The merge (`toSiblingAnnotations`) reads a keyword that the
+  reference gives through `toProse`, so `''` gives `Nothing`. A keyword that
+  the reference leaves out keeps the target's text.
+- A generator does not trim a text, and it adds the line breaks that its
+  output needs. The line breaks inside a text stay.
 - A generator then never renders an empty doc comment (`/** */`) or
   `.describe('')`, and it needs no test for `''`.
 - `pattern: ''`, `const: ''`, `default: ''` and `''` in `enum` stay values.
@@ -655,10 +662,14 @@ Open, in order:
    the root, in gen-effect-schema and gen-fetch-example. Move them to 1.5.0;
    the Kotlin port then may not need its named type arguments on
    `toGeneratorEnrichment`.
-2. `toProse` trims present text, and the prose next to a `$ref` is
-   normalized (blank to `nothing`, `undefined` still "no override"). Then
-   gen-md-docs's `toText` goes. Measure the JSDoc output change on the stock
-   tests and the Cloudflare output.
+2. Done in core on 2026-12-07: `toProse` trims present text, the parsers
+   call it, and the prose next to a `$ref` is normalized in the merge (blank
+   to `nothing`, `undefined` still "no override"). Still open: gen-md-docs's
+   `toText` and the other trims in the stock generators can go, and the
+   JSDoc output change on the stock tests is not measured.
+   Step 2 of the same move is also open: the constructor inputs become
+   required `Maybe` values, with no `undefined`, for every `Maybe` field.
+   About 1,825 construction sites in core's tests then need the values.
 3. The structure pass: the valibot and arktype ports added module-level
    string helpers (`toBooleanEnum`, `toEnumSyntax`, `toMemberlessEnum`);
    make them parts. Lint rules for the proven patterns.

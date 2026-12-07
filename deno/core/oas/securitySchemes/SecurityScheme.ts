@@ -1,5 +1,5 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 
@@ -82,7 +82,7 @@ export class OasHttpSecurityScheme {
   bearerFormat: string | undefined
 
   constructor(fields: HttpSecuritySchemeFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.deprecated = fields.deprecated
     this.scheme = fields.scheme
     this.bearerFormat = fields.bearerFormat
@@ -120,7 +120,7 @@ export class OasApiKeySecurityScheme {
   location: 'query' | 'header' | 'cookie'
 
   constructor(fields: ApiKeySecuritySchemeFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.deprecated = fields.deprecated
     this.name = fields.name
     this.location = fields.in
@@ -196,7 +196,7 @@ export class OasOAuth2SecurityScheme {
   }
 
   constructor(fields: OAuth2SecuritySchemeFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.deprecated = fields.deprecated
     this.oauth2MetadataUrl = fields.oauth2MetadataUrl
     this.flows = fields.flows
@@ -233,7 +233,7 @@ export class OasOpenIdSecurityScheme {
   openIdConnectUrl: string
 
   constructor(fields: OpenIdSecuritySchemeFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.deprecated = fields.deprecated
     this.openIdConnectUrl = fields.openIdConnectUrl
   }

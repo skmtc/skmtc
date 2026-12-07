@@ -68,6 +68,15 @@ A `title`, `description` or `summary` on any OAS class is `Maybe<string>`. It
 is `nothing` (from `@skmtc/core`) when the document leaves it out, gives `''`,
 or gives only whitespace. Thus a generator never writes an empty doc comment.
 
+A text that is present has no whitespace around it. The parser removes the
+spaces and the line breaks before and after the text. The whitespace inside
+the text stays, line breaks included. A generator adds the line breaks that
+its output needs, and does not trim.
+
+The parsers do this conversion where they read the text from the document.
+An OAS class stores the value it gets. If you make an instance yourself,
+give it the text as you want it, or `nothing`.
+
 `nothing` renders `''` in a template literal. Test for it with `Nothing.is`,
 not with a truthiness test: `nothing` is an object. `toJSON()` leaves the
 field out. An `OasRef` keeps these keywords as written, because

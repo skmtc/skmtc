@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -289,7 +289,7 @@ export class OasRequestBody extends OasBase {
   extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: RequestBodyFields, context?: ParseContextType) {
     super(context)
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.content = fields.content
     this.required = fields.required
     this.extensionFields = fields.extensionFields ?? emptyRecord

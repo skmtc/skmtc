@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toPathParameterListV3 } from '@/parse/v3-2/parameter/toParameterV3.ts'
@@ -27,8 +28,8 @@ export const toPathItemV3 = ({ pathItem, stackTrail, context }: ToPathItemV3Args
   )
 
   const oasPathItem = new OasPathItem({
-    summary,
-    description,
+    summary: toProse(summary),
+    description: toProse(description),
     parameters: pathParameters.parameters,
     servers: tryParseAt({
       stackTrail,

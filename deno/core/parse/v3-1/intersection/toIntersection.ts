@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
@@ -79,8 +80,8 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
     () =>
       new OasIntersection(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           externalDocs: stackTrail.trace('externalDocs', st =>
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),

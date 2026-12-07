@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import {
@@ -119,7 +120,7 @@ const toSecuritySchemeV3 = ({
       })
 
       return new OasHttpSecurityScheme({
-        description,
+        description: toProse(description),
         scheme,
         bearerFormat
       })
@@ -141,7 +142,7 @@ const toSecuritySchemeV3 = ({
       })
 
       return new OasApiKeySecurityScheme({
-        description,
+        description: toProse(description),
         name,
         in: location
       })
@@ -169,7 +170,7 @@ const toSecuritySchemeV3 = ({
       )
 
       return new OasOAuth2SecurityScheme({
-        description,
+        description: toProse(description),
         flows
       })
     }
@@ -186,7 +187,7 @@ const toSecuritySchemeV3 = ({
       })
 
       return new OasOpenIdSecurityScheme({
-        description,
+        description: toProse(description),
         openIdConnectUrl
       })
     }

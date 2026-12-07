@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasRef } from '../ref/Ref.ts'
 
@@ -66,7 +66,7 @@ export class OasLink {
     this.operationId = fields.operationId
     this.parameters = fields.parameters ?? emptyRecord
     this.requestBody = fields.requestBody
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.server = fields.server
     this.extensionFields = fields.extensionFields ?? emptyRecord
   }

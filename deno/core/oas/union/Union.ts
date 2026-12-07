@@ -1,7 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
-import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
+import { fromUndefined, type Maybe, Nothing } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
@@ -206,8 +205,8 @@ export class OasUnion extends OasBase {
 
   constructor(fields: UnionFields, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
     this.externalDocs = fields.externalDocs
     this.nullable = fields.nullable
     this.discriminator = fields.discriminator

@@ -1,7 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isStringValue } from '@/oas/schema/siblings.ts'
@@ -125,8 +124,8 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
 
   constructor(fields: StringFields<Nullable> = {}, context?: ParseContextType) {
     super(context)
-    this.title = toProse(fields.title)
-    this.description = toProse(fields.description)
+    this.title = fromUndefined(fields.title)
+    this.description = fromUndefined(fields.description)
     this.format = fromUndefined(fields.format)
     this.enums = fromUndefined(fields.enums)
     this.nullable = fields.nullable

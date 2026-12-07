@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import { toRecordForKeys } from '@/helpers/toSparseRecord.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toHeadersV3 } from '../header/toHeadersV3.ts'
@@ -129,8 +130,8 @@ export const toResponseV3 = ({
     () =>
       new OasResponse(
         {
-          summary,
-          description,
+          summary: toProse(summary),
+          description: toProse(description),
           headers: parsedHeaders,
           links: parsedLinks,
           content: parsedContent,

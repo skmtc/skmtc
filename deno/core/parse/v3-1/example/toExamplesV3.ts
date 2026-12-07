@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { isRef } from '@/helpers/refFns.ts'
@@ -162,8 +163,8 @@ export const toExampleV3 = ({
   })
 
   return new OasExample({
-    summary,
-    description,
+    summary: toProse(summary),
+    description: toProse(description),
     value,
     externalValue,
     extensionFields

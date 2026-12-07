@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { toProse } from '@/helpers/toProse.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -76,7 +76,7 @@ export class OasHeader {
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: HeaderFields) {
-    this.description = toProse(fields.description)
+    this.description = fromUndefined(fields.description)
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.schema = fields.schema

@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -29,6 +30,6 @@ export const toExternalDocs = ({
 
   return new OasExternalDocs({
     url: valid.url,
-    description: valid.description
+    description: toProse(valid.description)
   })
 }

@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { Method } from '@/types/Method.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -114,9 +115,9 @@ export const toWebhookV3 = ({
           name,
           method,
           operationId,
-          summary,
+          summary: toProse(summary),
           tags: parsedTags,
-          description,
+          description: toProse(description),
           parameters: parsedParameters,
           requestBody: parsedRequestBody,
           responses: parsedResponses,

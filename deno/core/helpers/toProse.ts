@@ -1,15 +1,19 @@
-import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 
 /**
- * A `title`, `description` or `summary` as an OAS class holds it: the text, or
- * `nothing` when the document leaves it out, gives `''`, or gives only
- * whitespace. Text with content stays as written.
+ * A `title`, `description` or `summary` of the document as an OAS class holds
+ * it: the text with no whitespace around it, or `nothing` when the document
+ * leaves it out, gives `''`, or gives only whitespace. Whitespace inside the
+ * text stays, line breaks included.
  *
- * A class calls it in its constructor, after the keywords next to a reference
- * are merged over the target's (`toSiblingAnnotations`). The merge reads the
- * raw value, so `{ allOf: [{ $ref }], description: '' }` still removes the
- * target's description.
+ * The parsers call it where they read the text from the document. The OAS
+ * classes store what they get and convert nothing. The merge of the keywords
+ * next to a reference (`toSiblingAnnotations`) calls it for a keyword that
+ * the reference gives, so `{ allOf: [{ $ref }], description: '' }` still
+ * removes the target's description.
  */
-export const toProse = (value: Maybe<string> | undefined): Maybe<string> => {
-  return value === undefined || Nothing.is(value) || value.trim() === '' ? nothing : value
+export const toProse = (value: string | undefined): Maybe<string> => {
+  const text = (value ?? '').trim()
+
+  return text === '' ? nothing : text
 }

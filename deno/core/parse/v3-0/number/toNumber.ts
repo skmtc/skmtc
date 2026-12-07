@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasNumber } from '@/oas/number/Number.ts'
@@ -129,8 +130,8 @@ const toParsedNumber = <Nullable extends boolean | undefined>({
     () =>
       new OasNumber<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
           default: defaultValue,
           extensionFields,
