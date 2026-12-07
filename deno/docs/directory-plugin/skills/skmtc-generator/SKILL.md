@@ -281,8 +281,12 @@ If two names clash often, the fault is in the name. Change the name in
 - **`List` is for a real list**: items of one kind, in a number the
   document sets. A fixed set of different parts is a template over named
   fields.
-- **Only `undefined` and `null` are absent.** `0`, `false`, `''` and
-  `[]` are values, and they render.
+- **A value that the document leaves out is `nothing`.** Core gives each
+  text, keyword, `default`, `example` and `enum` as `Maybe<T>`, and never
+  as `undefined`. Test it with `Nothing.is`, not with `=== undefined`, `??`
+  or a truthiness test. `0`, `false`, `''`, `null` and `[]` are values,
+  and they render. For a value of your own, such as an enrichment,
+  `undefined` is absent.
 - **Name an operation from its method and path**, with core's
   `toEndpointName`. `operationId` is the document author's and changes
   without notice.

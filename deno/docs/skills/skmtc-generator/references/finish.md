@@ -69,7 +69,7 @@ Each pattern, with what replaces it.
 | A walk over `$ref`s with a set of visited schemas | `toModelRef`, and its `suspended` and `inCycle` |
 | A helper file copied from another generator | An export of that generator's package, or the engine. If neither has it, report the gap |
 | A second function that corrects the output of the first | The place the first decision belongs ("When a case does not fit" in `SKILL.md`) |
-| `x ? … : ''` or `x \|\| undefined` on a value from the document | `x !== undefined && x !== null`. `0`, `false` and `''` render |
+| `x ? … : ''`, `x \|\| undefined`, `x ?? …` or `x === undefined` on a value from the document | `Nothing.is(x)`. `0`, `false`, `''` and `null` render. The lint rule `skmtc/no-undefined-maybe` reports the other tests |
 | Code for a document that is broken | Nothing, or a router case that throws and names the schema and the setting |
 | An `as` cast | The signature, from `deno doc` |
 | A `TODO` in generated output | Code that works, or the subject left out with `isSupported` |

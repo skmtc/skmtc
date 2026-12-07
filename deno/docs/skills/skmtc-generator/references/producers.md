@@ -190,7 +190,8 @@ this.response = response === null
 
 A real list has items of one kind, in a number the document sets:
 properties, parameters, entries, steps. Build it in the constructor.
-`List` leaves out an item that is `undefined`.
+`List` leaves out an item that is `undefined`. The `List` of
+`@skmtc/core` leaves out an item that is `nothing`.
 
 ```ts
 this.entries = List.toObject(names.map((name) => new HeaderEntry({ context, name })))
@@ -249,9 +250,12 @@ the large constructor of rule 1.
 (`new Constraint({ keyword: 'minLength', value })`), and
 `Constraint.toString()` writes the wording.
 
-Test a value for absence with `!== undefined && !== null`. A truthiness
-test (`x ? … : ''`, `x || undefined`) leaves out `minimum: 0`,
-`default: false` and `title: ""`, which must render.
+Core gives a keyword that the schema leaves out as `nothing`. Test a
+value from core for absence with `Nothing.is`. A truthiness test
+(`x ? … : ''`, `x || undefined`) leaves out `minimum: 0` and
+`default: false`, which must render. A `title`, `description` or
+`summary` that is empty is `nothing`, and core removes the whitespace
+around a text.
 
 ## 9. One class reads the document for several producers
 
