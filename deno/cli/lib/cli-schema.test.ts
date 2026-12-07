@@ -90,9 +90,8 @@ Deno.test('cli-schema - deploy is a full agent-mode command with --existing', ()
     deploy.flags.map(f => f.flag.split(' ')[0]),
     ['--json', '--no-input', '--token', '--env', '--version', '--existing']
   )
-  // A stack is deployed, never published; only the alias names `publish`.
+  // A stack is deployed, never published.
   assert(!deploy.description.toLowerCase().includes('publish'))
-  assert(getCommandDescriptor('publish').description.includes('`deploy`'))
 })
 
 Deno.test('cli-schema - promote names both scopes and has no --existing', () => {

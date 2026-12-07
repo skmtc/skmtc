@@ -165,7 +165,7 @@ type CreateReadOnlyBundleArgs = {
  * when the project can't be built that way — a missing `@skmtc/worker` or
  * `@skmtc/core` pin, or pins that changed since the last build — which
  * `skmtc generate` fixes. For the commands that must not write
- * (`status`, `clean`, `describe`).
+ * (`clean`, `describe`).
  */
 export const createReadOnlyBundle = async ({
   projectName,
