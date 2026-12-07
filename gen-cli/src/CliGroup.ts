@@ -1,4 +1,4 @@
-import type { GenerateContextType } from '@skmtc/core'
+import type { GenerateContextType, Maybe } from '@skmtc/core'
 import { List } from '@skmtc/lang-typescript'
 import { CliDescription, CliExitOverride, CliHelpAfter, CliNewCommand, CliSortHelp } from './CliCalls.ts'
 import { addChild } from './CliChildRef.ts'
@@ -22,9 +22,9 @@ type CliGroupArgs = {
  */
 export class CliGroup extends CliParent {
   newCommand: CliNewCommand
-  /** The group's help, from the `GroupCatalog`. `''` when it has none. */
-  description: CliDescription
-  epilogue: CliHelpAfter
+  /** The group's help, from the `GroupCatalog`. `nothing` when it has none. */
+  description: Maybe<CliDescription>
+  epilogue: Maybe<CliHelpAfter>
   sortHelp: CliSortHelp
   exitOverride: CliExitOverride
 
@@ -32,13 +32,13 @@ export class CliGroup extends CliParent {
     // First: a name clash fails before this group registers anything. The
     // slot also finds or creates the parent, whose catalog this group shares.
     const slot = new CliSlot({ context, parentPath: path.toParent(), cliName: path.name.kebab })
-    const about = new GroupAbout({ help: slot.parent.catalog.byKey.get(path.key) })
+    const about = new GroupAbout({ help: slot.parent.catalog.byKey.get(path.key) ?? {} })
 
     super({ context, catalog: slot.parent.catalog, children: new List([], { separator: '\n  ' }) })
 
     this.newCommand = new CliNewCommand({ context, cliName: path.name.kebab })
-    this.description = new CliDescription({ context, text: about.description })
-    this.epilogue = new CliHelpAfter({ context, text: about.epilogue })
+    this.description = CliDescription.from({ context, text: about.description })
+    this.epilogue = CliHelpAfter.from({ context, text: about.epilogue })
     this.sortHelp = new CliSortHelp({ context })
     this.exitOverride = new CliExitOverride({ context, destinationPath: path.indexFile })
 
@@ -50,7 +50,7 @@ export class CliGroup extends CliParent {
       identifier: path.identifier,
       exportPath: path.indexFile,
       hidden: false,
-      summary: about.description,
+      summary: `${about.description}`,
     })
   }
 

@@ -1,4 +1,4 @@
-import type { GenerateContextType } from '@skmtc/core'
+import { fromUndefined, type GenerateContextType, type Maybe } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { CliDryRunOption, CliForceOption, CliTextOption } from './CliCalls.ts'
 import { CliSchemaHandler, CliSchemaOption, type SchemaBodySource } from './CliSchema.ts'
@@ -30,8 +30,8 @@ type CliBuiltInOptionsArgs = {
  */
 export class CliBuiltInOptions extends TsSnippet {
   dryRun: CliDryRunOption
-  text: CliTextOption
-  force: CliForceOption
+  text: Maybe<CliTextOption>
+  force: Maybe<CliForceOption>
   schema: CliSchemaOption
   /** Prints the request when `--schema` is given. */
   schemaHandler: CliSchemaHandler
@@ -43,8 +43,8 @@ export class CliBuiltInOptions extends TsSnippet {
     super({ context })
 
     this.dryRun = new CliDryRunOption({ context })
-    this.text = new CliTextOption({ context, binaryOutput })
-    this.force = new CliForceOption({ context, confirm })
+    this.text = CliTextOption.from({ context, binaryOutput })
+    this.force = CliForceOption.from({ context, confirm: fromUndefined(confirm) })
     this.schema = new CliSchemaOption({ context })
     this.schemaHandler = new CliSchemaHandler({
       context,

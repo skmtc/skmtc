@@ -1,6 +1,6 @@
-import type { OasOperation } from '@skmtc/core'
-import { omitNothing } from './omitNothing.ts'
+import { List, type Maybe, Nothing, nothing, type OasOperation } from '@skmtc/core'
 import { match } from 'ts-pattern'
+import { CliProse } from './CliProse.ts'
 import type { Availability } from './enrichments.ts'
 
 /** Arguments for {@link CommandAbout}. */
@@ -11,32 +11,37 @@ type CommandAboutArgs = {
 }
 
 /**
- * The texts that commander shows for one command. Each text is `''` when the
- * command has none.
+ * The texts that commander shows for one command. A text is `nothing` when
+ * the command has none.
  */
 export class CommandAbout {
   /**
    * The availability label, then the operation's summary, else the first
-   * line of its description. `''` when it is equal to the description:
+   * line of its description. `nothing` when it is equal to the description:
    * commander then lists the description.
    */
-  summary: string
-  description: string
-  /** What the parent's help lists for the command: the summary, else the description. */
+  summary: Maybe<string>
+  /** The operation's description, else its summary. */
+  description: Maybe<string>
+  /** What the parent's help lists for the command. `''` when the command has no text. */
   listed: string
 
   constructor({ operation, availability }: CommandAboutArgs) {
     const label = match(availability)
+      .returnType<Maybe<string>>()
       .with('alpha', 'beta', 'preview', 'deprecated', 'legacy', (value) => `[${value}]`)
-      .otherwise(() => operation.deprecated ? '[deprecated]' : undefined)
+      .otherwise(() => operation.deprecated ? '[deprecated]' : nothing)
 
-    this.description = (omitNothing(operation.description) ?? omitNothing(operation.summary) ?? '').trim()
+    this.description = new CliProse({
+      text: Nothing.is(operation.description) ? operation.summary : operation.description,
+    }).text
 
-    const summary = [label, (omitNothing(operation.summary) ?? this.description.split('\n')[0]).trim()]
-      .filter((part) => part !== undefined && part !== '')
-      .join(' ')
+    const line = new CliProse({
+      text: Nothing.is(operation.summary) ? `${this.description}`.split('\n')[0] : operation.summary,
+    }).text
 
-    this.listed = summary !== '' ? summary : this.description
-    this.summary = summary === this.description ? '' : summary
+    // The label and the line, with a space between the two that are present.
+    this.listed = `${new List([label, line], ' ')}`
+    this.summary = this.listed === `${this.description}` ? nothing : this.listed
   }
 }

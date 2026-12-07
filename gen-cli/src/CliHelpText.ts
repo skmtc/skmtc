@@ -1,6 +1,7 @@
-import type { GenerateContextType, OasOperation } from '@skmtc/core'
+import type { GenerateContextType, Maybe, OasOperation } from '@skmtc/core'
 import { List, TsSnippet } from '@skmtc/lang-typescript'
 import { CliHelpAfter } from './CliCalls.ts'
+import { CliProse } from './CliProse.ts'
 import type { ProgramSettings } from './ProgramSettings.ts'
 import { ScopeHelp } from './ScopeHelp.ts'
 
@@ -22,8 +23,8 @@ type CliHelpTextArgs = {
  * `.addHelpText('after', ...)` call for each line, so no text has a line break.
  */
 export class CliHelpText extends TsSnippet {
-  /** The `epilogue` setting. `''` when there is none. */
-  epilogue: CliHelpAfter
+  /** The `epilogue` setting. `nothing` when there is none. */
+  epilogue: Maybe<CliHelpAfter>
   /** One line for each scope parameter of the path (spec R8a). */
   scopes: List<CliHelpAfter[], '\n  ', 'none'>
   /** `Runs: GET /accounts/{account_id}/d1/database`. */
@@ -34,7 +35,7 @@ export class CliHelpText extends TsSnippet {
   constructor({ context, operation, program, epilogue, placeholders, command }: CliHelpTextArgs) {
     super({ context })
 
-    this.epilogue = new CliHelpAfter({ context, text: epilogue?.trim() ?? '' })
+    this.epilogue = CliHelpAfter.from({ context, text: new CliProse({ text: epilogue }).text })
     this.scopes = new List(
       program.scopesOf(placeholders).map(([, { scopes }]) =>
         new CliHelpAfter({

@@ -1,4 +1,4 @@
-import type { OasOperationProjectionConstructorArgs } from '@skmtc/core'
+import type { Maybe, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import { List } from '@skmtc/lang-typescript'
 import { CliAction, CliCheckSchemas } from './CliAction.ts'
 import type { CliArgument } from './CliArgument.ts'
@@ -25,8 +25,8 @@ import { ProgramSettings } from './ProgramSettings.ts'
  */
 export class CliCommand extends CliCommandBase {
   newCommand: CliNewCommand
-  summary: CliSummary
-  description: CliDescription
+  summary: Maybe<CliSummary>
+  description: Maybe<CliDescription>
   exitOverride: CliExitOverride
   positionals: List<CliArgument[], '\n  ', 'none'>
   /** The options of the parameters and body fields: each option, then its `--no-<name>` when it has one (spec R11). */
@@ -92,8 +92,8 @@ export class CliCommand extends CliCommandBase {
     })
 
     this.newCommand = new CliNewCommand({ context, cliName: commandPath.name.kebab })
-    this.summary = new CliSummary({ context, text: about.summary })
-    this.description = new CliDescription({ context, text: about.description })
+    this.summary = CliSummary.from({ context, text: about.summary })
+    this.description = CliDescription.from({ context, text: about.description })
     this.exitOverride = new CliExitOverride({ context, destinationPath })
     this.positionals = new List(inputs.positionals, { separator: '\n  ' })
     this.fieldOptions = new List(inputs.options.flatMap((option) => [option, option.negation]), { separator: '\n  ' })

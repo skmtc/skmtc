@@ -1,4 +1,4 @@
-import type { GenerateContextType } from '@skmtc/core'
+import { type GenerateContextType, type Maybe, Nothing, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { CliFlags } from './CliFlags.ts'
 import { LIB_EXIT } from './paths.ts'
@@ -7,8 +7,8 @@ import { LIB_EXIT } from './paths.ts'
  * The commander calls a command chain is made of. Each one renders its own
  * call only. The owner puts them in order.
  *
- * A call that a command can be without holds the condition in its
- * constructor, and renders `''` when the command does not have it.
+ * A call that a command can be without has a static `from`, which gives the
+ * call, or `nothing` when the command does not have it. `nothing` renders `''`.
  */
 
 /** Arguments for the snippets that hold one name. */
@@ -39,8 +39,15 @@ export class CliNewCommand extends TsSnippet {
   }
 }
 
-/** `.description("...")`: the command's full help text. `''` when there is no text. */
-export class CliDescription extends TsSnippet {
+/** Arguments for {@link CliTextCall.from}. */
+type CliMaybeTextArgs = {
+  context: GenerateContextType
+  /** The text, or `nothing` when there is none. */
+  text: Maybe<string>
+}
+
+/** A call that takes one text. A command with no text for it does not have the call. */
+abstract class CliTextCall extends TsSnippet {
   text: string
 
   constructor({ context, text }: CliTextArgs) {
@@ -49,38 +56,33 @@ export class CliDescription extends TsSnippet {
     this.text = text
   }
 
-  override toString(): string {
-    return this.text === '' ? '' : `.description(${JSON.stringify(this.text)})`
+  /** The call, or `nothing` when there is no text. */
+  static from<Call extends CliTextCall>(
+    this: new (args: CliTextArgs) => Call,
+    { context, text }: CliMaybeTextArgs,
+  ): Maybe<Call> {
+    return Nothing.is(text) ? nothing : new this({ context, text })
   }
 }
 
-/** `.summary("...")`: the one line that the parent's help lists. `''` when there is no text. */
-export class CliSummary extends TsSnippet {
-  text: string
-
-  constructor({ context, text }: CliTextArgs) {
-    super({ context })
-
-    this.text = text
-  }
-
+/** `.description("...")`: the command's full help text. */
+export class CliDescription extends CliTextCall {
   override toString(): string {
-    return this.text === '' ? '' : `.summary(${JSON.stringify(this.text)})`
+    return `.description(${JSON.stringify(this.text)})`
   }
 }
 
-/** `.addHelpText('after', "...")`: text after the generated help. `''` when there is no text. */
-export class CliHelpAfter extends TsSnippet {
-  text: string
-
-  constructor({ context, text }: CliTextArgs) {
-    super({ context })
-
-    this.text = text
-  }
-
+/** `.summary("...")`: the one line that the parent's help lists. */
+export class CliSummary extends CliTextCall {
   override toString(): string {
-    return this.text === '' ? '' : `.addHelpText('after', ${JSON.stringify(this.text)})`
+    return `.summary(${JSON.stringify(this.text)})`
+  }
+}
+
+/** `.addHelpText('after', "...")`: text after the generated help. */
+export class CliHelpAfter extends CliTextCall {
+  override toString(): string {
+    return `.addHelpText('after', ${JSON.stringify(this.text)})`
   }
 }
 
@@ -174,45 +176,33 @@ type CliTextOptionArgs = {
   binaryOutput: boolean
 }
 
-/**
- * `.option('--text', ...)` (spec R33a), as cf's on a command with binary
- * output. `''` when the output is not binary.
- */
+/** `.option('--text', ...)` (spec R33a), as cf's on a command with binary output. */
 export class CliTextOption extends TsSnippet {
-  binaryOutput: boolean
-
-  constructor({ context, binaryOutput }: CliTextOptionArgs) {
-    super({ context })
-
-    this.binaryOutput = binaryOutput
+  /** The option, or `nothing` when the output is not binary. */
+  static from({ context, binaryOutput }: CliTextOptionArgs): Maybe<CliTextOption> {
+    return binaryOutput ? new CliTextOption({ context }) : nothing
   }
 
   override toString(): string {
-    return this.binaryOutput ? `.option('--text', 'Write the response as UTF-8 text, also to a terminal.')` : ''
+    return `.option('--text', 'Write the response as UTF-8 text, also to a terminal.')`
   }
 }
 
 /** Arguments for {@link CliForceOption}. */
 type CliForceOptionArgs = {
   context: GenerateContextType
-  /** The confirmation sentence, or `undefined` when the command does not ask. */
-  confirm: string | undefined
+  /** The confirmation sentence, or `nothing` when the command does not ask. */
+  confirm: Maybe<string>
 }
 
-/**
- * `.option('-f, --force', ...)` (spec R22): skips the confirmation question.
- * `''` when the command does not ask.
- */
+/** `.option('-f, --force', ...)` (spec R22): skips the confirmation question. */
 export class CliForceOption extends TsSnippet {
-  asks: boolean
-
-  constructor({ context, confirm }: CliForceOptionArgs) {
-    super({ context })
-
-    this.asks = confirm !== undefined
+  /** The option, or `nothing` when the command does not ask. */
+  static from({ context, confirm }: CliForceOptionArgs): Maybe<CliForceOption> {
+    return Nothing.is(confirm) ? nothing : new CliForceOption({ context })
   }
 
   override toString(): string {
-    return this.asks ? `.option('-f, --force', 'Skip the confirmation question.')` : ''
+    return `.option('-f, --force', 'Skip the confirmation question.')`
   }
 }

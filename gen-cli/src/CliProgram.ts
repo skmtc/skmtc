@@ -1,4 +1,4 @@
-import type { GenerateContextType } from '@skmtc/core'
+import { type GenerateContextType, List as Words, type Maybe } from '@skmtc/core'
 import { createVariable, defineAndRegister, List } from '@skmtc/lang-typescript'
 import { CliApi } from './CliApi.ts'
 import {
@@ -10,6 +10,7 @@ import {
   CliSortHelp,
   CliVersion,
 } from './CliCalls.ts'
+import { CliProse } from './CliProse.ts'
 import { CliParent } from './CliParent.ts'
 import { GroupCatalog } from './GroupCatalog.ts'
 import { API_FILE, CLI_ROOT, LIB_LAZY } from './paths.ts'
@@ -32,8 +33,8 @@ type CliProgramArgs = {
 export class CliProgram extends CliParent {
   newCommand: CliNewCommand
   version: CliVersion
-  /** The `description` setting, else the document's `info.description`. `''` when there is none. */
-  description: CliDescription
+  /** The `description` setting, else the document's `info.description`. `nothing` when there is none. */
+  description: Maybe<CliDescription>
   /** Spec R40: tell agents how to see a request. */
   schemaHelp: CliHelpAfter
   sortHelp: CliSortHelp
@@ -55,7 +56,7 @@ export class CliProgram extends CliParent {
 
     this.newCommand = new CliNewCommand({ context, cliName: settings.bin })
     this.version = new CliVersion({ context, text: settings.version })
-    this.description = new CliDescription({ context, text: settings.description?.trim() ?? '' })
+    this.description = CliDescription.from({ context, text: new CliProse({ text: settings.description }).text })
     this.schemaHelp = new CliHelpAfter({
       context,
       text: 'To see the request a command sends, without sending it, run the command with --schema.',
@@ -74,7 +75,7 @@ export class CliProgram extends CliParent {
           context,
           cliName: option,
           short,
-          description: `${description ?? ''} (else ${env})`.trim(),
+          description: `${new Words([new CliProse({ text: description }).text, `(else ${env})`], ' ')}`,
         })
       ),
       { separator: '\n  ' },
