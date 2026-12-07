@@ -5,5 +5,5 @@ info:
   title: No change
   version: 1.0.0
 actions:
-  - target: $.info
+  - target: $
     update: {}

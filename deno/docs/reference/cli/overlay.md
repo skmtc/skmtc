@@ -152,6 +152,9 @@ An Overlay 1.0 differs in three ways:
 - In a merge, a pair that is not two objects or two arrays does not
   fail. The new value takes the place of the old value.
 
+When a target is in another target, the inner one changes first, in
+each version.
+
 ### Reusable actions
 
 An Overlay 1.2 can hold the fields of an action in
@@ -197,8 +200,11 @@ the document against the schema of its version:
 
 An action fails, and changes nothing, in these cases:
 
-- The `target` or the `copy` is not a JSONPath of RFC 9535.
-- The `copy` does not find exactly one value.
+- The `target` or the `copy` is not a JSONPath of RFC 9535. Blank
+  space before and after it is not a part of it.
+- The target finds a value, and the `copy` does not find exactly one
+  value. When the target finds nothing, the action has only the
+  warning of a target with no match.
 - The new value is not one that the target can take. See the table
   above.
 - The target is the root (`$`) and the action is a removal.

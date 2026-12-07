@@ -124,7 +124,7 @@ Deno.test('generate stops for an action that fails, and for an overlay that it c
 
     const failed = await assertRejects(() => readSchema('fails'), OverlayError)
 
-    assertStringIncludes(failed.message, 'fails.json: $.info.title: Cannot apply an update to a value that is not an object or an array. An Overlay 1.1 or later can')
+    assertStringIncludes(failed.message, 'fails.json: $.info.title: Cannot apply an update to a value that is not an object or an array')
 
     await assertRejects(() => readSchema('missing'), OverlayError, 'could not read the overlay missing.json')
   })

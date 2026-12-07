@@ -48,7 +48,7 @@ pub struct Query {
 impl Query {
     /// Parses a query. The error says what is wrong with it.
     pub fn parse(query: &str) -> Result<Query, String> {
-        let mut parser = Parser { source: query, at: 0 };
+        let mut parser = Parser { source: query, at: 0, depth: 0 };
         if parser.eat('$').is_none() {
             return Err(parser.error("A JSONPath starts with `$`"));
         }
@@ -380,7 +380,14 @@ struct Parser<'a> {
     source: &'a str,
     /// A byte offset, at the start of a character.
     at: usize,
+    /// How many `[` and `(` are open at `at`.
+    depth: usize,
 }
+
+/// The most `[` and `(` that one query has open at a time. The parser calls
+/// itself for each, so a query with no limit can use all of the stack, and
+/// an Overlay can come from a URL.
+const MAX_DEPTH: usize = 128;
 
 /// The first character of a name after a `.`: a letter, `_`, or a character
 /// that is not ASCII.
@@ -473,6 +480,7 @@ impl Parser<'_> {
     /// `"[" S selector *(S "," S selector) S "]"`
     fn bracketed(&mut self) -> Result<Vec<Selector>, String> {
         self.expect('[')?;
+        self.open()?;
         let mut selectors = Vec::new();
         loop {
             self.skip_space();
@@ -480,12 +488,24 @@ impl Parser<'_> {
             self.skip_space();
             match self.next() {
                 Some(',') => {}
-                Some(']') => return Ok(selectors),
+                Some(']') => {
+                    self.depth -= 1;
+                    return Ok(selectors);
+                }
                 _ => {
                     return Err(self.error("Expected `,` or `]`"));
                 }
             }
         }
+    }
+
+    /// Counts a `[` or a `(` that the parser has just read.
+    fn open(&mut self) -> Result<(), String> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(self.error(&format!("More than {MAX_DEPTH} `[` and `(` are open")));
+        }
+        Ok(())
     }
 
     fn selector(&mut self) -> Result<Selector, String> {
@@ -672,10 +692,12 @@ impl Parser<'_> {
     /// `"(" S logical-expr S ")"`
     fn paren(&mut self) -> Result<Logical, String> {
         self.expect('(')?;
+        self.open()?;
         self.skip_space();
         let inner = self.or()?;
         self.skip_space();
         self.expect(')')?;
+        self.depth -= 1;
         Ok(inner)
     }
 
@@ -891,6 +913,20 @@ mod tests {
         assert_eq!(find("$.paths[?length(@.get.tags) == 2].get.summary"), ["\"List\""]);
         assert_eq!(find("$.paths[?count(@.*) > 1].get.summary"), ["\"One\""]);
         assert_eq!(find("$.paths[?value(@..['x-weight']) == 5].get.summary"), ["\"One\""]);
+    }
+
+    #[test]
+    fn a_query_has_a_limit_on_what_is_open() {
+        let parens = |count: usize| format!("$[?{}@.a{}]", "(".repeat(count), ")".repeat(count));
+        assert!(Query::parse(&parens(100)).is_ok());
+        assert!(Query::parse(&parens(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
+
+        let filters = |count: usize| format!("${}{}", "[?@".repeat(count), "]".repeat(count));
+        assert!(Query::parse(&filters(100)).is_ok());
+        assert!(Query::parse(&filters(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
+
+        // What is closed does not count: many segments, one after the other.
+        assert!(Query::parse(&format!("${}", "[?(@.a)]".repeat(1000))).is_ok());
     }
 
     #[test]

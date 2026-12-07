@@ -224,7 +224,7 @@ fn read_fields<'a>(members: &'a Members, at: &str) -> Result<Fields<'a>, String>
         Some(Value::Bool(remove)) => *remove,
         Some(_) => return Err(format!("`{at}.remove` must be `true` or `false`.")),
     };
-    Ok(Fields { update: get(members, "update"), copy: optional_string(members, "copy", at)?, remove })
+    Ok(Fields { update: get(members, "update"), copy: optional_string(members, "copy", at)?.map(trim), remove })
 }
 
 fn read_action<'a>(action: &'a Value, at: &str, version: Version, reusable: &HashMap<&str, Fields<'a>>) -> Result<Action<'a>, String> {
@@ -248,7 +248,7 @@ fn read_action<'a>(action: &'a Value, at: &str, version: Version, reusable: &Has
     };
 
     optional_string(members, "description", at)?;
-    let target = optional_string(members, "target", at)?.ok_or_else(|| format!("`{at}` has no `target`."))?;
+    let target = trim(optional_string(members, "target", at)?.ok_or_else(|| format!("`{at}` has no `target`."))?);
     if !target.starts_with('$') {
         return Err(format!("`{at}.target` is \"{target}\". A target is a JSONPath, which starts with `$`."));
     }
@@ -256,12 +256,21 @@ fn read_action<'a>(action: &'a Value, at: &str, version: Version, reusable: &Has
     Ok(Action { target, update: fields.update, copy: fields.copy, remove: fields.remove })
 }
 
+/// A JSONPath with no blank space around it. RFC 9535 takes none there, and
+/// YAML gives some: a block scalar (`target: >`) ends with a line feed.
+fn trim(jsonpath: &str) -> &str {
+    jsonpath.trim_matches([' ', '\t', '\n', '\r'])
+}
+
 /// The reusable action that a `$ref` names: `#/components/actions/<key>`,
 /// with `~1` for a `/` of the key and `~0` for a `~` (RFC 6901).
 fn read_reference<'a>(reference: &str, reusable: &HashMap<&str, Fields<'a>>) -> Result<Fields<'a>, String> {
     const PREFIX: &str = "#/components/actions/";
-    let token = reference.strip_prefix(PREFIX).filter(|token| !token.is_empty() && !token.contains('/'));
-    let Some(token) = token else {
+    // The reference is a URI fragment: each `%XX` is read first, and `~1`
+    // and `~0` after it (RFC 6901, section 6). So `%2F` is a `/` that ends
+    // the key, and `%7E1` is the `~1` of a `/` in it.
+    let token = reference.strip_prefix(PREFIX).map(|token| percent_decode(token).unwrap_or_else(|| token.to_string()));
+    let Some(token) = token.filter(|token| !token.is_empty() && !token.contains('/')) else {
         return Err(format!("It must be `{PREFIX}` and the key of a reusable action, with `~1` for a `/` of the key and `~0` for a `~`."));
     };
 
@@ -276,9 +285,7 @@ fn read_reference<'a>(reference: &str, reusable: &HashMap<&str, Fields<'a>>) -> 
         }
     }
 
-    // The reference is a URI fragment, which can have `%20` for a space.
-    let found = reusable.get(key.as_str()).or_else(|| percent_decode(&key).and_then(|key| reusable.get(key.as_str())));
-    found.copied().ok_or_else(|| format!("`components.actions` has no reusable action `{key}`."))
+    reusable.get(key.as_str()).copied().ok_or_else(|| format!("`components.actions` has no reusable action `{key}`."))
 }
 
 /// `text` with each `%XX` as its byte. `None` when it has none, or when the
@@ -346,6 +353,12 @@ mod tests {
         assert_eq!(why(&format!("overlay: 1.1.0\n{HEAD}")), "it has no `actions` list.");
         assert_eq!(why(&format!("overlay: 1.1.0\n{HEAD}actions: []")), "`actions` must have one action or more.");
         assert_eq!(why(&format!("overlay: 1.1.0\n{HEAD}actions: [{{update: 1}}]")), "`actions[0]` has no `target`.");
+        // A URI fragment: `%XX` is read before `~1`, so `%2F` ends the key.
+        let reusable = "components: {actions: {a/b: {fields: {remove: true}}}}\n";
+        for (reference, reads) in [("a~1b", true), ("a%7E1b", true), ("a%2Fb", false), ("a%7e0b", false)] {
+            let overlay = format!("overlay: 1.2.0\n{HEAD}{reusable}actions: [{{$ref: '#/components/actions/{reference}', target: $.a}}]");
+            assert_eq!(read(&overlay).is_ok(), reads, "{reference}");
+        }
         assert_eq!(why(&format!("overlay: 1.1.0\n{HEAD}actions: [{{target: $, remove: 1}}]")), "`actions[0].remove` must be `true` or `false`.");
         assert_eq!(
             why(&format!("overlay: 1.1.0\n{HEAD}actions: [{{target: info}}]")),

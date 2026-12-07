@@ -7,7 +7,7 @@
 
 - Rust: 1.100.0
 - Size: 1,322,573 bytes
-- SHA-256: `863f9097b6f25d787977178aec5934fc6588c6c72c17cf91d0c75a84a622bb75`
+- SHA-256: `9e6649803a9f1593c79f7ab1193afe54b706fd4456f69191671a586222149699`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-convert` workflow runs the

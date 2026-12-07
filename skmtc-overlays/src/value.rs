@@ -102,10 +102,6 @@ impl Value {
         matches!(self, Value::Array(_) | Value::Object(_))
     }
 
-    pub fn is_object(&self) -> bool {
-        matches!(self, Value::Object(_))
-    }
-
     /// The value at a path of child positions.
     pub fn at(&self, path: &[u32]) -> Option<&Value> {
         path.iter().try_fold(self, |value, &position| value.child(position as usize))

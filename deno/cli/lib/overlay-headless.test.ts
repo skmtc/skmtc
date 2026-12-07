@@ -125,7 +125,7 @@ Deno.test('applyOverlays reports an action that fails and a target with no match
 
   assertEquals(JSON.parse(json).info, { title: 'T', version: '1', 'x-ok': true })
   assertEquals(toOverlayNotes(overlays), {
-    errors: ['overlay.json: $.info.title: Cannot apply an update to a value that is not an object or an array. An Overlay 1.1 or later can'],
+    errors: ['overlay.json: $.info.title: Cannot apply an update to a value that is not an object or an array'],
     warnings: ['overlay.json: the target $.components.schemas.Gone matched nothing']
   })
 

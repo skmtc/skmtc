@@ -55,9 +55,9 @@ A target is a JSONPath of RFC 9535. It starts with `$`. Write a name
 that has a `-` or a `/` in brackets: `$.info['x-status']`. See
 [JSONPath](../../reference/cli/overlay.md#jsonpath).
 
-In a YAML file, put a target in quotes when it is in a `{ }` mapping
-and has a `[`, a `]` or a `,`. YAML does not read it without the
-quotes.
+In a YAML file, a target in a `{ }` mapping can need quotes. Put it in
+quotes when it has a `[`, a `]`, a `{`, a `}` or a `,`. YAML does not
+read it without the quotes. A path such as `/pets/{id}` has braces.
 
 The targets are paths into the document as its author wrote it. For a
 Swagger 2 document, write them for the Swagger 2 document, not for the
@@ -132,8 +132,12 @@ the project after the overlays of its config.
   target, or remove the action.
 - **"Cannot apply an update to a value that is not an object or an
   array"** — The file is an Overlay 1.0, and the target finds a string,
-  a number, a boolean or `null`. Change `overlay` to `1.2.0`. The run
-  stops: `generate` never generates from a document with a part of its
+  a number, a boolean or `null`. Point the target at the object that
+  holds the value. Or change `overlay` to `1.2.0`, when the new value
+  is a string, a number, a boolean or `null` too. That change gives the
+  full file the merge rules of 1.2: a merge of two values of different
+  kinds, which 1.0 permits, becomes a failure. The run stops:
+  `generate` never generates from a document with a part of its
   overlays.
 - **"Cannot merge the member ..."** — The two values are of different
   kinds, such as a string and an array. Remove the member in one

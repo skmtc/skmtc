@@ -40,6 +40,10 @@
 //! - An action with no `update`, no `copy` and no `remove: true` changes
 //!   nothing, and has a warning. The schemas take such an action.
 //! - An action that is in `actions` twice is applied twice (see `document`).
+//! - When a target is in another target, the inner one changes first, in
+//!   each version.
+//! - A `copy` for a target that finds nothing selects nothing, so its
+//!   JSONPath can find no value or many. It must still be a JSONPath.
 //!
 //! Nothing here stops at an error: each action has its own entry in the
 //! report, and the caller decides what an error means.
@@ -153,7 +157,12 @@ fn apply_action(document: &mut Value, action: &Action, version: Version) -> Resu
             None
         }
         (false, None, Some(copy)) => {
-            let source = Query::parse(copy).map_err(|error| format!("`copy`: {error}"))?.paths(document);
+            let copy_query = Query::parse(copy).map_err(|error| format!("`copy`: {error}"))?;
+            // A target that finds nothing has nothing to give a value to.
+            if paths.is_empty() {
+                return Ok((0, None));
+            }
+            let source = copy_query.paths(document);
             let [source] = &source[..] else {
                 return Err(format!("`copy` must select one value. {copy} selects {}.", source.len()));
             };
@@ -205,8 +214,11 @@ fn update_all(document: &mut Value, paths: &[Path], update: &Value, version: Ver
         // A change to a target changes the targets in it. So each target is
         // checked just before it changes, in a copy that takes the place of
         // the document only when every target passed.
+        //
+        // From the end to the start, as for an Overlay 1.0: a target in
+        // another target changes first.
         let mut changed = document.clone();
-        for path in paths {
+        for path in paths.iter().rev() {
             if let Some(target) = changed.at_mut(path) {
                 check(target, update)?;
                 put(target, update);
@@ -323,7 +335,12 @@ fn update_all_1_0(document: &mut Value, paths: &[Path], update: &Value) -> Resul
         match (document.at(path), update) {
             (Some(Value::Array(_)), _) | (Some(Value::Object(_)), Value::Object(_)) => {}
             (Some(Value::Object(_)), _) => return Err("Cannot apply an update that is not an object to an object".to_string()),
-            _ => return Err("Cannot apply an update to a value that is not an object or an array. An Overlay 1.1 or later can".to_string()),
+            // 1.1 and later give a primitive value to a primitive value,
+            // and nothing else.
+            _ if Kind::of(update) == Kind::Primitive => {
+                return Err("Cannot apply an update to a value that is not an object or an array. An Overlay 1.1 or later can".to_string());
+            }
+            _ => return Err("Cannot apply an update to a value that is not an object or an array".to_string()),
         }
     }
 
@@ -416,6 +433,36 @@ mod tests {
             assert!(report.error.is_none());
             assert!(document.contains(r#""tags":[{"name":"y"}]"#));
         }
+    }
+
+    #[test]
+    fn targets_in_other_targets_change_in_one_order_in_each_version() {
+        for version in ["1.0.0", "1.1.0", "1.2.0"] {
+            let mut document = Value::parse(r#"{"a":{"x":{"b":[0]},"b":[0]}}"#.to_string()).unwrap();
+            let overlay = Value::parse(format!(
+                r#"{{"overlay":"{version}","info":{{"title":"T","version":"1"}},"actions":[{{"target":"$..[?@.b]","update":{{"x":{{"b":[1]}},"b":[2]}}}}]}}"#
+            ))
+            .unwrap();
+            let report = apply_overlay(&mut document, &overlay);
+            assert_eq!(report.actions[0].error, None, "{version}");
+            assert_eq!(document.to_json(0), r#"{"a":{"x":{"b":[0,2,1],"x":{"b":[1]}},"b":[0,2]}}"#, "{version}");
+        }
+    }
+
+    #[test]
+    fn a_copy_for_a_target_with_no_match_is_not_an_error() {
+        let (document, report) = run(r#"[{"target":"$.gone","copy":"$.alsogone"},{"target":"$.gone","copy":"$.servers[*]"}]"#);
+        assert_eq!(document, expect(DOC));
+        assert_eq!(report.actions, vec![matched("$.gone", 0), matched("$.gone", 0)]);
+        // A `copy` that is not a JSONPath is an error with or without a match.
+        assert!(error("1.2.0", r#"{"target":"$.gone","copy":"alsogone"}"#).starts_with("`copy`: "));
+    }
+
+    #[test]
+    fn blank_space_around_a_target_and_a_copy_is_not_part_of_them() {
+        let (document, report) = run(r#"[{"target":"$.info.title\n","update":"New"},{"target":" $.info.description\r\n","copy":"\t$.info.title\n"}]"#);
+        assert!(document.starts_with(r#"{"info":{"title":"New","description":"New"},"#));
+        assert_eq!(report.actions, vec![matched("$.info.title", 1), matched("$.info.description", 1)]);
     }
 
     #[test]
@@ -564,11 +611,11 @@ mod tests {
 
     #[test]
     fn a_target_in_another_target_that_fails_changes_nothing() {
-        // The targets are `/a`, `/a`.get and `/b`. `/a` gives its `get` the
-        // member `x-n` as an object. `get` is then a target itself, and the
-        // number for `x-n` cannot merge with that object.
+        // The targets are `/a`, `/a`.get and `/b`. `get` changes first, and
+        // has the number for `x-n`. `/a` then gives its `get` the member
+        // `x-n` as an object, which cannot merge with that number.
         let action = r#"{"target":"$.paths..[?@.get || @.tags]","update":{"get":{"x-n":{"a":1}},"x-n":1}}"#;
-        assert!(error("1.2.0", action).starts_with("Cannot merge the member `x-n`: the target has an object and the new value has a primitive value."));
+        assert!(error("1.2.0", action).starts_with("Cannot merge the member `get.x-n`: the target has a primitive value and the new value has an object."));
     }
 
     #[test]
@@ -629,6 +676,9 @@ mod tests {
             error("1.0.0", r#"{"target":"$.info.title","update":"New"}"#),
             "Cannot apply an update to a value that is not an object or an array. An Overlay 1.1 or later can"
         );
+        // 1.1 and later refuse an object for a string too, so the message
+        // does not name them.
+        assert_eq!(error("1.0.0", r#"{"target":"$.info.title","update":{"a":1}}"#), "Cannot apply an update to a value that is not an object or an array");
         assert_eq!(error("1.0.0", r#"{"target":"$.info","update":"text"}"#), "Cannot apply an update that is not an object to an object");
         // A removal of one is as in every version.
         let (document, _) = run_version("1.0.0", r#"[{"target":"$.info.title","remove":true}]"#);
