@@ -26,6 +26,23 @@ Deno.test('shouldIgnore - what a run itself writes starts no run', () => {
   assertEquals(shouldIgnore('/app/.skmtc/api/gen-zod/src/mod.ts'), false)
 })
 
+// The risk: on Windows the watcher gives paths with `\`. The checks read
+// `/`, so no path was ignored there, and each run started the next one.
+Deno.test('shouldIgnore and toShouldIgnore - a Windows path is ignored as its POSIX form is', () => {
+  const project = 'C:\\app\\.skmtc\\api'
+
+  assertEquals(shouldIgnore(`${project}\\.settings\\manifest.json`), true)
+  assertEquals(shouldIgnore(`${project}\\bundle.js`), true)
+  assertEquals(shouldIgnore(`${project}\\${toStackConfigName()}`), true)
+  assertEquals(shouldIgnore(`${project}\\gen-zod\\src\\mod.ts`), false)
+
+  const ignores = toShouldIgnore(`${project}\\.maps`)
+
+  assertEquals(ignores(`${project}\\.maps`), true)
+  assertEquals(ignores(`${project}\\.maps\\src\\pet.ts.map.json`), true)
+  assertEquals(ignores(`${project}\\.mapsets\\mod.ts`), false)
+})
+
 // With anchors on, each run deletes the sidecar folder and writes it again.
 // It is in the project folder, so a run would start the next one, with no end.
 Deno.test('toShouldIgnore - the anchors folder of the project starts no run', async () => {

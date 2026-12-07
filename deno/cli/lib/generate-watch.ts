@@ -33,17 +33,28 @@ const log = (message: string): void => {
 }
 
 /**
+ * The path with `/` between its parts, as the checks below read it. On
+ * Windows the watcher gives paths with `\`, which no check with `/` matched.
+ */
+const toSlashPath = (path: string): string => path.replaceAll('\\', '/')
+
+/**
  * A path whose change starts no run: what a run itself writes, and what it
  * does not read. `deno.lock` is here because the build can write it.
  */
-export const shouldIgnore = (path: string): boolean =>
-  basename(path).startsWith(STACK_CONFIG_PREFIX) ||
-  path.includes('/.settings/') ||
-  path.endsWith('/bundle.js') ||
-  path.endsWith('/worker.ts') ||
-  path.endsWith('/deno.lock') ||
-  path.includes('/node_modules/') ||
-  path.includes('/.git/')
+export const shouldIgnore = (path: string): boolean => {
+  const slashPath = toSlashPath(path)
+
+  return (
+    basename(slashPath).startsWith(STACK_CONFIG_PREFIX) ||
+    slashPath.includes('/.settings/') ||
+    slashPath.endsWith('/bundle.js') ||
+    slashPath.endsWith('/worker.ts') ||
+    slashPath.endsWith('/deno.lock') ||
+    slashPath.includes('/node_modules/') ||
+    slashPath.includes('/.git/')
+  )
+}
 
 /** The anchors folder that `generateLocal` writes when the config names none. */
 const DEFAULT_ANCHORS_OUT = '.maps'
@@ -63,10 +74,19 @@ export const toAnchorsPath = (projectName: string): string => {
  * {@link shouldIgnore}, and the anchors folder with all that is in it. A
  * change there that started a run would start the next one, with no end.
  */
-export const toShouldIgnore =
-  (anchorsPath: string) =>
-  (path: string): boolean =>
-    shouldIgnore(path) || path === anchorsPath || path.startsWith(`${anchorsPath}/`)
+export const toShouldIgnore = (anchorsPath: string) => {
+  const anchorsSlashPath = toSlashPath(anchorsPath)
+
+  return (path: string): boolean => {
+    const slashPath = toSlashPath(path)
+
+    return (
+      shouldIgnore(path) ||
+      slashPath === anchorsSlashPath ||
+      slashPath.startsWith(`${anchorsSlashPath}/`)
+    )
+  }
+}
 
 type ToWatchPathsArgs = Pick<GenerateWatchArgs, 'projectName' | 'overlays'> & {
   schemaSource: string
