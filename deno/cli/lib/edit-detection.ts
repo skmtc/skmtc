@@ -4,10 +4,9 @@ import { formatContent } from '@/lib/formatter.ts'
 
 /**
  * Everything edit detection needs to classify one on-disk artifact.
- * Bundled once per run and threaded through the writer's overwrite
- * path, the stale-artifact prune, and `skmtc clean`, so every
- * consumer enforces the same invariant: a hand-edited generated file
- * is never overwritten and never deleted.
+ * `skmtc clean` builds it once per run, to report which of the files
+ * it deletes were hand-edited. It protects no file: `generate`
+ * overwrites a hand-edited generated file and `clean` deletes it.
  */
 export type EditDetectionContext = {
   lock: GeneratedLockContent | null
@@ -40,9 +39,8 @@ export type ClassifyResult = {
  * 3. Otherwise: edited.
  *
  * `freshCanonicalContent` is this run's live canonical render for the
- * artifact — from the engine during `generate`, or from `clean`'s
- * own on-demand engine call. It's `undefined` when nothing
- * rendered this artifact this run (a stale-artifact protect-check) or
+ * artifact, from `clean`'s own on-demand engine call. It's
+ * `undefined` when nothing rendered this artifact this run or
  * the engine couldn't be reached (the schema-unreachable degrade
  * path) — either way step 2 is skipped and a hash mismatch is edited.
  */

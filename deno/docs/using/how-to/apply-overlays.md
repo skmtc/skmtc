@@ -105,7 +105,7 @@ skmtc generate <project>
 ```
 
 `generate` applies the overlays to the schema, then generates from the
-result. `dev` and `clean` read the schema the same way.
+result. `dev`, `describe` and `clean` read the schema the same way.
 
 To use other overlays for one run, give them as flags. The flags take
 the place of the list in the config:

@@ -120,7 +120,7 @@ const toJsonResult = ({ run, failSeverity, failed }: ToJsonResultArgs) => ({
  * with the rules of `spectral:oas`. It takes the arguments and flags of
  * `spectral lint`, writes the same output for `--format`, and exits with the
  * same codes: 0, 1 when a result has the severity of `--fail-severity` or a
- * higher one, 2 when the lint did not run. Like `status` it has no Ink
+ * higher one, 2 when the lint did not run. Like `clean` it has no Ink
  * variant.
  *
  * Where it differs from Spectral:

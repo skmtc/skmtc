@@ -116,7 +116,7 @@ documents (1.0, 1.1 or 1.2), in JSON or YAML. Each entry is a path or an http(s)
 for `source`. A relative path starts at the Skmtc root.
 
 Each command that reads the schema of the project applies the overlays
-first: `generate`, `dev` and `clean`. The overlays
+first: `generate`, `dev`, `describe` and `clean`. The overlays
 apply in the order of the list, each to the result of the one before
 it. They apply to the document as its author wrote it, before Skmtc
 converts a Swagger 2 document.
@@ -124,9 +124,10 @@ converts a Swagger 2 document.
 `skmtc generate <project> --overlay <overlay>` uses the overlays of
 its flags for one run, and not this list.
 
-`generate` and `dev` stop when Skmtc cannot read an overlay, or when
-an action fails. `clean` prints a warning for that overlay and goes
-on: it then compares files by their recorded hashes only. A target that finds nothing gives a warning on stderr, and
+`generate`, `dev` and `describe` stop when Skmtc cannot read an
+overlay, or when an action fails. `clean` prints a warning for that
+overlay and goes on: it then compares files by their recorded hashes
+only. A target that finds nothing gives a warning on stderr, and
 the run goes on.
 
 skmtc-hub does not apply overlays yet. `skmtc push` and

@@ -2,7 +2,8 @@ import { assertEquals } from '@std/assert'
 import { COMMAND_DESCRIPTORS } from '@/lib/cli-schema.ts'
 import {
   COMMANDS_THAT_NEED_REGISTRY_CHECK,
-  COMMANDS_THAT_SKIP_REGISTRY_CHECK
+  COMMANDS_THAT_SKIP_REGISTRY_CHECK,
+  shouldSkipRegistryCheck
 } from '@/lib/registry-check.ts'
 
 type RootCommands = {
@@ -132,4 +133,21 @@ Deno.test('registry-check - a source with no root command chain is reported', ()
     names: [],
     unreadable: ['mod.ts has no root command chain']
   })
+})
+
+Deno.test('registry-check - a name that is no command skips the check, so Cliffy rejects it offline', () => {
+  assertEquals(shouldSkipRegistryCheck(['status', 'pets', '--check']), true)
+  assertEquals(shouldSkipRegistryCheck(['publish', 'pets']), true)
+  assertEquals(shouldSkipRegistryCheck(['instal']), true)
+})
+
+Deno.test('registry-check - a command and the interactive mode keep their answer', () => {
+  for (const name of COMMANDS_THAT_NEED_REGISTRY_CHECK) {
+    assertEquals(shouldSkipRegistryCheck([name]), false)
+  }
+  for (const name of COMMANDS_THAT_SKIP_REGISTRY_CHECK) {
+    assertEquals(shouldSkipRegistryCheck([name]), true)
+  }
+  assertEquals(shouldSkipRegistryCheck([]), false)
+  assertEquals(shouldSkipRegistryCheck(['--version']), true)
 })

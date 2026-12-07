@@ -26,6 +26,11 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   'convert',
   // migrate config rewrites the local config only.
   'migrate',
+  // describe builds the project's bundle outside the project from the
+  // locked pins, then runs it to read generator capabilities. (generate
+  // --debug is covered by 'generate' above — it runs the local worker.ts
+  // source.)
+  'describe',
   // login/logout/whoami talk to the hub (or just the local filesystem),
   // not the JSR registry.
   'login',
@@ -80,5 +85,7 @@ export const shouldSkipRegistryCheck = (args: readonly string[]): boolean => {
   if (args[0] === '--version' || args[0] === '-v') return true
   const firstArg = args.find(arg => !arg.startsWith('-'))
   if (!firstArg) return false
-  return COMMANDS_THAT_SKIP_REGISTRY_CHECK.has(firstArg)
+  // A name that is no command skips the check too: the answer is then
+  // `Unknown command` and exit 2, also offline.
+  return !COMMANDS_THAT_NEED_REGISTRY_CHECK.has(firstArg)
 }

@@ -391,6 +391,21 @@ const run = async () => {
       })
     })
 
+  const describeCommand = new Command()
+    .description(getCommandDescriptor('describe').description)
+    // Optional project arg routes a missing value to the recipe error
+    // (with the `ls .skmtc/` discovery hint), matching `clean` / `list`.
+    .arguments('[project:string] [schema:string]')
+    .option('--json', 'Emit structured JSON output.')
+    .action(async ({ json }, projectName, schemaSourceString) => {
+      const { renderDescribe } = await import('@/commands/describe.ts')
+      await renderDescribe({
+        projectName,
+        schemaSourceString,
+        jsonFlag: json
+      })
+    })
+
   const devCommand = new Command()
     .description(getCommandDescriptor('dev').description)
     .arguments('<project:string> [schema:string]')
@@ -876,6 +891,7 @@ const run = async () => {
     .command('lint', lintCommand)
     .command('overlay', overlayCommand)
     .command('convert', convertCommand)
+    .command('describe', describeCommand)
     .command('deploy', deployCommand)
     .command('promote', promoteCommand)
     .command('push', pushCommand)
@@ -903,7 +919,7 @@ run().catch(error => {
     Deno.exit(1)
   }
   // Exit 2, as a recipe error: exit 1 already means something else for
-  // some commands, such as "dirty" for `status --check`.
+  // some commands, such as a failed deploy for `deploy`.
   if (error instanceof ProjectLoadError) {
     console.error(error.message)
     Deno.exit(2)

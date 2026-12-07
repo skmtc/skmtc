@@ -172,7 +172,8 @@ skmtc bundle my-api --json | jq '.type'
 ## When to run bundle explicitly
 
 Rarely. `skmtc generate` and `skmtc dev` build the bundle before they
-run it. `skmtc clean` builds its own copy in a temporary directory.
+run it. `skmtc describe` and `skmtc clean` build their own copy in a
+temporary directory.
 `skmtc clone` and `skmtc install` build it to check the new generator. Nothing runs a `bundle.js` that it
 did not build in the same command.
 
