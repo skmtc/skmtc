@@ -332,7 +332,8 @@ to remove a source: an API follows one URL.
 The command prints the live source from the hub's answer. The hub can
 store a normalized URL, which is different from `<url>`. When the
 first fetch fails, the hub keeps the source all the same: the command
-prints the error and exits `0`.
+prints the error and exits `0`. When the source in the answer is not
+the live source, the command exits `1` with `not-live`.
 
 ```
 @acme/pets now follows https://petstore.example.com/openapi.json
@@ -402,6 +403,7 @@ the `authz` detail names what the token does not have:
 | `forbidden`     | 403: the token has no `write:catalog` scope or no writer access (`read:catalog` and reader for `api source`). |
 | `not-found`     | 404: the API does not exist, or you cannot see it.                                |
 | `unprocessable` | 422: the hub refused the URL. `message` gives the reason.                         |
+| `not-live`      | 200: the hub added the source, but the source in its answer is not the live source. A hub that does not replace an earlier live source gives this answer. Run `skmtc api source` to see the live source. |
 | `network`       | The command cannot reach the hub, or the hub did not answer in time: 120 seconds for `set`, 20 seconds for `api source`. |
 | `hub-error`     | Another answer from the hub.                                                      |
 

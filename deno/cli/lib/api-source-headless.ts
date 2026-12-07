@@ -26,6 +26,7 @@ export type ApiSourceFailureCode =
   | 'forbidden'
   | 'not-found'
   | 'unprocessable'
+  | 'not-live'
   | 'network'
   | 'hub-error'
 
@@ -172,17 +173,35 @@ type ApiSourceSetArgs = {
   timeoutMs?: number
 }
 
-const toSet = (body: unknown, status: number): ApiSourceSetHeadlessResult => {
+/** The first issue of a failed parse, as `path: message`. */
+const toIssueText = (issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]]): string => {
+  const [issue] = issues
+  const path = v.getDotPath(issue)
+  return path ? `${path}: ${issue.message}` : issue.message
+}
+
+const toSet = (body: unknown, status: number, api: Scoped): ApiSourceSetHeadlessResult => {
   const parsed = v.safeParse(apiSourceSchema, body)
-  if (!parsed.success || parsed.output.url === null) {
+  if (!parsed.success) {
     return {
       type: 'failed',
       code: 'hub-error',
       status,
-      message: 'the hub set the source, but its answer had no source URL'
+      message: `the hub answered, but the CLI could not read its answer (${toIssueText(parsed.issues)})`
     }
   }
-  return { type: 'set', source: toLiveSource({ ...parsed.output, url: parsed.output.url }) }
+  const live = findLiveSource([parsed.output])
+  if (live === null) {
+    return {
+      type: 'failed',
+      code: 'not-live',
+      status,
+      message:
+        `The hub added the source to @${api.account}/${api.slug}, but did not make it the live source. ` +
+        'This hub does not replace an earlier live source yet.'
+    }
+  }
+  return { type: 'set', source: live }
 }
 
 export const apiSourceSetHeadless = async ({
@@ -203,7 +222,7 @@ export const apiSourceSetHeadless = async ({
     })
     if (!res.ok) return await toFailure(res, { api, env, access: WRITE_ACCESS, tokenSent: true })
     const body: unknown = await res.json().catch(rethrowTimeout)
-    return toSet(body, res.status)
+    return toSet(body, res.status, api)
   } catch (err) {
     return networkFailure(origin, err)
   }
@@ -232,7 +251,7 @@ const toSource = (body: unknown, status: number): ApiSourceHeadlessResult => {
       type: 'failed',
       code: 'hub-error',
       status,
-      message: 'the hub answered, but its answer had no sources'
+      message: `the hub answered, but the CLI could not read its answer (${toIssueText(parsed.issues)})`
     }
   }
   return { type: 'source', source: findLiveSource(parsed.output.sources) }

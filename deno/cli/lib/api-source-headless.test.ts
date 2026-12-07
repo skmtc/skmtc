@@ -126,15 +126,32 @@ Deno.test('apiSourceSetHeadless - posts url and refetchEnabled with the bearer t
   )
 })
 
-Deno.test('apiSourceSetHeadless - a 200 without a source url is hub-error', async () => {
+Deno.test('apiSourceSetHeadless - a 200 the CLI cannot read is hub-error naming the field', async () => {
   await withFetch(
-    () => json(apiSource({ url: undefined })),
+    () => json(apiSource({ lastStatus: 'pending' })),
     async () => {
       const result = await apiSourceSetHeadless({ ...BASE, url: URL_INPUT, token: 'pat-123' })
       assertEquals(result.type === 'failed' ? result.code : result.type, 'hub-error')
+      assertStringIncludes(result.type === 'failed' ? result.message : '', 'lastStatus')
     }
   )
 })
+
+for (const [label, fields] of [
+  ['not primary', { isPrimary: false }],
+  ['not refetched', { refetchEnabled: false }],
+  ['without a url', { url: undefined }]
+] as const) {
+  Deno.test(`apiSourceSetHeadless - a 200 with a source ${label} is not-live`, async () => {
+    await withFetch(
+      () => json(apiSource(fields)),
+      async () => {
+        const result = await apiSourceSetHeadless({ ...BASE, url: URL_INPUT, token: 'pat-123' })
+        assertEquals(result.type === 'failed' ? result.code : result.type, 'not-live')
+      }
+    )
+  })
+}
 
 Deno.test('apiSourceSetHeadless - 403 gives the scope hint and keeps the authz detail', async () => {
   await withFetch(
@@ -429,6 +446,23 @@ Deno.test('renderApiSourceSet - a failed first fetch exits 0 and prints lastErro
         assertEquals(run.exitCode, 0)
         assertStringIncludes(run.stdout, '(error)')
         assertStringIncludes(run.stdout, 'error: fetch failed: 404 Not Found')
+      }
+    )
+  )
+})
+
+Deno.test('renderApiSourceSet - a source the hub did not make live exits 1 and does not say now follows', async () => {
+  await withTerminal(() =>
+    withFetch(
+      () => json(apiSource({ isPrimary: false })),
+      async () => {
+        const run = await withCapturedExit(() => renderApiSourceSet(SET_RENDER))
+        assertEquals(run.exitCode, 1)
+        assertEquals(run.stdout.includes('now follows'), false)
+        assertStringIncludes(
+          run.stderr,
+          'Source set failed (not-live, 200): The hub added the source to @acme/pets, but did not make it the live source.'
+        )
       }
     )
   )
