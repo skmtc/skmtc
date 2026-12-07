@@ -34,7 +34,8 @@ export const parseEnum = ({
     return undefined
   }
 
-  const members = nullable ? value : value.filter(item => item !== null)
+  // The document's own array when no member goes: a copy for each enum costs memory.
+  const members = nullable || !value.includes(null) ? value : value.filter(item => item !== null)
 
   if (members.length < value.length) {
     context.logIssue({
