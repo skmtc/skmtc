@@ -109,17 +109,9 @@ const withTypeScript = (): unknown => {
   return result
 }
 
-/**
- * The document as the CLI gives it to the module (`toModuleDocument` in
- * `deno/cli/lib/overlay-headless.ts`): JSON as it is, and YAML read with the
- * parser of a run with no overlays, as JSON.
- */
-const toModuleDocument = (document: string): string =>
-  document.trimStart().startsWith('{') ? document : JSON.stringify(stringToSchema(document))
-
 /** The wasm module changes the text, and the host parses the JSON it gives. */
 const withWasm = (wasm: Wasm): unknown => {
-  const unreadable = wasm.start(...give(wasm, toModuleDocument(source)))
+  const unreadable = wasm.start(...give(wasm, source))
 
   if (unreadable !== 0) {
     throw new Error(take(wasm, unreadable))

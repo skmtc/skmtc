@@ -10,6 +10,12 @@ them. The wasm build does not include them.
 | `overlay-spec/compliant-sets/` | OAI/Overlay-Specification: `compliant-sets/` | the same | Apache-2.0 |
 | `overlay-spec/examples/` | OAI/Overlay-Specification: `versions/1.2.0.md` | the same | Apache-2.0 |
 
+| `yaml-test-suite/` | [yaml/yaml-test-suite](https://github.com/yaml/yaml-test-suite): the `data` branch, as one file | `6ad3d2c62885d82fc349026c136ef560838fdf3d` | MIT (`yaml-test-suite/LICENSE`) |
+
+`yaml-test-suite/suite.json` has one entry for each case: its id, its
+name, `in.yaml`, `in.json` when the case has one, and whether the case
+has an `error` file.
+
 `schema-tests/v1.2/` is `tests/v1.2-dev/` of the repository.
 
 `examples/` has the examples of version 1.2.0 as files. Five of them

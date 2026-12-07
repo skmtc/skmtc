@@ -8,9 +8,8 @@
 # runs in the same container (x86-64 Linux, one Rust version), in the same
 # folder there. Needs Docker. On a Mac with Apple silicon it takes minutes.
 #
-# The crate has its JSON value from the crate in ../skmtc-overlays, which
-# reads YAML with the crate in ../skmtc-lint. So the build takes the sources
-# of all three.
+# The crate has its JSON value and its YAML reader from the crate in
+# ../skmtc-overlays. So the build takes the sources of both.
 #
 # For a build to try out, `cargo build --release --lib --target
 # wasm32-unknown-unknown` is enough. Its sum is not the one of the CLI.
@@ -25,14 +24,13 @@ if [ "${SKMTC_CONVERT_IN_CONTAINER:-}" != 1 ]; then
     -e SKMTC_CONVERT_IN_CONTAINER=1 \
     -v "$here":/src/skmtc-convert:ro \
     -v "$here/../skmtc-overlays":/src/skmtc-overlays:ro \
-    -v "$here/../skmtc-lint":/src/skmtc-lint:ro \
     -v "$here/target/wasm-out":/out \
     "rust:$RUST_VERSION" sh /src/skmtc-convert/build-wasm.sh
 fi
 
 # In the container: a copy of the sources in folders of their own, so that
 # nothing of the host's target folders is read or written.
-for crate in skmtc-convert skmtc-overlays skmtc-lint; do
+for crate in skmtc-convert skmtc-overlays; do
   mkdir -p "/build/$crate"
   cd "/src/$crate"
   cp -R Cargo.toml Cargo.lock src "/build/$crate/"

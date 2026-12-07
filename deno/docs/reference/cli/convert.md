@@ -20,11 +20,10 @@ A note has one of two levels:
 - **`Warning`**: the target version cannot say something. `convert`
   removed it, or kept it only as an `x-` extension.
 
-`convert` reads a YAML document with the YAML parser that
-`skmtc generate` uses. A date, `.inf` and `.nan` keep their types. YAML
-output has them as YAML values of the same type: a date such as
-`2017-07-21` becomes the timestamp `2017-07-21T00:00:00.000Z`. JSON
-output has what `JSON.stringify` gives: an ISO date and `null`.
+`convert` reads a YAML document as YAML 1.2, as `skmtc generate` does.
+[How the CLI reads YAML](generate.md#how-the-cli-reads-yaml) has the
+rules. A date with no quotes, such as `2017-07-21`, is a string. YAML
+output writes it with quotes. `.inf` and `.nan` become `null`.
 
 Each output keeps each number as the document wrote it, such as
 `9223372036854775807` and `1.0`. This applies to JSON output, YAML
@@ -32,9 +31,7 @@ output and the `document` of `--json`, from a JSON or a YAML document.
 YAML output writes an exponent with a dot and a sign, such as `1.0e+3`
 for `1e3`, because a YAML 1.1 reader loads `1e3` as a string. A number
 in a notation that only YAML has, such as `0x1F`, becomes its decimal
-value, such as `31`. A YAML document can have a number that is too large
-for a JavaScript number, such as `1e400`. It becomes `.inf` in YAML
-output and `null` in JSON output.
+value, such as `31`.
 
 `convert` reads a document that starts with `{` as JSON. It refuses a
 string with half of a surrogate pair, such as `"\ud83d"`. It refuses a

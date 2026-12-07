@@ -281,7 +281,7 @@ Deno.test('skmtc convert --strict writes the document when the conversion gives 
 Deno.test('skmtc convert keeps each number as it was written in YAML output', async () => {
   const swagger =
     'swagger: "2.0"\ninfo:\n  title: Pets\n  version: "1"\npaths: {}\nx-big: 9223372036854775807\nx-scale: 1.0\nx-date: 2017-07-21\n' +
-    'definitions:\n  Id:\n    type: integer\n    format: int64\n    maximum: 9_223_372_036_854_775_807\n'
+    'definitions:\n  Id:\n    type: integer\n    format: int64\n    maximum: 9223372036854775807\n'
   const json =
     '{"openapi":"3.0.3","info":{"title":"Pets","version":"1"},"paths":{},"x-big":9223372036854775807,"x-scale":1.0}'
 
@@ -299,10 +299,10 @@ Deno.test('skmtc convert keeps each number as it was written in YAML output', as
     assertStringIncludes(fromYaml.stdout, '\nx-big: 9223372036854775807\n')
     assertStringIncludes(fromYaml.stdout, '\nx-scale: 1.0\n')
     assertStringIncludes(fromYaml.stdout, '      maximum: 9223372036854775807\n')
-    // A date of a YAML document stays a date.
-    assertStringIncludes(fromYaml.stdout, '\nx-date: 2017-07-21T00:00:00.000Z\n')
+    // A date with no quotes is a string, and it has quotes in the output.
+    assertStringIncludes(fromYaml.stdout, "\nx-date: '2017-07-21'\n")
     assertStringIncludes(fromYamlJson.stdout, '"x-big": 9223372036854775807,')
-    assertStringIncludes(fromYamlJson.stdout, '"x-date": "2017-07-21T00:00:00.000Z"')
+    assertStringIncludes(fromYamlJson.stdout, '"x-date": "2017-07-21"')
     assertStringIncludes(fromJson.stdout, '\nx-big: 9223372036854775807\n')
     assertStringIncludes(fromJson.stdout, '\nx-scale: 1.0\n')
   })

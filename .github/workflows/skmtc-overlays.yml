@@ -3,22 +3,19 @@ name: skmtc-overlays
 # The Rust crate that applies OpenAPI Overlays, and the build of it that the
 # CLI ships (`deno/cli/overlays/skmtc_overlays.wasm`). The job checks that the
 # crate passes its tests, and that the file in the CLI is a build of this
-# crate. The crate reads documents with the crate in `skmtc-lint/`, so a
-# change there changes the build too.
+# crate.
 
 on:
   push:
     branches: [main]
     paths:
       - 'skmtc-overlays/**'
-      - 'skmtc-lint/**'
       - 'deno/cli/overlays/**'
       - '.github/workflows/skmtc-overlays.yml'
   pull_request:
     branches: [main]
     paths:
       - 'skmtc-overlays/**'
-      - 'skmtc-lint/**'
       - 'deno/cli/overlays/**'
       - '.github/workflows/skmtc-overlays.yml'
 

@@ -6,21 +6,21 @@
 `skmtc-convert/build-wasm.sh`.
 
 - Rust: 1.100.0
-- Size: 1,322,573 bytes
-- SHA-256: `9e6649803a9f1593c79f7ab1193afe54b706fd4456f69191671a586222149699`
+- Size: 825,224 bytes
+- SHA-256: `11d28cf18db74b2571bbeb3a2edb5d1100a44991068a93112fd9db81e7fc5a86`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-convert` workflow runs the
 same script and compares the sum of its build with the sum above. A change to
 the crate that does not put a new build here fails that job.
 
-The crate has its JSON value from the crate in `skmtc-overlays/`, which reads
-documents with the crate in `skmtc-lint/`. So a change to one of those two
-crates changes this build too. The workflow also runs for those changes.
+The crate has its JSON value and its YAML reader from the crate in
+`skmtc-overlays/`. So a change to that crate changes this build too. The
+workflow also runs for those changes.
 
-The YAML reader of the module is the one of `skmtc-lint`.
-`../lint/THIRD_PARTY_NOTICES.md` has the copyright notices and licenses of
-the projects that it is a translation of.
+The YAML reader reads the syntax with the
+[saphyr-parser](https://github.com/saphyr-rs/saphyr) crate (MIT or
+Apache-2.0).
 
 `wasm-file.test.ts` checks the size and the sum against this file.
 

@@ -4,7 +4,7 @@ import { join } from '@std/path/join'
 import { toProjectPath } from '@/lib/to-project-path.ts'
 import { toRootPath } from '@/lib/to-root-path.ts'
 import invariant from 'tiny-invariant'
-import { stringToSchema } from '@skmtc/convert'
+import { isOasDocument, readDocument } from '@/lib/read-document.ts'
 import type { FileType, SchemaSource } from '@/lib/types.ts'
 import { toSchemaContents } from './to-schema-contents.ts'
 
@@ -87,7 +87,7 @@ export class SchemaFile {
         const contentType = response.headers.get('content-type') ?? ''
         const fileType = toFileTypeFromPathOrContentType(url, contentType)
 
-        if (!isOpenApiDocument(contents)) {
+        if (!(await isOpenApiDocument(contents))) {
           throw new Error(
             `the answer from ${schemaSource.url} is not a schema: its body is not an OpenAPI or Swagger document`
           )
@@ -121,16 +121,9 @@ export class SchemaFile {
  * Whether `contents` parses as JSON or YAML to an object with an `openapi`
  * or `swagger` field. Uses the same parse as `toDocumentInput`.
  */
-const isOpenApiDocument = (contents: string): boolean => {
+const isOpenApiDocument = async (contents: string): Promise<boolean> => {
   try {
-    const parsed: unknown = stringToSchema(contents)
-
-    return (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      !Array.isArray(parsed) &&
-      ('openapi' in parsed || 'swagger' in parsed)
-    )
+    return isOasDocument(await readDocument(contents))
   } catch (_error) {
     return false
   }
