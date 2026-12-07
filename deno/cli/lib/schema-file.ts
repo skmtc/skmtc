@@ -4,9 +4,9 @@ import { join } from '@std/path/join'
 import { toProjectPath } from '@/lib/to-project-path.ts'
 import { toRootPath } from '@/lib/to-root-path.ts'
 import invariant from 'tiny-invariant'
-import { isOasDocument, readDocument } from '@/lib/read-document.ts'
+import { DocumentError, isOasDocument, readDocument } from '@/lib/read-document.ts'
 import type { FileType, SchemaSource } from '@/lib/types.ts'
-import { toSchemaContents } from './to-schema-contents.ts'
+import { readSchema } from '@/lib/to-schema-contents.ts'
 
 type ConstructorArgs = {
   schemaSource: SchemaSource
@@ -59,7 +59,7 @@ export class SchemaFile {
   }
 
   static async openFromSource(schemaSourceString: string): Promise<SchemaFile> {
-    const { contents, schemaSource, fileType } = await toSchemaContents(schemaSourceString)
+    const { contents, schemaSource, fileType } = await readSchema(schemaSourceString)
 
     return new SchemaFile({ schemaSource, contents, fileType })
   }
@@ -87,7 +87,14 @@ export class SchemaFile {
         const contentType = response.headers.get('content-type') ?? ''
         const fileType = toFileTypeFromPathOrContentType(url, contentType)
 
-        if (!(await isOpenApiDocument(contents))) {
+        const parsed = await readDocument(contents).catch((error: unknown) => {
+          // The message of the YAML reader has the cause and its line.
+          const cause = error instanceof DocumentError ? error.message : 'its body is not JSON and not YAML'
+
+          throw new Error(`the answer from ${schemaSource.url} is not a schema: ${cause}`)
+        })
+
+        if (!isOasDocument(parsed)) {
           throw new Error(
             `the answer from ${schemaSource.url} is not a schema: its body is not an OpenAPI or Swagger document`
           )
@@ -114,18 +121,6 @@ export class SchemaFile {
 
   static create() {
     return new SchemaFile()
-  }
-}
-
-/**
- * Whether `contents` parses as JSON or YAML to an object with an `openapi`
- * or `swagger` field. Uses the same parse as `toDocumentInput`.
- */
-const isOpenApiDocument = async (contents: string): Promise<boolean> => {
-  try {
-    return isOasDocument(await readDocument(contents))
-  } catch (_error) {
-    return false
   }
 }
 

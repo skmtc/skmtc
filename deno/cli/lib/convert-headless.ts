@@ -17,8 +17,8 @@ export type { ConvertNote, OpenApiVersion }
 export type ConvertedDocument = {
   /**
    * The document in the version `to`, as JSON, with each number as the
-   * document has it. A YAML document is read as YAML 1.2
-   * (`lib/read-document.ts`), so `.inf` and `.nan` are `null`.
+   * document has it. The module reads a YAML document as YAML 1.2
+   * (`skmtc-overlays/src/yaml.rs`), so `.inf` and `.nan` are `null`.
    */
   json: string
   /**

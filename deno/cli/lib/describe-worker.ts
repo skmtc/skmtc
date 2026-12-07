@@ -63,14 +63,21 @@ export const describeWithWorker = ({
 
       switch (type) {
         case 'READY': {
-          const document = await toDocumentInput(schemaContents, fileType)
-          worker.postMessage({
-            type: 'DESCRIBE',
-            payload: {
-              document,
-              clientSettings: toEngineSettings(clientSettings)
-            }
-          })
+          // An error here is in a message handler, so nothing catches it:
+          // without the catch it ends the process.
+          try {
+            const document = await toDocumentInput(schemaContents, fileType)
+            worker.postMessage({
+              type: 'DESCRIBE',
+              payload: {
+                document,
+                clientSettings: toEngineSettings(clientSettings)
+              }
+            })
+          } catch (error) {
+            worker.terminate()
+            reject(error)
+          }
           break
         }
 

@@ -33,10 +33,10 @@ impl Value {
 
     /// Reads the document that the overlays apply to.
     ///
-    /// Text that starts with `{` is JSON for the CLI (`stringToSchema`), so it
-    /// is read as JSON or not at all. With the YAML reader as a second try,
-    /// text that `JSON.parse` refuses would be read, and text that it reads
-    /// would change: that reader gives U+FFFD for half of a surrogate pair.
+    /// Text that starts with `{` is JSON for the CLI (`isJsonText` in
+    /// `deno/cli/lib/read-document.ts`), so it is read as JSON or not at all.
+    /// With the YAML reader as a second try, text that `JSON.parse` refuses
+    /// would be read, such as `{a: 1}`.
     ///
     /// `json::parse` reads what `JSON.parse` reads, but for two cases that it
     /// refuses: a string with half of a surrogate pair, which a Rust string

@@ -357,3 +357,18 @@ Deno.test('SchemaFile.openFromProject - a project whose only default schema file
     await Deno.remove(tempRoot, { recursive: true })
   }
 })
+
+Deno.test('SchemaFile.getFromSource - a remote YAML body that cannot be read fails with the cause and its line', async () => {
+  await withSchemaServer(
+    () => new Response('openapi: 3.1.0\ninfo: {}\ninfo: {}\n', { headers: { 'content-type': 'application/yaml' } }),
+    async origin => {
+      const url = `${origin}/openapi.yaml`
+
+      await assertRejects(
+        () => SchemaFile.getFromSource({ type: 'remote', url }),
+        Error,
+        `the answer from ${url} is not a schema: Duplicate key: info (line 3)`
+      )
+    }
+  )
+})

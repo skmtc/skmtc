@@ -22,8 +22,9 @@ export type AppliedOverlay = OverlayReport & {
 
 export type AppliedOverlays = {
   /**
-   * The document after the overlays, as JSON. A YAML document is read as
-   * YAML 1.2 (`lib/read-document.ts`), so `.inf` and `.nan` are `null`.
+   * The document after the overlays, as JSON. The module reads a YAML
+   * document as YAML 1.2 (`skmtc-overlays/src/yaml.rs`), so `.inf` and
+   * `.nan` are `null`.
    */
   json: string
   overlays: AppliedOverlay[]

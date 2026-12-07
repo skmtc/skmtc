@@ -3,7 +3,6 @@ import { fromFileUrl } from '@std/path/from-file-url'
 import { join } from '@std/path/join'
 import { readDocument } from '@/lib/read-document.ts'
 import { parse as parseYaml } from '@std/yaml/parse'
-import * as v from 'valibot'
 import {
   applyOverlays,
   applyOverlaysStrict,

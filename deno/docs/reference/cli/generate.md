@@ -197,6 +197,18 @@ line. These are the causes:
 - A key is a map or a list.
 - A tag is not one of `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`,
   `!!map` and `!!seq`.
+- The value of `<<` is not a map or a list of maps.
+- A string in double quotes has half of a surrogate pair, such as
+  `"\ud83d"`. A full pair, such as `"😀"`, is one character.
+- A key on one line has more than 1024 characters. YAML 1.2 has this
+  limit. The error is `Mapping values are not allowed in this context`.
+  Write the key as `? key` on one line and `: value` on the next line.
+- The document has more than 1024 levels of maps and lists.
+- The anchors and the aliases of the document make more than 5,000,000
+  values. The values that the text itself has have no limit.
+
+A deployed stack gets the same values as a local run: the CLI reads the
+YAML and sends JSON to the stack.
 
 A `%YAML 1.1` line does not change the rules. Put quotes around a value
 that must stay a string in every YAML reader, such as `"2024-01-15"`.

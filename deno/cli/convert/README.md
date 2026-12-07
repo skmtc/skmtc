@@ -6,8 +6,8 @@
 `skmtc-convert/build-wasm.sh`.
 
 - Rust: 1.100.0
-- Size: 825,224 bytes
-- SHA-256: `11d28cf18db74b2571bbeb3a2edb5d1100a44991068a93112fd9db81e7fc5a86`
+- Size: 829,646 bytes
+- SHA-256: `712b3cffb3078eba4a30efcc7d60f8ac239c2767258d3b770a1e15eacb931f5a`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-convert` workflow runs the

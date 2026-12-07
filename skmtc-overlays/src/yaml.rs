@@ -25,6 +25,14 @@
 //! - The text has one document. A second one is an error.
 //! - A key that a map has twice is an error.
 //!
+//! JSON writes a character above U+FFFF as two `\u` escapes, and a string
+//! in double quotes can come from JSON. So `"\ud83d\ude00"` is one
+//! character, as in `JSON.parse`. Half of such a pair is an error.
+//!
+//! The text is the limit on the values of a document. Only the values that
+//! anchors and aliases make have a limit of their own (`MAX_COPIES`), and
+//! maps and lists have a limit on how many are open (`MAX_DEPTH`).
+//!
 //! One thing is not of YAML 1.2: the merge key `<<` of YAML 1.1 merges, as
 //! in the other YAML readers for OpenAPI. A key of the map itself takes the
 //! place of a key that `<<` brings, and of two maps of one `<<` the first
@@ -36,15 +44,23 @@ use saphyr_parser::{Event, Parser, ScalarStyle, Tag};
 
 use crate::value::Value;
 
-/// The most values that one document makes. An alias makes the values of
-/// its anchor again, so a small text can ask for a great many.
-const MAX_VALUES: usize = 2_000_000;
+/// The most values that the anchors and the aliases of one document make.
+/// An alias makes the values of its anchor again, so a small text can ask
+/// for a great many. The values that the text itself has are not counted:
+/// the length of the text is their limit.
+const MAX_COPIES: usize = 5_000_000;
 
 /// The most maps and lists that are open at a time. The writer of JSON and
 /// the steps of `skmtc-convert` call themselves for each.
 const MAX_DEPTH: usize = 1024;
 
+/// A map with more members than this has an index of its keys.
+const INDEX_FROM: usize = 24;
+
 const CORE: &str = "tag:yaml.org,2002:";
+
+/// What the parser says for `"\ud83d"`: it reads each `\u` as one character.
+const BAD_ESCAPE: &str = "invalid Unicode character escape code";
 
 /// A map or a list that is open.
 enum Frame {
@@ -54,11 +70,37 @@ enum Frame {
 
 struct Map {
     members: Vec<(Box<str>, Value)>,
+    /// The place of each key in `members`, for a map with many members.
+    /// Without it, the search for a key twice takes the square of the time.
+    index: Option<HashMap<Box<str>, usize>>,
     /// The keys that a merge key brought. A key of the map takes their place.
     merged: HashSet<Box<str>>,
     /// The key that waits for its value.
     key: Option<Key>,
     anchor: usize,
+}
+
+impl Map {
+    fn new(anchor: usize) -> Map {
+        Map { members: Vec::new(), index: None, merged: HashSet::new(), key: None, anchor }
+    }
+
+    fn position(&self, name: &str) -> Option<usize> {
+        match &self.index {
+            Some(index) => index.get(name).copied(),
+            None => self.members.iter().position(|(member, _)| &**member == name),
+        }
+    }
+
+    fn push(&mut self, name: Box<str>, value: Value) {
+        if let Some(index) = &mut self.index {
+            index.insert(name.clone(), self.members.len());
+        }
+        self.members.push((name, value));
+        if self.index.is_none() && self.members.len() > INDEX_FROM {
+            self.index = Some(self.members.iter().enumerate().map(|(at, (member, _))| (member.clone(), at)).collect());
+        }
+    }
 }
 
 enum Key {
@@ -70,8 +112,9 @@ enum Key {
 /// A node that is complete.
 struct Node {
     value: Value,
-    /// How many values it has, with itself.
-    size: usize,
+    /// The text of a scalar that is `null` only as a value: `.inf` and
+    /// `.nan`. As a key it is its text.
+    key_text: Option<Box<str>>,
     /// A plain `<<` with no tag.
     merge_key: bool,
     line: usize,
@@ -79,40 +122,84 @@ struct Node {
 
 struct Reader {
     stack: Vec<Frame>,
+    /// The value of each anchor, with how many values it has.
     anchors: HashMap<usize, (Value, usize)>,
-    values: usize,
+    /// Whether the text can have an alias. With none, no anchor is kept.
+    aliases: bool,
+    /// How many values the anchors and the aliases made.
+    copies: usize,
     root: Option<Value>,
+}
+
+/// Why a text was not read.
+struct Failure {
+    message: String,
+    /// The place of the `"` of a string with an escape that the parser
+    /// refuses, counted in characters.
+    bad_escape: Option<usize>,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Failure {
+        Failure { message, bad_escape: None }
+    }
 }
 
 /// Reads one YAML document. The error says what is wrong, with its line.
 pub fn parse(source: &str) -> Result<Value, String> {
-    let mut reader = Reader { stack: Vec::new(), anchors: HashMap::new(), values: 0, root: None };
+    let mut fixed: Option<String> = None;
+    loop {
+        let text = fixed.as_deref().unwrap_or(source);
+        let failure = match read(text) {
+            Ok(value) => return Ok(value),
+            Err(failure) => failure,
+        };
+        // JSON writes a character above U+FFFF as two `\u` escapes, and a
+        // YAML document can have a string that came from JSON. The parser
+        // refuses them, so they are written as one `\U` escape, one string
+        // for each turn.
+        match failure.bad_escape.and_then(|at| with_surrogate_pairs(text, at)) {
+            Some(next) => fixed = Some(next),
+            None => return Err(failure.message),
+        }
+    }
+}
+
+fn read(source: &str) -> Result<Value, Failure> {
+    let mut reader =
+        Reader { stack: Vec::new(), anchors: HashMap::new(), aliases: source.contains('*'), copies: 0, root: None };
     let mut documents = 0;
 
     for event in Parser::new_from_str(source) {
-        let (event, span) = event.map_err(|error| format!("{} (line {})", capitalized(error.info()), error.marker().line()))?;
+        let (event, span) = event.map_err(|error| Failure {
+            message: format!("{} (line {})", capitalized(error.info()), error.marker().line()),
+            bad_escape: error.info().contains(BAD_ESCAPE).then(|| error.marker().index()),
+        })?;
         let line = span.start.line();
         match event {
             Event::DocumentStart(_) => {
                 documents += 1;
                 if documents > 1 {
-                    return Err(format!("The text has more than one YAML document (line {line})"));
+                    return Err(format!("The text has more than one YAML document (line {line})").into());
                 }
             }
             Event::Scalar(text, style, anchor, tag) => {
                 let value = scalar(&text, style, tag.as_deref()).map_err(|error| format!("{error} (line {line})"))?;
                 let merge_key = style == ScalarStyle::Plain && tag.is_none() && text == "<<";
-                reader.complete(Node { value, size: 1, merge_key, line }, anchor)?;
+                let key_text = (value == Value::Null && !is_null(&text)).then(|| text.as_ref().into());
+                reader.complete(Node { value, key_text, merge_key, line }, anchor)?;
             }
             Event::Alias(anchor) => {
                 let Some((value, size)) = reader.anchors.get(&anchor) else {
-                    return Err(format!("An alias names a value that it is in (line {line})"));
+                    return Err(format!("An alias names a value that it is in (line {line})").into());
                 };
+                let (size, value) = (*size, value);
                 // Before the copy is made, which a great many aliases ask for.
-                if reader.values + size > MAX_VALUES {
-                    return Err(format!("The document has more than {MAX_VALUES} values (line {line})"));
+                if reader.copies + size > MAX_COPIES {
+                    return Err(too_many_copies(line).into());
                 }
-                let node = Node { value: value.clone(), size: *size, merge_key: false, line };
+                let node = Node { value: value.clone(), key_text: None, merge_key: false, line };
+                reader.copies += size;
                 reader.complete(node, 0)?;
             }
             Event::SequenceStart(anchor, tag) => {
@@ -121,7 +208,7 @@ pub fn parse(source: &str) -> Result<Value, String> {
             }
             Event::MappingStart(anchor, tag) => {
                 collection_tag(tag.as_deref(), "map").map_err(|error| format!("{error} (line {line})"))?;
-                reader.open(Frame::Map(Map { members: Vec::new(), merged: HashSet::new(), key: None, anchor }), line)?;
+                reader.open(Frame::Map(Map::new(anchor)), line)?;
             }
             Event::SequenceEnd | Event::MappingEnd => reader.close(line)?,
             Event::StreamStart | Event::StreamEnd | Event::DocumentEnd | Event::Nothing => {}
@@ -129,6 +216,51 @@ pub fn parse(source: &str) -> Result<Value, String> {
     }
 
     Ok(reader.root.unwrap_or(Value::Null))
+}
+
+fn too_many_copies(line: usize) -> String {
+    format!("The anchors and the aliases of the document make more than {MAX_COPIES} values (line {line})")
+}
+
+/// The text with each surrogate pair of the string at `at` as one `\U`
+/// escape: `\ud83d\ude00` becomes `\U0001F600`. `at` is the place of the
+/// `"` of the string, counted in characters. `None` when the string has no
+/// such pair, so the escape that the parser refused is another one.
+fn with_surrogate_pairs(source: &str, at: usize) -> Option<String> {
+    let start = source.char_indices().nth(at).map(|(byte, _)| byte)?;
+    let bytes = source.as_bytes();
+    if bytes.get(start) != Some(&b'"') {
+        return None;
+    }
+    let unit = |from: usize| -> Option<u32> {
+        let digits = source.get(from + 2..from + 6)?;
+        (bytes[from] == b'\\' && bytes[from + 1] == b'u').then(|| u32::from_str_radix(digits, 16).ok())?
+    };
+
+    let mut text = String::with_capacity(source.len());
+    text.push_str(&source[..=start]);
+    let mut copied = start + 1;
+    let mut at = start + 1;
+    let mut pairs = 0;
+    while at < bytes.len() && bytes[at] != b'"' {
+        if bytes[at] != b'\\' {
+            at += 1;
+            continue;
+        }
+        match (unit(at), unit(at + 6)) {
+            (Some(high @ 0xD800..=0xDBFF), Some(low @ 0xDC00..=0xDFFF)) => {
+                text.push_str(&source[copied..at]);
+                text.push_str(&format!("\\U{:08X}", 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00)));
+                at += 12;
+                copied = at;
+                pairs += 1;
+            }
+            // An escape takes the character after `\` with it: `\\` and `\"`.
+            _ => at += 2,
+        }
+    }
+    text.push_str(&source[copied..]);
+    (pairs > 0).then_some(text)
 }
 
 impl Reader {
@@ -146,21 +278,21 @@ impl Reader {
             Some(Frame::Map(map)) => (Value::Object(map.members), map.anchor),
             None => return Ok(()),
         };
-        let size = size_of(&value);
-        // The values in it are counted already.
-        self.values -= size - 1;
-        self.complete(Node { value, size, merge_key: false, line }, anchor)
+        self.complete(Node { value, key_text: None, merge_key: false, line }, anchor)
     }
 
     /// Puts a node into the map or the list that is open, or makes it the
     /// document.
     fn complete(&mut self, node: Node, anchor: usize) -> Result<(), String> {
-        self.values += node.size;
-        if self.values > MAX_VALUES {
-            return Err(format!("The document has more than {MAX_VALUES} values (line {})", node.line));
-        }
-        if anchor > 0 {
-            self.anchors.insert(anchor, (node.value.clone(), node.size));
+        // The copy for the aliases of the anchor. It counts as the copy of
+        // an alias does: an anchor in an anchor is a copy for each level.
+        if anchor > 0 && self.aliases {
+            let size = size_of(&node.value);
+            if self.copies + size > MAX_COPIES {
+                return Err(too_many_copies(node.line));
+            }
+            self.copies += size;
+            self.anchors.insert(anchor, (node.value.clone(), size));
         }
 
         match self.stack.last_mut() {
@@ -168,13 +300,11 @@ impl Reader {
             Some(Frame::List { items, .. }) => items.push(node.value),
             Some(Frame::Map(map)) => match map.key.take() {
                 None => map.key = Some(key_of(node)?),
-                Some(Key::Name(name, line)) => {
-                    match map.members.iter_mut().find(|(member, _)| *member == name) {
-                        Some((_, existing)) if map.merged.remove(&name) => *existing = node.value,
-                        Some(_) => return Err(format!("Duplicate key: {name} (line {line})")),
-                        None => map.members.push((name, node.value)),
-                    }
-                }
+                Some(Key::Name(name, line)) => match map.position(&name) {
+                    Some(at) if map.merged.remove(&name) => map.members[at].1 = node.value,
+                    Some(_) => return Err(format!("Duplicate key: {name} (line {line})")),
+                    None => map.push(name, node.value),
+                },
                 Some(Key::Merge(line)) => {
                     let sources = match node.value {
                         Value::Object(members) => vec![members],
@@ -188,9 +318,9 @@ impl Reader {
                         _ => return Err(format!("The merge key `<<` takes a map or a list of maps (line {line})")),
                     };
                     for (name, value) in sources.into_iter().flatten() {
-                        if !map.members.iter().any(|(member, _)| *member == name) {
+                        if map.position(&name).is_none() {
                             map.merged.insert(name.clone());
-                            map.members.push((name, value));
+                            map.push(name, value);
                         }
                     }
                 }
@@ -204,11 +334,12 @@ fn key_of(node: Node) -> Result<Key, String> {
     if node.merge_key {
         return Ok(Key::Merge(node.line));
     }
-    let name: Box<str> = match node.value {
-        Value::String(text) | Value::Number(text) => text,
-        Value::Bool(value) => value.to_string().into(),
-        Value::Null => "null".into(),
-        Value::Array(_) | Value::Object(_) => {
+    let name: Box<str> = match (node.value, node.key_text) {
+        (_, Some(text)) => text,
+        (Value::String(text) | Value::Number(text), _) => text,
+        (Value::Bool(value), _) => value.to_string().into(),
+        (Value::Null, _) => "null".into(),
+        (Value::Array(_) | Value::Object(_), _) => {
             return Err(format!("A key is a map or a list, which JSON has no key for (line {})", node.line));
         }
     };
@@ -523,6 +654,64 @@ mod tests {
     }
 
     #[test]
+    fn an_anchor_in_an_anchor_has_a_limit_with_an_alias_in_the_text_only() {
+        // 60 anchors, one in the other, over a list of 100,000 numbers.
+        let list = format!("[{}]", vec!["1"; 100_000].join(","));
+        let nested = format!("{}{list}{}\n", (0..60).map(|level| format!("&a{level} [")).collect::<String>(), "]".repeat(60));
+        assert!(parse(&nested).is_ok());
+        // With a `*` the text can have an alias, so each anchor has a copy.
+        let with_alias = format!("# *\n{nested}");
+        assert!(error(&with_alias).starts_with("The anchors and the aliases of the document make more than 5000000 values"), "{}", error(&with_alias));
+    }
+
+    #[test]
+    fn a_large_document_has_no_limit_on_its_values() {
+        // More values than the limit on copies, and none of them a copy.
+        let items = "- {a: 1, b: 2, c: 3}\n".repeat(1_500_000);
+        let Ok(Value::Array(read)) = parse(&items) else { panic!("not a list") };
+        assert_eq!(read.len(), 1_500_000);
+    }
+
+    #[test]
+    fn a_map_with_many_keys_is_read_in_time_in_proportion_to_them() {
+        let keys: String = (0..200_000).map(|key| format!("k{key}: {key}\n")).collect();
+        let started = std::time::Instant::now();
+        let Ok(Value::Object(members)) = parse(&keys) else { panic!("not a map") };
+        assert_eq!(members.len(), 200_000);
+        // With a search of all members for each key this takes minutes.
+        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+
+        // The index finds a key twice, a merged key, and a key in its place.
+        let many: String = (0..100).map(|key| format!("  k{key}: {key}\n")).collect();
+        assert_eq!(error(&format!("m:\n{many}  k50: again\n")), "Duplicate key: k50 (line 102)");
+        let merged = format!("base: &base\n{many}use:\n  <<: *base\n  k50: own\n  k100: new\n");
+        let Ok(Value::Object(root)) = parse(&merged) else { panic!("not a map") };
+        let Value::Object(used) = &root[1].1 else { panic!("not a map") };
+        assert_eq!(used.len(), 101);
+        assert_eq!(used[50], ("k50".into(), Value::String("own".into())));
+        assert_eq!(used[100], ("k100".into(), Value::String("new".into())));
+    }
+
+    #[test]
+    fn a_surrogate_pair_of_json_is_one_character() {
+        assert_eq!(json(r#"a: "x \ud83d\ude00 y \uD83D\uDE01"
+b: "\ud83d\ude00"
+c: '\ud83d\ude00'
+d: \ud83d\ude00
+e: "\\ud83d\\ude00"
+"#), r#"{"a":"x 😀 y 😁","b":"😀","c":"\\ud83d\\ude00","d":"\\ud83d\\ude00","e":"\\ud83d\\ude00"}"#);
+        // Half of a pair is not a character.
+        assert_eq!(error("a: 1\nb: \"\\ud83d\"\n"), "While parsing a quoted scalar, found invalid Unicode character escape code (line 2)");
+        assert_eq!(error("b: \"\\ud83d\\ude00 \\udc00\"\n"), "While parsing a quoted scalar, found invalid Unicode character escape code (line 1)");
+    }
+
+    #[test]
+    fn a_key_that_is_infinity_or_not_a_number_is_its_text() {
+        assert_eq!(json(".inf: a\n-.inf: b\n.nan: c\n~: d\n"), r#"{".inf":"a","-.inf":"b",".nan":"c","null":"d"}"#);
+        assert_eq!(error("~: a\nnull: b\n"), "Duplicate key: null (line 2)");
+    }
+
+    #[test]
     fn a_text_has_one_document() {
         assert_eq!(json(""), "null");
         assert_eq!(json("# only a comment\n"), "null");
@@ -552,7 +741,7 @@ mod tests {
             let alias = format!("*a{}", level - 1);
             laughs.push_str(&format!("a{level}: &a{level} [{}]\n", vec![alias; 10].join(", ")));
         }
-        assert!(error(&laughs).starts_with("The document has more than 2000000 values"));
+        assert!(error(&laughs).starts_with("The anchors and the aliases of the document make more than 5000000 values"), "{}", error(&laughs));
 
         let deep = format!("{}x\n", "- ".repeat(2000));
         assert!(error(&deep).starts_with("More than 1024 maps and lists are open"), "{}", error(&deep));
