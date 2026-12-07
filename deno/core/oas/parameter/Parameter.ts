@@ -1,15 +1,11 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
-import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
 import type { OasSchema } from '../schema/Schema.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
@@ -316,35 +312,5 @@ export class OasParameter extends OasBase {
     }
 
     return schema
-  }
-
-  /**
-   * Converts this OAS parameter to an OpenAPI v3 JSON schema representation.
-   *
-   * @param options - Conversion options including reference handling and formatting preferences
-   * @returns OpenAPI v3 parameter object with all properties and validation constraints
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ParameterObject {
-    return {
-      name: this.name,
-      in: this.location,
-      description: omitNothing(this.description),
-      required: this.required,
-      deprecated: this.deprecated,
-      allowEmptyValue: this.allowEmptyValue,
-      allowReserved: this.allowReserved,
-      schema: this.schema?.toJsonSchema(options),
-      examples: omitEmpty(Object.fromEntries(Object.entries(this.examples).map(([name, example]) => [name, example.toJsonSchema(options)]))),
-      content: omitEmpty(
-        Object.fromEntries(
-          Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
-            mediaType,
-            mediaTypeObject.toJsonSchema(options)
-          ])
-        )
-      ),
-      style: this.style,
-      explode: this.explode
-    }
   }
 }

@@ -83,6 +83,14 @@ How core does it:
   one of each.
 - `toJsonSchema()` leaves out an empty collection. OpenAPI 3.0's JSON Schema
   requires at least one item in `required`.
+- `toJsonSchema` is no longer a method (2026-12-07). No generator on
+  skmtc-generators `origin/main` or `origin/registry` called it, and no run
+  needs it. Each field decision here had to be repeated in 25 methods. It
+  is now one function, `core/test/toJsonSchema.ts`, for core's tests and
+  `.scripts/openapi-grid-core.ts`. The package does not publish it. Where
+  these notes say `toJsonSchema()`, read that function. skmtc-verify's
+  `settings-map/core-schema.ts` calls the method and needs its own copy
+  when it moves to this core.
 - `enum`, operation `security`, and path item and operation `servers` keep
   `| undefined` until step 4 of the order of work, when they become
   `| Nothing`.

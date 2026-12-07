@@ -2,7 +2,6 @@ import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
@@ -11,8 +10,6 @@ import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { CustomValue } from '@/dsl/CustomValue.ts'
@@ -315,17 +312,6 @@ export class OasUnion extends OasBase {
       }
 
       throw error
-    }
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      title: omitNothing(this.title),
-      description: omitNothing(this.description),
-      nullable: this.nullable,
-      example: omitNothing(this.example),
-      default: omitNothing(this.default),
-      oneOf: this.members.map(member => member.toJsonSchema(options))
     }
   }
 }

@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import * as v from 'valibot'
 import { OasIntersection } from '@/oas/intersection/Intersection.ts'
@@ -54,7 +55,7 @@ Deno.test('OasIntersection - toJsonSchema is an allOf of its members', () => {
     members: [ref('A'), new OasString()]
   })
 
-  const json = JSON.parse(JSON.stringify(schema.toJsonSchema({ resolve: false })))
+  const json = JSON.parse(JSON.stringify(toJsonSchema(schema, { resolve: false })))
 
   assertEquals(json, {
     title: 'title',

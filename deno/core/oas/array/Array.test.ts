@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -260,7 +261,7 @@ Deno.test('OasArray', async t => {
         description: 'A simple array'
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.type, 'array')
       assertEquals(result.title, 'Simple Array')
@@ -284,7 +285,7 @@ Deno.test('OasArray', async t => {
         writeOnly: false
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.type, 'array')
       assertEquals(result.title, 'Complete Array')
@@ -307,7 +308,7 @@ Deno.test('OasArray', async t => {
         title: 'Users'
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertExists(result.items)
       // Items is a SchemaObject, not a ReferenceObject
@@ -319,7 +320,7 @@ Deno.test('OasArray', async t => {
     await t.step('should handle arrays with only items', () => {
       const array = new OasArray({ items: new OasUnknown() })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.type, 'array')
       assertExists(result.items)
@@ -333,7 +334,7 @@ Deno.test('OasArray', async t => {
         nullable: true
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.nullable, true)
     })
@@ -344,7 +345,7 @@ Deno.test('OasArray', async t => {
         example: ['value1', 'value2', 'value3']
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.example, ['value1', 'value2', 'value3'])
     })
@@ -359,7 +360,7 @@ Deno.test('OasArray', async t => {
         ]
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.enum, [
         ['a', 'b'],
@@ -374,7 +375,7 @@ Deno.test('OasArray', async t => {
         defaultValue: ['default1', 'default2']
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.default, ['default1', 'default2'])
     })
@@ -386,7 +387,7 @@ Deno.test('OasArray', async t => {
         maxItems: 10
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.minItems, 1)
       assertEquals(result.maxItems, 10)
@@ -403,8 +404,8 @@ Deno.test('OasArray', async t => {
         writeOnly: true
       })
 
-      const result1 = readOnlyArray.toJsonSchema({ resolve: false })
-      const result2 = writeOnlyArray.toJsonSchema({ resolve: false })
+      const result1 = toJsonSchema(readOnlyArray, { resolve: false })
+      const result2 = toJsonSchema(writeOnlyArray, { resolve: false })
 
       assertEquals(result1.readOnly, true)
       assertEquals(result2.writeOnly, true)
@@ -416,7 +417,7 @@ Deno.test('OasArray', async t => {
         uniqueItems: true
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.uniqueItems, true)
     })
@@ -426,7 +427,7 @@ Deno.test('OasArray', async t => {
         items: new OasUnknown()
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.title, undefined)
       assertEquals(result.description, undefined)
@@ -596,7 +597,7 @@ Deno.test('OasArray', async t => {
         ]
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.title, 'Users')
       assertExists(result.items)
@@ -616,7 +617,7 @@ Deno.test('OasArray', async t => {
         readOnly: true
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.readOnly, true)
       assertEquals(result.writeOnly, undefined)
@@ -630,7 +631,7 @@ Deno.test('OasArray', async t => {
         writeOnly: true
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.writeOnly, true)
       assertEquals(result.readOnly, undefined)
@@ -645,7 +646,7 @@ Deno.test('OasArray', async t => {
         example: null
       })
 
-      const result = array.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(array, { resolve: false })
 
       assertEquals(result.nullable, true)
       assertEquals(result.example, null)

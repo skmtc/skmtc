@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import { OasUnion } from './Union.ts'
@@ -280,7 +281,7 @@ Deno.test('OasUnion', async t => {
         members: [new OasString(), new OasNumber()]
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.title, 'StringOrNumber')
       assertEquals(result.description, 'Either a string or number')
@@ -296,7 +297,7 @@ Deno.test('OasUnion', async t => {
         members: [new OasString(), new OasInteger()]
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.title, 'NullableUnion')
       assertEquals(result.description, 'A nullable union type')
@@ -308,7 +309,7 @@ Deno.test('OasUnion', async t => {
         members: [new OasString({ minLength: 1 }), new OasNumber({ minimum: 0 })]
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.oneOf?.length, 2)
       assertEquals(typeof result.oneOf?.[0], 'object')
@@ -321,7 +322,7 @@ Deno.test('OasUnion', async t => {
         members: [new OasString(), new OasNumber(), new OasInteger(), new OasObject()]
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.oneOf?.length, 4)
       assertEquals(result.title, 'MultiType')
@@ -336,7 +337,7 @@ Deno.test('OasUnion', async t => {
         members: [new OasString(), new OasNumber()]
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       // Note: discriminator is not included in toJsonSchema based on implementation
       // This test verifies current behavior
@@ -352,7 +353,7 @@ Deno.test('OasUnion', async t => {
         members: [stringSchema, numberSchema]
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.oneOf?.length, 2)
       assertEquals(typeof result.oneOf?.[0], 'object')
@@ -366,7 +367,7 @@ Deno.test('OasUnion', async t => {
         default: 42
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.example, 'example string')
       assertEquals(result.default, 42)
@@ -379,7 +380,7 @@ Deno.test('OasUnion', async t => {
         default: null
       })
 
-      const result = union.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(union, { resolve: false })
 
       assertEquals(result.nullable, true)
       assertEquals(result.default, null)

@@ -214,8 +214,6 @@ go into the members, so it ends. A generator that goes into them must
 stop at a schema it has read. `toParts()` gives each schema one time, so
 it ends.
 
-`toJsonSchema` writes an intersection as an `allOf` of its members.
-
 ### `OasString` — `type: 'string'`
 
 ```ts

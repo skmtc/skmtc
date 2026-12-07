@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasBoolean } from './Boolean.ts'
@@ -163,7 +164,7 @@ Deno.test('OasBoolean - resolveOnce() returns itself', () => {
 Deno.test('OasBoolean - toJsonSchema() with minimal fields', () => {
   const bool = new OasBoolean()
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema, {
     type: 'boolean',
@@ -185,7 +186,7 @@ Deno.test('OasBoolean - toJsonSchema() with title and description', () => {
     description: 'Is active'
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.type, 'boolean')
   assertEquals(jsonSchema.title, 'Active')
@@ -197,7 +198,7 @@ Deno.test('OasBoolean - toJsonSchema() with nullable=true', () => {
     nullable: true
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.type, 'boolean')
   assertEquals(jsonSchema.nullable, true)
@@ -208,7 +209,7 @@ Deno.test('OasBoolean - toJsonSchema() with example value', () => {
     example: true
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.type, 'boolean')
   assertEquals(jsonSchema.example, true)
@@ -219,7 +220,7 @@ Deno.test('OasBoolean - toJsonSchema() with enums', () => {
     enums: [true, false]
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.type, 'boolean')
   assertEquals(jsonSchema.enum, [true, false])
@@ -230,7 +231,7 @@ Deno.test('OasBoolean - toJsonSchema() with default value', () => {
     default: false
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.type, 'boolean')
   assertEquals(jsonSchema.default, false)
@@ -243,7 +244,7 @@ Deno.test('OasBoolean - toJsonSchema() with readOnly, writeOnly, deprecated', ()
     deprecated: true
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.type, 'boolean')
   assertEquals(jsonSchema.readOnly, true)
@@ -259,7 +260,7 @@ Deno.test('OasBoolean - toJsonSchema() excludes extensionFields', () => {
     }
   })
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
 
   assertEquals(jsonSchema.hasOwnProperty('extensionFields'), false)
   assertEquals((jsonSchema as any)['x-custom'], undefined)
@@ -272,7 +273,7 @@ Deno.test('OasBoolean - example can be true', () => {
   })
 
   assertEquals(bool.example, true)
-  assertEquals(bool.toJsonSchema().example, true)
+  assertEquals(toJsonSchema(bool).example, true)
 })
 
 Deno.test('OasBoolean - example can be false', () => {
@@ -281,7 +282,7 @@ Deno.test('OasBoolean - example can be false', () => {
   })
 
   assertEquals(bool.example, false)
-  assertEquals(bool.toJsonSchema().example, false)
+  assertEquals(toJsonSchema(bool).example, false)
 })
 
 Deno.test('OasBoolean - example can be undefined', () => {
@@ -290,7 +291,7 @@ Deno.test('OasBoolean - example can be undefined', () => {
   })
 
   assertEquals(bool.example, nothing)
-  assertEquals(bool.toJsonSchema().example, undefined)
+  assertEquals(toJsonSchema(bool).example, undefined)
 })
 
 Deno.test('OasBoolean - example can be null when nullable=true', () => {
@@ -300,7 +301,7 @@ Deno.test('OasBoolean - example can be null when nullable=true', () => {
   })
 
   assertEquals(bool.example, null)
-  assertEquals(bool.toJsonSchema().example, null)
+  assertEquals(toJsonSchema(bool).example, null)
 })
 
 Deno.test('OasBoolean - enums with [true, false] values', () => {
@@ -309,7 +310,7 @@ Deno.test('OasBoolean - enums with [true, false] values', () => {
   })
 
   assertEquals(bool.enums, [true, false])
-  assertEquals(bool.toJsonSchema().enum, [true, false])
+  assertEquals(toJsonSchema(bool).enum, [true, false])
 })
 
 Deno.test('OasBoolean - enums with [true, false, null] when nullable=true', () => {
@@ -319,7 +320,7 @@ Deno.test('OasBoolean - enums with [true, false, null] when nullable=true', () =
   })
 
   assertEquals(bool.enums, [true, false, null])
-  assertEquals(bool.toJsonSchema().enum, [true, false, null])
+  assertEquals(toJsonSchema(bool).enum, [true, false, null])
 })
 
 Deno.test('OasBoolean - default value can be true', () => {
@@ -328,7 +329,7 @@ Deno.test('OasBoolean - default value can be true', () => {
   })
 
   assertEquals(bool.default, true)
-  assertEquals(bool.toJsonSchema().default, true)
+  assertEquals(toJsonSchema(bool).default, true)
 })
 
 Deno.test('OasBoolean - default value can be false', () => {
@@ -337,14 +338,14 @@ Deno.test('OasBoolean - default value can be false', () => {
   })
 
   assertEquals(bool.default, false)
-  assertEquals(bool.toJsonSchema().default, false)
+  assertEquals(toJsonSchema(bool).default, false)
 })
 
 Deno.test('OasBoolean - default value can be undefined', () => {
   const bool = new OasBoolean()
 
   assertEquals(bool.default, nothing)
-  assertEquals(bool.toJsonSchema().default, undefined)
+  assertEquals(toJsonSchema(bool).default, undefined)
 })
 
 Deno.test('OasBoolean - default value can be null when nullable=true', () => {
@@ -354,7 +355,7 @@ Deno.test('OasBoolean - default value can be null when nullable=true', () => {
   })
 
   assertEquals(bool.default, null)
-  assertEquals(bool.toJsonSchema().default, null)
+  assertEquals(toJsonSchema(bool).default, null)
 })
 
 Deno.test('OasBoolean - empty enums array', () => {
@@ -363,7 +364,7 @@ Deno.test('OasBoolean - empty enums array', () => {
   })
 
   assertEquals(bool.enums, [])
-  assertEquals(bool.toJsonSchema().enum, [])
+  assertEquals(toJsonSchema(bool).enum, [])
 })
 
 Deno.test('OasBoolean - empty extensionFields object', () => {
@@ -450,7 +451,7 @@ Deno.test('OasBoolean - nullable=true allows null in example, default, enums', (
   assertEquals(bool.default, null)
   assertEquals(bool.enums, [true, false, null])
 
-  const jsonSchema = bool.toJsonSchema()
+  const jsonSchema = toJsonSchema(bool)
   assertEquals(jsonSchema.nullable, true)
   assertEquals(jsonSchema.example, null)
   assertEquals(jsonSchema.default, null)

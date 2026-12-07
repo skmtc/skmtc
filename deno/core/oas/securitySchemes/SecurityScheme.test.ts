@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import {
@@ -59,7 +60,7 @@ Deno.test('OasHttpSecurityScheme - toJsonSchema() with all fields', () => {
     bearerFormat: 'JWT'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'http',
@@ -74,7 +75,7 @@ Deno.test('OasHttpSecurityScheme - toJsonSchema() with minimal fields', () => {
     scheme: 'basic'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'http',
@@ -155,7 +156,7 @@ Deno.test('OasApiKeySecurityScheme - toJsonSchema() returns correct structure', 
     in: 'header'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'apiKey',
@@ -171,7 +172,7 @@ Deno.test('OasApiKeySecurityScheme - toJsonSchema() does not include description
     in: 'query'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   // Description is not included in the JSON schema for API Key
   assertEquals(jsonSchema.hasOwnProperty('description'), false)
@@ -332,7 +333,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with single flow', () => {
     }
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'oauth2',
@@ -373,7 +374,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with all flows', () => {
     }
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema.type, 'oauth2')
   assertEquals(jsonSchema.flows.authorizationCode !== undefined, true)
@@ -435,7 +436,7 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with all fields', () => {
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'openIdConnect',
@@ -449,7 +450,7 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with minimal fields', () => 
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'openIdConnect',
@@ -510,7 +511,7 @@ Deno.test('All security schemes - oasType is consistently "securityScheme"', () 
 })
 
 Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect schemes', () => {
-  assertEquals(new OasHttpSecurityScheme({ scheme: 'basic', deprecated: true }).toJsonSchema(), {
+  assertEquals(toJsonSchema(new OasHttpSecurityScheme({ scheme: 'basic', deprecated: true })), {
     type: 'http',
     description: undefined,
     deprecated: true,
@@ -518,14 +519,16 @@ Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect sch
     bearerFormat: undefined
   })
   assertEquals(
-    new OasApiKeySecurityScheme({ name: 'key', in: 'header', deprecated: true }).toJsonSchema(),
+    toJsonSchema(new OasApiKeySecurityScheme({ name: 'key', in: 'header', deprecated: true })),
     { type: 'apiKey', deprecated: true, name: 'key', in: 'header' }
   )
   assertEquals(
-    new OasOpenIdSecurityScheme({
-      openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
-      deprecated: false
-    }).toJsonSchema(),
+    toJsonSchema(
+      new OasOpenIdSecurityScheme({
+        openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
+        deprecated: false
+      })
+    ),
     {
       type: 'openIdConnect',
       description: undefined,
@@ -548,7 +551,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with the OpenAPI 3.2 fields'
     }
   })
 
-  assertEquals(scheme.toJsonSchema(), {
+  assertEquals(toJsonSchema(scheme), {
     type: 'oauth2',
     description: undefined,
     deprecated: true,

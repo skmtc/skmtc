@@ -2,14 +2,12 @@ import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isArrayValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '@/oas/schema/Schema.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -227,29 +225,5 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    */
   resolveOnce(): OasArray<Nullable> {
     return this
-  }
-
-  /**
-   * Converts this OAS array to an OpenAPI v3 JSON schema representation.
-   *
-   * @param options - Conversion options including reference handling and formatting preferences
-   * @returns OpenAPI v3 array schema object with type, items schema, and all validation constraints
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ArraySchemaObject {
-    return {
-      type: 'array',
-      items: this.items.toJsonSchema(options),
-      title: omitNothing(this.title),
-      enum: omitNothing(this.enums),
-      description: omitNothing(this.description),
-      nullable: this.nullable,
-      example: omitNothing(this.example),
-      maxItems: omitNothing(this.maxItems),
-      minItems: omitNothing(this.minItems),
-      uniqueItems: this.uniqueItems || undefined,
-      default: omitNothing(this.defaultValue),
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly
-    }
   }
 }

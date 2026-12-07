@@ -1,3 +1,4 @@
+import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { OasResponse } from './Response.ts'
@@ -7,7 +8,6 @@ import { OasRef } from '../ref/Ref.ts'
 import { OasString } from '../string/String.ts'
 import { OasInteger } from '../integer/Integer.ts'
 import { OasObject } from '../object/Object.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 import { OasDocument } from '../document/Document.ts'
 import { OasInfo } from '../info/Info.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
@@ -216,7 +216,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertEquals(jsonSchema.description, 'Success response')
     assertExists(jsonSchema.headers)
@@ -228,7 +228,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       description: 'Minimal response'
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertEquals(jsonSchema.description, 'Minimal response')
     assertEquals(jsonSchema.headers, undefined)
@@ -242,7 +242,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       description: 'ok'
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertEquals(jsonSchema.summary, 'A page of pets')
     assertEquals(jsonSchema.description, 'ok')
@@ -251,7 +251,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
   await t.step('should use empty string for undefined description', () => {
     const response = new OasResponse({})
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertEquals(jsonSchema.description, '')
   })
@@ -271,7 +271,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertExists(jsonSchema.headers)
     assertExists(jsonSchema.headers?.['X-Custom-1'])
@@ -297,7 +297,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertExists(jsonSchema.content)
     assertExists(jsonSchema.content?.['application/json'])
@@ -310,7 +310,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       description: 'No headers or content'
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertEquals(jsonSchema.description, 'No headers or content')
     assertEquals(jsonSchema.headers, undefined)
@@ -324,7 +324,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       content: {}
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
 
     assertEquals(jsonSchema.description, 'Empty objects')
     // toJsonSchema leaves an empty collection out.
@@ -360,7 +360,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
       }
     })
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
     assertExists(jsonSchema.headers)
     assertExists(jsonSchema.headers?.['X-Rate-Limit'])
     assertExists(jsonSchema.headers?.['X-Custom'])
@@ -405,7 +405,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
     assertExists(response.headers)
     assertExists(response.content)
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
     assertExists(jsonSchema.headers)
     assertExists(jsonSchema.content)
     assertEquals(Object.keys(jsonSchema.headers!).length, 2)
@@ -438,7 +438,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
     assertEquals(response.content, {})
     assertEquals(response.toSchema(), undefined)
 
-    const jsonSchema = response.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(response, options)
     assertEquals(jsonSchema.description, 'No content returned')
     assertEquals(jsonSchema.headers, undefined)
     assertEquals(jsonSchema.content, undefined)

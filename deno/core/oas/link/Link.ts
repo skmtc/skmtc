@@ -1,12 +1,8 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
-import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 
 /**
  * Constructor fields for {@link OasLink}.
@@ -97,16 +93,5 @@ export class OasLink {
 
   resolveOnce(): OasLink {
     return this
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.LinkObject {
-    return {
-      operationRef: this.operationRef,
-      operationId: this.operationId,
-      parameters: omitEmpty(this.parameters),
-      requestBody: this.requestBody,
-      description: omitNothing(this.description),
-      server: this.server?.toJsonSchema(options)
-    }
   }
 }

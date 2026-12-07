@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
@@ -156,7 +157,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const { operation } = parse({ openapi, system: listed })
     assert(operation !== undefined)
     for (const resolve of [false, true]) {
-      assertThrows(() => operation.toJsonSchema({ resolve }), DanglingRefError)
+      assertThrows(() => toJsonSchema(operation, { resolve }), DanglingRefError)
     }
 
     const { operation: clean } = parse({
@@ -165,7 +166,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       item: { parameters: sharedParameters, get: { parameters: ownParameters, responses } }
     })
     assert(clean !== undefined)
-    const written = (clean.toJsonSchema({ resolve: false }).parameters ?? []).map(parameter =>
+    const written = (toJsonSchema(clean, { resolve: false }).parameters ?? []).map(parameter =>
       '$ref' in parameter ? parameter.$ref : `${parameter.in}:${parameter.name}`
     )
     assertEquals(written, ['path:id', '#/components/parameters/Trace', 'query:limit', 'header:id'])
@@ -183,7 +184,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assert(noName.isRef() && noName.$ref === '#/components/parameters/')
     assertEquals(noName.refName, '')
     assertThrows(() => noName.toJSON(), DanglingRefError)
-    assertThrows(() => operation.toJsonSchema({ resolve: false }), DanglingRefError)
+    assertThrows(() => toJsonSchema(operation, { resolve: false }), DanglingRefError)
   })
 
   if (openapi !== '3.0.3') {

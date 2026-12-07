@@ -15,16 +15,13 @@ import type { OasSchema } from '../schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasObject } from '../object/Object.ts'
 import { toPrimaryResponseCode } from '../response/toPrimaryResponseCode.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import type { OasSecurityRequirement } from '../securityRequirement/SecurityRequirement.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
-import { namesNothing, toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
-import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
+import { toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
 
 /**
  * Fields for configuring an OpenAPI operation object.
@@ -338,42 +335,6 @@ export class OasOperation extends OasBase {
         required: parameter.required
       })
     }, OasObject.empty())
-  }
-
-  /**
-   * Converts the operation to OpenAPI v3 JSON schema format.
-   *
-   * @param options - Conversion options for nested components
-   * @returns OpenAPI v3 operation object
-   * @throws {DanglingRefError} when a parameter is a reference that names
-   * nothing, as {@link OasOperation.toParams} does: there is no parameter to
-   * write, and the caller decides what to do
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.OperationObject {
-    const parameters = this.toEffectiveParameters()
-
-    for (const parameter of parameters) {
-      if (parameter.isRef() && namesNothing(parameter)) {
-        throw new DanglingRefError(parameter.$ref)
-      }
-    }
-
-    return {
-      // A copy: the JSON this writes is the caller's to change.
-      tags: omitEmpty([...this.tags]),
-      summary: omitNothing(this.summary),
-      description: omitNothing(this.description),
-      operationId: this.operationId,
-      // The path item's parameters too: the operation is written on its own.
-      parameters: omitEmpty(parameters.map(param => param.toJsonSchema(options))),
-      requestBody: this.requestBody?.toJsonSchema(options),
-      responses: Object.fromEntries(
-        Object.entries(this.responses).map(([key, value]) => [key, value.toJsonSchema(options)])
-      ),
-      security: omitNothing(this.security)?.map(security => security.toJsonSchema()),
-      deprecated: this.deprecated,
-      ...this.extensionFields
-    }
   }
 
   /**

@@ -2,13 +2,11 @@ import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -112,15 +110,5 @@ export class OasUnknown extends OasBase {
 
   resolveOnce(): OasUnknown {
     return this
-  }
-
-  toJsonSchema(
-    _options?: ToJsonSchemaOptions
-  ): OpenAPIV3.NonArraySchemaObject | OpenAPIV3.ArraySchemaObject {
-    return {
-      title: omitNothing(this.title),
-      description: omitNothing(this.description),
-      example: omitNothing(this.example)
-    }
   }
 }

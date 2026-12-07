@@ -1,3 +1,4 @@
+import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { OasRequestBody } from './RequestBody.ts'
@@ -6,7 +7,6 @@ import { OasRef } from '../ref/Ref.ts'
 import { OasString } from '../string/String.ts'
 import { OasInteger } from '../integer/Integer.ts'
 import { OasObject } from '../object/Object.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 import { OasDocument } from '../document/Document.ts'
 import { OasInfo } from '../info/Info.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
@@ -280,7 +280,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       required: true
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
 
     assertEquals(jsonSchema.description, 'User creation')
     assertExists(jsonSchema.content)
@@ -297,7 +297,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
 
     assertEquals(jsonSchema.description, undefined)
     assertExists(jsonSchema.content)
@@ -323,7 +323,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
 
     assertExists(jsonSchema.content)
     assertExists(jsonSchema.content['application/json'])
@@ -342,7 +342,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       required: true
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, true)
   })
 
@@ -357,7 +357,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       required: false
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, false)
   })
 
@@ -371,7 +371,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, undefined)
   })
 
@@ -385,7 +385,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       }
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.description, undefined)
   })
 })
@@ -450,7 +450,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       }
     })
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertExists(jsonSchema.content)
     assertExists(jsonSchema.content['application/json'])
   })
@@ -533,7 +533,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
     assertExists(schema)
     assertEquals(schema.oasType, 'schema')
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, true)
     assertExists(jsonSchema.content['application/json'])
   })
@@ -556,7 +556,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
     })
 
     assertEquals(requestBody.required, false)
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, false)
   })
 
@@ -604,7 +604,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
     assertExists(requestBody.content['image/png'])
     assertExists(requestBody.content['application/pdf'])
 
-    const jsonSchema = requestBody.toJsonSchema(options)
+    const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(Object.keys(jsonSchema.content).length, 3)
   })
 })

@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import { OasExample } from './Example.ts'
@@ -205,7 +206,7 @@ Deno.test('OasExample', async t => {
         description: 'A simple string example'
       })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.value, 'example value')
       assertEquals(result.summary, 'Simple example')
@@ -219,7 +220,7 @@ Deno.test('OasExample', async t => {
         description: 'Example of a product object with ID and name'
       })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.summary, 'Product example')
       assertEquals(result.description, 'Example of a product object with ID and name')
@@ -229,14 +230,14 @@ Deno.test('OasExample', async t => {
     await t.step('should emit the 3.2 dataValue and serializedValue when set', () => {
       const example = new OasExample({ dataValue: { id: 1 }, serializedValue: '{"id":1}' })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.dataValue, { id: 1 })
       assertEquals(result.serializedValue, '{"id":1}')
     })
 
     await t.step('should leave out dataValue and serializedValue when unset', () => {
-      const result = new OasExample({ value: 42 }).toJsonSchema({ resolve: false })
+      const result = toJsonSchema(new OasExample({ value: 42 }), { resolve: false })
 
       assertEquals('dataValue' in result, false)
       assertEquals('serializedValue' in result, false)
@@ -245,7 +246,7 @@ Deno.test('OasExample', async t => {
     await t.step('should handle examples with only value', () => {
       const example = new OasExample({ value: 42 })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.value, 42)
       assertEquals(result.summary, undefined)
@@ -261,7 +262,7 @@ Deno.test('OasExample', async t => {
         extensionFields: { 'x-source': 'database' }
       })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.value, ['item1', 'item2', 'item3'])
       assertEquals(result.summary, 'Array of items')
@@ -274,7 +275,7 @@ Deno.test('OasExample', async t => {
       // neither an inline value nor a pointer to one.
       const example = new OasExample({ externalValue: 'https://example.com/big.json' })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.externalValue, 'https://example.com/big.json')
       assertEquals(result.value, undefined)
@@ -286,7 +287,7 @@ Deno.test('OasExample', async t => {
         externalValue: 'https://example.com/external.json'
       })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.externalValue, 'https://example.com/external.json')
       assertEquals(result.value, 'test')
@@ -297,7 +298,7 @@ Deno.test('OasExample', async t => {
         value: { key: 'value' }
       })
 
-      const result = example.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(example, { resolve: false })
 
       assertEquals(result.summary, undefined)
       assertEquals(result.description, undefined)

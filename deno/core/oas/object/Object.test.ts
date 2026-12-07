@@ -1,3 +1,4 @@
+import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
@@ -7,7 +8,6 @@ import { OasNumber } from '../number/Number.ts'
 import { OasInteger } from '../integer/Integer.ts'
 import { OasBoolean } from '../boolean/Boolean.ts'
 import type { RefName } from '@/types/RefName.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 
 const mockOptions: ToJsonSchemaOptions = { resolve: false }
 
@@ -490,7 +490,7 @@ Deno.test('OasObject', async t => {
         }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.type, 'object')
       assertEquals(json.title, 'User')
@@ -504,7 +504,7 @@ Deno.test('OasObject', async t => {
         additionalProperties: true
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.additionalProperties, true)
     })
@@ -514,7 +514,7 @@ Deno.test('OasObject', async t => {
         additionalProperties: false
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.additionalProperties, false)
     })
@@ -524,7 +524,7 @@ Deno.test('OasObject', async t => {
         additionalProperties: new OasString()
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(typeof json.additionalProperties, 'object')
       assertEquals((json.additionalProperties as any).type, 'string')
@@ -537,7 +537,7 @@ Deno.test('OasObject', async t => {
         }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.additionalProperties, false)
     })
@@ -550,7 +550,7 @@ Deno.test('OasObject', async t => {
         additionalProperties: null as any
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.additionalProperties, false)
     })
@@ -564,7 +564,7 @@ Deno.test('OasObject', async t => {
         required: ['id', 'name']
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.required, ['id', 'name'])
     })
@@ -575,7 +575,7 @@ Deno.test('OasObject', async t => {
         maxProperties: 10
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.minProperties, 1)
       assertEquals(json.maxProperties, 10)
@@ -586,7 +586,7 @@ Deno.test('OasObject', async t => {
         nullable: true
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.nullable, true)
     })
@@ -596,7 +596,7 @@ Deno.test('OasObject', async t => {
         example: { id: '123', name: 'John' }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.example, { id: '123', name: 'John' })
     })
@@ -606,7 +606,7 @@ Deno.test('OasObject', async t => {
         enums: [{ status: 'active' }, { status: 'inactive' }]
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.enum, [{ status: 'active' }, { status: 'inactive' }])
     })
@@ -619,7 +619,7 @@ Deno.test('OasObject', async t => {
         }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.hasOwnProperty('extensionFields'), false)
       assertEquals((json as any)['x-custom'], undefined)
@@ -632,7 +632,7 @@ Deno.test('OasObject', async t => {
         deprecated: true
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.readOnly, true)
       assertEquals(json.deprecated, true)
@@ -641,7 +641,7 @@ Deno.test('OasObject', async t => {
     await t.step('should handle undefined properties', () => {
       const obj = new OasObject()
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.type, 'object')
       assertEquals(json.properties, undefined)
@@ -653,7 +653,7 @@ Deno.test('OasObject', async t => {
         properties: {}
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.properties, undefined)
     })
@@ -670,7 +670,7 @@ Deno.test('OasObject', async t => {
         }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals((json.properties as any).stringField.type, 'string')
       assertEquals((json.properties as any).numberField.type, 'number')
@@ -689,7 +689,7 @@ Deno.test('OasObject', async t => {
         }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals((json.properties as any).nested.type, 'object')
     })
@@ -707,7 +707,7 @@ Deno.test('OasObject', async t => {
         }
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals((json.properties as any).address.type, 'object')
       assertEquals(Object.keys((json.properties as any).address.properties).length, 2)
@@ -798,8 +798,8 @@ Deno.test('OasObject', async t => {
       const objNullable = new OasObject<true>({ nullable: true })
       const objNotNullable = new OasObject<false>({ nullable: false })
 
-      const jsonNullable = objNullable.toJsonSchema(mockOptions)
-      const jsonNotNullable = objNotNullable.toJsonSchema(mockOptions)
+      const jsonNullable = toJsonSchema(objNullable, mockOptions)
+      const jsonNotNullable = toJsonSchema(objNotNullable, mockOptions)
 
       assertEquals(jsonNullable.nullable, true)
       assertEquals(jsonNotNullable.nullable, false)
@@ -864,7 +864,7 @@ Deno.test('OasObject', async t => {
         minProperties: 1
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.title, 'StringMap')
       assertEquals(typeof json.additionalProperties, 'object')
@@ -894,7 +894,7 @@ Deno.test('OasObject', async t => {
         additionalProperties: false
       })
 
-      const json = obj.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj, mockOptions)
 
       assertEquals(json.minProperties, 1)
       assertEquals(json.maxProperties, 10)
@@ -928,7 +928,7 @@ Deno.test('OasObject', async t => {
       assertEquals(Object.keys(obj5.properties ?? {}).length, 2)
       assertEquals(obj5.required, ['id', 'name'])
 
-      const json = obj5.toJsonSchema(mockOptions)
+      const json = toJsonSchema(obj5, mockOptions)
       assertEquals(json.type, 'object')
       assertEquals(Object.keys(json.properties ?? {}).length, 2)
       assertEquals(json.required, ['id', 'name'])

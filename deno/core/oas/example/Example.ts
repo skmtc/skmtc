@@ -1,10 +1,7 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 
 /**
  * Constructor fields for {@link OasExample}.
@@ -78,20 +75,5 @@ export class OasExample {
 
   resolveOnce(): OasExample {
     return this
-  }
-
-  toJsonSchema(
-    _options: ToJsonSchemaOptions
-  ): OpenAPIV3.ExampleObject & { dataValue?: unknown; serializedValue?: string } {
-    return {
-      summary: omitNothing(this.summary),
-      description: omitNothing(this.description),
-      value: this.value,
-      ...(this.dataValue !== undefined ? { dataValue: this.dataValue } : {}),
-      ...(this.serializedValue !== undefined ? { serializedValue: this.serializedValue } : {}),
-      // Without this an `externalValue`-only example round-trips to an Example
-      // Object holding neither an inline value nor a pointer to one.
-      externalValue: this.externalValue
-    }
   }
 }

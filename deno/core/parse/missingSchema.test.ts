@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assert, assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import * as log from '@std/log'
@@ -47,7 +48,7 @@ const trees = [
 /** The parsed form of `{}`: an unknown schema with no keywords. */
 const assertIsEmptySchema = (schema: OasSchema | OasRef<'schema'>) => {
   assert(schema instanceof OasUnknown)
-  assertEquals(JSON.stringify(schema.toJsonSchema()), '{}')
+  assertEquals(JSON.stringify(toJsonSchema(schema)), '{}')
 }
 
 const content: OpenAPIV3.ParameterObject['content'] = {

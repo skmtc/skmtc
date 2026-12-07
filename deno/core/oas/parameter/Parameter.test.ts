@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { OasParameter } from './Parameter.ts'
@@ -316,7 +317,7 @@ Deno.test('OasParameter - toJsonSchema() with minimal fields (only name and loca
     location: 'path'
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.name, 'id')
   assertEquals(jsonSchema.in, 'path')
@@ -342,7 +343,7 @@ Deno.test('OasParameter - toJsonSchema() with all optional fields', () => {
     explode: true
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.name, 'param')
   assertEquals(jsonSchema.in, 'query')
@@ -364,7 +365,7 @@ Deno.test('OasParameter - toJsonSchema() converts schema correctly', () => {
     schema
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.schema !== undefined, true)
   assertEquals((jsonSchema.schema as any)?.type, 'string')
@@ -383,7 +384,7 @@ Deno.test('OasParameter - toJsonSchema() converts content correctly', () => {
     }
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.content !== undefined, true)
   assertEquals(jsonSchema.content?.['application/json'] !== undefined, true)
@@ -396,7 +397,7 @@ Deno.test('OasParameter - toJsonSchema() converts examples correctly', () => {
     examples: {}
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.examples, undefined)
 })
@@ -413,7 +414,7 @@ Deno.test('OasParameter - toJsonSchema() includes all parameter properties', () 
     explode: false
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(Object.keys(jsonSchema).length >= 7, true)
   assertEquals(jsonSchema.name, 'testParam')
@@ -432,7 +433,7 @@ Deno.test('OasParameter - empty examples object', () => {
   })
 
   assertEquals(param.examples, {})
-  assertEquals(param.toJsonSchema({} as any).examples, undefined)
+  assertEquals(toJsonSchema(param, {} as any).examples, undefined)
 })
 
 Deno.test('OasParameter - empty content object', () => {
@@ -586,7 +587,7 @@ Deno.test('OasParameter - typical path parameter with validation', () => {
   assertEquals(param.explode, false)
   assertEquals(param.schema !== undefined, true)
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
   assertEquals(jsonSchema.name, 'userId')
   assertEquals(jsonSchema.in, 'path')
   assertEquals(jsonSchema.required, true)

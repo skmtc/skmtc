@@ -122,23 +122,3 @@ export type OasSchema =
   | OasUnknown
   | OasUnion
   | OasIntersection
-
-/**
- * Configuration options for JSON Schema conversion operations.
- *
- * These options control how OAS schemas are converted back to JSON Schema format,
- * particularly around reference resolution and schema inlining behavior.
- *
- * @example
- * ```typescript
- * const options: ToJsonSchemaOptions = {
- *   resolve: true  // Resolve $ref references during conversion
- * };
- *
- * const jsonSchema = schema.toJsonSchema(options);
- * ```
- */
-export type ToJsonSchemaOptions = {
-  /** Whether to resolve $ref references during conversion (default: false) */
-  resolve: boolean
-}

@@ -1,10 +1,7 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { OasExample } from '../example/Example.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -141,18 +138,5 @@ export class OasMediaType extends OasBase {
     this.prefixEncoding = fields.prefixEncoding ?? emptyArray
     this.itemEncoding = fields.itemEncoding
     this.extensionFields = fields.extensionFields ?? emptyRecord
-  }
-
-  /**
-   * Converts this OAS media type to an OpenAPI v3 JSON schema representation.
-   *
-   * @param options - Conversion options including reference handling and formatting preferences
-   * @returns OpenAPI v3 media type object with schema and examples
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.MediaTypeObject {
-    return {
-      schema: this.schema?.toJsonSchema(options),
-      examples: omitEmpty(Object.fromEntries(Object.entries(this.examples).map(([name, example]) => [name, example.toJsonSchema(options)])))
-    }
   }
 }

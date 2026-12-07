@@ -1,3 +1,4 @@
+import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
@@ -12,7 +13,6 @@ import { OasObject } from '../object/Object.ts'
 import { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import { OasServer } from '../server/Server.ts'
 import { OasPathItem } from '../pathItem/PathItem.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
 
 // Helper to create basic ToJsonSchemaOptions
 const createMockOptions = (): ToJsonSchemaOptions => ({
@@ -897,7 +897,7 @@ Deno.test('OasOperation', async t => {
         responses: {}
       })
 
-      const parameters = operation.toJsonSchema(createMockOptions()).parameters ?? []
+      const parameters = toJsonSchema(operation, createMockOptions()).parameters ?? []
 
       assertEquals(
         parameters.map(param => ('name' in param ? [param.name, param.description] : param.$ref)),
@@ -922,7 +922,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      const result = operation.toJsonSchema(createMockOptions())
+      const result = toJsonSchema(operation, createMockOptions())
 
       assertEquals(result.operationId, 'listUsers')
       assertEquals(result.summary, 'List all users')
@@ -946,7 +946,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      const result = operation.toJsonSchema(createMockOptions())
+      const result = toJsonSchema(operation, createMockOptions())
 
       assertEquals(result.operationId, 'createUser')
       assertEquals(result.summary, 'Create user')
@@ -975,7 +975,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      const result = operation.toJsonSchema(createMockOptions())
+      const result = toJsonSchema(operation, createMockOptions())
 
       assertExists(result.parameters)
       assertEquals(Array.isArray(result.parameters), true)
@@ -1001,7 +1001,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      const result = operation.toJsonSchema(createMockOptions())
+      const result = toJsonSchema(operation, createMockOptions())
 
       assertExists(result.requestBody)
       assertEquals(typeof result.requestBody, 'object')
@@ -1019,7 +1019,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      const result = operation.toJsonSchema(createMockOptions())
+      const result = toJsonSchema(operation, createMockOptions())
 
       assertExists(result.responses)
       assertEquals(Object.keys(result.responses).length, 3)
@@ -1042,7 +1042,7 @@ Deno.test('OasOperation', async t => {
         }
       })
 
-      const result = operation.toJsonSchema(createMockOptions())
+      const result = toJsonSchema(operation, createMockOptions())
 
       assertEquals((result as Record<string, unknown>)['x-rate-limit'], 100)
       assertEquals((result as Record<string, unknown>)['x-scope'], 'public')

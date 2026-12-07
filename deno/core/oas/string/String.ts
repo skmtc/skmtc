@@ -2,14 +2,12 @@ import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isStringValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -198,22 +196,4 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     return this
   }
 
-  // deno-lint-ignore no-unused-vars
-  toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'string',
-      title: omitNothing(this.title),
-      description: omitNothing(this.description),
-      nullable: this.nullable,
-      example: omitNothing(this.example),
-      format: omitNothing(this.format),
-      enum: omitNothing(this.enums),
-      maxLength: omitNothing(this.maxLength),
-      minLength: omitNothing(this.minLength),
-      pattern: omitNothing(this.pattern),
-      default: omitNothing(this.default),
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly
-    }
-  }
 }

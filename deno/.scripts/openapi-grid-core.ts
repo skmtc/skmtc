@@ -16,6 +16,7 @@ import {
   ParseContext,
   StackTrail
 } from '@skmtc/core'
+import { toJsonSchema } from '../core/test/toJsonSchema.ts'
 import { isRecord } from './api-surface.ts'
 import { mapSchemas } from './openapi-grid-rules.ts'
 
@@ -98,7 +99,7 @@ export const toCoreJson = (schema: Schema): Record<string, unknown> => {
       }
     }
     case 'array':
-      return { ...schema.toJsonSchema({ resolve: false }), items: toCoreJson(schema.items) }
+      return { ...toJsonSchema(schema), items: toCoreJson(schema.items) }
     case 'union':
       return { nullable: schema.nullable, anyOf: schema.members.map(toCoreJson) }
     case 'intersection':
@@ -106,7 +107,7 @@ export const toCoreJson = (schema: Schema): Record<string, unknown> => {
     case 'unknown':
       return {}
     default:
-      return { ...schema.toJsonSchema({ resolve: false }) }
+      return { ...toJsonSchema(schema) }
   }
 }
 

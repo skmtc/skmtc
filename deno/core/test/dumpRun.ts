@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 /**
  * A run of `toArtifacts` with two neutral generators that write what they
  * read: each operation's JSON, trail, parameters and path item parameters,
@@ -70,7 +71,7 @@ const describeSchema = (schema: OasSchema | OasRef<'schema'>): string => {
           property.isRef() ? [`${name}: ${toResolved(property)}`] : []
         )
 
-  return [schema.stackTrail.toString(), JSON.stringify(schema.toJsonSchema({ resolve: false })), ...properties].join(
+  return [schema.stackTrail.toString(), JSON.stringify(toJsonSchema(schema, { resolve: false })), ...properties].join(
     '\n'
   )
 }

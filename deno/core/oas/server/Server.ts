@@ -1,10 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
-import { omitEmpty } from '@/helpers/omitEmpty.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
 
 /**
@@ -108,22 +104,5 @@ export class OasServer {
    */
   resolveOnce(): OasServer {
     return this
-  }
-
-  /**
-   * Converts this OAS server to an OpenAPI v3 JSON schema representation.
-   *
-   * @param _options - Conversion options (currently unused for server objects)
-   * @returns OpenAPI v3 server object with URL, description, variables and, when set, name
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ServerObject & { name?: string } {
-    return {
-      description: omitNothing(this.description),
-      ...(this.name !== undefined ? { name: this.name } : {}),
-      url: this.url,
-      variables: omitEmpty(
-        Object.fromEntries(Object.entries(this.variables).map(([name, variable]) => [name, variable.toJsonSchema(options)]))
-      )
-    }
   }
 }

@@ -1,14 +1,10 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
-import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
 import type { OasSchema } from '../schema/Schema.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
 
 /**
@@ -144,15 +140,5 @@ export class OasHeader {
     }
 
     return schema
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.HeaderObject {
-    return {
-      description: omitNothing(this.description),
-      required: this.required ?? false,
-      deprecated: this.deprecated ?? false,
-      schema: this.schema?.toJsonSchema(options),
-      examples: omitEmpty(Object.fromEntries(Object.entries(this.examples).map(([name, example]) => [name, example.toJsonSchema(options)])))
-    }
   }
 }

@@ -2,17 +2,14 @@ import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
-import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isObjectValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import type { CustomValue } from '../../dsl/CustomValue.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -461,79 +458,5 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
 
   resolveOnce(): OasObject {
     return this
-  }
-
-  /**
-   * Converts the OasObject to a standard JSON Schema object.
-   *
-   * This method serializes the object to the JSON Schema format used in
-   * OpenAPI specifications. It handles property conversion, additional
-   * properties rules, and validation constraints.
-   *
-   * @param options - Conversion options for handling references and context
-   * @returns A JSON Schema representation of the object
-   *
-   * @example
-   * ```typescript
-   * const userObject = new OasObject({
-   *   title: 'User',
-   *   properties: {
-   *     id: new OasString(),
-   *     name: new OasString()
-   *   },
-   *   required: ['id'],
-   *   additionalProperties: false
-   * });
-   *
-   * const jsonSchema = userObject.toJsonSchema({ refContext: new Map() });
-   *
-   * console.log(jsonSchema);
-   * // {
-   * //   type: 'object',
-   * //   title: 'User',
-   * //   properties: {
-   * //     id: { type: 'string' },
-   * //     name: { type: 'string' }
-   * //   },
-   * //   required: ['id'],
-   * //   additionalProperties: false
-   * // }
-   * ```
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'object',
-      title: omitNothing(this.title),
-      description: omitNothing(this.description),
-      nullable: this.nullable,
-      example: omitNothing(this.example),
-      properties: omitEmpty(
-        Object.fromEntries(
-          Object.entries(this.properties)
-            .filter(([_key, value]) => value.type !== 'custom')
-            .map(([key, value]) => [
-              key,
-              (value as OasRef<'schema'> | OasSchema).toJsonSchema(options)
-            ])
-        )
-      ),
-      // A copy: the JSON this writes is the caller's to change.
-      required: omitEmpty([...this.required]),
-      maxProperties: omitNothing(this.maxProperties),
-      minProperties: omitNothing(this.minProperties),
-      enum: omitNothing(this.enums),
-      additionalProperties: (() => {
-        if (this.additionalProperties === null || this.additionalProperties === undefined) {
-          return false
-        } else if (typeof this.additionalProperties === 'boolean') {
-          return this.additionalProperties
-        } else {
-          return this.additionalProperties.toJsonSchema(options)
-        }
-      })(),
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly,
-      deprecated: this.deprecated
-    }
   }
 }

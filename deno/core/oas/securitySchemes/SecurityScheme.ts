@@ -1,6 +1,5 @@
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 
@@ -110,16 +109,6 @@ export class OasHttpSecurityScheme {
   resolveOnce(): OasHttpSecurityScheme {
     return this
   }
-
-  toJsonSchema(): HttpSecuritySchemeJson {
-    return {
-      type: 'http',
-      description: omitNothing(this.description),
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      scheme: this.scheme,
-      bearerFormat: this.bearerFormat
-    }
-  }
 }
 
 export class OasApiKeySecurityScheme {
@@ -157,15 +146,6 @@ export class OasApiKeySecurityScheme {
 
   resolveOnce(): OasApiKeySecurityScheme {
     return this
-  }
-
-  toJsonSchema(): ApiKeySecuritySchemeJson {
-    return {
-      type: 'apiKey',
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      name: this.name,
-      in: this.location
-    }
   }
 }
 
@@ -243,26 +223,6 @@ export class OasOAuth2SecurityScheme {
   resolveOnce(): OasOAuth2SecurityScheme {
     return this
   }
-
-  toJsonSchema(): OAuth2SecuritySchemeJson {
-    return {
-      type: 'oauth2',
-      description: omitNothing(this.description),
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      ...(this.oauth2MetadataUrl === undefined
-        ? {}
-        : { oauth2MetadataUrl: this.oauth2MetadataUrl }),
-      flows: {
-        authorizationCode: this.flows.authorizationCode,
-        clientCredentials: this.flows.clientCredentials,
-        implicit: this.flows.implicit,
-        password: this.flows.password,
-        ...(this.flows.deviceAuthorization === undefined
-          ? {}
-          : { deviceAuthorization: this.flows.deviceAuthorization })
-      }
-    }
-  }
 }
 
 export class OasOpenIdSecurityScheme {
@@ -298,15 +258,6 @@ export class OasOpenIdSecurityScheme {
 
   resolveOnce(): OasOpenIdSecurityScheme {
     return this
-  }
-
-  toJsonSchema(): OpenIdSecuritySchemeJson {
-    return {
-      type: 'openIdConnect',
-      description: omitNothing(this.description),
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      openIdConnectUrl: this.openIdConnectUrl
-    }
   }
 }
 

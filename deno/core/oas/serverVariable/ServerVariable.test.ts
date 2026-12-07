@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServerVariable } from './ServerVariable.ts'
@@ -120,7 +121,7 @@ Deno.test('OasServerVariable - toJsonSchema() with minimal fields (only default)
     default: 'v1'
   })
 
-  const jsonSchema = serverVar.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(serverVar, {} as any)
 
   assertEquals(jsonSchema, {
     description: undefined,
@@ -135,7 +136,7 @@ Deno.test('OasServerVariable - toJsonSchema() with description', () => {
     description: 'API subdomain'
   })
 
-  const jsonSchema = serverVar.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(serverVar, {} as any)
 
   assertEquals(jsonSchema, {
     description: 'API subdomain',
@@ -150,7 +151,7 @@ Deno.test('OasServerVariable - toJsonSchema() with enums array', () => {
     enums: ['v1', 'v2', 'v3']
   })
 
-  const jsonSchema = serverVar.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(serverVar, {} as any)
 
   assertEquals(jsonSchema, {
     description: undefined,
@@ -167,7 +168,7 @@ Deno.test('OasServerVariable - toJsonSchema() with all fields', () => {
     extensionFields: { 'x-custom': 'value' }
   })
 
-  const jsonSchema = serverVar.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(serverVar, {} as any)
 
   assertEquals(jsonSchema, {
     description: 'Environment',
@@ -182,7 +183,7 @@ Deno.test('OasServerVariable - toJsonSchema() maps enums to enum property', () =
     enums: ['v1', 'v2']
   })
 
-  const jsonSchema = serverVar.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(serverVar, {} as any)
 
   // The class property is 'enums' but JSON schema property is 'enum'
   assertEquals(jsonSchema.enum, ['v1', 'v2'])
@@ -198,7 +199,7 @@ Deno.test('OasServerVariable - toJsonSchema() excludes extensionFields', () => {
     }
   })
 
-  const jsonSchema = serverVar.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(serverVar, {} as any)
 
   assertEquals(jsonSchema.hasOwnProperty('extensionFields'), false)
   assertEquals((jsonSchema as any)['x-internal'], undefined)
@@ -213,7 +214,7 @@ Deno.test('OasServerVariable - empty enums array', () => {
   })
 
   assertEquals(serverVar.enums, [])
-  assertEquals(serverVar.toJsonSchema({} as any).enum, [])
+  assertEquals(toJsonSchema(serverVar, {} as any).enum, [])
 })
 
 Deno.test('OasServerVariable - empty extensionFields object', () => {
@@ -302,7 +303,7 @@ Deno.test('OasServerVariable - typical usage for environment selection', () => {
   assertEquals(environment.enums, ['prod', 'staging', 'dev'])
   assertEquals(environment.oasType, 'serverVariable')
 
-  const jsonSchema = environment.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(environment, {} as any)
   assertEquals(jsonSchema.default, 'prod')
   assertEquals(jsonSchema.enum, ['prod', 'staging', 'dev'])
 })
@@ -319,7 +320,7 @@ Deno.test('OasServerVariable - typical usage for API versioning', () => {
   assertEquals(version.enums, ['v1', 'v2', 'v3'])
 
   // Verify toJsonSchema works correctly
-  const jsonSchema = version.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(version, {} as any)
   assertEquals(jsonSchema.description, 'API version')
   assertEquals(jsonSchema.default, 'v1')
   assertEquals(jsonSchema.enum, ['v1', 'v2', 'v3'])

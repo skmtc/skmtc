@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assertEquals, assertExists, assertThrows, assertStrictEquals } from '@std/assert'
 import { OasRef } from './Ref.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -996,7 +997,7 @@ Deno.test('OasRef', async t => {
         toRefParseContextStub({ type: 'oas', value: document })
       )
 
-      const result = ref.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(ref, { resolve: false })
 
       assertEquals(result, {
         $ref: '#/components/schemas/User'
@@ -1029,8 +1030,7 @@ Deno.test('OasRef', async t => {
           toRefParseContextStub({ type: 'oas', value: document })
         )
 
-        const result = ref.toJsonSchema({ resolve: false })
-        assertEquals((result as any).$ref, `#/components/${expected}/TestName`)
+        assertEquals(ref.toJSON().$ref, `#/components/${expected}/TestName`)
       })
     })
 
@@ -1061,8 +1061,8 @@ Deno.test('OasRef', async t => {
         toRefParseContextStub({ type: 'oas', value: document })
       )
 
-      const result = ref.toJsonSchema({ resolve: true })
-      const expected = userSchema.toJsonSchema({ resolve: true })
+      const result = toJsonSchema(ref, { resolve: true })
+      const expected = toJsonSchema(userSchema, { resolve: true })
 
       assertEquals(result, expected)
     })
@@ -1104,8 +1104,8 @@ Deno.test('OasRef', async t => {
         toRefParseContextStub({ type: 'oas', value: document })
       )
 
-      const result = firstRef.toJsonSchema({ resolve: true })
-      const expected = finalSchema.toJsonSchema({ resolve: true })
+      const result = toJsonSchema(firstRef, { resolve: true })
+      const expected = toJsonSchema(finalSchema, { resolve: true })
 
       assertEquals(result, expected)
     })

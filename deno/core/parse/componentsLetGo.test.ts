@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 /**
  * In a run with `onArtifact`, pass 1 lets each parsed component schema go as
  * soon as it is parsed, and keeps a mark in its place. A component schema
@@ -180,7 +181,7 @@ const describeSchema = (schema: OasSchema | OasRef<'schema'>): string => {
 
   return [
     schema.stackTrail.toString(),
-    JSON.stringify(schema.toJsonSchema({ resolve: false })),
+    JSON.stringify(toJsonSchema(schema, { resolve: false })),
     `resolves to: ${toResolved(schema)}`,
     ...properties
   ].join('\n')

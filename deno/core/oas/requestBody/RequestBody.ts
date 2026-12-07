@@ -1,12 +1,9 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toJsonContent } from '@/oas/mediaType/jsonMediaType.ts'
@@ -335,18 +332,5 @@ export class OasRequestBody extends OasBase {
   /** The media type this body is read from (JSON-like, or `*\/*`), and its schema. See {@link toJsonContent}. */
   toJsonContent(): JsonContent | undefined {
     return toJsonContent(this.content)
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.RequestBodyObject {
-    return {
-      description: omitNothing(this.description),
-      content: Object.fromEntries(
-        Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
-          mediaType,
-          mediaTypeObject.toJsonSchema(options)
-        ])
-      ),
-      required: this.required
-    }
   }
 }

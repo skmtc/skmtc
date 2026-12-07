@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 /**
  * In a run with `onArtifact`, the operations that pass 1 parsed are let go
  * before the file plan is built, and its component schemas as soon as each is
@@ -187,7 +188,7 @@ for (const openapi of openapis) {
     later.forEach(schema => {
       assert(schema !== undefined)
       assertNotStrictEquals(schema, first)
-      assertEquals(schema.toJsonSchema({ resolve: false }), first.toJsonSchema({ resolve: false }))
+      assertEquals(toJsonSchema(schema, { resolve: false }), toJsonSchema(first, { resolve: false }))
       assertEquals(schema.stackTrail.toString(), first.stackTrail.toString())
     })
 

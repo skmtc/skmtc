@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { OasHeader } from './Header.ts'
@@ -373,7 +374,7 @@ Deno.test('OasHeader', async t => {
         schema
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.description, 'Test header')
       assertEquals(result.required, true)
@@ -389,7 +390,7 @@ Deno.test('OasHeader', async t => {
         schema: new OasString({ pattern: '^Bearer .+$' })
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.description, 'Authorization token')
       assertEquals(result.required, true)
@@ -401,7 +402,7 @@ Deno.test('OasHeader', async t => {
       const schema = new OasNumber({ minimum: 0, maximum: 100 })
       const header = new OasHeader({ schema })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.schema !== undefined, true)
       // Schema object exists (checking structure without accessing type directly due to union type)
@@ -419,12 +420,12 @@ Deno.test('OasHeader', async t => {
         examples
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       // Each example is written out as JSON, not as the class instance.
       assertEquals(result.examples, {
-        low: examples.low.toJsonSchema({ resolve: false }),
-        high: examples.high.toJsonSchema({ resolve: false })
+        low: toJsonSchema(examples.low, { resolve: false }),
+        high: toJsonSchema(examples.high, { resolve: false })
       })
     })
 
@@ -434,7 +435,7 @@ Deno.test('OasHeader', async t => {
         schema: new OasString()
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.required, false)
       assertEquals(result.deprecated, false)
@@ -446,7 +447,7 @@ Deno.test('OasHeader', async t => {
         required: false
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.description, 'Header without schema')
       assertEquals(result.required, false)

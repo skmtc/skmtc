@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasUnknown } from './Unknown.ts'
@@ -141,7 +142,7 @@ Deno.test('OasUnknown - toJsonSchema() with all fields returns only title, descr
     nullable: true
   })
 
-  const jsonSchema = unknown.toJsonSchema()
+  const jsonSchema = toJsonSchema(unknown)
 
   // Only title, description, and example are included in JSON schema
   assertEquals(jsonSchema, {
@@ -158,7 +159,7 @@ Deno.test('OasUnknown - toJsonSchema() with all fields returns only title, descr
 Deno.test('OasUnknown - toJsonSchema() with minimal fields', () => {
   const unknown = new OasUnknown()
 
-  const jsonSchema = unknown.toJsonSchema()
+  const jsonSchema = toJsonSchema(unknown)
 
   assertEquals(jsonSchema, {
     title: undefined,
@@ -172,7 +173,7 @@ Deno.test('OasUnknown - toJsonSchema() with only example', () => {
     example: 'example value'
   })
 
-  const jsonSchema = unknown.toJsonSchema()
+  const jsonSchema = toJsonSchema(unknown)
 
   assertEquals(jsonSchema, {
     title: undefined,
@@ -188,8 +189,8 @@ Deno.test('OasUnknown - toJsonSchema() ignores options parameter', () => {
   })
 
   // Options parameter should be ignored
-  const jsonSchema1 = unknown.toJsonSchema()
-  const jsonSchema2 = unknown.toJsonSchema({} as any)
+  const jsonSchema1 = toJsonSchema(unknown)
+  const jsonSchema2 = toJsonSchema(unknown, {} as any)
 
   assertEquals(jsonSchema1, jsonSchema2)
   assertEquals(jsonSchema1, {
@@ -206,7 +207,7 @@ Deno.test('OasUnknown - toJsonSchema() does NOT include nullable or extensionFie
     extensionFields: { 'x-custom': 'should not appear' }
   })
 
-  const jsonSchema = unknown.toJsonSchema()
+  const jsonSchema = toJsonSchema(unknown)
 
   // Explicitly verify these fields are not present
   assertEquals(jsonSchema.hasOwnProperty('nullable'), false)
@@ -220,7 +221,7 @@ Deno.test('OasUnknown - example can be a string', () => {
   })
 
   assertEquals(unknown.example, 'string example')
-  assertEquals(unknown.toJsonSchema().example, 'string example')
+  assertEquals(toJsonSchema(unknown).example, 'string example')
 })
 
 Deno.test('OasUnknown - example can be a number', () => {
@@ -229,7 +230,7 @@ Deno.test('OasUnknown - example can be a number', () => {
   })
 
   assertEquals(unknown.example, 42)
-  assertEquals(unknown.toJsonSchema().example, 42)
+  assertEquals(toJsonSchema(unknown).example, 42)
 })
 
 Deno.test('OasUnknown - example can be an object', () => {
@@ -239,7 +240,7 @@ Deno.test('OasUnknown - example can be an object', () => {
   })
 
   assertEquals(unknown.example, exampleObj)
-  assertEquals(unknown.toJsonSchema().example, exampleObj)
+  assertEquals(toJsonSchema(unknown).example, exampleObj)
 })
 
 Deno.test('OasUnknown - example can be an array', () => {
@@ -249,7 +250,7 @@ Deno.test('OasUnknown - example can be an array', () => {
   })
 
   assertEquals(unknown.example, exampleArray)
-  assertEquals(unknown.toJsonSchema().example, exampleArray)
+  assertEquals(toJsonSchema(unknown).example, exampleArray)
 })
 
 Deno.test('OasUnknown - example can be null', () => {
@@ -258,7 +259,7 @@ Deno.test('OasUnknown - example can be null', () => {
   })
 
   assertEquals(unknown.example, null)
-  assertEquals(unknown.toJsonSchema().example, null)
+  assertEquals(toJsonSchema(unknown).example, null)
 })
 
 Deno.test('OasUnknown - example can be undefined', () => {
@@ -267,7 +268,7 @@ Deno.test('OasUnknown - example can be undefined', () => {
   })
 
   assertEquals(unknown.example, nothing)
-  assertEquals(unknown.toJsonSchema().example, undefined)
+  assertEquals(toJsonSchema(unknown).example, undefined)
 })
 
 Deno.test('OasUnknown - extensionFields can store custom properties', () => {
@@ -374,7 +375,7 @@ Deno.test('OasUnknown - typical usage for unspecified schema type', () => {
   assertEquals(unknown.type, 'unknown')
   assertEquals(unknown.title, 'Flexible Data')
 
-  const jsonSchema = unknown.toJsonSchema()
+  const jsonSchema = toJsonSchema(unknown)
   assertEquals(jsonSchema.title, 'Flexible Data')
   assertEquals(jsonSchema.description, 'This field can accept any type of data')
 })
@@ -393,7 +394,7 @@ Deno.test('OasUnknown - usage with extension fields for custom metadata', () => 
   assertEquals(unknown.extensionFields?.['x-deprecated'], true)
 
   // Extension fields should not appear in JSON schema
-  const jsonSchema = unknown.toJsonSchema()
+  const jsonSchema = toJsonSchema(unknown)
   assertEquals((jsonSchema as any)['x-internal-id'], undefined)
 })
 
@@ -414,5 +415,5 @@ Deno.test('OasUnknown - example field preserves complex nested structures', () =
   })
 
   assertEquals(unknown.example, complexExample)
-  assertEquals(unknown.toJsonSchema().example, complexExample)
+  assertEquals(toJsonSchema(unknown).example, complexExample)
 })

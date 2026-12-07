@@ -48,7 +48,6 @@ class OasDocument {
 
   constructor(args: { ... })
 
-  toJsonSchema(options?): OpenAPIV3.Document
   toJSON(): object
 }
 ```
@@ -70,8 +69,8 @@ is `nothing` (from `@skmtc/core`) when the document leaves it out, gives `''`,
 or gives only whitespace. Thus a generator never writes an empty doc comment.
 
 `nothing` renders `''` in a template literal. Test for it with `Nothing.is`,
-not with a truthiness test: `nothing` is an object. `toJsonSchema()` leaves
-the field out. An `OasRef` keeps these keywords as written, because
+not with a truthiness test: `nothing` is an object. `toJSON()` leaves the
+field out. An `OasRef` keeps these keywords as written, because
 `description: ''` next to a reference removes the target's description.
 
 #### `operations: OasOperation[]`
@@ -114,9 +113,12 @@ file header.
 
 ### Methods
 
-The methods on `OasDocument` are mostly serialization helpers
-(`toJSON`, `toJsonSchema`). Generator code rarely calls them — the
-parsed model is read directly via properties.
+`toJSON` writes the document for `JSON.stringify`. Generator code rarely
+calls it: it reads the parsed model from the properties.
+
+The classes have no `toJsonSchema` method. Core's tests write a class back
+out as OpenAPI JSON with one function, `core/test/toJsonSchema.ts`. The
+package does not publish that file.
 
 ## OasOperation
 
@@ -157,7 +159,6 @@ class OasOperation {
   toParametersObject(filter?: OasParameterLocation[]): OasObject
 
   // Serialization
-  toJsonSchema(options?): OpenAPIV3.OperationObject
   toJSON(): object
 }
 ```
@@ -321,18 +322,6 @@ const argsZod = generate(argsObject)
 The required-ness from each parameter's `required` flag is
 propagated into the object's `required` array.
 
-#### `toJsonSchema(options)`
-
-Serializes back to an OpenAPI-spec-shaped operation object. Useful
-for diagnostics and pass-through (e.g., re-rendering the original spec
-into a generated artifact). Not used by stock generators in their
-hot paths.
-
-It writes the parameters of `toEffectiveParameters()`. When one of them
-is a `$ref` that names nothing, it throws `DanglingRefError`, as
-`toParams()` does. It does not write a `$ref` to nothing, and it does not
-leave the parameter out.
-
 ### Examples
 
 #### Generating a typed fetch wrapper
@@ -367,7 +356,6 @@ class OasRequestBody {
   resolve(): this
   resolveOnce(): this
   toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined
-  toJsonSchema(options?): OpenAPIV3.RequestBodyObject
 }
 ```
 
@@ -394,7 +382,6 @@ class OasResponse {
   resolve(): this
   resolveOnce(): this
   toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined
-  toJsonSchema(options?): OpenAPIV3.ResponseObject
 }
 ```
 
@@ -421,7 +408,6 @@ class OasParameter {
   resolve(): this
   resolveOnce(): this
   toSchema(mediaType?): OasSchema | OasRef<'schema'>   // throws when no schema is found
-  toJsonSchema(options?): OpenAPIV3.ParameterObject
 }
 ```
 

@@ -2,16 +2,14 @@ import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
 import { toChangedObjectKeywords, toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '@/oas/schema/Schema.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -212,20 +210,6 @@ export class OasIntersection extends OasBase {
 
   resolveOnce(): OasIntersection {
     return this
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      title: omitNothing(this.title),
-      description: omitNothing(this.description),
-      nullable: this.nullable,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly,
-      deprecated: this.deprecated,
-      example: omitNothing(this.example),
-      default: omitNothing(this.default),
-      allOf: this.members.map(member => member.toJsonSchema(options))
-    }
   }
 }
 

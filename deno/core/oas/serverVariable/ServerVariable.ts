@@ -1,9 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 
 /**
  * Fields for configuring an OpenAPI server variable object.
@@ -69,13 +66,5 @@ export class OasServerVariable {
 
   resolveOnce(): OasServerVariable {
     return this
-  }
-
-  toJsonSchema(_options: ToJsonSchemaOptions): OpenAPIV3.ServerVariableObject {
-    return {
-      description: omitNothing(this.description),
-      default: this.default,
-      enum: omitNothing(this.enums)
-    }
   }
 }

@@ -22,8 +22,7 @@ class OasRef<T extends OasRefData['refType']> {
   resolve(): ResolvedRef<T>
   resolveOnce(): OasRef<T> | ResolvedRef<T>
   toLoop(): OasRef<T>[] | undefined
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ReferenceObject | ResolvedRefJsonType<T>
-  toJSON(): object
+  toJSON(): OpenAPIV3.ReferenceObject
 
   // Fields and getters
   $ref: string
@@ -181,28 +180,18 @@ For `A` a `$ref` to `B`, and `B` a `$ref` to `A`, `A.toLoop()` is
 
 **Throws:** what `resolveOnce()` throws at a step of the chain.
 
-### `toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ReferenceObject | ResolvedRefJsonType<T>`
+### `toJSON(): OpenAPIV3.ReferenceObject`
 
-Converts the ref back to OpenAPI JSON representation.
-
-- If `options.resolve === false` (default): returns `{ $ref }`. For a
-  component it is `#/components/<bucket>/<refName>`. For any other
-  target it is the whole pointer, written one way. Core unescapes each
-  segment, then writes it as RFC 6901 does, with no percent escapes:
-  `#/paths/~1disks~1{diskId}/parameters/0`.
-- If `options.resolve === true`: returns the resolved target's
-  JSON schema, inlining the ref. Cycle protection from `resolve()`
-  applies.
+Serialization for `JSON.stringify`. Returns `{ $ref }`. For a component
+it is `#/components/<bucket>/<refName>`. For any other target it is the
+whole pointer, written one way. Core unescapes each segment, then writes
+it as RFC 6901 does, with no percent escapes:
+`#/paths/~1disks~1{diskId}/parameters/0`. It does not write the keywords
+next to the reference.
 
 **Throws:** `DanglingRefError` for a `$ref` with no name
-(`#/components/schemas/`) when `options.resolve` is false. Written out,
-that `$ref` would name nothing, so the caller decides what to write in
-its place. When `options.resolve` is true, the errors of `resolve()`.
-
-### `toJSON(): object`
-
-Serialization for `JSON.stringify`. Returns the same shape as
-`toJsonSchema({ resolve: false })`, and throws the same errors.
+(`#/components/schemas/`). Written out, that `$ref` would name nothing,
+so the caller decides what to write in its place.
 
 ## Getters
 
@@ -315,11 +304,6 @@ type OasComponentType =
 type RefFields<T extends OasRefData['refType']> = {
   refType: T
   $ref: string
-}
-
-// Options for JSON conversion
-type ToJsonSchemaOptions = {
-  resolve: boolean
 }
 ```
 
