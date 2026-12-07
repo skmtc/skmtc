@@ -158,16 +158,25 @@ Deno.test('generateSwitch - --watch starts the watch run with the source of the 
   }
   const generateLocalFn: typeof generateLocal = () => Promise.reject(new Error('a single run started'))
 
-  const config = { source: 'openapi.yaml', settings: { basePath: 'src' } }
+  const config = { source: 'openapi.json', settings: { basePath: 'src' } }
+  const openapi = { openapi: '3.1.0', info: { title: 'pets', version: '1' }, paths: {} }
+  const overlay = {
+    overlay: '1.0.0',
+    info: { title: 'title', version: '1' },
+    actions: [{ target: '$.info', update: { title: 'cats' } }]
+  }
 
-  await withConfigRoot({ pets: { 'skmtc.config.json': config } }, async () => {
+  await withConfigRoot({ pets: { 'skmtc.config.json': config } }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(join(tempRoot, 'fixes.json'), JSON.stringify(overlay))
+
     await assertRejects(
       () =>
         generateSwitch({
           projectName: 'pets',
           schemaSourceString: undefined,
           watch: true,
-          overlays: ['fixes.yaml'],
+          overlays: ['fixes.json'],
           anchorsFlag: false,
           generateLocalFn,
           generateWatchFn
@@ -181,8 +190,8 @@ Deno.test('generateSwitch - --watch starts the watch run with the source of the 
     {
       projectName: 'pets',
       schemaSourceString: undefined,
-      schemaSource: 'openapi.yaml',
-      overlays: ['fixes.yaml'],
+      schemaSource: 'openapi.json',
+      overlays: ['fixes.json'],
       anchorsFlag: false,
       countTokens: undefined
     }

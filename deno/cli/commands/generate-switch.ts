@@ -13,7 +13,6 @@ import { openBundleProject } from '@/lib/bundle-project.ts'
 import { Manager } from '@/lib/manager.ts'
 import type { generateLocal } from '@/lib/generate-local.ts'
 import type { generateWatch } from '@/lib/generate-watch.ts'
-import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
 import { runTypecheck } from '@/lib/typecheck.ts'
 import { offerConfigMigrations } from '@/lib/config-migration-offer.ts'
 import { saveSource, type SaveReport, toSaveBlocker } from '@/lib/save-source.ts'
@@ -106,21 +105,6 @@ const saveSchemaSource = ({ projectPath, source, runFailed }: SaveSchemaSourceAr
   return saved
 }
 
-type ToWatchSourceArgs = Pick<GenerateSwitchArgs, 'projectName' | 'schemaSourceString'>
-
-/**
- * The schema source of a watch run: the `<schema>` argument, or `source` of
- * the project config. `undefined` when the name is no project or there is no
- * source: a watch run then has nothing to generate from.
- */
-const toWatchSource = ({ projectName, schemaSourceString }: ToWatchSourceArgs): string | undefined => {
-  if (!isProjectName(projectName)) {
-    return undefined
-  }
-
-  return schemaSourceString || toClientJsonContents(toProjectPath(projectName))?.source
-}
-
 export const generateSwitch = async ({
   projectName,
   schemaSourceString,
@@ -188,24 +172,6 @@ export const generateSwitch = async ({
     await offerConfigMigrations({ projectNames: [projectName] })
   }
 
-  // A watch run of a project that has a schema source. Without one, the
-  // paths below give the recipe error, or ask for the schema in a terminal.
-  const watchSource = watch ? toWatchSource({ projectName, schemaSourceString }) : undefined
-
-  if (watchSource !== undefined) {
-    const runGenerateWatch =
-      generateWatchFn ?? (await import('@/lib/generate-watch.ts')).generateWatch
-
-    return await runGenerateWatch({
-      projectName,
-      schemaSourceString,
-      schemaSource: watchSource,
-      overlays,
-      anchorsFlag,
-      countTokens
-    })
-  }
-
   const generateLocalArgs = await toGenerateLocalArgs({
     projectName,
     schemaSourceString,
@@ -243,6 +209,24 @@ export const generateSwitch = async ({
         `\`${SAVE_USAGE}\`. It is written as \`source\` in ` +
         '.skmtc/<project>/.settings/skmtc.config.json — then `skmtc generate <project>` ' +
         'is enough.'
+    })
+  }
+
+  // A watch run starts only after the config and the schema were read one
+  // time above: a project that cannot run gets the errors of a single run.
+  // Without a schema source there is nothing to watch, and the paths around
+  // this one give the recipe error, or ask for the schema in a terminal.
+  if (watch && generateLocalArgs) {
+    const runGenerateWatch =
+      generateWatchFn ?? (await import('@/lib/generate-watch.ts')).generateWatch
+
+    return await runGenerateWatch({
+      projectName,
+      schemaSourceString,
+      schemaSource: generateLocalArgs.schemaSource,
+      overlays,
+      anchorsFlag,
+      countTokens
     })
   }
 

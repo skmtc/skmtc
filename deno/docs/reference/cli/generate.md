@@ -270,6 +270,10 @@ Each line of the output starts with the time:
 [18:19:03] changed: /app/openapi.json
 ```
 
+Before the first run, the command reads the config and the schema one
+time. An error there ends the command, with the exit code of a run
+without `--watch`.
+
 A run with `--watch` and no schema source is not a watch run. In a
 terminal, the Ink prompt asks for the schema. In strict mode, the
 command exits 2.
