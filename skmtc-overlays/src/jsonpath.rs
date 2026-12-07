@@ -797,6 +797,9 @@ impl Parser<'_> {
     /// The call of the function `name`, after its `(`. The arguments have
     /// the types that the function declares (section 2.4).
     fn function(&mut self, name: &str) -> Result<Parsed, String> {
+        // The `(` of a call is open too: `length` takes the value of a
+        // `length`, so calls can be in calls.
+        self.open()?;
         self.skip_space();
         let parsed = match name {
             "length" => Parsed::Value(Comparable::Length(Box::new(self.value_argument()?))),
@@ -818,6 +821,7 @@ impl Parser<'_> {
         };
         self.skip_space();
         self.expect(')')?;
+        self.depth -= 1;
         Ok(parsed)
     }
 
@@ -924,6 +928,10 @@ mod tests {
         let filters = |count: usize| format!("${}{}", "[?@".repeat(count), "]".repeat(count));
         assert!(Query::parse(&filters(100)).is_ok());
         assert!(Query::parse(&filters(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
+
+        let calls = |count: usize| format!("$[?{}@.a{} == 1]", "length(".repeat(count), ")".repeat(count));
+        assert!(Query::parse(&calls(100)).is_ok());
+        assert!(Query::parse(&calls(100_000)).unwrap_err().starts_with("More than 128 `[` and `(` are open at position "));
 
         // What is closed does not count: many segments, one after the other.
         assert!(Query::parse(&format!("${}", "[?(@.a)]".repeat(1000))).is_ok());
