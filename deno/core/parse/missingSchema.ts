@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
@@ -71,4 +72,6 @@ type ToEmptySchemaArgs = {
 
 /** The `{}` schema, as the parser reads it: an {@link OasUnknown}. */
 const toEmptySchema = ({ stackTrail, context }: ToEmptySchemaArgs): OasUnknown =>
-  stackTrail.trace('schema', st => context.withStackTrail(st, () => new OasUnknown(OasUnknown.filler, context)))
+  stackTrail.trace('schema', st =>
+    context.withStackTrail(st, () => new OasUnknown({ title: nothing, description: nothing, example: nothing }, context))
+  )

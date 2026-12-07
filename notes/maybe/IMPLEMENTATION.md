@@ -677,7 +677,9 @@ Open, in order:
    constant, with every `Maybe` input as `nothing`. A construction that sets
    only some inputs spreads it first:
    `new OasString({ ...OasString.filler, format: 'email' })`. 1,781 sites
-   in the tests use it, and 12 sites in the parsers and the classes.
+   in the tests use it. Core's own source does not: the parsers and the
+   class methods give each input by name, so the compiler reports a new
+   input that a site forgets (owner, 2026-12-07: keep `filler` for tests).
    The `example` and `default` of `OasUnknown`, `OasUnion` and
    `OasIntersection` are `Maybe<JsonValue>` inputs: the parsers call
    `toJsonValue`, and `clone` reads a value next to a reference through

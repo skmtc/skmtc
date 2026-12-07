@@ -153,7 +153,10 @@ export type AddPropertyArgs = {
  * ```
  */
 export class OasObject<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
-  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
   static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
@@ -300,7 +303,13 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   static empty(): OasObject<false> {
     return new OasObject({
-      ...OasObject.filler,
+      title: nothing,
+      description: nothing,
+      default: nothing,
+      enums: nothing,
+      example: nothing,
+      minProperties: nothing,
+      maxProperties: nothing,
       nullable: false,
       properties: {},
       required: []

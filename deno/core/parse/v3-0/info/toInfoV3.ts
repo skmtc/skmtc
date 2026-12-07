@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -19,7 +20,7 @@ export const toInfoV3 = ({ info, stackTrail, context }: ToInfoV3Args): OasInfo =
   const presentInfo = toPresentInfo({ info, stackTrail, context })
 
   if (presentInfo === undefined) {
-    return new OasInfo({ ...OasInfo.filler, title: '', version: '' })
+    return new OasInfo({ title: '', version: '', description: nothing })
   }
 
   const { title, description, termsOfService, contact, license, version, ...skipped } = presentInfo

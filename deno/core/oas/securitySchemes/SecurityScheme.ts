@@ -74,7 +74,10 @@ export type ApiKeySecuritySchemeJson = OpenAPIV3.ApiKeySecurityScheme & { deprec
 export type OpenIdSecuritySchemeJson = OpenAPIV3.OpenIdSecurityScheme & { deprecated?: boolean }
 
 export class OasHttpSecurityScheme {
-  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
   static readonly filler = Object.freeze({
     description: nothing
   })
@@ -117,7 +120,10 @@ export class OasHttpSecurityScheme {
 }
 
 export class OasApiKeySecurityScheme {
-  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
   static readonly filler = Object.freeze({
     description: nothing
   })
@@ -170,7 +176,10 @@ export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
 }
 
 export class OasOAuth2SecurityScheme {
-  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
   static readonly filler = Object.freeze({
     description: nothing
   })
@@ -241,7 +250,10 @@ export class OasOAuth2SecurityScheme {
 }
 
 export class OasOpenIdSecurityScheme {
-  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
   static readonly filler = Object.freeze({
     description: nothing
   })

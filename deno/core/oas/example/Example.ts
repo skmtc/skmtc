@@ -32,7 +32,10 @@ export type ExampleFields = {
  * form in `serializedValue`.
  */
 export class OasExample {
-  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
   static readonly filler = Object.freeze({
     summary: nothing,
     description: nothing

@@ -1,4 +1,4 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -85,7 +85,22 @@ export type ToStringArgs = {
  */
 export const toString = ({ context, value, stackTrail }: ToStringArgs): OasString => {
   if (value.type === 'string' && Object.keys(value).length === 1) {
-    return context.withStackTrail(stackTrail, () => new OasString(OasString.filler, context))
+    return context.withStackTrail(stackTrail, () =>
+      new OasString(
+        {
+          title: nothing,
+          description: nothing,
+          format: nothing,
+          default: nothing,
+          pattern: nothing,
+          enums: nothing,
+          maxLength: nothing,
+          minLength: nothing,
+          example: nothing
+        },
+        context
+      )
+    )
   }
 
   const { nullable, value: valueWithoutNullable } = parseNullable({

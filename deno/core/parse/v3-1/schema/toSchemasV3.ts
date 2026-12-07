@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { toRefV31 } from '@/parse/v3-1/ref/toRefV31.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isRef } from '@/helpers/refFns.ts'
@@ -248,7 +249,7 @@ export const toSchemaV3 = ({
     }
 
     parsed.not = stackTrail.trace('not', notTrail =>
-      context.withStackTrail(notTrail, () => new OasUnknown(OasUnknown.filler, context))
+      context.withStackTrail(notTrail, () => new OasUnknown({ title: nothing, description: nothing, example: nothing }, context))
     )
 
     return parsed
