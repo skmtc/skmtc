@@ -20,7 +20,7 @@ type Run = { code: number; stdout: string; stderr: string }
 
 const runConvert = async (args: string[], cwd: string): Promise<Run> => {
   const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
-    args: ['run', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'convert', ...args],
+    args: ['run', '--quiet', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'convert', ...args],
     cwd,
     stdin: 'null',
     stdout: 'piped',

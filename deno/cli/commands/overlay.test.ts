@@ -28,7 +28,7 @@ type Run = { code: number; stdout: string; stderr: string }
 
 const runOverlay = async (args: string[], cwd = fixtures): Promise<Run> => {
   const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
-    args: ['run', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'overlay', ...args],
+    args: ['run', '--quiet', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'overlay', ...args],
     cwd,
     stdin: 'null',
     stdout: 'piped',
