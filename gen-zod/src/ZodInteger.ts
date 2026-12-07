@@ -1,6 +1,6 @@
 import { TsSnippet, List } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
-import type { GenerateContextType, GeneratorKey, Modifiers, OasInteger } from '@skmtc/core'
+import { type GenerateContextType, type GeneratorKey, type Maybe, type Modifiers, Nothing, type OasInteger } from '@skmtc/core'
 import { ZodConstraint } from "./ZodConstraints.ts";
 
 type ZodIntegerArgs = {
@@ -14,8 +14,8 @@ type ZodIntegerArgs = {
 export class ZodInteger extends TsSnippet {
   type = "integer" as const;
   modifiers: Modifiers;
-  format?: "int32" | "int64";
-  enums?: number[] | (number | null)[];
+  format: Maybe<"int32" | "int64">;
+  enums: Maybe<number[] | (number | null)[]>;
   constraints: List<ZodConstraint[]>;
   constructor(
     { context, schema, modifiers, destinationPath, generatorKey }:
@@ -32,7 +32,7 @@ export class ZodInteger extends TsSnippet {
       separator: "",
     });
 
-    if (schema.minimum !== undefined) {
+    if (!Nothing.is(schema.minimum)) {
       if (schema.exclusiveMinimum) {
         this.constraints.values.push(
           new ZodConstraint({ context, name: "gt", value: schema.minimum }),
@@ -44,7 +44,7 @@ export class ZodInteger extends TsSnippet {
       }
     }
 
-    if (schema.maximum !== undefined) {
+    if (!Nothing.is(schema.maximum)) {
       if (schema.exclusiveMaximum) {
         this.constraints.values.push(
           new ZodConstraint({ context, name: "lt", value: schema.maximum }),
@@ -56,7 +56,7 @@ export class ZodInteger extends TsSnippet {
       }
     }
 
-    if (schema.multipleOf !== undefined) {
+    if (!Nothing.is(schema.multipleOf)) {
       this.constraints.values.push(
         new ZodConstraint({
           context,

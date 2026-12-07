@@ -99,7 +99,7 @@ type ZodObjectPropertiesArgs = {
 
 export class ZodObjectProperties extends TsSnippet {
   properties: Record<string, TypeSystemValue>;
-  required: string[];
+  required: readonly string[];
 
   constructor({
     context,

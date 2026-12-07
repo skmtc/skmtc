@@ -1,5 +1,5 @@
 import { applyModifiers } from "./applyModifiers.ts";
-import type { GenerateContextType, GeneratorKey, Modifiers, OasBoolean } from '@skmtc/core'
+import type { GenerateContextType, GeneratorKey, Maybe, Modifiers, OasBoolean } from '@skmtc/core'
 import { TsSnippet } from "@skmtc/lang-typescript";
 
 type ZodBooleanArgs = {
@@ -21,7 +21,7 @@ type ZodBooleanArgs = {
 export class ZodBoolean extends TsSnippet {
   type = "boolean" as const;
   modifiers: Modifiers;
-  enums?: boolean[] | (boolean | null)[];
+  enums: Maybe<boolean[] | (boolean | null)[]>;
 
   constructor(
     { context, modifiers, schema, destinationPath, generatorKey }:

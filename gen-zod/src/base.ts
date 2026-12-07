@@ -1,6 +1,6 @@
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import { toModelPath, toSchemaName } from './naming.ts'
-import { toEnrichmentSchema, type EnrichmentSchema } from "./enrichments.ts";
+import type { EnrichmentSchema } from "./enrichments.ts";
 import denoJson from "../deno.json" with { type: "json" };
 
 export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
@@ -18,6 +18,4 @@ export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
   toExportPath({ ref }): string {
     return toModelPath(ref.refName);
   },
-
-  toEnrichmentSchema,
 });

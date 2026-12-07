@@ -1,6 +1,6 @@
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import { toModelPath, toTypeName } from './naming.ts'
-import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 
 export const TypescriptBase = toTsModelProjectionBase<EnrichmentSchema>({
   id: '@skmtc/gen-typescript',
@@ -18,7 +18,5 @@ export const TypescriptBase = toTsModelProjectionBase<EnrichmentSchema>({
   // gen-typescript share one file (see naming.ts).
   toExportPath({ ref }): string {
     return toModelPath(ref.refName)
-  },
-
-  toEnrichmentSchema
+  }
 })

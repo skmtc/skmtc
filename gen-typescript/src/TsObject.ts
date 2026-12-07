@@ -80,7 +80,7 @@ type TsObjectPropertiesArgs = {
 
 export class TsObjectProperties extends SnippetBase {
   properties: Record<string, TypeSystemValue>
-  required: string[]
+  required: readonly string[]
 
   constructor({
     context,

@@ -1,6 +1,6 @@
 import { TsSnippet, List } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
-import type { GenerateContextType, GeneratorKey, Modifiers, OasString } from '@skmtc/core'
+import { type GenerateContextType, type GeneratorKey, type Maybe, type Modifiers, Nothing, type OasString } from '@skmtc/core'
 import { ZodConstraint } from "./ZodConstraints.ts";
 
 type ZodStringArgs = {
@@ -13,8 +13,8 @@ type ZodStringArgs = {
 
 export class ZodString extends TsSnippet {
   type = "string" as const;
-  format: string | undefined;
-  enums: string[] | (string | null)[] | undefined;
+  format: Maybe<string>;
+  enums: Maybe<string[] | (string | null)[]>;
   constraints: List<ZodConstraint[]>;
   modifiers: Modifiers;
   constructor(
@@ -30,7 +30,7 @@ export class ZodString extends TsSnippet {
       separator: "",
     });
 
-    if (stringSchema.minLength) {
+    if (!Nothing.is(stringSchema.minLength) && stringSchema.minLength > 0) {
       this.constraints.values.push(
         new ZodConstraint({
           context,
@@ -40,7 +40,7 @@ export class ZodString extends TsSnippet {
       );
     }
 
-    if (stringSchema.maxLength) {
+    if (!Nothing.is(stringSchema.maxLength) && stringSchema.maxLength > 0) {
       this.constraints.values.push(
         new ZodConstraint({
           context,
