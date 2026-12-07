@@ -16,6 +16,7 @@ import {
   decapitalize,
   emptyEnrichmentSchema,
   isEmpty,
+  Nothing,
   OasVoid,
   StackTrail,
   toArtifacts,
@@ -33,6 +34,7 @@ import type {
   EmptyEnrichments,
   GenerateContextType,
   GeneratorKey,
+  Maybe,
   Modifiers,
   OasArray,
   OasBoolean,
@@ -80,8 +82,8 @@ type ValueArgs<Schema> = {
 
 class WorkString extends TsSnippet {
   type = 'string' as const
-  format: string | undefined
-  enums: string[] | (string | null)[] | undefined
+  format: Maybe<string>
+  enums: Maybe<string[] | (string | null)[]>
   modifiers: Modifiers
 
   constructor({ context, generatorKey, modifiers, schema }: ValueArgs<OasString>) {
@@ -93,9 +95,11 @@ class WorkString extends TsSnippet {
   }
 
   override toString(): string {
-    const members = this.enums?.map(value => JSON.stringify(value))
+    const type = Nothing.is(this.enums)
+      ? 'string'
+      : `(${this.enums.map(value => JSON.stringify(value)).join(' | ')})`
 
-    return applyModifiers(members ? `(${members.join(' | ')})` : 'string', this.modifiers)
+    return applyModifiers(type, this.modifiers)
   }
 }
 

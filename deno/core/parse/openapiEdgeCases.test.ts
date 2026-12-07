@@ -108,13 +108,14 @@ const cases: EdgeCase[] = [
     name: 'an enum that lists null, with a type that does not allow it',
     rules: '"a" is the one valid value',
     practice: '"a" or null',
-    // The whole enum is removed, so any string is valid.
-    reading: 'undecided',
+    // Only the null member is removed, with a warning. The schema is not
+    // nullable. skmtc#399 asks for the practice reading instead.
+    reading: 'rules',
     ticket: 'skmtc#399',
     documents: 33,
     versions: ALL,
     x: () => ({ type: 'string', enum: ['a', null] }),
-    expected: { type: 'string' },
+    expected: { type: 'string', enum: ['a'] },
     issues: ['INVALID_ENUM']
   },
   {
