@@ -307,6 +307,24 @@ Deno.test('apiSourceHeadless - 403 names the read scope', async () => {
   )
 })
 
+Deno.test('apiSourceHeadless - a 401 says sign in again only when a token was sent', async () => {
+  await withFetch(
+    () => json({ message: 'Unauthorized' }, 401),
+    async () => {
+      const withToken = await apiSourceHeadless({ ...BASE, token: 'pat-123' })
+      const withoutToken = await apiSourceHeadless({ ...BASE, token: undefined })
+      assertEquals(
+        withToken.type === 'failed' ? withToken.message : undefined,
+        'Unauthorized. Sign in again with `skmtc login`, or pass a valid --token.'
+      )
+      assertEquals(
+        withoutToken.type === 'failed' ? withoutToken.message : undefined,
+        'Unauthorized. Sign in with `skmtc login`, set $SKMTC_HUB_TOKEN, or pass --token.'
+      )
+    }
+  )
+})
+
 Deno.test('apiSourceHeadless - a hub that never answers is network, within the timeout', async () => {
   await withNeverAnsweringFetch(async () => {
     const result = await apiSourceHeadless({ ...BASE, token: undefined, timeoutMs: 10 })

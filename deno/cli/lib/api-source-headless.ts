@@ -80,11 +80,13 @@ const READ_ACCESS: Access = { scope: 'read:catalog', relation: 'reader' }
 /** What to do next, for the failures the caller can fix. */
 const toHint = (
   code: ApiSourceFailureCode,
-  { api, env, access }: { api: Scoped; env: HubEnv; access: Access }
+  { api, env, access, tokenSent }: { api: Scoped; env: HubEnv; access: Access; tokenSent: boolean }
 ): string | undefined => {
   switch (code) {
     case 'unauthorized':
-      return `Sign in again with \`${toLoginCommand(env)}\`, or pass a valid --token.`
+      return tokenSent
+        ? `Sign in again with \`${toLoginCommand(env)}\`, or pass a valid --token.`
+        : `Sign in with \`${toLoginCommand(env)}\`, set $SKMTC_HUB_TOKEN, or pass --token.`
     case 'forbidden':
       return `The token needs the ${access.scope} scope and ${access.relation} access to @${api.account}.`
     default:
@@ -94,7 +96,7 @@ const toHint = (
 
 const toFailure = async (
   res: Response,
-  { api, env, access }: { api: Scoped; env: HubEnv; access: Access }
+  { api, env, access, tokenSent }: { api: Scoped; env: HubEnv; access: Access; tokenSent: boolean }
 ): Promise<ApiSourceFailure> => {
   const code = STATUS_CODES[res.status] ?? 'hub-error'
   const apiError = await readApiError(res)
@@ -102,7 +104,7 @@ const toFailure = async (
     code === 'not-found'
       ? `API @${api.account}/${api.slug} not found, or you cannot see it.`
       : (apiError.message ?? `the hub answered ${res.status}`)
-  const hint = toHint(code, { api, env, access })
+  const hint = toHint(code, { api, env, access, tokenSent })
   return {
     type: 'failed',
     code,
@@ -199,7 +201,7 @@ export const apiSourceSetHeadless = async ({
       body: JSON.stringify({ url, refetchEnabled: true }),
       signal: AbortSignal.timeout(timeoutMs)
     })
-    if (!res.ok) return await toFailure(res, { api, env, access: WRITE_ACCESS })
+    if (!res.ok) return await toFailure(res, { api, env, access: WRITE_ACCESS, tokenSent: true })
     const body: unknown = await res.json().catch(rethrowTimeout)
     return toSet(body, res.status)
   } catch (err) {
@@ -248,7 +250,13 @@ export const apiSourceHeadless = async ({
       headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(timeoutMs)
     })
-    if (!res.ok) return await toFailure(res, { api, env, access: READ_ACCESS })
+    if (!res.ok)
+      return await toFailure(res, {
+        api,
+        env,
+        access: READ_ACCESS,
+        tokenSent: token !== undefined
+      })
     const body: unknown = await res.json().catch(rethrowTimeout)
     return toSource(body, res.status)
   } catch (err) {
