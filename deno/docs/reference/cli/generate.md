@@ -213,7 +213,7 @@ YAML and sends JSON to the stack.
 A `%YAML 1.1` line does not change the rules. Put quotes around a value
 that must stay a string in every YAML reader, such as `"2024-01-15"`.
 
-Before version 0.20.0 the CLI read `2024-01-15` as a date and `017` as
+Before version 0.21.0 the CLI read `2024-01-15` as a date and `017` as
 the number 15, and it read `0o17` as a string.
 
 ### Routing
