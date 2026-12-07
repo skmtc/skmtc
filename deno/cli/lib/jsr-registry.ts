@@ -39,8 +39,8 @@ export class JsrRegistryUnreachableError extends Error {
         '',
         '  JSR_URL=https://jsr.io/ skmtc <command>',
         '',
-        'If you are intentionally working offline, `skmtc generate` and',
-        '`skmtc dev` still work once the Deno cache holds every pinned package.'
+        'If you are intentionally working offline, `skmtc generate` still',
+        'works once the Deno cache holds every pinned package.'
       ].join('\n'),
       { cause }
     )

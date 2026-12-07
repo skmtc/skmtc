@@ -265,10 +265,55 @@ Deno.test('generateWithWorker - rejects on ERROR message from worker', async () 
         fileType: 'json' as const,
         bundlePath: './worker.ts'
       })
-    }, Error)
+      // The message of the worker, and not `[object Object]`.
+    }, Error, 'Test error message')
   } finally {
     globalThis.Worker = OriginalWorker
   }
+})
+
+// The risk: an error event that nothing prevents goes on to the parent as an
+// unhandled error in a child worker, and ends it. A watch run stopped on a
+// generator that throws while its module loads.
+Deno.test('generateWithWorker - an error event of the worker is prevented, and the worker is terminated', async () => {
+  const seen = { defaultPrevented: false, terminated: 0 }
+
+  globalThis.Worker = class {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      const instance = new MockWorker(url.toString(), options)
+
+      instance.terminate = () => {
+        seen.terminated += 1
+      }
+
+      setTimeout(() => {
+        const event = new ErrorEvent('error', { message: 'Worker crashed', cancelable: true })
+
+        instance.onerror?.(event)
+        seen.defaultPrevented = event.defaultPrevented
+      }, 0)
+
+      return instance as unknown as Worker
+    }
+  } as unknown as typeof Worker
+
+  try {
+    await assertRejects(
+      () =>
+        generateWithWorker({
+          schemaContents: createMockSchemaContents(),
+          clientSettings: createMockClientSettings(),
+          fileType: 'json',
+          bundlePath: './worker.ts'
+        }),
+      Error,
+      'Worker crashed'
+    )
+  } finally {
+    globalThis.Worker = OriginalWorker
+  }
+
+  assertEquals(seen, { defaultPrevented: true, terminated: 1 })
 })
 
 Deno.test('generateWithWorker - rejects on worker.onerror', async () => {

@@ -243,10 +243,10 @@ constructor(args: ConstructorArgs) {
 
 See [how to compose with another generator](../how-to/compose-with-another-generator.md).
 
-## Step 6: Iterate with `skmtc dev`
+## Step 6: Iterate with `skmtc generate --watch`
 
 ```bash
-skmtc dev my-project
+skmtc generate my-project --watch
 ```
 
 Watch mode. Re-runs generation on each source change, so you don't

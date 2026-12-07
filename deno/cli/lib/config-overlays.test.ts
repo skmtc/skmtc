@@ -11,7 +11,7 @@ import { Manager } from '@/lib/manager.ts'
 import { OverlayError } from '@/lib/overlay-headless.ts'
 import { ConfigValidationError } from '@/lib/parse-or-explain.ts'
 import { toGenerateLocalArgs } from '@/lib/to-generate-local-args.ts'
-import { toOverlayWatchPaths, toRunOverlays } from '@/lib/to-schema-contents.ts'
+import { toLocalWatchPaths, toRunOverlays } from '@/lib/to-schema-contents.ts'
 import { captureConsole, withConfigRoot } from '@/tests/config-files.mock.ts'
 
 const openapi = {
@@ -38,7 +38,7 @@ const newTitle = {
 /** The schema that `skmtc generate` reads for the project, with the lines it prints on stderr. */
 const readSchema = async (projectName: string, overlays?: string[]) => {
   const { value, stderr } = await captureConsole(() =>
-    toGenerateLocalArgs({ projectName, schemaSourceString: undefined, watch: undefined, overlays })
+    toGenerateLocalArgs({ projectName, schemaSourceString: undefined, overlays })
   )
 
   if (!value) {
@@ -148,15 +148,15 @@ Deno.test('toRunOverlays takes the flags when there is one, and the config when 
   assertEquals(toRunOverlays({ flags: undefined, config: undefined }), [])
 })
 
-Deno.test('toOverlayWatchPaths gives the local overlays, from the Skmtc root', async () => {
+Deno.test('toLocalWatchPaths gives the local overlays, from the Skmtc root', async () => {
   await withConfigRoot({ pets: config() }, () => {
     const root = Deno.cwd()
 
     assertEquals(
-      toOverlayWatchPaths(['fixes.yaml', 'https://example.com/names.yaml', '/tmp/absolute.yaml']),
+      toLocalWatchPaths(['fixes.yaml', 'https://example.com/names.yaml', '/tmp/absolute.yaml']),
       [join(root, 'fixes.yaml'), '/tmp/absolute.yaml']
     )
-    assertEquals(toOverlayWatchPaths(undefined), [])
+    assertEquals(toLocalWatchPaths(undefined), [])
   })
 })
 

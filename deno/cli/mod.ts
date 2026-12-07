@@ -157,7 +157,10 @@ const run = async () => {
   const generateCommand = new Command()
     .description(getCommandDescriptor('generate').description)
     .arguments('<project:string> [schema:string]')
-    .option('-w, --watch', 'Watch for changes to schema and generate artifacts')
+    .option(
+      '-w, --watch',
+      'Generate, then generate again after each change to the project folder, the schema file or an overlay file. Builds the bundle for each run.'
+    )
     .option('--no-input', NO_INPUT_DESC)
     .option('--json', JSON_DESC + ' Incompatible with --watch.')
     .option(
@@ -404,14 +407,6 @@ const run = async () => {
         schemaSourceString,
         jsonFlag: json
       })
-    })
-
-  const devCommand = new Command()
-    .description(getCommandDescriptor('dev').description)
-    .arguments('<project:string> [schema:string]')
-    .action(async (_options, projectName, schemaSourceString) => {
-      const { dev } = await import('@/commands/dev.ts')
-      await dev({ projectName, schemaSourceString })
     })
 
   const deployCommand = new Command()
@@ -902,7 +897,6 @@ const run = async () => {
     .command('logout', logoutCommand)
     .command('whoami', whoamiCommand)
     .command('feedback', feedbackCommand)
-    .command('dev', devCommand)
     .command('doctor', doctorCommand)
     .command('agent-context', agentContextCommand)
     .command('guide', guideCommand)

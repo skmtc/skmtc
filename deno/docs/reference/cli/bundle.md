@@ -171,8 +171,7 @@ skmtc bundle my-api --json | jq '.type'
 
 ## When to run bundle explicitly
 
-Rarely. `skmtc generate` and `skmtc dev` build the bundle before they
-run it. `skmtc describe` and `skmtc clean` build their own copy in a
+Rarely. `skmtc generate` builds the bundle before it runs it. `skmtc describe` and `skmtc clean` build their own copy in a
 temporary directory.
 `skmtc clone` and `skmtc install` build it to check the new generator. Nothing runs a `bundle.js` that it
 did not build in the same command.
@@ -214,7 +213,6 @@ A peer dep declared by the cloned generator isn't in the project's
 
 - [`skmtc clone`](clone.md) — builds the bundle after clone
 - [`skmtc install`](install.md) — builds the bundle after install
-- [`skmtc dev`](dev.md) — bundle + regenerate on file changes
-- [`skmtc generate`](generate.md) — builds the bundle, then runs it
+- [`skmtc generate`](generate.md) — builds the bundle, then runs it; with `--watch`, again after each change
 - [the-worker-runtime concept](../../concepts/the-worker-runtime.md) — what the bundle is for
 - [generators-as-packages concept](../../concepts/generators-as-packages.md) — the package structure

@@ -577,7 +577,8 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       ...AGENT_MODE_FLAGS,
       {
         flag: '-w, --watch',
-        description: 'Watch schema for changes (incompatible with --json).'
+        description:
+          'Generate, then generate again after each change to the project folder, the schema file or an overlay file. Builds the bundle for each run. Cannot be used with --json, --save or --typecheck.'
       },
       {
         flag: '--typecheck',
@@ -629,13 +630,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       }
     ],
     agentMode: 'full'
-  },
-  {
-    name: 'dev',
-    description: 'Watch project files; rebundle + regenerate on change',
-    args: ['<project>', '[schema]'],
-    flags: [],
-    agentMode: 'none'
   },
   {
     name: 'doctor',

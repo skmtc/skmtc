@@ -292,8 +292,8 @@ After cloning, the source is the user's code. `generate` builds the
 local `bundle.js` from it and the Worker loads that bundle.
 
 Edits to the cloned source take effect at the next `skmtc generate`
-(or `skmtc dev`, which regenerates on file changes): each run
-rebuilds the bundle first.
+run: each run rebuilds the bundle first. With `--watch`, the command
+regenerates on each file change.
 
 ## Common questions
 

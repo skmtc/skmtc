@@ -11,6 +11,8 @@ import { fromFileUrl } from '@std/path/from-file-url'
 import { existsSync } from '@std/fs/exists'
 import { ensureDir } from '@std/fs/ensure-dir'
 import type { generateLocal } from '@/lib/generate-local.ts'
+import type { generateWatch } from '@/lib/generate-watch.ts'
+import { assertRejects } from '@std/assert/rejects'
 import { stub } from '@std/testing/mock'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
@@ -121,6 +123,123 @@ Deno.test('generateSwitch - --json and --watch together fail loudly with exit 2'
   assertEquals(errors.length, 1)
   assertStringIncludes(errors[0], '--json and --watch are mutually exclusive')
   assertStringIncludes(errors[0], 'Pick one')
+})
+
+// One-shot flags: a watch run has no end, so it never reaches the step that
+// stores the source or checks the types.
+Deno.test('generateSwitch - --save and --typecheck with --watch fail with exit 2, before any run', async () => {
+  const flags = [
+    { saveFlag: true, name: '--save' },
+    { typecheck: true, name: '--typecheck' }
+  ]
+
+  for (const { name, ...flag } of flags) {
+    const { errors, exitCode } = await withCapturedExit(async () => {
+      await generateSwitch({
+        projectName: 'my-api',
+        schemaSourceString: './openapi.json',
+        watch: true,
+        ...flag
+      })
+    })
+
+    assertEquals(exitCode, 2)
+    assertStringIncludes(errors[0], `${name} and --watch do not go together`)
+  }
+})
+
+// The risk: --watch was once a flag that the run did not read, so the
+// command generated one time and stopped.
+Deno.test('generateSwitch - --watch starts the watch run with the source of the config, and no single run', async () => {
+  const calls: Parameters<typeof generateWatch>[0][] = []
+  const generateWatchFn: typeof generateWatch = args => {
+    calls.push(args)
+    return Promise.reject(new Error('the watch run started'))
+  }
+  const generateLocalFn: typeof generateLocal = () => Promise.reject(new Error('a single run started'))
+
+  const config = { source: 'openapi.json', settings: { basePath: 'src' } }
+  const openapi = { openapi: '3.1.0', info: { title: 'pets', version: '1' }, paths: {} }
+  const overlay = {
+    overlay: '1.0.0',
+    info: { title: 'title', version: '1' },
+    actions: [{ target: '$.info', update: { title: 'cats' } }]
+  }
+
+  await withConfigRoot({ pets: { 'skmtc.config.json': config } }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(join(tempRoot, 'fixes.json'), JSON.stringify(overlay))
+
+    await assertRejects(
+      () =>
+        generateSwitch({
+          projectName: 'pets',
+          schemaSourceString: undefined,
+          watch: true,
+          overlays: ['fixes.json'],
+          anchorsFlag: false,
+          generateLocalFn,
+          generateWatchFn
+        }),
+      Error,
+      'the watch run started'
+    )
+  })
+
+  assertEquals(calls, [
+    {
+      projectName: 'pets',
+      schemaSourceString: undefined,
+      schemaSource: 'openapi.json',
+      overlays: ['fixes.json'],
+      anchorsFlag: false,
+      countTokens: undefined
+    }
+  ])
+})
+
+// The risk: the watch run writes `deno.json` and `worker.ts`, so a name
+// with a typing error made a new project and watched it.
+Deno.test('generateSwitch - --watch with a name that is no project gives the recipe error, and no project', async () => {
+  const generateWatchFn: typeof generateWatch = () => Promise.reject(new Error('the watch run started'))
+
+  await withConfigRoot({ pets: { 'skmtc.config.json': {} } }, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), '{"openapi":"3.1.0"}')
+
+    const { errors, exitCode } = await withCapturedExit(async () => {
+      await generateSwitch({
+        projectName: 'pest',
+        schemaSourceString: 'openapi.json',
+        watch: true,
+        generateWatchFn
+      })
+    })
+
+    assertEquals(exitCode, 2)
+    assertStringIncludes(errors[0], 'missing required argument: <project>')
+    assertEquals(existsSync(join(tempRoot, '.skmtc', 'pest')), false)
+  })
+})
+
+// With no source there is nothing to watch: the answer is the recipe error
+// of a single run, and not a watch run that fails each time.
+Deno.test('generateSwitch - --watch with no schema source gives the recipe error, and no watch run', async () => {
+  const generateWatchFn: typeof generateWatch = () => Promise.reject(new Error('the watch run started'))
+
+  await withConfigRoot({ pets: { 'skmtc.config.json': { settings: { basePath: 'src' } } } }, async () => {
+    const { errors, exitCode } = await withCapturedExit(async () => {
+      await generateSwitch({
+        projectName: 'pets',
+        schemaSourceString: undefined,
+        watch: true,
+        noInputFlag: true,
+        generateWatchFn
+      })
+    })
+
+    assertEquals(exitCode, 2)
+    assertStringIncludes(errors[0], 'missing required argument: <schema>')
+  })
 })
 
 /** Stands in for the worker run: records the bundle.js each call was handed. */

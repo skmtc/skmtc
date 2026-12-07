@@ -255,14 +255,14 @@ operation routing path `enrichments[generatorId][path][method][variant]`
 }
 ```
 
-## Step 7: Iterate with `skmtc dev`
+## Step 7: Iterate with `skmtc generate --watch`
 
 ```bash
-skmtc dev my-project
+skmtc generate my-project --watch
 ```
 
 Edit, save, watch output update. Verify with `cat src/generated/pets/getPetById.curl.ts`.
-Leave `dev` running whenever you're editing a generator — the
+Leave the command running whenever you're editing a generator — the
 edit-save-read loop is the normal way to work.
 
 ## What just happened

@@ -6,7 +6,6 @@ import { toManifestPath } from '@/lib/to-manifest-path.ts'
 type ToGenerateLocalArgsArgs = {
   projectName: string
   schemaSourceString: string | undefined
-  watch: boolean | undefined
   /** The `--overlay` flags. When there is one, it is used and `overlays` of the config is not. */
   overlays?: string[]
 }

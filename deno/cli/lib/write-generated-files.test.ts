@@ -365,7 +365,7 @@ Deno.test('deletePreviousArtifacts - skips cleanup gracefully when manifest has 
 // --- writeGeneratedFiles: changed-only writes ------------------------------
 // Render output is deterministic, so most files are unchanged between runs.
 // writeGeneratedFiles must skip rewriting byte-identical files so file-watch
-// consumers (Vite HMR under the preview harness, `skmtc dev`) don't re-process
+// consumers (Vite HMR under the preview harness, `skmtc generate --watch`) don't re-process
 // every file on every regenerate. We prove "did not rewrite" by stamping the
 // file's mtime into the past and asserting it survives an identical regenerate.
 //

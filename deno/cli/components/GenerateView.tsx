@@ -19,7 +19,7 @@ import { existsSync } from '@std/fs/exists'
 import { GenerateBundleTask } from '@/tasks/GenerateBundleTask.tsx'
 import { SchemaLocationTask } from '@/tasks/SchemaLocationTask.tsx'
 import {
-  toOverlayWatchPaths,
+  toLocalWatchPaths,
   toRunOverlays,
   toSchemaContents,
   withOverlays
@@ -275,7 +275,7 @@ const WatchGenerateTask = ({
 
   useEffect(() => {
     // A change to an overlay file also starts a run.
-    setWatcher(chokidar.watch([schemaSourceString, ...toOverlayWatchPaths(overlays)]))
+    setWatcher(chokidar.watch([schemaSourceString, ...toLocalWatchPaths(overlays)]))
 
     return () => {
       setWatcher(undefined)

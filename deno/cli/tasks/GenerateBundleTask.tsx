@@ -9,8 +9,8 @@ import { Text } from 'ink'
 
 // `createBundle` / `toBundleFailureMessage` moved to
 // `@/lib/create-bundle.ts` — they're ink-free orchestration, and keeping
-// them out of this `.tsx` is what lets the headless `bundle`/`generate`/
-// `dev` paths avoid importing the ink/react renderer graph. Import from
+// them out of this `.tsx` is what lets the headless `bundle`/`generate`
+// paths avoid importing the ink/react renderer graph. Import from
 // there, not from this component file.
 
 type GenerateBundleTaskProps = {

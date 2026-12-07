@@ -113,7 +113,7 @@ config names".
 - `agentMode` says how the command works for an agent:
   - `full`: it has `--json` and `--no-input`.
   - `json-only`: it has `--json` and never prompts.
-  - `none`: it has no `--json` (`dev` and `create`).
+  - `none`: it has no `--json` (`create`).
 
 A subcommand has a name with a space, such as `migrate config`.
 

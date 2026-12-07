@@ -183,7 +183,7 @@ export function skmtcPreview(options: SkmtcPreviewOptions): Plugin {
 
   // describe is a pure function of (schema, bundle) — cache it, invalidate on a
   // bundle change. describe builds its own bundle outside the project, so
-  // only a generate (or `skmtc bundle` / `skmtc dev`) replaces bundle.js.
+  // only a generate (or `skmtc bundle`) replaces bundle.js.
   let describeCache: Promise<CliResult> | null = null
   const describe = (): Promise<CliResult> => {
     describeCache ??= runDescribe(root, options.project)

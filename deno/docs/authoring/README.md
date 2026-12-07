@@ -55,6 +55,6 @@ Complete worked examples.
 
 - [Concepts](../concepts/) — the DSL, the pipeline, cross-generator coordination, refs
 - [API reference](../reference/api/core-overview.md) — `@skmtc/core` exports, OAS object model, DSL classes
-- [CLI reference](../reference/cli/overview.md) — `clone`, `create`, `dev`, `bundle`
+- [CLI reference](../reference/cli/overview.md) — `clone`, `create`, `generate`, `bundle`
 - [Stock generators reference](../reference/stock-generators/) — source layout and clone seams per generator
 - [Explanation](../explanation/) — design rationale for the architecture you'll be extending

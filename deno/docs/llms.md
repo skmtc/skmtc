@@ -572,7 +572,7 @@ Self-contained playbooks. Read only the one you need.
 1. Create `.skmtc/<project>/gen-shadcn-form/src/fields/MyInput.ts` mirroring `StringInput.ts`.
 2. Edit `src/schemaToField.ts`. Add a branch returning `MyInput`.
 3. Implement consumer-side `MyField` component.
-4. `skmtc dev <project>` for live rebundle + regenerate.
+4. `skmtc generate <project> --watch` for live rebundle + regenerate.
 
 #### Customizing export paths
 
@@ -596,7 +596,7 @@ Self-contained playbooks. Read only the one you need.
 2. Implement `isSupported({ operation })` in `src/mod.ts`.
 3. Implement Projection constructor and `toString()`.
 4. Decompose into Snippet classes as needed.
-5. `skmtc dev <project>` to iterate.
+5. `skmtc generate <project> --watch` to iterate.
 
 #### Adding enrichment options to a generator
 
