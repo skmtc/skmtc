@@ -89,6 +89,7 @@
     "./SnippetBase": "./dsl/SnippetBase.ts",
     "./Stringable": "./dsl/Stringable.ts",
     "./naming": "./helpers/naming.ts",
+    "./extractInlineSchemas": "./extract/extractInlineSchemas.ts",
     "./withVariant": "./helpers/withVariant.ts",
     "./OasArray": "./oas/array/Array.ts",
     "./OasBoolean": "./oas/boolean/Boolean.ts",
