@@ -304,8 +304,7 @@ export const writeGeneratedFiles = ({
     if (ejectedArtifactPaths.has(artifactPath)) {
       // Ejected: the user owns this file. The engine still rendered it
       // (that content is drift detection's input) but the host never
-      // writes it. The lock entry carries forward untouched — it is
-      // the base a future adopt resolves from.
+      // writes it. The lock entry carries forward untouched.
       const previousEntry = lock?.files[artifactPath]
       if (previousEntry) {
         nextLockFiles[artifactPath] = previousEntry
@@ -399,8 +398,7 @@ export const writeGeneratedFiles = ({
   // Ejected files keep their lock entry even when no generator produced
   // them this run (a stale ejection): the in-loop carry-forward only
   // sees incoming artifact paths. Without this, a stale run drops the
-  // entry, a later adopt has nothing to re-key, and the post-adopt
-  // generate treats the user's file as untracked — overwriting it.
+  // entry and its last-generated hashes.
   for (const path of ejectedArtifactPaths) {
     const previousEntry = lock?.files[path]
     if (previousEntry && !nextLockFiles[path]) {
@@ -430,7 +428,7 @@ export const writeGeneratedFiles = ({
     if (ejections.reAdoptable.length > 0) {
       console.error(
         `Note: ${ejections.reAdoptable.length} ejected file(s) now match generated output — ` +
-          `return them to generation with \`skmtc adopt\`:\n` +
+          `to resume generation, remove the path from settings.ejected and delete the file:\n` +
           ejections.reAdoptable.map(path => `  ${path}`).join('\n')
       )
     }

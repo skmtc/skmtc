@@ -77,8 +77,7 @@ of `settings.parse`) still work and are deprecated: run
     // projection export path before the extension (`CreateForm.tsx`
     // → `CreateForm.generated.tsx`). Defaults to ".generated"; set
     // "" to disable. Injection is idempotent, and the suffix marks a
-    // file as engine-owned — it is the seam the eject/adopt flow
-    // renames across. Usually leave it alone.
+    // file as engine-owned. Usually leave it alone.
     "generatedSuffix": ".generated",
 
     // Optional. Multi-package output — route generated files into

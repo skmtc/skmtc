@@ -175,12 +175,13 @@ hit, registers the `Definition`. See
 
 ## E
 
-### Eject / adopt
+### Ejected file
 
-Taking ownership of a generated file (`eject`: rename to drop the
-generated suffix, record in `settings.ejected`, generators stop
-writing it) and returning it to generation (`adopt`). See
-[eject](cli/eject.md) and [adopt](cli/adopt.md).
+A generated file that the user owns. To eject a file, rename it to
+drop the generated suffix and add its export path to
+`settings.ejected`. Generators stop writing it. To return it to
+generation, remove the path and delete the file. See
+[`settings.ejected`](settings/client-json-schema.md#settingsejected-optional).
 
 ### Enrichment
 

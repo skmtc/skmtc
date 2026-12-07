@@ -12,7 +12,8 @@ import { formatContent } from '@/lib/formatter.ts'
 export type EjectionFileState = {
   /**
    * - `re-adoptable` — disk matches current generated output (edit
-   *   reverted, or the generator caught up): suggest `skmtc adopt`.
+   *   reverted, or the generator caught up): the path can leave
+   *   `settings.ejected`.
    * - `owned`        — disk differs from current generated output.
    *   Expected and unremarkable — the file is the user's by design.
    * - `stale`        — no generator produces this path anymore (the

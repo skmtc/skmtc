@@ -1,11 +1,14 @@
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertExists, assertStringIncludes } from '@std/assert'
 import { join } from '@std/path/join'
 import { existsSync } from '@std/fs/exists'
 import * as v from 'valibot'
 import { manifestContent, type ManifestContent } from '@skmtc/core/Manifest'
 import { writeGeneratedFiles } from '@/lib/write-generated-files.ts'
-import { ejectHeadless } from '@/lib/eject-headless.ts'
-import { readGeneratedLock, toGeneratedLockPath } from '@/lib/generated-lock.ts'
+import {
+  readGeneratedLock,
+  toGeneratedLockPath,
+  writeGeneratedLock
+} from '@/lib/generated-lock.ts'
 
 // Ejected-file report: each generate run compares P (this run's render,
 // still present in artifacts for ejected items) against D (the user's
@@ -38,7 +41,12 @@ type Workspace = {
   manifestPath: string
 }
 
-/** Seeds a generated project, edits the file, and ejects it. */
+/**
+ * Seeds a generated project, edits the file, and ejects it by hand:
+ * renames it to its owned path and moves its lock entry to that path.
+ * Each test passes `EJECTED_SETTINGS`, the `settings.ejected` entry
+ * that goes with the rename.
+ */
 const toEjectedWorkspace = async (editedContent: string): Promise<Workspace> => {
   const tempDir = await Deno.makeTempDir()
   const skmtcRootPath = join(tempDir, '.skmtc')
@@ -61,13 +69,13 @@ const toEjectedWorkspace = async (editedContent: string): Promise<Workspace> => 
 
   Deno.writeTextFileSync(join(tempDir, 'src/user.generated.ts'), editedContent)
 
-  const ejected = await ejectHeadless({
-    projectName: 'my-api',
-    file: 'src/user.generated.ts',
-    clientSettings: {},
-    skmtcRootPath
-  })
-  assertEquals(ejected.ok, true)
+  Deno.renameSync(join(tempDir, 'src/user.generated.ts'), join(tempDir, 'src/user.ts'))
+
+  const lockPath = toGeneratedLockPath(manifestPath)
+  const lock = readGeneratedLock(lockPath)
+  const lockEntry = lock?.files['src/user.generated.ts']
+  assertExists(lockEntry)
+  writeGeneratedLock(lockPath, { version: 1, files: { 'src/user.ts': lockEntry } })
 
   return { tempDir, skmtcRootPath, manifestPath }
 }
@@ -134,7 +142,7 @@ Deno.test('ejection report - a reverted edit reports re-adoptable', async () => 
       })
 
       assertEquals(result.ejections?.reAdoptable, ['src/user.ts'])
-      assertStringIncludes(errors.join('\n'), 'skmtc adopt')
+      assertStringIncludes(errors.join('\n'), 'remove the path from settings.ejected')
     })
   } finally {
     Deno.chdir(originalCwd)
@@ -194,7 +202,7 @@ Deno.test('ejection report - a suffixed twin from a version-skewed engine is blo
   }
 })
 
-Deno.test('ejection report - a stale run preserves the ejected lock entry (adopt safety net)', async () => {
+Deno.test('ejection report - a stale run preserves the ejected lock entry', async () => {
   const originalCwd = Deno.cwd()
   const edited = BASE.replace('export const a = 1', 'export const a = 100 // mine')
   const { tempDir, manifestPath } = await toEjectedWorkspace(edited)
@@ -208,11 +216,8 @@ Deno.test('ejection report - a stale run preserves the ejected lock entry (adopt
         clientSettings: EJECTED_SETTINGS
       })
 
-      // The lock entry for the ejected file survives — it is what a
-      // later adopt re-keys, and what post-adopt edit detection uses.
-      // Regression: found by live E2E — dropping it here made the
-      // post-adopt generate treat the user's file as untracked and
-      // overwrite the edit.
+      // The lock entry for the ejected file survives, with its
+      // last-generated hashes.
       const lock = readGeneratedLock(toGeneratedLockPath(manifestPath))
       assertEquals(typeof lock?.files['src/user.ts']?.canonicalHash, 'string')
     })

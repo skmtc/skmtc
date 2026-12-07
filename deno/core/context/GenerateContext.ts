@@ -1569,16 +1569,11 @@ export class GenerateContext implements GenerateContextType {
 
   /**
    * The single point where a projection-declared export path becomes
-   * an engine path — the value stored into `ContentSettings.exportPath`:
-   *
-   * 1. Injects the project's generated-file suffix
-   *    (`skmtc.config.json#settings.generatedSuffix`, default `'.generated'`)
-   *    before the extension. Idempotent, so generators that still
-   *    hardcode the suffix are unaffected.
-   * 2. For an ejected file (`settings.ejected`), stores the ejected
-   *    (suffix-less, user-owned) path instead — so cache keys, import
-   *    specifiers, previews, sidecars, and the manifest all reference
-   *    the file the user actually owns, with no changes anywhere else.
+   * an engine path — the value stored into `ContentSettings.exportPath`.
+   * It injects the project's generated-file suffix
+   * (`skmtc.config.json#settings.generatedSuffix`, default `'.generated'`)
+   * before the extension. Idempotent, so generators that still
+   * hardcode the suffix are unaffected.
    *
    * Explicit `destinationPath` arguments elsewhere are deliberately
    * NOT run through this — `register`/`registerInto`/`registerJson`
@@ -1591,13 +1586,11 @@ export class GenerateContext implements GenerateContextType {
 
   /** The path of the file an export path names, before paths that differ only in case are joined. */
   #toExportFilePath(exportPath: string, generatorId?: string): WorkspacePath {
-    const suffixed = applyGeneratedSuffixToWorkspacePath(
+    return applyGeneratedSuffixToWorkspacePath(
       normalizeWorkspacePath(exportPath, { generatorId }),
       this.settings?.generatedSuffix ?? DEFAULT_GENERATED_SUFFIX,
       { generatorId }
     )
-
-    return this.#ejectedBySuffixedPath.get(suffixed) ?? suffixed
   }
 
   /** Whether a path that differs from another only in case is that path: `settings.generate.fileCase`. */
@@ -1619,29 +1612,6 @@ export class GenerateContext implements GenerateContextType {
   #toKeptPath(path: WorkspacePath): WorkspacePath {
     return this.#mergesFileCase ? (this.#foldedPaths.find(path) ?? path) : path
   }
-
-  /**
-   * Suffixed export path → ejected (owned) path, built once from
-   * `settings.ejected`. Keyed by the suffixed form because that is
-   * what suffix injection produces for the generator's declared path;
-   * the values are the suffix-less paths the user owns.
-   */
-  get #ejectedBySuffixedPath(): Map<WorkspacePath, WorkspacePath> {
-    if (this.#ejectedBySuffixedPathCache === undefined) {
-      const suffix = this.settings?.generatedSuffix ?? DEFAULT_GENERATED_SUFFIX
-
-      this.#ejectedBySuffixedPathCache = new Map(
-        (this.settings?.ejected ?? []).map(ejectedPath => {
-          const normalized = normalizeWorkspacePath(ejectedPath)
-          return [applyGeneratedSuffixToWorkspacePath(normalized, suffix), normalized]
-        })
-      )
-    }
-
-    return this.#ejectedBySuffixedPathCache
-  }
-
-  #ejectedBySuffixedPathCache: Map<WorkspacePath, WorkspacePath> | undefined
 
   /** By a projection class: the name and the export path of each subject and variant it was asked for. */
   #identities = new Map<object, Map<string, RunIdentity>>()
@@ -2061,8 +2031,7 @@ export class GenerateContext implements GenerateContextType {
         ...args.projection.toIdentifierType(args.operation, this)
       }),
       // A definition in an Index has no file of its own: the Driver passes
-      // its Index's, which is a finished export path (normalized, suffixed,
-      // ejected).
+      // its Index's, which is a finished export path (normalized, suffixed).
       exportPath: args.exportPath ?? identity.exportPath,
       enrichments,
       variant,

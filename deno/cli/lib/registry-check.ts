@@ -28,10 +28,6 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // convert reads only the document it is given. The module that converts
   // documents is part of the binary.
   'convert',
-  // eject/adopt move files between engine and user ownership — pure
-  // local filesystem + config operations.
-  'eject',
-  'adopt',
   // migrate config and migrate variants rewrite the local config only.
   'migrate',
   // describe builds the project's bundle outside the project from the

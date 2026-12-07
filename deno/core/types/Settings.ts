@@ -53,11 +53,7 @@ import { type GeneratorEnrichments, generatorEnrichments } from './Enrichments.t
 import * as v from 'valibot'
 import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import { type Method, method } from './Method.ts'
-import {
-  hasParentSegment,
-  isAbsolutePath,
-  isValidWorkspacePath
-} from '@/helpers/normalizeWorkspacePath.ts'
+import { hasParentSegment, isAbsolutePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { toWorkspacePath } from '@/helpers/toWorkspacePath.ts'
 
 /**
@@ -314,19 +310,7 @@ export const clientSettings: v.GenericSchema<ClientSettings> = v.object({
   generate: v.optional(generateSettings),
   inputDirs: v.optional(v.array(v.string())),
   formatter: v.optional(v.string()),
-  generatedSuffix: v.optional(v.string()),
-  ejected: v.optional(
-    v.array(
-      v.pipe(
-        v.string(),
-        v.check(
-          isValidWorkspacePath,
-          'settings.ejected entries are export paths: a forward path below basePath, ' +
-            'with no ".." segment and not a Windows drive or UNC path'
-        )
-      )
-    )
-  )
+  generatedSuffix: v.optional(v.string())
 })
 
 /**
@@ -720,23 +704,9 @@ export type ClientSettings = {
    * to disable injection. Injection is idempotent, so generators that
    * hardcode the suffix in `toExportPath` keep producing identical
    * paths. The suffix marks a file as engine-owned — overwritten on
-   * every generate — and is the seam the override/eject flow uses to
-   * rename a file when the user takes ownership of it.
+   * every generate.
    */
   generatedSuffix?: string
-  /**
-   * Export paths of generated files the user has taken ownership of
-   * (ejected), in their owned, suffix-less form — e.g.
-   * `"@/types/user.tsx"`. For a member, the engine stores the ejected
-   * path into `ContentSettings` instead of the suffixed one, so
-   * definition cache keys, import specifiers, previews, sidecars, and
-   * the manifest all reference the file the user actually owns. The
-   * item still generates in memory (its rendered content is the input
-   * for drift detection); the CLI suppresses the disk write.
-   * Maintained by `skmtc eject` / `skmtc adopt`; metadata (reason,
-   * contributing items, baseline) lives in `.settings/ejections.json`.
-   */
-  ejected?: string[]
 }
 
 /**

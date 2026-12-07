@@ -648,10 +648,10 @@ deletes the file — not during generate's stale-artifact prune and not
 during `skmtc clean`. The item still renders in memory; its content is
 the input for drift detection.
 
-Maintained by [`skmtc eject`](../cli/eject.md) /
-[`skmtc adopt`](../cli/adopt.md), which also perform the rename and
-record provenance metadata in `.settings/ejections.json`. A hand-added
-entry is honored identically (it just has no recorded metadata).
+Edit the list by hand. To eject a file, rename it to drop the
+generated suffix and add its export path here. To return it to
+generation, remove the path and delete the file: the next generate
+writes the generated file again.
 
 ### `settings.schemaSource` (accepted, unused)
 

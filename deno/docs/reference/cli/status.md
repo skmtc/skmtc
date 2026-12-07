@@ -79,7 +79,8 @@ overall `clean` boolean. Logs and warnings go to stderr.
 - **`modified`** — the file was hand-edited since the last generate.
   The next `generate` overwrites it (or prunes it when nothing renders
   it anymore). Lasting changes belong in enrichments, hand-written
-  modules, or an [ejected](./eject.md) file.
+  modules, or an
+  [ejected](../settings/client-json-schema.md#settingsejected-optional) file.
 - **`missing`** — the manifest records it but it's gone from disk.
   The next `generate` rewrites it.
 - **`unverified`** — no lock entry exists (the project predates the
@@ -89,11 +90,12 @@ overall `clean` boolean. Logs and warnings go to stderr.
 - **`ejected`** — user-owned by declaration
   (`skmtc.config.json#settings.ejected`, glyph `E`). Expected to differ from
   generated output, never overwritten or deleted; does not count as
-  dirty for `--check`. See [eject](./eject.md) / [adopt](./adopt.md).
+  dirty for `--check`. See
+  [`settings.ejected`](../settings/client-json-schema.md#settingsejected-optional).
 
 ### Live state for ejected files
 
-Ejected is binary — owned until `skmtc adopt` — so there's no drift
+Ejected is binary — owned until its path leaves `settings.ejected` — so there's no drift
 history to track or acknowledge, only whether the file currently
 matches what the generator would produce right now. Each `ejected`
 entry carries this live state, computed fresh each run against
@@ -101,7 +103,8 @@ entry carries this live state, computed fresh each run against
 reached this run):
 
 - **`re-adoptable`** — the disk file matches current generated output
-  (edit reverted, or the generator caught up): run `skmtc adopt`.
+  (edit reverted, or the generator caught up): to resume generation,
+  remove the path from `settings.ejected` and delete the file.
 - **`owned`** — the disk file differs from current generated output.
   Expected and unremarkable — the file is the user's by design.
 - **`stale`** — no generator produces the file anymore (schema item

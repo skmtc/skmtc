@@ -168,7 +168,7 @@ const toEjectionNote = (ejection: StatusHeadlessResult['files'][number]['ejectio
     case 'owned':
       return ''
     case 're-adoptable':
-      return ' (matches generated output — `skmtc adopt` to resume generation)'
+      return ' (matches generated output — remove it from settings.ejected to resume generation)'
     case 'stale':
       return ' (no longer produced by any generator)'
     default: {
