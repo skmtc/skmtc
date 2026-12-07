@@ -19,6 +19,11 @@ const cliDir = fromFileUrl(new URL('..', import.meta.url))
 // openapi-overlays-js.
 const fixtures = fromFileUrl(new URL('../../openapi-overlays/fixtures', import.meta.url))
 
+// An Overlay of the CLI's own tests: it changes nothing, and has no warning.
+const noChange = fromFileUrl(new URL('../overlays/fixtures/no-change.yaml', import.meta.url))
+// An Overlay 1.0 with one action, which fails.
+const updateString = fromFileUrl(new URL('../overlays/fixtures/update-string.yaml', import.meta.url))
+
 type Run = { code: number; stdout: string; stderr: string }
 
 const runOverlay = async (args: string[], cwd = fixtures): Promise<Run> => {
@@ -108,8 +113,8 @@ Deno.test('skmtc overlay applies more than one --overlay in order, and writes to
 })
 
 Deno.test('skmtc overlay goes on after an action that fails, and --strict exits 1 with no document', async () => {
-  const args = { document: fixture('openapi/immutable.yaml'), overlays: [fixture('overlays/immutable.yaml')] }
-  const message = `Error applying overlay ${fixture('overlays/immutable.yaml')}: `
+  const args = { document: fixture('openapi/immutable.yaml'), overlays: [updateString] }
+  const message = `Error applying overlay ${updateString}: $.info.version: `
 
   const loose = await overlay(args)
 
@@ -154,7 +159,8 @@ Deno.test('skmtc overlay --json prints the report of each overlay and the docume
         {
           target: "$.components.schemas.Building.properties['building'].example",
           matches: 1,
-          error: null
+          error: null,
+          warning: null
         }
       ]
     }
@@ -168,7 +174,7 @@ Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that 
   await Deno.writeTextFile(join(dir, 'dated.yaml'), 'openapi: 3.1.0\nx-date: 2017-07-21\nx-max: .inf\n')
   await Deno.writeTextFile(join(dir, 'half.json'), '{"openapi":"3.1.0","x-half":"\\ud83d"}')
 
-  const overlays = [fixture('overlays/empty.yaml')]
+  const overlays = [noChange]
 
   const yaml = await overlay({ document: join(dir, 'dated.yaml'), overlays })
   const json = await overlay({ document: join(dir, 'dated.yaml'), overlays, format: 'json' })
@@ -204,15 +210,15 @@ Deno.test('skmtc overlay runs with no answer from the registry', () => {
 Deno.test('skmtc overlay exits 2 when it does not run', async () => {
   const noDocument = await runOverlay([])
   const noOverlay = await runOverlay(['openapi/town.yaml'])
-  const twice = await runOverlay(['openapi/town.yaml', '--openapi', 'openapi/town.yaml', '--overlay', 'overlays/empty.yaml'])
-  const format = await runOverlay(['openapi/town.yaml', '--overlay', 'overlays/empty.yaml', '--format', 'xml'])
+  const twice = await runOverlay(['openapi/town.yaml', '--openapi', 'openapi/town.yaml', '--overlay', noChange])
+  const format = await runOverlay(['openapi/town.yaml', '--overlay', noChange, '--format', 'xml'])
   const missing = await runOverlay(['openapi/town.yaml', '--overlay', 'overlays/there-is-none.yaml'])
-  const noSuchDocument = await runOverlay(['openapi/there-is-none.yaml', '--overlay', 'overlays/empty.yaml'])
+  const noSuchDocument = await runOverlay(['openapi/there-is-none.yaml', '--overlay', noChange])
   // Exit 1 is only for --strict: a result that cannot be written is exit 2.
   const noSuchFolder = await runOverlay([
     'openapi/town.yaml',
     '--overlay',
-    'overlays/empty.yaml',
+    noChange,
     '--output',
     join(fixtures, 'there-is-no-such-folder', 'out.yaml')
   ])
@@ -250,7 +256,11 @@ Deno.test('skmtc overlay --project prints the schema that generate reads', async
     await Deno.mkdir(join(tempRoot, 'overlays'))
     await Deno.writeTextFile(
       join(tempRoot, 'overlays', 'title.json'),
-      JSON.stringify({ overlay: '1.0.0', actions: [{ target: '$.info', update: { title: 'cats' } }] })
+      JSON.stringify({
+        overlay: '1.0.0',
+        info: { title: 'T', version: '1' },
+        actions: [{ target: '$.info', update: { title: 'cats' } }]
+      })
     )
 
     const { code, stdout } = await runOverlay(['--project', 'pets'], tempRoot)

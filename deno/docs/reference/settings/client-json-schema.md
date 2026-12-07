@@ -111,8 +111,8 @@ The file type is inferred from the URL extension first, then the
 
 ### `overlays` (top-level, optional)
 
-A list of [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
-documents, in JSON or YAML. Each entry is a path or an http(s) URL, as
+A list of [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.2.0.html)
+documents (1.0, 1.1 or 1.2), in JSON or YAML. Each entry is a path or an http(s) URL, as
 for `source`. A relative path starts at the Skmtc root.
 
 Each command that reads the schema of the project applies the overlays

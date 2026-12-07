@@ -1,0 +1,9 @@
+# An Overlay that changes nothing, and has no warning: its one action
+# merges an object with no members.
+overlay: 1.2.0
+info:
+  title: No change
+  version: 1.0.0
+actions:
+  - target: $.info
+    update: {}

@@ -1,18 +1,33 @@
 # skmtc-overlays
 
-A Rust crate that applies [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
-documents (1.0.0) to an OpenAPI document.
+A Rust crate that applies OpenAPI Overlay documents to an OpenAPI
+document. It reads an Overlay of version
+[1.0](https://spec.openapis.org/overlay/v1.0.0.html),
+[1.1](https://spec.openapis.org/overlay/v1.1.0.html) or
+[1.2](https://spec.openapis.org/overlay/v1.2.0.html).
 
 `skmtc overlay` runs the wasm build of this crate. `skmtc generate` and
 the other commands that read a schema run it for a project whose config
 lists `overlays`. `deno/cli/overlays/README.md` says how to put a new
 build into the CLI.
 
-The actions and the JSONPath are a translation of
-`@skmtc/openapi-overlays` (`deno/openapi-overlays`), a port of
-[openapi-overlays-js](https://github.com/lornajane/openapi-overlays-js)
-by Lorna Mitchell (Apache-2.0). `src/overlay.rs` lists where this crate
-differs from the TypeScript package.
+## What it follows
+
+| Specification | What the crate does | The tests |
+| --- | --- | --- |
+| Overlay 1.0, 1.1 and 1.2 | Checks a document against the schema of its version. Applies `update`, `remove`, `copy` (1.1) and reusable actions (1.2). | The schema tests, the compliant sets and the examples of OAI/Overlay-Specification: `tests/overlay_spec.rs` |
+| [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) (JSONPath) | Reads all of it and no more. | The 738 tests of the JSONPath Compliance Test Suite: `tests/jsonpath_cts.rs` |
+| [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) (I-Regexp) | Reads the patterns of the JSONPath functions `match` and `search`. | The same suite, and `src/iregexp.rs` |
+
+`tests/fixtures/README.md` names the commit of each copy of those tests.
+
+`src/overlay.rs` says what each action does, how an Overlay 1.0 differs
+from 1.1 and 1.2, and what the crate decides where the specification
+says nothing.
+
+The crate does not use `extends` or `$self` to find the OpenAPI
+document. The caller gives the document. The crate checks that the two
+fields are strings and, in an Overlay 1.2, that they have no fragment.
 
 ## Parts
 
@@ -20,10 +35,13 @@ differs from the TypeScript package.
 | --- | --- |
 | `src/json.rs` | Reads strict JSON into a `Value`, in one pass. |
 | `src/value.rs` | `Value`: a JSON value that can change. Reads YAML with `skmtc-lint`. Writes JSON. |
+| `src/document.rs` | Checks that a document is an Overlay of its version. Gives its actions, with the fields of a reusable action for an action with a `$ref`. |
 | `src/jsonpath.rs` | Parses a target and finds its matches. |
+| `src/iregexp.rs` | Checks an I-Regexp and runs it with the `regress` crate. |
 | `src/overlay.rs` | Applies the actions and makes the report. |
 | `src/wasm.rs` | The exports of the wasm module: `start`, `apply`, `finish`. |
 | `src/bin/skmtc-overlays.rs` | A command for tests and measurements. |
+| `tests/` | The tests of the specifications, and copies of their files. |
 
 ## What it takes from skmtc-lint
 
@@ -78,6 +96,9 @@ the first run in a new process, which is what one run of the CLI pays.
 "Warm" is the median of 5 runs in that process. The overlays are in
 `harness/overlays/`: `fixes` changes a few known places, and `sweep`
 has targets with `..` that look at every value.
+
+The numbers are from the build before the JSONPath of RFC 9535 and
+Overlay 1.1 and 1.2. Nobody measured again after that change.
 
 Measured on 2026-12-02 on a MacBook with Apple silicon, Deno 2.9.8.
 Other work ran on the machine, so each time is the lowest of 4 to 6

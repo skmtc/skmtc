@@ -1,0 +1,8 @@
+# An action that fails: an Overlay 1.0 cannot update a string.
+overlay: 1.0.0
+info:
+  title: Update a string
+  version: 1.0.0
+actions:
+  - target: $.info.version
+    update: 1.1.0

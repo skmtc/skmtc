@@ -4,10 +4,17 @@
 > result. Takes `--openapi` and `--overlay` as openapi-overlays-js does.
 > Read-only.
 
-An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html) is a
+An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.2.0.html) is a
 document with a list of actions. Each action has a `target`: a JSONPath
-into an OpenAPI document. It also has an `update` to merge into each
-value that the target finds, or `remove: true` to remove that value.
+into an OpenAPI document. An action does one of three things to each
+value that the target finds:
+
+- `update` merges a value of the Overlay into it.
+- `copy` merges a value of the OpenAPI document into it.
+- `remove: true` removes it.
+
+`overlay` reads an Overlay of version 1.0, 1.1 or 1.2. The `overlay`
+field of the document says which.
 
 `overlay` reads an OpenAPI document in JSON or YAML, applies the
 overlays in order, and prints the document that results. It needs no
@@ -97,46 +104,156 @@ stderr.
 
 ## What an action does
 
-- **`update` on an object** merges the members of the value into the
-  object. Two objects merge member by member. Two arrays become one
-  array, with the new items at the end. Any other value takes the
-  place of the old value.
-- **`update` on an array** adds to the array. An array adds its items.
-  Any other value becomes one new item.
-- **`remove: true`** removes each value that the target finds.
+`overlay` applies the actions in order. Each action applies to the
+result of the action before it.
+
+- **`remove: true`** removes each value that the target finds from the
+  object or the array that it is in. An `update` or a `copy` of the
+  same action does nothing.
+- **`update`** gives each value that the target finds the value of
+  `update`.
+- **`copy`** is a JSONPath that finds one value in the document. The
+  action gives each value that the target finds a copy of that value.
+  `copy` is a field of Overlay 1.1 and later.
 - **A target that finds nothing is not a failure.** `overlay` prints a
   warning for it. This is the usual sign that the document is newer
   than the overlay.
 
-These fail, and change nothing:
+What an `update` or a `copy` does depends on the value that the target
+finds. This table is for an Overlay 1.1 or 1.2:
 
-- an `update` on a string, a number, a boolean or `null`;
-- an `update` on an object whose value is not an object;
-- a `target` that is not a JSONPath that `overlay` can read;
-- an action with no `update` and no `remove: true`;
-- a document with no `actions` list.
+| The target finds | The new value must be | Result |
+| --- | --- | --- |
+| An object | An object | The members merge. See the list below. |
+| An array | Any value | An array adds its items to the end. Any other value becomes one new item. |
+| A string, a number, a boolean or `null` | One of these four | The new value takes the place of the old value. |
 
-`overlay` does not read the `extends` field of an overlay.
+When a target finds more than one value, all of them must be objects,
+all must be arrays, or all must be primitive values.
+
+Two objects merge member by member:
+
+- The object gets each member that only the new value has.
+- A string, a number, a boolean or `null` takes the place of one of
+  these four.
+- An array gets the items of the new array at its end.
+- An object merges into an object, by these same rules.
+- Any other pair fails. An array cannot take the place of a string.
+  For a value of another kind, remove the member in one action. Then
+  add it in the next action.
+
+### Overlay 1.0
+
+An Overlay 1.0 differs in three ways:
+
+- It has no `copy`.
+- An `update` on a string, a number, a boolean or `null` fails. Point
+  the target at the object that holds the value.
+- In a merge, a pair that is not two objects or two arrays does not
+  fail. The new value takes the place of the old value.
+
+### Reusable actions
+
+An Overlay 1.2 can hold the fields of an action in
+`components.actions`, and use them for more than one target:
+
+```yaml
+overlay: 1.2.0
+info:
+  title: Add an error response
+  version: 1.0.0
+components:
+  actions:
+    notFound:
+      fields:
+        update:
+          '404':
+            description: Not Found
+actions:
+  - $ref: '#/components/actions/notFound'
+    target: $.paths['/pets/{id}'].get.responses
+  - $ref: '#/components/actions/notFound'
+    target: $.paths['/owners/{id}'].get.responses
+```
+
+An action with a `$ref` has only `$ref`, `target` and `description`.
+In the `$ref`, write `~1` for a `/` of the key and `~0` for a `~`.
+
+### Failures
+
+A document that is not an Overlay applies no action. `overlay` checks
+the document against the schema of its version:
+
+- `overlay` is a version that starts with `1.0`, `1.1` or `1.2`.
+- `info` has a `title` and a `version`, and both are strings.
+- `actions` has one action or more, and no two actions are the same.
+- Each action has a `target` that starts with `$`.
+- A field is a field of that version, or its name starts with `x-`. So
+  `copy` in an Overlay 1.0 is a failure.
+- A `$ref` names a reusable action that `components.actions` has.
+- In an Overlay 1.2, `extends` and `$self` have no `#`.
+
+An action fails, and changes nothing, in these cases:
+
+- The `target` or the `copy` is not a JSONPath of RFC 9535.
+- The `copy` does not find exactly one value.
+- The new value is not one that the target can take. See the table
+  above.
+- The target is the root (`$`) and the action is a removal.
+
+These actions do not fail, but they change nothing. `overlay` prints a
+warning for each:
+
+- an action with both `update` and `copy`;
+- an action with no `update`, no `copy` and no `remove: true`.
+
+`overlay` does not use `extends` or `$self` to find the OpenAPI
+document. You give the document.
 
 ## JSONPath
 
-A target can use:
+A target is a JSONPath query as [RFC
+9535](https://www.rfc-editor.org/rfc/rfc9535) defines it. `overlay`
+reads all of the RFC, and nothing that is not in it.
 
 | Syntax | Meaning |
 | --- | --- |
-| `$` | The root. `$.info` and `info` are the same. |
-| `.name`, `['name']` | A member of an object. Use the bracket form for a name with a `.` or a `/`, such as `$.paths['/pets']`. |
+| `$` | The root. A query must start with it. |
+| `.name`, `['name']` | A member of an object. Use the bracket form for a name that is not only letters, digits and `_`, such as `$.paths['/pets']` and `$.info['x-status']`. |
 | `.*`, `[*]` | Every member of an object, or every item of an array. |
 | `..name`, `..*`, `..[...]` | A match at any depth. |
 | `[0]`, `[-1]` | An item of an array. A negative number counts from the end. |
+| `[1:3]`, `[::2]`, `[::-1]` | A slice of an array: `[start:end:step]`. |
 | `['a','b']`, `[0,1]` | More than one member or item. |
-| `[?(@.name == 'value')]` | Each member or item for which the filter is true. |
+| `[?@.name == 'value']` | Each member or item for which the filter is true. Brackets around the filter are optional: `[?(@.name == 'value')]`. |
 
-A filter can compare with `==`, `!=`, `<`, `<=`, `>` and `>=`, join
-comparisons with `&&`, `||` and `!`, and group them with brackets.
-`@.name` alone is true when the value has a `name` that is not
-`false`, `null`, `0` or `''`. A path in a filter that leads nowhere
-gives no match, and is not an error.
+In a filter, `@` is the member or item that the filter tests, and `$`
+is the root:
+
+- Compare with `==`, `!=`, `<`, `<=`, `>` and `>=`. Each side is a
+  string, a number, `true`, `false` or `null`. A side can also be a
+  query that finds one value at most, such as `@.name`.
+- Join with `&&`, `||` and `!`, and group with brackets.
+- A query alone is true when it finds a value. `[?@.deprecated]` is
+  true for `deprecated: false` too. Write `[?@.deprecated == true]` for
+  the value.
+- `length(@.tags)` gives the length of a string, an array or an
+  object. `count(@.*)` gives the number of values that a query finds.
+  `value(@..id)` gives the value of a query that finds one value.
+- `match(@.name, 'get.*')` is true when the pattern matches all of the
+  string. `search(@.name, 'get')` is true when the pattern matches a
+  part of it. A pattern is an I-Regexp ([RFC
+  9485](https://www.rfc-editor.org/rfc/rfc9485)).
+
+These are not JSONPath, and `overlay` refuses them:
+
+| Not JSONPath | Write |
+| --- | --- |
+| `info.title` | `$.info.title` |
+| `$.info.x-status` | `$.info['x-status']` |
+| `$.responses[404]` for the key `404` of an object | `$.responses['404']` |
+| `@.name === 'a'` | `@.name == 'a'` |
+| `@.name == a` | `@.name == 'a'` |
 
 ## Exit codes
 
@@ -163,8 +280,11 @@ gives no match, and is not an error.
           "target": "$.paths.*.get",
           // How many values the target found.
           "matches": 12,
-          // Why the action changed nothing, or null.
-          "error": null
+          // Why the action failed, or null. An action that failed
+          // changed nothing.
+          "error": null,
+          // Why an action that did not fail changed nothing, or null.
+          "warning": null
         }
       ]
     }
@@ -196,6 +316,11 @@ with `skmtc overlay` in its place. These are the differences:
 - An `update` on an array adds a value that is not an array as one
   item, as the specification says.
 - An action is a removal only for `remove: true`.
+- A target is a JSONPath of RFC 9535. openapi-overlays-js reads
+  another JSONPath: see the table in [JSONPath](#jsonpath).
+- `overlay` checks that the document is an Overlay. An Overlay with no
+  `info` applies no action.
+- `overlay` reads Overlay 1.1 and 1.2.
 - `overlay` prints a failure on stderr and, with `--strict`, exits 1.
 
 ## Examples

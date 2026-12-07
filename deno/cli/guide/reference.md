@@ -454,8 +454,9 @@ json`: an array in Spectral's shape, with positions from 0.
       "error": null,           // why no action of this overlay ran, or null
       "actions": [
         // matches: how many values the target found. 0 with no error is a
-        // stale target. error: why the action changed nothing, or null.
-        { "target": "$.paths.*.get", "matches": 12, "error": null }
+        // stale target. error: why the action failed, or null. warning:
+        // why an action that did not fail changed nothing, or null.
+        { "target": "$.paths.*.get", "matches": 12, "error": null, "warning": null }
       ]
     }
   ],
