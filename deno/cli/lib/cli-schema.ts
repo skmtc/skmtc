@@ -8,9 +8,8 @@
  *                              `cli-schema.test.ts` checks that the long
  *                              option names of each command with an entry
  *                              match its entry's flags. `project create`,
- *                              `project rm`, `migrate variants` and the
- *                              command groups have no entry and are not
- *                              checked.
+ *                              `project rm` and the command groups have
+ *                              no entry and are not checked.
  *   - `agent-context-headless.ts` — re-exports {@link COMMAND_DESCRIPTORS}
  *                              so agents can introspect the surface.
  *   - `commands/agent-context.ts` — prints the descriptors as text/JSON.
@@ -199,24 +198,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
     agentMode: 'json-only'
   },
   {
-    name: 'status',
-    description:
-      'Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate) / missing / unverified, plus orphaned files that the lock tracks and the manifest does not. Read-only.',
-    args: ['<project>'],
-    flags: [
-      { flag: '--json', description: 'Emit structured JSON output.' },
-      {
-        flag: '--check',
-        description: 'Exit 1 when any generated file is modified or orphaned (CI gate).'
-      },
-      {
-        flag: '--verbose',
-        description: 'List every file with its status, not just modified ones.'
-      }
-    ],
-    agentMode: 'json-only'
-  },
-  {
     name: 'lint',
     description:
       'Check OpenAPI documents (2.0 to 3.2, JSON or YAML) with the rules of Spectral\'s `spectral:oas` ruleset. Takes the arguments and flags of `spectral lint`: files, globs and URLs, and `-` for stdin. With no ruleset file it uses the recommended rules. Exit 1 when a result has the severity of --fail-severity or a higher one, 2 when the lint did not run. Read-only.',
@@ -373,14 +354,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       "Point a stack's production alias at the stack server of one deployed version. The stack is the project deno.json#name (@account/slug). --version is required. The command reads the stack server first and promotes it only when its status is active. Every caller of the stack's production server then gets that version; to go back, promote the earlier version. The token needs the read:catalog scope (write:catalog includes it) to read the server and write:releases to promote it, so a token that can deploy cannot always promote; a browser sign-in with `skmtc login` has both. Exits 1 when nothing was promoted, when the promotion is not confirmed, or when the promoted server is no longer active; exits 2 without --version or a token.",
     args: ['<project>'],
     flags: PROMOTE_FLAGS,
-    agentMode: 'full'
-  },
-  {
-    name: 'publish',
-    description:
-      'The old name of `deploy`, kept for one release: runs `skmtc deploy` with the same options and exit codes, after a one-line notice on stderr.',
-    args: ['<project>'],
-    flags: DEPLOY_FLAGS,
     agentMode: 'full'
   },
   {

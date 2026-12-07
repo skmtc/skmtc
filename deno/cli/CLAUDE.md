@@ -88,7 +88,7 @@ Key generator operations:
 - `create` - Scaffold a new local generator in a project
 - `clone` - Pull generator source into the project for editing
 - `install` - Add JSR generators to a project
-- `deploy` - Store an immutable stack version on skmtc-hub and deploy it (`publish` is its old name, kept for one release)
+- `deploy` - Store an immutable stack version on skmtc-hub and deploy it
 - `promote` - Point a stack's `production` alias at a deployed version; `deploy` never moves it
 
 ## Development Patterns

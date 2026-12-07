@@ -28,7 +28,7 @@ export type GeneratedLockEntry = {
  * write-avoidance cache for `writeGeneratedFiles` (an unchanged render
  * whose disk bytes still match the recorded post-formatter state skips
  * the rewrite, keeping mtimes stable) and the informational baseline
- * `status` and `clean` classify against. It never blocks an overwrite
+ * `clean` classifies against. It never blocks an overwrite
  * — generated files are engine-owned.
  */
 export type GeneratedLockContent = {

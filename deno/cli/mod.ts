@@ -293,25 +293,6 @@ const run = async () => {
       })
     })
 
-  const statusCommand = new Command()
-    .description(getCommandDescriptor('status').description)
-    // Optional in Cliffy so a missing project routes to the recipe
-    // error (with the `ls .skmtc/` discovery hint) instead of Cliffy's
-    // terse "Missing argument(s)" — matches `clean` / `list`.
-    .arguments('[project:string]')
-    .option('--json', 'Emit structured JSON output.')
-    .option('--check', 'Exit 1 when any generated file is modified or orphaned (CI gate).')
-    .option('--verbose', 'List every file with its status, not just modified ones.')
-    .action(async ({ json, check, verbose }, projectName) => {
-      const { renderStatus } = await import('@/commands/status.ts')
-      await renderStatus({
-        projectName,
-        jsonFlag: json,
-        checkFlag: check,
-        verboseFlag: verbose
-      })
-    })
-
   // The arguments and flags of `spectral lint`, with their short names, so
   // that a call of Spectral runs with `skmtc` in its place. `--json` and
   // `--project` are Skmtc's own.
@@ -433,37 +414,31 @@ const run = async () => {
       await dev({ projectName, schemaSourceString })
     })
 
-  // `publish` is the old name of `deploy`: the same options and the same
-  // code, after a one-line notice on stderr.
-  const toDeployCommand = (name: 'deploy' | 'publish') =>
-    new Command()
-      .description(getCommandDescriptor(name).description)
-      .arguments('<project:string>')
-      .option('--no-input', NO_INPUT_DESC)
-      .option('--json', JSON_DESC)
-      .option('--token <token:string>', 'Personal access token. Defaults to $SKMTC_HUB_TOKEN.')
-      .type('hubEnv', hubEnv)
-      .option('--env <env:hubEnv>', ENV_DESC)
-      .option(
-        '--version <version:string>',
-        "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
-      )
-      .option('--existing', 'Deploy the version already stored on the hub, without uploading.')
-      .action(async ({ json, input, token, env, version, existing }, projectName) => {
-        const { renderDeploy, renderPublishAlias } = await import('@/commands/deploy.tsx')
-        await (name === 'publish' ? renderPublishAlias : renderDeploy)({
-          projectName,
-          token,
-          env,
-          version,
-          existing,
-          jsonFlag: json,
-          noInputFlag: input === false
-        })
+  const deployCommand = new Command()
+    .description(getCommandDescriptor('deploy').description)
+    .arguments('<project:string>')
+    .option('--no-input', NO_INPUT_DESC)
+    .option('--json', JSON_DESC)
+    .option('--token <token:string>', 'Personal access token. Defaults to $SKMTC_HUB_TOKEN.')
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESC)
+    .option(
+      '--version <version:string>',
+      "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
+    )
+    .option('--existing', 'Deploy the version already stored on the hub, without uploading.')
+    .action(async ({ json, input, token, env, version, existing }, projectName) => {
+      const { renderDeploy } = await import('@/commands/deploy.tsx')
+      await renderDeploy({
+        projectName,
+        token,
+        env,
+        version,
+        existing,
+        jsonFlag: json,
+        noInputFlag: input === false
       })
-
-  const deployCommand = toDeployCommand('deploy')
-  const publishCommand = toDeployCommand('publish')
+    })
 
   const promoteCommand = new Command()
     .description(getCommandDescriptor('promote').description)
@@ -856,18 +831,6 @@ const run = async () => {
     .command('publish', apiPublishCommand)
     .command('link', apiLinkCommand)
 
-  const migrateVariantsCommand = new Command()
-    .description(
-      "Migrate a project's skmtc.config.json to the variant-aware shape introduced in @skmtc/core@0.5.0. " +
-        'Idempotent — safe to re-run.'
-    )
-    .arguments('<project:string>')
-    .option('--json', 'Emit structured JSON output.')
-    .action(async ({ json }, projectName) => {
-      const { renderMigrateVariants } = await import('@/commands/migrate-variants.ts')
-      await renderMigrateVariants({ projectName, jsonFlag: json })
-    })
-
   const migrateConfigCommand = new Command()
     .description(getCommandDescriptor('migrate config').description)
     .arguments('[project:string]')
@@ -890,18 +853,15 @@ const run = async () => {
   const migrateCommand = new Command()
     .description(
       'Apply one-shot migrations to a project: `config` (move to skmtc.config.json and ' +
-        'settings.parse) and `variants` (wrap operation enrichments + reshape skip/include ' +
-        'for the variant axis).'
+        'settings.parse).'
     )
     .action(() => {
       console.error('Usage: skmtc migrate <subcommand>')
       console.error('Subcommands:')
       console.error('  config [project]     Move to skmtc.config.json and settings.parse.')
-      console.error('  variants <project>   Migrate to the variant-aware shape.')
       Deno.exit(2)
     })
     .command('config', migrateConfigCommand)
-    .command('variants', migrateVariantsCommand)
 
   await new Command()
     .description('Generate code from an OpenAPI schema')
@@ -928,14 +888,12 @@ const run = async () => {
     .command('generate', generateCommand)
     .command('bundle', bundleCommand)
     .command('clean', cleanCommand)
-    .command('status', statusCommand)
     .command('lint', lintCommand)
     .command('overlay', overlayCommand)
     .command('convert', convertCommand)
     .command('describe', describeCommand)
     .command('deploy', deployCommand)
     .command('promote', promoteCommand)
-    .command('publish', publishCommand)
     .command('push', pushCommand)
     .command('pull', pullCommand)
     .command('project', projectCommand)
@@ -961,7 +919,7 @@ run().catch(error => {
     Deno.exit(1)
   }
   // Exit 2, as a recipe error: exit 1 already means something else for
-  // some commands, such as "dirty" for `status --check`.
+  // some commands, such as a failed deploy for `deploy`.
   if (error instanceof ProjectLoadError) {
     console.error(error.message)
     Deno.exit(2)

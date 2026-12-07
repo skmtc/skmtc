@@ -14,7 +14,7 @@ import type { ReadOnlyBundle } from '@/lib/create-bundle.ts'
  *
  * Returns `null` on any failure (no configured source, unreachable
  * source, no way to build, failed build, worker error) rather than
- * throwing. This is the choke point that keeps `status`/`clean` safe
+ * throwing. This is the choke point that keeps `clean` safe
  * to run any time — including before a project has ever been
  * generated, or offline — at the cost of degrading to lock-hash-only
  * comparison in that case.
@@ -63,7 +63,7 @@ export const resolveFreshArtifacts = async ({
     return artifacts
   } catch (error) {
     // A broken overlay is the user's to repair, so it is named: without the
-    // line, `status` and `clean` would compare by lock hash and say nothing.
+    // line, `clean` would compare by lock hash and say nothing.
     if (error instanceof OverlayError) {
       console.error(`Warning: ${error.message}`)
     }

@@ -12,8 +12,8 @@
  * be deleted without touching disk — recommended before a real run
  * since the operation is destructive and not undoable.
  *
- * Resolves the schema and renders fresh content on demand (like
- * `status`) so the `modified` report can tell a formatter-config
+ * Resolves the schema and renders fresh content on demand so the
+ * `modified` report can tell a formatter-config
  * change apart from a hand edit; degrades to lock-hash-only comparison
  * when the schema can't be reached. Either way, `clean` still deletes
  * the full generated set — the fresh render only affects what gets
