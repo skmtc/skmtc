@@ -90,12 +90,13 @@ export type AddPropertyArgs = {
  * import { OasObject } from '@skmtc/core';
  *
  * const userObject = new OasObject({
+ *   ...OasObject.leftOut,
  *   title: 'User',
  *   description: 'A user in the system',
  *   properties: {
- *     id: new OasString({ title: 'User ID' }),
- *     name: new OasString({ title: 'Full Name' }),
- *     email: new OasString({ format: 'email' })
+ *     id: new OasString({ ...OasString.leftOut, title: 'User ID' }),
+ *     name: new OasString({ ...OasString.leftOut, title: 'Full Name' }),
+ *     email: new OasString({ ...OasString.leftOut, format: 'email' })
  *   },
  *   required: ['id', 'name'],
  *   additionalProperties: false
@@ -110,13 +111,13 @@ export type AddPropertyArgs = {
  * // Add properties dynamically
  * schema = schema.addProperty({
  *   name: 'id',
- *   schema: new OasString(),
+ *   schema: new OasString(OasString.leftOut),
  *   required: true
  * });
  *
  * schema = schema.addProperty({
  *   name: 'metadata',
- *   schema: new OasObject({ additionalProperties: true }),
+ *   schema: new OasObject({ ...OasObject.leftOut, additionalProperties: true }),
  *   required: false
  * });
  *
@@ -127,9 +128,10 @@ export type AddPropertyArgs = {
  * @example Record-style object (additional properties)
  * ```typescript
  * const recordObject = new OasObject({
+ *   ...OasObject.leftOut,
  *   title: 'StringMap',
  *   description: 'A map of string keys to string values',
- *   additionalProperties: new OasString(), // Any string key -> string value
+ *   additionalProperties: new OasString(OasString.leftOut), // Any string key -> string value
  *   minProperties: 1 // At least one property required
  * });
  *
@@ -139,9 +141,10 @@ export type AddPropertyArgs = {
  * @example Nullable object support
  * ```typescript
  * const nullableUser = new OasObject<true>({
+ *   ...OasObject.leftOut,
  *   nullable: true,
  *   properties: {
- *     name: new OasString()
+ *     name: new OasString(OasString.leftOut)
  *   },
  *   default: null // Can have null default when nullable
  * });
@@ -231,10 +234,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * @example
    * ```typescript
    * const userSchema = new OasObject({
+   *   ...OasObject.leftOut,
    *   title: 'User',
    *   properties: {
-   *     id: new OasString({ title: 'ID' }),
-   *     name: new OasString({ title: 'Name' })
+   *     id: new OasString({ ...OasString.leftOut, title: 'ID' }),
+   *     name: new OasString({ ...OasString.leftOut, title: 'Name' })
    *   },
    *   required: ['id'],
    *   additionalProperties: false
@@ -283,13 +287,13 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * schema = schema.addProperty({
    *   name: 'id',
-   *   schema: new OasString(),
+   *   schema: new OasString(OasString.leftOut),
    *   required: true
    * });
    *
    * schema = schema.addProperty({
    *   name: 'name',
-   *   schema: new OasString(),
+   *   schema: new OasString(OasString.leftOut),
    *   required: true
    * });
    * ```
@@ -321,7 +325,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * const original = OasObject.empty();
    * const withName = original.addProperty({
    *   name: 'username',
-   *   schema: new OasString({ minLength: 3 }),
+   *   schema: new OasString({ ...OasString.leftOut, minLength: 3 }),
    *   required: true
    * });
    *
@@ -333,17 +337,17 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * const userSchema = OasObject.empty()
    *   .addProperty({
    *     name: 'id',
-   *     schema: new OasInteger(),
+   *     schema: new OasInteger(OasInteger.leftOut),
    *     required: true
    *   })
    *   .addProperty({
    *     name: 'email',
-   *     schema: new OasString({ format: 'email' }),
+   *     schema: new OasString({ ...OasString.leftOut, format: 'email' }),
    *     required: true
    *   })
    *   .addProperty({
    *     name: 'age',
-   *     schema: new OasInteger({ minimum: 0 }),
+   *     schema: new OasInteger({ ...OasInteger.leftOut, minimum: 0 }),
    *     required: false
    *   });
    * ```
@@ -386,11 +390,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * @example
    * ```typescript
    * const userSchema = new OasObject({
+   *   ...OasObject.leftOut,
    *   properties: {
-   *     id: new OasString(),
-   *     name: new OasString(),
-   *     email: new OasString(),
-   *     temporaryField: new OasString()
+   *     id: new OasString(OasString.leftOut),
+   *     name: new OasString(OasString.leftOut),
+   *     email: new OasString(OasString.leftOut),
+   *     temporaryField: new OasString(OasString.leftOut)
    *   },
    *   required: ['id', 'name', 'temporaryField']
    * });

@@ -36,7 +36,7 @@
     "core/dsl/GeneratorKeys.ts toGeneratorId": 9000,
     "core/dsl/GeneratorKeys.ts toGeneratorOnlyKey": 5400,
     "core/dsl/GeneratorKeys.ts toModelGeneratorKey": 5200,
-    "core/dsl/Nothing.ts fromUndefined": 76000,
+    "core/dsl/Nothing.ts fromUndefined": 26000,
     "core/dsl/Nothing.ts is": 7100,
     "core/dsl/SnippetBase.ts <instance_members_initializer>": 9000,
     "core/dsl/SnippetBase.ts SnippetBase": 9000,

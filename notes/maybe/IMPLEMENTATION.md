@@ -669,13 +669,22 @@ Open, in order:
    JSDoc output change on the stock tests is not measured.
    The parsers also convert the other `Maybe` fields where they read them,
    with `fromUndefined`: 102 sites in 18 files (`format`, `default`,
-   `example`, `enums` and the limits). The constructors still call
-   `fromUndefined`, so a field that is left out reads as `nothing`. For
-   these fields each value is thus converted two times until step 2.
-   Step 2 of the same move is open: the constructor inputs become required
-   `Maybe` values, with no `undefined`, and the constructors convert
-   nothing. About 1,825 construction sites in core's tests then need the
-   values, and 17 parser sites that leave fields out (`new OasString({})`).
+   `example`, `enums` and the limits).
+   Step 2, done on 2026-12-07: each `Maybe` input of an OAS class is
+   required, with no `undefined`, and the constructors convert nothing.
+   `security`, `servers` and a server variable's `enums` are `Maybe` inputs
+   too. Each of the 28 classes with a `Maybe` input has a frozen `leftOut`
+   constant, with every `Maybe` input as `nothing`. A construction that sets
+   only some inputs spreads it first:
+   `new OasString({ ...OasString.leftOut, format: 'email' })`. 1,781 sites
+   in the tests use it, and 12 sites in the parsers and the classes.
+   The `example` and `default` of `OasUnknown`, `OasUnion` and
+   `OasIntersection` are `Maybe<JsonValue>` inputs: the parsers call
+   `toJsonValue`, and `clone` reads a value next to a reference through
+   `toSiblingValue(…, isJsonValue)`. No constructor converts a value now.
+   The stock generators construct OAS classes at 392 sites in their tests
+   and at 1 site in source (gen-shadcn-form `Table.ts`). They need `leftOut`
+   when they move to this core.
 3. The structure pass: the valibot and arktype ports added module-level
    string helpers (`toBooleanEnum`, `toEnumSyntax`, `toMemberlessEnum`);
    make them parts. Lint rules for the proven patterns.

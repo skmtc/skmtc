@@ -29,6 +29,7 @@ export type ServerVariableFields = {
  * @example Basic server variable
  * ```typescript
  * const serverVar = new OasServerVariable({
+ *   ...OasServerVariable.leftOut,
  *   default: 'api',
  *   description: 'API version subdomain',
  *   enums: ['api', 'api-staging', 'api-dev']

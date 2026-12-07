@@ -267,6 +267,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should maintain all properties after resolveOnce', () => {
       const union = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'StatusUnion',
         description: 'Union of status types',
         members: [
@@ -290,6 +291,7 @@ Deno.test('OasUnion', async t => {
   await t.step('toJsonSchema() method', async t => {
     await t.step('should convert union to OpenAPI v3 JSON format with oneOf', () => {
       const union = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'StringOrNumber',
         description: 'Either a string or number',
         members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
@@ -305,6 +307,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should include title, description, nullable when present', () => {
       const union = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'NullableUnion',
         description: 'A nullable union type',
         nullable: true,
@@ -560,6 +563,7 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'UIEvent',
         description: 'Different types of UI events',
         discriminator,
@@ -617,6 +621,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle title and description', () => {
       const union = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'PaymentMethod',
         description: 'Represents different payment methods: credit card, PayPal, or bank transfer',
         members: [new OasString(OasString.leftOut), new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut)]
@@ -730,6 +735,7 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'ApiResponse',
         description: 'Either a success or error response',
         members: [successResponse, errorResponse]
@@ -742,6 +748,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle discriminated union (tagged union pattern)', () => {
       const shapeUnion = new OasUnion({
+        ...OasUnion.leftOut,
         title: 'Shape',
         description: 'A geometric shape - either a circle or square',
         discriminator: new OasDiscriminator({

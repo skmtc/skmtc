@@ -73,9 +73,21 @@ spaces and the line breaks before and after the text. The whitespace inside
 the text stays, line breaks included. A generator adds the line breaks that
 its output needs, and does not trim.
 
-The parsers do this conversion where they read the text from the document.
-An OAS class stores the value it gets. If you make an instance yourself,
-give it the text as you want it, or `nothing`.
+The parsers make each `Maybe` value where they read the document. An OAS
+class stores the values it gets, and its constructor does not accept
+`undefined` for a `Maybe` input.
+
+To make an instance yourself, in a generator or in a test, give each `Maybe`
+input a value or `nothing`. Each class has a `leftOut` constant with all its
+`Maybe` inputs as `nothing`. Put it first, then add the inputs that you set:
+
+```ts
+new OasString(OasString.leftOut)
+new OasString({ ...OasString.leftOut, format: 'email' })
+```
+
+You cannot change `leftOut`. The class stores a text as you give it, so trim
+the text first if it can have whitespace around it.
 
 `nothing` renders `''` in a template literal. Test for it with `Nothing.is`,
 not with a truthiness test: `nothing` is an object. `toJSON()` leaves the

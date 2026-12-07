@@ -38,6 +38,7 @@ export type LinkFields = {
  * import { OasLink } from '@skmtc/core';
  *
  * const getUserByUserId = new OasLink({
+ *   ...OasLink.leftOut,
  *   operationId: 'getUser',
  *   parameters: { userId: '$response.body#/id' },
  *   description: 'The `id` of the created user is the `userId` of GET /users/{userId}'

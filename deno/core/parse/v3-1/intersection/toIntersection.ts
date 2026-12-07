@@ -1,3 +1,4 @@
+import { toJsonValue } from '@/types/JsonValue.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -89,9 +90,9 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
           readOnly,
           writeOnly,
           deprecated,
-          default: defaultValue,
+          default: toJsonValue(defaultValue),
           members: membersParsed,
-          example,
+          example: toJsonValue(example),
           extensionFields
         },
         context

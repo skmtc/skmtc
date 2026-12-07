@@ -41,6 +41,7 @@ type CreateArgs = {
  * import { ReactRouterPathParams } from '@skmtc/lang-typescript';
  *
  * const operation = new OasOperation({
+ *   ...OasOperation.leftOut,
  *   path: '/users/{id}',
  *   method: 'get',
  *   // ... other operation properties
@@ -66,6 +67,7 @@ type CreateArgs = {
  * @example Multiple path parameters
  * ```typescript
  * const complexOperation = new OasOperation({
+ *   ...OasOperation.leftOut,
  *   path: '/organizations/{orgId}/projects/{projectId}/issues/{issueId}',
  *   method: 'get',
  *   // ... other properties
@@ -93,6 +95,7 @@ type CreateArgs = {
  * @example No path parameters (empty generation)
  * ```typescript
  * const simpleOperation = new OasOperation({
+ *   ...OasOperation.leftOut,
  *   path: '/users',
  *   method: 'get',
  *   // ... other properties

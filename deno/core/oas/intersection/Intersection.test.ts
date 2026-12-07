@@ -48,6 +48,7 @@ const toObject = (name: string, fields = {}) => new OasObject({ ...OasObject.lef
 Deno.test('OasIntersection - toJsonSchema is an allOf of its members', () => {
   const { ref } = setup(() => ({}))
   const schema = new OasIntersection({
+    ...OasIntersection.leftOut,
     title: 'title',
     description: 'description',
     nullable: true,

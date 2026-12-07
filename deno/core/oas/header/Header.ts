@@ -43,14 +43,17 @@ export type HeaderFields = {
  * import { OasHeader, OasString } from '@skmtc/core';
  *
  * const authHeader = new OasHeader({
+ *   ...OasHeader.leftOut,
  *   description: 'Bearer token for API authentication',
  *   required: true,
  *   schema: new OasString({
+ *     ...OasString.leftOut,
  *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
  *     description: 'JWT bearer token'
  *   }),
  *   examples: {
  *     valid: new OasExample({
+ *       ...OasExample.leftOut,
  *       summary: 'Valid bearer token',
  *       value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *     })

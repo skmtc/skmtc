@@ -313,7 +313,7 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should recursively convert items schema', () => {
-      const itemsSchema = new OasUnknown({ title: 'User', description: 'User object' })
+      const itemsSchema = new OasUnknown({ ...OasUnknown.leftOut, title: 'User', description: 'User object' })
       const array = new OasArray({
         ...OasArray.leftOut,
         items: itemsSchema,

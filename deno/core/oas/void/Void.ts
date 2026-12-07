@@ -39,6 +39,7 @@ export type VoidFields = {
  * import { OasVoid } from '@skmtc/core';
  *
  * const emptyResponse = new OasVoid({
+ *   ...OasVoid.leftOut,
  *   title: 'No Content',
  *   description: 'Operation completed successfully with no response body'
  * });
@@ -50,23 +51,26 @@ export type VoidFields = {
  * ```typescript
  * const voidSchema = OasVoid.empty();
  *
- * // Equivalent to new OasVoid({})
+ * // Equivalent to new OasVoid(OasVoid.leftOut)
  * // Commonly used as a fallback or placeholder
  * ```
  *
  * @example In operation responses
  * ```typescript
  * const deleteOperation = new OasOperation({
+ *   ...OasOperation.leftOut,
  *   path: '/users/{id}',
  *   method: 'delete',
  *   responses: {
  *     '204': new OasResponse({
+ *       ...OasResponse.leftOut,
  *       description: 'User deleted successfully',
  *       content: {
  *         // No content for successful deletion
  *       }
  *     }),
  *     '404': new OasResponse({
+ *       ...OasResponse.leftOut,
  *       description: 'User not found'
  *     })
  *   }
@@ -90,9 +94,11 @@ export type VoidFields = {
  * @example In optional object properties
  * ```typescript
  * const userProfile = new OasObject({
+ *   ...OasObject.leftOut,
  *   properties: {
- *     name: new OasString({ description: 'User name' }),
+ *     name: new OasString({ ...OasString.leftOut, description: 'User name' }),
  *     avatar: new OasString({
+ *       ...OasString.leftOut,
  *       description: 'Avatar URL',
  *       nullable: true
  *     }),
@@ -108,18 +114,21 @@ export type VoidFields = {
  *
  * // DELETE - Resource removal
  * const deleteResponse = new OasVoid({
+ *   ...OasVoid.leftOut,
  *   title: 'Deletion Successful',
  *   description: 'Resource was successfully deleted'
  * });
  *
  * // PUT - Update with no response body
  * const updateResponse = new OasVoid({
+ *   ...OasVoid.leftOut,
  *   title: 'Update Successful',
  *   description: 'Resource was successfully updated'
  * });
  *
  * // POST - Action with no return value
  * const actionResponse = new OasVoid({
+ *   ...OasVoid.leftOut,
  *   title: 'Action Completed',
  *   description: 'Action was successfully performed'
  * });

@@ -44,14 +44,16 @@ export type PathItemFields = {
  * import { OasPathItem, OasParameter, OasString } from '@skmtc/core';
  *
  * const userPathItem = new OasPathItem({
+ *   ...OasPathItem.leftOut,
  *   summary: 'User operations',
  *   description: 'Operations for managing individual users',
  *   parameters: [
  *     new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'userId',
  *       in: 'path',
  *       required: true,
- *       schema: new OasString({ format: 'uuid' }),
+ *       schema: new OasString({ ...OasString.leftOut, format: 'uuid' }),
  *       description: 'Unique identifier for the user'
  *     })
  *   ]
@@ -61,21 +63,24 @@ export type PathItemFields = {
  * @example Path with common headers
  * ```typescript
  * const apiPathItem = new OasPathItem({
+ *   ...OasPathItem.leftOut,
  *   summary: 'API endpoint',
  *   description: 'Authenticated endpoint requiring API key',
  *   parameters: [
  *     new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'Authorization',
  *       in: 'header',
  *       required: true,
- *       schema: new OasString({ pattern: '^Bearer .+$' }),
+ *       schema: new OasString({ ...OasString.leftOut, pattern: '^Bearer .+$' }),
  *       description: 'Bearer token for authentication'
  *     }),
  *     new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'Accept-Version',
  *       in: 'header',
  *       required: false,
- *       schema: new OasString({ enum: ['v1', 'v2'] }),
+ *       schema: new OasString({ ...OasString.leftOut, enum: ['v1', 'v2'] }),
  *       description: 'API version preference'
  *     })
  *   ]
@@ -85,21 +90,24 @@ export type PathItemFields = {
  * @example RESTful resource path
  * ```typescript
  * const resourcePathItem = new OasPathItem({
+ *   ...OasPathItem.leftOut,
  *   summary: 'Product resource',
  *   description: 'CRUD operations for product management',
  *   parameters: [
  *     new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'productId',
  *       in: 'path',
  *       required: true,
- *       schema: new OasInteger({ minimum: 1 }),
+ *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1 }),
  *       description: 'Product identifier'
  *     }),
  *     new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'include',
  *       in: 'query',
  *       required: false,
- *       schema: new OasString({ enum: ['details', 'reviews', 'images'] }),
+ *       schema: new OasString({ ...OasString.leftOut, enum: ['details', 'reviews', 'images'] }),
  *       description: 'Additional data to include in response'
  *     })
  *   ]

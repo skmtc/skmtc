@@ -190,6 +190,7 @@ Deno.test('OasUnknown - toJsonSchema() with only example', () => {
 
 Deno.test('OasUnknown - toJsonSchema() ignores options parameter', () => {
   const unknown = new OasUnknown({
+    ...OasUnknown.leftOut,
     title: 'Test',
     description: 'Description'
   })
@@ -274,11 +275,8 @@ Deno.test('OasUnknown - example can be null', () => {
   assertEquals(toJsonSchema(unknown).example, null)
 })
 
-Deno.test('OasUnknown - example can be undefined', () => {
-  const unknown = new OasUnknown({
-    ...OasUnknown.leftOut,
-    example: undefined
-  })
+Deno.test('OasUnknown - an example that is left out is nothing', () => {
+  const unknown = new OasUnknown(OasUnknown.leftOut)
 
   assertEquals(unknown.example, nothing)
   assertEquals(toJsonSchema(unknown).example, undefined)
@@ -359,7 +357,6 @@ Deno.test('OasUnknown - the optional fields can be undefined, and the Maybe inpu
   const unknown = new OasUnknown({
     ...OasUnknown.leftOut,
     extensionFields: undefined,
-    example: undefined,
     nullable: undefined
   })
 

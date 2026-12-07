@@ -54,13 +54,15 @@ export type MediaTypeFields = {
  * const jsonContent = new OasMediaType({
  *   mediaType: 'application/json',
  *   schema: new OasObject({
+ *     ...OasObject.leftOut,
  *     properties: {
- *       name: new OasString(),
- *       email: new OasString({ format: 'email' })
+ *       name: new OasString(OasString.leftOut),
+ *       email: new OasString({ ...OasString.leftOut, format: 'email' })
  *     }
  *   }),
  *   examples: {
  *     user: new OasExample({
+ *       ...OasExample.leftOut,
  *       summary: 'Sample user',
  *       value: { name: 'John Doe', email: 'john@example.com' }
  *     })
@@ -73,9 +75,10 @@ export type MediaTypeFields = {
  * const fileUpload = new OasMediaType({
  *   mediaType: 'multipart/form-data',
  *   schema: new OasObject({
+ *     ...OasObject.leftOut,
  *     properties: {
- *       file: new OasString({ format: 'binary' }),
- *       description: new OasString()
+ *       file: new OasString({ ...OasString.leftOut, format: 'binary' }),
+ *       description: new OasString(OasString.leftOut)
  *     }
  *   }),
  *   encoding: {
@@ -92,12 +95,14 @@ export type MediaTypeFields = {
  * const xmlContent = new OasMediaType({
  *   mediaType: 'application/xml',
  *   schema: new OasObject({
+ *     ...OasObject.leftOut,
  *     properties: {
  *       product: new OasRef({ $ref: '#/components/schemas/Product' })
  *     }
  *   }),
  *   examples: {
  *     sample: new OasExample({
+ *       ...OasExample.leftOut,
  *       value: '<product><name>Widget</name><price>19.99</price></product>'
  *     })
  *   }

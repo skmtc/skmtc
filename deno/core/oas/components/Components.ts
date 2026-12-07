@@ -109,20 +109,23 @@ const withoutEntry = <K extends string, T>(
  * const components = new OasComponents({
  *   schemas: {
  *     User: new OasObject({
+ *       ...OasObject.leftOut,
  *       properties: {
- *         id: new OasString(),
- *         name: new OasString()
+ *         id: new OasString(OasString.leftOut),
+ *         name: new OasString(OasString.leftOut)
  *       }
  *     }),
  *     Product: new OasObject({
+ *       ...OasObject.leftOut,
  *       properties: {
- *         id: new OasString(),
- *         price: new OasNumber()
+ *         id: new OasString(OasString.leftOut),
+ *         price: new OasNumber(OasNumber.leftOut)
  *       }
  *     })
  *   },
  *   responses: {
  *     NotFound: new OasResponse({
+ *       ...OasResponse.leftOut,
  *       description: '404 - Resource not found'
  *     })
  *   }
@@ -156,14 +159,16 @@ const withoutEntry = <K extends string, T>(
  * const components = new OasComponents({
  *   parameters: {
  *     PageSize: new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'pageSize',
  *       in: 'query',
- *       schema: new OasInteger({ minimum: 1, maximum: 100, default: 20 })
+ *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1, maximum: 100, default: 20 })
  *     }),
  *     PageNumber: new OasParameter({
+ *       ...OasParameter.leftOut,
  *       name: 'page',
  *       in: 'query',
- *       schema: new OasInteger({ minimum: 1, default: 1 })
+ *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1, default: 1 })
  *     })
  *   }
  * });
@@ -178,27 +183,32 @@ const withoutEntry = <K extends string, T>(
  * const components = new OasComponents({
  *   responses: {
  *     Success: new OasResponse({
+ *       ...OasResponse.leftOut,
  *       description: 'Successful operation',
  *       content: {
  *         'application/json': {
  *           schema: new OasObject({
+ *             ...OasObject.leftOut,
  *             properties: {
- *               success: new OasBoolean({ default: true }),
- *               data: new OasObject({ additionalProperties: true })
+ *               success: new OasBoolean({ ...OasBoolean.leftOut, default: true }),
+ *               data: new OasObject({ ...OasObject.leftOut, additionalProperties: true })
  *             }
  *           })
  *         }
  *       }
  *     }),
  *     ValidationError: new OasResponse({
+ *       ...OasResponse.leftOut,
  *       description: 'Validation failed',
  *       content: {
  *         'application/json': {
  *           schema: new OasObject({
+ *             ...OasObject.leftOut,
  *             properties: {
- *               error: new OasString(),
+ *               error: new OasString(OasString.leftOut),
  *               details: new OasArray({
- *                 items: new OasString()
+ *                 ...OasArray.leftOut,
+ *                 items: new OasString(OasString.leftOut)
  *               })
  *             }
  *           })

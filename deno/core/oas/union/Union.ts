@@ -1,9 +1,9 @@
 import { emptyRecord } from '@/helpers/empty.ts'
-import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
+import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingValue, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -29,9 +29,9 @@ export type UnionFields = {
   /** Discriminator object for creating tagged unions */
   discriminator?: OasDiscriminator
   /** Example value for the union */
-  example?: unknown
+  example: Maybe<JsonValue>
   /** Default value for the union */
-  default?: unknown
+  default: Maybe<JsonValue>
   /** Array of schemas that make up the union members */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
@@ -62,11 +62,12 @@ export type UnionFields = {
  * import { OasUnion, OasString, OasInteger } from '@skmtc/core';
  *
  * const stringOrNumber = new OasUnion({
+ *   ...OasUnion.leftOut,
  *   title: 'StringOrNumber',
  *   description: 'A value that can be either a string or number',
  *   members: [
- *     new OasString({ title: 'String Value' }),
- *     new OasInteger({ title: 'Integer Value' })
+ *     new OasString({ ...OasString.leftOut, title: 'String Value' }),
+ *     new OasInteger({ ...OasInteger.leftOut, title: 'Integer Value' })
  *   ]
  * });
  *
@@ -76,6 +77,7 @@ export type UnionFields = {
  * @example Discriminated union (tagged union)
  * ```typescript
  * const shape = new OasUnion({
+ *   ...OasUnion.leftOut,
  *   title: 'Shape',
  *   description: 'Different types of geometric shapes',
  *   discriminator: new OasDiscriminator({
@@ -97,11 +99,12 @@ export type UnionFields = {
  * @example Nullable union
  * ```typescript
  * const nullableStatus = new OasUnion({
+ *   ...OasUnion.leftOut,
  *   title: 'NullableStatus',
  *   nullable: true,
  *   members: [
- *     new OasString({ enum: ['active', 'inactive'] }),
- *     new OasString({ enum: ['pending', 'suspended'] })
+ *     new OasString({ ...OasString.leftOut, enum: ['active', 'inactive'] }),
+ *     new OasString({ ...OasString.leftOut, enum: ['pending', 'suspended'] })
  *   ],
  *   default: null
  * });
@@ -112,21 +115,24 @@ export type UnionFields = {
  * @example Complex nested union
  * ```typescript
  * const apiResponse = new OasUnion({
+ *   ...OasUnion.leftOut,
  *   title: 'ApiResponse',
  *   description: 'Response from API endpoint',
  *   members: [
  *     new OasObject({
+ *       ...OasObject.leftOut,
  *       title: 'SuccessResponse',
  *       properties: {
- *         success: new OasBoolean({ default: true }),
- *         data: new OasObject({ additionalProperties: true })
+ *         success: new OasBoolean({ ...OasBoolean.leftOut, default: true }),
+ *         data: new OasObject({ ...OasObject.leftOut, additionalProperties: true })
  *       }
  *     }),
  *     new OasObject({
+ *       ...OasObject.leftOut,
  *       title: 'ErrorResponse',
  *       properties: {
- *         error: new OasString(),
- *         code: new OasInteger()
+ *         error: new OasString(OasString.leftOut),
+ *         code: new OasInteger(OasInteger.leftOut)
  *       }
  *     })
  *   ]
@@ -138,6 +144,7 @@ export type UnionFields = {
  * @example Using with references
  * ```typescript
  * const userOrAdmin = new OasUnion({
+ *   ...OasUnion.leftOut,
  *   title: 'UserOrAdmin',
  *   description: 'Either a regular user or an admin user',
  *   members: [
@@ -154,7 +161,9 @@ export class OasUnion extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
   static readonly leftOut = Object.freeze({
     title: nothing,
-    description: nothing
+    description: nothing,
+    example: nothing,
+    default: nothing
   })
 
   /**
@@ -218,8 +227,8 @@ export class OasUnion extends OasBase {
     this.discriminator = fields.discriminator
     this.members = fields.members
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = toJsonValue(fields.example)
-    this.default = toJsonValue(fields.default)
+    this.example = fields.example
+    this.default = fields.default
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -247,12 +256,12 @@ export class OasUnion extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(ref?.example, this.example),
+      example: firstDefined(toSiblingValue(ref?.example, isJsonValue), this.example),
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,
       members: this.members,
-      default: firstDefined(ref?.default, this.default),
+      default: firstDefined(toSiblingValue(ref?.default, isJsonValue), this.default),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

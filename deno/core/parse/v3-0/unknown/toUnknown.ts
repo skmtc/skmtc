@@ -1,3 +1,4 @@
+import { toJsonValue } from '@/types/JsonValue.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -31,7 +32,7 @@ export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnk
           description: toProse(description),
           nullable,
           extensionFields,
-          example
+          example: toJsonValue(example)
         },
         context
       )

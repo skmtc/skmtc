@@ -10,10 +10,10 @@ import type { Method } from '@/types/Method.ts'
  *
  * @example
  * ```typescript
- * const getOp = new OasOperation({ method: 'get', path: '/users' });
+ * const getOp = new OasOperation({ ...OasOperation.leftOut, method: 'get', path: '/users' });
  * console.log(toEndpointType(getOp)); // 'query'
  *
- * const postOp = new OasOperation({ method: 'post', path: '/users' });
+ * const postOp = new OasOperation({ ...OasOperation.leftOut, method: 'post', path: '/users' });
  * console.log(toEndpointType(postOp)); // 'mutation'
  * ```
  */
@@ -30,7 +30,7 @@ export const toEndpointType = (operation: OasOperation): 'query' | 'mutation' =>
  *
  * @example
  * ```typescript
- * const op = new OasOperation({ method: 'post', path: '/users/{id}/profile' });
+ * const op = new OasOperation({ ...OasOperation.leftOut, method: 'post', path: '/users/{id}/profile' });
  * console.log(toEndpointName(op)); // 'createApiUsersIdProfile'
  * ```
  */
@@ -50,7 +50,7 @@ export const toEndpointName = (operation: OasOperation): string => {
  *
  * @example
  * ```typescript
- * const op = new OasOperation({ method: 'get', path: '/users' });
+ * const op = new OasOperation({ ...OasOperation.leftOut, method: 'get', path: '/users' });
  * console.log(toResponseName(op)); // 'getApiUsersResponse'
  * ```
  */
@@ -68,7 +68,7 @@ export const toResponseName = (operation: OasOperation): string => {
  *
  * @example
  * ```typescript
- * const op = new OasOperation({ method: 'put', path: '/users/{id}' });
+ * const op = new OasOperation({ ...OasOperation.leftOut, method: 'put', path: '/users/{id}' });
  * console.log(toArgsName(op)); // 'updateApiUsersIdArgs'
  * ```
  */

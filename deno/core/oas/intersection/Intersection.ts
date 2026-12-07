@@ -1,11 +1,11 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
+import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
-import { toChangedObjectKeywords, toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
+import { toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue, firstDefined } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
@@ -33,9 +33,9 @@ export type IntersectionFields = {
   /** Whether the value is deprecated */
   deprecated?: boolean
   /** Example value */
-  example?: unknown
+  example: Maybe<JsonValue>
   /** Default value */
-  default?: unknown
+  default: Maybe<JsonValue>
   /** The schemas a value matches all of */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
@@ -62,7 +62,9 @@ export class OasIntersection extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
   static readonly leftOut = Object.freeze({
     title: nothing,
-    description: nothing
+    description: nothing,
+    example: nothing,
+    default: nothing
   })
 
   /**
@@ -114,8 +116,8 @@ export class OasIntersection extends OasBase {
     this.deprecated = fields.deprecated
     this.members = fields.members
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = toJsonValue(fields.example)
-    this.default = toJsonValue(fields.default)
+    this.example = fields.example
+    this.default = fields.default
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -191,14 +193,14 @@ export class OasIntersection extends OasBase {
   clone(ref?: OasRef<'schema'>): OasIntersection {
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(ref?.example, this.example),
+      example: firstDefined(toSiblingValue(ref?.example, isJsonValue), this.example),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
       members: ref !== undefined && toChangedObjectKeywords(this, ref).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
-      default: firstDefined(ref?.default, this.default)
+      default: firstDefined(toSiblingValue(ref?.default, isJsonValue), this.default)
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

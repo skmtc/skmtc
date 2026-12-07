@@ -69,11 +69,13 @@ export type ParameterFields = {
  * import { OasParameter, OasString } from '@skmtc/core';
  *
  * const userIdParam = new OasParameter({
+ *   ...OasParameter.leftOut,
  *   name: 'userId',
  *   location: 'path',
  *   description: 'Unique identifier for the user',
  *   required: true,
  *   schema: new OasString({
+ *     ...OasString.leftOut,
  *     pattern: '^[0-9a-f]{24}$',
  *     example: '507f1f77bcf86cd799439011'
  *   }),
@@ -87,11 +89,13 @@ export type ParameterFields = {
  * @example Query parameter with validation
  * ```typescript
  * const pageSizeParam = new OasParameter({
+ *   ...OasParameter.leftOut,
  *   name: 'pageSize',
  *   location: 'query',
  *   description: 'Number of items to return per page',
  *   required: false,
  *   schema: new OasInteger({
+ *     ...OasInteger.leftOut,
  *     minimum: 1,
  *     maximum: 100,
  *     default: 20
@@ -99,9 +103,9 @@ export type ParameterFields = {
  *   style: 'form',
  *   explode: true,
  *   examples: {
- *     small: new OasExample({ value: 10 }),
- *     medium: new OasExample({ value: 25 }),
- *     large: new OasExample({ value: 50 })
+ *     small: new OasExample({ ...OasExample.leftOut, value: 10 }),
+ *     medium: new OasExample({ ...OasExample.leftOut, value: 25 }),
+ *     large: new OasExample({ ...OasExample.leftOut, value: 50 })
  *   }
  * });
  *
@@ -111,11 +115,13 @@ export type ParameterFields = {
  * @example Header parameter
  * ```typescript
  * const authHeaderParam = new OasParameter({
+ *   ...OasParameter.leftOut,
  *   name: 'Authorization',
  *   location: 'header',
  *   description: 'Bearer token for authentication',
  *   required: true,
  *   schema: new OasString({
+ *     ...OasString.leftOut,
  *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
  *     example: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *   }),
@@ -127,6 +133,7 @@ export type ParameterFields = {
  * @example Complex parameter with content
  * ```typescript
  * const filterParam = new OasParameter({
+ *   ...OasParameter.leftOut,
  *   name: 'filter',
  *   location: 'query',
  *   description: 'Complex filter object',
@@ -134,12 +141,14 @@ export type ParameterFields = {
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
+ *         ...OasObject.leftOut,
  *         properties: {
- *           category: new OasString(),
+ *           category: new OasString(OasString.leftOut),
  *           priceRange: new OasObject({
+ *             ...OasObject.leftOut,
  *             properties: {
- *               min: new OasNumber(),
- *               max: new OasNumber()
+ *               min: new OasNumber(OasNumber.leftOut),
+ *               max: new OasNumber(OasNumber.leftOut)
  *             }
  *           })
  *         }
@@ -156,12 +165,14 @@ export type ParameterFields = {
  * @example Array parameter with explode
  * ```typescript
  * const tagsParam = new OasParameter({
+ *   ...OasParameter.leftOut,
  *   name: 'tags',
  *   location: 'query',
  *   description: 'Filter by multiple tags',
  *   required: false,
  *   schema: new OasArray({
- *     items: new OasString(),
+ *     ...OasArray.leftOut,
+ *     items: new OasString(OasString.leftOut),
  *     minItems: 1,
  *     maxItems: 10
  *   }),
@@ -176,11 +187,13 @@ export type ParameterFields = {
  * @example Cookie parameter
  * ```typescript
  * const sessionParam = new OasParameter({
+ *   ...OasParameter.leftOut,
  *   name: 'sessionId',
  *   location: 'cookie',
  *   description: 'Session identifier cookie',
  *   required: false,
  *   schema: new OasString({
+ *     ...OasString.leftOut,
  *     minLength: 32,
  *     maxLength: 128
  *   }),
