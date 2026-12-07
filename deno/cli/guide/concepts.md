@@ -93,13 +93,27 @@ skmtc <cmd> -h      # full flags for one command
 ```
 
 The newer commands' help descriptions (`deploy`, `promote`, `push`,
-`pull`, `api publish`, `api link`) carry their full semantics — read them
-there rather than guessing from the names. One naming trap help
+`pull`, `api publish`, `api link`, `api source`, `api source set`) carry
+their full semantics — read them there rather than guessing from the
+names. One naming trap help
 cannot intercept: a stack is **deployed, not published**. `skmtc
 deploy` stores a new immutable semver version and deploys it in one
 step. Deploying
 never moves the stack's `production` alias. `skmtc promote` moves it,
 and to go back, you promote the earlier version.
+
+A second trap: `skmtc api publish` uploads a revision, and the hub
+never fetches an upload again, so the API goes stale. To keep an API
+current from a URL, set its live source:
+
+```bash
+skmtc api source --api @acme/pets                  # the URL the hub fetches, or none
+skmtc api source set <url> --api @acme/pets        # make <url> the only live source
+```
+
+`set` needs a token with the `write:catalog` scope. It replaces any
+earlier live source, and exits 0 when the hub's first fetch fails:
+the source is set, and the output prints the error.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace

@@ -63,6 +63,12 @@ directly).
 | [`project`](../reference/cli/project.md) | project | create / remove a hub project from the local setup |
 | [`api publish`](../reference/cli/api.md) | API revision | OpenAPI document → new revision of a hub API |
 | [`api link`](../reference/cli/api.md#skmtc-api-link) | link request | GitHub repository + workflow → request page for an API admin |
+| [`api source`](../reference/cli/api.md#skmtc-api-source) | API source | hub API → the URL it fetches, last check and result (read only) |
+| [`api source set`](../reference/cli/api.md#skmtc-api-source-set-url) | API source | URL → the only live source of a hub API, which the hub fetches again for changes |
+
+`api publish` uploads a revision, and the hub never fetches an upload
+again. An API that must stay current gets a live source with
+`api source set`.
 
 ## The division of labor
 
