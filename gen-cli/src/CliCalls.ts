@@ -48,12 +48,13 @@ type CliMaybeTextArgs = {
 
 /** A call that takes one text. A command with no text for it does not have the call. */
 abstract class CliTextCall extends TsSnippet {
+  /** The text, with no whitespace around it. */
   text: string
 
   constructor({ context, text }: CliTextArgs) {
     super({ context })
 
-    this.text = text
+    this.text = text.trim()
   }
 
   /** The call, or `nothing` when there is no text. */

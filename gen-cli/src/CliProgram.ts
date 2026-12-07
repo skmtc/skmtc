@@ -1,4 +1,4 @@
-import { type GenerateContextType, List as Words, type Maybe } from '@skmtc/core'
+import { fromUndefined, type GenerateContextType, List as Words, type Maybe } from '@skmtc/core'
 import { createVariable, defineAndRegister, List } from '@skmtc/lang-typescript'
 import { CliApi } from './CliApi.ts'
 import {
@@ -10,7 +10,6 @@ import {
   CliSortHelp,
   CliVersion,
 } from './CliCalls.ts'
-import { CliProse } from './CliProse.ts'
 import { CliParent } from './CliParent.ts'
 import { GroupCatalog } from './GroupCatalog.ts'
 import { API_FILE, CLI_ROOT, LIB_LAZY } from './paths.ts'
@@ -56,7 +55,7 @@ export class CliProgram extends CliParent {
 
     this.newCommand = new CliNewCommand({ context, cliName: settings.bin })
     this.version = new CliVersion({ context, text: settings.version })
-    this.description = CliDescription.from({ context, text: new CliProse({ text: settings.description }).text })
+    this.description = CliDescription.from({ context, text: settings.description })
     this.schemaHelp = new CliHelpAfter({
       context,
       text: 'To see the request a command sends, without sending it, run the command with --schema.',
@@ -75,7 +74,7 @@ export class CliProgram extends CliParent {
           context,
           cliName: option,
           short,
-          description: `${new Words([new CliProse({ text: description }).text, `(else ${env})`], ' ')}`,
+          description: `${new Words([fromUndefined(description), `(else ${env})`], ' ')}`,
         })
       ),
       { separator: '\n  ' },

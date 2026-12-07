@@ -1,11 +1,11 @@
-import type { GenerateContextType, Maybe } from '@skmtc/core'
+import { fromUndefined, type GenerateContextType, type Maybe } from '@skmtc/core'
 import { List } from '@skmtc/lang-typescript'
 import { CliDescription, CliExitOverride, CliHelpAfter, CliNewCommand, CliSortHelp } from './CliCalls.ts'
 import { addChild } from './CliChildRef.ts'
 import { CliParent } from './CliParent.ts'
 import { CliSlot } from './CliSlot.ts'
 import type { GroupPath } from './CommandPath.ts'
-import { GroupAbout } from './GroupAbout.ts'
+import type { GroupHelp } from './enrichments.ts'
 
 /** Arguments for {@link CliGroup}. */
 type CliGroupArgs = {
@@ -32,13 +32,15 @@ export class CliGroup extends CliParent {
     // First: a name clash fails before this group registers anything. The
     // slot also finds or creates the parent, whose catalog this group shares.
     const slot = new CliSlot({ context, parentPath: path.toParent(), cliName: path.name.kebab })
-    const about = new GroupAbout({ help: slot.parent.catalog.byKey.get(path.key) ?? {} })
+    // The group's help from the catalog. A group with none has no texts.
+    const help: Partial<GroupHelp> = slot.parent.catalog.byKey.get(path.key) ?? {}
+    const description = fromUndefined(help.description)
 
     super({ context, catalog: slot.parent.catalog, children: new List([], { separator: '\n  ' }) })
 
     this.newCommand = new CliNewCommand({ context, cliName: path.name.kebab })
-    this.description = CliDescription.from({ context, text: about.description })
-    this.epilogue = CliHelpAfter.from({ context, text: about.epilogue })
+    this.description = CliDescription.from({ context, text: description })
+    this.epilogue = CliHelpAfter.from({ context, text: fromUndefined(help.epilogue) })
     this.sortHelp = new CliSortHelp({ context })
     this.exitOverride = new CliExitOverride({ context, destinationPath: path.indexFile })
 
@@ -50,7 +52,7 @@ export class CliGroup extends CliParent {
       identifier: path.identifier,
       exportPath: path.indexFile,
       hidden: false,
-      summary: `${about.description}`,
+      summary: `${description}`.trim(),
     })
   }
 

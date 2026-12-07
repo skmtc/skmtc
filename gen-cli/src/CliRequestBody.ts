@@ -1,7 +1,10 @@
 import {
   type CustomValue,
+  fromUndefined,
   isEmpty,
   type Maybe,
+  Nothing,
+  nothing,
   type OasObject,
   type OasOperation,
   type OasRef,
@@ -10,7 +13,6 @@ import {
   type OasUnion,
 } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
-import { CliProse } from './CliProse.ts'
 import { CliFieldName, CliPropertyField, CliPropertyRename } from './CliField.ts'
 import { CliWords } from './CliWords.ts'
 import type { PropertyOverride, Scalar } from './enrichments.ts'
@@ -692,7 +694,9 @@ export class CliRequestBody {
     this.defaultMediaType = media.defaultMediaType
     this.supported = !this.present || this.mediaTypes.length > 0
     this.required = requestBody?.required ?? false
-    this.description = new CliProse({ text: requestBody?.description }).text
+    const description = fromUndefined(requestBody?.description)
+
+    this.description = Nothing.is(description) ? nothing : description.trim()
     this.schema = content.schema
     this.fields = content.fields
     this.parts = content.parts
