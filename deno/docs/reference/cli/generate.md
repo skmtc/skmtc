@@ -58,13 +58,12 @@ project's config file. Later runs then need no schema argument.
 
 ### `-w, --watch`
 
-Poll the schema source for changes and regenerate. Long-running.
-**Mutually exclusive with `--json`** — passing both exits with code
-2 and a recipe error.
+The command does one run, then one more run after each change. It
+continues until you press `Ctrl+C`. See [Watch mode](#watch-mode).
 
-For watching *generator source code* changes (the case during local
-generator development), use [`skmtc dev`](dev.md) instead — it
-watches the project tree, not just the schema.
+Do not use `--watch` with `--json`, `--save` or `--typecheck`. Each of
+these flags is for one run that ends. The command exits with code 2 and
+a recipe error.
 
 ### `--typecheck`
 
@@ -144,7 +143,7 @@ debugger to attach.
 ### `--json`
 
 Write a single structured JSON object to stdout. Implies `--no-input`.
-Mutually exclusive with `--watch`.
+Do not use it with `--watch`.
 
 The engine writes its log lines, such as a `[WARN]` line for a parse
 warning, to stderr, so you can pipe stdout to `jq`. The parse issues
@@ -222,6 +221,58 @@ the number 15, and it read `0o17` as a string.
   `generateLocal` directly (no Ink UI).
 - Neither set in interactive mode → mounts the Ink prompt.
 - Neither set in strict mode → exits 2 with a recipe error.
+
+### Watch mode
+
+With `--watch`, the command generates one time and then watches these
+paths:
+
+- The project folder, `.skmtc/<project>/`. This holds the source of
+  each cloned generator and the project `deno.json`.
+- The schema, when it is a local file.
+- Each overlay that is a local file.
+
+The command does not watch a schema or an overlay from a URL.
+
+A change to a watched path starts a run. Each run reads the project
+config and the schema again, builds the bundle, and generates. Only the
+first run can use the `bundle.js` on disk.
+
+| Change | Starts a run? |
+|---|---|
+| Edit, add or delete a file of a cloned generator | Yes |
+| Edit the project `deno.json` | Yes |
+| Edit the schema file or an overlay file | Yes |
+| Edit `skmtc.config.json` | No. The next run reads it. |
+
+These paths in the project folder start no run:
+
+- `.settings/`, `bundle.js` and `worker.ts`. A run writes them.
+- `.skmtc-stack-*`. These are temporary files of `install` and
+  `clone`.
+- `node_modules/` and `.git/`.
+
+The command waits 250 ms after the last change before it starts a run.
+Thus, a group of saves from an editor starts one run. A change during a
+run starts one more run after it.
+
+A run that fails prints its error with a time, and the command
+continues. Correct the file and save it again.
+
+Each line of the output starts with the time:
+
+```
+[18:19:02] bundling…
+[18:19:02] bundled in 5ms · generating…
+[18:19:02] generated 1 files in 27ms
+[18:19:02] watching /app/.skmtc/my-api
+[18:19:02] watching /app/openapi.json
+[18:19:03] changed: /app/openapi.json
+```
+
+A run with `--watch` and no schema source is not a watch run. In a
+terminal, the Ink prompt asks for the schema. In strict mode, the
+command exits 2.
 
 ### The bundle is built when its inputs change
 
@@ -487,14 +538,15 @@ skmtc generate my-api --json --no-input
 skmtc generate my-api --json --typecheck --tsc-cmd "pnpm exec tsc"
 ```
 
-### Watch mode (interactive)
+### Watch mode while you edit a cloned generator
 
 ```bash
-skmtc generate my-api --watch
+skmtc clone my-api -g @skmtc/gen-shadcn-form --json
+skmtc generate my-api ./schema.json --watch
 ```
 
-Long-running. Polls the schema URL/path for changes; regenerates on
-modification.
+Each save of a file in `.skmtc/my-api/gen-shadcn-form/` builds the
+bundle and generates again. Press `Ctrl+C` to stop.
 
 ### Source pinned in skmtc.config.json
 
@@ -512,7 +564,10 @@ No schema argument needed.
 |---|---|
 | `0` | Success — no fatal parse issues, typecheck (if requested) passed |
 | `1` | Fatal parseIssue at level `error`, OR `--typecheck` returned `type: "failed"`, OR worker error, OR the bundle build failed, OR the module graph holds more than one copy of `@skmtc/core` or a `@skmtc/lang-*` package, OR the schema could not be read (for a URL: a status that is not 2xx, or a body that is not a schema) |
-| `2` | Required argument missing (recipe error on stderr), OR `--json` and `--watch` both passed |
+| `2` | Required argument missing (recipe error on stderr), OR `--watch` passed with `--json`, `--save` or `--typecheck` |
+
+With `--watch`, the command exits 0 on `Ctrl+C`. A run that fails does
+not end it.
 
 ## Worker-side failures
 
@@ -530,7 +585,6 @@ exists and the operator can inspect `parseIssues` for the cause.
 ## See also
 
 - [`skmtc bundle`](bundle.md) — build the bundle without generating
-- [`skmtc dev`](dev.md) — watch-mode for generator source changes
 - [`skmtc doctor`](doctor.md) — diagnose setup before generating
 - [manifest format](../manifest-format.md) — what the run produced
 - [error codes](../error-codes.md) — interpret `parseIssues`

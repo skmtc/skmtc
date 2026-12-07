@@ -835,7 +835,7 @@
         },
         {
           "flag": "-w, --watch",
-          "description": "Watch schema for changes (incompatible with --json)."
+          "description": "Generate, then generate again after each change to the project folder, the schema file or an overlay file. Builds the bundle for each run. Cannot be used with --json, --save or --typecheck."
         },
         {
           "flag": "--typecheck",
@@ -879,7 +879,7 @@
         }
       ],
       "agentMode": "full",
-      "jsonOutput": "```jsonc\n{\n  \"type\": \"generated\",\n  \"projectName\": \"my-api\",\n  \"basePath\": \"mobile-app/src\",\n  \"manifestPath\": \".skmtc/my-api/.settings/manifest.json\",\n  // stats.tokens: only with --count-tokens (never null; test for the key)\n  \"stats\": { \"tokens\": 201029, \"lines\": 1234, \"files\": 753, \"totalTimeMs\": 180 },\n  \"files\": [\"mobile-app/src/types/User.generated.ts\", \"...\"],\n  // errors: array of paths through manifest.results ending at 'error' leaves.\n  // Shape: [traceId, spanId, \"generate\", generatorId, ...item, \"variant\", variant]\n  // item: path, method (OAS) | \"webhook\", name, method | refName (model)\n  \"errors\": [\n    [\"trace-1778185255674\", \"span-1778185255674\", \"generate\",\n     \"@skmtc/gen-zod\", \"BrokenModel\", \"variant\", \"main\"]\n  ],\n  \"parseIssues\": [\n    { \"protocol\": \"oas\", \"level\": \"warning\", \"type\": \"MISSING_OBJECT_TYPE\",\n      \"location\": \"components:schemas:User\", \"message\": \"...\" }\n  ]\n}\n```\n\nWhen `generate` cannot read the schema or apply an overlay, it prints\nthis object and exits `1`. A bundle that does not build, and `--save`\nwith no config to write, print on stderr only:\n\n```jsonc\n{ \"type\": \"failed\", \"projectName\": \"my-api\", \"stage\": \"schema\", \"reason\": \"could not apply the overlays: ...\" }\n```\n\nWith `--typecheck`, gains a `typecheck` field (`{ type: \"passed\" | \"failed\" | \"no-tsconfig\" | \"tsc-error\" | \"skipped\", ... }`).\nA `failed` typecheck → exit 1; generated files stay on disk.\n\nWith `--save`, gains a `savedSource` field (`{ source, configPath, changed, stored }`):\nthe schema argument, the config file it was written to, and `changed: false`\nwhen that source was already stored. `stored: false` when the run had an\n`error` level issue: the source is then not written, and exit is 1.\n\n`stats.tokens` is there only with `--count-tokens`, which counts the\nGPT tokens of the output. Without the flag the run does not load the\ntokenizer, and the summary line is\n`Generated <files> files[ under <basePath>] in <time>ms.`.\n\n**`--watch` and `--json` are mutually exclusive.** `--json` writes a\nsingle result and exits; `--watch` is a long-running stream. Passing\nboth → exit 2 with a recipe error.",
+      "jsonOutput": "```jsonc\n{\n  \"type\": \"generated\",\n  \"projectName\": \"my-api\",\n  \"basePath\": \"mobile-app/src\",\n  \"manifestPath\": \".skmtc/my-api/.settings/manifest.json\",\n  // stats.tokens: only with --count-tokens (never null; test for the key)\n  \"stats\": { \"tokens\": 201029, \"lines\": 1234, \"files\": 753, \"totalTimeMs\": 180 },\n  \"files\": [\"mobile-app/src/types/User.generated.ts\", \"...\"],\n  // errors: array of paths through manifest.results ending at 'error' leaves.\n  // Shape: [traceId, spanId, \"generate\", generatorId, ...item, \"variant\", variant]\n  // item: path, method (OAS) | \"webhook\", name, method | refName (model)\n  \"errors\": [\n    [\"trace-1778185255674\", \"span-1778185255674\", \"generate\",\n     \"@skmtc/gen-zod\", \"BrokenModel\", \"variant\", \"main\"]\n  ],\n  \"parseIssues\": [\n    { \"protocol\": \"oas\", \"level\": \"warning\", \"type\": \"MISSING_OBJECT_TYPE\",\n      \"location\": \"components:schemas:User\", \"message\": \"...\" }\n  ]\n}\n```\n\nWhen `generate` cannot read the schema or apply an overlay, it prints\nthis object and exits `1`. A bundle that does not build, and `--save`\nwith no config to write, print on stderr only:\n\n```jsonc\n{ \"type\": \"failed\", \"projectName\": \"my-api\", \"stage\": \"schema\", \"reason\": \"could not apply the overlays: ...\" }\n```\n\nWith `--typecheck`, gains a `typecheck` field (`{ type: \"passed\" | \"failed\" | \"no-tsconfig\" | \"tsc-error\" | \"skipped\", ... }`).\nA `failed` typecheck → exit 1; generated files stay on disk.\n\nWith `--save`, gains a `savedSource` field (`{ source, configPath, changed, stored }`):\nthe schema argument, the config file it was written to, and `changed: false`\nwhen that source was already stored. `stored: false` when the run had an\n`error` level issue: the source is then not written, and exit is 1.\n\n`stats.tokens` is there only with `--count-tokens`, which counts the\nGPT tokens of the output. Without the flag the run does not load the\ntokenizer, and the summary line is\n`Generated <files> files[ under <basePath>] in <time>ms.`.\n\n**`--watch` takes no `--json`, `--save` or `--typecheck`.** Each of\nthese is for one run that ends; `--watch` runs until you stop it. Passing\none with `--watch` → exit 2 with a recipe error.\n\n**`generate <project> --watch`** generates, then generates again after\neach change to the project folder (`.skmtc/<project>/`), the schema\nfile or an overlay file. Each run reads the config again and builds the\nbundle. It prints lines with a time, such as\n`[18:19:02] generated 12 files in 27ms`, and no JSON. A run that fails\nprints `error: <message>` and the command goes on. `Ctrl+C` exits 0.",
       "guideTopics": [
         {
           "id": "model",
@@ -906,33 +906,16 @@
           "summary": "Store the schema source, so generate needs no schema argument"
         },
         {
+          "id": "customize",
+          "summary": "Clone a published generator into the project and edit it"
+        },
+        {
           "id": "local-generator",
           "summary": "Register generator source that is already on disk"
         },
         {
           "id": "ci",
           "summary": "Install a pinned CLI and generate in CI"
-        },
-        {
-          "id": "overlays",
-          "summary": "Change the schema with OpenAPI Overlays before generation"
-        }
-      ]
-    },
-    {
-      "name": "dev",
-      "description": "Watch project files; rebundle + regenerate on change",
-      "args": [
-        "<project>",
-        "[schema]"
-      ],
-      "flags": [],
-      "agentMode": "none",
-      "jsonOutput": null,
-      "guideTopics": [
-        {
-          "id": "customize",
-          "summary": "Clone a published generator into the project and edit it"
         },
         {
           "id": "overlays",

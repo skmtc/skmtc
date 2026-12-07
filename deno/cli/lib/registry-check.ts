@@ -10,7 +10,6 @@
 // (`--offline` skips all three outright).
 export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<string>([
   'generate',
-  'dev',
   'doctor',
   'agent-context',
   // guide prints text that is part of the binary.

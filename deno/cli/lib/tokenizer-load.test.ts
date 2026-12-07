@@ -102,7 +102,7 @@ const loadsTokenizer = (specifiers: Set<string>): boolean =>
 // The commands that print generation stats, and the modules that make them.
 const roots = [
   '@/commands/generate-switch.ts',
-  '@/commands/dev.ts',
+  '@/lib/generate-watch.ts',
   '@/lib/generate-local.ts',
   '@/lib/generate.ts',
   '@/lib/generationStats.ts'

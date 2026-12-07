@@ -12,6 +12,8 @@ import { createBundle } from '@/lib/create-bundle.ts'
 import { openBundleProject } from '@/lib/bundle-project.ts'
 import { Manager } from '@/lib/manager.ts'
 import type { generateLocal } from '@/lib/generate-local.ts'
+import type { generateWatch } from '@/lib/generate-watch.ts'
+import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
 import { runTypecheck } from '@/lib/typecheck.ts'
 import { offerConfigMigrations } from '@/lib/config-migration-offer.ts'
 import { saveSource, type SaveReport, toSaveBlocker } from '@/lib/save-source.ts'
@@ -51,6 +53,8 @@ type GenerateSwitchArgs = {
   overlays?: string[]
   /** Override for the generation run — tests stub this to skip the worker. */
   generateLocalFn?: typeof generateLocal
+  /** Override for the watch run — tests stub this: the real one does not return. */
+  generateWatchFn?: typeof generateWatch
 }
 
 const SAVE_USAGE = 'skmtc generate <project> <schema> --save'
@@ -102,6 +106,21 @@ const saveSchemaSource = ({ projectPath, source, runFailed }: SaveSchemaSourceAr
   return saved
 }
 
+type ToWatchSourceArgs = Pick<GenerateSwitchArgs, 'projectName' | 'schemaSourceString'>
+
+/**
+ * The schema source of a watch run: the `<schema>` argument, or `source` of
+ * the project config. `undefined` when the name is no project or there is no
+ * source: a watch run then has nothing to generate from.
+ */
+const toWatchSource = ({ projectName, schemaSourceString }: ToWatchSourceArgs): string | undefined => {
+  if (!isProjectName(projectName)) {
+    return undefined
+  }
+
+  return schemaSourceString || toClientJsonContents(toProjectPath(projectName))?.source
+}
+
 export const generateSwitch = async ({
   projectName,
   schemaSourceString,
@@ -115,7 +134,8 @@ export const generateSwitch = async ({
   saveFlag,
   countTokens,
   overlays,
-  generateLocalFn
+  generateLocalFn,
+  generateWatchFn
 }: GenerateSwitchArgs) => {
   // `--save` stores the schema argument, so it needs one. This is a wrong
   // use of a flag in a terminal too, so the error does not name a mode.
@@ -144,6 +164,18 @@ export const generateSwitch = async ({
     Deno.exit(2)
   }
 
+  // A watch run has no end, so it cannot store the source after a good run
+  // or check the types of one result. A flag that does nothing is a trap.
+  if (watch && (saveFlag || typecheck)) {
+    return failWithInvalidArg({
+      message:
+        `${saveFlag ? '--save' : '--typecheck'} and --watch do not go together. ` +
+        'Run once without --watch, then start the watch run.',
+      usage: 'skmtc generate <project> [schema] --watch',
+      example: 'skmtc generate my-api --watch'
+    })
+  }
+
   const mode = resolveInputMode({ noInputFlag, jsonFlag })
 
   if (saveFlag) {
@@ -156,10 +188,27 @@ export const generateSwitch = async ({
     await offerConfigMigrations({ projectNames: [projectName] })
   }
 
+  // A watch run of a project that has a schema source. Without one, the
+  // paths below give the recipe error, or ask for the schema in a terminal.
+  const watchSource = watch ? toWatchSource({ projectName, schemaSourceString }) : undefined
+
+  if (watchSource !== undefined) {
+    const runGenerateWatch =
+      generateWatchFn ?? (await import('@/lib/generate-watch.ts')).generateWatch
+
+    return await runGenerateWatch({
+      projectName,
+      schemaSourceString,
+      schemaSource: watchSource,
+      overlays,
+      anchorsFlag,
+      countTokens
+    })
+  }
+
   const generateLocalArgs = await toGenerateLocalArgs({
     projectName,
     schemaSourceString,
-    watch,
     overlays
   }).catch(error => {
     // A schema that cannot be read (an unreachable URL, an error page) and an

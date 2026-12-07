@@ -484,8 +484,8 @@ The cloned source is now your code. Common next steps:
    identifiers
 2. Edit `<project>/<gen-name>/src/<MainProjection>.ts` to change
    output shape
-3. Run `skmtc generate <project>`, or `skmtc dev <project>` to
-   regenerate on every save
+3. Run `skmtc generate <project>`. Add `--watch` to regenerate on
+   every save
 
 See [anatomy of a generator](../../authoring/anatomy-of-a-generator.md)
 for what you are editing.
@@ -501,8 +501,7 @@ for what you are editing.
 ## See also
 
 - [`skmtc install`](install.md) — alternative for stock-defaults
-- [`skmtc generate`](generate.md) — rebuilds the bundle and runs your edited source
-- [`skmtc dev`](dev.md) — rebuild and regenerate on file changes
+- [`skmtc generate`](generate.md) — rebuilds the bundle and runs your edited source; with `--watch`, on every save
 - [clone-vs-install concept](../../concepts/clone-vs-install.md)
 - [Tutorial: cloning a generator](../../authoring/tutorials/01-cloning-a-generator.md) — the guided first edit
 - [generators-as-packages concept](../../concepts/generators-as-packages.md)

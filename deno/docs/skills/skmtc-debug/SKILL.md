@@ -109,7 +109,7 @@ verbatim (paraphrased error messages lose diagnostic signal).
 The manifest at `<root>/.skmtc/<project>/.settings/manifest.json` is
 the canonical record of every decision the engine made in the last
 run. Read it **immediately after the run you want to diagnose** —
-the next `generate`/`dev` cycle overwrites it.
+the next `generate` run overwrites it.
 
 ### Top-level shape
 

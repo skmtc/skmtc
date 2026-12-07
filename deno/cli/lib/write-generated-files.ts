@@ -237,7 +237,7 @@ export const writeGeneratedFiles = ({
 
     // Render output is deterministic, so skipping byte-identical
     // rewrites keeps mtimes stable for file-watch consumers (Vite
-    // HMR, `skmtc dev`).
+    // HMR, `skmtc generate --watch`).
     const diskContent = Deno.readTextFileSync(absolutePath)
 
     if (diskContent === content) {

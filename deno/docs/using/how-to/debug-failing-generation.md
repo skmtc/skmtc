@@ -59,8 +59,8 @@ message or stack for errored items. Two logs hold that text:
   ```
 
 - `.skmtc/<project>/.settings/error-logs.txt` — written by the
-  bundle build (inside `generate`, `bundle`, `clone`, `install` and
-  `dev`). Contains the `deno bundle` subprocess
+  bundle build (inside `generate`, `bundle`, `clone` and `install`).
+  Contains the `deno bundle` subprocess
   stderr. **Generate-time worker errors do not land here**; only
   bundle-time errors do.
 

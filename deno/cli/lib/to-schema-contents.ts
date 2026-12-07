@@ -32,14 +32,14 @@ export const toRunOverlays = ({ flags, config }: ToRunOverlaysArgs): string[] =>
   flags !== undefined && flags.length > 0 ? flags : (config ?? [])
 
 /**
- * The files of `overlays` for a watcher: each path, from the Skmtc root as
- * `withOverlays` reads it. An overlay from a URL is not watched, as a
- * schema from a URL is not.
+ * The files of `sources` for a watcher: each path, from the Skmtc root as
+ * `toSchemaContents` and `withOverlays` read it. `sources` are schemas and
+ * overlays. A source from a URL is not watched.
  */
-export const toOverlayWatchPaths = (overlays: string[] = []): string[] =>
-  overlays
-    .filter(overlay => toSchemaSource(overlay).type === 'local')
-    .map(overlay => (isAbsolute(overlay) ? overlay : join(toAbsoluteRootPath(), overlay)))
+export const toLocalWatchPaths = (sources: string[] = []): string[] =>
+  sources
+    .filter(source => toSchemaSource(source).type === 'local')
+    .map(source => (isAbsolute(source) ? source : join(toAbsoluteRootPath(), source)))
 
 /**
  * `schema` as generation gets it: after the overlays, and as JSON. A JSON

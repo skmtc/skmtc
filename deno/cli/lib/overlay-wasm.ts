@@ -119,7 +119,7 @@ export const applyOverlayTexts = ({
     const report = take(apply(...give(overlay)))
 
     // Null: the module has no document. That is so after a trap in an
-    // earlier call, in a process that lives on, such as `skmtc dev`.
+    // earlier call, in a process that lives on, such as `skmtc generate --watch`.
     if (report === undefined) {
       return { error: GONE }
     }

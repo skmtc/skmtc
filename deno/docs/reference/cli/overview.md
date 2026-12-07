@@ -41,7 +41,6 @@ version and exits.
 | `generate` | Run the engine end-to-end on a project's spec                       | [generate](generate.md) |
 | `bundle`   | Rebuild the project's `bundle.js` (worker payload)                  | [bundle](bundle.md)     |
 | `clean`    | Delete a project's generated files + manifest, pruning emptied dirs | [clean](clean.md)       |
-| `dev`      | Watch mode for iterative generator development                      | [dev](dev.md)           |
 | `describe` | Report a project's preview metadata (supported subjects, enrichment descriptors) by running its bundle read-only | [describe](describe.md) |
 
 ### OpenAPI documents

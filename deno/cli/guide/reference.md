@@ -405,9 +405,16 @@ GPT tokens of the output. Without the flag the run does not load the
 tokenizer, and the summary line is
 `Generated <files> files[ under <basePath>] in <time>ms.`.
 
-**`--watch` and `--json` are mutually exclusive.** `--json` writes a
-single result and exits; `--watch` is a long-running stream. Passing
-both → exit 2 with a recipe error.
+**`--watch` takes no `--json`, `--save` or `--typecheck`.** Each of
+these is for one run that ends; `--watch` runs until you stop it. Passing
+one with `--watch` → exit 2 with a recipe error.
+
+**`generate <project> --watch`** generates, then generates again after
+each change to the project folder (`.skmtc/<project>/`), the schema
+file or an overlay file. Each run reads the config again and builds the
+bundle. It prints lines with a time, such as
+`[18:19:02] generated 12 files in 27ms`, and no JSON. A run that fails
+prints `error: <message>` and the command goes on. `Ctrl+C` exits 0.
 
 ### `lint`
 

@@ -72,7 +72,7 @@ runtime model simple: there's no "is the Worker still healthy?"
 question.
 
 The cost: each generate pays Worker spawn time (~100ms). For one-shot
-runs, this is negligible. For `dev` mode (watch-and-regenerate), each
+runs, this is negligible. For `generate --watch` (watch-and-regenerate), each
 file save spawns a new Worker. Still fast enough; the alternative
 (persistent Worker with state cleanup between runs) would add
 substantial complexity for marginal speedup.

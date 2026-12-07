@@ -79,7 +79,7 @@ project with only installed generators still builds its `bundle.js`
 
 ### Bundle behavior when cloned
 
-Every `skmtc generate` (and `skmtc bundle`, `skmtc dev`) writes
+Every `skmtc generate` (and `skmtc bundle`) writes
 `worker.ts` from `deno.json#imports`. `generate` runs
 `deno bundle worker.ts -o bundle.js` when an input of the build
 changed, and every file of a clone is an input. Cloned source enters

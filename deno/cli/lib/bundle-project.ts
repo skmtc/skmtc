@@ -57,8 +57,8 @@ type WriteFileAtomicArgs = {
 }
 
 /**
- * Writes to a temporary file under `.settings/` — which `skmtc dev`
- * doesn't watch — then renames it over `path`.
+ * Writes to a temporary file under `.settings/` — which
+ * `skmtc generate --watch` doesn't watch — then renames it over `path`.
  */
 const writeFileAtomic = async ({ projectPath, path, contents }: WriteFileAtomicArgs) => {
   const settingsPath = join(projectPath, '.settings')
