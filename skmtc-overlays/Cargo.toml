@@ -19,10 +19,9 @@ path = "src/bin/skmtc-overlays.rs"
 default = ["wasm-exports"]
 wasm-exports = []
 
-# The linter's crate reads the documents (JSON and YAML). Without its
-# `wasm-exports`, so that this crate's wasm module has only its own exports.
 [dependencies]
-skmtc-lint = { path = "../skmtc-lint", default-features = false }
+# Reads the syntax of YAML. `src/yaml.rs` gives each node its value.
+saphyr-parser = "0.4.1"
 # Runs the regular expressions of the JSONPath functions `match` and
 # `search`. `skmtc-lint` has the same crate for its YAML reader, so the wasm
 # module has it with or without this line.

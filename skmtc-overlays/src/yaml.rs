@@ -1,0 +1,565 @@
+//! Reads a YAML document into a `Value`, as YAML 1.2 says.
+//!
+//! The `saphyr-parser` crate reads the syntax: `tests/yaml_suite.rs` runs
+//! the YAML Test Suite against it through this module. This module gives
+//! each node its value, with the Core Schema of YAML 1.2.2 (section 10.3):
+//!
+//! - A plain scalar is `null`, a boolean, an integer (`12`, `0o14`, `0xC`),
+//!   a floating point number (`1.5`, `.5`, `1e3`) or a string. So
+//!   `2024-01-15`, `yes` and `1:30` are strings, and `017` is 17.
+//! - A scalar in quotes, and a block scalar, is a string.
+//! - A tag of the Core Schema gives its type: `!!str 3` is a string.
+//!
+//! A number keeps the text of the document where that text is a JSON
+//! number (`1.0`, `9223372036854775807`). Where it is not, the number is
+//! written again with the same value (`+5`, `.5`, `0x1F`).
+//!
+//! An OpenAPI document holds what JSON holds, so where YAML has more, this
+//! module decides:
+//!
+//! - `.inf`, `-.inf` and `.nan` are `null`, as in `JSON.stringify`.
+//! - A key is a string: the text of a key that is a number, a boolean or
+//!   `null`. A key that is a map or a list is an error.
+//! - A tag that is not of the Core Schema is an error, and so is a tag for
+//!   a type that JSON does not have (`!!binary`, `!!set`).
+//! - The text has one document. A second one is an error.
+//! - A key that a map has twice is an error.
+//!
+//! One thing is not of YAML 1.2: the merge key `<<` of YAML 1.1 merges, as
+//! in the other YAML readers for OpenAPI. A key of the map itself takes the
+//! place of a key that `<<` brings, and of two maps of one `<<` the first
+//! one wins.
+
+use std::collections::{HashMap, HashSet};
+
+use saphyr_parser::{Event, Parser, ScalarStyle, Tag};
+
+use crate::value::Value;
+
+/// The most values that one document makes. An alias makes the values of
+/// its anchor again, so a small text can ask for a great many.
+const MAX_VALUES: usize = 2_000_000;
+
+/// The most maps and lists that are open at a time. The writer of JSON and
+/// the steps of `skmtc-convert` call themselves for each.
+const MAX_DEPTH: usize = 1024;
+
+const CORE: &str = "tag:yaml.org,2002:";
+
+/// A map or a list that is open.
+enum Frame {
+    List { items: Vec<Value>, anchor: usize },
+    Map(Map),
+}
+
+struct Map {
+    members: Vec<(Box<str>, Value)>,
+    /// The keys that a merge key brought. A key of the map takes their place.
+    merged: HashSet<Box<str>>,
+    /// The key that waits for its value.
+    key: Option<Key>,
+    anchor: usize,
+}
+
+enum Key {
+    Name(Box<str>, usize),
+    /// `<<`, with its line.
+    Merge(usize),
+}
+
+/// A node that is complete.
+struct Node {
+    value: Value,
+    /// How many values it has, with itself.
+    size: usize,
+    /// A plain `<<` with no tag.
+    merge_key: bool,
+    line: usize,
+}
+
+struct Reader {
+    stack: Vec<Frame>,
+    anchors: HashMap<usize, (Value, usize)>,
+    values: usize,
+    root: Option<Value>,
+}
+
+/// Reads one YAML document. The error says what is wrong, with its line.
+pub fn parse(source: &str) -> Result<Value, String> {
+    let mut reader = Reader { stack: Vec::new(), anchors: HashMap::new(), values: 0, root: None };
+    let mut documents = 0;
+
+    for event in Parser::new_from_str(source) {
+        let (event, span) = event.map_err(|error| format!("{} (line {})", capitalized(error.info()), error.marker().line()))?;
+        let line = span.start.line();
+        match event {
+            Event::DocumentStart(_) => {
+                documents += 1;
+                if documents > 1 {
+                    return Err(format!("The text has more than one YAML document (line {line})"));
+                }
+            }
+            Event::Scalar(text, style, anchor, tag) => {
+                let value = scalar(&text, style, tag.as_deref()).map_err(|error| format!("{error} (line {line})"))?;
+                let merge_key = style == ScalarStyle::Plain && tag.is_none() && text == "<<";
+                reader.complete(Node { value, size: 1, merge_key, line }, anchor)?;
+            }
+            Event::Alias(anchor) => {
+                let Some((value, size)) = reader.anchors.get(&anchor) else {
+                    return Err(format!("An alias names a value that it is in (line {line})"));
+                };
+                // Before the copy is made, which a great many aliases ask for.
+                if reader.values + size > MAX_VALUES {
+                    return Err(format!("The document has more than {MAX_VALUES} values (line {line})"));
+                }
+                let node = Node { value: value.clone(), size: *size, merge_key: false, line };
+                reader.complete(node, 0)?;
+            }
+            Event::SequenceStart(anchor, tag) => {
+                collection_tag(tag.as_deref(), "seq").map_err(|error| format!("{error} (line {line})"))?;
+                reader.open(Frame::List { items: Vec::new(), anchor }, line)?;
+            }
+            Event::MappingStart(anchor, tag) => {
+                collection_tag(tag.as_deref(), "map").map_err(|error| format!("{error} (line {line})"))?;
+                reader.open(Frame::Map(Map { members: Vec::new(), merged: HashSet::new(), key: None, anchor }), line)?;
+            }
+            Event::SequenceEnd | Event::MappingEnd => reader.close(line)?,
+            Event::StreamStart | Event::StreamEnd | Event::DocumentEnd | Event::Nothing => {}
+        }
+    }
+
+    Ok(reader.root.unwrap_or(Value::Null))
+}
+
+impl Reader {
+    fn open(&mut self, frame: Frame, line: usize) -> Result<(), String> {
+        if self.stack.len() >= MAX_DEPTH {
+            return Err(format!("More than {MAX_DEPTH} maps and lists are open (line {line})"));
+        }
+        self.stack.push(frame);
+        Ok(())
+    }
+
+    fn close(&mut self, line: usize) -> Result<(), String> {
+        let (value, anchor) = match self.stack.pop() {
+            Some(Frame::List { items, anchor }) => (Value::Array(items), anchor),
+            Some(Frame::Map(map)) => (Value::Object(map.members), map.anchor),
+            None => return Ok(()),
+        };
+        let size = size_of(&value);
+        // The values in it are counted already.
+        self.values -= size - 1;
+        self.complete(Node { value, size, merge_key: false, line }, anchor)
+    }
+
+    /// Puts a node into the map or the list that is open, or makes it the
+    /// document.
+    fn complete(&mut self, node: Node, anchor: usize) -> Result<(), String> {
+        self.values += node.size;
+        if self.values > MAX_VALUES {
+            return Err(format!("The document has more than {MAX_VALUES} values (line {})", node.line));
+        }
+        if anchor > 0 {
+            self.anchors.insert(anchor, (node.value.clone(), node.size));
+        }
+
+        match self.stack.last_mut() {
+            None => self.root = Some(node.value),
+            Some(Frame::List { items, .. }) => items.push(node.value),
+            Some(Frame::Map(map)) => match map.key.take() {
+                None => map.key = Some(key_of(node)?),
+                Some(Key::Name(name, line)) => {
+                    match map.members.iter_mut().find(|(member, _)| *member == name) {
+                        Some((_, existing)) if map.merged.remove(&name) => *existing = node.value,
+                        Some(_) => return Err(format!("Duplicate key: {name} (line {line})")),
+                        None => map.members.push((name, node.value)),
+                    }
+                }
+                Some(Key::Merge(line)) => {
+                    let sources = match node.value {
+                        Value::Object(members) => vec![members],
+                        Value::Array(items) => items
+                            .into_iter()
+                            .map(|item| match item {
+                                Value::Object(members) => Ok(members),
+                                _ => Err(format!("The merge key `<<` takes a map or a list of maps (line {line})")),
+                            })
+                            .collect::<Result<_, _>>()?,
+                        _ => return Err(format!("The merge key `<<` takes a map or a list of maps (line {line})")),
+                    };
+                    for (name, value) in sources.into_iter().flatten() {
+                        if !map.members.iter().any(|(member, _)| *member == name) {
+                            map.merged.insert(name.clone());
+                            map.members.push((name, value));
+                        }
+                    }
+                }
+            },
+        }
+        Ok(())
+    }
+}
+
+fn key_of(node: Node) -> Result<Key, String> {
+    if node.merge_key {
+        return Ok(Key::Merge(node.line));
+    }
+    let name: Box<str> = match node.value {
+        Value::String(text) | Value::Number(text) => text,
+        Value::Bool(value) => value.to_string().into(),
+        Value::Null => "null".into(),
+        Value::Array(_) | Value::Object(_) => {
+            return Err(format!("A key is a map or a list, which JSON has no key for (line {})", node.line));
+        }
+    };
+    Ok(Key::Name(name, node.line))
+}
+
+fn size_of(value: &Value) -> usize {
+    match value {
+        Value::Array(items) => 1 + items.iter().map(size_of).sum::<usize>(),
+        Value::Object(members) => 1 + members.iter().map(|(_, value)| size_of(value)).sum::<usize>(),
+        _ => 1,
+    }
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// The tag in full. The parser gives `!!str` as a handle and a suffix, and
+/// `!<tag:yaml.org,2002:str>` as a suffix only.
+fn full(tag: &Tag) -> String {
+    format!("{}{}", tag.handle, tag.suffix)
+}
+
+/// The tag as a document writes it.
+fn name_of(tag: &Tag) -> String {
+    let full = full(tag);
+    match full.strip_prefix(CORE) {
+        Some(kind) => format!("!!{kind}"),
+        None if full.starts_with('!') => full,
+        None => format!("!<{full}>"),
+    }
+}
+
+/// A map or a list takes its own tag of the Core Schema, and `!`.
+fn collection_tag(tag: Option<&Tag>, kind: &str) -> Result<(), String> {
+    match tag {
+        None => Ok(()),
+        Some(tag) if full(tag) == "!" || full(tag).strip_prefix(CORE) == Some(kind) => Ok(()),
+        Some(tag) => Err(format!("The tag {} is not one that a {} has in JSON", name_of(tag), if kind == "map" { "map" } else { "list" })),
+    }
+}
+
+/// The value of a scalar: by its tag, or else by its text when it is plain.
+fn scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, String> {
+    let Some(tag) = tag else {
+        return Ok(if style == ScalarStyle::Plain { plain(text) } else { Value::String(text.into()) });
+    };
+    // `!`: a string, whatever the text is.
+    let full = full(tag);
+    if full == "!" {
+        return Ok(Value::String(text.into()));
+    }
+    let wrong = || format!("{text:?} is not a value of the tag {}", name_of(tag));
+    let Some(kind) = full.strip_prefix(CORE) else {
+        return Err(format!("The tag {} has no value in JSON. A document has the tags of the YAML 1.2 Core Schema only", name_of(tag)));
+    };
+    match kind {
+        "str" => Ok(Value::String(text.into())),
+        "null" => is_null(text).then_some(Value::Null).ok_or_else(wrong),
+        "bool" => boolean(text).map(Value::Bool).ok_or_else(wrong),
+        "int" => integer(text).map(Value::Number).ok_or_else(wrong),
+        "float" => integer(text).map(Value::Number).or_else(|| float(text)).ok_or_else(wrong),
+        _ => Err(format!("The tag {} has no value in JSON", name_of(tag))),
+    }
+}
+
+/// A plain scalar, by the regular expressions of the Core Schema.
+fn plain(text: &str) -> Value {
+    if is_null(text) {
+        return Value::Null;
+    }
+    if let Some(value) = boolean(text) {
+        return Value::Bool(value);
+    }
+    integer(text).map(Value::Number).or_else(|| float(text)).unwrap_or_else(|| Value::String(text.into()))
+}
+
+fn is_null(text: &str) -> bool {
+    matches!(text, "" | "~" | "null" | "Null" | "NULL")
+}
+
+fn boolean(text: &str) -> Option<bool> {
+    match text {
+        "true" | "True" | "TRUE" => Some(true),
+        "false" | "False" | "FALSE" => Some(false),
+        _ => None,
+    }
+}
+
+/// `[-+]? [0-9]+`, `0o [0-7]+` or `0x [0-9a-fA-F]+`, as a JSON number.
+fn integer(text: &str) -> Option<Box<str>> {
+    if let Some(digits) = text.strip_prefix("0o") {
+        return (!digits.is_empty() && digits.bytes().all(|byte| matches!(byte, b'0'..=b'7'))).then(|| decimal(digits, 8));
+    }
+    if let Some(digits) = text.strip_prefix("0x") {
+        return (!digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| decimal(digits, 16));
+    }
+    let (negative, digits) = sign(text);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(format!("{}{}", if negative { "-" } else { "" }, without_zeros(digits)).into())
+}
+
+fn sign(text: &str) -> (bool, &str) {
+    match text.as_bytes().first() {
+        Some(b'-') => (true, &text[1..]),
+        Some(b'+') => (false, &text[1..]),
+        _ => (false, text),
+    }
+}
+
+/// The digits with no `0` before them: JSON takes `17` and not `017`.
+fn without_zeros(digits: &str) -> &str {
+    let trimmed = digits.trim_start_matches('0');
+    if trimmed.is_empty() { "0" } else { trimmed }
+}
+
+/// The digits of a base as a decimal number, of any length.
+fn decimal(digits: &str, base: u32) -> Box<str> {
+    // The decimal digits, the last one first.
+    let mut number: Vec<u8> = vec![0];
+    for digit in digits.chars().filter_map(|char| char.to_digit(base)) {
+        let mut carry = digit;
+        for place in number.iter_mut() {
+            let value = u32::from(*place) * base + carry;
+            *place = (value % 10) as u8;
+            carry = value / 10;
+        }
+        while carry > 0 {
+            number.push((carry % 10) as u8);
+            carry /= 10;
+        }
+    }
+    let text: String = number.iter().rev().map(|place| char::from(b'0' + place)).collect();
+    without_zeros(&text).into()
+}
+
+/// `[-+]? ( \. [0-9]+ | [0-9]+ ( \. [0-9]* )? ) ( [eE] [-+]? [0-9]+ )?`, as a
+/// JSON number. `.inf`, `-.inf` and `.nan` are `null`: JSON has no text for
+/// them.
+fn float(text: &str) -> Option<Value> {
+    let (negative, rest) = sign(text);
+    if matches!(rest, ".inf" | ".Inf" | ".INF") || matches!(text, ".nan" | ".NaN" | ".NAN") {
+        return Some(Value::Null);
+    }
+
+    let (mantissa, exponent) = match rest.find(['e', 'E']) {
+        Some(at) => (&rest[..at], Some(&rest[at + 1..])),
+        None => (rest, None),
+    };
+    let (whole, fraction) = match mantissa.find('.') {
+        Some(at) => (&mantissa[..at], Some(&mantissa[at + 1..])),
+        None => (mantissa, None),
+    };
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if !digits(whole) || !fraction.is_none_or(digits) {
+        return None;
+    }
+    // `.5` and `1.` are numbers. `.` is not.
+    if whole.is_empty() && fraction.is_none_or(str::is_empty) {
+        return None;
+    }
+    if let Some(exponent) = exponent {
+        let (_, exponent_digits) = sign(exponent);
+        if exponent_digits.is_empty() || !digits(exponent_digits) {
+            return None;
+        }
+    }
+
+    // The text of the document, when JSON takes it as it is.
+    if !rest.starts_with('.') && !text.starts_with('+') && whole == without_zeros(whole) && fraction != Some("") {
+        return Some(Value::Number(text.into()));
+    }
+
+    let mut number = String::with_capacity(text.len() + 1);
+    if negative {
+        number.push('-');
+    }
+    number.push_str(without_zeros(whole));
+    if let Some(fraction) = fraction.filter(|fraction| !fraction.is_empty()) {
+        number.push('.');
+        number.push_str(fraction);
+    }
+    if let Some(exponent) = exponent {
+        number.push('e');
+        number.push_str(exponent);
+    }
+    Some(Value::Number(number.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(source: &str) -> String {
+        parse(source).unwrap_or_else(|error| panic!("{source}: {error}")).to_json(0)
+    }
+
+    fn error(source: &str) -> String {
+        parse(source).unwrap_err()
+    }
+
+    #[test]
+    fn a_plain_scalar_has_the_value_of_the_core_schema() {
+        for (text, value) in [
+            ("", "null"),
+            ("~", "null"),
+            ("null", "null"),
+            ("NULL", "null"),
+            ("true", "true"),
+            ("False", "false"),
+            ("12", "12"),
+            ("-12", "-12"),
+            ("+12", "12"),
+            ("017", "17"),
+            ("-017", "-17"),
+            ("0123456789", "123456789"),
+            ("0", "0"),
+            ("-0", "-0"),
+            ("000", "0"),
+            ("0o17", "15"),
+            ("0x1F", "31"),
+            ("0xffffffffffffffffffff", "1208925819614629174706175"),
+            ("1.5", "1.5"),
+            (".5", "0.5"),
+            ("-.5", "-0.5"),
+            ("5.", "5"),
+            ("1e3", "1e3"),
+            ("1.5E-3", "1.5E-3"),
+            ("1e+3", "1e+3"),
+            ("+1.5e3", "1.5e3"),
+            ("01.50", "1.50"),
+            (".inf", "null"),
+            ("-.INF", "null"),
+            (".NaN", "null"),
+        ] {
+            assert_eq!(json(&format!("x: {text}\n")), format!(r#"{{"x":{value}}}"#), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_plain_scalar_that_is_of_yaml_1_1_only_is_a_string() {
+        for text in ["2024-01-15", "2024-01-15T10:00:00Z", "yes", "No", "on", "off", "y", "1:30", "1_000", "0b101", "-0x1F", "+0o17", "0o8", "0x", "1e", ".", "+", "TrUe", "nULL", "1.2.3", "<<"] {
+            assert_eq!(json(&format!("x: {text}\n")), format!(r#"{{"x":"{text}"}}"#), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_number_keeps_its_text() {
+        assert_eq!(json("a: 9223372036854775807\nb: 1.0\nc: 0.1000000000000000055511151231257827\nd: 1E5\n"), r#"{"a":9223372036854775807,"b":1.0,"c":0.1000000000000000055511151231257827,"d":1E5}"#);
+    }
+
+    #[test]
+    fn a_scalar_that_is_not_plain_is_a_string() {
+        assert_eq!(json("a: '12'\nb: \"true\"\nc: |\n  1.5\nd: >-\n  null\n"), r#"{"a":"12","b":"true","c":"1.5\n","d":"null"}"#);
+    }
+
+    #[test]
+    fn a_tag_of_the_core_schema_gives_the_type() {
+        assert_eq!(json("a: !!str 3\nb: !!int 3\nc: !!float 3\nd: !!float 3.0\ne: !!int '017'\nf: !!bool True\ng: !!null ~\nh: ! 12\ni: !!str\nj: !<tag:yaml.org,2002:int> 3\n"), r#"{"a":"3","b":3,"c":3,"d":3.0,"e":17,"f":true,"g":null,"h":"12","i":"","j":3}"#);
+        assert_eq!(json("!!map {a: !!seq [1]}\n"), r#"{"a":[1]}"#);
+        assert_eq!(error("a: !!int x\n"), "\"x\" is not a value of the tag !!int (line 1)");
+        assert_eq!(error("a: 1\nb: !!bool yes\n"), "\"yes\" is not a value of the tag !!bool (line 2)");
+    }
+
+    #[test]
+    fn a_tag_that_json_has_no_value_for_is_an_error() {
+        assert_eq!(error("a: !!binary aGk=\n"), "The tag !!binary has no value in JSON (line 1)");
+        assert_eq!(error("a: !!timestamp 2024-01-15\n"), "The tag !!timestamp has no value in JSON (line 1)");
+        assert_eq!(error("a: !local x\n"), "The tag !local has no value in JSON. A document has the tags of the YAML 1.2 Core Schema only (line 1)");
+        assert_eq!(error("a: !!set {x, y}\n"), "The tag !!set is not one that a map has in JSON (line 1)");
+        assert_eq!(error("a: !!map [1]\n"), "The tag !!map is not one that a list has in JSON (line 1)");
+    }
+
+    #[test]
+    fn a_key_is_a_string() {
+        assert_eq!(json("200: ok\ntrue: yes\nnull: no\n1.50: x\n0x1F: y\n'a b': z\n"), r#"{"200":"ok","true":"yes","null":"no","1.50":"x","31":"y","a b":"z"}"#);
+        assert_eq!(error("a: 1\n? [x]\n: 2\n"), "A key is a map or a list, which JSON has no key for (line 2)");
+    }
+
+    #[test]
+    fn a_key_that_is_there_twice_is_an_error() {
+        assert_eq!(error("a: 1\nb:\n  c: 2\n  c: 3\n"), "Duplicate key: c (line 4)");
+        assert_eq!(error("1: a\n'1': b\n"), "Duplicate key: 1 (line 2)");
+    }
+
+    #[test]
+    fn a_merge_key_merges() {
+        let source = "base: &base {a: 1, b: 2}\nuse:\n  <<: *base\n  b: 3\n  c: 4\n";
+        assert_eq!(json(source), r#"{"base":{"a":1,"b":2},"use":{"a":1,"b":3,"c":4}}"#);
+        // A key of the map wins, before the merge key or after it.
+        assert_eq!(json("base: &base {a: 0}\nuse:\n  a: 1\n  <<: *base\n"), r#"{"base":{"a":0},"use":{"a":1}}"#);
+        // Of two maps, the first one wins.
+        assert_eq!(json("x: &x {a: 1}\ny: &y {a: 2, b: 2}\nuse: {<<: [*x, *y], c: 3}\n"), r#"{"x":{"a":1},"y":{"a":2,"b":2},"use":{"a":1,"b":2,"c":3}}"#);
+        // A key of the map twice is an error with a merge key between the two.
+        assert_eq!(error("base: &base {a: 0}\nuse:\n  a: 1\n  <<: *base\n  a: 2\n"), "Duplicate key: a (line 5)");
+        assert_eq!(error("use:\n  <<: 1\n"), "The merge key `<<` takes a map or a list of maps (line 2)");
+        // In quotes it is a key as any other.
+        assert_eq!(json("'<<': 1\n"), r#"{"<<":1}"#);
+    }
+
+    #[test]
+    fn an_alias_has_the_value_of_its_anchor() {
+        assert_eq!(json("a: &a [1, {b: 2}]\nc: *a\nd: &d x\ne: *d\n"), r#"{"a":[1,{"b":2}],"c":[1,{"b":2}],"d":"x","e":"x"}"#);
+        assert_eq!(error("a: &a\n  b: *a\n"), "An alias names a value that it is in (line 2)");
+    }
+
+    #[test]
+    fn a_text_has_one_document() {
+        assert_eq!(json(""), "null");
+        assert_eq!(json("# only a comment\n"), "null");
+        assert_eq!(json("---\na: 1\n...\n"), r#"{"a":1}"#);
+        assert_eq!(json("%YAML 1.2\n---\na: 1\n"), r#"{"a":1}"#);
+        assert_eq!(error("a: 1\n---\nb: 2\n"), "The text has more than one YAML document (line 2)");
+    }
+
+    #[test]
+    fn a_block_scalar_is_as_the_specification_says() {
+        // Cases that the reader of `skmtc-lint` gets wrong, as Spectral does.
+        assert_eq!(json("keep: |+\n  text\n\nstrip: |-\n  text\nclip: |\n  text\n"), r#"{"keep":"text\n\n","strip":"text","clip":"text\n"}"#);
+        assert_eq!(json("a: |1\n  explicit\n"), r#"{"a":" explicit\n"}"#);
+    }
+
+    #[test]
+    fn a_syntax_error_has_its_line() {
+        assert!(error("a: 1\nb: [1, 2\n").ends_with("(line 3)"), "{}", error("a: 1\nb: [1, 2\n"));
+        assert!(error("a: 1\n b: 2\n").contains("(line 2)"), "{}", error("a: 1\n b: 2\n"));
+    }
+
+    #[test]
+    fn a_document_has_a_limit_on_its_values_and_its_depth() {
+        // Nine anchors, each with ten of the one before it.
+        let mut laughs = String::from("a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n");
+        for level in 1..9 {
+            let alias = format!("*a{}", level - 1);
+            laughs.push_str(&format!("a{level}: &a{level} [{}]\n", vec![alias; 10].join(", ")));
+        }
+        assert!(error(&laughs).starts_with("The document has more than 2000000 values"));
+
+        let deep = format!("{}x\n", "- ".repeat(2000));
+        assert!(error(&deep).starts_with("More than 1024 maps and lists are open"), "{}", error(&deep));
+        // The parser has a limit of its own for `[` and `{`.
+        let flow = format!("{}{}", "[".repeat(2000), "]".repeat(2000));
+        assert_eq!(error(&flow), "Recursion limit exceeded (line 1)");
+        let deeper = format!("{}x\n", "- ".repeat(200_000));
+        assert!(parse(&deeper).is_err());
+    }
+}

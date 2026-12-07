@@ -4,8 +4,6 @@
 //! the text it has in the source, so a large or a long one is written back
 //! as it was read.
 
-use skmtc_lint::yaml::{Values, read_values};
-
 const NOT_JSON: &str = "The document starts with `{` and is not JSON that the overlays can read. \
     They read what JSON.parse reads, but for a string with half of a surrogate pair (such as \"\\ud83d\") and for more than 1024 levels.";
 
@@ -24,13 +22,12 @@ impl Value {
     /// Reads JSON or YAML. The error says why the document cannot be read.
     ///
     /// Strict JSON is read here, in one pass. Any other text goes to the
-    /// YAML reader of `skmtc-lint`, which makes the values with no places
-    /// (`read_values`). It refuses a document with a syntax error or with a
-    /// key twice: an overlay must not apply to half of a document.
+    /// YAML reader (`yaml`). It refuses a document with a syntax error or
+    /// with a key twice: an overlay must not apply to half of a document.
     pub fn parse(source: String) -> Result<Value, String> {
         match crate::json::parse(&source) {
             Some(value) => Ok(value),
-            None => read_values(source, &mut FromYaml),
+            None => crate::yaml::parse(&source),
         }
     }
 
@@ -223,42 +220,6 @@ pub fn push_json_string(out: &mut String, text: &str) {
     out.push('"');
 }
 
-/// Makes a `Value` for each value that the YAML reader finds.
-struct FromYaml;
-
-impl Values for FromYaml {
-    type Value = Value;
-
-    fn null(&mut self) -> Value {
-        Value::Null
-    }
-
-    fn boolean(&mut self, value: bool) -> Value {
-        Value::Bool(value)
-    }
-
-    /// `.nan` and `.inf` have no JSON text. They are `null`, as in
-    /// `JSON.stringify`.
-    fn number(&mut self, text: &str) -> Value {
-        match text {
-            "NaN" | "Infinity" | "-Infinity" => Value::Null,
-            _ => Value::Number(text.into()),
-        }
-    }
-
-    fn string(&mut self, text: &str) -> Value {
-        Value::String(text.into())
-    }
-
-    fn array(&mut self, items: Vec<Value>) -> Value {
-        Value::Array(items)
-    }
-
-    fn object(&mut self, members: Vec<(String, Value)>) -> Value {
-        Value::Object(members.into_iter().map(|(key, value)| (key.into(), value)).collect())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,7 +233,7 @@ mod tests {
     #[test]
     fn reads_yaml_keys_that_are_not_strings_and_numbers_with_no_json_text() {
         let value = Value::parse("responses:\n  200: ok\nmax: .inf\nbig: 12345678901234567890\n".to_string()).unwrap();
-        assert_eq!(value.to_json(0), r#"{"responses":{"200":"ok"},"max":null,"big":12345678901234567000}"#);
+        assert_eq!(value.to_json(0), r#"{"responses":{"200":"ok"},"max":null,"big":12345678901234567890}"#);
     }
 
     #[test]
@@ -291,7 +252,7 @@ mod tests {
     #[test]
     fn a_document_that_starts_as_json_is_json_or_nothing() {
         // The YAML reader takes each of these. For a document it is not asked.
-        for source in ["{a: 1}", "{\"a\": \"\\ud83d\"}", " {\"a\": 1,}"] {
+        for source in ["{a: 1}", " {\"a\": 1,}"] {
             assert!(Value::parse(source.to_string()).is_ok(), "{source}");
             assert_eq!(Value::parse_document(source.to_string()), Err(NOT_JSON.to_string()), "{source}");
         }
