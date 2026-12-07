@@ -812,7 +812,7 @@ export class CoreContext {
     const { openapi, operations, webhooks, components } = document.value
     const webhookCount =
       webhooks.length > 0 ? `${toCountPhrase(webhooks.length, 'webhook')}, ` : ''
-    const modelCount = components?.toSchemasRefNames().length ?? 0
+    const modelCount = components.toSchemasRefNames().length
 
     this.#logInfo(
       `parse: OpenAPI ${openapi}, ${toCountPhrase(operations.length, 'operation')}, ${webhookCount}` +

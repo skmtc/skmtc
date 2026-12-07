@@ -66,7 +66,7 @@ const describeSchema = (schema: OasSchema | OasRef<'schema'>): string => {
   const properties =
     schema.isRef() || schema.type !== 'object'
       ? []
-      : Object.entries(schema.properties ?? {}).flatMap(([name, property]) =>
+      : Object.entries(schema.properties).flatMap(([name, property]) =>
           property.isRef() ? [`${name}: ${toResolved(property)}`] : []
         )
 

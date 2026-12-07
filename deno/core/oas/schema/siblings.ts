@@ -312,10 +312,10 @@ export const toChangedObjectKeywords = (target: OasIntersection, siblings: Sibli
   const isUnchanged = (keyword: SiblingKeyword): boolean => {
     switch (keyword) {
       case 'required':
-        return (siblings.required ?? []).every(name => objects.some(object => object.required?.includes(name)))
+        return (siblings.required ?? []).every(name => objects.some(object => object.required.includes(name)))
       case 'properties':
         return Object.keys(siblings.properties ?? {}).every(name =>
-          objects.some(object => isDeepEqual(object.properties?.[name], siblings.properties?.[name]))
+          objects.some(object => isDeepEqual(object.properties[name], siblings.properties?.[name]))
         )
       case 'additionalProperties':
       case 'minProperties':

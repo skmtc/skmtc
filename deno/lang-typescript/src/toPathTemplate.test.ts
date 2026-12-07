@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { nothing } from '@skmtc/core'
 import type { GenerateContextType, TypeSystemObject, TypeSystemString } from '@skmtc/core'
 import { createType } from '@/src/createIdentifier.ts'
 import { FunctionParameter } from '@/src/FunctionParameter.ts'
@@ -13,8 +14,8 @@ const mockContext = {} as GenerateContextType
 const toParameter = (keys: string[]): FunctionParameter => {
   const property: TypeSystemString = {
     type: 'string',
-    format: undefined,
-    enums: undefined,
+    format: nothing,
+    enums: nothing,
     modifiers: { required: true, nullable: false }
   }
 

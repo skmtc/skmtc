@@ -55,7 +55,7 @@ const toShape = (key: string, component: { toJsonSchema: (options: { resolve: bo
   component?.toJsonSchema({ resolve: false })
 ]
 
-const schemas = Object.entries(parsed.value.components?.schemas ?? {}).map(([name, schema]) => toShape(name, schema))
+const schemas = Object.entries(parsed.value.components.schemas).map(([name, schema]) => toShape(name, schema))
 const deep = targets.map((pointer: string) => {
   const target = parsed.value.toRefTarget(pointer)
 
