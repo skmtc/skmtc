@@ -34,7 +34,7 @@ Deno.test('mod.ts - a malformed JSR_URL in agent-context is one readable line, e
     JSR_URL: 'not-a-url'
   })
 
-  assertEquals(code, 1)
+  assertEquals(code, 1, `stderr: ${stderr}`)
   assertEquals(stdout, '')
   assertStringIncludes(stderr, 'JSR_URL')
   assertEquals(stderr.includes('Uncaught'), false)
