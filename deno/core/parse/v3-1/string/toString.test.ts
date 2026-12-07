@@ -19,7 +19,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString, new OasString(OasString.leftOut))
+      assertEquals(oasString, new OasString(OasString.filler))
     })
   })
 

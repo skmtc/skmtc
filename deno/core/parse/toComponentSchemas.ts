@@ -18,7 +18,7 @@ import { isPlannedParse } from '@/oas/document/documentSource.ts'
  * (`BuiltOnRead.start`) replaces it, so no projection static or generator
  * reads it.
  */
-export const parsedSchemaMark: OasUnknown = new OasUnknown(OasUnknown.leftOut)
+export const parsedSchemaMark: OasUnknown = new OasUnknown(OasUnknown.filler)
 
 type ToSchemaArgs = {
   schema: OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject

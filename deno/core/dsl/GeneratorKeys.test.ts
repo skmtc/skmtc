@@ -31,7 +31,7 @@ Deno.test('toWebhookGeneratorKey - creates key with name, method and variant', (
 
 Deno.test('toWebhookGeneratorKey - extracts name and method from an OasWebhook', () => {
   const webhook = new OasWebhook({
-    ...OasWebhook.leftOut,
+    ...OasWebhook.filler,
     name: 'newPet',
     method: 'post',
     pathItem: undefined,
@@ -124,7 +124,7 @@ Deno.test('toOasOperationGeneratorKey - encodes a non-default variant', () => {
 
 Deno.test('toOasOperationGeneratorKey - creates key from operation object', () => {
   const operation = new OasOperation({
-    ...OasOperation.leftOut,
+    ...OasOperation.filler,
     path: '/products/{id}',
     method: 'post',
     pathItem: undefined,

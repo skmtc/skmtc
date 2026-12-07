@@ -21,7 +21,7 @@ Deno.test('OasUnion', async t => {
         description: 'A union of string and number',
         nullable: true,
         discriminator,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         extensionFields: { 'x-custom': 'value' },
         example: 'example value',
         default: 42
@@ -41,8 +41,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should initialize with minimal required properties (just members array)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasInteger(OasInteger.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)]
       })
 
       assertEquals(union.oasType, 'schema')
@@ -59,9 +59,9 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle optional properties correctly', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'SimpleUnion',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         nullable: false
       })
 
@@ -73,8 +73,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should set oasType to schema and type to union', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)]
       })
 
       assertEquals(union.oasType, 'schema')
@@ -91,9 +91,9 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         discriminator,
-        members: [new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut)]
+        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
       })
 
       assertEquals(union.discriminator, discriminator)
@@ -109,8 +109,8 @@ Deno.test('OasUnion', async t => {
       }
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)],
         extensionFields
       })
 
@@ -121,20 +121,20 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle both nullable and non-nullable unions', () => {
       const nullableUnion = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         nullable: true
       })
 
       const nonNullableUnion = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         nullable: false
       })
 
       const undefinedNullableUnion = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)]
       })
 
       assertEquals(nullableUnion.nullable, true)
@@ -146,9 +146,9 @@ Deno.test('OasUnion', async t => {
   await t.step('isRef() method', async t => {
     await t.step('should return false for OasUnion instance (not a reference)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'StringOrNumber',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)]
       })
 
       assertEquals(union.isRef(), false)
@@ -156,8 +156,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should work correctly with type narrowing', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasInteger(OasInteger.leftOut), new OasString(OasString.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasInteger(OasInteger.filler), new OasString(OasString.filler)]
       })
 
       if (!union.isRef()) {
@@ -170,14 +170,14 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should always return false regardless of properties', () => {
       const unions = [
-        new OasUnion({ ...OasUnion.leftOut, members: [new OasString(OasString.leftOut)] }),
-        new OasUnion({ ...OasUnion.leftOut, members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)], title: 'Union' }),
+        new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }),
+        new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)], title: 'Union' }),
         new OasUnion({
-          ...OasUnion.leftOut,
-          members: [new OasObject(OasObject.leftOut), new OasString(OasString.leftOut)],
+          ...OasUnion.filler,
+          members: [new OasObject(OasObject.filler), new OasString(OasString.filler)],
           discriminator: new OasDiscriminator({ propertyName: 'type' })
         }),
-        new OasUnion({ ...OasUnion.leftOut, members: [new OasInteger(OasInteger.leftOut)], nullable: true })
+        new OasUnion({ ...OasUnion.filler, members: [new OasInteger(OasInteger.filler)], nullable: true })
       ]
 
       unions.forEach(union => {
@@ -189,9 +189,9 @@ Deno.test('OasUnion', async t => {
   await t.step('resolve() method', async t => {
     await t.step('should return self when called on OasUnion instance', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'ResponseType',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)]
       })
 
       const resolved = union.resolve()
@@ -202,7 +202,7 @@ Deno.test('OasUnion', async t => {
     })
 
     await t.step('should not throw errors', () => {
-      const union = new OasUnion({ ...OasUnion.leftOut, members: [] })
+      const union = new OasUnion({ ...OasUnion.filler, members: [] })
       const resolved = union.resolve()
       assertEquals(resolved, union)
     })
@@ -218,7 +218,7 @@ Deno.test('OasUnion', async t => {
         description: 'A complex union type',
         nullable: true,
         discriminator,
-        members: [new OasString({ ...OasString.leftOut, pattern: '^[A-Z]+$' }), new OasNumber({ ...OasNumber.leftOut, minimum: 0 })],
+        members: [new OasString({ ...OasString.filler, pattern: '^[A-Z]+$' }), new OasNumber({ ...OasNumber.filler, minimum: 0 })],
         extensionFields: { 'x-tag': 'test' },
         example: 'TEST',
         default: 0
@@ -240,8 +240,8 @@ Deno.test('OasUnion', async t => {
   await t.step('resolveOnce() method', async t => {
     await t.step('should return self when called on OasUnion instance', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasInteger(OasInteger.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)]
       })
 
       const resolved = union.resolveOnce()
@@ -252,9 +252,9 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should behave identically to resolve() for non-reference unions', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'TestUnion',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         nullable: false
       })
 
@@ -267,12 +267,12 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should maintain all properties after resolveOnce', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'StatusUnion',
         description: 'Union of status types',
         members: [
-          new OasString({ ...OasString.leftOut, enums: ['active', 'inactive'] }),
-          new OasString({ ...OasString.leftOut, enums: ['pending', 'archived'] })
+          new OasString({ ...OasString.filler, enums: ['active', 'inactive'] }),
+          new OasString({ ...OasString.filler, enums: ['pending', 'archived'] })
         ],
         nullable: true,
         extensionFields: { 'x-version': '1.0' }
@@ -291,10 +291,10 @@ Deno.test('OasUnion', async t => {
   await t.step('toJsonSchema() method', async t => {
     await t.step('should convert union to OpenAPI v3 JSON format with oneOf', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'StringOrNumber',
         description: 'Either a string or number',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)]
       })
 
       const result = toJsonSchema(union, { resolve: false })
@@ -307,11 +307,11 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should include title, description, nullable when present', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'NullableUnion',
         description: 'A nullable union type',
         nullable: true,
-        members: [new OasString(OasString.leftOut), new OasInteger(OasInteger.leftOut)]
+        members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)]
       })
 
       const result = toJsonSchema(union, { resolve: false })
@@ -323,8 +323,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle simple union of two types', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString({ ...OasString.leftOut, minLength: 1 }), new OasNumber({ ...OasNumber.leftOut, minimum: 0 })]
+        ...OasUnion.filler,
+        members: [new OasString({ ...OasString.filler, minLength: 1 }), new OasNumber({ ...OasNumber.filler, minimum: 0 })]
       })
 
       const result = toJsonSchema(union, { resolve: false })
@@ -336,9 +336,9 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle union of multiple types (3+)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'MultiType',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut), new OasInteger(OasInteger.leftOut), new OasObject(OasObject.leftOut)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler), new OasInteger(OasInteger.filler), new OasObject(OasObject.filler)]
       })
 
       const result = toJsonSchema(union, { resolve: false })
@@ -349,12 +349,12 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should include discriminator in output when present', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         discriminator: new OasDiscriminator({
           propertyName: 'type',
           mapping: { str: '#/string', num: '#/number' }
         }),
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)]
       })
 
       const result = toJsonSchema(union, { resolve: false })
@@ -366,11 +366,11 @@ Deno.test('OasUnion', async t => {
     })
 
     await t.step('should handle members array conversion', () => {
-      const stringSchema = new OasString({ ...OasString.leftOut, pattern: '^[a-z]+$' })
-      const numberSchema = new OasNumber({ ...OasNumber.leftOut, minimum: 0, maximum: 100 })
+      const stringSchema = new OasString({ ...OasString.filler, pattern: '^[a-z]+$' })
+      const numberSchema = new OasNumber({ ...OasNumber.filler, minimum: 0, maximum: 100 })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         members: [stringSchema, numberSchema]
       })
 
@@ -383,8 +383,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should include example and default when present', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         example: 'example string',
         default: 42
       })
@@ -397,8 +397,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle nullable unions correctly', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasInteger(OasInteger.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)],
         nullable: true,
         default: null
       })
@@ -414,8 +414,8 @@ Deno.test('OasUnion', async t => {
   await t.step('members array handling', async t => {
     await t.step('should handle union with two members', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)]
       })
 
       assertEquals(union.members.length, 2)
@@ -425,14 +425,14 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle union with many members (5+)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         members: [
-          new OasString({ ...OasString.leftOut, title: 'Type1' }),
-          new OasNumber({ ...OasNumber.leftOut, title: 'Type2' }),
-          new OasInteger({ ...OasInteger.leftOut, title: 'Type3' }),
-          new OasString({ ...OasString.leftOut, title: 'Type4', pattern: '^[A-Z]+$' }),
-          new OasNumber({ ...OasNumber.leftOut, title: 'Type5', minimum: 0 }),
-          new OasInteger({ ...OasInteger.leftOut, title: 'Type6', maximum: 100 })
+          new OasString({ ...OasString.filler, title: 'Type1' }),
+          new OasNumber({ ...OasNumber.filler, title: 'Type2' }),
+          new OasInteger({ ...OasInteger.filler, title: 'Type3' }),
+          new OasString({ ...OasString.filler, title: 'Type4', pattern: '^[A-Z]+$' }),
+          new OasNumber({ ...OasNumber.filler, title: 'Type5', minimum: 0 }),
+          new OasInteger({ ...OasInteger.filler, title: 'Type6', maximum: 100 })
         ]
       })
 
@@ -441,7 +441,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle empty members array (edge case)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         members: []
       })
 
@@ -451,16 +451,16 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle members with mixed schema types', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         members: [
-          new OasString({ ...OasString.leftOut, minLength: 1, maxLength: 50 }),
-          new OasNumber({ ...OasNumber.leftOut, minimum: 0, maximum: 1000 }),
-          new OasInteger({ ...OasInteger.leftOut, multipleOf: 10 }),
+          new OasString({ ...OasString.filler, minLength: 1, maxLength: 50 }),
+          new OasNumber({ ...OasNumber.filler, minimum: 0, maximum: 1000 }),
+          new OasInteger({ ...OasInteger.filler, multipleOf: 10 }),
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             properties: {
-              id: new OasInteger(OasInteger.leftOut),
-              name: new OasString(OasString.leftOut)
+              id: new OasInteger(OasInteger.filler),
+              name: new OasString(OasString.filler)
             }
           })
         ]
@@ -474,12 +474,12 @@ Deno.test('OasUnion', async t => {
     })
 
     await t.step('should preserve member order', () => {
-      const first = new OasString({ ...OasString.leftOut, title: 'First' })
-      const second = new OasNumber({ ...OasNumber.leftOut, title: 'Second' })
-      const third = new OasInteger({ ...OasInteger.leftOut, title: 'Third' })
+      const first = new OasString({ ...OasString.filler, title: 'First' })
+      const second = new OasNumber({ ...OasNumber.filler, title: 'Second' })
+      const third = new OasInteger({ ...OasInteger.filler, title: 'Third' })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         members: [first, second, third]
       })
 
@@ -490,8 +490,8 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle single member (unusual but valid)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString({ ...OasString.leftOut, pattern: '^test$' })]
+        ...OasUnion.filler,
+        members: [new OasString({ ...OasString.filler, pattern: '^test$' })]
       })
 
       assertEquals(union.members.length, 1)
@@ -506,21 +506,21 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         discriminator,
         members: [
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             properties: {
-              type: new OasString({ ...OasString.leftOut, enums: ['circle'] }),
-              radius: new OasNumber(OasNumber.leftOut)
+              type: new OasString({ ...OasString.filler, enums: ['circle'] }),
+              radius: new OasNumber(OasNumber.filler)
             }
           }),
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             properties: {
-              type: new OasString({ ...OasString.leftOut, enums: ['square'] }),
-              side: new OasNumber(OasNumber.leftOut)
+              type: new OasString({ ...OasString.filler, enums: ['square'] }),
+              side: new OasNumber(OasNumber.filler)
             }
           })
         ]
@@ -541,9 +541,9 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         discriminator,
-        members: [new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut)]
+        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
       })
 
       assertEquals(union.discriminator?.propertyName, 'type')
@@ -563,11 +563,11 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'UIEvent',
         description: 'Different types of UI events',
         discriminator,
-        members: [new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut)]
+        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
       })
 
       assertEquals(union.discriminator?.propertyName, 'eventType')
@@ -584,9 +584,9 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         discriminator,
-        members: [new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut)],
+        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler)],
         extensionFields: { 'x-discriminator-strategy': 'mapping' }
       })
 
@@ -598,20 +598,20 @@ Deno.test('OasUnion', async t => {
   await t.step('property handling', async t => {
     await t.step('should handle nullable property', () => {
       const nullableTrue = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)],
         nullable: true
       })
 
       const nullableFalse = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)],
         nullable: false
       })
 
       const nullableUndefined = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)]
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)]
       })
 
       assertEquals(nullableTrue.nullable, true)
@@ -621,10 +621,10 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle title and description', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'PaymentMethod',
         description: 'Represents different payment methods: credit card, PayPal, or bank transfer',
-        members: [new OasString(OasString.leftOut), new OasObject(OasObject.leftOut), new OasObject(OasObject.leftOut)]
+        members: [new OasString(OasString.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
       })
 
       assertEquals(union.title, 'PaymentMethod')
@@ -636,20 +636,20 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle default values', () => {
       const stringDefault = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         default: 'default string'
       })
 
       const numberDefault = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         default: 42
       })
 
       const nullDefault = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler)],
         nullable: true,
         default: null
       })
@@ -661,14 +661,14 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle example values', () => {
       const stringExample = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         example: 'example value'
       })
 
       const objectExample = new OasUnion({
-        ...OasUnion.leftOut,
-        members: [new OasObject(OasObject.leftOut), new OasString(OasString.leftOut)],
+        ...OasUnion.filler,
+        members: [new OasObject(OasObject.filler), new OasString(OasString.filler)],
         example: { id: 123, name: 'Test' }
       })
 
@@ -682,7 +682,7 @@ Deno.test('OasUnion', async t => {
         description: 'A union with all properties',
         nullable: true,
         discriminator: new OasDiscriminator({ propertyName: 'type' }),
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)],
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)],
         extensionFields: { 'x-custom': 'value' },
         example: 'test',
         default: 0
@@ -702,9 +702,9 @@ Deno.test('OasUnion', async t => {
   await t.step('edge cases and integration', async t => {
     await t.step('should handle union of string and number (simple case)', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'StringOrNumber',
-        members: [new OasString(OasString.leftOut), new OasNumber(OasNumber.leftOut)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)]
       })
 
       assertEquals(union.members.length, 2)
@@ -714,28 +714,28 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle union of complex object types', () => {
       const successResponse = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         title: 'SuccessResponse',
         properties: {
-          success: new OasString({ ...OasString.leftOut, enums: ['true'] }),
-          data: new OasObject({ ...OasObject.leftOut, additionalProperties: true })
+          success: new OasString({ ...OasString.filler, enums: ['true'] }),
+          data: new OasObject({ ...OasObject.filler, additionalProperties: true })
         },
         required: ['success', 'data']
       })
 
       const errorResponse = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         title: 'ErrorResponse',
         properties: {
-          error: new OasString(OasString.leftOut),
-          code: new OasInteger(OasInteger.leftOut),
-          message: new OasString(OasString.leftOut)
+          error: new OasString(OasString.filler),
+          code: new OasInteger(OasInteger.filler),
+          message: new OasString(OasString.filler)
         },
         required: ['error', 'code']
       })
 
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'ApiResponse',
         description: 'Either a success or error response',
         members: [successResponse, errorResponse]
@@ -748,7 +748,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle discriminated union (tagged union pattern)', () => {
       const shapeUnion = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'Shape',
         description: 'A geometric shape - either a circle or square',
         discriminator: new OasDiscriminator({
@@ -760,20 +760,20 @@ Deno.test('OasUnion', async t => {
         }),
         members: [
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             title: 'Circle',
             properties: {
-              shape: new OasString({ ...OasString.leftOut, enums: ['circle'] }),
-              radius: new OasNumber({ ...OasNumber.leftOut, minimum: 0 })
+              shape: new OasString({ ...OasString.filler, enums: ['circle'] }),
+              radius: new OasNumber({ ...OasNumber.filler, minimum: 0 })
             },
             required: ['shape', 'radius']
           }),
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             title: 'Square',
             properties: {
-              shape: new OasString({ ...OasString.leftOut, enums: ['square'] }),
-              side: new OasNumber({ ...OasNumber.leftOut, minimum: 0 })
+              shape: new OasString({ ...OasString.filler, enums: ['square'] }),
+              side: new OasNumber({ ...OasNumber.filler, minimum: 0 })
             },
             required: ['shape', 'side']
           })
@@ -788,35 +788,35 @@ Deno.test('OasUnion', async t => {
     await t.step('should work with realistic OpenAPI union scenarios', () => {
       // Status code union
       const statusUnion = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'HTTPStatus',
         members: [
-          new OasInteger({ ...OasInteger.leftOut, enums: [200, 201, 204] }),
-          new OasInteger({ ...OasInteger.leftOut, enums: [400, 401, 403, 404] }),
-          new OasInteger({ ...OasInteger.leftOut, enums: [500, 502, 503] })
+          new OasInteger({ ...OasInteger.filler, enums: [200, 201, 204] }),
+          new OasInteger({ ...OasInteger.filler, enums: [400, 401, 403, 404] }),
+          new OasInteger({ ...OasInteger.filler, enums: [500, 502, 503] })
         ]
       })
 
       // Payment method union
       const paymentUnion = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'PaymentMethod',
         discriminator: new OasDiscriminator({
           propertyName: 'method'
         }),
         members: [
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             properties: {
-              method: new OasString({ ...OasString.leftOut, enums: ['card'] }),
-              cardNumber: new OasString(OasString.leftOut)
+              method: new OasString({ ...OasString.filler, enums: ['card'] }),
+              cardNumber: new OasString(OasString.filler)
             }
           }),
           new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             properties: {
-              method: new OasString({ ...OasString.leftOut, enums: ['paypal'] }),
-              email: new OasString(OasString.leftOut)
+              method: new OasString({ ...OasString.filler, enums: ['paypal'] }),
+              email: new OasString(OasString.filler)
             }
           })
         ]
@@ -828,9 +828,9 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle unions with nullable members', () => {
       const union = new OasUnion({
-        ...OasUnion.leftOut,
+        ...OasUnion.filler,
         title: 'NullableMembers',
-        members: [new OasString({ ...OasString.leftOut, nullable: true }), new OasNumber({ ...OasNumber.leftOut, nullable: true })]
+        members: [new OasString({ ...OasString.filler, nullable: true }), new OasNumber({ ...OasNumber.filler, nullable: true })]
       })
 
       assertEquals(union.members.length, 2)
@@ -841,13 +841,13 @@ Deno.test('OasUnion', async t => {
 Deno.test('OasUnion.isDiscriminable', async t => {
   const discriminator = new OasDiscriminator({ propertyName: 'type' })
   const member = (type: OasString, required: string[] = ['type']) =>
-    new OasObject({ ...OasObject.leftOut, properties: { type, size: new OasNumber(OasNumber.leftOut) }, required })
+    new OasObject({ ...OasObject.filler, properties: { type, size: new OasNumber(OasNumber.filler) }, required })
 
   await t.step('true when each object member requires the key with its own string literals', () => {
     const union = new OasUnion({
-      ...OasUnion.leftOut,
+      ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.leftOut, enums: ['a'] })), member(new OasString({ ...OasString.leftOut, enums: ['b', 'c'] }))]
+      members: [member(new OasString({ ...OasString.filler, enums: ['a'] })), member(new OasString({ ...OasString.filler, enums: ['b', 'c'] }))]
     })
 
     assertEquals(union.isDiscriminable(), true)
@@ -855,8 +855,8 @@ Deno.test('OasUnion.isDiscriminable', async t => {
 
   await t.step('false without a discriminator, though the members would allow one', () => {
     const union = new OasUnion({
-      ...OasUnion.leftOut,
-      members: [member(new OasString({ ...OasString.leftOut, enums: ['a'] })), member(new OasString({ ...OasString.leftOut, enums: ['b'] }))]
+      ...OasUnion.filler,
+      members: [member(new OasString({ ...OasString.filler, enums: ['a'] })), member(new OasString({ ...OasString.filler, enums: ['b'] }))]
     })
 
     assertEquals(union.isDiscriminable(), false)
@@ -864,9 +864,9 @@ Deno.test('OasUnion.isDiscriminable', async t => {
 
   await t.step('false when a member does not require the key', () => {
     const union = new OasUnion({
-      ...OasUnion.leftOut,
+      ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.leftOut, enums: ['a'] }), []), member(new OasString({ ...OasString.leftOut, enums: ['b'] }))]
+      members: [member(new OasString({ ...OasString.filler, enums: ['a'] }), []), member(new OasString({ ...OasString.filler, enums: ['b'] }))]
     })
 
     assertEquals(union.isDiscriminable(), false)
@@ -874,14 +874,14 @@ Deno.test('OasUnion.isDiscriminable', async t => {
 
   await t.step('false when the key allows any string, or null', () => {
     const anyString = new OasUnion({
-      ...OasUnion.leftOut,
+      ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString(OasString.leftOut)), member(new OasString({ ...OasString.leftOut, enums: ['b'] }))]
+      members: [member(new OasString(OasString.filler)), member(new OasString({ ...OasString.filler, enums: ['b'] }))]
     })
     const withNull = new OasUnion({
-      ...OasUnion.leftOut,
+      ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.leftOut, enums: ['a', null] })), member(new OasString({ ...OasString.leftOut, enums: ['b'] }))]
+      members: [member(new OasString({ ...OasString.filler, enums: ['a', null] })), member(new OasString({ ...OasString.filler, enums: ['b'] }))]
     })
 
     assertEquals([anyString.isDiscriminable(), withNull.isDiscriminable()], [false, false])
@@ -889,9 +889,9 @@ Deno.test('OasUnion.isDiscriminable', async t => {
 
   await t.step('false when two members allow the same value', () => {
     const union = new OasUnion({
-      ...OasUnion.leftOut,
+      ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.leftOut, enums: ['a'] })), member(new OasString({ ...OasString.leftOut, enums: ['b', 'a'] }))]
+      members: [member(new OasString({ ...OasString.filler, enums: ['a'] })), member(new OasString({ ...OasString.filler, enums: ['b', 'a'] }))]
     })
 
     assertEquals(union.isDiscriminable(), false)
@@ -899,17 +899,17 @@ Deno.test('OasUnion.isDiscriminable', async t => {
 
   await t.step('false when a member is nullable, a union or not an object', () => {
     const nullable = new OasObject({
-      ...OasObject.leftOut,
-      properties: { type: new OasString({ ...OasString.leftOut, enums: ['a'] }) },
+      ...OasObject.filler,
+      properties: { type: new OasString({ ...OasString.filler, enums: ['a'] }) },
       required: ['type'],
       nullable: true
     })
-    const nested = new OasUnion({ ...OasUnion.leftOut, discriminator, members: [member(new OasString({ ...OasString.leftOut, enums: ['a'] }))] })
-    const b = member(new OasString({ ...OasString.leftOut, enums: ['b'] }))
+    const nested = new OasUnion({ ...OasUnion.filler, discriminator, members: [member(new OasString({ ...OasString.filler, enums: ['a'] }))] })
+    const b = member(new OasString({ ...OasString.filler, enums: ['b'] }))
 
     assertEquals(
-      [nullable, nested, new OasString(OasString.leftOut)].map(first =>
-        new OasUnion({ ...OasUnion.leftOut, discriminator, members: [first, b] }).isDiscriminable()
+      [nullable, nested, new OasString(OasString.filler)].map(first =>
+        new OasUnion({ ...OasUnion.filler, discriminator, members: [first, b] }).isDiscriminable()
       ),
       [false, false, false]
     )

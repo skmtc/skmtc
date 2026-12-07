@@ -69,13 +69,13 @@ export type ParameterFields = {
  * import { OasParameter, OasString } from '@skmtc/core';
  *
  * const userIdParam = new OasParameter({
- *   ...OasParameter.leftOut,
+ *   ...OasParameter.filler,
  *   name: 'userId',
  *   location: 'path',
  *   description: 'Unique identifier for the user',
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.leftOut,
+ *     ...OasString.filler,
  *     pattern: '^[0-9a-f]{24}$',
  *     example: '507f1f77bcf86cd799439011'
  *   }),
@@ -89,13 +89,13 @@ export type ParameterFields = {
  * @example Query parameter with validation
  * ```typescript
  * const pageSizeParam = new OasParameter({
- *   ...OasParameter.leftOut,
+ *   ...OasParameter.filler,
  *   name: 'pageSize',
  *   location: 'query',
  *   description: 'Number of items to return per page',
  *   required: false,
  *   schema: new OasInteger({
- *     ...OasInteger.leftOut,
+ *     ...OasInteger.filler,
  *     minimum: 1,
  *     maximum: 100,
  *     default: 20
@@ -103,9 +103,9 @@ export type ParameterFields = {
  *   style: 'form',
  *   explode: true,
  *   examples: {
- *     small: new OasExample({ ...OasExample.leftOut, value: 10 }),
- *     medium: new OasExample({ ...OasExample.leftOut, value: 25 }),
- *     large: new OasExample({ ...OasExample.leftOut, value: 50 })
+ *     small: new OasExample({ ...OasExample.filler, value: 10 }),
+ *     medium: new OasExample({ ...OasExample.filler, value: 25 }),
+ *     large: new OasExample({ ...OasExample.filler, value: 50 })
  *   }
  * });
  *
@@ -115,13 +115,13 @@ export type ParameterFields = {
  * @example Header parameter
  * ```typescript
  * const authHeaderParam = new OasParameter({
- *   ...OasParameter.leftOut,
+ *   ...OasParameter.filler,
  *   name: 'Authorization',
  *   location: 'header',
  *   description: 'Bearer token for authentication',
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.leftOut,
+ *     ...OasString.filler,
  *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
  *     example: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *   }),
@@ -133,7 +133,7 @@ export type ParameterFields = {
  * @example Complex parameter with content
  * ```typescript
  * const filterParam = new OasParameter({
- *   ...OasParameter.leftOut,
+ *   ...OasParameter.filler,
  *   name: 'filter',
  *   location: 'query',
  *   description: 'Complex filter object',
@@ -141,14 +141,14 @@ export type ParameterFields = {
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
- *           category: new OasString(OasString.leftOut),
+ *           category: new OasString(OasString.filler),
  *           priceRange: new OasObject({
- *             ...OasObject.leftOut,
+ *             ...OasObject.filler,
  *             properties: {
- *               min: new OasNumber(OasNumber.leftOut),
- *               max: new OasNumber(OasNumber.leftOut)
+ *               min: new OasNumber(OasNumber.filler),
+ *               max: new OasNumber(OasNumber.filler)
  *             }
  *           })
  *         }
@@ -165,14 +165,14 @@ export type ParameterFields = {
  * @example Array parameter with explode
  * ```typescript
  * const tagsParam = new OasParameter({
- *   ...OasParameter.leftOut,
+ *   ...OasParameter.filler,
  *   name: 'tags',
  *   location: 'query',
  *   description: 'Filter by multiple tags',
  *   required: false,
  *   schema: new OasArray({
- *     ...OasArray.leftOut,
- *     items: new OasString(OasString.leftOut),
+ *     ...OasArray.filler,
+ *     items: new OasString(OasString.filler),
  *     minItems: 1,
  *     maxItems: 10
  *   }),
@@ -187,13 +187,13 @@ export type ParameterFields = {
  * @example Cookie parameter
  * ```typescript
  * const sessionParam = new OasParameter({
- *   ...OasParameter.leftOut,
+ *   ...OasParameter.filler,
  *   name: 'sessionId',
  *   location: 'cookie',
  *   description: 'Session identifier cookie',
  *   required: false,
  *   schema: new OasString({
- *     ...OasString.leftOut,
+ *     ...OasString.filler,
  *     minLength: 32,
  *     maxLength: 128
  *   }),
@@ -204,7 +204,7 @@ export type ParameterFields = {
  */
 export class OasParameter extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

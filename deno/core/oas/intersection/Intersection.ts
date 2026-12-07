@@ -60,7 +60,7 @@ export type IntersectionFields = {
  */
 export class OasIntersection extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
     example: nothing,
@@ -224,7 +224,7 @@ export class OasIntersection extends OasBase {
 /** The keywords of an object next to a reference, as an object. */
 const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
   const member = new OasObject({
-    ...OasObject.leftOut,
+    ...OasObject.filler,
     properties: ref.properties,
     required: ref.required,
     additionalProperties: ref.additionalProperties,

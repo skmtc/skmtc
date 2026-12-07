@@ -79,14 +79,14 @@ Deno.test('v3-0 security schemes - unknown keys warn and stay off the IR', () =>
   ])
 
   assertEquals(result, {
-    basic: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'basic' }),
+    basic: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic' }),
     oidc: new OasOpenIdSecurityScheme({
-      ...OasOpenIdSecurityScheme.leftOut,
+      ...OasOpenIdSecurityScheme.filler,
       openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
     }),
-    legacyKey: new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'header' }),
+    legacyKey: new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header' }),
     oauth: new OasOAuth2SecurityScheme({
-      ...OasOAuth2SecurityScheme.leftOut,
+      ...OasOAuth2SecurityScheme.filler,
       flows: {
         implicit: { authorizationUrl: 'https://example.com/authorize', scopes: {} }
       }

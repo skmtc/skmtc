@@ -29,7 +29,7 @@ export type ServerVariableFields = {
  * @example Basic server variable
  * ```typescript
  * const serverVar = new OasServerVariable({
- *   ...OasServerVariable.leftOut,
+ *   ...OasServerVariable.filler,
  *   default: 'api',
  *   description: 'API version subdomain',
  *   enums: ['api', 'api-staging', 'api-dev']
@@ -41,7 +41,7 @@ export type ServerVariableFields = {
  */
 export class OasServerVariable {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing,
     enums: nothing
   })

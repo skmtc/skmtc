@@ -71,4 +71,4 @@ type ToEmptySchemaArgs = {
 
 /** The `{}` schema, as the parser reads it: an {@link OasUnknown}. */
 const toEmptySchema = ({ stackTrail, context }: ToEmptySchemaArgs): OasUnknown =>
-  stackTrail.trace('schema', st => context.withStackTrail(st, () => new OasUnknown(OasUnknown.leftOut, context)))
+  stackTrail.trace('schema', st => context.withStackTrail(st, () => new OasUnknown(OasUnknown.filler, context)))

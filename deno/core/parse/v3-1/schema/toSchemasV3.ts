@@ -248,7 +248,7 @@ export const toSchemaV3 = ({
     }
 
     parsed.not = stackTrail.trace('not', notTrail =>
-      context.withStackTrail(notTrail, () => new OasUnknown(OasUnknown.leftOut, context))
+      context.withStackTrail(notTrail, () => new OasUnknown(OasUnknown.filler, context))
     )
 
     return parsed

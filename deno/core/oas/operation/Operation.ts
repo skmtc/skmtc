@@ -94,7 +94,7 @@ export type ToRequestBodyMapArgs = {
  */
 export class OasOperation extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     summary: nothing,
     description: nothing,
     security: nothing,

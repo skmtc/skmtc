@@ -10,5 +10,5 @@ Deno.test('toUnknown - basic unknown type', () => {
   const schema: OpenAPIV3.SchemaObject = {}
   const oasUnknown = toUnknown({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasUnknown, new OasUnknown(OasUnknown.leftOut))
+  assertEquals(oasUnknown, new OasUnknown(OasUnknown.filler))
 })

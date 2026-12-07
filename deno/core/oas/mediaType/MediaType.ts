@@ -54,15 +54,15 @@ export type MediaTypeFields = {
  * const jsonContent = new OasMediaType({
  *   mediaType: 'application/json',
  *   schema: new OasObject({
- *     ...OasObject.leftOut,
+ *     ...OasObject.filler,
  *     properties: {
- *       name: new OasString(OasString.leftOut),
- *       email: new OasString({ ...OasString.leftOut, format: 'email' })
+ *       name: new OasString(OasString.filler),
+ *       email: new OasString({ ...OasString.filler, format: 'email' })
  *     }
  *   }),
  *   examples: {
  *     user: new OasExample({
- *       ...OasExample.leftOut,
+ *       ...OasExample.filler,
  *       summary: 'Sample user',
  *       value: { name: 'John Doe', email: 'john@example.com' }
  *     })
@@ -75,10 +75,10 @@ export type MediaTypeFields = {
  * const fileUpload = new OasMediaType({
  *   mediaType: 'multipart/form-data',
  *   schema: new OasObject({
- *     ...OasObject.leftOut,
+ *     ...OasObject.filler,
  *     properties: {
- *       file: new OasString({ ...OasString.leftOut, format: 'binary' }),
- *       description: new OasString(OasString.leftOut)
+ *       file: new OasString({ ...OasString.filler, format: 'binary' }),
+ *       description: new OasString(OasString.filler)
  *     }
  *   }),
  *   encoding: {
@@ -95,14 +95,14 @@ export type MediaTypeFields = {
  * const xmlContent = new OasMediaType({
  *   mediaType: 'application/xml',
  *   schema: new OasObject({
- *     ...OasObject.leftOut,
+ *     ...OasObject.filler,
  *     properties: {
  *       product: new OasRef({ $ref: '#/components/schemas/Product' })
  *     }
  *   }),
  *   examples: {
  *     sample: new OasExample({
- *       ...OasExample.leftOut,
+ *       ...OasExample.filler,
  *       value: '<product><name>Widget</name><price>19.99</price></product>'
  *     })
  *   }

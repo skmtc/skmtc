@@ -87,7 +87,7 @@ const createMockOperation = (options?: {
   operationId?: string
 }): OasOperation => {
   return new OasOperation({
-    ...OasOperation.leftOut,
+    ...OasOperation.filler,
     path: options?.path ?? '/users',
     method: (options?.method ?? 'get') as Method,
     pathItem: undefined,
@@ -1175,7 +1175,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       const projection = createMockProjection()
       const operation = new OasOperation({
-        ...OasOperation.leftOut,
+        ...OasOperation.filler,
         path: '/test',
         method: 'get',
         pathItem: undefined,
@@ -1391,7 +1391,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       const projection = createMockProjection()
       const operation = new OasOperation({
-        ...OasOperation.leftOut,
+        ...OasOperation.filler,
         path: '/test',
         method: 'get',
         pathItem: undefined,

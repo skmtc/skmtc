@@ -289,7 +289,7 @@ Deno.test('toParameterListV3 - threads the singular example through, keyed by na
 
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
-  assertEquals(parameter.examples, { 'limit-query': new OasExample({ ...OasExample.leftOut, value: 25 }) })
+  assertEquals(parameter.examples, { 'limit-query': new OasExample({ ...OasExample.filler, value: 25 }) })
 })
 
 Deno.test('toParameterListV3 - threads named examples through under their own keys', () => {
@@ -310,7 +310,7 @@ Deno.test('toParameterListV3 - threads named examples through under their own ke
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
   assertEquals(parameter.examples, {
-    byName: new OasExample({ ...OasExample.leftOut, summary: 'Alphabetical', value: 'name' })
+    byName: new OasExample({ ...OasExample.filler, summary: 'Alphabetical', value: 'name' })
   })
 })
 

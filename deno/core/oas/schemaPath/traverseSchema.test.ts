@@ -26,7 +26,7 @@ const toContext = (
 ): ParseContextType => {
   const document = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test API', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({ schemas })
   })
@@ -39,14 +39,14 @@ const schemaRef = ($ref: string, context: ParseContextType): OasRef<'schema'> =>
 
 const jsonResponse = (schema: OasSchema | OasRef<'schema'>) =>
   new OasResponse({
-    ...OasResponse.leftOut,
+    ...OasResponse.filler,
     description: 'ok',
     content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
   })
 
 const jsonRequestBody = (schema: OasSchema | OasRef<'schema'>) =>
   new OasRequestBody({
-    ...OasRequestBody.leftOut,
+    ...OasRequestBody.filler,
     content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
   })
 
@@ -55,7 +55,7 @@ const operation = (fields: {
   requestBody?: OasRequestBody
 }) =>
   new OasOperation({
-    ...OasOperation.leftOut,
+    ...OasOperation.filler,
     path: '/things',
     method: 'get',
     pathItem: undefined,
@@ -66,28 +66,28 @@ const operation = (fields: {
 // --- schema traversal -------------------------------------------------------
 
 Deno.test('traverseSchema: empty path returns the value unchanged', () => {
-  const schema = new OasObject({ ...OasObject.leftOut, properties: { name: new OasString(OasString.leftOut) } })
+  const schema = new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) } })
   assertEquals(traverseSchema(schema, []), schema)
 })
 
 Deno.test('traverseSchema: descends an object property', () => {
-  const schema = new OasObject({ ...OasObject.leftOut, properties: { name: new OasString(OasString.leftOut), age: new OasInteger(OasInteger.leftOut) } })
+  const schema = new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler), age: new OasInteger(OasInteger.filler) } })
   assert(traverseSchema(schema, ['name']) instanceof OasString)
   assert(traverseSchema(schema, ['age']) instanceof OasInteger)
 })
 
 Deno.test('traverseSchema: array needs an explicit "items" segment', () => {
-  const array = new OasArray({ ...OasArray.leftOut, items: new OasString(OasString.leftOut) })
+  const array = new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler) })
   assert(traverseSchema(array, []) instanceof OasArray)
   assert(traverseSchema(array, ['items']) instanceof OasString)
 })
 
 Deno.test('traverseSchema: nested object -> array -> items', () => {
   const schema = new OasObject({
-    ...OasObject.leftOut,
+    ...OasObject.filler,
     properties: {
-      data: new OasArray({ ...OasArray.leftOut, items: new OasObject({ ...OasObject.leftOut, properties: { id: new OasString(OasString.leftOut) } }) }),
-      pagination: new OasObject({ ...OasObject.leftOut, properties: { total: new OasInteger(OasInteger.leftOut) } })
+      data: new OasArray({ ...OasArray.filler, items: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler) } }) }),
+      pagination: new OasObject({ ...OasObject.filler, properties: { total: new OasInteger(OasInteger.filler) } })
     }
   })
   // targets the list item, regardless of the pagination sibling
@@ -96,9 +96,9 @@ Deno.test('traverseSchema: nested object -> array -> items', () => {
 })
 
 Deno.test('traverseSchema: resolves a ref to descend, but leaves the final value a ref', () => {
-  const context = toContext({ User: new OasObject({ ...OasObject.leftOut, properties: { name: new OasString(OasString.leftOut) } }) })
+  const context = toContext({ User: new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) } }) })
   const schema = new OasObject({
-    ...OasObject.leftOut,
+    ...OasObject.filler,
     properties: { user: schemaRef('#/components/schemas/User', context) }
   })
 
@@ -113,17 +113,17 @@ Deno.test('traverseSchema: resolves a ref to descend, but leaves the final value
 // --- union member selection -------------------------------------------------
 
 Deno.test('traverseSchema: union member by index', () => {
-  const union = new OasUnion({ ...OasUnion.leftOut, members: [new OasString(OasString.leftOut), new OasInteger(OasInteger.leftOut)] })
+  const union = new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)] })
   assert(traverseSchema(union, ['[1]']) instanceof OasInteger)
 })
 
 Deno.test('traverseSchema: union member by refName and by discriminator', () => {
   const context = toContext({
-    Circle: new OasObject({ ...OasObject.leftOut, properties: { radius: new OasInteger(OasInteger.leftOut) } }),
-    Square: new OasObject({ ...OasObject.leftOut, properties: { side: new OasInteger(OasInteger.leftOut) } })
+    Circle: new OasObject({ ...OasObject.filler, properties: { radius: new OasInteger(OasInteger.filler) } }),
+    Square: new OasObject({ ...OasObject.filler, properties: { side: new OasInteger(OasInteger.filler) } })
   })
   const union = new OasUnion({
-    ...OasUnion.leftOut,
+    ...OasUnion.filler,
     members: [
       schemaRef('#/components/schemas/Circle', context),
       schemaRef('#/components/schemas/Square', context)
@@ -142,26 +142,26 @@ Deno.test('traverseSchema: union member by refName and by discriminator', () => 
 // --- error cases ------------------------------------------------------------
 
 Deno.test('traverseSchema: throws on a missing property', () => {
-  const schema = new OasObject({ ...OasObject.leftOut, properties: { name: new OasString(OasString.leftOut) } })
+  const schema = new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) } })
   assertThrows(() => traverseSchema(schema, ['missing']), Error, 'not a property')
 })
 
 Deno.test('traverseSchema: throws on a non-"items" array segment', () => {
-  const array = new OasArray({ ...OasArray.leftOut, items: new OasString(OasString.leftOut) })
+  const array = new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler) })
   assertThrows(() => traverseSchema(array, ['0']), Error, 'use "items"')
 })
 
 Deno.test('traverseSchema: throws when descending into a scalar', () => {
-  assertThrows(() => traverseSchema(new OasString(OasString.leftOut), ['nope']), Error, 'cannot traverse')
+  assertThrows(() => traverseSchema(new OasString(OasString.filler), ['nope']), Error, 'cannot traverse')
 })
 
 Deno.test('traverseSchema: throws on a plain (un-prefixed) union segment', () => {
-  const union = new OasUnion({ ...OasUnion.leftOut, members: [new OasString(OasString.leftOut), new OasInteger(OasInteger.leftOut)] })
+  const union = new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)] })
   assertThrows(() => traverseSchema(union, ['Circle']), Error, 'not a valid union selector')
 })
 
 Deno.test('traverseSchema: throws on an out-of-range union index', () => {
-  const union = new OasUnion({ ...OasUnion.leftOut, members: [new OasString(OasString.leftOut)] })
+  const union = new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] })
   assertThrows(() => traverseSchema(union, ['[5]']), Error, 'out of range')
 })
 
@@ -183,9 +183,9 @@ Deno.test('OasOperation.traverse: SuccessResponse root', () => {
     responses: {
       '200': jsonResponse(
         new OasObject({
-          ...OasObject.leftOut,
+          ...OasObject.filler,
           properties: {
-            data: new OasArray({ ...OasArray.leftOut, items: new OasObject({ ...OasObject.leftOut, properties: { id: new OasString(OasString.leftOut) } }) })
+            data: new OasArray({ ...OasArray.filler, items: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler) } }) })
           }
         })
       )
@@ -198,14 +198,14 @@ Deno.test('OasOperation.traverse: SuccessResponse root', () => {
 
 Deno.test('OasOperation.traverse: RequestBody root', () => {
   const op = operation({
-    requestBody: jsonRequestBody(new OasObject({ ...OasObject.leftOut, properties: { email: new OasString(OasString.leftOut) } }))
+    requestBody: jsonRequestBody(new OasObject({ ...OasObject.filler, properties: { email: new OasString(OasString.filler) } }))
   })
 
   assert(op.traverse(['RequestBody', 'email']) instanceof OasString)
 })
 
 Deno.test('OasOperation.traverse: throws on an unknown root', () => {
-  const op = operation({ responses: { '200': jsonResponse(new OasObject(OasObject.leftOut)) } })
+  const op = operation({ responses: { '200': jsonResponse(new OasObject(OasObject.filler)) } })
   assertThrows(() => op.traverse(['Nope']), Error, 'SuccessResponse')
 })
 

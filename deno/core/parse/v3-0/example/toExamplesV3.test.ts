@@ -29,7 +29,7 @@ Deno.test('toExamplesV3 - singular example is a literal value', () => {
   })
 
   assertEquals(result, {
-    test: new OasExample({ ...OasExample.leftOut, value: 'test' })
+    test: new OasExample({ ...OasExample.filler, value: 'test' })
   })
 })
 
@@ -46,7 +46,7 @@ Deno.test('toExamplesV3 - singular example keeps an object value whole', () => {
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ ...OasExample.leftOut, value: { id: 1, value: 'inner' } })
+    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1, value: 'inner' } })
   })
 })
 
@@ -62,7 +62,7 @@ Deno.test('toExamplesV3 - singular example keeps falsy values', () => {
       context: mockParseContext
     })
 
-    assertEquals(result, { test: new OasExample({ ...OasExample.leftOut, value }) })
+    assertEquals(result, { test: new OasExample({ ...OasExample.filler, value }) })
   }
 })
 
@@ -80,7 +80,7 @@ Deno.test('toExamplesV3 - a named example keeps its externalValue', () => {
 
   assertEquals(result, {
     large: new OasExample({
-      ...OasExample.leftOut,
+      ...OasExample.filler,
       summary: 'Too big to inline',
       externalValue: 'https://example.com/big.json'
     })
@@ -103,8 +103,8 @@ Deno.test('toExamplesV3 - examples wins when a document declares both', () => {
   })
 
   assertEquals(result, {
-    empty: new OasExample({ ...OasExample.leftOut, summary: 'No body', value: null }),
-    full: new OasExample({ ...OasExample.leftOut, summary: 'Populated', value: { id: 1 } })
+    empty: new OasExample({ ...OasExample.filler, summary: 'No body', value: null }),
+    full: new OasExample({ ...OasExample.filler, summary: 'Populated', value: { id: 1 } })
   })
 })
 
@@ -121,7 +121,7 @@ Deno.test('toExamplesV3 - an empty examples map does not discard the singular', 
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ ...OasExample.leftOut, value: { id: 1 } })
+    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1 } })
   })
 })
 
@@ -186,6 +186,6 @@ Deno.test('toExamplesV3 - examples collection', () => {
   })
 
   assertEquals(result, {
-    basic: new OasExample({ ...OasExample.leftOut, value: 'testings' })
+    basic: new OasExample({ ...OasExample.filler, value: 'testings' })
   })
 })

@@ -44,16 +44,16 @@ export type PathItemFields = {
  * import { OasPathItem, OasParameter, OasString } from '@skmtc/core';
  *
  * const userPathItem = new OasPathItem({
- *   ...OasPathItem.leftOut,
+ *   ...OasPathItem.filler,
  *   summary: 'User operations',
  *   description: 'Operations for managing individual users',
  *   parameters: [
  *     new OasParameter({
- *       ...OasParameter.leftOut,
+ *       ...OasParameter.filler,
  *       name: 'userId',
  *       in: 'path',
  *       required: true,
- *       schema: new OasString({ ...OasString.leftOut, format: 'uuid' }),
+ *       schema: new OasString({ ...OasString.filler, format: 'uuid' }),
  *       description: 'Unique identifier for the user'
  *     })
  *   ]
@@ -63,24 +63,24 @@ export type PathItemFields = {
  * @example Path with common headers
  * ```typescript
  * const apiPathItem = new OasPathItem({
- *   ...OasPathItem.leftOut,
+ *   ...OasPathItem.filler,
  *   summary: 'API endpoint',
  *   description: 'Authenticated endpoint requiring API key',
  *   parameters: [
  *     new OasParameter({
- *       ...OasParameter.leftOut,
+ *       ...OasParameter.filler,
  *       name: 'Authorization',
  *       in: 'header',
  *       required: true,
- *       schema: new OasString({ ...OasString.leftOut, pattern: '^Bearer .+$' }),
+ *       schema: new OasString({ ...OasString.filler, pattern: '^Bearer .+$' }),
  *       description: 'Bearer token for authentication'
  *     }),
  *     new OasParameter({
- *       ...OasParameter.leftOut,
+ *       ...OasParameter.filler,
  *       name: 'Accept-Version',
  *       in: 'header',
  *       required: false,
- *       schema: new OasString({ ...OasString.leftOut, enum: ['v1', 'v2'] }),
+ *       schema: new OasString({ ...OasString.filler, enum: ['v1', 'v2'] }),
  *       description: 'API version preference'
  *     })
  *   ]
@@ -90,24 +90,24 @@ export type PathItemFields = {
  * @example RESTful resource path
  * ```typescript
  * const resourcePathItem = new OasPathItem({
- *   ...OasPathItem.leftOut,
+ *   ...OasPathItem.filler,
  *   summary: 'Product resource',
  *   description: 'CRUD operations for product management',
  *   parameters: [
  *     new OasParameter({
- *       ...OasParameter.leftOut,
+ *       ...OasParameter.filler,
  *       name: 'productId',
  *       in: 'path',
  *       required: true,
- *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1 }),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: 1 }),
  *       description: 'Product identifier'
  *     }),
  *     new OasParameter({
- *       ...OasParameter.leftOut,
+ *       ...OasParameter.filler,
  *       name: 'include',
  *       in: 'query',
  *       required: false,
- *       schema: new OasString({ ...OasString.leftOut, enum: ['details', 'reviews', 'images'] }),
+ *       schema: new OasString({ ...OasString.filler, enum: ['details', 'reviews', 'images'] }),
  *       description: 'Additional data to include in response'
  *     })
  *   ]
@@ -116,7 +116,7 @@ export type PathItemFields = {
  */
 export class OasPathItem {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     summary: nothing,
     description: nothing,
     servers: nothing

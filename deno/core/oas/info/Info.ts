@@ -47,7 +47,7 @@ export type InfoFields = {
  * import { OasInfo } from '@skmtc/core';
  *
  * const apiInfo = new OasInfo({
- *   ...OasInfo.leftOut,
+ *   ...OasInfo.filler,
  *   title: 'Pet Store API',
  *   version: '1.0.0',
  *   description: 'A sample API that uses a petstore as an example'
@@ -57,7 +57,7 @@ export type InfoFields = {
  * @example Complete API metadata
  * ```typescript
  * const fullApiInfo = new OasInfo({
- *   ...OasInfo.leftOut,
+ *   ...OasInfo.filler,
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
  *   description: 'Comprehensive e-commerce API for managing products, orders, and customers',
@@ -77,7 +77,7 @@ export type InfoFields = {
  * @example Versioned API with semantic versioning
  * ```typescript
  * const versionedInfo = new OasInfo({
- *   ...OasInfo.leftOut,
+ *   ...OasInfo.filler,
  *   title: 'User Management Service',
  *   version: '3.2.1',
  *   description: 'RESTful API for user authentication and profile management',
@@ -90,7 +90,7 @@ export type InfoFields = {
  */
 export class OasInfo {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

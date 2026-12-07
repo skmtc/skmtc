@@ -43,17 +43,17 @@ export type HeaderFields = {
  * import { OasHeader, OasString } from '@skmtc/core';
  *
  * const authHeader = new OasHeader({
- *   ...OasHeader.leftOut,
+ *   ...OasHeader.filler,
  *   description: 'Bearer token for API authentication',
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.leftOut,
+ *     ...OasString.filler,
  *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
  *     description: 'JWT bearer token'
  *   }),
  *   examples: {
  *     valid: new OasExample({
- *       ...OasExample.leftOut,
+ *       ...OasExample.filler,
  *       summary: 'Valid bearer token',
  *       value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *     })
@@ -63,7 +63,7 @@ export type HeaderFields = {
  */
 export class OasHeader {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

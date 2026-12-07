@@ -24,7 +24,7 @@ const toStackOf = (id: string) => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...OasOperation.leftOut, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+  new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
 
 const toContext = (operations: OasOperation[]) =>
   new GenerateContext({
@@ -32,7 +32,7 @@ const toContext = (operations: OasOperation[]) =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations
       })
     },

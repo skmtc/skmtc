@@ -55,7 +55,7 @@ export type StringFields<Nullable extends boolean | undefined> = {
  */
 export class OasString<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
     format: nothing,

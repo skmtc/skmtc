@@ -29,7 +29,7 @@ Deno.test('toOperationEntry - includes provided transform function', () => {
   assertEquals(entry.transform, transformFn)
   // Verify transform actually works
   const mockOperation = new OasOperation({
-    ...OasOperation.leftOut,
+    ...OasOperation.filler,
     path: '/test',
     method: 'get',
     pathItem: undefined,
@@ -51,7 +51,7 @@ Deno.test('toOperationEntry - isSupported defaults to true when not provided', (
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.leftOut,
+    ...OasOperation.filler,
     path: '/test',
     method: 'get',
     pathItem: undefined,

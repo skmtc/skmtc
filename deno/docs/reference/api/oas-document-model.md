@@ -78,15 +78,15 @@ class stores the values it gets, and its constructor does not accept
 `undefined` for a `Maybe` input.
 
 To make an instance yourself, in a generator or in a test, give each `Maybe`
-input a value or `nothing`. Each class has a `leftOut` constant with all its
+input a value or `nothing`. Each class has a `filler` constant with all its
 `Maybe` inputs as `nothing`. Put it first, then add the inputs that you set:
 
 ```ts
-new OasString(OasString.leftOut)
-new OasString({ ...OasString.leftOut, format: 'email' })
+new OasString(OasString.filler)
+new OasString({ ...OasString.filler, format: 'email' })
 ```
 
-You cannot change `leftOut`. The class stores a text as you give it, so trim
+You cannot change `filler`. The class stores a text as you give it, so trim
 the text first if it can have whitespace around it.
 
 `nothing` renders `''` in a template literal. Test for it with `Nothing.is`,

@@ -107,7 +107,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         basicAuth: new OasHttpSecurityScheme({
-          ...OasHttpSecurityScheme.leftOut,
+          ...OasHttpSecurityScheme.filler,
           scheme: 'basic'
         })
       })
@@ -129,7 +129,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         http: new OasHttpSecurityScheme({
-          ...OasHttpSecurityScheme.leftOut,
+          ...OasHttpSecurityScheme.filler,
           scheme: 'bearer',
           bearerFormat: 'JWT'
         })
@@ -219,7 +219,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         apiKey: new OasApiKeySecurityScheme({
-          ...OasApiKeySecurityScheme.leftOut,
+          ...OasApiKeySecurityScheme.filler,
           name: 'X-API-Key',
           in: 'header'
         })
@@ -612,7 +612,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         openId: new OasOpenIdSecurityScheme({
-          ...OasOpenIdSecurityScheme.leftOut,
+          ...OasOpenIdSecurityScheme.filler,
           openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
         })
       })

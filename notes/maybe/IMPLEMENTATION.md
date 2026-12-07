@@ -673,17 +673,17 @@ Open, in order:
    Step 2, done on 2026-12-07: each `Maybe` input of an OAS class is
    required, with no `undefined`, and the constructors convert nothing.
    `security`, `servers` and a server variable's `enums` are `Maybe` inputs
-   too. Each of the 28 classes with a `Maybe` input has a frozen `leftOut`
+   too. Each of the 28 classes with a `Maybe` input has a frozen `filler`
    constant, with every `Maybe` input as `nothing`. A construction that sets
    only some inputs spreads it first:
-   `new OasString({ ...OasString.leftOut, format: 'email' })`. 1,781 sites
+   `new OasString({ ...OasString.filler, format: 'email' })`. 1,781 sites
    in the tests use it, and 12 sites in the parsers and the classes.
    The `example` and `default` of `OasUnknown`, `OasUnion` and
    `OasIntersection` are `Maybe<JsonValue>` inputs: the parsers call
    `toJsonValue`, and `clone` reads a value next to a reference through
    `toSiblingValue(…, isJsonValue)`. No constructor converts a value now.
    The stock generators construct OAS classes at 392 sites in their tests
-   and at 1 site in source (gen-shadcn-form `Table.ts`). They need `leftOut`
+   and at 1 site in source (gen-shadcn-form `Table.ts`). They need `filler`
    when they move to this core.
 3. The structure pass: the valibot and arktype ports added module-level
    string helpers (`toBooleanEnum`, `toEnumSyntax`, `toMemberlessEnum`);

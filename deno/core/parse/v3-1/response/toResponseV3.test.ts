@@ -12,6 +12,6 @@ Deno.test('toResponsesV3 - basic response', () => {
   const oasResponses = toResponsesV3({ responses, stackTrail, context: mockParseContext })
 
   assertEquals(oasResponses, {
-    '200': new OasResponse({ ...OasResponse.leftOut, description: 'Success' })
+    '200': new OasResponse({ ...OasResponse.filler, description: 'Success' })
   })
 })

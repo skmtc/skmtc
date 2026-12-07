@@ -660,7 +660,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasBoolean)
-    assertEquals(result, new OasBoolean({ ...OasBoolean.leftOut, example: false }))
+    assertEquals(result, new OasBoolean({ ...OasBoolean.filler, example: false }))
   })
 
   await t.step('should infer string type from string default and log warning', () => {
@@ -677,7 +677,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.leftOut, default: 'default value' }))
+    assertEquals(result, new OasString({ ...OasString.filler, default: 'default value' }))
   })
 
   await t.step('should infer string type from string example and log warning', () => {
@@ -694,7 +694,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.leftOut, example: 'example value' }))
+    assertEquals(result, new OasString({ ...OasString.filler, example: 'example value' }))
   })
 
   await t.step('should infer string type from string enum and log warning', () => {
@@ -711,7 +711,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.leftOut, enums: ['option1', 'option2', 'option3'] }))
+    assertEquals(result, new OasString({ ...OasString.filler, enums: ['option1', 'option2', 'option3'] }))
   })
 
   await t.step('should infer string type from format and log warning', () => {
@@ -728,7 +728,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.leftOut, format: 'date-time' }))
+    assertEquals(result, new OasString({ ...OasString.filler, format: 'date-time' }))
   })
 })
 
@@ -764,7 +764,7 @@ Deno.test('toSchemaV3 - edge cases', async t => {
     assert(result instanceof OasUnknown)
     assertEquals(
       result,
-      new OasUnknown({ ...OasUnknown.leftOut, extensionFields: { 'x-custom': 'value', 'x-internal': true } })
+      new OasUnknown({ ...OasUnknown.filler, extensionFields: { 'x-custom': 'value', 'x-internal': true } })
     )
   })
 
@@ -797,18 +797,18 @@ Deno.test('toSchemaV3 - edge cases', async t => {
     assertEquals(
       result,
       new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         properties: {
           user: new OasObject({
-            ...OasObject.leftOut,
+            ...OasObject.filler,
             properties: {
-              name: new OasString(OasString.leftOut),
-              age: new OasNumber(OasNumber.leftOut)
+              name: new OasString(OasString.filler),
+              age: new OasNumber(OasNumber.filler)
             }
           }),
           tags: new OasArray({
-            ...OasArray.leftOut,
-            items: new OasString(OasString.leftOut)
+            ...OasArray.filler,
+            items: new OasString(OasString.filler)
           })
         }
       })
@@ -855,13 +855,13 @@ Deno.test('toSchemaV3 - extension fields', async t => {
     assertEquals(
       result,
       new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         required: ['id', 'name', 'weight', 'color'],
         properties: {
-          id: new OasString(OasString.leftOut),
-          name: new OasString({ ...OasString.leftOut, minLength: 3, maxLength: 50 }),
-          weight: new OasInteger({ ...OasInteger.leftOut, format: 'int32', minimum: 0, maximum: 100 }),
-          color: new OasString({ ...OasString.leftOut, enums: ['red', 'blue'] })
+          id: new OasString(OasString.filler),
+          name: new OasString({ ...OasString.filler, minLength: 3, maxLength: 50 }),
+          weight: new OasInteger({ ...OasInteger.filler, format: 'int32', minimum: 0, maximum: 100 }),
+          color: new OasString({ ...OasString.filler, enums: ['red', 'blue'] })
         }
       })
     )

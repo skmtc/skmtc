@@ -8,7 +8,7 @@ import { OasUnknown } from '@/oas/unknown/Unknown.ts'
 Deno.test('OasArray', async t => {
   await t.step('constructor and property initialization', async t => {
     await t.step('should initialize with all properties provided', () => {
-      const items = new OasUnknown(OasUnknown.leftOut)
+      const items = new OasUnknown(OasUnknown.filler)
       const array = new OasArray({
         items,
         title: 'User Array',
@@ -45,8 +45,8 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should initialize with minimal required properties (just items)', () => {
-      const items = new OasUnknown(OasUnknown.leftOut)
-      const array = new OasArray({ ...OasArray.leftOut, items })
+      const items = new OasUnknown(OasUnknown.filler)
+      const array = new OasArray({ ...OasArray.filler, items })
 
       assertEquals(array.oasType, 'schema')
       assertEquals(array.type, 'array')
@@ -67,9 +67,9 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should handle optional properties correctly', () => {
-      const items = new OasUnknown(OasUnknown.leftOut)
+      const items = new OasUnknown(OasUnknown.filler)
       const array = new OasArray({
-        ...OasArray.leftOut,
+        ...OasArray.filler,
         items,
         title: 'String Array',
         maxItems: 10
@@ -83,8 +83,8 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should set oasType to schema and type to array', () => {
-      const items = new OasUnknown(OasUnknown.leftOut)
-      const array = new OasArray({ ...OasArray.leftOut, items })
+      const items = new OasUnknown(OasUnknown.filler)
+      const array = new OasArray({ ...OasArray.filler, items })
 
       assertEquals(array.oasType, 'schema')
       assertEquals(array.type, 'array')
@@ -98,8 +98,8 @@ Deno.test('OasArray', async t => {
       }
 
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         extensionFields
       })
 
@@ -110,8 +110,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle nullable arrays with null example', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         nullable: true,
         example: null
       })
@@ -122,8 +122,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle uniqueItems constraint', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         uniqueItems: true
       })
 
@@ -134,8 +134,8 @@ Deno.test('OasArray', async t => {
   await t.step('isRef() method', async t => {
     await t.step('should return false for OasArray instance (not a reference)', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Test Array'
       })
 
@@ -143,7 +143,7 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should work correctly with type narrowing', () => {
-      const array = new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut) })
+      const array = new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler) })
 
       if (!array.isRef()) {
         // Type should be OasArray here, not OasRef<'schema'>
@@ -154,10 +154,10 @@ Deno.test('OasArray', async t => {
 
     await t.step('should always return false regardless of properties', () => {
       const arrays = [
-        new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut) }),
-        new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut), title: 'Array' }),
-        new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut), nullable: true }),
-        new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut), maxItems: 10, minItems: 1 })
+        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler) }),
+        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), title: 'Array' }),
+        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), nullable: true }),
+        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), maxItems: 10, minItems: 1 })
       ]
 
       arrays.forEach(array => {
@@ -169,8 +169,8 @@ Deno.test('OasArray', async t => {
   await t.step('resolve() method', async t => {
     await t.step('should return self when called on OasArray instance', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Items Array',
         description: 'Array of items'
       })
@@ -183,15 +183,15 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should not throw errors', () => {
-      const array = new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut) })
+      const array = new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler) })
       const resolved = array.resolve()
       assertEquals(resolved, array)
     })
 
     await t.step('should maintain all properties after resolve', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Product Array',
         description: 'Array of products',
         nullable: true,
@@ -216,8 +216,8 @@ Deno.test('OasArray', async t => {
   await t.step('resolveOnce() method', async t => {
     await t.step('should return self when called on OasArray instance', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         example: [1, 2, 3]
       })
 
@@ -229,8 +229,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should behave identically to resolve() for non-reference arrays', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Test Array',
         description: 'Test description'
       })
@@ -244,8 +244,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should maintain all properties after resolveOnce', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Tags',
         description: 'Array of tags',
         example: ['tag1', 'tag2', 'tag3'],
@@ -266,8 +266,8 @@ Deno.test('OasArray', async t => {
   await t.step('toJsonSchema() method', async t => {
     await t.step('should convert array to OpenAPI v3 JSON format', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Simple Array',
         description: 'A simple array'
       })
@@ -282,7 +282,7 @@ Deno.test('OasArray', async t => {
 
     await t.step('should include all standard properties when provided', () => {
       const array = new OasArray({
-        items: new OasUnknown({ ...OasUnknown.leftOut, title: 'Item' }),
+        items: new OasUnknown({ ...OasUnknown.filler, title: 'Item' }),
         title: 'Complete Array',
         description: 'Array with all properties',
         nullable: true,
@@ -313,9 +313,9 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should recursively convert items schema', () => {
-      const itemsSchema = new OasUnknown({ ...OasUnknown.leftOut, title: 'User', description: 'User object' })
+      const itemsSchema = new OasUnknown({ ...OasUnknown.filler, title: 'User', description: 'User object' })
       const array = new OasArray({
-        ...OasArray.leftOut,
+        ...OasArray.filler,
         items: itemsSchema,
         title: 'Users'
       })
@@ -330,7 +330,7 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should handle arrays with only items', () => {
-      const array = new OasArray({ ...OasArray.leftOut, items: new OasUnknown(OasUnknown.leftOut) })
+      const array = new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler) })
 
       const result = toJsonSchema(array, { resolve: false })
 
@@ -342,8 +342,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle nullable arrays', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         nullable: true
       })
 
@@ -354,8 +354,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle example values', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         example: ['value1', 'value2', 'value3']
       })
 
@@ -366,8 +366,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle enum arrays', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         enums: [
           ['a', 'b'],
           ['c', 'd'],
@@ -386,8 +386,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle default values', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         defaultValue: ['default1', 'default2']
       })
 
@@ -398,8 +398,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle minItems and maxItems constraints', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         minItems: 1,
         maxItems: 10
       })
@@ -412,14 +412,14 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle readOnly, writeOnly, and deprecated flags', () => {
       const readOnlyArray = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         readOnly: true
       })
 
       const writeOnlyArray = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         writeOnly: true
       })
 
@@ -432,8 +432,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle uniqueItems constraint', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         uniqueItems: true
       })
 
@@ -444,8 +444,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle undefined optional fields', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut)
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler)
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -461,8 +461,8 @@ Deno.test('OasArray', async t => {
 
   await t.step('property handling and edge cases', async t => {
     await t.step('should handle items with OasUnknown schema', () => {
-      const items = new OasUnknown({ ...OasUnknown.leftOut, title: 'Unknown Type' })
-      const array = new OasArray({ ...OasArray.leftOut, items })
+      const items = new OasUnknown({ ...OasUnknown.filler, title: 'Unknown Type' })
+      const array = new OasArray({ ...OasArray.filler, items })
 
       assertEquals(array.items, items)
       assertEquals(array.items.type, 'unknown')
@@ -470,8 +470,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle empty example array', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         example: []
       })
 
@@ -480,8 +480,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle empty enums array', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         enums: []
       })
 
@@ -490,8 +490,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle empty defaultValue array', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         defaultValue: []
       })
 
@@ -500,8 +500,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle zero minItems', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         minItems: 0
       })
 
@@ -510,8 +510,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle maxItems equal to minItems', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         minItems: 5,
         maxItems: 5
       })
@@ -522,8 +522,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle nullable with null in enums', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         nullable: true,
         enums: [['a'], null, ['b']]
       })
@@ -534,8 +534,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle nullable with null default value', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         nullable: true,
         defaultValue: null
       })
@@ -546,8 +546,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle deprecated flag', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         deprecated: true
       })
 
@@ -556,8 +556,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle complex nested extension fields', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         extensionFields: {
           'x-custom': {
             nested: {
@@ -585,8 +585,8 @@ Deno.test('OasArray', async t => {
   await t.step('realistic API scenarios', async t => {
     await t.step('should handle array of strings with constraints', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Tags',
         description: 'Array of tag strings',
         minItems: 1,
@@ -603,8 +603,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle array of numbers with validation', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Scores',
         description: 'Array of numeric scores',
         minItems: 0,
@@ -620,8 +620,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle array of objects (entities)', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown({ ...OasUnknown.leftOut, title: 'User' }),
+        ...OasArray.filler,
+        items: new OasUnknown({ ...OasUnknown.filler, title: 'User' }),
         title: 'Users',
         description: 'List of user objects',
         example: [
@@ -644,8 +644,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle read-only array response', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Results',
         description: 'Read-only results array',
         readOnly: true
@@ -659,8 +659,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle write-only array input', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Permissions',
         description: 'Write-only permissions array',
         writeOnly: true
@@ -674,8 +674,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle nullable array response', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown(OasUnknown.leftOut),
+        ...OasArray.filler,
+        items: new OasUnknown(OasUnknown.filler),
         title: 'Optional Items',
         description: 'Array that can be null',
         nullable: true,
@@ -690,8 +690,8 @@ Deno.test('OasArray', async t => {
 
     await t.step('should handle paginated results array', () => {
       const array = new OasArray({
-        ...OasArray.leftOut,
-        items: new OasUnknown({ ...OasUnknown.leftOut, title: 'Item' }),
+        ...OasArray.filler,
+        items: new OasUnknown({ ...OasUnknown.filler, title: 'Item' }),
         title: 'Page Items',
         description: 'Paginated array of items',
         minItems: 0,

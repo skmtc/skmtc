@@ -55,16 +55,16 @@ export type ResponseFields = {
  * import { OasResponse, OasMediaType, OasObject, OasString } from '@skmtc/core';
  *
  * const successResponse = new OasResponse({
- *   ...OasResponse.leftOut,
+ *   ...OasResponse.filler,
  *   description: 'User retrieved successfully',
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
- *           id: new OasString(OasString.leftOut),
- *           name: new OasString(OasString.leftOut),
- *           email: new OasString({ ...OasString.leftOut, format: 'email' })
+ *           id: new OasString(OasString.filler),
+ *           name: new OasString(OasString.filler),
+ *           email: new OasString({ ...OasString.filler, format: 'email' })
  *         }
  *       })
  *     })
@@ -75,29 +75,29 @@ export type ResponseFields = {
  * @example Response with custom headers
  * ```typescript
  * const paginatedResponse = new OasResponse({
- *   ...OasResponse.leftOut,
+ *   ...OasResponse.filler,
  *   description: 'Paginated list of items',
  *   headers: {
  *     'X-Total-Count': new OasHeader({
- *       ...OasHeader.leftOut,
+ *       ...OasHeader.filler,
  *       description: 'Total number of items',
- *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 0 })
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: 0 })
  *     }),
  *     'X-Page-Number': new OasHeader({
- *       ...OasHeader.leftOut,
+ *       ...OasHeader.filler,
  *       description: 'Current page number',
- *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1 })
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: 1 })
  *     }),
  *     'Link': new OasHeader({
- *       ...OasHeader.leftOut,
+ *       ...OasHeader.filler,
  *       description: 'Pagination links',
- *       schema: new OasString(OasString.leftOut)
+ *       schema: new OasString(OasString.filler)
  *     })
  *   },
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasArray({
- *         ...OasArray.leftOut,
+ *         ...OasArray.filler,
  *         items: new OasRef({ $ref: '#/components/schemas/Item' })
  *       })
  *     })
@@ -108,7 +108,7 @@ export type ResponseFields = {
  * @example Multiple content types
  * ```typescript
  * const multiFormatResponse = new OasResponse({
- *   ...OasResponse.leftOut,
+ *   ...OasResponse.filler,
  *   description: 'User data in multiple formats',
  *   content: {
  *     'application/json': new OasMediaType({
@@ -116,7 +116,7 @@ export type ResponseFields = {
  *     }),
  *     'application/xml': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         // XML-specific schema definition
  *         properties: {
  *           user: new OasRef({ $ref: '#/components/schemas/User' })
@@ -125,7 +125,7 @@ export type ResponseFields = {
  *     }),
  *     'text/csv': new OasMediaType({
  *       schema: new OasString({
- *         ...OasString.leftOut,
+ *         ...OasString.filler,
  *         description: 'User data in CSV format'
  *       })
  *     })
@@ -136,22 +136,22 @@ export type ResponseFields = {
  * @example Error responses
  * ```typescript
  * const errorResponse = new OasResponse({
- *   ...OasResponse.leftOut,
+ *   ...OasResponse.filler,
  *   description: 'Validation error occurred',
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
- *           error: new OasString({ ...OasString.leftOut, description: 'Error message' }),
- *           code: new OasString({ ...OasString.leftOut, description: 'Error code' }),
+ *           error: new OasString({ ...OasString.filler, description: 'Error message' }),
+ *           code: new OasString({ ...OasString.filler, description: 'Error code' }),
  *           details: new OasArray({
- *             ...OasArray.leftOut,
+ *             ...OasArray.filler,
  *             items: new OasObject({
- *               ...OasObject.leftOut,
+ *               ...OasObject.filler,
  *               properties: {
- *                 field: new OasString(OasString.leftOut),
- *                 message: new OasString(OasString.leftOut)
+ *                 field: new OasString(OasString.filler),
+ *                 message: new OasString(OasString.filler)
  *               }
  *             })
  *           })
@@ -166,31 +166,31 @@ export type ResponseFields = {
  * @example File download response
  * ```typescript
  * const fileDownloadResponse = new OasResponse({
- *   ...OasResponse.leftOut,
+ *   ...OasResponse.filler,
  *   description: 'File download',
  *   headers: {
  *     'Content-Disposition': new OasHeader({
- *       ...OasHeader.leftOut,
+ *       ...OasHeader.filler,
  *       description: 'Attachment filename',
- *       schema: new OasString({ ...OasString.leftOut, example: 'attachment; filename="report.pdf"' })
+ *       schema: new OasString({ ...OasString.filler, example: 'attachment; filename="report.pdf"' })
  *     }),
  *     'Content-Length': new OasHeader({
- *       ...OasHeader.leftOut,
+ *       ...OasHeader.filler,
  *       description: 'File size in bytes',
- *       schema: new OasInteger({ ...OasInteger.leftOut, minimum: 0 })
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: 0 })
  *     })
  *   },
  *   content: {
  *     'application/pdf': new OasMediaType({
  *       schema: new OasString({
- *         ...OasString.leftOut,
+ *         ...OasString.filler,
  *         format: 'binary',
  *         description: 'PDF file content'
  *       })
  *     }),
  *     'application/octet-stream': new OasMediaType({
  *       schema: new OasString({
- *         ...OasString.leftOut,
+ *         ...OasString.filler,
  *         format: 'binary',
  *         description: 'Generic binary content'
  *       })
@@ -202,7 +202,7 @@ export type ResponseFields = {
  * @example No content response
  * ```typescript
  * const noContentResponse = new OasResponse({
- *   ...OasResponse.leftOut,
+ *   ...OasResponse.filler,
  *   description: 'Operation completed successfully, no content returned'
  *   // No content or headers - represents HTTP 204 No Content
  * });
@@ -211,21 +211,21 @@ export type ResponseFields = {
  * @example Using in operation definitions
  * ```typescript
  * const getUserOperation = new OasOperation({
- *   ...OasOperation.leftOut,
+ *   ...OasOperation.filler,
  *   path: '/users/{id}',
  *   method: 'get',
  *   responses: {
  *     '200': successResponse,
  *     '404': new OasResponse({
- *       ...OasResponse.leftOut,
+ *       ...OasResponse.filler,
  *       description: 'User not found',
  *       content: {
  *         'application/json': new OasMediaType({
  *           schema: new OasObject({
- *             ...OasObject.leftOut,
+ *             ...OasObject.filler,
  *             properties: {
- *               error: new OasString({ ...OasString.leftOut, example: 'User not found' }),
- *               code: new OasString({ ...OasString.leftOut, example: 'USER_NOT_FOUND' })
+ *               error: new OasString({ ...OasString.filler, example: 'User not found' }),
+ *               code: new OasString({ ...OasString.filler, example: 'USER_NOT_FOUND' })
  *             }
  *           })
  *         })
@@ -238,7 +238,7 @@ export type ResponseFields = {
  */
 export class OasResponse extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     summary: nothing,
     description: nothing
   })

@@ -19,7 +19,7 @@ Deno.test('toPathItemV3 - basic path item', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasPathItem, new OasPathItem(OasPathItem.leftOut))
+  assertEquals(oasPathItem, new OasPathItem(OasPathItem.filler))
   assertEquals(brokenParameters, [])
 })
 

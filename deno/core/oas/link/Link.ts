@@ -38,7 +38,7 @@ export type LinkFields = {
  * import { OasLink } from '@skmtc/core';
  *
  * const getUserByUserId = new OasLink({
- *   ...OasLink.leftOut,
+ *   ...OasLink.filler,
  *   operationId: 'getUser',
  *   parameters: { userId: '$response.body#/id' },
  *   description: 'The `id` of the created user is the `userId` of GET /users/{userId}'
@@ -47,7 +47,7 @@ export type LinkFields = {
  */
 export class OasLink {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

@@ -75,7 +75,7 @@ export type OpenIdSecuritySchemeJson = OpenAPIV3.OpenIdSecurityScheme & { deprec
 
 export class OasHttpSecurityScheme {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
@@ -118,7 +118,7 @@ export class OasHttpSecurityScheme {
 
 export class OasApiKeySecurityScheme {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
@@ -171,7 +171,7 @@ export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
 
 export class OasOAuth2SecurityScheme {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
@@ -242,7 +242,7 @@ export class OasOAuth2SecurityScheme {
 
 export class OasOpenIdSecurityScheme {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

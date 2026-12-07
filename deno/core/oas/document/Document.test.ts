@@ -23,7 +23,7 @@ import type { RefName } from '@/types/RefName.ts'
 const createMinimalFields = (): DocumentFields => ({
   openapi: '3.0.0',
   info: new OasInfo({
-    ...OasInfo.leftOut,
+    ...OasInfo.filler,
     title: 'Test API',
     version: '1.0.0'
   }),
@@ -40,27 +40,27 @@ const createFullFields = (): DocumentFields => ({
   }),
   servers: [
     new OasServer({
-      ...OasServer.leftOut,
+      ...OasServer.filler,
       url: 'https://api.example.com'
     })
   ],
   operations: [
     new OasOperation({
-      ...OasOperation.leftOut,
+      ...OasOperation.filler,
       path: '/users',
       method: 'get',
       pathItem: undefined,
       responses: {}
     }),
     new OasOperation({
-      ...OasOperation.leftOut,
+      ...OasOperation.filler,
       path: '/users/{id}',
       method: 'get',
       pathItem: undefined,
       responses: {}
     }),
     new OasOperation({
-      ...OasOperation.leftOut,
+      ...OasOperation.filler,
       path: '/users',
       method: 'post',
       pathItem: undefined,
@@ -69,20 +69,20 @@ const createFullFields = (): DocumentFields => ({
   ],
   components: new OasComponents({
     schemas: {
-      User: new OasObject({ ...OasObject.leftOut, title: 'User' }),
-      Post: new OasObject({ ...OasObject.leftOut, title: 'Post' })
+      User: new OasObject({ ...OasObject.filler, title: 'User' }),
+      Post: new OasObject({ ...OasObject.filler, title: 'Post' })
     } as Record<RefName, OasObject>
   }),
   tags: [
-    new OasTag({ ...OasTag.leftOut, name: 'users' }),
-    new OasTag({ ...OasTag.leftOut, name: 'posts' })
+    new OasTag({ ...OasTag.filler, name: 'users' }),
+    new OasTag({ ...OasTag.filler, name: 'posts' })
   ],
   extensionFields: {
     'x-custom': 'value',
     'x-internal': true
   },
   externalDocs: new OasExternalDocs({
-    ...OasExternalDocs.leftOut,
+    ...OasExternalDocs.filler,
     url: 'https://docs.example.com'
   })
 })
@@ -404,14 +404,14 @@ Deno.test('OasDocument', async t => {
     // An entry named `User` in every bucket: each trail removes only its own bucket's entry.
     const user = 'User' as RefName
     const toEntries = () => ({
-      schemas: new OasObject({ ...OasObject.leftOut, title: 'User' }),
-      responses: new OasResponse({ ...OasResponse.leftOut, description: 'user response' }),
-      parameters: new OasParameter({ ...OasParameter.leftOut, name: 'user', location: 'query' }),
-      examples: new OasExample({ ...OasExample.leftOut, value: 'user' }),
-      requestBodies: new OasRequestBody({ ...OasRequestBody.leftOut, content: {} }),
+      schemas: new OasObject({ ...OasObject.filler, title: 'User' }),
+      responses: new OasResponse({ ...OasResponse.filler, description: 'user response' }),
+      parameters: new OasParameter({ ...OasParameter.filler, name: 'user', location: 'query' }),
+      examples: new OasExample({ ...OasExample.filler, value: 'user' }),
+      requestBodies: new OasRequestBody({ ...OasRequestBody.filler, content: {} }),
       headers: new OasHeader({ description: 'user header' }),
-      securitySchemes: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'bearer' }),
-      links: new OasLink({ ...OasLink.leftOut, operationId: 'getUser' })
+      securitySchemes: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' }),
+      links: new OasLink({ ...OasLink.filler, operationId: 'getUser' })
     })
     const toDocument = (entries: ReturnType<typeof toEntries>) =>
       new OasDocument({

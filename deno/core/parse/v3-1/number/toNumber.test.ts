@@ -10,7 +10,7 @@ Deno.test('toNumber - basic number type', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'number' }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber(OasNumber.leftOut))
+  assertEquals(oasNumber, new OasNumber(OasNumber.filler))
 })
 
 Deno.test('toNumber - allows default:null on a nullable schema', () => {
@@ -21,7 +21,7 @@ Deno.test('toNumber - allows default:null on a nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'number', nullable: true, default: null }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber({ ...OasNumber.leftOut, nullable: true, default: null }))
+  assertEquals(oasNumber, new OasNumber({ ...OasNumber.filler, nullable: true, default: null }))
 })
 
 Deno.test('toNumber - rejects null default on a non-nullable schema', () => {
@@ -32,7 +32,7 @@ Deno.test('toNumber - rejects null default on a non-nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'number', default: null }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber(OasNumber.leftOut))
+  assertEquals(oasNumber, new OasNumber(OasNumber.filler))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -45,7 +45,7 @@ Deno.test('toNumber - strips a wrong-typed default and logs instead of throwing'
   const schema: OpenAPIV3.SchemaObject = { type: 'number', default: 'abc' }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber(OasNumber.leftOut))
+  assertEquals(oasNumber, new OasNumber(OasNumber.filler))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -65,7 +65,7 @@ Deno.test('toNumber - validation fields', () => {
   assertEquals(
     oasNumber,
     new OasNumber({
-      ...OasNumber.leftOut,
+      ...OasNumber.filler,
       multipleOf: 10,
       maximum: 100,
       minimum: 0,

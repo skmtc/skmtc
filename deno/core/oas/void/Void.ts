@@ -39,7 +39,7 @@ export type VoidFields = {
  * import { OasVoid } from '@skmtc/core';
  *
  * const emptyResponse = new OasVoid({
- *   ...OasVoid.leftOut,
+ *   ...OasVoid.filler,
  *   title: 'No Content',
  *   description: 'Operation completed successfully with no response body'
  * });
@@ -51,26 +51,26 @@ export type VoidFields = {
  * ```typescript
  * const voidSchema = OasVoid.empty();
  *
- * // Equivalent to new OasVoid(OasVoid.leftOut)
+ * // Equivalent to new OasVoid(OasVoid.filler)
  * // Commonly used as a fallback or placeholder
  * ```
  *
  * @example In operation responses
  * ```typescript
  * const deleteOperation = new OasOperation({
- *   ...OasOperation.leftOut,
+ *   ...OasOperation.filler,
  *   path: '/users/{id}',
  *   method: 'delete',
  *   responses: {
  *     '204': new OasResponse({
- *       ...OasResponse.leftOut,
+ *       ...OasResponse.filler,
  *       description: 'User deleted successfully',
  *       content: {
  *         // No content for successful deletion
  *       }
  *     }),
  *     '404': new OasResponse({
- *       ...OasResponse.leftOut,
+ *       ...OasResponse.filler,
  *       description: 'User not found'
  *     })
  *   }
@@ -94,11 +94,11 @@ export type VoidFields = {
  * @example In optional object properties
  * ```typescript
  * const userProfile = new OasObject({
- *   ...OasObject.leftOut,
+ *   ...OasObject.filler,
  *   properties: {
- *     name: new OasString({ ...OasString.leftOut, description: 'User name' }),
+ *     name: new OasString({ ...OasString.filler, description: 'User name' }),
  *     avatar: new OasString({
- *       ...OasString.leftOut,
+ *       ...OasString.filler,
  *       description: 'Avatar URL',
  *       nullable: true
  *     }),
@@ -114,21 +114,21 @@ export type VoidFields = {
  *
  * // DELETE - Resource removal
  * const deleteResponse = new OasVoid({
- *   ...OasVoid.leftOut,
+ *   ...OasVoid.filler,
  *   title: 'Deletion Successful',
  *   description: 'Resource was successfully deleted'
  * });
  *
  * // PUT - Update with no response body
  * const updateResponse = new OasVoid({
- *   ...OasVoid.leftOut,
+ *   ...OasVoid.filler,
  *   title: 'Update Successful',
  *   description: 'Resource was successfully updated'
  * });
  *
  * // POST - Action with no return value
  * const actionResponse = new OasVoid({
- *   ...OasVoid.leftOut,
+ *   ...OasVoid.filler,
  *   title: 'Action Completed',
  *   description: 'Action was successfully performed'
  * });
@@ -152,7 +152,7 @@ export type VoidFields = {
  */
 export class OasVoid extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     title: nothing,
     description: nothing
   })
@@ -182,7 +182,7 @@ export class OasVoid extends OasBase {
   }
 
   static empty(): OasVoid {
-    return new OasVoid(OasVoid.leftOut)
+    return new OasVoid(OasVoid.filler)
   }
 
   isRef(): this is OasRef<'schema'> {

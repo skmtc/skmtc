@@ -48,12 +48,12 @@ type CollatedExampleArgs = {
  * import { collateExamples } from '@skmtc/core';
  *
  * // String schema with example
- * const stringSchema = new OasString({ ...OasString.leftOut, example: 'john.doe@example.com' });
+ * const stringSchema = new OasString({ ...OasString.filler, example: 'john.doe@example.com' });
  * const example = collateExamples({ objectSchema: stringSchema, depth: 0 });
  * console.log(example); // 'john.doe@example.com'
  *
  * // Number schema with example
- * const numberSchema = new OasNumber({ ...OasNumber.leftOut, example: 42 });
+ * const numberSchema = new OasNumber({ ...OasNumber.filler, example: 42 });
  * const numExample = collateExamples({ objectSchema: numberSchema, depth: 0 });
  * console.log(numExample); // 42
  * ```
@@ -62,12 +62,12 @@ type CollatedExampleArgs = {
  * ```typescript
  * // Object schema with nested properties
  * const userSchema = new OasObject({
- *   ...OasObject.leftOut,
+ *   ...OasObject.filler,
  *   properties: {
- *     id: new OasInteger({ ...OasInteger.leftOut, example: 123 }),
- *     name: new OasString({ ...OasString.leftOut, example: 'John Doe' }),
- *     email: new OasString({ ...OasString.leftOut, example: 'john@example.com' }),
- *     age: new OasInteger({ ...OasInteger.leftOut, example: 30 })
+ *     id: new OasInteger({ ...OasInteger.filler, example: 123 }),
+ *     name: new OasString({ ...OasString.filler, example: 'John Doe' }),
+ *     email: new OasString({ ...OasString.filler, example: 'john@example.com' }),
+ *     age: new OasInteger({ ...OasInteger.filler, example: 30 })
  *   }
  * });
  *
@@ -85,12 +85,12 @@ type CollatedExampleArgs = {
  * ```typescript
  * // Array of objects
  * const usersArraySchema = new OasArray({
- *   ...OasArray.leftOut,
+ *   ...OasArray.filler,
  *   items: new OasObject({
- *     ...OasObject.leftOut,
+ *     ...OasObject.filler,
  *     properties: {
- *       id: new OasInteger({ ...OasInteger.leftOut, example: 1 }),
- *       name: new OasString({ ...OasString.leftOut, example: 'Jane Smith' })
+ *       id: new OasInteger({ ...OasInteger.filler, example: 1 }),
+ *       name: new OasString({ ...OasString.filler, example: 'Jane Smith' })
  *     }
  *   })
  * });
@@ -109,10 +109,10 @@ type CollatedExampleArgs = {
  * ```typescript
  * // Union of string and number
  * const unionSchema = new OasUnion({
- *   ...OasUnion.leftOut,
+ *   ...OasUnion.filler,
  *   members: [
- *     new OasString({ ...OasString.leftOut, example: 'text-value' }),
- *     new OasNumber({ ...OasNumber.leftOut, example: 99 })
+ *     new OasString({ ...OasString.filler, example: 'text-value' }),
+ *     new OasNumber({ ...OasNumber.filler, example: 99 })
  *   ]
  * });
  *
@@ -126,10 +126,10 @@ type CollatedExampleArgs = {
  * const addressRef = new OasRef({
  *   $ref: '#/components/schemas/Address',
  *   resolve: () => new OasObject({
- *     ...OasObject.leftOut,
+ *     ...OasObject.filler,
  *     properties: {
- *       street: new OasString({ ...OasString.leftOut, example: '123 Main St' }),
- *       city: new OasString({ ...OasString.leftOut, example: 'Springfield' })
+ *       street: new OasString({ ...OasString.filler, example: '123 Main St' }),
+ *       city: new OasString({ ...OasString.filler, example: 'Springfield' })
  *     }
  *   })
  * });
@@ -146,10 +146,10 @@ type CollatedExampleArgs = {
  * ```typescript
  * // `id` is at depth 15 and `name` is at depth 16, past the limit
  * const deepSchema = new OasObject({
- *   ...OasObject.leftOut,
+ *   ...OasObject.filler,
  *   properties: {
- *     id: new OasInteger({ ...OasInteger.leftOut, example: 123 }),
- *     owner: new OasObject({ ...OasObject.leftOut, properties: { name: new OasString({ ...OasString.leftOut, example: 'Jane' }) } })
+ *     id: new OasInteger({ ...OasInteger.filler, example: 123 }),
+ *     owner: new OasObject({ ...OasObject.filler, properties: { name: new OasString({ ...OasString.filler, example: 'Jane' }) } })
  *   }
  * });
  *

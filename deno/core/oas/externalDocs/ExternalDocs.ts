@@ -7,7 +7,7 @@ export type ExternalDocsFields = {
 
 export class OasExternalDocs {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

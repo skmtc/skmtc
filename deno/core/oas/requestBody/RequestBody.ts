@@ -49,27 +49,27 @@ export type RequestBodyFields = {
  * import { OasRequestBody, OasMediaType, OasObject, OasString } from '@skmtc/core';
  *
  * const createUserRequest = new OasRequestBody({
- *   ...OasRequestBody.leftOut,
+ *   ...OasRequestBody.filler,
  *   description: 'User data for creating a new user account',
  *   required: true,
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
  *           name: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             description: 'Full name',
  *             minLength: 1,
  *             maxLength: 100
  *           }),
  *           email: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             format: 'email',
  *             description: 'Email address'
  *           }),
  *           password: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             minLength: 8,
  *             description: 'Account password'
  *           })
@@ -84,7 +84,7 @@ export type RequestBodyFields = {
  * @example Multiple content types
  * ```typescript
  * const multiFormatRequest = new OasRequestBody({
- *   ...OasRequestBody.leftOut,
+ *   ...OasRequestBody.filler,
  *   description: 'Product data in multiple formats',
  *   required: true,
  *   content: {
@@ -93,7 +93,7 @@ export type RequestBodyFields = {
  *     }),
  *     'application/xml': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
  *           product: new OasRef({ $ref: '#/components/schemas/Product' })
  *         }
@@ -101,11 +101,11 @@ export type RequestBodyFields = {
  *     }),
  *     'application/x-www-form-urlencoded': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
- *           name: new OasString(OasString.leftOut),
- *           price: new OasNumber({ ...OasNumber.leftOut, format: 'double' }),
- *           category_id: new OasInteger(OasInteger.leftOut)
+ *           name: new OasString(OasString.filler),
+ *           price: new OasNumber({ ...OasNumber.filler, format: 'double' }),
+ *           category_id: new OasInteger(OasInteger.filler)
  *         }
  *       })
  *     })
@@ -116,31 +116,31 @@ export type RequestBodyFields = {
  * @example File upload request body
  * ```typescript
  * const fileUploadRequest = new OasRequestBody({
- *   ...OasRequestBody.leftOut,
+ *   ...OasRequestBody.filler,
  *   description: 'File upload with metadata',
  *   required: true,
  *   content: {
  *     'multipart/form-data': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
  *           file: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             format: 'binary',
  *             description: 'The file to upload'
  *           }),
  *           filename: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             description: 'Original filename'
  *           }),
  *           description: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             description: 'File description',
  *             required: false
  *           }),
  *           tags: new OasArray({
- *             ...OasArray.leftOut,
- *             items: new OasString(OasString.leftOut),
+ *             ...OasArray.filler,
+ *             items: new OasString(OasString.filler),
  *             description: 'File tags'
  *           })
  *         },
@@ -149,7 +149,7 @@ export type RequestBodyFields = {
  *     }),
  *     'application/octet-stream': new OasMediaType({
  *       schema: new OasString({
- *         ...OasString.leftOut,
+ *         ...OasString.filler,
  *         format: 'binary',
  *         description: 'Raw binary file content'
  *       })
@@ -161,26 +161,26 @@ export type RequestBodyFields = {
  * @example Optional request body for updates
  * ```typescript
  * const updateUserRequest = new OasRequestBody({
- *   ...OasRequestBody.leftOut,
+ *   ...OasRequestBody.filler,
  *   description: 'Partial user data for updates (all fields optional)',
  *   required: false, // Request body itself is optional
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
- *           name: new OasString({ ...OasString.leftOut, description: 'Updated name' }),
+ *           name: new OasString({ ...OasString.filler, description: 'Updated name' }),
  *           email: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             format: 'email',
  *             description: 'Updated email'
  *           }),
- *           bio: new OasString({ ...OasString.leftOut, description: 'User biography' }),
+ *           bio: new OasString({ ...OasString.filler, description: 'User biography' }),
  *           preferences: new OasObject({
- *             ...OasObject.leftOut,
+ *             ...OasObject.filler,
  *             properties: {
- *               notifications: new OasBoolean(OasBoolean.leftOut),
- *               theme: new OasString({ ...OasString.leftOut, enum: ['light', 'dark'] })
+ *               notifications: new OasBoolean(OasBoolean.filler),
+ *               theme: new OasString({ ...OasString.filler, enum: ['light', 'dark'] })
  *             }
  *           })
  *         }
@@ -194,32 +194,32 @@ export type RequestBodyFields = {
  * @example Complex nested data structures
  * ```typescript
  * const orderRequest = new OasRequestBody({
- *   ...OasRequestBody.leftOut,
+ *   ...OasRequestBody.filler,
  *   description: 'Complete order with items and shipping',
  *   required: true,
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
  *           customer: new OasObject({
- *             ...OasObject.leftOut,
+ *             ...OasObject.filler,
  *             properties: {
- *               id: new OasString(OasString.leftOut),
- *               email: new OasString({ ...OasString.leftOut, format: 'email' })
+ *               id: new OasString(OasString.filler),
+ *               email: new OasString({ ...OasString.filler, format: 'email' })
  *             },
  *             required: ['id']
  *           }),
  *           items: new OasArray({
- *             ...OasArray.leftOut,
+ *             ...OasArray.filler,
  *             items: new OasObject({
- *               ...OasObject.leftOut,
+ *               ...OasObject.filler,
  *               properties: {
- *                 productId: new OasString(OasString.leftOut),
- *                 quantity: new OasInteger({ ...OasInteger.leftOut, minimum: 1 }),
+ *                 productId: new OasString(OasString.filler),
+ *                 quantity: new OasInteger({ ...OasInteger.filler, minimum: 1 }),
  *                 customizations: new OasArray({
- *                   ...OasArray.leftOut,
- *                   items: new OasString(OasString.leftOut)
+ *                   ...OasArray.filler,
+ *                   items: new OasString(OasString.filler)
  *                 })
  *               },
  *               required: ['productId', 'quantity']
@@ -227,15 +227,15 @@ export type RequestBodyFields = {
  *             minItems: 1
  *           }),
  *           shipping: new OasObject({
- *             ...OasObject.leftOut,
+ *             ...OasObject.filler,
  *             properties: {
  *               address: new OasRef({ $ref: '#/components/schemas/Address' }),
- *               method: new OasString({ ...OasString.leftOut, enum: ['standard', 'express', 'overnight'] }),
- *               instructions: new OasString(OasString.leftOut)
+ *               method: new OasString({ ...OasString.filler, enum: ['standard', 'express', 'overnight'] }),
+ *               instructions: new OasString(OasString.filler)
  *             },
  *             required: ['address', 'method']
  *           }),
- *           couponCode: new OasString({ ...OasString.leftOut, description: 'Optional discount code' })
+ *           couponCode: new OasString({ ...OasString.filler, description: 'Optional discount code' })
  *         },
  *         required: ['customer', 'items', 'shipping']
  *       })
@@ -247,35 +247,35 @@ export type RequestBodyFields = {
  * @example Form data with validation
  * ```typescript
  * const registrationForm = new OasRequestBody({
- *   ...OasRequestBody.leftOut,
+ *   ...OasRequestBody.filler,
  *   description: 'User registration form data',
  *   required: true,
  *   content: {
  *     'application/x-www-form-urlencoded': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.leftOut,
+ *         ...OasObject.filler,
  *         properties: {
  *           username: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             pattern: '^[a-zA-Z0-9_]{3,20}$',
  *             description: 'Alphanumeric username, 3-20 characters'
  *           }),
  *           email: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             format: 'email',
  *             description: 'Valid email address'
  *           }),
  *           password: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             minLength: 8,
  *             description: 'Password, minimum 8 characters'
  *           }),
  *           confirmPassword: new OasString({
- *             ...OasString.leftOut,
+ *             ...OasString.filler,
  *             description: 'Password confirmation'
  *           }),
  *           agreeToTerms: new OasBoolean({
- *             ...OasBoolean.leftOut,
+ *             ...OasBoolean.filler,
  *             enum: [true],
  *             description: 'Must accept terms of service'
  *           })
@@ -290,13 +290,13 @@ export type RequestBodyFields = {
  * @example Using in operation definitions
  * ```typescript
  * const createProductOperation = new OasOperation({
- *   ...OasOperation.leftOut,
+ *   ...OasOperation.filler,
  *   path: '/products',
  *   method: 'post',
  *   requestBody: createUserRequest,
  *   responses: {
  *     '201': new OasResponse({
- *       ...OasResponse.leftOut,
+ *       ...OasResponse.filler,
  *       description: 'Product created successfully',
  *       content: {
  *         'application/json': new OasMediaType({
@@ -305,7 +305,7 @@ export type RequestBodyFields = {
  *       }
  *     }),
  *     '400': new OasResponse({
- *       ...OasResponse.leftOut,
+ *       ...OasResponse.filler,
  *       description: 'Invalid request data',
  *       content: {
  *         'application/json': new OasMediaType({
@@ -319,7 +319,7 @@ export type RequestBodyFields = {
  */
 export class OasRequestBody extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 

@@ -27,7 +27,7 @@ export type UnknownFields = {
  */
 export class OasUnknown extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
     example: nothing

@@ -93,7 +93,7 @@ const createMockContext = (options?: {
 
 const createMockWebhook = (options?: { name?: string; method?: Method }): OasWebhook =>
   new OasWebhook({
-    ...OasWebhook.leftOut,
+    ...OasWebhook.filler,
     name: options?.name ?? 'newPet',
     method: (options?.method ?? 'post') as Method,
     pathItem: undefined,

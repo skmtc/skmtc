@@ -157,7 +157,7 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when 
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() returns single security scheme', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
-    ...OasApiKeySecurityScheme.leftOut,
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
@@ -181,13 +181,13 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns single security s
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() returns multiple security schemes', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
-    ...OasApiKeySecurityScheme.leftOut,
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
 
   const bearerScheme = new OasHttpSecurityScheme({
-    ...OasHttpSecurityScheme.leftOut,
+    ...OasHttpSecurityScheme.filler,
     scheme: 'bearer',
     bearerFormat: 'JWT'
   })
@@ -216,7 +216,7 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns multiple security
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() filters out undefined schemes', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
-    ...OasApiKeySecurityScheme.leftOut,
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
@@ -246,7 +246,7 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() filters out undefined sch
 Deno.test('OasSecurityRequirement - toSecurityScheme() calls resolve() on schemes', () => {
   // Create a scheme to verify resolve() is called
   const httpScheme = new OasHttpSecurityScheme({
-    ...OasHttpSecurityScheme.leftOut,
+    ...OasHttpSecurityScheme.filler,
     scheme: 'bearer'
   })
 
@@ -404,7 +404,7 @@ Deno.test('OasSecurityRequirement - integration with OasApiKeySecurityScheme (he
 
 Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme with scopes', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
-    ...OasOAuth2SecurityScheme.leftOut,
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -467,10 +467,10 @@ Deno.test('OasSecurityRequirement - integration with OasOpenIdSecurityScheme', (
 })
 
 Deno.test('OasSecurityRequirement - integration with all security scheme types', () => {
-  const httpScheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'basic' })
-  const apiKeyScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'api_key', in: 'query' })
+  const httpScheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic' })
+  const apiKeyScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'api_key', in: 'query' })
   const oauth2Scheme = new OasOAuth2SecurityScheme({
-    ...OasOAuth2SecurityScheme.leftOut,
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/token',
@@ -479,7 +479,7 @@ Deno.test('OasSecurityRequirement - integration with all security scheme types',
     }
   })
   const openIdScheme = new OasOpenIdSecurityScheme({
-    ...OasOpenIdSecurityScheme.leftOut,
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -527,7 +527,7 @@ Deno.test('OasSecurityRequirement - empty requirement represents no authenticati
 
 Deno.test('OasSecurityRequirement - OAuth2 with empty scopes array', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
-    ...OasOAuth2SecurityScheme.leftOut,
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/token',
@@ -557,7 +557,7 @@ Deno.test('OasSecurityRequirement - OAuth2 with empty scopes array', () => {
 
 Deno.test('OasSecurityRequirement - API key with empty scopes (standard pattern)', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
-    ...OasApiKeySecurityScheme.leftOut,
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
@@ -581,7 +581,7 @@ Deno.test('OasSecurityRequirement - API key with empty scopes (standard pattern)
 
 Deno.test('OasSecurityRequirement - complex OAuth2 scopes scenario', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
-    ...OasOAuth2SecurityScheme.leftOut,
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -647,8 +647,8 @@ Deno.test('OasSecurityRequirement - toJsonSchema() creates new object (not refer
 })
 
 Deno.test('OasSecurityRequirement - scheme names are case-sensitive', () => {
-  const scheme1 = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key1', in: 'header' })
-  const scheme2 = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key2', in: 'header' })
+  const scheme1 = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key1', in: 'header' })
+  const scheme2 = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key2', in: 'header' })
 
   const mockDoc = createMockDocument({
     ApiKey: scheme1,

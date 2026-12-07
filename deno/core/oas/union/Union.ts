@@ -62,12 +62,12 @@ export type UnionFields = {
  * import { OasUnion, OasString, OasInteger } from '@skmtc/core';
  *
  * const stringOrNumber = new OasUnion({
- *   ...OasUnion.leftOut,
+ *   ...OasUnion.filler,
  *   title: 'StringOrNumber',
  *   description: 'A value that can be either a string or number',
  *   members: [
- *     new OasString({ ...OasString.leftOut, title: 'String Value' }),
- *     new OasInteger({ ...OasInteger.leftOut, title: 'Integer Value' })
+ *     new OasString({ ...OasString.filler, title: 'String Value' }),
+ *     new OasInteger({ ...OasInteger.filler, title: 'Integer Value' })
  *   ]
  * });
  *
@@ -77,7 +77,7 @@ export type UnionFields = {
  * @example Discriminated union (tagged union)
  * ```typescript
  * const shape = new OasUnion({
- *   ...OasUnion.leftOut,
+ *   ...OasUnion.filler,
  *   title: 'Shape',
  *   description: 'Different types of geometric shapes',
  *   discriminator: new OasDiscriminator({
@@ -99,12 +99,12 @@ export type UnionFields = {
  * @example Nullable union
  * ```typescript
  * const nullableStatus = new OasUnion({
- *   ...OasUnion.leftOut,
+ *   ...OasUnion.filler,
  *   title: 'NullableStatus',
  *   nullable: true,
  *   members: [
- *     new OasString({ ...OasString.leftOut, enum: ['active', 'inactive'] }),
- *     new OasString({ ...OasString.leftOut, enum: ['pending', 'suspended'] })
+ *     new OasString({ ...OasString.filler, enum: ['active', 'inactive'] }),
+ *     new OasString({ ...OasString.filler, enum: ['pending', 'suspended'] })
  *   ],
  *   default: null
  * });
@@ -115,24 +115,24 @@ export type UnionFields = {
  * @example Complex nested union
  * ```typescript
  * const apiResponse = new OasUnion({
- *   ...OasUnion.leftOut,
+ *   ...OasUnion.filler,
  *   title: 'ApiResponse',
  *   description: 'Response from API endpoint',
  *   members: [
  *     new OasObject({
- *       ...OasObject.leftOut,
+ *       ...OasObject.filler,
  *       title: 'SuccessResponse',
  *       properties: {
- *         success: new OasBoolean({ ...OasBoolean.leftOut, default: true }),
- *         data: new OasObject({ ...OasObject.leftOut, additionalProperties: true })
+ *         success: new OasBoolean({ ...OasBoolean.filler, default: true }),
+ *         data: new OasObject({ ...OasObject.filler, additionalProperties: true })
  *       }
  *     }),
  *     new OasObject({
- *       ...OasObject.leftOut,
+ *       ...OasObject.filler,
  *       title: 'ErrorResponse',
  *       properties: {
- *         error: new OasString(OasString.leftOut),
- *         code: new OasInteger(OasInteger.leftOut)
+ *         error: new OasString(OasString.filler),
+ *         code: new OasInteger(OasInteger.filler)
  *       }
  *     })
  *   ]
@@ -144,7 +144,7 @@ export type UnionFields = {
  * @example Using with references
  * ```typescript
  * const userOrAdmin = new OasUnion({
- *   ...OasUnion.leftOut,
+ *   ...OasUnion.filler,
  *   title: 'UserOrAdmin',
  *   description: 'Either a regular user or an admin user',
  *   members: [
@@ -159,7 +159,7 @@ export type UnionFields = {
  */
 export class OasUnion extends OasBase {
   /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
-  static readonly leftOut = Object.freeze({
+  static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
     example: nothing,

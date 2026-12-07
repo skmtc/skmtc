@@ -51,12 +51,12 @@ type CaptureEntry = { result: ResultType; frames: readonly string[] }
 const makeOasDoc = (schemaNames: string[]) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
     operations: [],
     components:
       schemaNames.length > 0
         ? new OasComponents({
-            schemas: Object.fromEntries(schemaNames.map(n => [n, new OasString(OasString.leftOut)]))
+            schemas: Object.fromEntries(schemaNames.map(n => [n, new OasString(OasString.filler)]))
           })
         : undefined
   })

@@ -3,7 +3,7 @@ import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasVoid } from './Void.ts'
 
 Deno.test('OasVoid - constructor with no arguments creates empty void instance', () => {
-  const voidSchema = new OasVoid(OasVoid.leftOut)
+  const voidSchema = new OasVoid(OasVoid.filler)
 
   assertEquals(voidSchema.type, 'void')
   assertEquals(voidSchema.oasType, 'schema')
@@ -13,7 +13,7 @@ Deno.test('OasVoid - constructor with no arguments creates empty void instance',
 
 Deno.test('OasVoid - constructor with title field sets title correctly', () => {
   const voidSchema = new OasVoid({
-    ...OasVoid.leftOut,
+    ...OasVoid.filler,
     title: 'No Content'
   })
 
@@ -23,7 +23,7 @@ Deno.test('OasVoid - constructor with title field sets title correctly', () => {
 
 Deno.test('OasVoid - constructor with description field sets description correctly', () => {
   const voidSchema = new OasVoid({
-    ...OasVoid.leftOut,
+    ...OasVoid.filler,
     description: 'Operation completed successfully with no response body'
   })
 
@@ -57,8 +57,8 @@ Deno.test('OasVoid - empty() returns instance with undefined title and descripti
 })
 
 Deno.test('OasVoid - oasType property is always "schema"', () => {
-  const voidSchema1 = new OasVoid(OasVoid.leftOut)
-  const voidSchema2 = new OasVoid({ ...OasVoid.leftOut, title: 'Test' })
+  const voidSchema1 = new OasVoid(OasVoid.filler)
+  const voidSchema2 = new OasVoid({ ...OasVoid.filler, title: 'Test' })
   const voidSchema3 = OasVoid.empty()
 
   assertEquals(voidSchema1.oasType, 'schema')
@@ -67,8 +67,8 @@ Deno.test('OasVoid - oasType property is always "schema"', () => {
 })
 
 Deno.test('OasVoid - type property is always "void"', () => {
-  const voidSchema1 = new OasVoid(OasVoid.leftOut)
-  const voidSchema2 = new OasVoid({ ...OasVoid.leftOut, description: 'Test description' })
+  const voidSchema1 = new OasVoid(OasVoid.filler)
+  const voidSchema2 = new OasVoid({ ...OasVoid.filler, description: 'Test description' })
   const voidSchema3 = OasVoid.empty()
 
   assertEquals(voidSchema1.type, 'void')
@@ -77,8 +77,8 @@ Deno.test('OasVoid - type property is always "void"', () => {
 })
 
 Deno.test('OasVoid - isRef() always returns false', () => {
-  const voidSchema1 = new OasVoid(OasVoid.leftOut)
-  const voidSchema2 = new OasVoid({ ...OasVoid.leftOut, title: 'No Content' })
+  const voidSchema1 = new OasVoid(OasVoid.filler)
+  const voidSchema2 = new OasVoid({ ...OasVoid.filler, title: 'No Content' })
   const voidSchema3 = OasVoid.empty()
 
   assertEquals(voidSchema1.isRef(), false)
@@ -87,7 +87,7 @@ Deno.test('OasVoid - isRef() always returns false', () => {
 })
 
 Deno.test('OasVoid - resolve() returns itself', () => {
-  const voidSchema = new OasVoid({ ...OasVoid.leftOut, title: 'Test' })
+  const voidSchema = new OasVoid({ ...OasVoid.filler, title: 'Test' })
   const resolved = voidSchema.resolve()
 
   // Should return the same instance
@@ -96,7 +96,7 @@ Deno.test('OasVoid - resolve() returns itself', () => {
 })
 
 Deno.test('OasVoid - resolveOnce() returns itself', () => {
-  const voidSchema = new OasVoid({ ...OasVoid.leftOut, description: 'Test description' })
+  const voidSchema = new OasVoid({ ...OasVoid.filler, description: 'Test description' })
   const resolved = voidSchema.resolveOnce()
 
   // Should return the same instance
@@ -105,8 +105,8 @@ Deno.test('OasVoid - resolveOnce() returns itself', () => {
 })
 
 Deno.test('OasVoid - constructor with empty object behaves same as no arguments', () => {
-  const voidSchema1 = new OasVoid(OasVoid.leftOut)
-  const voidSchema2 = new OasVoid(OasVoid.leftOut)
+  const voidSchema1 = new OasVoid(OasVoid.filler)
+  const voidSchema2 = new OasVoid(OasVoid.filler)
 
   assertEquals(voidSchema1.type, voidSchema2.type)
   assertEquals(voidSchema1.oasType, voidSchema2.oasType)
@@ -116,15 +116,15 @@ Deno.test('OasVoid - constructor with empty object behaves same as no arguments'
 
 Deno.test('OasVoid - stores the title and description it gets, and reads one left out as nothing', () => {
   // The parsers turn an empty text into `nothing` (toProse). The class converts nothing.
-  const voidSchema = new OasVoid({ ...OasVoid.leftOut, title: '' })
+  const voidSchema = new OasVoid({ ...OasVoid.filler, title: '' })
 
   assertEquals(voidSchema.title, '')
   assertEquals(voidSchema.description, nothing)
 })
 
 Deno.test('OasVoid - multiple instances are independent', () => {
-  const voidSchema1 = new OasVoid({ ...OasVoid.leftOut, title: 'Schema 1' })
-  const voidSchema2 = new OasVoid({ ...OasVoid.leftOut, title: 'Schema 2' })
+  const voidSchema1 = new OasVoid({ ...OasVoid.filler, title: 'Schema 1' })
+  const voidSchema2 = new OasVoid({ ...OasVoid.filler, title: 'Schema 2' })
 
   // Instances should be different
   assertEquals(voidSchema1 !== voidSchema2, true)
@@ -172,7 +172,7 @@ Deno.test('OasVoid - typical usage as schema fallback', () => {
 
 Deno.test('OasVoid - factory method is equivalent to constructor with empty object', () => {
   const voidFromEmpty = OasVoid.empty()
-  const voidFromConstructor = new OasVoid(OasVoid.leftOut)
+  const voidFromConstructor = new OasVoid(OasVoid.filler)
 
   // Both should have the same properties
   assertEquals(voidFromEmpty.type, voidFromConstructor.type)

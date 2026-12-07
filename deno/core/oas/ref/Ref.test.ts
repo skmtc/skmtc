@@ -25,7 +25,7 @@ Deno.test('OasRef', async t => {
     await t.step('should initialize with schema refType', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -47,7 +47,7 @@ Deno.test('OasRef', async t => {
     await t.step('should initialize with response refType', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -66,7 +66,7 @@ Deno.test('OasRef', async t => {
     await t.step('should initialize with parameter refType', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -85,7 +85,7 @@ Deno.test('OasRef', async t => {
     await t.step('should initialize with all supported refTypes', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -116,7 +116,7 @@ Deno.test('OasRef', async t => {
     await t.step('should correctly expose getters', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -139,7 +139,7 @@ Deno.test('OasRef', async t => {
     await t.step('should always return true', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -157,7 +157,7 @@ Deno.test('OasRef', async t => {
     await t.step('should work as type guard', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -180,7 +180,7 @@ Deno.test('OasRef', async t => {
     await t.step('should extract name from schema reference', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -198,7 +198,7 @@ Deno.test('OasRef', async t => {
     await t.step('should extract name from different reference types', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -232,7 +232,7 @@ Deno.test('OasRef', async t => {
     await t.step('should handle complex reference names', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -251,10 +251,10 @@ Deno.test('OasRef', async t => {
   await t.step('resolveOnce() - success cases', async t => {
     await t.step('should resolve schema reference', () => {
       const userSchema = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         properties: {
-          id: new OasString(OasString.leftOut),
-          name: new OasString(OasString.leftOut)
+          id: new OasString(OasString.filler),
+          name: new OasString(OasString.filler)
         }
       })
 
@@ -264,7 +264,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -284,7 +284,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should resolve response reference', () => {
       const errorResponse = new OasResponse({
-        ...OasResponse.leftOut,
+        ...OasResponse.filler,
         description: 'Error response'
       })
 
@@ -294,7 +294,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -313,7 +313,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should resolve parameter reference', () => {
       const pageParam = new OasParameter({
-        ...OasParameter.leftOut,
+        ...OasParameter.filler,
         name: 'page',
         location: 'query'
       })
@@ -324,7 +324,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -343,11 +343,11 @@ Deno.test('OasRef', async t => {
 
     await t.step('should resolve requestBody reference', () => {
       const createUserBody = new OasRequestBody({
-        ...OasRequestBody.leftOut,
+        ...OasRequestBody.filler,
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
-            schema: new OasObject(OasObject.leftOut)
+            schema: new OasObject(OasObject.filler)
           })
         }
       })
@@ -358,7 +358,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -377,7 +377,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should resolve example reference', () => {
       const userExample = new OasExample({
-        ...OasExample.leftOut,
+        ...OasExample.filler,
         value: { id: 1, name: 'John' }
       })
 
@@ -387,7 +387,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -406,8 +406,8 @@ Deno.test('OasRef', async t => {
 
     await t.step('should resolve header reference', () => {
       const apiKeyHeader = new OasHeader({
-        ...OasHeader.leftOut,
-        schema: new OasString(OasString.leftOut)
+        ...OasHeader.filler,
+        schema: new OasString(OasString.filler)
       })
 
       const components = new OasComponents({
@@ -416,7 +416,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -436,7 +436,7 @@ Deno.test('OasRef', async t => {
     await t.step('should return another OasRef when target is also a reference', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -451,7 +451,7 @@ Deno.test('OasRef', async t => {
       const components = new OasComponents({
         schemas: {
           AliasSchema: targetRef,
-          FinalSchema: new OasString(OasString.leftOut)
+          FinalSchema: new OasString(OasString.filler)
         } as Record<RefName, OasSchema | OasRef<'schema'>>
       })
 
@@ -482,7 +482,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -505,7 +505,7 @@ Deno.test('OasRef', async t => {
     await t.step('should throw when components is undefined', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -523,7 +523,7 @@ Deno.test('OasRef', async t => {
     await t.step('should throw on refType mismatch when target is ref', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -559,7 +559,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should throw on oasType mismatch when target is resolved', () => {
       const wrongTypeObject = new OasResponse({
-        ...OasResponse.leftOut,
+        ...OasResponse.filler,
         description: 'This is a response, not a schema'
       })
 
@@ -571,7 +571,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -589,7 +589,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should throw when specific component collection is undefined', () => {
       const components = new OasComponents({
-        responses: { SomeResponse: new OasResponse({ ...OasResponse.leftOut, description: 'test' }) } as Record<
+        responses: { SomeResponse: new OasResponse({ ...OasResponse.filler, description: 'test' }) } as Record<
           RefName,
           OasResponse
         >
@@ -598,7 +598,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -617,7 +617,7 @@ Deno.test('OasRef', async t => {
 
   await t.step('resolve() - success cases', async t => {
     await t.step('should resolve direct reference', () => {
-      const userSchema = new OasString(OasString.leftOut)
+      const userSchema = new OasString(OasString.filler)
 
       const components = new OasComponents({
         schemas: { User: userSchema } as Record<RefName, OasSchema>
@@ -625,7 +625,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -644,11 +644,11 @@ Deno.test('OasRef', async t => {
     })
 
     await t.step('should follow reference chain', () => {
-      const finalSchema = new OasNumber(OasNumber.leftOut)
+      const finalSchema = new OasNumber(OasNumber.filler)
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -686,11 +686,11 @@ Deno.test('OasRef', async t => {
     })
 
     await t.step('should resolve long reference chain', () => {
-      const finalSchema = new OasBoolean(OasBoolean.leftOut)
+      const finalSchema = new OasBoolean(OasBoolean.filler)
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -737,7 +737,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should work with different reference types', () => {
       const response = new OasResponse({
-        ...OasResponse.leftOut,
+        ...OasResponse.filler,
         description: 'Success'
       })
 
@@ -747,7 +747,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -769,7 +769,7 @@ Deno.test('OasRef', async t => {
     await t.step('a loop of two $refs names nothing: resolve() throws DanglingRefError, which lists the loop', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -817,7 +817,7 @@ Deno.test('OasRef', async t => {
     await t.step('a $ref that leads into a loop is not part of it, and resolving it throws DanglingRefError', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
       const context = toRefParseContextStub({ type: 'oas', value: document })
@@ -844,7 +844,7 @@ Deno.test('OasRef', async t => {
     await t.step('a $ref to itself is a loop of one', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
       const refA = new OasRef(
@@ -864,7 +864,7 @@ Deno.test('OasRef', async t => {
     await t.step('should detect three-way circular reference', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -915,7 +915,7 @@ Deno.test('OasRef', async t => {
     await t.step('a chain of 11 $refs that reaches a component resolves: only a loop throws', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -932,7 +932,7 @@ Deno.test('OasRef', async t => {
         )
       }
 
-      const finalSchema = new OasString(OasString.leftOut)
+      const finalSchema = new OasString(OasString.filler)
       schemas['Schema11'] = finalSchema
 
       const components = new OasComponents({
@@ -953,7 +953,7 @@ Deno.test('OasRef', async t => {
     await t.step('a chain of 9 $refs resolves to the component it reaches', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -970,7 +970,7 @@ Deno.test('OasRef', async t => {
         )
       }
 
-      const finalSchema = new OasString(OasString.leftOut)
+      const finalSchema = new OasString(OasString.filler)
       schemas['Schema9'] = finalSchema
 
       const components = new OasComponents({
@@ -993,7 +993,7 @@ Deno.test('OasRef', async t => {
     await t.step('should return reference object when resolve=false', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -1015,7 +1015,7 @@ Deno.test('OasRef', async t => {
     await t.step('should use correct plural paths for all refTypes', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -1044,10 +1044,10 @@ Deno.test('OasRef', async t => {
 
     await t.step('should resolve and return schema JSON when resolve=true', () => {
       const userSchema = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         properties: {
-          id: new OasNumber(OasNumber.leftOut),
-          name: new OasString(OasString.leftOut)
+          id: new OasNumber(OasNumber.filler),
+          name: new OasString(OasString.filler)
         }
       })
 
@@ -1057,7 +1057,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -1077,11 +1077,11 @@ Deno.test('OasRef', async t => {
     })
 
     await t.step('should follow reference chain before converting', () => {
-      const finalSchema = new OasString(OasString.leftOut)
+      const finalSchema = new OasString(OasString.filler)
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -1124,7 +1124,7 @@ Deno.test('OasRef', async t => {
     await t.step('should return object with correct $ref format', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -1146,7 +1146,7 @@ Deno.test('OasRef', async t => {
     await t.step('should format correctly for different refTypes', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -1178,7 +1178,7 @@ Deno.test('OasRef', async t => {
     await t.step('should match OpenAPI spec format', () => {
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: []
       })
 
@@ -1202,23 +1202,23 @@ Deno.test('OasRef', async t => {
   await t.step('integration tests', async t => {
     await t.step('should work with real document and multiple component types', () => {
       const userSchema = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         properties: {
-          id: new OasString(OasString.leftOut),
-          name: new OasString(OasString.leftOut)
+          id: new OasString(OasString.filler),
+          name: new OasString(OasString.filler)
         }
       })
 
       const errorResponse = new OasResponse({
-        ...OasResponse.leftOut,
+        ...OasResponse.filler,
         description: 'Error response'
       })
 
       const pageParam = new OasParameter({
-        ...OasParameter.leftOut,
+        ...OasParameter.filler,
         name: 'page',
         location: 'query',
-        schema: new OasNumber(OasNumber.leftOut)
+        schema: new OasNumber(OasNumber.filler)
       })
 
       const components = new OasComponents({
@@ -1229,7 +1229,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test API', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -1266,7 +1266,7 @@ Deno.test('OasRef', async t => {
     })
 
     await t.step('should handle multiple references to same component', () => {
-      const sharedSchema = new OasString(OasString.leftOut)
+      const sharedSchema = new OasString(OasString.filler)
 
       const components = new OasComponents({
         schemas: { Shared: sharedSchema } as Record<RefName, OasSchema>
@@ -1274,7 +1274,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -1304,7 +1304,7 @@ Deno.test('OasRef', async t => {
     })
 
     await t.step('should handle reference with special characters in name', () => {
-      const schema = new OasString(OasString.leftOut)
+      const schema = new OasString(OasString.filler)
 
       const components = new OasComponents({
         schemas: {
@@ -1314,7 +1314,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -1333,19 +1333,19 @@ Deno.test('OasRef', async t => {
 
     await t.step('should work with nested object schemas', () => {
       const addressSchema = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         properties: {
-          street: new OasString(OasString.leftOut),
-          city: new OasString(OasString.leftOut),
-          country: new OasString(OasString.leftOut)
+          street: new OasString(OasString.filler),
+          city: new OasString(OasString.filler),
+          country: new OasString(OasString.filler)
         }
       })
 
       const userSchema = new OasObject({
-        ...OasObject.leftOut,
+        ...OasObject.filler,
         properties: {
-          id: new OasNumber(OasNumber.leftOut),
-          name: new OasString(OasString.leftOut),
+          id: new OasNumber(OasNumber.filler),
+          name: new OasString(OasString.filler),
           address: new OasRef(
             {
               refType: 'schema',
@@ -1365,7 +1365,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })
@@ -1384,7 +1384,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should properly type resolved references', () => {
       const apiKeyScheme = new OasApiKeySecurityScheme({
-        ...OasApiKeySecurityScheme.leftOut,
+        ...OasApiKeySecurityScheme.filler,
         name: 'api_key',
         in: 'header'
       })
@@ -1397,7 +1397,7 @@ Deno.test('OasRef', async t => {
 
       const document = new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components
       })

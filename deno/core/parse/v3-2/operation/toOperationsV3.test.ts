@@ -24,7 +24,7 @@ import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 // not depending on the consumer.
 const fakeOasDoc = new OasDocument({
   openapi: '3.0.0',
-  info: new OasInfo({ ...OasInfo.leftOut, title: 'Test API', version: '1.0.0' }),
+  info: new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }),
   operations: []
 })
 const fakeParsedDoc = toRefParseContextStub(toOasParsedDocument(fakeOasDoc))
@@ -44,22 +44,22 @@ Deno.test({
       JSON.stringify(
         [
           new OasOperation({
-            ...OasOperation.leftOut,
+            ...OasOperation.filler,
             path: '/store/inventory',
             method: 'get',
             description: 'Returns a map of status codes to quantities',
             operationId: 'getInventory',
-            pathItem: new OasPathItem(OasPathItem.leftOut),
+            pathItem: new OasPathItem(OasPathItem.filler),
             responses: {
               '200': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 content: {
                   'application/json': new OasMediaType({
                     mediaType: 'application/json',
                     schema: new OasObject({
-                      ...OasObject.leftOut,
+                      ...OasObject.filler,
                       additionalProperties: new OasInteger({
-                        ...OasInteger.leftOut,
+                        ...OasInteger.filler,
                         format: 'int32',
                         nullable: undefined
                       }),
@@ -84,14 +84,14 @@ Deno.test({
             ]
           }),
           new OasOperation({
-            ...OasOperation.leftOut,
+            ...OasOperation.filler,
             path: '/store/order',
             method: 'post',
             description: 'Place a new order in the store',
             operationId: 'placeOrder',
-            pathItem: new OasPathItem(OasPathItem.leftOut),
+            pathItem: new OasPathItem(OasPathItem.filler),
             requestBody: new OasRequestBody({
-              ...OasRequestBody.leftOut,
+              ...OasRequestBody.filler,
               content: {
                 'application/json': new OasMediaType({
                   mediaType: 'application/json',
@@ -127,7 +127,7 @@ Deno.test({
             }),
             responses: {
               '200': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 description: 'successful operation',
                 content: {
                   'application/json': new OasMediaType({
@@ -143,7 +143,7 @@ Deno.test({
                 }
               }),
               '405': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 description: 'Invalid input'
               })
             },
@@ -151,7 +151,7 @@ Deno.test({
             tags: ['store']
           }),
           new OasOperation({
-            ...OasOperation.leftOut,
+            ...OasOperation.filler,
             path: '/store/order/{orderId}',
             method: 'get',
             description:
@@ -166,16 +166,16 @@ Deno.test({
                 style: 'simple',
                 explode: false,
                 schema: new OasInteger({
-                  ...OasInteger.leftOut,
+                  ...OasInteger.filler,
                   format: 'int64',
                   nullable: undefined
                 })
               })
             ],
-            pathItem: new OasPathItem(OasPathItem.leftOut),
+            pathItem: new OasPathItem(OasPathItem.filler),
             responses: {
               '200': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 content: {
                   'application/xml': new OasMediaType({
                     mediaType: 'application/xml',
@@ -201,11 +201,11 @@ Deno.test({
                 description: 'successful operation'
               }),
               '400': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 description: 'Invalid ID supplied'
               }),
               '404': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 description: 'Order not found'
               })
             },
@@ -213,7 +213,7 @@ Deno.test({
             tags: ['store']
           }),
           new OasOperation({
-            ...OasOperation.leftOut,
+            ...OasOperation.filler,
             description:
               'For valid response try integer IDs with value < 1000. Anything above 1000 or nonintegers will generate API errors',
             method: 'delete',
@@ -227,22 +227,22 @@ Deno.test({
                 style: 'simple',
                 explode: false,
                 schema: new OasInteger({
-                  ...OasInteger.leftOut,
+                  ...OasInteger.filler,
                   format: 'int64',
                   nullable: undefined
                 })
               })
             ],
             path: '/store/order/{orderId}',
-            pathItem: new OasPathItem(OasPathItem.leftOut),
+            pathItem: new OasPathItem(OasPathItem.filler),
             requestBody: undefined,
             responses: {
               '400': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 description: 'Invalid ID supplied'
               }),
               '404': new OasResponse({
-                ...OasResponse.leftOut,
+                ...OasResponse.filler,
                 description: 'Order not found'
               })
             },
