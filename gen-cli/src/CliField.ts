@@ -3,7 +3,7 @@ import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
 import { type ExtensionFieldsArgs, ForgeParameterExtensions, ForgeSchemaExtensions } from './ForgeExtensions.ts'
-import { SchemaVendorExtensions } from './VendorExtensions.ts'
+import { SchemaKeys } from './VendorExtensions.ts'
 
 /** Where a field's value is sent. */
 export type CliLocation = 'path' | 'query' | 'header' | 'body'
@@ -389,8 +389,7 @@ type CliPropertyRenameArgs = ExtensionFieldsArgs & {
 export class CliPropertyRename {
   name: string | undefined
 
-  constructor({ override, extensionFields }: CliPropertyRenameArgs) {
-    this.name = override?.name ?? new ForgeSchemaExtensions({ extensionFields }).name ??
-      new SchemaVendorExtensions({ extensionFields }).name
+  constructor({ override = {}, extensionFields }: CliPropertyRenameArgs) {
+    this.name = override.name ?? new SchemaKeys({ extensionFields }).name
   }
 }

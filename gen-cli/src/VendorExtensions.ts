@@ -14,7 +14,7 @@
 import * as v from 'valibot'
 import { checkExtensions } from './checkExtensions.ts'
 import { type Availability, availabilitySchema } from './enrichments.ts'
-import { type ExtensionFieldsArgs, groupNameSchema } from './ForgeExtensions.ts'
+import { type ExtensionFieldsArgs, ForgeSchemaExtensions, groupNameSchema } from './ForgeExtensions.ts'
 
 /** The vendor keys of an Operation Object, by the native key each maps to. */
 const operationVendorSchema = v.object({
@@ -75,5 +75,24 @@ export class SchemaVendorExtensions {
 
     this.name = keys['x-fern-property-name']
     this.sensitive = keys['x-sensitive']
+  }
+}
+
+/**
+ * What the keys of a parameter's or a property's schema give: the native
+ * `x-forge-*` key, else the vendor key that Forge maps to it.
+ */
+export class SchemaKeys {
+  /** `x-forge-property-name`, else `x-fern-property-name`. */
+  name: string | undefined
+  /** `x-forge-sensitive`, else `x-sensitive`. */
+  sensitive: boolean | undefined
+
+  constructor({ extensionFields }: ExtensionFieldsArgs) {
+    const forge = new ForgeSchemaExtensions({ extensionFields })
+    const vendor = new SchemaVendorExtensions({ extensionFields })
+
+    this.name = forge.name ?? vendor.name
+    this.sensitive = forge.sensitive ?? vendor.sensitive
   }
 }

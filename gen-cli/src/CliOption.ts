@@ -181,7 +181,7 @@ export class CliOption extends TsSnippet {
   /** `-z, --zone <value>`: the short and long forms, then the placeholder. */
   flags: CliFlags
   help: string
-  /** How the option reads its value: `.choices(...)`, `.argParser(...)`, or `''`. */
+  /** How the option reads its value: its kind, and `.choices(...)` or `.argParser(...)` when it needs one. */
   value: CliValue
   mandatory: CliMandatory
   defaultValue: CliDefault
@@ -210,6 +210,6 @@ export class CliOption extends TsSnippet {
   override toString(): string {
     return `.addOption(new Option('${this.flags}', ${
       JSON.stringify(this.help)
-    })${this.value}${this.mandatory}${this.defaultValue}${this.hidden}${this.conflicts})`
+    })${this.value.call}${this.mandatory}${this.defaultValue}${this.hidden}${this.conflicts})`
   }
 }

@@ -1,14 +1,15 @@
 import type { OasOperation } from '@skmtc/core'
 import invariant from 'tiny-invariant'
 import { CliRequestBody } from './CliRequestBody.ts'
-import type { CommandAlias, CommandEnrichment, ParameterOverride, PropertyOverride } from './enrichments.ts'
-import {
-  ForgeExtensions,
-  ForgeParameterExtensions,
-  ForgeSchemaExtensions,
-  toForgePropertyOverrides,
-} from './ForgeExtensions.ts'
-import { OperationVendorExtensions, ParameterVendorExtensions, SchemaVendorExtensions } from './VendorExtensions.ts'
+import type {
+  Availability,
+  CommandAlias,
+  CommandEnrichment,
+  ParameterOverride,
+  PropertyOverride,
+} from './enrichments.ts'
+import { ForgeExtensions, ForgeParameterExtensions, toForgePropertyOverrides } from './ForgeExtensions.ts'
+import { OperationVendorExtensions, ParameterVendorExtensions, SchemaKeys } from './VendorExtensions.ts'
 
 /** Arguments for {@link ParameterDefaults}. */
 type ParameterDefaultsArgs = {
@@ -28,13 +29,11 @@ class ParameterDefaults {
     this.overrides = Object.fromEntries(
       operation.toParams(['path', 'query', 'header']).flatMap((parameter) => {
         const { extensionFields } = parameter.toSchema().resolve()
-        const forgeSchema = new ForgeSchemaExtensions({ extensionFields })
-        const vendorSchema = new SchemaVendorExtensions({ extensionFields })
         const override: ParameterOverride = {
           ...overrides[parameter.name],
           name: new ForgeParameterExtensions({ extensionFields: parameter.extensionFields }).name ??
             new ParameterVendorExtensions({ extensionFields: parameter.extensionFields }).name,
-          sensitive: forgeSchema.sensitive ?? vendorSchema.sensitive,
+          sensitive: new SchemaKeys({ extensionFields }).sensitive,
         }
 
         return Object.values(override).some((value) => value !== undefined) ? [[parameter.name, override]] : []
@@ -67,13 +66,8 @@ class PropertyDefaults {
 
     this.overrides = Object.fromEntries(
       new CliRequestBody({ operation, overrides: {} }).fields.flatMap(({ wireName, schema }) => {
-        const forgeSchema = new ForgeSchemaExtensions({ extensionFields: schema.extensionFields })
-        const vendorSchema = new SchemaVendorExtensions({ extensionFields: schema.extensionFields })
-        const override: PropertyOverride = {
-          name: forgeSchema.name ?? vendorSchema.name,
-          sensitive: forgeSchema.sensitive ?? vendorSchema.sensitive,
-          ...forgeProperties[wireName],
-        }
+        const keys = new SchemaKeys({ extensionFields: schema.extensionFields })
+        const override: PropertyOverride = { name: keys.name, sensitive: keys.sensitive, ...forgeProperties[wireName] }
 
         return Object.values(override).some((value) => value !== undefined) ? [[wireName, override]] : []
       }),
@@ -81,12 +75,48 @@ class PropertyDefaults {
   }
 }
 
-/** Arguments for {@link AliasDefaults}. */
-type AliasDefaultsArgs = {
+/** Arguments for {@link OperationKeys} and {@link AliasDefaults}. */
+type OperationKeysArgs = {
   operation: OasOperation
-  /** The keys of one `x-forge-aliases` entry. */
-  extensionFields: Record<string, unknown>
+  /** An Operation Object's extensions, or the keys of one `x-forge-aliases` entry. */
+  extensionFields: Readonly<Record<string, unknown>>
 }
+
+/**
+ * The settings that the keys of an Operation Object, or of one
+ * `x-forge-aliases` entry, give: the native `x-forge-*` key, else the vendor
+ * key that Forge maps to it.
+ */
+class OperationKeys {
+  group: string[] | undefined
+  name: string | undefined
+  hidden: boolean | undefined
+  availability: Availability | undefined
+  confirm: string | undefined
+  epilogue: string | undefined
+  /** The parameter overrides, by wire name. `undefined` when there are none, which JSON drops. */
+  parameters: Record<string, ParameterOverride> | undefined
+  /** `x-forge-params`, by name, as the document gives it. */
+  forgeParameters: Record<string, ParameterOverride>
+
+  constructor({ operation, extensionFields }: OperationKeysArgs) {
+    const forge = new ForgeExtensions({ extensionFields })
+    const vendor = new OperationVendorExtensions({ extensionFields })
+    const parameters = new ParameterDefaults({ operation, overrides: forge.parameters }).overrides
+
+    this.group = forge.group ?? vendor.group
+    this.name = forge.name ?? vendor.name
+    this.hidden = forge.hidden
+    this.availability = forge.availability ?? vendor.availability
+    this.confirm = forge.confirm
+    this.epilogue = forge.epilogue
+    this.parameters = Object.keys(parameters).length > 0 ? parameters : undefined
+    this.forgeParameters = forge.parameters
+  }
+}
+
+/** Arguments for {@link AliasDefaults}. */
+type AliasDefaultsArgs = OperationKeysArgs
 
 /**
  * The settings one `x-forge-aliases` entry gives (spec R3a): its native
@@ -98,21 +128,14 @@ class AliasDefaults {
   alias: CommandAlias | undefined
 
   constructor({ operation, extensionFields }: AliasDefaultsArgs) {
-    const forge = new ForgeExtensions({ extensionFields })
-    const vendor = new OperationVendorExtensions({ extensionFields })
-    const group = forge.group ?? vendor.group
-    const name = forge.name ?? vendor.name
-    const parameters = new ParameterDefaults({ operation, overrides: forge.parameters }).overrides
+    const { group, name, hidden, availability, confirm, epilogue, parameters } = new OperationKeys({
+      operation,
+      extensionFields,
+    })
 
-    this.alias = group === undefined || group.length === 0 || name === undefined || name === '' ? undefined : {
-      group: group.join('.'),
-      name,
-      hidden: forge.hidden,
-      availability: forge.availability ?? vendor.availability,
-      confirm: forge.confirm,
-      epilogue: forge.epilogue,
-      parameters: Object.keys(parameters).length > 0 ? parameters : undefined,
-    }
+    this.alias = group === undefined || group.length === 0 || name === undefined || name === ''
+      ? undefined
+      : { group: group.join('.'), name, hidden, availability, confirm, epilogue, parameters }
   }
 }
 
@@ -159,11 +182,11 @@ export class CommandDefaults {
   subject: CommandEnrichment
 
   constructor({ operation }: CommandDefaultsArgs) {
-    const forge = new ForgeExtensions({ extensionFields: operation.extensionFields })
-    const vendor = new OperationVendorExtensions({ extensionFields: operation.extensionFields })
-    const group = forge.group ?? vendor.group
-    const parameters = new ParameterDefaults({ operation, overrides: forge.parameters }).overrides
-    const properties = new PropertyDefaults({ operation, overrides: forge.parameters }).overrides
+    const { group, name, hidden, availability, confirm, epilogue, parameters, forgeParameters } = new OperationKeys({
+      operation,
+      extensionFields: operation.extensionFields,
+    })
+    const properties = new PropertyDefaults({ operation, overrides: forgeParameters }).overrides
 
     // The enrichment's group is a dotted string, so a name with a dot in it cannot be written there.
     invariant(
@@ -173,12 +196,12 @@ export class CommandDefaults {
 
     const subject = {
       group: group?.join('.'),
-      name: forge.name ?? vendor.name,
-      hidden: forge.hidden,
-      availability: forge.availability ?? vendor.availability,
-      confirm: forge.confirm,
-      epilogue: forge.epilogue,
-      parameters: Object.keys(parameters).length > 0 ? parameters : undefined,
+      name,
+      hidden,
+      availability,
+      confirm,
+      epilogue,
+      parameters,
       properties: Object.keys(properties).length > 0 ? properties : undefined,
       aliases: new CommandAliases({ operation, enrichment: undefined }).aliases,
     }

@@ -1,4 +1,4 @@
-import type { GenerateContextType, OasSchema, OasUnion } from '@skmtc/core'
+import { type GenerateContextType, type Maybe, nothing, type OasSchema, type OasUnion } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
 import type { CliField } from './CliField.ts'
@@ -9,73 +9,20 @@ import { LIB_PARSE } from './paths.ts'
 /** The kinds of value an option or positional takes (spec R11). `--schema` prints them. */
 export type CliValueKind = 'string' | 'enum' | 'number' | 'integer' | 'boolean' | 'list' | 'json' | 'file'
 
-/** Arguments for {@link CliValue}. */
-type CliValueArgs = {
+/** Arguments for {@link CliChoices}. */
+type CliChoicesArgs = {
   context: GenerateContextType
-  kind: CliValueKind
-  /** Whether the option takes a value. A boolean flag does not. */
-  takesValue: boolean
-  /** The allowed values of an enum, as commander checks them. */
-  choices?: string[]
+  choices: string[]
 }
 
-/**
- * How an option or positional takes its value. Each kind is a subclass, and
- * renders the call that reads or limits the value: `.choices([...])`,
- * `.argParser(parseInteger)`, or `''` for a plain string or flag.
- */
-export abstract class CliValue extends TsSnippet {
-  kind: CliValueKind
-  takesValue: boolean
-  /** The allowed values of an enum, as commander checks them; `undefined` for any other kind. */
-  choices: string[] | undefined
+/** `.choices([...])`: commander takes one of a fixed set. */
+class CliChoices extends TsSnippet {
+  choices: string[]
 
-  constructor({ context, kind, takesValue, choices }: CliValueArgs) {
+  constructor({ context, choices }: CliChoicesArgs) {
     super({ context })
 
-    this.kind = kind
-    this.takesValue = takesValue
     this.choices = choices
-  }
-}
-
-/** Arguments for {@link CliStringValue} and {@link CliBooleanValue}. */
-type CliPlainValueArgs = {
-  context: GenerateContextType
-}
-
-/** A string, as given. */
-class CliStringValue extends CliValue {
-  constructor({ context }: CliPlainValueArgs) {
-    super({ context, kind: 'string', takesValue: true })
-  }
-
-  override toString(): string {
-    return ''
-  }
-}
-
-/** A flag with no value. */
-class CliBooleanValue extends CliValue {
-  constructor({ context }: CliPlainValueArgs) {
-    super({ context, kind: 'boolean', takesValue: false })
-  }
-
-  override toString(): string {
-    return ''
-  }
-}
-
-/** Arguments for {@link CliEnumValue}. */
-type CliEnumValueArgs = {
-  context: GenerateContextType
-  values: Scalar[]
-}
-
-/** One of a fixed set: `.choices([...])`. */
-class CliEnumValue extends CliValue {
-  constructor({ context, values }: CliEnumValueArgs) {
-    super({ context, kind: 'enum', takesValue: true, choices: values.map((value) => `${value}`) })
   }
 
   override toString(): string {
@@ -83,26 +30,24 @@ class CliEnumValue extends CliValue {
   }
 }
 
-/** Arguments for {@link CliParsedValue}. */
-type CliParsedValueArgs = {
+/** Arguments for {@link CliArgParser}. */
+type CliArgParserArgs = {
   context: GenerateContextType
   /** The command file, which imports the parser. */
   destinationPath: string
-  kind: CliValueKind
   /** The parser's name in the base file `parse.ts`. */
   parser: string
 }
 
 /**
- * A number, a repeatable list, JSON or a file: `.argParser(parseInteger)`. A
- * base-file parser reads the value. A value that does not parse is a usage
- * error (exit code 2).
+ * `.argParser(parseInteger)`: a base-file parser reads the value. A value
+ * that does not parse is a usage error (exit code 2).
  */
-class CliParsedValue extends CliValue {
+class CliArgParser extends TsSnippet {
   parser: string
 
-  constructor({ context, destinationPath, kind, parser }: CliParsedValueArgs) {
-    super({ context, kind, takesValue: true })
+  constructor({ context, destinationPath, parser }: CliArgParserArgs) {
+    super({ context })
 
     this.parser = parser
 
@@ -111,6 +56,75 @@ class CliParsedValue extends CliValue {
 
   override toString(): string {
     return `.argParser(${this.parser})`
+  }
+}
+
+/** Arguments for {@link CliValue}. */
+type CliValueArgs = {
+  kind: CliValueKind
+  /** Whether the option takes a value. A boolean flag does not. */
+  takesValue: boolean
+  /** The allowed values of an enum, as commander checks them; `undefined` for any other kind. */
+  choices: string[] | undefined
+  /** The call that reads or limits the value, or `nothing` when commander needs none. */
+  call: Maybe<CliChoices | CliArgParser>
+}
+
+/**
+ * How an option or positional takes its value: its kind, and the call on the
+ * option that reads or limits the value. A plain string and a flag have no
+ * call.
+ */
+export class CliValue {
+  kind: CliValueKind
+  takesValue: boolean
+  choices: string[] | undefined
+  call: Maybe<CliChoices | CliArgParser>
+
+  constructor({ kind, takesValue, choices, call }: CliValueArgs) {
+    this.kind = kind
+    this.takesValue = takesValue
+    this.choices = choices
+    this.call = call
+  }
+}
+
+/** A string, as given. */
+const STRING_VALUE = new CliValue({ kind: 'string', takesValue: true, choices: undefined, call: nothing })
+
+/** A flag with no value. */
+const BOOLEAN_VALUE = new CliValue({ kind: 'boolean', takesValue: false, choices: undefined, call: nothing })
+
+/** Arguments for {@link CliEnumValue}. */
+type CliEnumValueArgs = {
+  context: GenerateContextType
+  /** The values of the enum. `null` is not a choice on the command line. */
+  values: (Scalar | null)[]
+}
+
+/** One of a fixed set. */
+class CliEnumValue extends CliValue {
+  constructor({ context, values }: CliEnumValueArgs) {
+    const choices = values.filter((value) => value !== null).map((value) => `${value}`)
+
+    super({ kind: 'enum', takesValue: true, choices, call: new CliChoices({ context, choices }) })
+  }
+}
+
+/** Arguments for {@link CliParsedValue}. */
+type CliParsedValueArgs = CliArgParserArgs & {
+  kind: CliValueKind
+}
+
+/** A number, a repeatable list, JSON or a file. */
+class CliParsedValue extends CliValue {
+  constructor({ context, destinationPath, kind, parser }: CliParsedValueArgs) {
+    super({
+      kind,
+      takesValue: true,
+      choices: undefined,
+      call: new CliArgParser({ context, destinationPath, parser }),
+    })
   }
 }
 
@@ -181,11 +195,7 @@ export class CliValueChoice {
       .with({ array: true }, () => new CliParsedValue({ ...at, kind: 'list', parser: 'collectStrings' }))
       .with(
         { schema: { type: 'string', enums: P.array() } },
-        ({ schema }) =>
-          new CliEnumValue({
-            context,
-            values: schema.enums.flatMap((value) => value === null ? [] : [value]),
-          }),
+        ({ schema }) => new CliEnumValue({ context, values: schema.enums }),
       )
       // Spec R19: a `format: binary` body property takes `@path`. The body base
       // file reads it, so `--dry-run` can show the path without reading.
@@ -193,12 +203,12 @@ export class CliValueChoice {
         { location: 'body', schema: { type: 'string', format: 'binary' } },
         () => new CliParsedValue({ ...at, kind: 'file', parser: 'parseFilePath' }),
       )
-      .with({ schema: { type: 'string' } }, () => new CliStringValue({ context }))
+      .with({ schema: { type: 'string' } }, () => STRING_VALUE)
       .with(
         { schema: { type: P.union('integer', 'number') } },
         ({ schema }) => new CliParsedValue({ ...at, ...NUMBERS[schema.type] }),
       )
-      .with({ schema: { type: 'boolean' } }, () => new CliBooleanValue({ context }))
+      .with({ schema: { type: 'boolean' } }, () => BOOLEAN_VALUE)
       .with({ schema: { type: 'array' } }, ({ schema }) => {
         const parser = new CliListParser({ items: schema.items.resolve() }).parser
 
@@ -249,19 +259,14 @@ class CliUnionValue {
       .returnType<CliValue>()
       .when(() => every(['string']), () =>
         enums.every((values) => values !== undefined)
-          ? new CliEnumValue({
-            context,
-            values: [
-              ...new Set(enums.flatMap((values) => (values ?? []).flatMap((value) => value === null ? [] : [value]))),
-            ],
-          })
-          : new CliStringValue({ context }))
+          ? new CliEnumValue({ context, values: [...new Set(enums.flatMap((values) => values ?? []))] })
+          : STRING_VALUE)
       .when(() => every(['integer']), () => new CliParsedValue({ ...at, kind: 'integer', parser: 'parseInteger' }))
       .when(
         () => every(['number', 'integer']),
         () => new CliParsedValue({ ...at, kind: 'number', parser: 'parseNumber' }),
       )
-      .when(() => every(['boolean']), () => new CliBooleanValue({ context }))
+      .when(() => every(['boolean']), () => BOOLEAN_VALUE)
       .when(
         () => members.some(({ type }) => type === 'string'),
         () => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJsonOrText' }),

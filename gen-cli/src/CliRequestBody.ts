@@ -12,7 +12,7 @@ import {
 } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { CliFieldName, CliPropertyField, CliPropertyRename } from './CliField.ts'
-import { CliWords } from './CliWords.ts'
+import type { CliWords } from './CliWords.ts'
 import type { PropertyOverride, Scalar } from './enrichments.ts'
 
 /** How the CLI builds a body of one media type (spec R19). */

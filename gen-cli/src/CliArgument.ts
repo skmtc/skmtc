@@ -50,7 +50,7 @@ type CliArgumentArgs = {
 export class CliArgument extends TsSnippet {
   field: CliField
   usage: CliUsage
-  /** How the positional reads its value: `.choices(...)`, `.argParser(...)`, or `''`. */
+  /** How the positional reads its value: its kind, and `.choices(...)` or `.argParser(...)` when it needs one. */
   value: CliValue
 
   constructor({ context, field, destinationPath }: CliArgumentArgs) {
@@ -68,6 +68,6 @@ export class CliArgument extends TsSnippet {
   }
 
   override toString(): string {
-    return `.addArgument(new Argument('${this.usage}', ${JSON.stringify(`${this.field.description}`)})${this.value})`
+    return `.addArgument(new Argument('${this.usage}', ${JSON.stringify(`${this.field.description}`)})${this.value.call})`
   }
 }
