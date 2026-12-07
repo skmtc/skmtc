@@ -129,7 +129,7 @@ Deno.test('statusHeadless - classifies clean, modified, and missing files', asyn
       })
 
       assertEquals(result.noManifest, false)
-      assertEquals(result.counts, { clean: 1, modified: 1, missing: 1, unverified: 0, ejected: 0 })
+      assertEquals(result.counts, { clean: 1, modified: 1, missing: 1, unverified: 0 })
       assertEquals(result.files.find(({ path }) => path === 'src/clean.ts')?.status, 'clean')
       assertEquals(result.files.find(({ path }) => path === 'src/edited.ts')?.status, 'modified')
       assertEquals(result.files.find(({ path }) => path === 'src/gone.ts')?.status, 'missing')
@@ -206,7 +206,7 @@ Deno.test('statusHeadless - stale files are pruned even when edited', async () =
       })
 
       assertEquals(result.orphaned, [])
-      assertEquals(result.counts, { clean: 1, modified: 0, missing: 0, unverified: 0, ejected: 0 })
+      assertEquals(result.counts, { clean: 1, modified: 0, missing: 0, unverified: 0 })
       assertEquals(result.clean, true)
     })
   } finally {
@@ -243,7 +243,7 @@ Deno.test('statusHeadless - without a reachable schema, formatter drift reads as
       })
 
       // Fails safe: reported modified (protected), not silently cleared.
-      assertEquals(result.counts, { clean: 0, modified: 1, missing: 0, unverified: 0, ejected: 0 })
+      assertEquals(result.counts, { clean: 0, modified: 1, missing: 0, unverified: 0 })
       assertEquals(result.clean, false)
     })
   } finally {
@@ -284,142 +284,7 @@ Deno.test('statusHeadless - with the schema reachable, formatter drift still rea
           })
       )
 
-      assertEquals(result.counts, { clean: 1, modified: 0, missing: 0, unverified: 0, ejected: 0 })
-      assertEquals(result.clean, true)
-    })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('statusHeadless - ejected files get their own status, not modified', async () => {
-  const { tempDir, skmtcRootPath, manifestPath } = await toWorkspace('my-api')
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await silenced(async () => {
-      const clientSettings = { ejected: ['@/src/owned.ts'] }
-
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: {
-          'src/owned.ts': 'export const owned = 1\n',
-          'src/normal.ts': 'export const normal = 1\n'
-        },
-        manifest: toManifest(['src/owned.ts', 'src/normal.ts']),
-        clientSettings
-      })
-
-      // The user's edits to the ejected file are expected — not dirty.
-      Deno.writeTextFileSync(join(tempDir, 'src/owned.ts'), 'export const owned = 42\n')
-
-      const result = await statusHeadless({
-        projectName: 'my-api',
-        clientSettings,
-        schemaSourceString: undefined,
-        stackUrl: undefined,
-        skmtcRootPath
-      })
-
-      assertEquals(result.files.find(({ path }) => path === 'src/owned.ts')?.status, 'ejected')
-      assertEquals(result.counts.ejected, 1)
-      assertEquals(result.counts.modified, 0)
-      assertEquals(result.clean, true)
-    })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('statusHeadless - ejected files report their live state against fresh output', async () => {
-  const { tempDir, skmtcRootPath, projectPath, manifestPath } = await toWorkspace('my-api')
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await silenced(async () => {
-      const clientSettings = { ejected: ['@/src/owned.ts'] }
-
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'src/owned.ts': 'export const owned = 1\n' },
-        manifest: toManifest(['src/owned.ts']),
-        clientSettings
-      })
-
-      // The writer never writes an ejected file to disk — simulate the
-      // eject rename, then the user's edit. The generator also moves on
-      // (schema evolved); under the binary model this is just "owned,"
-      // not classified against how the two changes relate.
-      Deno.mkdirSync(join(tempDir, 'src'), { recursive: true })
-      Deno.writeTextFileSync(join(tempDir, 'src/owned.ts'), 'export const owned = 42 // mine\n')
-
-      const result = await withStubbedEngine(
-        { projectPath, artifacts: { 'src/owned.ts': 'export const owned = 2\n' } },
-        (schemaSourceString, buildBundle) =>
-          statusHeadless({
-            projectName: 'my-api',
-            clientSettings,
-            schemaSourceString,
-            stackUrl: undefined,
-            buildBundle,
-            skmtcRootPath
-          })
-      )
-
-      const owned = result.files.find(({ path }) => path === 'src/owned.ts')
-      assertEquals(owned?.status, 'ejected')
-      assertEquals(owned?.ejection?.state, 'owned')
-      assertEquals(result.staleEjections, [])
-    })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('statusHeadless - stale ejections stay out of orphaned and keep --check clean', async () => {
-  const { tempDir, skmtcRootPath, projectPath, manifestPath } = await toWorkspace('my-api')
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await silenced(async () => {
-      const clientSettings = { ejected: ['@/src/owned.ts'] }
-
-      // Seed: a generate tracking the ejected file, then a stale run
-      // (nothing produces it anymore). The writer deliberately carries
-      // the ejected lock entry forward — the exact combination that
-      // previously leaked the file into `orphaned` and flipped --check.
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'src/owned.ts': 'export const owned = 1\n' },
-        manifest: toManifest(['src/owned.ts']),
-        clientSettings
-      })
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'src/other.generated.ts': 'export const other = 1\n' },
-        manifest: toManifest(['src/other.generated.ts']),
-        clientSettings
-      })
-
-      const result = await withStubbedEngine(
-        { projectPath, artifacts: { 'src/other.generated.ts': 'export const other = 1\n' } },
-        (schemaSourceString, buildBundle) =>
-          statusHeadless({
-            projectName: 'my-api',
-            clientSettings,
-            schemaSourceString,
-            stackUrl: undefined,
-            buildBundle,
-            skmtcRootPath
-          })
-      )
-
-      assertEquals(result.staleEjections, ['src/owned.ts'])
-      assertEquals(result.orphaned, [])
-      // Stale ejections are informational — the --check gate stays green.
+      assertEquals(result.counts, { clean: 1, modified: 0, missing: 0, unverified: 0 })
       assertEquals(result.clean, true)
     })
   } finally {

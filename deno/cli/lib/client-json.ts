@@ -3,11 +3,12 @@ import { basename } from '@std/path/basename'
 import { dirname } from '@std/path/dirname'
 import { type SkmtcClientConfig, skmtcClientConfig } from '@skmtc/core/Settings'
 import type { Manager } from '@/lib/manager.ts'
-import { ConfigValidationError, parseOrExplain } from '@/lib/parse-or-explain.ts'
+import { parseOrExplain } from '@/lib/parse-or-explain.ts'
 import { writeFileOrThrow, writeFileSafeDir } from '@/lib/file.ts'
 import type { ProjectKey } from '@/lib/project.ts'
 import { validateBasePath } from '@/lib/validate-base-path.ts'
 import { toConfigOverlays, withConfigOverlays } from '@/lib/config-overlays.ts'
+import { assertNoEjectedFiles } from '@/lib/config-ejected.ts'
 import {
   reportConfigDeprecations,
   toConfigFileText,
@@ -64,26 +65,6 @@ export class ClientJson {
     return toConfigLocation(projectPath).path
   }
 
-  async refresh() {
-    try {
-      const contents = await Deno.readTextFile(this.path)
-      const json: unknown = JSON.parse(contents)
-      const context = `${basename(this.path)} at ${this.path}`
-
-      const parsed = parseOrExplain(skmtcClientConfig, json, context)
-
-      this.contents = parsed
-      this.overlays = toConfigOverlays(json, context)
-      this.#readContents = JSON.stringify(parsed)
-    } catch (error) {
-      // A file that is missing or mid-write keeps the previous contents; a
-      // file that parsed but fails the schema is a real error to surface.
-      if (error instanceof ConfigValidationError) {
-        throw error
-      }
-    }
-  }
-
   updateContents(contents: Partial<SkmtcClientConfig>) {
     this.contents = { settings: {}, ...this.contents, ...contents }
   }
@@ -99,6 +80,7 @@ export class ClientJson {
     const json: unknown = JSON.parse(contents)
 
     const parsed = parseOrExplain(skmtcClientConfig, json, `${basename(path)} at ${path}`)
+    assertNoEjectedFiles(json, `${basename(path)} at ${path}`)
 
     // `path` is `<project>/.settings/<file>`.
     const projectPath = dirname(dirname(path))

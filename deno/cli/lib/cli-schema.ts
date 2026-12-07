@@ -201,7 +201,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'status',
     description:
-      'Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate — `eject` is what makes a file yours) / missing / unverified, plus orphaned files spared from pruning. Read-only.',
+      'Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate) / missing / unverified, plus orphaned files that the lock tracks and the manifest does not. Read-only.',
     args: ['<project>'],
     flags: [
       { flag: '--json', description: 'Emit structured JSON output.' },
@@ -349,22 +349,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       },
       { flag: '--quiet', description: 'Write the document and nothing else.' }
     ],
-    agentMode: 'json-only'
-  },
-  {
-    name: 'eject',
-    description:
-      'Take ownership of a generated file: rename it to drop the generated suffix, add it to settings.ejected, and record provenance. Generators stop writing it, peer imports follow the owned path on the next generate, and it is never overwritten or deleted.',
-    args: ['<project>', '<file>'],
-    flags: [{ flag: '--json', description: 'Emit structured JSON output.' }],
-    agentMode: 'json-only'
-  },
-  {
-    name: 'adopt',
-    description:
-      'Return an ejected file to generation: rename it back to its generated name and remove it from settings.ejected. The file is engine-owned again — the next generate overwrites it, so re-eject first if it still carries changes worth keeping.',
-    args: ['<project>', '<file>'],
-    flags: [{ flag: '--json', description: 'Emit structured JSON output.' }],
     agentMode: 'json-only'
   },
   {

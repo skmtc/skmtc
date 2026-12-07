@@ -913,12 +913,6 @@
               },
               "generatedSuffix": {
                 "type": "string"
-              },
-              "ejected": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
               }
             },
             "required": []
@@ -1344,12 +1338,6 @@
               },
               "generatedSuffix": {
                 "type": "string"
-              },
-              "ejected": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
               }
             },
             "required": []
@@ -1755,12 +1743,6 @@
               },
               "generatedSuffix": {
                 "type": "string"
-              },
-              "ejected": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
               }
             },
             "required": []
@@ -1825,9 +1807,6 @@
                 },
                 "destinationPath": {
                   "type": "string"
-                },
-                "ejected": {
-                  "type": "boolean"
                 }
               },
               "required": [

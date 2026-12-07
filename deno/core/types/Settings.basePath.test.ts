@@ -30,19 +30,3 @@ Deno.test('clientSettings.basePath - an absolute path is rejected on every host'
   }
 })
 
-Deno.test('clientSettings.ejected - every export path spelling is accepted', () => {
-  v.parse(clientSettings, {
-    ejected: ['@/types/user.tsx', '/User.ts', 'types/x.ts', '@\\types\\y.ts']
-  })
-})
-
-Deno.test('clientSettings.ejected - an entry that cannot be an export path is rejected', () => {
-  for (const entry of ['../x.ts', 'C:\\x.ts', '@/', '']) {
-    assertThrows(
-      () => v.parse(clientSettings, { ejected: [entry] }),
-      Error,
-      'settings.ejected',
-      `entry: '${entry}'`
-    )
-  }
-})

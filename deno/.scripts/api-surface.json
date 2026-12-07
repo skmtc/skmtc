@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.67",
+    "minor": "0.68",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "6922b41f66aabe95",
@@ -15,7 +15,7 @@
       "BooleanFields": "1f67950e50f0485c",
       "BuildModelSettingsArgs": "ebb4cc40c0750ec7",
       "ClaimInlineNameArgs": "f339f8d2d141377f",
-      "ClientSettings": "ac2017fbb9d8ced9",
+      "ClientSettings": "dd8c88da239ed3e4",
       "CodeFileBase": "5954bc6fbae164b1",
       "ComponentsEntry": "022dfb3462dc1cc1",
       "ComponentsFields": "440227ef7a11d900",
@@ -138,7 +138,7 @@
       "LogSkippedValuesArgs": "94933dbe85674fd1",
       "Logger": "1276205af1ca5f46",
       "ManifestContent": "9e3ef59892ba17df",
-      "ManifestEntry": "0e935885cff5ff77",
+      "ManifestEntry": "32a6d502bc2b8fe4",
       "MarkdownFile": "83ad166b11f459b8",
       "MatchPackageArgs": "2168ccd4607e1773",
       "MediaTypeFields": "2daf7c39fd465ee0",
@@ -532,7 +532,6 @@
       "previewItem": "f50d6ebb0a07c725",
       "previewModule": "40a8857994843527",
       "readProjectionOptions": "0d13f606b823ac03",
-      "removeGeneratedSuffix": "68fd552365ea1983",
       "resultType": "0b22261504cec161",
       "resultsItem": "1a0e488d47b16438",
       "rootDenoJson": "8ea28df0137649d6",

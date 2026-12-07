@@ -5,7 +5,7 @@
  * plus a POSIX path relative to `basePath`. Whatever spelling a
  * generator returns from `toExportPath`, or passes as a
  * `destinationPath`, the engine stores the one canonical form: file-map
- * keys, import modules and the ejected lookup all agree, on every host.
+ * keys and import modules all agree, on every host.
  *
  * Uses neutral doubles only (MockFile / MockDefinition / MockImport /
  * IdentifierBase) — core tests stay language-agnostic.
@@ -191,13 +191,3 @@ Deno.test('export paths - a toExportPath that escapes basePath fails the item, a
   }
 })
 
-Deno.test('export paths - a Windows-spelled ejected entry matches its suffixed export path', () => {
-  const { context } = buildContext({
-    toExportPath: refName => `@/types/${decapitalize(refName)}.ts`,
-    settings: { ejected: ['@\\types\\widget.ts'] }
-  })
-  const { files } = context.toArtifacts(new StackTrail(['test']))
-
-  assertExists(files.get('@/types/widget.ts'))
-  assertEquals(files.get('@/types/widget.generated.ts'), undefined)
-})
