@@ -17,9 +17,9 @@ No host calls this step yet. `skmtc generate` and the server do not use it.
 
 ## Signature
 
-```ts
-import { extractInlineSchemas } from '@skmtc/core/extractInlineSchemas'
+Import it from `@skmtc/core/extractInlineSchemas`.
 
+```ts fragment
 export const extractInlineSchemas: (args: {
   document: Record<string, unknown>
   infix?: string
