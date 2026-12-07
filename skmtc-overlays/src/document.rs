@@ -11,6 +11,13 @@
 //! Overlay of an earlier version each is a field that the version does not
 //! have, and the document is refused.
 //!
+//! `uniqueItems` of the schemas is not checked: two actions can be the
+//! same. The text of the specification says only that `actions` is "an
+//! ordered list of actions" with one value or more, and the repository of
+//! the specification says that its text wins where the schema differs. An
+//! action that is there twice has a use: the second one adds the item to
+//! the array again, or removes the next first item.
+//!
 //! `format: uri-reference` of the schemas is not checked: for JSON Schema
 //! 2020-12 a `format` says what a value is for, and refuses nothing.
 
@@ -110,7 +117,6 @@ fn read(document: &Value) -> Result<Overlay<'_>, String> {
         Some(Value::Array(actions)) => actions,
         Some(_) => return Err("`actions` must be a list.".to_string()),
     };
-    check_unique(actions)?;
 
     let actions = actions
         .iter()
@@ -300,52 +306,6 @@ fn percent_decode(text: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// No two actions are the same (`uniqueItems` of the schemas).
-fn check_unique(actions: &[Value]) -> Result<(), String> {
-    let mut seen: HashMap<String, usize> = HashMap::with_capacity(actions.len());
-    for (index, action) in actions.iter().enumerate() {
-        let mut text = String::new();
-        push_canonical(action, &mut text);
-        if let Some(first) = seen.insert(text, index) {
-            return Err(format!("`actions[{index}]` is the same as `actions[{first}]`. Each action must be different."));
-        }
-    }
-    Ok(())
-}
-
-/// JSON text that is the same for two values that are the same JSON: the
-/// members of an object in the order of their keys, and a number by its
-/// value.
-fn push_canonical(value: &Value, out: &mut String) {
-    match value {
-        Value::Number(text) => match text.parse::<f64>() {
-            Ok(number) => out.push_str(&number.to_string()),
-            Err(_) => out.push_str(text),
-        },
-        Value::Array(items) => {
-            out.push('[');
-            for item in items {
-                push_canonical(item, out);
-                out.push(',');
-            }
-            out.push(']');
-        }
-        Value::Object(members) => {
-            let mut members: Vec<&(Box<str>, Value)> = members.iter().collect();
-            members.sort_by(|a, b| a.0.cmp(&b.0));
-            out.push('{');
-            for (key, value) in members {
-                crate::value::push_json_string(out, key);
-                out.push(':');
-                push_canonical(value, out);
-                out.push(',');
-            }
-            out.push('}');
-        }
-        other => other.push_json(0, out),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,10 +350,6 @@ mod tests {
         assert_eq!(
             why(&format!("overlay: 1.1.0\n{HEAD}actions: [{{target: info}}]")),
             "`actions[0].target` is \"info\". A target is a JSONPath, which starts with `$`."
-        );
-        assert_eq!(
-            why(&format!("overlay: 1.1.0\n{HEAD}actions: [{{target: $.a, update: {{b: 1, c: 2}}}}, {{target: $}}, {{update: {{c: 2.0, b: 1}}, target: $.a}}]")),
-            "`actions[2]` is the same as `actions[0]`. Each action must be different."
         );
     }
 

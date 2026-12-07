@@ -36,6 +36,14 @@ fn entries(folder: &Path) -> Vec<PathBuf> {
     entries
 }
 
+/// A test of the schemas that the crate does not follow. The schemas refuse
+/// two actions that are the same (`uniqueItems`), and the text of the
+/// specification does not: `actions` is "an ordered list of actions", and
+/// "the array MUST contain at least one value". The README of the repository
+/// says which of the two wins: "If the JSON Schema differs from the
+/// specification, then the specification MUST be considered authoritative."
+const NOT_FOLLOWED: &str = "actions-not-unique.yaml";
+
 fn schema_tests(version: &str, pass: usize, fail: usize) {
     let folder = fixtures().join("schema-tests").join(version);
     let mut wrong = Vec::new();
@@ -51,6 +59,10 @@ fn schema_tests(version: &str, pass: usize, fail: usize) {
     let fails = entries(&folder.join("fail"));
     assert_eq!(fails.len(), fail);
     for path in fails {
+        if path.file_name().is_some_and(|name| name == NOT_FOLLOWED) {
+            assert!(Overlay::read(&read(&path)).is_ok(), "{} has two actions that are the same, and it was refused", path.display());
+            continue;
+        }
         if Overlay::read(&read(&path)).is_ok() {
             wrong.push(format!("{} is not an Overlay, and it was read", path.display()));
         }

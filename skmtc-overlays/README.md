@@ -21,6 +21,11 @@ build into the CLI.
 
 `tests/fixtures/README.md` names the commit of each copy of those tests.
 
+The crate does not follow one rule of the schemas: two actions of an
+Overlay can be the same, and the crate applies each of them. The text
+of the specification does not refuse such a document, and that text
+wins where a schema differs. `src/document.rs` gives the reason.
+
 `src/overlay.rs` says what each action does, how an Overlay 1.0 differs
 from 1.1 and 1.2, and what the crate decides where the specification
 says nothing.

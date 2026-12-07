@@ -186,7 +186,9 @@ the document against the schema of its version:
 
 - `overlay` is a version that starts with `1.0`, `1.1` or `1.2`.
 - `info` has a `title` and a `version`, and both are strings.
-- `actions` has one action or more, and no two actions are the same.
+- `actions` has one action or more. Two actions can be the same:
+  `overlay` applies each of them. The schema refuses such a document,
+  and the text of the specification does not.
 - Each action has a `target` that starts with `$`.
 - A field is a field of that version, or its name starts with `x-`. So
   `copy` in an Overlay 1.0 is a failure.

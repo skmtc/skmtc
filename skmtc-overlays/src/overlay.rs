@@ -39,6 +39,7 @@
 //!   when the other is there.
 //! - An action with no `update`, no `copy` and no `remove: true` changes
 //!   nothing, and has a warning. The schemas take such an action.
+//! - An action that is in `actions` twice is applied twice (see `document`).
 //!
 //! Nothing here stops at an error: each action has its own entry in the
 //! report, and the caller decides what an error means.
@@ -405,6 +406,15 @@ mod tests {
             let (document, _) = run_version(version, r#"[{"target":"$.tags","update":{"name":"y"}},{"target":"$.tags","update":[{"name":"z"}]},{"target":"$.paths['/a'].get.tags","update":"two"}]"#);
             assert!(document.contains(r#""tags":[{"name":"x"},{"name":"y"},{"name":"z"}]"#));
             assert!(document.contains(r#""tags":["one","two"]"#));
+        }
+    }
+
+    #[test]
+    fn an_action_that_is_there_twice_is_applied_twice() {
+        for version in ["1.0.0", "1.1.0", "1.2.0"] {
+            let (document, report) = run_version(version, r#"[{"target":"$.tags","update":{"name":"y"}},{"target":"$.tags","update":{"name":"y"}},{"target":"$.tags[0]","remove":true},{"target":"$.tags[0]","remove":true}]"#);
+            assert!(report.error.is_none());
+            assert!(document.contains(r#""tags":[{"name":"y"}]"#));
         }
     }
 
