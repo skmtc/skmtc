@@ -1,5 +1,6 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 
 /**
  * Fields for configuring an OpenAPI server variable object.
@@ -9,11 +10,11 @@ import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
  */
 export type ServerVariableFields = {
   /** Human-readable description of the server variable */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Default value for the server variable */
   default: string
   /** Array of allowed values for the server variable */
-  enums?: string[] | undefined
+  enums: Maybe<string[]>
   /** OpenAPI specification extensions */
   extensionFields?: Readonly<Record<string, unknown>>
 }
@@ -38,6 +39,12 @@ export type ServerVariableFields = {
  * ```
  */
 export class OasServerVariable {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing,
+    enums: nothing
+  })
+
   /** Type identifier for OAS server variable objects */
   oasType: 'serverVariable' = 'serverVariable'
   /** Human-readable description of the server variable */
@@ -49,9 +56,9 @@ export class OasServerVariable {
   /** OpenAPI specification extensions */
   extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ServerVariableFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.default = fields.default
-    this.enums = fromUndefined(fields.enums)
+    this.enums = fields.enums
     this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 

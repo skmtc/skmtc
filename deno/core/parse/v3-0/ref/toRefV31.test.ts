@@ -11,7 +11,7 @@ Deno.test('toRefV31 - basic schema reference', () => {
   const ref: OpenAPIV3_1.ReferenceObject = { $ref: '#/components/schemas/TestSchema' }
   const mockDocument = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: []
   })
 

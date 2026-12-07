@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { Method } from '@/types/Method.ts'
@@ -111,9 +112,9 @@ export const toOperationV3 = ({
           requestBody: parsedRequestBody,
           responses: parsedResponses,
           deprecated,
-          security: parsedSecurity,
+          security: fromUndefined(parsedSecurity),
           externalDocs: parsedExternalDocs,
-          servers: parsedServers,
+          servers: fromUndefined(parsedServers),
           extensionFields
         },
         context

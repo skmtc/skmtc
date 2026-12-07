@@ -110,9 +110,10 @@ class FormProjection extends FormBase {
 const runFixture = (variants: Record<string, unknown>) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: [
       new OasOperation({
+        ...OasOperation.leftOut,
         path: '/quotes/{id}',
         method: 'patch',
         pathItem: undefined,

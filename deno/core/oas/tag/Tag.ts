@@ -1,12 +1,12 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 
 export type TagFields = {
   name: string
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Short summary of the tag (OpenAPI 3.2) */
-  summary?: Maybe<string> | undefined
+  summary: Maybe<string>
   /** Name of the tag this tag nests under (OpenAPI 3.2) */
   parent?: string
   /** Kind of tag, e.g. `nav`, `badge` or `audience` (OpenAPI 3.2, open registry) */
@@ -16,11 +16,17 @@ export type TagFields = {
 }
 
 export class OasTag {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing,
+    summary: nothing
+  })
+
   oasType: 'tag' = 'tag'
   #fields: TagFields & { description: Maybe<string>; summary: Maybe<string> }
 
   constructor(fields: TagFields) {
-    this.#fields = { ...fields, description: fromUndefined(fields.description), summary: fromUndefined(fields.summary) }
+    this.#fields = { ...fields, description: fields.description, summary: fields.summary }
   }
 
   get name(): string {

@@ -23,7 +23,7 @@ Deno.test('OasExample', async t => {
     })
 
     await t.step('should initialize with minimal required properties (just value)', () => {
-      const example = new OasExample({ value: 'simple string value' })
+      const example = new OasExample({ ...OasExample.leftOut, value: 'simple string value' })
 
       assertEquals(example.oasType, 'example')
       assertEquals(example.value, 'simple string value')
@@ -35,6 +35,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle optional properties correctly', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 42,
         summary: 'Number example'
       })
@@ -46,7 +47,7 @@ Deno.test('OasExample', async t => {
     })
 
     await t.step('should set oasType to example', () => {
-      const example = new OasExample({ value: 'test' })
+      const example = new OasExample({ ...OasExample.leftOut, value: 'test' })
       assertEquals(example.oasType, 'example')
     })
 
@@ -58,6 +59,7 @@ Deno.test('OasExample', async t => {
       }
 
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 'test',
         extensionFields
       })
@@ -69,6 +71,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle both value and externalValue', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: { default: 'fallback' },
         externalValue: 'https://api.example.com/examples/user.json',
         summary: 'User example with external reference'
@@ -83,6 +86,7 @@ Deno.test('OasExample', async t => {
   await t.step('isRef() method', async t => {
     await t.step('should return false for OasExample instance (not a reference)', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 'test value',
         summary: 'Test example'
       })
@@ -91,7 +95,7 @@ Deno.test('OasExample', async t => {
     })
 
     await t.step('should work correctly with type narrowing', () => {
-      const example = new OasExample({ value: 123 })
+      const example = new OasExample({ ...OasExample.leftOut, value: 123 })
 
       if (!example.isRef()) {
         // Type should be OasExample here, not OasRef<'example'>
@@ -102,10 +106,10 @@ Deno.test('OasExample', async t => {
 
     await t.step('should always return false regardless of properties', () => {
       const examples = [
-        new OasExample({ value: 'string' }),
-        new OasExample({ value: 42, summary: 'Number' }),
-        new OasExample({ value: { complex: 'object' }, description: 'Desc' }),
-        new OasExample({ value: [1, 2, 3], externalValue: 'https://example.com' })
+        new OasExample({ ...OasExample.leftOut, value: 'string' }),
+        new OasExample({ ...OasExample.leftOut, value: 42, summary: 'Number' }),
+        new OasExample({ ...OasExample.leftOut, value: { complex: 'object' }, description: 'Desc' }),
+        new OasExample({ ...OasExample.leftOut, value: [1, 2, 3], externalValue: 'https://example.com' })
       ]
 
       examples.forEach(example => {
@@ -130,7 +134,7 @@ Deno.test('OasExample', async t => {
     })
 
     await t.step('should not throw errors', () => {
-      const example = new OasExample({ value: null })
+      const example = new OasExample({ ...OasExample.leftOut, value: null })
       const resolved = example.resolve()
       assertEquals(resolved, example)
     })
@@ -157,6 +161,7 @@ Deno.test('OasExample', async t => {
   await t.step('resolveOnce() method', async t => {
     await t.step('should return self when called on OasExample instance', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: [1, 2, 3, 4, 5],
         summary: 'Array example'
       })
@@ -228,7 +233,7 @@ Deno.test('OasExample', async t => {
     })
 
     await t.step('should emit the 3.2 dataValue and serializedValue when set', () => {
-      const example = new OasExample({ dataValue: { id: 1 }, serializedValue: '{"id":1}' })
+      const example = new OasExample({ ...OasExample.leftOut, dataValue: { id: 1 }, serializedValue: '{"id":1}' })
 
       const result = toJsonSchema(example, { resolve: false })
 
@@ -237,14 +242,14 @@ Deno.test('OasExample', async t => {
     })
 
     await t.step('should leave out dataValue and serializedValue when unset', () => {
-      const result = toJsonSchema(new OasExample({ value: 42 }), { resolve: false })
+      const result = toJsonSchema(new OasExample({ ...OasExample.leftOut, value: 42 }), { resolve: false })
 
       assertEquals('dataValue' in result, false)
       assertEquals('serializedValue' in result, false)
     })
 
     await t.step('should handle examples with only value', () => {
-      const example = new OasExample({ value: 42 })
+      const example = new OasExample({ ...OasExample.leftOut, value: 42 })
 
       const result = toJsonSchema(example, { resolve: false })
 
@@ -273,7 +278,7 @@ Deno.test('OasExample', async t => {
     await t.step('should keep an externalValue-only example addressable', () => {
       // Without `externalValue` this round-trips to an Example Object holding
       // neither an inline value nor a pointer to one.
-      const example = new OasExample({ externalValue: 'https://example.com/big.json' })
+      const example = new OasExample({ ...OasExample.leftOut, externalValue: 'https://example.com/big.json' })
 
       const result = toJsonSchema(example, { resolve: false })
 
@@ -283,6 +288,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should include externalValue alongside value', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 'test',
         externalValue: 'https://example.com/external.json'
       })
@@ -295,6 +301,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle undefined summary and description', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: { key: 'value' }
       })
 
@@ -308,13 +315,13 @@ Deno.test('OasExample', async t => {
 
   await t.step('property handling', async t => {
     await t.step('should handle value property with string type', () => {
-      const example = new OasExample({ value: 'string value' })
+      const example = new OasExample({ ...OasExample.leftOut, value: 'string value' })
       assertEquals(example.value, 'string value')
       assertEquals(typeof example.value, 'string')
     })
 
     await t.step('should handle value property with number type', () => {
-      const example = new OasExample({ value: 123.45 })
+      const example = new OasExample({ ...OasExample.leftOut, value: 123.45 })
       assertEquals(example.value, 123.45)
       assertEquals(typeof example.value, 'number')
     })
@@ -325,7 +332,7 @@ Deno.test('OasExample', async t => {
         name: 'Test',
         nested: { deep: { property: 'value' } }
       }
-      const example = new OasExample({ value: objectValue })
+      const example = new OasExample({ ...OasExample.leftOut, value: objectValue })
 
       assertEquals(example.value, objectValue)
       assertEquals(typeof example.value, 'object')
@@ -337,20 +344,20 @@ Deno.test('OasExample', async t => {
         { id: 2, name: 'Second' },
         { id: 3, name: 'Third' }
       ]
-      const example = new OasExample({ value: arrayValue })
+      const example = new OasExample({ ...OasExample.leftOut, value: arrayValue })
 
       assertEquals(example.value, arrayValue)
       assertEquals(Array.isArray(example.value), true)
     })
 
     await t.step('should handle value property with null', () => {
-      const example = new OasExample({ value: null })
+      const example = new OasExample({ ...OasExample.leftOut, value: null })
       assertEquals(example.value, null)
     })
 
     await t.step('should handle value property with boolean type', () => {
-      const trueExample = new OasExample({ value: true })
-      const falseExample = new OasExample({ value: false })
+      const trueExample = new OasExample({ ...OasExample.leftOut, value: true })
+      const falseExample = new OasExample({ ...OasExample.leftOut, value: false })
 
       assertEquals(trueExample.value, true)
       assertEquals(falseExample.value, false)
@@ -358,6 +365,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle externalValue for external reference URLs', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 'placeholder',
         externalValue: 'https://api.example.com/v1/examples/user-response.json'
       })
@@ -367,10 +375,12 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle summary field', () => {
       const shortSummary = new OasExample({
+        ...OasExample.leftOut,
         value: 'test',
         summary: 'Short'
       })
       const longSummary = new OasExample({
+        ...OasExample.leftOut,
         value: 'test',
         summary: 'A much longer summary that describes the example in detail'
       })
@@ -384,6 +394,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle description field', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 'test',
         description:
           'This is a detailed description that provides extensive information about what this example represents and how it should be used in the API documentation.'
@@ -398,7 +409,7 @@ Deno.test('OasExample', async t => {
 
   await t.step('edge cases and integration', async t => {
     await t.step('should handle example with only value', () => {
-      const example = new OasExample({ value: 'minimal' })
+      const example = new OasExample({ ...OasExample.leftOut, value: 'minimal' })
 
       assertEquals(example.value, 'minimal')
       assertEquals(example.summary, nothing)
@@ -409,6 +420,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle example with only externalValue (and required value)', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: undefined, // Still required in constructor
         externalValue: 'https://example.com/external-example.json',
         summary: 'External example'
@@ -421,6 +433,7 @@ Deno.test('OasExample', async t => {
 
     await t.step('should handle example with extension fields only', () => {
       const example = new OasExample({
+        ...OasExample.leftOut,
         value: 'value',
         extensionFields: {
           'x-custom-1': 'value1',

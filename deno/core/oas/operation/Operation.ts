@@ -1,5 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, fromUndefined, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -45,11 +45,11 @@ export type OperationFields = {
   /** Unique identifier for the operation */
   operationId?: string | undefined
   /** Brief summary of the operation */
-  summary?: Maybe<string> | undefined
+  summary: Maybe<string>
   /** Tags for organizing operations in documentation */
   tags?: readonly string[] | undefined
   /** Detailed description of the operation */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Parameters accepted by this operation */
   parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Request body specification for this operation */
@@ -57,14 +57,14 @@ export type OperationFields = {
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this operation */
-  security?: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this operation is deprecated */
   deprecated?: boolean | undefined
   /** External documentation for this operation */
   externalDocs?: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
   extensionFields?: Readonly<Record<string, unknown>>
-  servers?: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
 }
 
 /**
@@ -93,6 +93,14 @@ export type ToRequestBodyMapArgs = {
  *   empty array means that the operation needs none.
  */
 export class OasOperation extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    summary: nothing,
+    description: nothing,
+    security: nothing,
+    servers: nothing
+  })
+
   /** Type identifier for OAS operation objects */
   oasType: 'operation' = 'operation'
 
@@ -147,17 +155,17 @@ export class OasOperation extends OasBase {
     this.pathItem = fields.pathItem
     this.#document = fields.document
     this.operationId = fields.operationId
-    this.summary = fromUndefined(fields.summary)
+    this.summary = fields.summary
     this.tags = fields.tags ?? emptyArray
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses
-    this.security = fromUndefined(fields.security)
+    this.security = fields.security
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.servers = fromUndefined(fields.servers)
+    this.servers = fields.servers
   }
 
   /**

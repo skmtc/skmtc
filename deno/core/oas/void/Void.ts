@@ -1,4 +1,4 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
@@ -9,9 +9,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type VoidFields = {
   /** A short summary of the void schema */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of what the void represents */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
 }
 
 /**
@@ -142,6 +142,12 @@ export type VoidFields = {
  * ```
  */
 export class OasVoid extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -160,14 +166,14 @@ export class OasVoid extends OasBase {
    */
   description: Maybe<string>
 
-  constructor(fields: VoidFields = {}, context?: ParseContextType) {
+  constructor(fields: VoidFields, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
   }
 
   static empty(): OasVoid {
-    return new OasVoid()
+    return new OasVoid(OasVoid.leftOut)
   }
 
   isRef(): this is OasRef<'schema'> {

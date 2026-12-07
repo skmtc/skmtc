@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -17,29 +17,29 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type NumberFields<Nullable extends boolean | undefined> = {
   /** A short summary of the number schema */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the number schema */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Whether the number value can be null */
   nullable?: Nullable
   /** Default value for the number (null allowed if Nullable is true) */
-  default?: Maybe<Nullable extends true ? number | null : number> | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the number (null allowed if Nullable is true) */
-  example?: Maybe<Nullable extends true ? number | null : number> | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
-  enums?: Maybe<Nullable extends true ? (number | null)[] : number[]> | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** The format of the number (float or double precision) */
-  format?: Maybe<'float' | 'double'> | undefined
+  format: Maybe<'float' | 'double'>
   /** Value must be a multiple of this number */
-  multipleOf?: Maybe<number> | undefined
+  multipleOf: Maybe<number>
   /** Maximum value allowed (inclusive by default) */
-  maximum?: Maybe<number> | undefined
+  maximum: Maybe<number>
   /** Whether the maximum value is exclusive */
   exclusiveMaximum?: boolean
   /** Minimum value allowed (inclusive by default) */
-  minimum?: Maybe<number> | undefined
+  minimum: Maybe<number>
   /** Whether the minimum value is exclusive */
   exclusiveMinimum?: boolean
   /** Whether the number is read-only */
@@ -60,6 +60,19 @@ export type NumberFields<Nullable extends boolean | undefined> = {
  *   and `exclusiveMaximum` or `exclusiveMinimum` is `true`.
  */
 export class OasNumber<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing,
+    default: nothing,
+    example: nothing,
+    enums: nothing,
+    format: nothing,
+    multipleOf: nothing,
+    maximum: nothing,
+    minimum: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -138,20 +151,20 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: NumberFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: NumberFields<Nullable>, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.nullable = fields.nullable
-    this.default = fromUndefined(fields.default)
+    this.default = fields.default
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = fromUndefined(fields.example)
-    this.enums = fromUndefined(fields.enums)
-    this.format = fromUndefined(fields.format)
-    this.multipleOf = fromUndefined(fields.multipleOf)
-    this.maximum = fromUndefined(fields.maximum)
+    this.example = fields.example
+    this.enums = fields.enums
+    this.format = fields.format
+    this.multipleOf = fields.multipleOf
+    this.maximum = fields.maximum
     this.exclusiveMaximum = fields.exclusiveMaximum ?? false
-    this.minimum = fromUndefined(fields.minimum)
+    this.minimum = fields.minimum
     this.exclusiveMinimum = fields.exclusiveMinimum ?? false
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly

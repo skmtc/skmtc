@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -17,7 +17,7 @@ export type LinkFields = {
   /** A value or runtime expression to use as the request body when calling the linked operation */
   requestBody?: unknown
   /** A description of the link */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** A server to use for the linked operation */
   server?: OasServer
   /** Custom extension fields (x-* properties) */
@@ -45,6 +45,11 @@ export type LinkFields = {
  * ```
  */
 export class OasLink {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'link' = 'link'
   /** A URI reference to a target operation */
   operationRef: string | undefined
@@ -66,7 +71,7 @@ export class OasLink {
     this.operationId = fields.operationId
     this.parameters = fields.parameters ?? emptyRecord
     this.requestBody = fields.requestBody
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.server = fields.server
     this.extensionFields = fields.extensionFields ?? emptyRecord
   }

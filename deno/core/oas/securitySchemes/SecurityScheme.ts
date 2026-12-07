@@ -1,4 +1,4 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -10,21 +10,21 @@ export type SecuritySchemeFields =
   | OpenIdSecuritySchemeFields
 
 export type HttpSecuritySchemeFields = {
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   deprecated?: boolean
   scheme: string
   bearerFormat?: string
 }
 
 export type ApiKeySecuritySchemeFields = {
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   deprecated?: boolean
   name: string
   in: 'header' | 'query' | 'cookie'
 }
 
 export type OAuth2SecuritySchemeFields = {
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   deprecated?: boolean
   oauth2MetadataUrl?: string
   flows: {
@@ -59,7 +59,7 @@ export type OAuth2SecuritySchemeFields = {
 }
 
 export type OpenIdSecuritySchemeFields = {
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   deprecated?: boolean
   openIdConnectUrl: string
 }
@@ -74,6 +74,11 @@ export type ApiKeySecuritySchemeJson = OpenAPIV3.ApiKeySecurityScheme & { deprec
 export type OpenIdSecuritySchemeJson = OpenAPIV3.OpenIdSecurityScheme & { deprecated?: boolean }
 
 export class OasHttpSecurityScheme {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'http' = 'http'
   description: Maybe<string>
@@ -82,7 +87,7 @@ export class OasHttpSecurityScheme {
   bearerFormat: string | undefined
 
   constructor(fields: HttpSecuritySchemeFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.deprecated = fields.deprecated
     this.scheme = fields.scheme
     this.bearerFormat = fields.bearerFormat
@@ -112,6 +117,11 @@ export class OasHttpSecurityScheme {
 }
 
 export class OasApiKeySecurityScheme {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'apiKey' = 'apiKey'
   description: Maybe<string>
@@ -120,7 +130,7 @@ export class OasApiKeySecurityScheme {
   location: 'query' | 'header' | 'cookie'
 
   constructor(fields: ApiKeySecuritySchemeFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.deprecated = fields.deprecated
     this.name = fields.name
     this.location = fields.in
@@ -160,6 +170,11 @@ export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
 }
 
 export class OasOAuth2SecurityScheme {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'oauth2' = 'oauth2'
   description: Maybe<string>
@@ -196,7 +211,7 @@ export class OasOAuth2SecurityScheme {
   }
 
   constructor(fields: OAuth2SecuritySchemeFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.deprecated = fields.deprecated
     this.oauth2MetadataUrl = fields.oauth2MetadataUrl
     this.flows = fields.flows
@@ -226,6 +241,11 @@ export class OasOAuth2SecurityScheme {
 }
 
 export class OasOpenIdSecurityScheme {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'openIdConnect' = 'openIdConnect'
   description: Maybe<string>
@@ -233,7 +253,7 @@ export class OasOpenIdSecurityScheme {
   openIdConnectUrl: string
 
   constructor(fields: OpenIdSecuritySchemeFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.deprecated = fields.deprecated
     this.openIdConnectUrl = fields.openIdConnectUrl
   }

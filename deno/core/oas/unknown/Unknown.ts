@@ -1,6 +1,6 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
@@ -11,8 +11,8 @@ import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 export type UnknownFields = {
-  title?: Maybe<string> | undefined
-  description?: Maybe<string> | undefined
+  title: Maybe<string>
+  description: Maybe<string>
   extensionFields?: Readonly<Record<string, unknown>>
   example?: unknown
   nullable?: boolean
@@ -26,6 +26,12 @@ export type UnknownFields = {
  * represent types that are not specified.
  */
 export class OasUnknown extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -57,10 +63,10 @@ export class OasUnknown extends OasBase {
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: UnknownFields = {}, context?: ParseContextType) {
+  constructor(fields: UnknownFields, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = toJsonValue(fields.example)
     this.nullable = fields.nullable

@@ -19,7 +19,7 @@ Deno.test('toDocumentFieldsV3 - basic document fields', () => {
   })
 
   assertEquals(documentFields.openapi, '3.0.0')
-  assertEquals(documentFields.info, new OasInfo({ title: 'Test API', version: '1.0.0' }))
+  assertEquals(documentFields.info, new OasInfo({ ...OasInfo.leftOut, title: 'Test API', version: '1.0.0' }))
   assertEquals(documentFields.operations, [])
 })
 

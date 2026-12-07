@@ -1,5 +1,5 @@
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
@@ -19,9 +19,9 @@ import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
  */
 export type IntersectionFields = {
   /** A short summary of the intersection */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the intersection */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** External documentation for the intersection */
   externalDocs?: OasExternalDocs | undefined
   /** Whether the value can be null */
@@ -59,6 +59,12 @@ export type IntersectionFields = {
  * ```
  */
 export class OasIntersection extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -99,8 +105,8 @@ export class OasIntersection extends OasBase {
 
   constructor(fields: IntersectionFields, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.externalDocs = fields.externalDocs
     this.nullable = fields.nullable
     this.readOnly = fields.readOnly
@@ -216,6 +222,7 @@ export class OasIntersection extends OasBase {
 /** The keywords of an object next to a reference, as an object. */
 const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
   const member = new OasObject({
+    ...OasObject.leftOut,
     properties: ref.properties,
     required: ref.required,
     additionalProperties: ref.additionalProperties,

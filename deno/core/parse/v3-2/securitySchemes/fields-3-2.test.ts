@@ -63,13 +63,15 @@ Deno.test('v3-2 security schemes - 3.2 fields are on the IR with no warning', ()
 
   assertEquals(issues, [])
   assertEquals(result, {
-    basic: new OasHttpSecurityScheme({ scheme: 'basic', deprecated: true }),
-    legacyKey: new OasApiKeySecurityScheme({ name: 'key', in: 'header', deprecated: false }),
+    basic: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'basic', deprecated: true }),
+    legacyKey: new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'header', deprecated: false }),
     oidc: new OasOpenIdSecurityScheme({
+      ...OasOpenIdSecurityScheme.leftOut,
       openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
       deprecated: true
     }),
     oauth: new OasOAuth2SecurityScheme({
+      ...OasOAuth2SecurityScheme.leftOut,
       deprecated: true,
       oauth2MetadataUrl: 'https://example.com/.well-known/oauth-authorization-server',
       flows: {

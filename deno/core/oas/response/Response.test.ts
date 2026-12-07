@@ -21,17 +21,18 @@ const createMockOptions = (): ToJsonSchemaOptions => ({
 Deno.test('OasResponse - Constructor', async t => {
   await t.step('should create response with all fields', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Success response',
       headers: {
         'X-Custom-Header': new OasHeader({
           description: 'Custom header',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         })
       },
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         })
       },
       extensionFields: {
@@ -48,6 +49,7 @@ Deno.test('OasResponse - Constructor', async t => {
 
   await t.step('should create response with minimal fields', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Minimal response'
     })
 
@@ -59,7 +61,7 @@ Deno.test('OasResponse - Constructor', async t => {
   })
 
   await t.step('should create response with undefined description', () => {
-    const response = new OasResponse({})
+    const response = new OasResponse(OasResponse.leftOut)
 
     assertEquals(response.oasType, 'response')
     assertEquals(response.description, nothing)
@@ -67,6 +69,7 @@ Deno.test('OasResponse - Constructor', async t => {
 
   await t.step('should create response with empty objects', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       headers: {},
       content: {},
@@ -81,25 +84,26 @@ Deno.test('OasResponse - Constructor', async t => {
 
 Deno.test('OasResponse - Type Methods', async t => {
   await t.step('isRef() should always return false', () => {
-    const response = new OasResponse({ description: 'Test' })
+    const response = new OasResponse({ ...OasResponse.leftOut, description: 'Test' })
     assertEquals(response.isRef(), false)
   })
 
   await t.step('resolve() should return self', () => {
-    const response = new OasResponse({ description: 'Test' })
+    const response = new OasResponse({ ...OasResponse.leftOut, description: 'Test' })
     assertEquals(response.resolve(), response)
   })
 
   await t.step('resolveOnce() should return self', () => {
-    const response = new OasResponse({ description: 'Test' })
+    const response = new OasResponse({ ...OasResponse.leftOut, description: 'Test' })
     assertEquals(response.resolveOnce(), response)
   })
 })
 
 Deno.test('OasResponse - toSchema()', async t => {
   await t.step('should extract schema for default application/json media type', () => {
-    const schema = new OasString({ description: 'Test schema' })
+    const schema = new OasString({ ...OasString.leftOut, description: 'Test schema' })
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       content: {
         'application/json': new OasMediaType({
@@ -114,9 +118,10 @@ Deno.test('OasResponse - toSchema()', async t => {
   })
 
   await t.step('should extract schema for custom media type', () => {
-    const jsonSchema = new OasString({ description: 'JSON schema' })
-    const xmlSchema = new OasObject({ description: 'XML schema' })
+    const jsonSchema = new OasString({ ...OasString.leftOut, description: 'JSON schema' })
+    const xmlSchema = new OasObject({ ...OasObject.leftOut, description: 'XML schema' })
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       content: {
         'application/json': new OasMediaType({
@@ -136,6 +141,7 @@ Deno.test('OasResponse - toSchema()', async t => {
 
   await t.step('should return undefined for missing content', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'No content'
     })
 
@@ -144,11 +150,12 @@ Deno.test('OasResponse - toSchema()', async t => {
 
   await t.step('should return undefined for missing media type', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         })
       }
     })
@@ -160,7 +167,7 @@ Deno.test('OasResponse - toSchema()', async t => {
     const document = toOasParsedDocument(
       new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
         operations: []
       })
     )
@@ -169,6 +176,7 @@ Deno.test('OasResponse - toSchema()', async t => {
       toRefParseContextStub(document)
     )
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       content: {
         'application/json': new OasMediaType({
@@ -184,6 +192,7 @@ Deno.test('OasResponse - toSchema()', async t => {
 
   await t.step('should return undefined when content exists but media type has no schema', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       content: {
         'application/json': new OasMediaType({
@@ -201,17 +210,18 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should convert response with all fields to JSON', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Success response',
       headers: {
         'X-Total-Count': new OasHeader({
           description: 'Total count',
-          schema: new OasInteger()
+          schema: new OasInteger(OasInteger.leftOut)
         })
       },
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         })
       }
     })
@@ -225,6 +235,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should convert response with minimal fields', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Minimal response'
     })
 
@@ -249,7 +260,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
   })
 
   await t.step('should use empty string for undefined description', () => {
-    const response = new OasResponse({})
+    const response = new OasResponse(OasResponse.leftOut)
 
     const jsonSchema = toJsonSchema(response, options)
 
@@ -258,15 +269,16 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should convert headers properly', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       headers: {
         'X-Custom-1': new OasHeader({
           description: 'Header 1',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         }),
         'X-Custom-2': new OasHeader({
           description: 'Header 2',
-          schema: new OasInteger()
+          schema: new OasInteger(OasInteger.leftOut)
         })
       }
     })
@@ -280,19 +292,20 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should convert multiple content types properly', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         }),
         'application/xml': new OasMediaType({
           mediaType: 'application/xml',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         }),
         'text/plain': new OasMediaType({
           mediaType: 'text/plain',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         })
       }
     })
@@ -307,6 +320,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should handle undefined headers and content', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'No headers or content'
     })
 
@@ -319,6 +333,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should handle empty headers and content objects', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Empty objects',
       headers: {},
       content: {}
@@ -340,7 +355,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
     const document = toOasParsedDocument(
       new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
         operations: []
       })
     )
@@ -350,12 +365,13 @@ Deno.test('OasResponse - Integration Tests', async t => {
     )
 
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Test',
       headers: {
         'X-Rate-Limit': headerRef,
         'X-Custom': new OasHeader({
           description: 'Custom header',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         })
       }
     })
@@ -368,33 +384,36 @@ Deno.test('OasResponse - Integration Tests', async t => {
 
   await t.step('should handle response with multiple content types and headers', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Multi-format response',
       headers: {
         'Content-Type': new OasHeader({
           description: 'Content type',
-          schema: new OasString()
+          schema: new OasString(OasString.leftOut)
         }),
         'X-Total-Count': new OasHeader({
           description: 'Total items',
-          schema: new OasInteger({ minimum: 0 })
+          schema: new OasInteger({ ...OasInteger.leftOut, minimum: 0 })
         })
       },
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
           schema: new OasObject({
+            ...OasObject.leftOut,
             properties: {
-              id: new OasString(),
-              name: new OasString()
+              id: new OasString(OasString.leftOut),
+              name: new OasString(OasString.leftOut)
             }
           })
         }),
         'application/xml': new OasMediaType({
           mediaType: 'application/xml',
           schema: new OasObject({
+            ...OasObject.leftOut,
             properties: {
-              id: new OasString(),
-              name: new OasString()
+              id: new OasString(OasString.leftOut),
+              name: new OasString(OasString.leftOut)
             }
           })
         })
@@ -414,6 +433,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
 
   await t.step('should handle response with extension fields', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Extended response',
       extensionFields: {
         'x-custom-property': 'custom value',
@@ -430,6 +450,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
 
   await t.step('should handle no-content response (204 scenario)', () => {
     const response = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'No content returned'
     })
 
@@ -446,14 +467,16 @@ Deno.test('OasResponse - Integration Tests', async t => {
 
   await t.step('should handle error response with detailed schema', () => {
     const errorResponse = new OasResponse({
+      ...OasResponse.leftOut,
       description: 'Validation error',
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
           schema: new OasObject({
+            ...OasObject.leftOut,
             properties: {
-              error: new OasString({ description: 'Error message' }),
-              code: new OasString({ description: 'Error code' })
+              error: new OasString({ ...OasString.leftOut, description: 'Error message' }),
+              code: new OasString({ ...OasString.leftOut, description: 'Error code' })
             },
             required: ['error', 'code']
           })
@@ -467,7 +490,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
   })
 
   await t.step('should maintain oasType property', () => {
-    const response = new OasResponse({ description: 'Test' })
+    const response = new OasResponse({ ...OasResponse.leftOut, description: 'Test' })
     assertEquals(response.oasType, 'response')
 
     // Verify oasType is not changed by methods

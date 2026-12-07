@@ -91,10 +91,10 @@ const buildContext = ({
 
   const document = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({
-      schemas: Object.fromEntries(['WidgetOwner', 'Widget'].map(name => [name, new OasString({})]))
+      schemas: Object.fromEntries(['WidgetOwner', 'Widget'].map(name => [name, new OasString(OasString.leftOut)]))
     })
   })
 

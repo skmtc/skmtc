@@ -31,7 +31,7 @@ Deno.test('toExamplesV3 - singular example is a literal value', () => {
   })
 
   assertEquals(result, {
-    test: new OasExample({ value: 'test' })
+    test: new OasExample({ ...OasExample.leftOut, value: 'test' })
   })
 })
 
@@ -48,7 +48,7 @@ Deno.test('toExamplesV3 - singular example keeps an object value whole', () => {
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ value: { id: 1, value: 'inner' } })
+    'application/json': new OasExample({ ...OasExample.leftOut, value: { id: 1, value: 'inner' } })
   })
 })
 
@@ -64,7 +64,7 @@ Deno.test('toExamplesV3 - singular example keeps falsy values', () => {
       context: mockParseContext
     })
 
-    assertEquals(result, { test: new OasExample({ value }) })
+    assertEquals(result, { test: new OasExample({ ...OasExample.leftOut, value }) })
   }
 })
 
@@ -82,6 +82,7 @@ Deno.test('toExamplesV3 - a named example keeps its externalValue', () => {
 
   assertEquals(result, {
     large: new OasExample({
+      ...OasExample.leftOut,
       summary: 'Too big to inline',
       externalValue: 'https://example.com/big.json'
     })
@@ -104,8 +105,8 @@ Deno.test('toExamplesV3 - examples wins when a document declares both', () => {
   })
 
   assertEquals(result, {
-    empty: new OasExample({ summary: 'No body', value: null }),
-    full: new OasExample({ summary: 'Populated', value: { id: 1 } })
+    empty: new OasExample({ ...OasExample.leftOut, summary: 'No body', value: null }),
+    full: new OasExample({ ...OasExample.leftOut, summary: 'Populated', value: { id: 1 } })
   })
 })
 
@@ -122,7 +123,7 @@ Deno.test('toExamplesV3 - an empty examples map does not discard the singular', 
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ value: { id: 1 } })
+    'application/json': new OasExample({ ...OasExample.leftOut, value: { id: 1 } })
   })
 })
 
@@ -187,7 +188,7 @@ Deno.test('toExamplesV3 - examples collection', () => {
   })
 
   assertEquals(result, {
-    basic: new OasExample({ value: 'testings' })
+    basic: new OasExample({ ...OasExample.leftOut, value: 'testings' })
   })
 })
 

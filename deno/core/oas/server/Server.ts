@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
 
@@ -10,7 +10,7 @@ import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
  * including URL, description, variables, and extension fields.
  */
 export type ServerFields = {
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Name that identifies the server (OpenAPI 3.2) */
   name?: string | undefined
   url: string
@@ -54,6 +54,11 @@ export type ServerFields = {
  * ```
  */
 export class OasServer {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   /** Type identifier for this OAS server */
   oasType: 'server' = 'server'
   /** Human-readable description of the server */
@@ -72,7 +77,7 @@ export class OasServer {
    * @param fields - Server configuration including URL, description, and variables
    */
   constructor(fields: ServerFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.name = fields.name
     this.url = fields.url
     this.variables = fields.variables ?? emptyRecord

@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -12,7 +12,7 @@ import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
  */
 export type HeaderFields = {
   /** A brief description of the header */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Whether the header is required */
   required?: boolean
   /** Whether the header is deprecated */
@@ -59,6 +59,11 @@ export type HeaderFields = {
  * ```
  */
 export class OasHeader {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'header' = 'header'
   /** Brief description of header */
   description: Maybe<string>
@@ -76,7 +81,7 @@ export class OasHeader {
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: HeaderFields) {
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.schema = fields.schema

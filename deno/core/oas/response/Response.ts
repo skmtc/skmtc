@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
@@ -17,9 +17,9 @@ import type { JsonContent } from '@/oas/mediaType/jsonMediaType.ts'
  */
 export type ResponseFields = {
   /** A short summary of the response (OpenAPI 3.2) */
-  summary?: Maybe<string> | undefined
+  summary: Maybe<string>
   /** A description of the response */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Response headers that can be sent */
   headers?: Readonly<Record<string, OasHeader | OasRef<'header'>>> | undefined
   /** Design-time links from this response to other operations */
@@ -214,6 +214,12 @@ export type ResponseFields = {
  * ```
  */
 export class OasResponse extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    summary: nothing,
+    description: nothing
+  })
+
   oasType: 'response' = 'response'
   summary: Maybe<string>
   description: Maybe<string>
@@ -223,8 +229,8 @@ export class OasResponse extends OasBase {
   extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ResponseFields, context?: ParseContextType) {
     super(context)
-    this.summary = fromUndefined(fields.summary)
-    this.description = fromUndefined(fields.description)
+    this.summary = fields.summary
+    this.description = fields.description
     this.headers = fields.headers ?? emptyRecord
     this.links = fields.links ?? emptyRecord
     this.content = fields.content ?? emptyRecord

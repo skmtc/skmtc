@@ -55,9 +55,9 @@ const METHOD = 'post' as const
 const makeDoc = () =>
   new OasDocument({
     openapi: '3.1.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: [],
-    webhooks: [new OasWebhook({ name: NAME, method: METHOD, pathItem: undefined, responses: {} })]
+    webhooks: [new OasWebhook({ ...OasWebhook.leftOut, name: NAME, method: METHOD, pathItem: undefined, responses: {} })]
   })
 
 // ============================================================================

@@ -32,10 +32,11 @@ Deno.test('OasOperation', async t => {
         description: 'Retrieves a single user by their unique identifier',
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           })
@@ -45,23 +46,26 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject()
+              schema: new OasObject(OasObject.leftOut)
             })
           }
         }),
         responses: {
           '200': new OasResponse({
+            ...OasResponse.leftOut,
             description: 'Success'
           })
         },
-        security: undefined,
+        security: nothing,
         deprecated: false,
         externalDocs: new OasExternalDocs({
+          ...OasExternalDocs.leftOut,
           url: 'https://docs.example.com'
         }),
         extensionFields: { 'x-custom': 'value' },
         servers: [
           new OasServer({
+            ...OasServer.leftOut,
             url: 'https://api.example.com'
           })
         ]
@@ -88,6 +92,7 @@ Deno.test('OasOperation', async t => {
       'should initialize with minimal required properties (path, method, responses)',
       () => {
         const operation = new OasOperation({
+          ...OasOperation.leftOut,
           path: '/health',
           method: 'get',
           pathItem: undefined,
@@ -114,13 +119,14 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle optional properties correctly', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/products',
         method: 'post',
         pathItem: undefined,
         operationId: 'createProduct',
         summary: 'Create a product',
         responses: {
-          '201': new OasResponse({ description: 'Created' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
         }
       })
 
@@ -132,29 +138,32 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle parameters array', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/search',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'q',
             location: 'query',
             required: false,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'form',
             explode: true
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(),
+            schema: new OasInteger(OasInteger.leftOut),
             style: 'form',
             explode: true
           })
         ],
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -165,6 +174,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle requestBody property', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'post',
         pathItem: undefined,
@@ -174,12 +184,12 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject()
+              schema: new OasObject(OasObject.leftOut)
             })
           }
         }),
         responses: {
-          '201': new OasResponse({ description: 'Created' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
         }
       })
 
@@ -190,13 +200,14 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle responses object with multiple status codes', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '200': new OasResponse({ description: 'Success' }),
-          '404': new OasResponse({ description: 'Not Found' }),
-          '500': new OasResponse({ description: 'Server Error' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'Success' }),
+          '404': new OasResponse({ ...OasResponse.leftOut, description: 'Not Found' }),
+          '500': new OasResponse({ ...OasResponse.leftOut, description: 'Server Error' })
         }
       })
 
@@ -208,12 +219,13 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle security requirements', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/admin/users',
         method: 'get',
         pathItem: undefined,
-        security: undefined,
+        security: nothing,
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -228,6 +240,7 @@ Deno.test('OasOperation', async t => {
       }
 
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/api/resource',
         method: 'get',
         pathItem: undefined,
@@ -243,11 +256,12 @@ Deno.test('OasOperation', async t => {
 
   await t.step('toSuccessResponse() method', async t => {
     await t.step('should return lowest 2xx response (200 over 201, 204)', () => {
-      const response200 = new OasResponse({ description: 'OK' })
-      const response201 = new OasResponse({ description: 'Created' })
-      const response204 = new OasResponse({ description: 'No Content' })
+      const response200 = new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
+      const response201 = new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
+      const response204 = new OasResponse({ ...OasResponse.leftOut, description: 'No Content' })
 
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
@@ -264,13 +278,14 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle multiple 2xx responses correctly', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
         responses: {
-          '201': new OasResponse({ description: 'Created' }),
-          '202': new OasResponse({ description: 'Accepted' }),
-          '204': new OasResponse({ description: 'No Content' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' }),
+          '202': new OasResponse({ ...OasResponse.leftOut, description: 'Accepted' }),
+          '204': new OasResponse({ ...OasResponse.leftOut, description: 'No Content' })
         }
       })
 
@@ -279,15 +294,16 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should fall back to "default" response when no 2xx exists', () => {
-      const defaultResponse = new OasResponse({ description: 'Default response' })
+      const defaultResponse = new OasResponse({ ...OasResponse.leftOut, description: 'Default response' })
 
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '400': new OasResponse({ description: 'Bad Request' }),
-          '404': new OasResponse({ description: 'Not Found' }),
+          '400': new OasResponse({ ...OasResponse.leftOut, description: 'Bad Request' }),
+          '404': new OasResponse({ ...OasResponse.leftOut, description: 'Not Found' }),
           default: defaultResponse
         }
       })
@@ -298,12 +314,13 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should return undefined when no success or default response', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'delete',
         pathItem: undefined,
         responses: {
-          '404': new OasResponse({ description: 'Not Found' }),
-          '500': new OasResponse({ description: 'Server Error' })
+          '404': new OasResponse({ ...OasResponse.leftOut, description: 'Not Found' }),
+          '500': new OasResponse({ ...OasResponse.leftOut, description: 'Server Error' })
         }
       })
 
@@ -313,14 +330,15 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle only error responses (4xx, 5xx)', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '400': new OasResponse({ description: 'Bad Request' }),
-          '401': new OasResponse({ description: 'Unauthorized' }),
-          '403': new OasResponse({ description: 'Forbidden' }),
-          '500': new OasResponse({ description: 'Server Error' })
+          '400': new OasResponse({ ...OasResponse.leftOut, description: 'Bad Request' }),
+          '401': new OasResponse({ ...OasResponse.leftOut, description: 'Unauthorized' }),
+          '403': new OasResponse({ ...OasResponse.leftOut, description: 'Forbidden' }),
+          '500': new OasResponse({ ...OasResponse.leftOut, description: 'Server Error' })
         }
       })
 
@@ -332,11 +350,12 @@ Deno.test('OasOperation', async t => {
   await t.step('toSuccessResponseCode() method', async t => {
     await t.step('should return lowest 2xx status code as string', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -346,13 +365,14 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle multiple 2xx codes (200, 201, 204)', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
         responses: {
-          '204': new OasResponse({ description: 'No Content' }),
-          '200': new OasResponse({ description: 'OK' }),
-          '201': new OasResponse({ description: 'Created' })
+          '204': new OasResponse({ ...OasResponse.leftOut, description: 'No Content' }),
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' }),
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
         }
       })
 
@@ -362,12 +382,13 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should return "default" when no 2xx exists', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '400': new OasResponse({ description: 'Bad Request' }),
-          default: new OasResponse({ description: 'Default' })
+          '400': new OasResponse({ ...OasResponse.leftOut, description: 'Bad Request' }),
+          default: new OasResponse({ ...OasResponse.leftOut, description: 'Default' })
         }
       })
 
@@ -377,11 +398,12 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should return undefined when no responses match', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '404': new OasResponse({ description: 'Not Found' })
+          '404': new OasResponse({ ...OasResponse.leftOut, description: 'Not Found' })
         }
       })
 
@@ -391,14 +413,15 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should ignore 4xx and 5xx codes', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '400': new OasResponse({ description: 'Bad Request' }),
-          '404': new OasResponse({ description: 'Not Found' }),
-          '500': new OasResponse({ description: 'Server Error' }),
-          '503': new OasResponse({ description: 'Service Unavailable' })
+          '400': new OasResponse({ ...OasResponse.leftOut, description: 'Bad Request' }),
+          '404': new OasResponse({ ...OasResponse.leftOut, description: 'Not Found' }),
+          '500': new OasResponse({ ...OasResponse.leftOut, description: 'Server Error' }),
+          '503': new OasResponse({ ...OasResponse.leftOut, description: 'Service Unavailable' })
         }
       })
 
@@ -409,12 +432,14 @@ Deno.test('OasOperation', async t => {
 
   await t.step('toRequestBody() method', async t => {
     await t.step('should map request body schema using provided function', () => {
-      const schema = new OasString({ minLength: 1 })
+      const schema = new OasString({ ...OasString.leftOut, minLength: 1 })
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
@@ -433,12 +458,14 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should use "application/json" as default media type', () => {
-      const schema = new OasInteger({ minimum: 0 })
+      const schema = new OasInteger({ ...OasInteger.leftOut, minimum: 0 })
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
@@ -457,12 +484,14 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should handle custom media types', () => {
-      const schema = new OasObject()
+      const schema = new OasObject(OasObject.leftOut)
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           content: {
             'application/xml': new OasMediaType({
               mediaType: 'application/xml',
@@ -481,8 +510,9 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should resolve OasRef references', () => {
-      const schema = new OasString({ pattern: '^[A-Z]+$' })
+      const schema = new OasString({ ...OasString.leftOut, pattern: '^[A-Z]+$' })
       const requestBody = new OasRequestBody({
+        ...OasRequestBody.leftOut,
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
@@ -492,6 +522,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
@@ -508,6 +539,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should return undefined when no request body', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'get',
         pathItem: undefined,
@@ -523,14 +555,16 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should return undefined when media type not found', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/test',
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasString()
+              schema: new OasString(OasString.leftOut)
             })
           }
         }),
@@ -548,23 +582,26 @@ Deno.test('OasOperation', async t => {
   await t.step('toParams() method', async t => {
     await t.step('should return all resolved parameters', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'fields',
             location: 'query',
             required: false,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'form',
             explode: true
           })
@@ -580,31 +617,35 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should filter by location (query)', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(),
+            schema: new OasInteger(OasInteger.leftOut),
             style: 'form',
             explode: true
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'offset',
             location: 'query',
             required: false,
-            schema: new OasInteger(),
+            schema: new OasInteger(OasInteger.leftOut),
             style: 'form',
             explode: true
           })
@@ -620,31 +661,35 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should filter by location (path, header)', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'Authorization',
             location: 'header',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(),
+            schema: new OasInteger(OasInteger.leftOut),
             style: 'form',
             explode: true
           })
@@ -660,6 +705,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle empty parameters array', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/health',
         method: 'get',
         pathItem: undefined,
@@ -674,6 +720,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle undefined parameters', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/health',
         method: 'get',
         pathItem: undefined,
@@ -694,16 +741,18 @@ Deno.test('OasOperation', async t => {
             location,
             description,
             required: location === 'path',
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: location === 'path' ? 'simple' : 'form',
             explode: location === 'query'
           })
 
         const operation = new OasOperation({
+          ...OasOperation.leftOut,
           path: '/apps/{app_id}/streams',
           method: 'get',
           // The trap: an operation that has parameters of its own still takes the path item's.
           pathItem: new OasPathItem({
+            ...OasPathItem.leftOut,
             parameters: [
               parameter('app_id', 'path', 'shared'),
               parameter('limit', 'query', 'shared'),
@@ -735,23 +784,26 @@ Deno.test('OasOperation', async t => {
   await t.step('toParametersObject() method', async t => {
     await t.step('should create OasObject from parameters', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'fields',
             location: 'query',
             required: false,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'form',
             explode: true
           })
@@ -768,23 +820,26 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should respect required parameter fields', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'optional',
             location: 'query',
             required: false,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'form',
             explode: true
           })
@@ -799,23 +854,26 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should filter parameters by location', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(),
+            schema: new OasInteger(OasInteger.leftOut),
             style: 'form',
             explode: true
           })
@@ -830,6 +888,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle empty parameters', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/health',
         method: 'get',
         pathItem: undefined,
@@ -844,23 +903,26 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should map parameter names to properties correctly', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/search',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'query',
             location: 'query',
             required: true,
-            schema: new OasString({ minLength: 1 }),
+            schema: new OasString({ ...OasString.leftOut, minLength: 1 }),
             style: 'form',
             explode: true
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'page',
             location: 'query',
             required: false,
-            schema: new OasInteger({ minimum: 1 }),
+            schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1 }),
             style: 'form',
             explode: true
           })
@@ -882,15 +944,17 @@ Deno.test('OasOperation', async t => {
           location: 'query',
           description,
           required: false,
-          schema: new OasString(),
+          schema: new OasString(OasString.leftOut),
           style: 'form',
           explode: true
         })
 
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/apps/{app_id}/streams',
         method: 'get',
         pathItem: new OasPathItem({
+          ...OasPathItem.leftOut,
           parameters: [parameter('page', 'shared'), parameter('limit', 'shared')]
         }),
         parameters: [parameter('limit', 'own')],
@@ -910,6 +974,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should convert to OpenAPI v3 OperationObject format', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'get',
         pathItem: undefined,
@@ -918,7 +983,7 @@ Deno.test('OasOperation', async t => {
         description: 'Returns a list of all users in the system',
         tags: ['users'],
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -933,6 +998,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should include all standard properties', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'post',
         pathItem: undefined,
@@ -942,7 +1008,7 @@ Deno.test('OasOperation', async t => {
         tags: ['users'],
         deprecated: true,
         responses: {
-          '201': new OasResponse({ description: 'Created' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
         }
       })
 
@@ -957,21 +1023,23 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should convert nested parameters to JSON schema', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(),
+            schema: new OasString(OasString.leftOut),
             style: 'simple',
             explode: false
           })
         ],
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -984,20 +1052,22 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should convert requestBody to JSON schema', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           required: true,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject()
+              schema: new OasObject(OasObject.leftOut)
             })
           }
         }),
         responses: {
-          '201': new OasResponse({ description: 'Created' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
         }
       })
 
@@ -1009,13 +1079,14 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should convert responses to JSON schema', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '200': new OasResponse({ description: 'Success' }),
-          '404': new OasResponse({ description: 'Not Found' }),
-          '500': new OasResponse({ description: 'Server Error' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'Success' }),
+          '404': new OasResponse({ ...OasResponse.leftOut, description: 'Not Found' }),
+          '500': new OasResponse({ ...OasResponse.leftOut, description: 'Server Error' })
         }
       })
 
@@ -1030,6 +1101,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should include extension fields', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'get',
         pathItem: undefined,
@@ -1038,7 +1110,7 @@ Deno.test('OasOperation', async t => {
           'x-scope': 'public'
         },
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -1055,6 +1127,7 @@ Deno.test('OasOperation', async t => {
 
       methods.forEach(method => {
         const operation = new OasOperation({
+          ...OasOperation.leftOut,
           path: '/test',
           method,
           pathItem: undefined,
@@ -1075,6 +1148,7 @@ Deno.test('OasOperation', async t => {
 
       paths.forEach(path => {
         const operation = new OasOperation({
+          ...OasOperation.leftOut,
           path,
           method: 'get',
           pathItem: undefined,
@@ -1087,6 +1161,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle tags array', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'get',
         pathItem: undefined,
@@ -1102,6 +1177,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle deprecated flag', () => {
       const deprecatedOperation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/old-endpoint',
         method: 'get',
         pathItem: undefined,
@@ -1110,6 +1186,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const activeOperation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/new-endpoint',
         method: 'get',
         pathItem: undefined,
@@ -1123,6 +1200,7 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle externalDocs property', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'get',
         pathItem: undefined,
@@ -1140,12 +1218,13 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle servers array', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'get',
         pathItem: undefined,
         servers: [
-          new OasServer({ url: 'https://api.example.com' }),
-          new OasServer({ url: 'https://api-staging.example.com' })
+          new OasServer({ ...OasServer.leftOut, url: 'https://api.example.com' }),
+          new OasServer({ ...OasServer.leftOut, url: 'https://api-staging.example.com' })
         ],
         responses: {}
       })
@@ -1159,11 +1238,12 @@ Deno.test('OasOperation', async t => {
   await t.step('edge cases and integration', async t => {
     await t.step('should handle operation with no parameters or requestBody', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/health',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '200': new OasResponse({ description: 'Healthy' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'Healthy' })
         }
       })
 
@@ -1174,12 +1254,13 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle operation with security requirements', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/admin/dashboard',
         method: 'get',
         pathItem: undefined,
-        security: undefined,
+        security: nothing,
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 
@@ -1189,6 +1270,7 @@ Deno.test('OasOperation', async t => {
     await t.step('should work with realistic REST API scenarios', () => {
       // GET operation with query parameters
       const listOperation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/api/v1/users',
         method: 'get',
         pathItem: undefined,
@@ -1197,27 +1279,30 @@ Deno.test('OasOperation', async t => {
         tags: ['Users'],
         parameters: [
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'page',
             location: 'query',
-            schema: new OasInteger({ minimum: 1, default: 1 }),
+            schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1, default: 1 }),
             style: 'form',
             explode: true
           }),
           new OasParameter({
+            ...OasParameter.leftOut,
             name: 'limit',
             location: 'query',
-            schema: new OasInteger({ minimum: 1, maximum: 100, default: 20 }),
+            schema: new OasInteger({ ...OasInteger.leftOut, minimum: 1, maximum: 100, default: 20 }),
             style: 'form',
             explode: true
           })
         ],
         responses: {
           '200': new OasResponse({
+            ...OasResponse.leftOut,
             description: 'List of users',
             content: {
               'application/json': new OasMediaType({
                 mediaType: 'application/json',
-                schema: new OasObject()
+                schema: new OasObject(OasObject.leftOut)
               })
             }
           })
@@ -1226,6 +1311,7 @@ Deno.test('OasOperation', async t => {
 
       // POST operation with request body
       const createOperation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/api/v1/users',
         method: 'post',
         pathItem: undefined,
@@ -1233,17 +1319,18 @@ Deno.test('OasOperation', async t => {
         summary: 'Create user',
         tags: ['Users'],
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           required: true,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject()
+              schema: new OasObject(OasObject.leftOut)
             })
           }
         }),
         responses: {
-          '201': new OasResponse({ description: 'User created' }),
-          '400': new OasResponse({ description: 'Invalid input' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'User created' }),
+          '400': new OasResponse({ ...OasResponse.leftOut, description: 'Invalid input' })
         }
       })
 
@@ -1253,14 +1340,17 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle operations with complex nested schemas', () => {
       const complexSchema = new OasObject({
+        ...OasObject.leftOut,
         properties: {
           user: new OasObject({
+            ...OasObject.leftOut,
             properties: {
-              id: new OasString(),
+              id: new OasString(OasString.leftOut),
               profile: new OasObject({
+                ...OasObject.leftOut,
                 properties: {
-                  name: new OasString(),
-                  age: new OasInteger()
+                  name: new OasString(OasString.leftOut),
+                  age: new OasInteger(OasInteger.leftOut)
                 }
               })
             }
@@ -1269,10 +1359,12 @@ Deno.test('OasOperation', async t => {
       })
 
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users',
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.leftOut,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
@@ -1281,7 +1373,7 @@ Deno.test('OasOperation', async t => {
           }
         }),
         responses: {
-          '201': new OasResponse({ description: 'Created' })
+          '201': new OasResponse({ ...OasResponse.leftOut, description: 'Created' })
         }
       })
 
@@ -1294,11 +1386,12 @@ Deno.test('OasOperation', async t => {
 
     await t.step('should handle pathItem parent reference', () => {
       const operation = new OasOperation({
+        ...OasOperation.leftOut,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
         responses: {
-          '200': new OasResponse({ description: 'OK' })
+          '200': new OasResponse({ ...OasResponse.leftOut, description: 'OK' })
         }
       })
 

@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -17,27 +17,27 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type StringFields<Nullable extends boolean | undefined> = {
   /** A short summary of the string schema */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the string schema */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** String format (e.g., 'email', 'date-time', 'uri') */
-  format?: Maybe<string> | undefined
+  format: Maybe<string>
   /** Default value for the string */
-  default?: Maybe<Nullable extends true ? string | null : string> | undefined
+  default: Maybe<Nullable extends true ? string | null : string>
   /** Regular expression pattern for validation */
-  pattern?: Maybe<string> | undefined
+  pattern: Maybe<string>
   /** Array of allowed enum values */
-  enums?: Maybe<Nullable extends true ? (string | null)[] : string[]> | undefined
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
   /** Maximum length constraint */
-  maxLength?: Maybe<number> | undefined
+  maxLength: Maybe<number>
   /** Minimum length constraint */
-  minLength?: Maybe<number> | undefined
+  minLength: Maybe<number>
   /** Whether the string value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the string */
-  example?: Maybe<Nullable extends true ? string | null : string> | undefined
+  example: Maybe<Nullable extends true ? string | null : string>
   /** Whether the string is read-only */
   readOnly?: boolean
   /** Whether the string is write-only */
@@ -54,6 +54,19 @@ export type StringFields<Nullable extends boolean | undefined> = {
  * `nullable` does not add `null` to `enums`.
  */
 export class OasString<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing,
+    format: nothing,
+    default: nothing,
+    pattern: nothing,
+    enums: nothing,
+    maxLength: nothing,
+    minLength: nothing,
+    example: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -122,19 +135,19 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: StringFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: StringFields<Nullable>, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
-    this.format = fromUndefined(fields.format)
-    this.enums = fromUndefined(fields.enums)
+    this.title = fields.title
+    this.description = fields.description
+    this.format = fields.format
+    this.enums = fields.enums
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = fromUndefined(fields.example)
-    this.maxLength = fromUndefined(fields.maxLength)
-    this.minLength = fromUndefined(fields.minLength)
-    this.pattern = fromUndefined(fields.pattern)
-    this.default = fromUndefined(fields.default)
+    this.example = fields.example
+    this.maxLength = fields.maxLength
+    this.minLength = fields.minLength
+    this.pattern = fields.pattern
+    this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated

@@ -19,7 +19,7 @@ export const toInfoV3 = ({ info, stackTrail, context }: ToInfoV3Args): OasInfo =
   const presentInfo = toPresentInfo({ info, stackTrail, context })
 
   if (presentInfo === undefined) {
-    return new OasInfo({ title: '', version: '' })
+    return new OasInfo({ ...OasInfo.leftOut, title: '', version: '' })
   }
 
   const { title, description, termsOfService, contact, license, version, ...skipped } = presentInfo

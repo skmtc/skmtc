@@ -12,9 +12,9 @@ Deno.test('the empty record and the empty array are empty and frozen', () => {
 })
 
 Deno.test('schemas that leave a collection out share one empty collection', () => {
-  const first = new OasObject({})
-  const second = new OasObject({})
-  const text = new OasString({})
+  const first = new OasObject(OasObject.leftOut)
+  const second = new OasObject(OasObject.leftOut)
+  const text = new OasString(OasString.leftOut)
 
   assertStrictEquals(first.properties, emptyRecord)
   assertStrictEquals(first.properties, second.properties)
@@ -23,7 +23,7 @@ Deno.test('schemas that leave a collection out share one empty collection', () =
 })
 
 Deno.test('an operation that leaves tags and parameters out shares the empty array', () => {
-  const operation = new OasOperation({ path: '/pets', method: 'get', pathItem: undefined, responses: {} })
+  const operation = new OasOperation({ ...OasOperation.leftOut, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
 
   assertStrictEquals(operation.tags, emptyArray)
   assertStrictEquals(operation.parameters, emptyArray)
@@ -31,18 +31,18 @@ Deno.test('an operation that leaves tags and parameters out shares the empty arr
 
 Deno.test('a collection the caller gives stays the caller\'s own', () => {
   const required = ['id']
-  const schema = new OasObject({ required })
+  const schema = new OasObject({ ...OasObject.leftOut, required })
 
   assertStrictEquals(schema.required, required)
 })
 
 Deno.test('a write to a shared empty collection throws', () => {
-  const schema = new OasObject({})
+  const schema = new OasObject(OasObject.leftOut)
 
   // A cast is the only way to write: the field is typed readonly.
   assertThrows(() => (schema.required as string[]).push('id'), TypeError)
   assertThrows(() => {
     ;(schema.extensionFields as Record<string, unknown>)['x-a'] = 1
   }, TypeError)
-  assertEquals(new OasObject({}).required, [])
+  assertEquals(new OasObject(OasObject.leftOut).required, [])
 })

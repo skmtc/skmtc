@@ -88,8 +88,8 @@ const operationEntry = toOasOperationEntry({
 })
 const webhookEntry = toWebhookEntry({ id: WEBHOOKS, toEnrichmentSchema: () => schema, transform: () => {} })
 
-const operation = new OasOperation({ path: '/pets', method: 'get', pathItem: undefined, responses: {} })
-const webhook = new OasWebhook({ name: 'petAdded', method: 'post', pathItem: undefined, responses: {} })
+const operation = new OasOperation({ ...OasOperation.leftOut, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
+const webhook = new OasWebhook({ ...OasWebhook.leftOut, name: 'petAdded', method: 'post', pathItem: undefined, responses: {} })
 const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
 
 const toContext = (

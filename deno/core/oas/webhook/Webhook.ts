@@ -1,5 +1,6 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { Method } from '../../types/Method.ts'
@@ -40,11 +41,11 @@ export type WebhookFields = {
   /** Unique identifier for the webhook operation */
   operationId?: string | undefined
   /** Brief summary of the webhook */
-  summary?: Maybe<string> | undefined
+  summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
   tags?: readonly string[] | undefined
   /** Detailed description of the webhook */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Parameters accepted by this webhook (e.g. inbound headers) */
   parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Payload delivered to the handler for this webhook */
@@ -52,7 +53,7 @@ export type WebhookFields = {
   /** Acknowledgement responses the handler returns, mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this webhook */
-  security?: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this webhook is deprecated */
   deprecated?: boolean | undefined
   /** External documentation for this webhook */
@@ -60,7 +61,7 @@ export type WebhookFields = {
   /** OpenAPI specification extensions */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
-  servers?: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
 }
 
 /**
@@ -80,6 +81,14 @@ export type WebhookFields = {
  * generator code. (Signature-verification helpers still accrue on demand.)
  */
 export class OasWebhook extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    summary: nothing,
+    description: nothing,
+    security: nothing,
+    servers: nothing
+  })
+
   /** Type identifier for OAS webhook objects */
   oasType: 'webhook' = 'webhook'
 
@@ -120,17 +129,17 @@ export class OasWebhook extends OasBase {
     this.method = fields.method
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
-    this.summary = fromUndefined(fields.summary)
+    this.summary = fields.summary
     this.tags = fields.tags ?? emptyArray
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses
-    this.security = fromUndefined(fields.security)
+    this.security = fields.security
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.servers = fromUndefined(fields.servers)
+    this.servers = fields.servers
   }
 
   /**

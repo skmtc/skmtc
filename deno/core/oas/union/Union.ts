@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
-import { fromUndefined, type Maybe, Nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, firstDefined } from '@/oas/schema/siblings.ts'
@@ -19,9 +19,9 @@ import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
  */
 export type UnionFields = {
   /** A short summary of the union type */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the union type */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** External documentation for the union type */
   externalDocs?: OasExternalDocs | undefined
   /** Whether the union value can be null */
@@ -151,6 +151,12 @@ export type UnionFields = {
  * ```
  */
 export class OasUnion extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -205,8 +211,8 @@ export class OasUnion extends OasBase {
 
   constructor(fields: UnionFields, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.externalDocs = fields.externalDocs
     this.nullable = fields.nullable
     this.discriminator = fields.discriminator

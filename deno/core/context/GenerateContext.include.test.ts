@@ -46,14 +46,14 @@ const makeOasDoc = (
 ) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: ops.map(
-      ({ path, method }) => new OasOperation({ path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...OasOperation.leftOut, path, method, pathItem: undefined, responses: {} })
     ),
     components:
       schemaNames.length > 0
         ? new OasComponents({
-            schemas: Object.fromEntries(schemaNames.map(n => [n, new OasString({})]))
+            schemas: Object.fromEntries(schemaNames.map(n => [n, new OasString(OasString.leftOut)]))
           })
         : undefined
   })

@@ -72,7 +72,7 @@ for (const { dialect, toInfoV3 } of trees) {
     Deno.test(`${dialect} info ${label} reads as empty title and version with one warning`, () => {
       const { parsed, logged } = parseInfo(info)
 
-      assertEquals(parsed, new OasInfo({ title: '', version: '' }))
+      assertEquals(parsed, new OasInfo({ ...OasInfo.leftOut, title: '', version: '' }))
       assertEquals(logged, [missingInfo])
     })
   }

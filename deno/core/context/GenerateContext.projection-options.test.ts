@@ -207,9 +207,9 @@ const buildContext = <V extends GeneratedValue>(
 ) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ path: '/pets', method: 'post', pathItem: undefined, responses: {} })
+      new OasOperation({ ...OasOperation.leftOut, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
     ]
   })
 
@@ -302,12 +302,14 @@ Deno.test('projection options - an undefined option differs from a missing one',
 })
 
 const operation = new OasOperation({
+  ...OasOperation.leftOut,
   path: '/pets',
   method: 'get',
   pathItem: undefined,
   responses: {}
 })
 const webhook = new OasWebhook({
+  ...OasWebhook.leftOut,
   name: 'newPet',
   method: 'post',
   pathItem: undefined,

@@ -51,10 +51,10 @@ const mockLogger: log.Logger = {
 const makeDoc = (refNames: string[]) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({
-      schemas: Object.fromEntries(refNames.map(n => [n, new OasString({})]))
+      schemas: Object.fromEntries(refNames.map(n => [n, new OasString(OasString.leftOut)]))
     })
   })
 

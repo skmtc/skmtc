@@ -1,5 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -19,9 +19,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** A short summary of the object */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the object */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** External documentation for the object */
   externalDocs?: OasExternalDocs | undefined
   /** Record mapping property names to their schemas */
@@ -29,21 +29,21 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** Array of required property names */
   required?: readonly string[] | undefined
   /** Default value for the object (null allowed if Nullable is true) */
-  default?: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>> | undefined
+  default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Whether additional properties are allowed (true/false/schema) */
   additionalProperties?: boolean | OasSchema | OasRef<'schema'> | undefined
   /** Whether the object value can be null */
   nullable?: Nullable
   /** Maximum number of properties allowed */
-  maxProperties?: Maybe<number> | undefined
+  maxProperties: Maybe<number>
   /** Minimum number of properties required */
-  minProperties?: Maybe<number> | undefined
+  minProperties: Maybe<number>
   /** Array of valid enum values for the object */
-  enums?: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]> | undefined
+  enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the object (null allowed if Nullable is true) */
-  example?: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>> | undefined
+  example: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Whether the object is read-only */
   readOnly?: boolean
   /** Whether the object is write-only */
@@ -150,6 +150,17 @@ export type AddPropertyArgs = {
  * ```
  */
 export class OasObject<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing,
+    default: nothing,
+    maxProperties: nothing,
+    minProperties: nothing,
+    enums: nothing,
+    example: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -237,24 +248,24 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: OasObjectFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: OasObjectFields<Nullable>, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.externalDocs = fields.externalDocs
     this.properties = fields.properties ?? emptyRecord
     this.required = fields.required ?? emptyArray
     this.additionalProperties = fields.additionalProperties
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = fromUndefined(fields.example)
-    this.default = fromUndefined(fields.default)
-    this.maxProperties = fromUndefined(fields.maxProperties)
-    this.minProperties = fromUndefined(fields.minProperties)
+    this.example = fields.example
+    this.default = fields.default
+    this.maxProperties = fields.maxProperties
+    this.minProperties = fields.minProperties
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
-    this.enums = fromUndefined(fields.enums)
+    this.enums = fields.enums
   }
 
   /**
@@ -285,6 +296,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   static empty(): OasObject<false> {
     return new OasObject({
+      ...OasObject.leftOut,
       nullable: false,
       properties: {},
       required: []
@@ -351,7 +363,13 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       required: required ? [...this.required, name] : this.required,
       additionalProperties: this.additionalProperties,
       nullable: this.nullable,
-      extensionFields: this.extensionFields
+      extensionFields: this.extensionFields,
+      // The limits, the default, the enum and the example describe the object as it was.
+      default: nothing,
+      enums: nothing,
+      example: nothing,
+      minProperties: nothing,
+      maxProperties: nothing
     })
   }
 
@@ -398,7 +416,13 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       required: this.required.filter(n => n !== name),
       additionalProperties: this.additionalProperties,
       nullable: this.nullable,
-      extensionFields: this.extensionFields
+      extensionFields: this.extensionFields,
+      // The limits, the default, the enum and the example describe the object as it was.
+      default: nothing,
+      enums: nothing,
+      example: nothing,
+      minProperties: nothing,
+      maxProperties: nothing
     })
   }
 

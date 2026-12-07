@@ -628,7 +628,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasBoolean)
-    assertEquals(result, new OasBoolean({ example: false }))
+    assertEquals(result, new OasBoolean({ ...OasBoolean.leftOut, example: false }))
   })
 
   await t.step('should infer string type from string default and log warning', () => {
@@ -645,7 +645,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ default: 'default value' }))
+    assertEquals(result, new OasString({ ...OasString.leftOut, default: 'default value' }))
   })
 
   await t.step('should infer string type from string example and log warning', () => {
@@ -662,7 +662,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ example: 'example value' }))
+    assertEquals(result, new OasString({ ...OasString.leftOut, example: 'example value' }))
   })
 
   await t.step('should infer string type from string enum and log warning', () => {
@@ -679,7 +679,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ enums: ['option1', 'option2', 'option3'] }))
+    assertEquals(result, new OasString({ ...OasString.leftOut, enums: ['option1', 'option2', 'option3'] }))
   })
 
   await t.step('should infer string type from format and log warning', () => {
@@ -696,7 +696,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ format: 'date-time' }))
+    assertEquals(result, new OasString({ ...OasString.leftOut, format: 'date-time' }))
   })
 })
 
@@ -732,7 +732,7 @@ Deno.test('toSchemaV3 - edge cases', async t => {
     assert(result instanceof OasUnknown)
     assertEquals(
       result,
-      new OasUnknown({ extensionFields: { 'x-custom': 'value', 'x-internal': true } })
+      new OasUnknown({ ...OasUnknown.leftOut, extensionFields: { 'x-custom': 'value', 'x-internal': true } })
     )
   })
 
@@ -765,15 +765,18 @@ Deno.test('toSchemaV3 - edge cases', async t => {
     assertEquals(
       result,
       new OasObject({
+        ...OasObject.leftOut,
         properties: {
           user: new OasObject({
+            ...OasObject.leftOut,
             properties: {
-              name: new OasString(),
-              age: new OasNumber()
+              name: new OasString(OasString.leftOut),
+              age: new OasNumber(OasNumber.leftOut)
             }
           }),
           tags: new OasArray({
-            items: new OasString()
+            ...OasArray.leftOut,
+            items: new OasString(OasString.leftOut)
           })
         }
       })
@@ -820,12 +823,13 @@ Deno.test('toSchemaV3 - extension fields', async t => {
     assertEquals(
       result,
       new OasObject({
+        ...OasObject.leftOut,
         required: ['id', 'name', 'weight', 'color'],
         properties: {
-          id: new OasString(),
-          name: new OasString({ minLength: 3, maxLength: 50 }),
-          weight: new OasInteger({ format: 'int32', minimum: 0, maximum: 100 }),
-          color: new OasString({ enums: ['red', 'blue'] })
+          id: new OasString(OasString.leftOut),
+          name: new OasString({ ...OasString.leftOut, minLength: 3, maxLength: 50 }),
+          weight: new OasInteger({ ...OasInteger.leftOut, format: 'int32', minimum: 0, maximum: 100 }),
+          color: new OasString({ ...OasString.leftOut, enums: ['red', 'blue'] })
         }
       })
     )

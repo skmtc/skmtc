@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -16,29 +16,29 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type IntegerFields<Nullable extends boolean | undefined> = {
   /** A short summary of the integer schema */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the integer schema */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Whether the integer value can be null */
   nullable?: Nullable
   /** Integer format specification (int32 or int64) */
-  format?: Maybe<'int32' | 'int64'> | undefined
+  format: Maybe<'int32' | 'int64'>
   /** Default value for the integer */
-  default?: Maybe<Nullable extends true ? number | null : number> | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /** Array of allowed enum values */
-  enums?: Maybe<Nullable extends true ? (number | null)[] : number[]> | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the integer */
-  example?: Maybe<Nullable extends true ? number | null : number> | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /** Number must be a multiple of this value */
-  multipleOf?: Maybe<number> | undefined
+  multipleOf: Maybe<number>
   /** Maximum value (inclusive by default) */
-  maximum?: Maybe<number> | undefined
+  maximum: Maybe<number>
   /** Whether maximum is exclusive */
   exclusiveMaximum?: boolean
   /** Minimum value (inclusive by default) */
-  minimum?: Maybe<number> | undefined
+  minimum: Maybe<number>
   /** Whether minimum is exclusive */
   exclusiveMinimum?: boolean
   /** Whether the integer is read-only */
@@ -61,6 +61,19 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
 export class OasInteger<
   Nullable extends boolean | undefined = boolean | undefined
 > extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing,
+    format: nothing,
+    default: nothing,
+    enums: nothing,
+    example: nothing,
+    multipleOf: nothing,
+    maximum: nothing,
+    minimum: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -139,21 +152,21 @@ export class OasInteger<
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: IntegerFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: IntegerFields<Nullable>, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.nullable = fields.nullable
-    this.format = fromUndefined(fields.format)
-    this.enums = fromUndefined(fields.enums)
+    this.format = fields.format
+    this.enums = fields.enums
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = fromUndefined(fields.example)
-    this.multipleOf = fromUndefined(fields.multipleOf)
-    this.maximum = fromUndefined(fields.maximum)
+    this.example = fields.example
+    this.multipleOf = fields.multipleOf
+    this.maximum = fields.maximum
     this.exclusiveMaximum = fields.exclusiveMaximum ?? false
-    this.minimum = fromUndefined(fields.minimum)
+    this.minimum = fields.minimum
     this.exclusiveMinimum = fields.exclusiveMinimum ?? false
-    this.default = fromUndefined(fields.default)
+    this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated

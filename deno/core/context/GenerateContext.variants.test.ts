@@ -49,9 +49,9 @@ type CaptureEntry = { result: ResultType; frames: readonly string[] }
 const makeOasDoc = (ops: Array<{ path: string; method: 'get' | 'post' | 'put' | 'patch' }>) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: ops.map(
-      ({ path, method }) => new OasOperation({ path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...OasOperation.leftOut, path, method, pathItem: undefined, responses: {} })
     )
   })
 

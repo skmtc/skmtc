@@ -144,12 +144,12 @@ const buildContext = (toGeneratorConfigMap: ToConfigMap, settings: ClientSetting
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
         operations: [
-          new OasOperation({ path: '/pets', method: 'post', pathItem: undefined, responses: {} })
+          new OasOperation({ ...OasOperation.leftOut, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
         ],
         components: new OasComponents({
-          schemas: Object.fromEntries(['Pet', 'Tag'].map(name => [name, new OasString({})]))
+          schemas: Object.fromEntries(['Pet', 'Tag'].map(name => [name, new OasString(OasString.leftOut)]))
         })
       })
     },

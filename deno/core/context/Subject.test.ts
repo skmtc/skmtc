@@ -68,15 +68,15 @@ type Kind = {
 
 const oasDocument = new OasDocument({
   openapi: '3.1.0',
-  info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+  info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
   operations: ['first', 'second'].map(
-    name => new OasOperation({ path: `/${name}`, method: 'get', pathItem: undefined, responses: {} })
+    name => new OasOperation({ ...OasOperation.leftOut, path: `/${name}`, method: 'get', pathItem: undefined, responses: {} })
   ),
   webhooks: ['first', 'second'].map(
-    name => new OasWebhook({ name, method: 'post', pathItem: undefined, responses: {} })
+    name => new OasWebhook({ ...OasWebhook.leftOut, name, method: 'post', pathItem: undefined, responses: {} })
   ),
   components: new OasComponents({
-    schemas: Object.fromEntries(['first', 'second'].map(name => [name, new OasString({})]))
+    schemas: Object.fromEntries(['first', 'second'].map(name => [name, new OasString(OasString.leftOut)]))
   })
 })
 

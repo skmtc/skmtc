@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -66,7 +67,7 @@ export const toServerVariableV3 = ({
   return new OasServerVariable({
     description: toProse(description),
     default: defaultValue,
-    enums,
+    enums: fromUndefined(enums),
     extensionFields
   })
 }

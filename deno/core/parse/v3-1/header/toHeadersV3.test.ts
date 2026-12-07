@@ -22,7 +22,8 @@ Deno.test('toHeadersV3 - undefined headers', () => {
 
   assertEquals(result, {
     'x-test': new OasHeader({
-      schema: new OasString()
+      ...OasHeader.leftOut,
+      schema: new OasString(OasString.leftOut)
     })
   })
 })
@@ -37,5 +38,5 @@ Deno.test('toHeadersV3 - threads the singular example through, keyed by header n
 
   const header = result?.['X-Total-Count']
   assert(header instanceof OasHeader)
-  assertEquals(header.examples, { 'X-Total-Count': new OasExample({ value: 42 }) })
+  assertEquals(header.examples, { 'X-Total-Count': new OasExample({ ...OasExample.leftOut, value: 42 }) })
 })

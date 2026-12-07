@@ -24,10 +24,11 @@ Deno.test('toRequestBodyV3 - undefined request body', () => {
   assertEquals(
     result,
     new OasRequestBody({
+      ...OasRequestBody.leftOut,
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject()
+          schema: new OasObject(OasObject.leftOut)
         })
       }
     })

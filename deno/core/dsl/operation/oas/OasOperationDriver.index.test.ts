@@ -38,7 +38,7 @@ const serviceEntry = toEmptyEntry('@test/gen-service')
 const otherEntry = toEmptyEntry('@test/gen-other')
 
 const toOperation = (method: Method, path: string, tag: string) =>
-  new OasOperation({ path, method, pathItem: undefined, tags: [tag], responses: {} })
+  new OasOperation({ ...OasOperation.leftOut, path, method, pathItem: undefined, tags: [tag], responses: {} })
 
 const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
   new GenerateContext({
@@ -46,7 +46,7 @@ const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
         operations
       })
     },

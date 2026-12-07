@@ -1,3 +1,4 @@
+import { fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -31,14 +32,16 @@ export const toPathItemV3 = ({ pathItem, stackTrail, context }: ToPathItemV3Args
     summary: toProse(summary),
     description: toProse(description),
     parameters: pathParameters.parameters,
-    servers: tryParseAt({
-      stackTrail,
-      key: 'servers',
-      context,
-      type: 'INVALID_OPERATION',
-      parent: pathItem,
-      fn: st => toOptionalServersV3({ servers, stackTrail: st, context })
-    }),
+    servers: fromUndefined(
+      tryParseAt({
+        stackTrail,
+        key: 'servers',
+        context,
+        type: 'INVALID_OPERATION',
+        parent: pathItem,
+        fn: st => toOptionalServersV3({ servers, stackTrail: st, context })
+      })
+    ),
     extensionFields: toSpecificationExtensionsV3({
       skipped,
       parent: pathItem,

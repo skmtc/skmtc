@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
@@ -22,7 +22,7 @@ export type ParameterFields = {
   /** The location of the parameter (path, query, header, cookie) */
   location: OasParameterLocation
   /** A brief description of the parameter */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Determines whether this parameter is mandatory */
   required?: boolean
   /** Specifies that the parameter is deprecated */
@@ -190,6 +190,11 @@ export type ParameterFields = {
  * ```
  */
 export class OasParameter extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   /** Type identifier for OAS parameter objects */
   oasType: 'parameter' = 'parameter'
   /** The name of the parameter */
@@ -229,7 +234,7 @@ export class OasParameter extends OasBase {
     this.location = fields.location
     this.style = fields.style
     this.explode = fields.explode
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.allowEmptyValue = fields.allowEmptyValue

@@ -33,7 +33,7 @@ export type ToExampleSimpleV3Args = {
 export const toExampleSimpleV3 = ({
   example
 }: ToExampleSimpleV3Args): OasExample | OasRef<'example'> => {
-  const fields: ExampleFields = { value: example }
+  const fields: ExampleFields = { ...OasExample.leftOut, value: example }
 
   return new OasExample(fields)
 }

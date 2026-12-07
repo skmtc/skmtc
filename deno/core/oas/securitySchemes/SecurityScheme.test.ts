@@ -24,6 +24,7 @@ Deno.test('OasHttpSecurityScheme - constructor sets all fields correctly', () =>
 
 Deno.test('OasHttpSecurityScheme - constructor with minimal fields', () => {
   const scheme = new OasHttpSecurityScheme({
+    ...OasHttpSecurityScheme.leftOut,
     scheme: 'basic'
   })
 
@@ -34,20 +35,20 @@ Deno.test('OasHttpSecurityScheme - constructor with minimal fields', () => {
 })
 
 Deno.test('OasHttpSecurityScheme - isRef() returns false', () => {
-  const scheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
+  const scheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'bearer' })
 
   assertEquals(scheme.isRef(), false)
 })
 
 Deno.test('OasHttpSecurityScheme - resolve() returns itself', () => {
-  const scheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
+  const scheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'bearer' })
   const resolved = scheme.resolve()
 
   assertStrictEquals(resolved, scheme)
 })
 
 Deno.test('OasHttpSecurityScheme - resolveOnce() returns itself', () => {
-  const scheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
+  const scheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'bearer' })
   const resolved = scheme.resolveOnce()
 
   assertStrictEquals(resolved, scheme)
@@ -72,6 +73,7 @@ Deno.test('OasHttpSecurityScheme - toJsonSchema() with all fields', () => {
 
 Deno.test('OasHttpSecurityScheme - toJsonSchema() with minimal fields', () => {
   const scheme = new OasHttpSecurityScheme({
+    ...OasHttpSecurityScheme.leftOut,
     scheme: 'basic'
   })
 
@@ -101,6 +103,7 @@ Deno.test('OasApiKeySecurityScheme - constructor with header location', () => {
 
 Deno.test('OasApiKeySecurityScheme - constructor with query location', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.leftOut,
     name: 'api_key',
     in: 'query'
   })
@@ -112,6 +115,7 @@ Deno.test('OasApiKeySecurityScheme - constructor with query location', () => {
 
 Deno.test('OasApiKeySecurityScheme - constructor with cookie location', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.leftOut,
     name: 'session',
     in: 'cookie'
   })
@@ -122,6 +126,7 @@ Deno.test('OasApiKeySecurityScheme - constructor with cookie location', () => {
 
 Deno.test('OasApiKeySecurityScheme - isRef() returns false', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.leftOut,
     name: 'api_key',
     in: 'header'
   })
@@ -131,6 +136,7 @@ Deno.test('OasApiKeySecurityScheme - isRef() returns false', () => {
 
 Deno.test('OasApiKeySecurityScheme - resolve() returns itself', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.leftOut,
     name: 'api_key',
     in: 'header'
   })
@@ -141,6 +147,7 @@ Deno.test('OasApiKeySecurityScheme - resolve() returns itself', () => {
 
 Deno.test('OasApiKeySecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.leftOut,
     name: 'api_key',
     in: 'header'
   })
@@ -216,6 +223,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with authorizationCode flow', (
 
 Deno.test('OasOAuth2SecurityScheme - constructor with clientCredentials flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/oauth/token',
@@ -233,6 +241,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with clientCredentials flow', (
 
 Deno.test('OasOAuth2SecurityScheme - constructor with implicit flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -249,6 +258,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with implicit flow', () => {
 
 Deno.test('OasOAuth2SecurityScheme - constructor with password flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       password: {
         tokenUrl: 'https://example.com/oauth/token',
@@ -263,6 +273,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with password flow', () => {
 
 Deno.test('OasOAuth2SecurityScheme - constructor with multiple flows', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -282,6 +293,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with multiple flows', () => {
 
 Deno.test('OasOAuth2SecurityScheme - isRef() returns false', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -295,6 +307,7 @@ Deno.test('OasOAuth2SecurityScheme - isRef() returns false', () => {
 
 Deno.test('OasOAuth2SecurityScheme - resolve() returns itself', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -309,6 +322,7 @@ Deno.test('OasOAuth2SecurityScheme - resolve() returns itself', () => {
 
 Deno.test('OasOAuth2SecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -353,6 +367,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with single flow', () => {
 
 Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with all flows', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -397,6 +412,7 @@ Deno.test('OasOpenIdSecurityScheme - constructor with all fields', () => {
 
 Deno.test('OasOpenIdSecurityScheme - constructor with minimal fields', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.leftOut,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -406,6 +422,7 @@ Deno.test('OasOpenIdSecurityScheme - constructor with minimal fields', () => {
 
 Deno.test('OasOpenIdSecurityScheme - isRef() returns false', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.leftOut,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -414,6 +431,7 @@ Deno.test('OasOpenIdSecurityScheme - isRef() returns false', () => {
 
 Deno.test('OasOpenIdSecurityScheme - resolve() returns itself', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.leftOut,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
   const resolved = scheme.resolve()
@@ -423,6 +441,7 @@ Deno.test('OasOpenIdSecurityScheme - resolve() returns itself', () => {
 
 Deno.test('OasOpenIdSecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.leftOut,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
   const resolved = scheme.resolveOnce()
@@ -447,6 +466,7 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with all fields', () => {
 
 Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with minimal fields', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.leftOut,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -460,8 +480,8 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with minimal fields', () => 
 })
 
 Deno.test('OasHttpSecurityScheme - multiple instances are independent', () => {
-  const scheme1 = new OasHttpSecurityScheme({ scheme: 'bearer', bearerFormat: 'JWT' })
-  const scheme2 = new OasHttpSecurityScheme({ scheme: 'basic' })
+  const scheme1 = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'bearer', bearerFormat: 'JWT' })
+  const scheme2 = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'basic' })
 
   assertEquals(scheme1 !== scheme2, true)
   assertEquals(scheme1.scheme, 'bearer')
@@ -470,9 +490,9 @@ Deno.test('OasHttpSecurityScheme - multiple instances are independent', () => {
 
 Deno.test('OasApiKeySecurityScheme - location mapping from "in" to "location"', () => {
   // Verify that "in" field is correctly mapped to "location" property
-  const headerScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'header' })
-  const queryScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'query' })
-  const cookieScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'cookie' })
+  const headerScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'header' })
+  const queryScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'query' })
+  const cookieScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'cookie' })
 
   assertEquals(headerScheme.location, 'header')
   assertEquals(queryScheme.location, 'query')
@@ -481,6 +501,7 @@ Deno.test('OasApiKeySecurityScheme - location mapping from "in" to "location"', 
 
 Deno.test('OasOAuth2SecurityScheme - empty scopes object is valid', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/token',
@@ -493,14 +514,16 @@ Deno.test('OasOAuth2SecurityScheme - empty scopes object is valid', () => {
 })
 
 Deno.test('All security schemes - oasType is consistently "securityScheme"', () => {
-  const httpScheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
-  const apiKeyScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'header' })
+  const httpScheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'bearer' })
+  const apiKeyScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'header' })
   const oauth2Scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     flows: {
       implicit: { authorizationUrl: 'https://example.com/oauth', scopes: {} }
     }
   })
   const openIdScheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.leftOut,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -511,7 +534,7 @@ Deno.test('All security schemes - oasType is consistently "securityScheme"', () 
 })
 
 Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect schemes', () => {
-  assertEquals(toJsonSchema(new OasHttpSecurityScheme({ scheme: 'basic', deprecated: true })), {
+  assertEquals(toJsonSchema(new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.leftOut, scheme: 'basic', deprecated: true })), {
     type: 'http',
     description: undefined,
     deprecated: true,
@@ -519,12 +542,13 @@ Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect sch
     bearerFormat: undefined
   })
   assertEquals(
-    toJsonSchema(new OasApiKeySecurityScheme({ name: 'key', in: 'header', deprecated: true })),
+    toJsonSchema(new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.leftOut, name: 'key', in: 'header', deprecated: true })),
     { type: 'apiKey', deprecated: true, name: 'key', in: 'header' }
   )
   assertEquals(
     toJsonSchema(
       new OasOpenIdSecurityScheme({
+        ...OasOpenIdSecurityScheme.leftOut,
         openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
         deprecated: false
       })
@@ -540,6 +564,7 @@ Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect sch
 
 Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with the OpenAPI 3.2 fields', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.leftOut,
     deprecated: true,
     oauth2MetadataUrl: 'https://example.com/.well-known/oauth-authorization-server',
     flows: {

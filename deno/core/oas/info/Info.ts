@@ -1,4 +1,4 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasContact } from '../contact/Contact.ts'
 import type { OasLicense } from '../license/License.ts'
@@ -12,7 +12,7 @@ export type InfoFields = {
   /** The version of the OpenAPI document */
   version: string
   /** A description of the API */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** A URL to the Terms of Service for the API */
   termsOfService?: string | undefined
   /** The contact information for the exposed API */
@@ -86,10 +86,15 @@ export type InfoFields = {
  * ```
  */
 export class OasInfo {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   /** Type identifier for this OAS info object */
   oasType: 'info' = 'info'
   /** Private storage for all info fields */
-  #fields: InfoFields & { description: Maybe<string> }
+  #fields: InfoFields
 
   /**
    * Creates a new OasInfo instance.
@@ -97,7 +102,7 @@ export class OasInfo {
    * @param fields - API information fields including title, version, description, and contact details
    */
   constructor(fields: InfoFields) {
-    this.#fields = { ...fields, description: fromUndefined(fields.description) }
+    this.#fields = fields
   }
 
   /**

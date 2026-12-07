@@ -1,5 +1,6 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isBooleanValue } from '@/oas/schema/siblings.ts'
@@ -16,19 +17,19 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type BooleanFields<Nullable extends boolean | undefined> = {
   /** A short summary of the boolean schema */
-  title?: Maybe<string> | undefined
+  title: Maybe<string>
   /** A description of the boolean schema */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Whether the boolean value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the boolean (null allowed if Nullable is true) */
-  example?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
+  example: Maybe<Nullable extends true ? boolean | null : boolean>
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
-  enums?: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]> | undefined
+  enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
   /** Default value for the boolean (null allowed if Nullable is true) */
-  default?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
+  default: Maybe<Nullable extends true ? boolean | null : boolean>
   /** Whether the boolean is read-only */
   readOnly?: boolean
   /** Whether the boolean is write-only */
@@ -46,6 +47,15 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
 export class OasBoolean<
   Nullable extends boolean | undefined = boolean | undefined
 > extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    title: nothing,
+    description: nothing,
+    example: nothing,
+    enums: nothing,
+    default: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -105,15 +115,15 @@ export class OasBoolean<
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: BooleanFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: BooleanFields<Nullable>, context?: ParseContextType) {
     super(context)
-    this.title = fromUndefined(fields.title)
-    this.description = fromUndefined(fields.description)
+    this.title = fields.title
+    this.description = fields.description
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
-    this.example = fromUndefined(fields.example)
-    this.enums = fromUndefined(fields.enums)
-    this.default = fromUndefined(fields.default)
+    this.example = fields.example
+    this.enums = fields.enums
+    this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated

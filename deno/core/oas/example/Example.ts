@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 
@@ -8,9 +8,9 @@ import type { OasRef } from '../ref/Ref.ts'
  */
 export type ExampleFields = {
   /** Short summary of the example */
-  summary?: Maybe<string> | undefined
+  summary: Maybe<string>
   /** Longer description of the example */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** The example value — absent when the example is given as an `externalValue` */
   value?: unknown
   /** The example as data that is valid against its schema (OpenAPI 3.2) */
@@ -32,6 +32,12 @@ export type ExampleFields = {
  * form in `serializedValue`.
  */
 export class OasExample {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    summary: nothing,
+    description: nothing
+  })
+
   /** Static identifier property for OasExample */
   oasType: 'example' = 'example'
   /** @internal */
@@ -44,8 +50,8 @@ export class OasExample {
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: ExampleFields) {
-    this.summary = fromUndefined(fields.summary)
-    this.description = fromUndefined(fields.description)
+    this.summary = fields.summary
+    this.description = fields.description
     this.value = fields.value
     this.dataValue = fields.dataValue
     this.serializedValue = fields.serializedValue

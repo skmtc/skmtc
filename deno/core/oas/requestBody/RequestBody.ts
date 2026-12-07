@@ -1,5 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -15,7 +15,7 @@ import type { JsonContent } from '@/oas/mediaType/jsonMediaType.ts'
  */
 export type RequestBodyFields = {
   /** A description of the request body */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Request content for different media types */
   content: Record<string, OasMediaType>
   /** Whether the request body is required */
@@ -282,6 +282,11 @@ export type RequestBodyFields = {
  * ```
  */
 export class OasRequestBody extends OasBase {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'requestBody' = 'requestBody'
   description: Maybe<string>
   content: Record<string, OasMediaType>
@@ -289,7 +294,7 @@ export class OasRequestBody extends OasBase {
   extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: RequestBodyFields, context?: ParseContextType) {
     super(context)
-    this.description = fromUndefined(fields.description)
+    this.description = fields.description
     this.content = fields.content
     this.required = fields.required
     this.extensionFields = fields.extensionFields ?? emptyRecord

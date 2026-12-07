@@ -63,9 +63,10 @@ class HookProjection extends HookBase {
 const buildContext = (settings: ClientSettings | undefined) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.leftOut, title: 'Test', version: '1.0.0' }),
     operations: [
       new OasOperation({
+        ...OasOperation.leftOut,
         path: '/pets',
         method: 'get',
         pathItem: undefined,

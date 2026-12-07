@@ -15,5 +15,5 @@ Deno.test('toExternalDocs - basic external docs', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasExternalDocs, new OasExternalDocs({ url: 'https://example.com/docs' }))
+  assertEquals(oasExternalDocs, new OasExternalDocs({ ...OasExternalDocs.leftOut, url: 'https://example.com/docs' }))
 })

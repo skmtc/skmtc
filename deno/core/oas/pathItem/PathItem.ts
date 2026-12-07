@@ -1,5 +1,6 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasServer } from '../server/Server.ts'
@@ -9,13 +10,13 @@ import type { OasServer } from '../server/Server.ts'
  */
 export type PathItemFields = {
   /** Optional summary for the path item */
-  summary?: Maybe<string> | undefined
+  summary: Maybe<string>
   /** Optional description for the path item */
-  description?: Maybe<string> | undefined
+  description: Maybe<string>
   /** Parameters that are applicable for all operations on this path */
   parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Servers that replace the document's servers for all operations on this path */
-  servers?: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
 }
@@ -106,6 +107,13 @@ export type PathItemFields = {
  * ```
  */
 export class OasPathItem {
+  /** Every `Maybe` input as `nothing`: the inputs when the document leaves them all out. */
+  static readonly leftOut = Object.freeze({
+    summary: nothing,
+    description: nothing,
+    servers: nothing
+  })
+
   oasType: 'pathItem' = 'pathItem'
   summary: Maybe<string>
   description: Maybe<string>
@@ -114,11 +122,11 @@ export class OasPathItem {
   servers: Maybe<OasServer[]>
   extensionFields: Readonly<Record<string, unknown>>
 
-  constructor(fields: PathItemFields = {}) {
-    this.summary = fromUndefined(fields.summary)
-    this.description = fromUndefined(fields.description)
+  constructor(fields: PathItemFields) {
+    this.summary = fields.summary
+    this.description = fields.description
     this.parameters = fields.parameters ?? emptyArray
-    this.servers = fromUndefined(fields.servers)
+    this.servers = fields.servers
     this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 }

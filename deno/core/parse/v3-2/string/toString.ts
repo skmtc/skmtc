@@ -85,7 +85,7 @@ export type ToStringArgs = {
  */
 export const toString = ({ context, value, stackTrail }: ToStringArgs): OasString => {
   if (value.type === 'string' && Object.keys(value).length === 1) {
-    return context.withStackTrail(stackTrail, () => new OasString({}, context))
+    return context.withStackTrail(stackTrail, () => new OasString(OasString.leftOut, context))
   }
 
   const { nullable, value: valueWithoutNullable } = parseNullable({
