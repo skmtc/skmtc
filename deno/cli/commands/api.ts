@@ -24,6 +24,12 @@ import { HUB_HOSTS, type HubEnv, toMissingTokenHint } from '@/lib/hub-env.ts'
 import { parseScopedName } from '@/lib/scoped-name.ts'
 import { type ApiLinkFailure, apiLinkHeadless } from '@/lib/api-link-headless.ts'
 import {
+  type ApiSourceFailure,
+  apiSourceHeadless,
+  apiSourceSetHeadless,
+  type LiveSource
+} from '@/lib/api-source-headless.ts'
+import {
   type LinkTargetInvalid,
   resolveRepository,
   resolveWorkflow
@@ -33,7 +39,7 @@ import { printHubFailure } from '@/lib/print-hub-failure.ts'
 import { readEnv } from '@/lib/env.ts'
 
 export const description =
-  'Manage hub APIs: `publish` adds an OpenAPI document as a revision; `link` makes a link request for a GitHub repository.'
+  'Manage hub APIs: `publish` adds an OpenAPI document as a revision; `link` makes a link request for a GitHub repository; `source` shows or sets the URL the API follows.'
 
 // --- publish ----------------------------------------------------------------
 
@@ -490,6 +496,261 @@ export const printApiLinkResult = (
     default: {
       const _exhaustive: never = result
       throw new Error(`Unhandled api link result: ${JSON.stringify(_exhaustive)}`)
+    }
+  }
+}
+
+// --- source -----------------------------------------------------------------
+
+type Scoped = { account: string; slug: string }
+
+const SOURCE_USAGE = 'skmtc api source --api @<account>/<slug> [--env <env>] [--token <pat>]'
+const SOURCE_EXAMPLE = 'skmtc api source --api @acme/pets'
+const SOURCE_SET_USAGE =
+  'skmtc api source set <url> --api @<account>/<slug> [--env <env>] [--token <pat>]'
+const SOURCE_SET_EXAMPLE =
+  'skmtc api source set https://petstore.example.com/openapi.json --api @acme/pets'
+
+const API_DISCOVER = 'The hub API as @account/slug, e.g. @acme/pets.'
+
+/** The command that sets the live source of `api`. */
+export const toSourceSetCommand = (api: Scoped): string =>
+  `skmtc api source set <url> --api @${api.account}/${api.slug}`
+
+type RenderApiSourceArgs = {
+  api: string | undefined
+  token: string | undefined
+  env: HubEnv | undefined
+  jsonFlag?: boolean
+  noInputFlag?: boolean
+}
+
+export const renderApiSource = async ({
+  api,
+  token,
+  env,
+  jsonFlag,
+  noInputFlag
+}: RenderApiSourceArgs) => {
+  resolveInputMode({ noInputFlag, jsonFlag })
+
+  if (api === undefined) {
+    return failWithRecipe({
+      command: 'api source',
+      arg: '--api',
+      usage: SOURCE_USAGE,
+      example: SOURCE_EXAMPLE,
+      discover: API_DISCOVER
+    })
+  }
+
+  const scoped = parseScopedName(api)
+  if (!scoped) {
+    return failWithInvalidArg({
+      message: `invalid --api "${api}" — expected @account/slug`,
+      usage: SOURCE_USAGE,
+      example: SOURCE_EXAMPLE
+    })
+  }
+
+  const result = await runApiSource({ api: scoped, tokenFlag: token, envFlag: env })
+
+  printApiSourceResult(result, { format: resolveOutputFormat({ jsonFlag }) })
+  Deno.exit(result.type === 'failed' ? 1 : 0)
+}
+
+export type ApiSourceResult =
+  | {
+      type: 'source'
+      api: Scoped
+      /** `null`: the API has no live source. */
+      source: LiveSource | null
+      origin: string
+    }
+  | ApiSourceFailure
+
+/** Read the live source. A token is sent when there is one; a public API needs none. */
+export const runApiSource = async ({
+  api,
+  tokenFlag,
+  envFlag
+}: {
+  api: Scoped
+  tokenFlag: string | undefined
+  envFlag: HubEnv | undefined
+}): Promise<ApiSourceResult> => {
+  const auth = await resolveHubAuth({ tokenFlag, envFlag })
+
+  const read = await apiSourceHeadless({
+    api,
+    token: auth.token,
+    origin: auth.origin,
+    env: auth.env
+  })
+  if (read.type === 'failed') return read
+
+  return { type: 'source', api, source: read.source, origin: auth.origin }
+}
+
+export const printApiSourceResult = (
+  result: ApiSourceResult,
+  { format }: { format: 'text' | 'json' }
+): void => {
+  if (format === 'json') {
+    console.log(JSON.stringify(result, null, 2))
+    return
+  }
+  switch (result.type) {
+    case 'source': {
+      const name = `@${result.api.account}/${result.api.slug}`
+      if (result.source === null) {
+        console.log(`${name} has no live source. Set one with:`)
+        console.log(`  ${toSourceSetCommand(result.api)}`)
+        return
+      }
+      console.log(`${name} follows ${result.source.url}`)
+      printFetchResult('last checked', result.source)
+      return
+    }
+    case 'failed': {
+      printHubFailure('Source read failed', result)
+      return
+    }
+    default: {
+      const _exhaustive: never = result
+      throw new Error(`Unhandled api source result: ${JSON.stringify(_exhaustive)}`)
+    }
+  }
+}
+
+/** The time and the result of the last fetch, and its error when it failed. */
+const printFetchResult = (label: string, source: LiveSource): void => {
+  console.log(
+    `  ${label}: ${source.lastCheckedAt ?? 'never'} (${source.lastStatus ?? 'no result'})`
+  )
+  if (source.lastError !== null) console.log(`  error: ${source.lastError}`)
+}
+
+// --- source set -------------------------------------------------------------
+
+type RenderApiSourceSetArgs = {
+  url: string | undefined
+  api: string | undefined
+  token: string | undefined
+  env: HubEnv | undefined
+  jsonFlag?: boolean
+  noInputFlag?: boolean
+}
+
+export const renderApiSourceSet = async ({
+  url,
+  api,
+  token,
+  env,
+  jsonFlag,
+  noInputFlag
+}: RenderApiSourceSetArgs) => {
+  resolveInputMode({ noInputFlag, jsonFlag })
+
+  if (url === undefined) {
+    return failWithRecipe({
+      command: 'api source set',
+      arg: '<url>',
+      usage: SOURCE_SET_USAGE,
+      example: SOURCE_SET_EXAMPLE,
+      discover: 'The URL of the OpenAPI document that the hub fetches.'
+    })
+  }
+
+  if (api === undefined) {
+    return failWithRecipe({
+      command: 'api source set',
+      arg: '--api',
+      usage: SOURCE_SET_USAGE,
+      example: SOURCE_SET_EXAMPLE,
+      discover: API_DISCOVER
+    })
+  }
+
+  const scoped = parseScopedName(api)
+  if (!scoped) {
+    return failWithInvalidArg({
+      message: `invalid --api "${api}" — expected @account/slug`,
+      usage: SOURCE_SET_USAGE,
+      example: SOURCE_SET_EXAMPLE
+    })
+  }
+
+  const result = await runApiSourceSet({ url, api: scoped, tokenFlag: token, envFlag: env })
+
+  if (result.type === 'missing') {
+    return failWithRecipe({
+      command: 'api source set',
+      arg: '--token',
+      usage: SOURCE_SET_USAGE,
+      example: SOURCE_SET_EXAMPLE,
+      discover: result.discover
+    })
+  }
+
+  printApiSourceSetResult(result, { format: resolveOutputFormat({ jsonFlag }) })
+  // A failed first fetch still exits 0: the source is set.
+  Deno.exit(result.type === 'failed' ? 1 : 0)
+}
+
+export type ApiSourceSetResult =
+  | { type: 'set'; api: Scoped; source: LiveSource; origin: string }
+  | ApiSourceFailure
+
+/** Resolve the token, then make `url` the live source of `api`. */
+export const runApiSourceSet = async ({
+  url,
+  api,
+  tokenFlag,
+  envFlag
+}: {
+  url: string
+  api: Scoped
+  tokenFlag: string | undefined
+  envFlag: HubEnv | undefined
+}): Promise<ApiSourceSetResult | ApiPublishMissing> => {
+  // A linked repository token cannot add a source: no OIDC exchange.
+  const auth = await resolveHubAuth({ tokenFlag, envFlag })
+  if (!auth.token) return { type: 'missing', discover: toMissingTokenHint(auth.env) }
+
+  const set = await apiSourceSetHeadless({
+    api,
+    url,
+    token: auth.token,
+    origin: auth.origin,
+    env: auth.env
+  })
+  if (set.type === 'failed') return set
+
+  return { type: 'set', api, source: set.source, origin: auth.origin }
+}
+
+export const printApiSourceSetResult = (
+  result: ApiSourceSetResult,
+  { format }: { format: 'text' | 'json' }
+): void => {
+  if (format === 'json') {
+    console.log(JSON.stringify(result, null, 2))
+    return
+  }
+  switch (result.type) {
+    case 'set': {
+      console.log(`@${result.api.account}/${result.api.slug} now follows ${result.source.url}`)
+      printFetchResult('first fetch', result.source)
+      return
+    }
+    case 'failed': {
+      printHubFailure('Source set failed', result)
+      return
+    }
+    default: {
+      const _exhaustive: never = result
+      throw new Error(`Unhandled api source set result: ${JSON.stringify(_exhaustive)}`)
     }
   }
 }

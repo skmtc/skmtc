@@ -161,6 +161,28 @@ Deno.test('cli-schema - api link declares no arguments and its hub flags', () =>
   )
 })
 
+Deno.test('cli-schema - api source and api source set declare their hub flags', () => {
+  const apiSource = getCommandDescriptor('api source')
+  const apiSourceSet = getCommandDescriptor('api source set')
+  const hubFlags = ['--json', '--no-input', '--api', '--token', '--env']
+
+  assertEquals(apiSource.args, [])
+  assertEquals(apiSource.agentMode, 'full')
+  assertEquals(
+    apiSource.flags.map(f => f.flag.split(' ')[0]),
+    hubFlags
+  )
+  // The url is optional in Cliffy so a missing one reaches the recipe.
+  assertEquals(apiSourceSet.args, ['[url]'])
+  assertEquals(apiSourceSet.agentMode, 'full')
+  assertEquals(
+    apiSourceSet.flags.map(f => f.flag.split(' ')[0]),
+    hubFlags
+  )
+  assert(apiSourceSet.description.includes('write:catalog'))
+  assert(getCommandDescriptor('api publish').description.includes('`skmtc api source set`'))
+})
+
 Deno.test('cli-schema - doctor declares --offline, which agents discover through this schema', () => {
   // `agent-context` prints these descriptors verbatim, and the audience
   // for `--offline` is an automated run — which reads the schema, not

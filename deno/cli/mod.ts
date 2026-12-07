@@ -812,19 +812,69 @@ const run = async () => {
       })
     })
 
+  const apiSourceSetCommand = new Command()
+    .description(getCommandDescriptor('api source set').description)
+    .arguments('[url:string]')
+    .option('--no-input', NO_INPUT_DESC)
+    .option('--json', JSON_DESC)
+    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
+    .option(
+      '--token <token:string>',
+      'Personal access token with the write:catalog scope. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESC)
+    .action(async ({ json, input, api, token, env }, url) => {
+      const { renderApiSourceSet } = await import('@/commands/api.ts')
+      await renderApiSourceSet({
+        url,
+        api,
+        token,
+        env,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
+    })
+
+  const apiSourceCommand = new Command()
+    .description(getCommandDescriptor('api source').description)
+    .option('--no-input', NO_INPUT_DESC)
+    .option('--json', JSON_DESC)
+    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
+    .option(
+      '--token <token:string>',
+      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESC)
+    .action(async ({ json, input, api, token, env }) => {
+      const { renderApiSource } = await import('@/commands/api.ts')
+      await renderApiSource({
+        api,
+        token,
+        env,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
+    })
+    .command('set', apiSourceSetCommand)
+
   const apiCommand = new Command()
-    .description('Manage hub APIs (publish, link).')
+    .description('Manage hub APIs (publish, link, source).')
     .action(() => {
       console.error('Usage: skmtc api <subcommand>')
       console.error('Subcommands:')
-      console.error('  publish <file> --api @account/slug   Add a document as an API revision.')
+      console.error('  publish <file> --api @account/slug      Add a document as an API revision.')
       console.error(
-        '  link --api @account/slug             Make a link request for a GitHub repository.'
+        '  link --api @account/slug                Make a link request for a GitHub repository.'
       )
+      console.error('  source --api @account/slug              Show the URL the API follows.')
+      console.error('  source set <url> --api @account/slug    Make <url> the URL the API follows.')
       Deno.exit(2)
     })
     .command('publish', apiPublishCommand)
     .command('link', apiLinkCommand)
+    .command('source', apiSourceCommand)
 
   const migrateConfigCommand = new Command()
     .description(getCommandDescriptor('migrate config').description)
