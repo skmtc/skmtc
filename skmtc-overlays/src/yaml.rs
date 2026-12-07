@@ -124,7 +124,9 @@ struct Reader {
     stack: Vec<Frame>,
     /// The value of each anchor, with how many values it has.
     anchors: HashMap<usize, (Value, usize)>,
-    /// Whether the text can have an alias. With none, no anchor is kept.
+    /// Whether the text has a `*` at all. With none, it has no alias, so no
+    /// anchor is kept. Most OpenAPI documents have one (`**` in a
+    /// description, `*/*`), so for them each anchor is kept.
     aliases: bool,
     /// How many values the anchors and the aliases made.
     copies: usize,
@@ -134,38 +136,50 @@ struct Reader {
 /// Why a text was not read.
 struct Failure {
     message: String,
-    /// The place of the `"` of a string with an escape that the parser
-    /// refuses, counted in characters.
-    bad_escape: Option<usize>,
+    /// The parser refused a `\u` escape, which can be half of a pair.
+    bad_escape: bool,
 }
 
 impl From<String> for Failure {
     fn from(message: String) -> Failure {
-        Failure { message, bad_escape: None }
+        Failure { message, bad_escape: false }
     }
 }
 
 /// Reads one YAML document. The error says what is wrong, with its line.
 pub fn parse(source: &str) -> Result<Value, String> {
-    let mut fixed: Option<String> = None;
-    loop {
-        let text = fixed.as_deref().unwrap_or(source);
-        let failure = match read(text) {
-            Ok(value) => return Ok(value),
-            Err(failure) => failure,
-        };
-        // JSON writes a character above U+FFFF as two `\u` escapes, and a
-        // YAML document can have a string that came from JSON. The parser
-        // refuses them, so they are written as one `\U` escape, one string
-        // for each turn.
-        match failure.bad_escape.and_then(|at| with_surrogate_pairs(text, at)) {
-            Some(next) => fixed = Some(next),
-            None => return Err(failure.message),
-        }
+    let failure = match read(source, &[]) {
+        Ok((value, _)) => return Ok(value),
+        Err(failure) => failure,
+    };
+    if !failure.bad_escape {
+        return Err(failure.message);
     }
+
+    // JSON writes a character above U+FFFF as two `\u` escapes, and a YAML
+    // document can have a string that came from JSON. The parser refuses
+    // them, so each pair is written as one `\U` escape. The text is not
+    // read for this, so a pair outside a string in double quotes changes
+    // too: one more read finds the pairs in such strings, and the others
+    // are put back. So the text is read three times at most, however many
+    // strings have a pair.
+    let (all, places) = with_surrogate_pairs(source, None);
+    if places.is_empty() {
+        return Err(failure.message);
+    }
+    let (value, quoted) = read(&all, &places).map_err(|failure| failure.message)?;
+    if quoted.iter().all(|&quoted| quoted) {
+        return Ok(value);
+    }
+    let (some, _) = with_surrogate_pairs(source, Some(&quoted));
+    read(&some, &[]).map(|(value, _)| value).map_err(|failure| failure.message)
 }
 
-fn read(source: &str) -> Result<Value, Failure> {
+/// Reads the text. `places` are the places of the `\U` escapes that
+/// `with_surrogate_pairs` wrote, in order and counted in characters. For
+/// each, whether it is in a string in double quotes.
+fn read(source: &str, places: &[usize]) -> Result<(Value, Vec<bool>), Failure> {
+    let mut quoted = vec![false; places.len()];
     let mut reader =
         Reader { stack: Vec::new(), anchors: HashMap::new(), aliases: source.contains('*'), copies: 0, root: None };
     let mut documents = 0;
@@ -173,7 +187,7 @@ fn read(source: &str) -> Result<Value, Failure> {
     for event in Parser::new_from_str(source) {
         let (event, span) = event.map_err(|error| Failure {
             message: format!("{} (line {})", capitalized(error.info()), error.marker().line()),
-            bad_escape: error.info().contains(BAD_ESCAPE).then(|| error.marker().index()),
+            bad_escape: error.info().contains(BAD_ESCAPE),
         })?;
         let line = span.start.line();
         match event {
@@ -184,6 +198,11 @@ fn read(source: &str) -> Result<Value, Failure> {
                 }
             }
             Event::Scalar(text, style, anchor, tag) => {
+                if style == ScalarStyle::DoubleQuoted && !places.is_empty() {
+                    let from = places.partition_point(|&place| place < span.start.index());
+                    let to = places.partition_point(|&place| place < span.end.index());
+                    quoted[from..to].fill(true);
+                }
                 let value = scalar(&text, style, tag.as_deref()).map_err(|error| format!("{error} (line {line})"))?;
                 let merge_key = style == ScalarStyle::Plain && tag.is_none() && text == "<<";
                 let key_text = (value == Value::Null && !is_null(&text)).then(|| text.as_ref().into());
@@ -215,52 +234,56 @@ fn read(source: &str) -> Result<Value, Failure> {
         }
     }
 
-    Ok(reader.root.unwrap_or(Value::Null))
+    Ok((reader.root.unwrap_or(Value::Null), quoted))
 }
 
 fn too_many_copies(line: usize) -> String {
     format!("The anchors and the aliases of the document make more than {MAX_COPIES} values (line {line})")
 }
 
-/// The text with each surrogate pair of the string at `at` as one `\U`
-/// escape: `\ud83d\ude00` becomes `\U0001F600`. `at` is the place of the
-/// `"` of the string, counted in characters. `None` when the string has no
-/// such pair, so the escape that the parser refused is another one.
-fn with_surrogate_pairs(source: &str, at: usize) -> Option<String> {
-    let start = source.char_indices().nth(at).map(|(byte, _)| byte)?;
+/// The text with surrogate pairs as one `\U` escape each: `\ud83d\ude00`
+/// becomes `\U0001F600`. With `keep`, only the pairs that it says `true`
+/// for change, by their order in the text. Also gives the place of each
+/// `\U` escape in the text that it gives, counted in characters.
+fn with_surrogate_pairs(source: &str, keep: Option<&[bool]>) -> (String, Vec<usize>) {
     let bytes = source.as_bytes();
-    if bytes.get(start) != Some(&b'"') {
-        return None;
-    }
     let unit = |from: usize| -> Option<u32> {
         let digits = source.get(from + 2..from + 6)?;
         (bytes[from] == b'\\' && bytes[from + 1] == b'u').then(|| u32::from_str_radix(digits, 16).ok())?
     };
 
     let mut text = String::with_capacity(source.len());
-    text.push_str(&source[..=start]);
-    let mut copied = start + 1;
-    let mut at = start + 1;
-    let mut pairs = 0;
-    while at < bytes.len() && bytes[at] != b'"' {
+    let mut places = Vec::new();
+    // Characters in `text` so far.
+    let mut length = 0;
+    let mut copied = 0;
+    let mut at = 0;
+    let mut pair = 0;
+    while at < bytes.len() {
         if bytes[at] != b'\\' {
             at += 1;
             continue;
         }
         match (unit(at), unit(at + 6)) {
             (Some(high @ 0xD800..=0xDBFF), Some(low @ 0xDC00..=0xDFFF)) => {
-                text.push_str(&source[copied..at]);
-                text.push_str(&format!("\\U{:08X}", 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00)));
+                let change = keep.is_none_or(|keep| keep.get(pair).copied().unwrap_or(false));
+                pair += 1;
+                if change {
+                    length += source[copied..at].chars().count();
+                    text.push_str(&source[copied..at]);
+                    places.push(length);
+                    text.push_str(&format!("\\U{:08X}", 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00)));
+                    length += 10;
+                    copied = at + 12;
+                }
                 at += 12;
-                copied = at;
-                pairs += 1;
             }
             // An escape takes the character after `\` with it: `\\` and `\"`.
             _ => at += 2,
         }
     }
     text.push_str(&source[copied..]);
-    (pairs > 0).then_some(text)
+    (text, places)
 }
 
 impl Reader {
@@ -703,6 +726,22 @@ e: "\\ud83d\\ude00"
         // Half of a pair is not a character.
         assert_eq!(error("a: 1\nb: \"\\ud83d\"\n"), "While parsing a quoted scalar, found invalid Unicode character escape code (line 2)");
         assert_eq!(error("b: \"\\ud83d\\ude00 \\udc00\"\n"), "While parsing a quoted scalar, found invalid Unicode character escape code (line 1)");
+        // A pair outside a string in double quotes stays as it is, also
+        // before and after one in such a string, and in a comment.
+        assert_eq!(json("# \\ud83d\\ude00\na: \\ud83d\\ude00\nb: \"é \\ud83d\\ude00\"\nc: '\\ud83d\\ude00'\n\"\\ud83d\\ude01\": 1\n"),
+            r#"{"a":"\\ud83d\\ude00","b":"é 😀","c":"\\ud83d\\ude00","😁":1}"#);
+    }
+
+    #[test]
+    fn many_strings_with_a_surrogate_pair_are_read_in_time_in_proportion_to_them() {
+        // Read again for each string, 8,000 strings took 25 s.
+        let text: String = (0..20_000).map(|key| format!("k{key}: \"x \\ud83d\\ude00\"\nd{key}: \\ud83d\\ude00\n")).collect();
+        let started = std::time::Instant::now();
+        let Ok(Value::Object(members)) = parse(&text) else { panic!("not a map") };
+        assert_eq!(members.len(), 40_000);
+        assert_eq!(members[0].1, Value::String("x 😀".into()));
+        assert_eq!(members[1].1, Value::String("\\ud83d\\ude00".into()));
+        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
     }
 
     #[test]
