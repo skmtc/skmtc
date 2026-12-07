@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -37,7 +38,7 @@ export type StringFields<Nullable extends boolean | undefined> = {
   /** Whether the string value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the string */
   example?: Maybe<Nullable extends true ? string | null : string> | undefined
   /** Whether the string is read-only */
@@ -94,7 +95,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    */
   nullable: Nullable | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /** An example of the string. */
   example: Maybe<Nullable extends true ? string | null : string>
   /**
@@ -131,7 +132,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.format = fromUndefined(fields.format)
     this.enums = fromUndefined(fields.enums)
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fromUndefined(fields.example)
     this.maxLength = fromUndefined(fields.maxLength)
     this.minLength = fromUndefined(fields.minLength)

@@ -116,13 +116,13 @@ function handle(value: OasSchema | OasRef<'schema'>) {
 class OasObject {
   oasType: 'schema'
   type: 'object'
-  properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>  // {} when left out
-  required: string[]                                                    // [] when left out
+  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>  // {} when left out
+  required: readonly string[]                                                       // [] when left out
   nullable?: boolean
-  title: Maybe<string>                                                  // nothing when left out or blank
-  description: Maybe<string>                                            // nothing when left out or blank
+  title: Maybe<string>                                                              // nothing when left out or blank
+  description: Maybe<string>                                                        // nothing when left out or blank
   // ... other JSON Schema object fields
-  extensionFields: Record<string, unknown>                              // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>                                // {} when left out
 
   isRef(): false
   resolve(): this

@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -17,8 +18,8 @@ export type ServerFields = {
   /** Name that identifies the server (OpenAPI 3.2) */
   name?: string | undefined
   url: string
-  variables?: Record<string, OasServerVariable> | undefined
-  extensionFields?: Record<string, unknown>
+  variables?: Readonly<Record<string, OasServerVariable>> | undefined
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -66,9 +67,9 @@ export class OasServer {
   /** Server URL with optional variable templating */
   url: string
   /** Variable definitions for URL templating */
-  variables: Record<string, OasServerVariable>
+  variables: Readonly<Record<string, OasServerVariable>>
   /** Custom extension fields (x-* properties) */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * Creates a new OasServer instance.
    *
@@ -78,8 +79,8 @@ export class OasServer {
     this.description = toProse(fields.description)
     this.name = fields.name
     this.url = fields.url
-    this.variables = fields.variables ?? {}
-    this.extensionFields = fields.extensionFields ?? {}
+    this.variables = fields.variables ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /**

@@ -1,3 +1,4 @@
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined, Nothing, nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -50,11 +51,11 @@ export type OperationFields = {
   /** Brief summary of the operation */
   summary?: Maybe<string> | undefined
   /** Tags for organizing operations in documentation */
-  tags?: string[] | undefined
+  tags?: readonly string[] | undefined
   /** Detailed description of the operation */
   description?: Maybe<string> | undefined
   /** Parameters accepted by this operation */
-  parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Request body specification for this operation */
   requestBody?: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Response specifications mapped by status code */
@@ -66,7 +67,7 @@ export type OperationFields = {
   /** External documentation for this operation */
   externalDocs?: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   servers?: OasServer[] | undefined
 }
 
@@ -110,11 +111,11 @@ export class OasOperation extends OasBase {
   /** Brief summary of the operation */
   summary: Maybe<string>
   /** Tags for organizing operations in documentation */
-  tags: string[]
+  tags: readonly string[]
   /** Detailed description of the operation */
   description: Maybe<string>
   /** Parameters accepted by this operation */
-  parameters: (OasParameter | OasRef<'parameter'>)[]
+  parameters: readonly (OasParameter | OasRef<'parameter'>)[]
   /** Request body specification for this operation */
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Response specifications mapped by status code */
@@ -130,7 +131,7 @@ export class OasOperation extends OasBase {
   /** External documentation for this operation */
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * The operation's own servers, as written. `nothing` means that the path
    * item's servers apply, or else the document's. Read
@@ -151,15 +152,15 @@ export class OasOperation extends OasBase {
     this.#document = fields.document
     this.operationId = fields.operationId
     this.summary = toProse(fields.summary)
-    this.tags = fields.tags ?? []
+    this.tags = fields.tags ?? emptyArray
     this.description = toProse(fields.description)
-    this.parameters = fields.parameters ?? []
+    this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fromUndefined(fields.security)
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.servers = fromUndefined(fields.servers)
   }
 
@@ -358,7 +359,8 @@ export class OasOperation extends OasBase {
     }
 
     return {
-      tags: omitEmpty(this.tags),
+      // A copy: the JSON this writes is the caller's to change.
+      tags: omitEmpty([...this.tags]),
       summary: omitNothing(this.summary),
       description: omitNothing(this.description),
       operationId: this.operationId,

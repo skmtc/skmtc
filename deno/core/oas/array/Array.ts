@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -29,7 +30,7 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Whether array items must be unique */
   uniqueItems?: boolean
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example array value */
   example?: Maybe<Nullable extends true ? unknown[] | null : unknown[]> | undefined
   /** Maximum number of items allowed */
@@ -91,7 +92,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   uniqueItems: boolean
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
 
   /**
    * An example of the array.
@@ -147,7 +148,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.uniqueItems = fields.uniqueItems ?? false
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fromUndefined(fields.example)
     this.maxItems = fromUndefined(fields.maxItems)
     this.minItems = fromUndefined(fields.minItems)

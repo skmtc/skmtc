@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -22,7 +23,7 @@ export type ExampleFields = {
   /** The external value of the example */
   externalValue?: string
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -43,7 +44,7 @@ export class OasExample {
   dataValue?: unknown
   serializedValue?: string
   externalValue?: string
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: ExampleFields) {
     this.summary = toProse(fields.summary)
@@ -52,7 +53,7 @@ export class OasExample {
     this.dataValue = fields.dataValue
     this.serializedValue = fields.serializedValue
     this.externalValue = fields.externalValue
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /** Returns true if object is a reference */

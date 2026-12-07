@@ -6,9 +6,9 @@ type Parameter = OasParameter | OasRef<'parameter'>
 
 type ToEffectiveParametersArgs = {
   /** The operation's own parameters. */
-  own: Parameter[] | undefined
+  own: readonly Parameter[] | undefined
   /** The parameters of the operation's path item. */
-  shared: Parameter[] | undefined
+  shared: readonly Parameter[] | undefined
 }
 
 /**

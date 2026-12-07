@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -38,7 +39,7 @@ export type UnionFields = {
   /** Array of schemas that make up the union members */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -189,7 +190,7 @@ export class OasUnion extends OasBase {
   members: (OasSchema | OasRef<'schema'>)[]
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the union type.
    */
@@ -214,7 +215,7 @@ export class OasUnion extends OasBase {
     this.nullable = fields.nullable
     this.discriminator = fields.discriminator
     this.members = fields.members
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = toJsonValue(fields.example)
     this.default = toJsonValue(fields.default)
   }

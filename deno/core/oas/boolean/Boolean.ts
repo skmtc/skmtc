@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -24,7 +25,7 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
   /** Whether the boolean value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the boolean (null allowed if Nullable is true) */
   example?: Maybe<Nullable extends true ? boolean | null : boolean> | undefined
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
@@ -71,7 +72,7 @@ export class OasBoolean<
   nullable: Nullable | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the boolean.
    */
@@ -112,7 +113,7 @@ export class OasBoolean<
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fromUndefined(fields.example)
     this.enums = fromUndefined(fields.enums)
     this.default = fromUndefined(fields.default)

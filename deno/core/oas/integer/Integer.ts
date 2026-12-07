@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -30,7 +31,7 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   /** Array of allowed enum values */
   enums?: Maybe<Nullable extends true ? (number | null)[] : number[]> | undefined
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the integer */
   example?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Number must be a multiple of this value */
@@ -93,7 +94,7 @@ export class OasInteger<
    */
   enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the integer.
    */
@@ -148,7 +149,7 @@ export class OasInteger<
     this.nullable = fields.nullable
     this.format = fromUndefined(fields.format)
     this.enums = fromUndefined(fields.enums)
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fromUndefined(fields.example)
     this.multipleOf = fromUndefined(fields.multipleOf)
     this.maximum = fromUndefined(fields.maximum)

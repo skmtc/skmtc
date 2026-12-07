@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -23,11 +24,11 @@ export type HeaderFields = {
   /** Schema defining the header's data type */
   schema?: OasSchema | OasRef<'schema'>
   /** Example values for the header */
-  examples?: Record<string, OasExample | OasRef<'example'>>
+  examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Content definitions for complex header values */
-  content?: Record<string, OasMediaType>
+  content?: Readonly<Record<string, OasMediaType>>
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -72,20 +73,20 @@ export class OasHeader {
   /** Schema for the header */
   schema: OasSchema | OasRef<'schema'> | undefined
   /** Examples of the header */
-  examples: Record<string, OasExample | OasRef<'example'>>
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Content of the header */
-  content: Record<string, OasMediaType>
+  content: Readonly<Record<string, OasMediaType>>
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: HeaderFields) {
     this.description = toProse(fields.description)
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.schema = fields.schema
-    this.examples = fields.examples ?? {}
-    this.content = fields.content ?? {}
-    this.extensionFields = fields.extensionFields ?? {}
+    this.examples = fields.examples ?? emptyRecord
+    this.content = fields.content ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /** Returns true if object is a reference */

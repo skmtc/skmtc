@@ -1,3 +1,4 @@
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -42,11 +43,11 @@ export type WebhookFields = {
   /** Brief summary of the webhook */
   summary?: Maybe<string> | undefined
   /** Tags for organizing webhooks in documentation */
-  tags?: string[] | undefined
+  tags?: readonly string[] | undefined
   /** Detailed description of the webhook */
   description?: Maybe<string> | undefined
   /** Parameters accepted by this webhook (e.g. inbound headers) */
-  parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Payload delivered to the handler for this webhook */
   requestBody?: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Acknowledgement responses the handler returns, mapped by status code */
@@ -58,7 +59,7 @@ export type WebhookFields = {
   /** External documentation for this webhook */
   externalDocs?: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
   servers?: OasServer[] | undefined
 }
@@ -94,11 +95,11 @@ export class OasWebhook extends OasBase {
   /** Brief summary of the webhook */
   summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
-  tags: string[]
+  tags: readonly string[]
   /** Detailed description of the webhook */
   description: Maybe<string>
   /** Parameters accepted by this webhook */
-  parameters: (OasParameter | OasRef<'parameter'>)[]
+  parameters: readonly (OasParameter | OasRef<'parameter'>)[]
   /** Payload delivered to the handler for this webhook */
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Acknowledgement responses mapped by status code */
@@ -110,7 +111,7 @@ export class OasWebhook extends OasBase {
   /** External documentation for this webhook */
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
   servers: Maybe<OasServer[]>
 
@@ -121,15 +122,15 @@ export class OasWebhook extends OasBase {
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
     this.summary = toProse(fields.summary)
-    this.tags = fields.tags ?? []
+    this.tags = fields.tags ?? emptyArray
     this.description = toProse(fields.description)
-    this.parameters = fields.parameters ?? []
+    this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fromUndefined(fields.security)
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.servers = fromUndefined(fields.servers)
   }
 

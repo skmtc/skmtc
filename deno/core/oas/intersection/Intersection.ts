@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -40,7 +41,7 @@ export type IntersectionFields = {
   /** The schemas a value matches all of */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -86,7 +87,7 @@ export class OasIntersection extends OasBase {
   /** The schemas, or references to schemas, that a value matches all of. */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /** An example of the value. `nothing` when the schema has none. */
   example: Maybe<JsonValue>
   /** The default value. `nothing` when the schema has none. */
@@ -108,7 +109,7 @@ export class OasIntersection extends OasBase {
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
     this.members = fields.members
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = toJsonValue(fields.example)
     this.default = toJsonValue(fields.default)
   }

@@ -72,8 +72,15 @@ At the root of the document:
 How core does it:
 
 - Each constructor sets the default, for example
-  `this.properties = fields.properties ?? {}`. The input types stay optional.
-  The instance fields lose `| undefined`.
+  `this.properties = fields.properties ?? emptyRecord`. The input types stay
+  optional. The instance fields lose `| undefined`.
+- The default is one shared, frozen empty record or array
+  (`core/helpers/empty.ts`), and the fields are `Readonly`. A new `{}` or
+  `[]` for each instance made the parsed model 19% to 27% larger than on
+  main (Cloudflare 29.2 to 34.7 MB, Microsoft Graph 96.7 to 115.7 MB). With
+  the shared empties it is 0.3% to 0.6% larger (measured 2026-12-07).
+  `OasDocument` and `OasComponents` keep their own empties: a document has
+  one of each.
 - `toJsonSchema()` leaves out an empty collection. OpenAPI 3.0's JSON Schema
   requires at least one item in `required`.
 - `enum`, operation `security`, and path item and operation `servers` keep

@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -37,15 +38,15 @@ export type ParameterFields = {
   /** The schema defining the parameter's data type */
   schema?: OasSchema | OasRef<'schema'>
   /** Example values for the parameter */
-  examples?: Record<string, OasExample | OasRef<'example'>>
+  examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for the parameter content */
-  content?: Record<string, OasMediaType>
+  content?: Readonly<Record<string, OasMediaType>>
   /** The serialization style for the parameter */
   style?: OasParameterStyle
   /** Whether to explode parameter values */
   explode?: boolean
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -212,15 +213,15 @@ export class OasParameter extends OasBase {
   /** The schema defining the parameter's data type and validation rules */
   schema?: OasSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating parameter usage */
-  examples: Record<string, OasExample | OasRef<'example'>>
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for complex parameter content */
-  content: Record<string, OasMediaType>
+  content: Readonly<Record<string, OasMediaType>>
   /** The serialization style for the parameter (form, simple, etc.) */
   style: OasParameterStyle | undefined
   /** Whether to explode parameter values into separate key-value pairs */
   explode: boolean | undefined
   /** Custom extension fields (x-* properties) defined for this parameter */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * Creates a new OasParameter instance.
    *
@@ -238,9 +239,9 @@ export class OasParameter extends OasBase {
     this.allowEmptyValue = fields.allowEmptyValue
     this.allowReserved = fields.allowReserved
     this.schema = fields.schema
-    this.examples = fields.examples ?? {}
-    this.content = fields.content ?? {}
-    this.extensionFields = fields.extensionFields ?? {}
+    this.examples = fields.examples ?? emptyRecord
+    this.content = fields.content ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /**

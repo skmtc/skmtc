@@ -255,13 +255,13 @@ type WorkPropertiesArgs = {
   context: GenerateContextType
   destinationPath: string
   generatorKey: GeneratorKey
-  properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>
-  required: string[]
+  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>
+  required: readonly string[]
 }
 
 class WorkProperties extends TsSnippet {
   properties: Record<string, TypeSystemValue>
-  required: string[]
+  required: readonly string[]
 
   constructor(args: WorkPropertiesArgs) {
     const { context, destinationPath, generatorKey, properties, required } = args

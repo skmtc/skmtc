@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, toJsonValue } from '@/types/JsonValue.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -14,7 +15,7 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 export type UnknownFields = {
   title?: Maybe<string> | undefined
   description?: Maybe<string> | undefined
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   example?: unknown
   nullable?: boolean
 }
@@ -46,7 +47,7 @@ export class OasUnknown extends OasBase {
   description: Maybe<string>
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /** An example of the unknown type. */
   example: Maybe<JsonValue>
   /** Whether the unknown type is nullable */
@@ -62,7 +63,7 @@ export class OasUnknown extends OasBase {
     super(context)
     this.title = toProse(fields.title)
     this.description = toProse(fields.description)
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = toJsonValue(fields.example)
     this.nullable = fields.nullable
   }

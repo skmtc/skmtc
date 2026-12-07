@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -16,7 +17,7 @@ export type LinkFields = {
   /** The name of an existing, resolvable OAS operation */
   operationId?: string
   /** A map of parameter names to values or runtime expressions passed to the linked operation */
-  parameters?: Record<string, unknown>
+  parameters?: Readonly<Record<string, unknown>>
   /** A value or runtime expression to use as the request body when calling the linked operation */
   requestBody?: unknown
   /** A description of the link */
@@ -24,7 +25,7 @@ export type LinkFields = {
   /** A server to use for the linked operation */
   server?: OasServer
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -54,7 +55,7 @@ export class OasLink {
   /** The `operationId` of a target operation */
   operationId: string | undefined
   /** Parameter values or runtime expressions for the target operation */
-  parameters: Record<string, unknown>
+  parameters: Readonly<Record<string, unknown>>
   /** The request body value or runtime expression for the target operation */
   requestBody: unknown
   /** A description of the link */
@@ -62,16 +63,16 @@ export class OasLink {
   /** A server to use for the target operation */
   server: OasServer | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: LinkFields) {
     this.operationRef = fields.operationRef
     this.operationId = fields.operationId
-    this.parameters = fields.parameters ?? {}
+    this.parameters = fields.parameters ?? emptyRecord
     this.requestBody = fields.requestBody
     this.description = toProse(fields.description)
     this.server = fields.server
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /** Returns true if object is a reference */

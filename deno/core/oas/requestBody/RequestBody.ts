@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -23,7 +24,7 @@ export type RequestBodyFields = {
   /** Whether the request body is required */
   required?: boolean | undefined
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -288,13 +289,13 @@ export class OasRequestBody extends OasBase {
   description: Maybe<string>
   content: Record<string, OasMediaType>
   required: boolean | undefined
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: RequestBodyFields, context?: ParseContextType) {
     super(context)
     this.description = toProse(fields.description)
     this.content = fields.content
     this.required = fields.required
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   isRef(): this is OasRef<'requestBody'> {

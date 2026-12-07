@@ -1,3 +1,4 @@
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -18,13 +19,13 @@ export type MediaTypeFields = {
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
   itemSchema?: OasSchema | OasRef<'schema'> | undefined
   /** Example values for the media type */
-  examples?: Record<string, OasExample | OasRef<'example'>> | undefined
+  examples?: Readonly<Record<string, OasExample | OasRef<'example'>>> | undefined
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Encoding information for multipart or form data */
-  encoding?: Record<string, unknown> | undefined
+  encoding?: Readonly<Record<string, unknown>> | undefined
   /** Positional Encoding Objects for a multipart array (OpenAPI 3.2) */
-  prefixEncoding?: Record<string, unknown>[] | undefined
+  prefixEncoding?: readonly Record<string, unknown>[] | undefined
   /** Encoding Object for each array item (OpenAPI 3.2) */
   itemEncoding?: Record<string, unknown> | undefined
 }
@@ -116,13 +117,13 @@ export class OasMediaType extends OasBase {
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
   itemSchema: OasSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating the media type content */
-  examples: Record<string, OasExample | OasRef<'example'>>
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Custom extension fields (x-* properties) defined for this media type */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /** Encoding information for multipart and form data serialization */
-  encoding: Record<string, unknown>
+  encoding: Readonly<Record<string, unknown>>
   /** Positional Encoding Objects for a multipart array (OpenAPI 3.2), stored as-is */
-  prefixEncoding: Record<string, unknown>[]
+  prefixEncoding: readonly Record<string, unknown>[]
   /** Encoding Object for each array item (OpenAPI 3.2), stored as-is */
   itemEncoding?: Record<string, unknown> | undefined
   /**
@@ -135,11 +136,11 @@ export class OasMediaType extends OasBase {
     this.mediaType = fields.mediaType
     this.schema = fields.schema
     this.itemSchema = fields.itemSchema
-    this.examples = fields.examples ?? {}
-    this.encoding = fields.encoding ?? {}
-    this.prefixEncoding = fields.prefixEncoding ?? []
+    this.examples = fields.examples ?? emptyRecord
+    this.encoding = fields.encoding ?? emptyRecord
+    this.prefixEncoding = fields.prefixEncoding ?? emptyArray
     this.itemEncoding = fields.itemEncoding
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /**

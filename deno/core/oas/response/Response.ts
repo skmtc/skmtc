@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -24,13 +25,13 @@ export type ResponseFields = {
   /** A description of the response */
   description?: Maybe<string> | undefined
   /** Response headers that can be sent */
-  headers?: Record<string, OasHeader | OasRef<'header'>> | undefined
+  headers?: Readonly<Record<string, OasHeader | OasRef<'header'>>> | undefined
   /** Design-time links from this response to other operations */
-  links?: Record<string, OasLink | OasRef<'link'>> | undefined
+  links?: Readonly<Record<string, OasLink | OasRef<'link'>>> | undefined
   /** Response content for different media types */
-  content?: Record<string, OasMediaType> | undefined
+  content?: Readonly<Record<string, OasMediaType>> | undefined
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -220,18 +221,18 @@ export class OasResponse extends OasBase {
   oasType: 'response' = 'response'
   summary: Maybe<string>
   description: Maybe<string>
-  headers: Record<string, OasHeader | OasRef<'header'>>
-  links: Record<string, OasLink | OasRef<'link'>>
-  content: Record<string, OasMediaType>
-  extensionFields: Record<string, unknown>
+  headers: Readonly<Record<string, OasHeader | OasRef<'header'>>>
+  links: Readonly<Record<string, OasLink | OasRef<'link'>>>
+  content: Readonly<Record<string, OasMediaType>>
+  extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ResponseFields, context?: ParseContextType) {
     super(context)
     this.summary = toProse(fields.summary)
     this.description = toProse(fields.description)
-    this.headers = fields.headers ?? {}
-    this.links = fields.links ?? {}
-    this.content = fields.content ?? {}
-    this.extensionFields = fields.extensionFields ?? {}
+    this.headers = fields.headers ?? emptyRecord
+    this.links = fields.links ?? emptyRecord
+    this.content = fields.content ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   isRef(): this is OasRef<'response'> {

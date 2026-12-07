@@ -60,6 +60,11 @@ A collection that the document leaves out is empty, never `undefined`. Thus
 `components` holds an empty record for each component type. At the root of a
 document, an empty `security` and no `security` have the same meaning.
 
+The classes below the document root include `OasOperation`, `OasResponse`
+and the schema classes. For these defaults, they share one frozen empty
+record and one frozen empty array. Their collection fields are `Readonly`,
+so the compiler refuses a write. To change a collection, make a new one.
+
 A `title`, `description` or `summary` on any OAS class is `Maybe<string>`. It
 is `nothing` (from `@skmtc/core`) when the document leaves it out, gives `''`,
 or gives only whitespace. Thus a generator never writes an empty doc comment.
@@ -124,16 +129,16 @@ class OasOperation {
   path: string                                          // e.g., '/users/{id}'
   method: Method                                        // 'get' | 'post' | 'put' | ...
   operationId: string | undefined
-  summary: Maybe<string>                                // nothing when left out or blank
-  description: Maybe<string>                            // nothing when left out or blank
-  tags: string[]                                        // [] when left out
-  parameters: (OasParameter | OasRef<'parameter'>)[]    // [] when left out
+  summary: Maybe<string>                                       // nothing when left out or blank
+  description: Maybe<string>                                   // nothing when left out or blank
+  tags: readonly string[]                                      // [] when left out
+  parameters: readonly (OasParameter | OasRef<'parameter'>)[]  // [] when left out
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   responses: Record<string, OasResponse | OasRef<'response'>>
-  security: Maybe<OasSecurityRequirement[]>             // as written; nothing: the root's applies
-  servers: Maybe<OasServer[]>                           // as written; nothing: the path item's or root's apply
+  security: Maybe<OasSecurityRequirement[]>                    // as written; nothing: the root's applies
+  servers: Maybe<OasServer[]>                                  // as written; nothing: the path item's or root's apply
   deprecated: boolean | undefined
-  extensionFields: Record<string, unknown>              // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>           // {} when left out
 
   constructor(args: { ... })
 
@@ -178,7 +183,7 @@ the basis for generated identifier names via `toEndpointName(operation)`.
 When absent, generators fall back to deriving a name from `path` +
 `method`. The `toEndpointName` helper handles this fallback.
 
-#### `parameters: (OasParameter | OasRef<'parameter'>)[]`
+#### `parameters: readonly (OasParameter | OasRef<'parameter'>)[]`
 
 The operation's own parameters — path, query, `querystring`, header, cookie.
 May be inline or refs. The path item's parameters are not in this field. Use
@@ -356,7 +361,7 @@ class OasRequestBody {
   description: Maybe<string>                 // nothing when left out or blank
   content: Record<string, OasMediaType>      // 'application/json' → OasMediaType
   required: boolean | undefined
-  extensionFields: Record<string, unknown>    // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>  // {} when left out
 
   isRef(): false
   resolve(): this
@@ -380,10 +385,10 @@ class OasResponse {
   oasType: 'response'
   summary: Maybe<string>                       // OpenAPI 3.2
   description: Maybe<string>                   // nothing when left out or blank
-  headers: Record<string, OasHeader | OasRef<'header'>>    // {} when left out
-  links: Record<string, OasLink | OasRef<'link'>>          // {} when left out
-  content: Record<string, OasMediaType>                    // {} when there is no body
-  extensionFields: Record<string, unknown>                 // {} when left out
+  headers: Readonly<Record<string, OasHeader | OasRef<'header'>>>    // {} when left out
+  links: Readonly<Record<string, OasLink | OasRef<'link'>>>          // {} when left out
+  content: Readonly<Record<string, OasMediaType>>                    // {} when there is no body
+  extensionFields: Readonly<Record<string, unknown>>                 // {} when left out
 
   isRef(): false
   resolve(): this
@@ -408,9 +413,9 @@ class OasParameter {
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
   example: unknown
-  examples: Record<string, OasExample | OasRef<'example'>>  // {} when left out
-  content: Record<string, OasMediaType>                     // {} when left out
-  extensionFields: Record<string, unknown>                  // {} when left out
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
+  content: Readonly<Record<string, OasMediaType>>                     // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>                  // {} when left out
 
   isRef(): false
   resolve(): this
@@ -442,9 +447,9 @@ class OasHeader {
   required: boolean | undefined
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
-  examples: Record<string, OasExample | OasRef<'example'>>  // {} when left out
-  content: Record<string, OasMediaType>                     // {} when left out
-  extensionFields: Record<string, unknown>                  // {} when left out
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
+  content: Readonly<Record<string, OasMediaType>>                     // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>                  // {} when left out
 
   isRef(): false
   resolve(): this
@@ -461,11 +466,11 @@ class OasMediaType {
   oasType: 'mediaType'
   mediaType: string                           // e.g., 'application/json'
   schema: OasSchema | OasRef<'schema'> | undefined
-  examples: Record<string, OasExample | OasRef<'example'>>  // {} when left out
-  encoding: Record<string, unknown>                         // {} when left out
-  prefixEncoding: Record<string, unknown>[]                 // [] when left out (OpenAPI 3.2)
-  itemEncoding: Record<string, unknown> | undefined         // OpenAPI 3.2
-  extensionFields: Record<string, unknown>                  // {} when left out
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
+  encoding: Readonly<Record<string, unknown>>                         // {} when left out
+  prefixEncoding: readonly Record<string, unknown>[]                  // [] when left out (OpenAPI 3.2)
+  itemEncoding: Record<string, unknown> | undefined                   // OpenAPI 3.2
+  extensionFields: Readonly<Record<string, unknown>>                  // {} when left out
 }
 ```
 
@@ -482,7 +487,7 @@ class OasExample {
   description: Maybe<string>                  // nothing when left out or blank
   value: unknown
   externalValue: string | undefined
-  extensionFields: Record<string, unknown>    // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>  // {} when left out
 }
 ```
 

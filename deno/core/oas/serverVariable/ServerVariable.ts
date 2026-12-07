@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, fromUndefined } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
@@ -18,7 +19,7 @@ export type ServerVariableFields = {
   /** Array of allowed values for the server variable */
   enums?: string[] | undefined
   /** OpenAPI specification extensions */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -50,12 +51,12 @@ export class OasServerVariable {
   /** Array of allowed values for the server variable */
   enums: Maybe<string[]>
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ServerVariableFields) {
     this.description = toProse(fields.description)
     this.default = fields.default
     this.enums = fromUndefined(fields.enums)
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   isRef(): boolean {

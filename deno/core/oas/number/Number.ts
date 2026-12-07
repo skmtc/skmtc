@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 import { fromUndefined } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
@@ -27,7 +28,7 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   /** Default value for the number (null allowed if Nullable is true) */
   default?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the number (null allowed if Nullable is true) */
   example?: Maybe<Nullable extends true ? number | null : number> | undefined
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
@@ -88,7 +89,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
    */
   nullable: Nullable | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the number.
    */
@@ -146,7 +147,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.description = toProse(fields.description)
     this.nullable = fields.nullable
     this.default = fromUndefined(fields.default)
-    this.extensionFields = fields.extensionFields ?? {}
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fromUndefined(fields.example)
     this.enums = fromUndefined(fields.enums)
     this.format = fromUndefined(fields.format)
