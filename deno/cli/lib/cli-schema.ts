@@ -425,7 +425,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api publish',
     description:
-      'Publish an OpenAPI document to skmtc-hub as a revision of the API @account/slug. Needs no Skmtc workspace; <file> is relative to the current directory. Without --visibility the API must already exist; with --visibility it is created when missing.',
+      'Publish an OpenAPI document to skmtc-hub as a revision of the API @account/slug. Needs no Skmtc workspace; <file> is relative to the current directory. Without --visibility the API must already exist; with --visibility it is created when missing. The hub never fetches an uploaded revision again: to keep an API current from a URL, use `skmtc api source set`.',
     args: ['[file]'],
     flags: [
       ...AGENT_MODE_FLAGS,
@@ -488,6 +488,52 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
         flag: '--token <pat>',
         description:
           'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+      },
+      {
+        flag: '--env <env>',
+        description: ENV_DESCRIPTION
+      }
+    ],
+    agentMode: 'full'
+  },
+  {
+    name: 'api source',
+    description:
+      'Show the live source of the API @account/slug on skmtc-hub: the URL the hub fetches, when it last checked it and the result. Read only. An API with no live source exits 0 and prints the `skmtc api source set` command. Works without a token on a public API.',
+    args: [],
+    flags: [
+      ...AGENT_MODE_FLAGS,
+      {
+        flag: '--api <ref>',
+        description: 'The hub API as @account/slug. Required.'
+      },
+      {
+        flag: '--token <pat>',
+        description:
+          'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
+      },
+      {
+        flag: '--env <env>',
+        description: ENV_DESCRIPTION
+      }
+    ],
+    agentMode: 'full'
+  },
+  {
+    name: 'api source set',
+    description:
+      'Make <url> the live source of the API @account/slug on skmtc-hub: the hub fetches it now and checks it again for changes. It replaces any earlier live source; that source keeps its revisions. A failed first fetch exits 0, because the source is set, and prints the error. Needs a token with the write:catalog scope and writer access to the account. `api publish` uploads a revision and does not refresh; use this to keep an API current.',
+    args: ['[url]'],
+    flags: [
+      ...AGENT_MODE_FLAGS,
+      {
+        flag: '--api <ref>',
+        description: 'The hub API as @account/slug. Required.'
+      },
+      {
+        flag: '--token <pat>',
+        description:
+          'Personal access token with the write:catalog scope. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
       },
       {
         flag: '--env <env>',

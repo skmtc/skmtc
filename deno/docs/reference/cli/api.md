@@ -2,7 +2,8 @@
 
 > Manage hub APIs: `publish` adds an OpenAPI document to an API as a
 > revision. `link` makes a link request, so that a GitHub workflow can
-> publish to the API.
+> publish to the API. `source` shows the URL that the API follows, and
+> `source set` sets it.
 
 ## `skmtc api publish <file>`
 
@@ -17,6 +18,11 @@ skmtc api publish <file> --api @<account>/<slug> [--visibility public|private] [
 The hub stores revisions by content. When the API already has these
 bytes, the command adds no revision and reports `deduped`. A publish
 does not make a version.
+
+A publish uploads a revision. The hub never fetches an upload again,
+so the API does not change until the next publish. To make the hub
+fetch the API from a URL and refresh it, use
+[`skmtc api source set`](#skmtc-api-source-set-url).
 
 ### Create or add
 
@@ -248,6 +254,158 @@ the same shape as for `api publish`, but with no `origin` or `env`:
 | `rate-limited` | 429: the API has 10 open requests. Wait 15 minutes, or decline one on the settings page. |
 | `network`      | The command cannot reach the hub, or the hub did not answer in 20 seconds.      |
 | `hub-error`    | Another answer from the hub.                                                    |
+
+## `skmtc api source`
+
+Shows the live source of the API `@account/slug`: the URL that the hub
+fetches, when the hub last checked it, and the result. The command
+changes nothing.
+
+```
+skmtc api source --api @<account>/<slug> [--env <env>] [--token <pat>] [--json] [--no-input]
+```
+
+The live source is the source of the API that is primary, has refetch
+on and has a URL. An API has one live source or none. An API that has
+only uploads from `api publish` has none. Then the command prints the
+command that sets one, and exits `0`:
+
+```
+@acme/pets has no live source. Set one with:
+  skmtc api source set <url> --api @acme/pets
+```
+
+The command reads `GET /v1/apis/{account}/{api}`. It sends a token
+when it finds one (`--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`). A
+public API needs no token. A private API needs a token with the
+`read:catalog` scope and reader access to the account.
+
+### Options
+
+| Option          | Meaning                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--api <ref>`   | The hub API as `@account/slug`. Required.                                                                    |
+| `--token <pat>` | A personal access token. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`, then no token. |
+| `--env <env>`   | As for [`pull`](pull.md).                                                                                    |
+
+The command exits `2` when you give no `--api`, or an `--api` that is
+not `@account/slug`.
+
+### JSON output
+
+```jsonc
+{
+  "type": "source",
+  "api": { "account": "acme", "slug": "pets" },
+  "source": {
+    "url": "https://petstore.example.com/openapi.json",
+    "lastCheckedAt": "2026-12-07T10:00:00.000Z",
+    "lastStatus": "unchanged",
+    "lastError": null
+  },
+  "origin": "https://api.skmtc.dev"
+}
+```
+
+`source` is `null` when the API has no live source. `lastStatus` is
+`updated`, `unchanged` or `error`, and `lastError` is the error of the
+last fetch. `lastCheckedAt`, `lastStatus` and `lastError` are `null`
+when the hub has no value. A failure exits `1`, with the shape of
+[`api source set`](#skmtc-api-source-set-url).
+
+## `skmtc api source set <url>`
+
+Makes `<url>` the live source of the API `@account/slug`. The hub
+fetches the URL before it answers, and then checks it again for
+changes.
+
+```
+skmtc api source set <url> --api @<account>/<slug> [--env <env>] [--token <pat>] [--json] [--no-input]
+```
+
+The command calls `POST /v1/apis/{account}/{api}/sources` with the
+body `{ "url": "<url>", "refetchEnabled": true }`. The hub makes the
+URL the only live source of the API, so `set` replaces an earlier live
+source. The revisions of the earlier source stay. There is no command
+to remove a source: an API follows one URL.
+
+The command prints the live source from the hub's answer. The hub can
+store a normalized URL, which is different from `<url>`. When the
+first fetch fails, the hub keeps the source all the same: the command
+prints the error and exits `0`. When the source in the answer is not
+the live source, the command exits `1` with `not-live`.
+
+```
+@acme/pets now follows https://petstore.example.com/openapi.json
+  first fetch: 2026-12-07T10:00:00.000Z (updated)
+```
+
+The token needs the `write:catalog` scope and writer access to the
+account. A linked repository token cannot set a source, so the command
+does not get an OIDC token in GitHub Actions.
+
+### Arguments
+
+|         |                                                       |
+| ------- | ----------------------------------------------------- |
+| `<url>` | The URL of the OpenAPI document that the hub fetches. |
+
+### Options
+
+| Option          | Meaning                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--api <ref>`   | The hub API as `@account/slug`. Required.                                                                    |
+| `--token <pat>` | A personal access token with the `write:catalog` scope. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`. |
+| `--env <env>`   | As for [`pull`](pull.md).                                                                                    |
+
+The command exits `2` when you give no `<url>`, no `--api`, an `--api`
+that is not `@account/slug`, or when there is no token. It then sends
+no request.
+
+### JSON output
+
+```jsonc
+{
+  "type": "set",
+  "api": { "account": "acme", "slug": "pets" },
+  "source": {
+    "url": "https://petstore.example.com/openapi.json",
+    "lastCheckedAt": "2026-12-07T10:00:00.000Z",
+    "lastStatus": "error",
+    "lastError": "…"
+  },
+  "origin": "https://api.skmtc.dev"
+}
+```
+
+`source` has the fields of [`api source`](#skmtc-api-source). A failure
+exits `1`:
+
+```jsonc
+{
+  "type": "failed",
+  "code": "forbidden",
+  "status": 403,
+  "message": "Forbidden. The token needs the write:catalog scope and writer access to @acme.",
+  "requestId": "…",
+  "details": [{ "field": "authz", "message": "scope:write:catalog" }]
+}
+```
+
+The text output prints each detail on a line of its own. For a `403`,
+the `authz` detail names what the token does not have:
+`scope:write:catalog` or `relation:writer`.
+
+| `code`          | Cause                                                                             |
+| --------------- | --------------------------------------------------------------------------------- |
+| `bad-request`   | 400: the hub refused a value. `details` names it.                                 |
+| `unauthorized`  | 401: the hub refused the token. Run `skmtc login` again.                          |
+| `forbidden`     | 403: the token has no `write:catalog` scope or no writer access (`read:catalog` and reader for `api source`). |
+| `not-found`     | 404: the API does not exist, or you cannot see it.                                |
+| `unprocessable` | 422: the hub refused the URL. `message` gives the reason.                         |
+| `not-live`      | 200: the hub added the source, but the source in its answer is not the live source. A hub that does not replace an earlier live source gives this answer. Run `skmtc api source` to see the live source. |
+| `network`       | The command cannot reach the hub, or the hub did not answer in time: 120 seconds for `set`, 20 seconds for `api source`. |
+| `hub-error`     | Another answer from the hub.                                                      |
 
 ## See also
 
