@@ -23,6 +23,10 @@ wasm-exports = []
 # `wasm-exports`, so that this crate's wasm module has only its own exports.
 [dependencies]
 skmtc-lint = { path = "../skmtc-lint", default-features = false }
+# Runs the regular expressions of the JSONPath functions `match` and
+# `search`. `skmtc-lint` has the same crate for its YAML reader, so the wasm
+# module has it with or without this line.
+regress = { version = "0.12.0", features = ["utf16"] }
 
 [profile.release]
 opt-level = 3

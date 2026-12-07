@@ -4,5 +4,5 @@ info:
   title: None
   version: 1.0.0
 actions:
-  - target: $.x-not-there
+  - target: $['x-not-there']
     remove: true

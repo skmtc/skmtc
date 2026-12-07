@@ -1,0 +1,27 @@
+openapi: 3.2.0
+info:
+  title: Example API
+  version: 1.0.0
+paths:
+  /foo:
+    get:
+      description: This is the new description
+      parameters:
+        - name: filter
+          in: query
+          schema:
+            $ref: '#/components/schemas/filterSchema'
+        - name: newParam
+          in: query
+      tags: [kept]
+      x-safe: true
+  /bar:
+    get:
+      description: This is the updated description
+      parameters:
+        - name: newParam
+          in: query
+      x-safe: true
+    post:
+      description: This is an updated description of a child object
+      x-safe: false

@@ -69,13 +69,14 @@ fn main() -> ExitCode {
             failed = true;
         }
         for action in &report.actions {
-            match &action.error {
-                Some(error) => {
+            match (&action.error, &action.warning) {
+                (Some(error), _) => {
                     eprintln!("{path}: {}: {error}", action.target);
                     failed = true;
                 }
-                None if action.matches == 0 => eprintln!("{path}: {}: no match", action.target),
-                None => {}
+                (None, Some(warning)) => eprintln!("{path}: {}: {warning}", action.target),
+                (None, None) if action.matches == 0 => eprintln!("{path}: {}: no match", action.target),
+                (None, None) => {}
             }
         }
         step("apply an overlay");
