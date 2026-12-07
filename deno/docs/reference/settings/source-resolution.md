@@ -112,8 +112,10 @@ OpenAPI as YAML — same version coverage as JSON. The CLI parses
 YAML to JSON internally, then proceeds as if the source were JSON.
 
 YAML comments are dropped during conversion (JSON has no comment
-syntax). Multi-document YAML files (`---` separated) are not
-supported — the CLI reads only the first document.
+syntax). The CLI refuses a YAML file with more than one document
+(`---` separated).
+[How the CLI reads YAML](../cli/generate.md#how-the-cli-reads-yaml) has
+the rules for values, and the other causes of a refusal.
 
 ### Format detection
 

@@ -39,7 +39,8 @@ fields are strings and, in an Overlay 1.2, that they have no fragment.
 | File | Contents |
 | --- | --- |
 | `src/json.rs` | Reads strict JSON into a `Value`, in one pass. |
-| `src/value.rs` | `Value`: a JSON value that can change. Reads YAML with `skmtc-lint`. Writes JSON. |
+| `src/value.rs` | `Value`: a JSON value that can change. Writes JSON. |
+| `src/yaml.rs` | Reads YAML into a `Value`, as YAML 1.2 says. |
 | `src/document.rs` | Checks that a document is an Overlay of its version. Gives its actions, with the fields of a reusable action for an action with a `$ref`. |
 | `src/jsonpath.rs` | Parses a target and finds its matches. |
 | `src/iregexp.rs` | Checks an I-Regexp and runs it with the `regress` crate. |
@@ -48,49 +49,39 @@ fields are strings and, in an Overlay 1.2, that they have no fragment.
 | `src/bin/skmtc-overlays.rs` | A command for tests and measurements. |
 | `tests/` | The tests of the specifications, and copies of their files. |
 
-## What it takes from skmtc-lint
+## The YAML reader
 
-Only the YAML reader. `skmtc-lint` has a translation of the YAML parser
-of Spectral, which reads 13,317 YAML specs of the catalog as
-`@stoplight/yaml` reads them. A second YAML reader would be a second
-set of differences.
+`src/yaml.rs` reads a YAML document as YAML 1.2. The
+[saphyr-parser](https://github.com/saphyr-rs/saphyr) crate reads the
+syntax, and `src/yaml.rs` gives each node its value with the Core Schema
+of YAML 1.2.2. The top of that file has the rules, and what the reader
+does where YAML has more than JSON.
 
-The crate does not use the `Document` of `skmtc-lint`. A `Document`
-holds the place of each value in the source and an index of keys, which
-lint results need and overlays do not.
+`tests/yaml_suite.rs` runs the 402 cases of the
+[YAML Test Suite](https://github.com/yaml/yaml-test-suite):
 
-- For YAML, the crate calls `skmtc_lint::yaml::read_values`. It gives
-  each value to a `Values` that the caller writes, and makes no JSON
-  text, no places and no diagnostics. A test in `skmtc-lint` checks that
-  it gives the values of `parse`. A 2.3 MB YAML document takes 22 ms on
-  the native build. The path through `Document` takes 38 ms.
-- For JSON, `src/json.rs` reads the text in one pass. An 11.6 MB JSON
-  document takes 21 ms in the wasm module. The path through `Document`
-  takes 56 ms.
+- The reader refuses each case that is an error.
+- It gives the JSON of the suite for each of the 171 cases that have one
+  and that it reads.
+- It refuses 48 cases that JSON cannot hold: more than one document, a
+  key that is a map or a list, a tag that is not of the Core Schema, a
+  key twice. The test has the list.
 
-`read_values` refuses a document with a syntax error or with a key
-twice in one map. It reads a key that is not a string, such as the
-`200` of a response, as its text.
+The crate does not use the YAML reader of `skmtc-lint`. That reader is a
+translation of the parser of Spectral, so that `skmtc lint` gives the
+results of Spectral. It keeps what that parser gets wrong: `!!str 3` is
+a number, and a number is a double. On the suite it gets 64 of 350 case
+ids wrong.
+
+For JSON, `src/json.rs` reads the text in one pass. An 11.6 MB JSON
+document takes 21 ms in the wasm module.
 
 ## YAML in the CLI
 
-The CLI gives the module the OpenAPI document as JSON. For a YAML
-document it reads the YAML first with `stringToSchema`, the parser of a
-run with no overlays (`toModuleDocument` in
-`deno/cli/lib/overlay-headless.ts`). Two YAML parsers do not agree on
-every document: on a key that a merge key also brings, on a date, on
-`0o17`. With the YAML read in the module, one overlay would change
-values of the schema that no action names.
-
-The module reads the Overlay documents themselves, and it reads a YAML
-document for a caller that has no other parser, such as the native
-command.
-
-The dependency has a cost: a change to `skmtc-lint/` changes the bytes
-of this build, so that change must put a new `skmtc_overlays.wasm` into
-the CLI. The `skmtc-overlays` workflow fails when it does not. The
-dependency turns off the `wasm-exports` feature of `skmtc-lint`, so the
-module has only the exports of `src/wasm.rs`.
+The CLI reads every YAML document with this module
+(`deno/cli/lib/read-document.ts`): with overlays, with no overlays, and
+in `skmtc convert`. So a document has the same values in each command,
+and one overlay changes only what its actions name.
 
 ## Measurements
 
@@ -108,8 +99,8 @@ work ran on the machine, so each time is the lowest of 5 processes:
 
 | Document | Overlay | TypeScript first | wasm first | TypeScript warm | wasm warm |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI, YAML, 2.3 MB | `fixes` | 65 ms | 90 ms | 50 ms | 60 ms |
-| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 91 ms | over 120 s | 60 ms |
+| OpenAI, YAML, 2.3 MB | `fixes` | 67 ms | 72 ms | 52 ms | 52 ms |
+| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 73 ms | over 120 s | 50 ms |
 | Reapit, JSON, 2.4 MB | `fixes` | 40 ms | 38 ms | 28 ms | 24 ms |
 | Reapit, JSON, 2.4 MB | `sweep` | over 120 s | 46 ms | over 120 s | 28 ms |
 | GitHub, JSON, 11.6 MB | `fixes` | 197 ms | 108 ms | 155 ms | 85 ms |
@@ -128,12 +119,11 @@ What the numbers say:
   JSON, and parse that JSON in JavaScript.
 - **For a JSON document the module is faster**: 1.1 times for 2.4 MB
   and 1.8 times for 11.6 MB, on the first run.
-- **For a YAML document with a usual overlay the module is slower**, by
-  about 25 ms on the first run for 2.3 MB. The CLI reads the YAML with
-  the parser of a run with no overlays, and then the module reads the
-  JSON of it (see "YAML in the CLI"). With the YAML read in the module,
-  the first run took 64 ms on 2026-12-02, with the build before this
-  one.
+- **For a YAML document with a usual overlay the two are close**: 72 ms
+  and 67 ms on the first run for 2.3 MB. The module reads the YAML
+  itself. With no overlay, the module reads that document in 71 ms, and
+  the YAML parser of JavaScript that the CLI had before reads it in
+  57 ms.
 - **For a target with `..` the TypeScript package is not usable on a
   large document.** A `remove` there looks at the full document again
   after each removal. On the GitHub document its search stops with

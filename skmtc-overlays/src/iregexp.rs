@@ -3,7 +3,7 @@
 //!
 //! A pattern is checked against the grammar of RFC 9485, and written as an
 //! ECMAScript pattern for the `u` flag, as section 5.3 of the RFC says. The
-//! `regress` crate, which `skmtc-lint` has for its YAML reader, runs it.
+//! `regress` crate runs it.
 
 /// A pattern that is ready to run.
 #[derive(Debug)]

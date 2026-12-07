@@ -21,11 +21,11 @@ overlays in order, and prints the document that results. It needs no
 project and no Node.js. The code that applies the overlays is
 skmtc-overlays, a Rust crate that is part of the CLI.
 
-`overlay` reads a YAML document with the YAML parser that
-`skmtc generate` uses. So a value that no action names is the same with
-and without overlays. A date, `.inf` and `.nan` keep their types. YAML
-output has them as they were. JSON output has what `JSON.stringify`
-gives: an ISO date and `null`.
+`overlay` reads a YAML document as YAML 1.2, as `skmtc generate` does.
+So a value that no action names is the same with and without overlays.
+[How the CLI reads YAML](generate.md#how-the-cli-reads-yaml) has the
+rules. A date with no quotes, such as `2017-07-21`, is a string. YAML
+output writes it with quotes. `.inf` and `.nan` become `null`.
 
 `overlay` reads a document that starts with `{` as JSON. It reads what
 `JSON.parse` reads, with two exceptions. It refuses a string with half

@@ -13,7 +13,7 @@ name = "skmtc-convert"
 path = "src/bin/skmtc-convert.rs"
 
 # `skmtc-overlays` has the JSON value that can change, its JSON reader and
-# writer, and the YAML reader of `skmtc-lint`.
+# writer and its YAML reader.
 [dependencies]
 skmtc-overlays = { path = "../skmtc-overlays", default-features = false }
 

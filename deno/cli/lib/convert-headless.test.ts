@@ -126,24 +126,23 @@ Deno.test('convertDocument reads a YAML document', async () => {
   assertEquals(JSON.parse(converted.json).info, { title: 'Pets', version: '1' })
 })
 
-Deno.test('convertDocument keeps a date, .inf and .nan of a YAML document', async () => {
+Deno.test('convertDocument reads a YAML document as YAML 1.2', async () => {
   const document = 'openapi: 3.0.3\ninfo:\n  title: Pets\n  version: "1"\npaths: {}\nx-date: 2017-07-21\nx-max: .inf\n'
 
   const { json, typed } = await convertDocument({ document, to: '3.1' })
 
   const extensions = v.object({ 'x-date': v.unknown(), 'x-max': v.unknown() })
 
-  // A date again, and not its text.
-  assertEquals(v.parse(extensions, typed), { 'x-date': new Date('2017-07-21'), 'x-max': Infinity })
-  // In JSON: what `JSON.stringify` gives.
-  assertEquals(v.parse(extensions, JSON.parse(json)), { 'x-date': '2017-07-21T00:00:00.000Z', 'x-max': null })
+  // A date with no quotes is a string, and JSON has no text for `.inf`.
+  assertEquals(v.parse(extensions, JSON.parse(json)), { 'x-date': '2017-07-21', 'x-max': null })
+  assertEquals(typed, undefined)
   assertEquals(versionOf(json), '3.1')
 })
 
 Deno.test('convertDocument keeps each number of a YAML document as it was written', async () => {
   const document =
     'openapi: 3.0.3\ninfo:\n  title: Pets\n  version: "1"\npaths: {}\nx-big: 9223372036854775807\nx-scale: 1.0\n' +
-    'x-small: +1_000\nx-list: [-9223372036854775808, 2]\nx-base: &base { n: 18446744073709551615 }\nx-merged:\n  <<: *base\n'
+    'x-small: +1000\nx-list: [-9223372036854775808, 2]\nx-base: &base { n: 18446744073709551615 }\nx-merged:\n  <<: *base\n'
 
   const { json, typed } = await convertDocument({ document, to: '3.1' })
 
@@ -200,7 +199,7 @@ Deno.test('convertDocument keeps each number of a JSON document, and of a YAML d
   assertStringIncludes(withDate.json, '"x-big": 9223372036854775807,')
   assertEquals(v.parse(v.object({ 'x-big': v.unknown(), 'x-date': v.unknown() }), withDate.typed), {
     'x-big': new ExactNumber('9223372036854775807'),
-    'x-date': new Date('2017-07-21')
+    'x-date': '2017-07-21'
   })
 })
 

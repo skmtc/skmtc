@@ -1,9 +1,8 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { stringToSchema } from '@skmtc/convert'
 import { fromFileUrl } from '@std/path/from-file-url'
 import { join } from '@std/path/join'
+import { readDocument } from '@/lib/read-document.ts'
 import { parse as parseYaml } from '@std/yaml/parse'
-import * as v from 'valibot'
 import {
   applyOverlays,
   applyOverlaysStrict,
@@ -257,18 +256,6 @@ const yamlDocument = [
   ''
 ].join('\n')
 
-// Values that JSON has no text for: `stringToSchema` gives a `Date`,
-// `Infinity` and `NaN` for them.
-const typedLines = [
-  'x-date: 2017-07-21',
-  'x-time: 2001-12-14T21:59:43.10-05:00',
-  'x-max: .inf',
-  'x-min: -.inf',
-  'x-none: .nan',
-  'x-list: [2024-01-01, .inf, { when: 2024-02-02 }]',
-  ''
-].join('\n')
-
 /** The schema that generation reads from the text that `generate` gets. */
 const readForGeneration = async (document: string): Promise<{ value: unknown; fileType: string }> => {
   const { contents, fileType } = await applyOverlaysStrict({
@@ -278,56 +265,27 @@ const readForGeneration = async (document: string): Promise<{ value: unknown; fi
     warn: () => {}
   })
 
-  return { value: stringToSchema(contents), fileType }
+  return { value: await readDocument(contents), fileType }
 }
 
 Deno.test('an overlay that changes nothing leaves a YAML document as a run with no overlays reads it', async () => {
   const { value, fileType } = await readForGeneration(yamlDocument)
 
-  // The expected side has no JSON round trip: it is what generation gets
-  // in a run with no overlays.
-  assertEquals(value, stringToSchema(yamlDocument))
+  assertEquals(value, await readDocument(yamlDocument))
   assertEquals(fileType, 'json')
 })
 
-Deno.test('a date, .inf and .nan of a YAML document keep their types through the overlays', async () => {
-  const document = `${yamlDocument}${typedLines}`
-  const expected: unknown = stringToSchema(document)
-  const { value, fileType } = await readForGeneration(document)
+Deno.test('applyOverlays reads a YAML document as YAML 1.2', async () => {
+  const { json } = await applyOverlays({
+    document: 'openapi: 3.1.0\nx-date: 2017-07-21\nx-max: .inf\nx-old: 017\nx-oct: 0o17\nx-yes: yes\nx-big: 9223372036854775807\n',
+    sources: [noChange],
+    baseDir: fixtures
+  })
 
-  assertEquals(value, expected)
-  // Only YAML has text for these values.
-  assertEquals(fileType, 'yaml')
-
-  // The values are of these types, not strings that look like them.
-  const typed = v.parse(
-    // `v.number()` refuses NaN, so that one is checked below.
-    v.object({ 'x-date': v.date(), 'x-max': v.number(), 'x-none': v.unknown() }),
-    value
+  assertEquals(
+    json,
+    '{"openapi":"3.1.0","x-date":"2017-07-21","x-max":null,"x-old":17,"x-oct":15,"x-yes":"yes","x-big":9223372036854775807}'
   )
-
-  assertEquals([typed['x-date'].toISOString(), typed['x-max']], ['2017-07-21T00:00:00.000Z', Infinity])
-  assertEquals(Object.is(typed['x-none'], NaN), true)
-})
-
-Deno.test('applyOverlays gives JSON, and the typed value, for a YAML document with a date', async () => {
-  const { json, typed } = await applyOverlays({
-    document: 'openapi: 3.1.0\nx-date: 2017-07-21\nx-max: .inf\n',
-    sources: [noChange],
-    baseDir: fixtures
-  })
-
-  // As `JSON.stringify` writes them.
-  assertEquals(json, '{"openapi":"3.1.0","x-date":"2017-07-21T00:00:00.000Z","x-max":null}')
-  assertEquals(typed, { openapi: '3.1.0', 'x-date': new Date('2017-07-21'), 'x-max': Infinity })
-
-  const plain = await applyOverlays({
-    document: 'openapi: 3.1.0\n',
-    sources: [noChange],
-    baseDir: fixtures
-  })
-
-  assertEquals(plain.typed, undefined)
 })
 
 Deno.test('applyOverlays stops for an overlay that it cannot read', async () => {

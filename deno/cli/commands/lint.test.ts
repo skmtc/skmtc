@@ -18,7 +18,7 @@ type Run = { code: number; stdout: string; stderr: string }
 
 const runLint = async (args: string[], stdin?: string, cwd = fixtures): Promise<Run> => {
   const child = new Deno.Command(Deno.execPath(), {
-    args: ['run', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'lint', ...args],
+    args: ['run', '--quiet', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'lint', ...args],
     cwd,
     stdin: stdin === undefined ? 'null' : 'piped',
     stdout: 'piped',

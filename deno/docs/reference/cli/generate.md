@@ -172,6 +172,50 @@ Resolution order:
 
 The first non-undefined value wins.
 
+### How the CLI reads YAML
+
+The CLI reads a YAML document as YAML 1.2, which is the version that
+OpenAPI names. `generate`, `overlay` and `convert` use one reader, so a
+document has the same values in each command. `lint` has its own reader,
+which reads YAML as Spectral does.
+
+| In the document | Value |
+| --- | --- |
+| `2024-01-15`, `2024-01-15T10:00:00Z` | the string, not a date |
+| `yes`, `no`, `on`, `off` | the string, not a boolean |
+| `017` | the number 17 |
+| `0o17`, `0x1F` | the numbers 15 and 31 |
+| `1_000`, `1:30` | the string |
+| `.inf`, `-.inf`, `.nan` | `null` |
+| `<<: *base` | the keys of `base`, merged into the map |
+
+The reader refuses a document that JSON cannot hold. The error names the
+line. These are the causes:
+
+- A key is in one map twice.
+- The text has more than one YAML document.
+- A key is a map or a list.
+- A tag is not one of `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`,
+  `!!map` and `!!seq`.
+- The value of `<<` is not a map or a list of maps.
+- A string in double quotes has half of a surrogate pair, such as
+  `"\ud83d"`. A full pair, such as `"😀"`, is one character.
+- A key on one line has more than 1024 characters. YAML 1.2 has this
+  limit. The error is `Mapping values are not allowed in this context`.
+  Write the key as `? key` on one line and `: value` on the next line.
+- The document has more than 1024 levels of maps and lists.
+- The anchors and the aliases of the document make more than 5,000,000
+  values. The values that the text itself has have no limit.
+
+A deployed stack gets the same values as a local run: the CLI reads the
+YAML and sends JSON to the stack.
+
+A `%YAML 1.1` line does not change the rules. Put quotes around a value
+that must stay a string in every YAML reader, such as `"2024-01-15"`.
+
+Before version 0.21.0 the CLI read `2024-01-15` as a date and `017` as
+the number 15, and it read `0o17` as a string.
+
 ### Routing
 
 - Explicit `[schema]` OR `skmtc.config.json#source` set → runs

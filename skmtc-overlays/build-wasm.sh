@@ -8,9 +8,6 @@
 # runs in the same container (x86-64 Linux, one Rust version), in the same
 # folder there. Needs Docker. On a Mac with Apple silicon it takes minutes.
 #
-# The crate reads documents with the crate in ../skmtc-lint, so the build
-# takes the sources of both.
-#
 # For a build to try out, `cargo build --release --lib --target
 # wasm32-unknown-unknown` is enough. Its sum is not the one of the CLI.
 set -eu
@@ -23,18 +20,15 @@ if [ "${SKMTC_OVERLAYS_IN_CONTAINER:-}" != 1 ]; then
   exec docker run --rm --platform linux/amd64 \
     -e SKMTC_OVERLAYS_IN_CONTAINER=1 \
     -v "$here":/src/skmtc-overlays:ro \
-    -v "$here/../skmtc-lint":/src/skmtc-lint:ro \
     -v "$here/target/wasm-out":/out \
     "rust:$RUST_VERSION" sh /src/skmtc-overlays/build-wasm.sh
 fi
 
 # In the container: a copy of the sources in folders of their own, so that
 # nothing of the host's target folders is read or written.
-mkdir -p /build/skmtc-overlays /build/skmtc-lint
+mkdir -p /build/skmtc-overlays
 cd /src/skmtc-overlays
 cp -R Cargo.toml Cargo.lock src /build/skmtc-overlays/
-cd /src/skmtc-lint
-cp -R Cargo.toml Cargo.lock src /build/skmtc-lint/
 cd /build/skmtc-overlays
 rustup target add wasm32-unknown-unknown >/dev/null 2>&1
 cargo build --release --lib --target wasm32-unknown-unknown --locked

@@ -6,7 +6,7 @@
  * the repository. A crate also changes the build of each crate that uses it,
  * so a sync of a crate also builds the crates that depend on it:
  *
- *   skmtc-lint      -> skmtc-lint, skmtc-overlays, skmtc-convert
+ *   skmtc-lint      -> skmtc-lint
  *   skmtc-overlays  -> skmtc-overlays, skmtc-convert
  *   skmtc-convert   -> skmtc-convert
  *
@@ -53,7 +53,7 @@ export const crates: Crate[] = [
   },
   {
     name: 'skmtc-overlays',
-    dependsOn: ['skmtc-lint'],
+    dependsOn: [],
     wasm: 'skmtc_overlays.wasm',
     cliDir: 'deno/cli/overlays',
     extraFiles: []

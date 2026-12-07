@@ -4,8 +4,7 @@ name: skmtc-convert
 # build of it that the CLI ships (`deno/cli/convert/skmtc_convert.wasm`). The
 # job checks that the crate passes its tests, and that the file in the CLI is
 # a build of this crate. The crate has its JSON value from the crate in
-# `skmtc-overlays/`, which reads YAML with the crate in `skmtc-lint/`, so a
-# change to either changes the build too.
+# `skmtc-overlays/`, so a change there changes the build too.
 
 on:
   push:
@@ -13,7 +12,6 @@ on:
     paths:
       - 'skmtc-convert/**'
       - 'skmtc-overlays/**'
-      - 'skmtc-lint/**'
       - 'deno/cli/convert/**'
       - '.github/workflows/skmtc-convert.yml'
   pull_request:
@@ -21,7 +19,6 @@ on:
     paths:
       - 'skmtc-convert/**'
       - 'skmtc-overlays/**'
-      - 'skmtc-lint/**'
       - 'deno/cli/convert/**'
       - '.github/workflows/skmtc-convert.yml'
 

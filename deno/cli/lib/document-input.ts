@@ -1,4 +1,5 @@
-import { stringToSchema, toV3Document } from '@skmtc/convert'
+import { toV3Document } from '@skmtc/convert'
+import { isOasDocument, readDocument } from '@/lib/read-document.ts'
 import type { SkmtcDocumentInput } from '@skmtc/core/SkmtcDocument'
 import { fileTypeToProtocol, type FileType } from '@/lib/types.ts'
 
@@ -22,8 +23,13 @@ export const toDocumentInput = async (
   const protocol = fileTypeToProtocol(fileType)
   switch (protocol) {
     case 'oas': {
-      const documentObject = await toV3Document(stringToSchema(schemaContents))
-      return { type: 'oas', value: documentObject }
+      const parsed = await readDocument(schemaContents)
+
+      if (!isOasDocument(parsed)) {
+        throw new Error('The document is not an OpenAPI document: it has no `openapi` and no `swagger` field')
+      }
+
+      return { type: 'oas', value: await toV3Document(parsed) }
     }
     default: {
       const _exhaustive: never = protocol

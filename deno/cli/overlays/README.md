@@ -7,17 +7,16 @@ in `skmtc-overlays/` at the root of this repository, made with
 `skmtc-overlays/build-wasm.sh`.
 
 - Rust: 1.100.0
-- Size: 884,997 bytes
-- SHA-256: `f45e5624cd433c2426d61f71595fd160c411ce48880da23c2d612c4b7709d797`
+- Size: 830,209 bytes
+- SHA-256: `0510bfe2986469a07e6be8cc575bfd9f8a05ee7c1b543d10a500affe85fbd71c`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-overlays` workflow runs the
 same script and compares the sum of its build with the sum above. A change to
 the crate that does not put a new build here fails that job.
 
-The crate reads documents with the crate in `skmtc-lint/`, so a change to
-`skmtc-lint/` changes this build too. The workflow also runs for those
-changes.
+The module also reads YAML for the CLI: `lib/read-document.ts` gives it a
+YAML document and gets JSON.
 
 The module is in part a translation of other projects:
 
@@ -26,9 +25,9 @@ The module is in part a translation of other projects:
   [openapi-overlays-js](https://github.com/lornajane/openapi-overlays-js) by
   Lorna Mitchell (Apache-2.0). The JSONPath is not a translation: it is
   written from RFC 9535.
-- The YAML reader is the one of `skmtc-lint`.
-  `../lint/THIRD_PARTY_NOTICES.md` has the copyright notices and licenses of
-  the projects that it is a translation of.
+- The YAML reader is not a translation. It reads the syntax with the
+  [saphyr-parser](https://github.com/saphyr-rs/saphyr) crate (MIT or
+  Apache-2.0), and the crate gives each node its YAML 1.2 value.
 
 `wasm-file.test.ts` checks the size and the sum against this file.
 

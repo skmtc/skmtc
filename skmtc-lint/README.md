@@ -6,8 +6,7 @@ Cloudflare Workers, which allow 128 MB of memory and no `new Function`.
 
 `skmtc lint` runs the wasm build of this crate. To put a new build into the
 CLI, run `deno task wasm-sync skmtc-lint` in `deno/` (it needs Docker), then
-run the tests that `deno/cli/lint/README.md` names. The sync also builds
-`skmtc-overlays` and `skmtc-convert`, which use this crate. The crate was
+run the tests that `deno/cli/lint/README.md` names. The crate was
 named skmtc-lint before it moved into this repository.
 
 Status: all 57 `spectral:oas` rules (46 of them recommended) in

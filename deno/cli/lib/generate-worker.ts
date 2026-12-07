@@ -58,15 +58,22 @@ export const generateWithWorker = ({
 
       switch (type) {
         case 'READY': {
-          const document = await toDocumentInput(schemaContents, fileType)
-          worker.postMessage({
-            type: 'GENERATE',
-            payload: {
-              document,
-              clientSettings,
-              attribution
-            }
-          })
+          // An error here is in a message handler, so nothing catches it:
+          // without the catch it ends the process.
+          try {
+            const document = await toDocumentInput(schemaContents, fileType)
+            worker.postMessage({
+              type: 'GENERATE',
+              payload: {
+                document,
+                clientSettings,
+                attribution
+              }
+            })
+          } catch (error) {
+            worker.terminate()
+            reject(error)
+          }
           break
         }
 
