@@ -303,7 +303,9 @@ class CliPositionalKind {
 
 /** Arguments for {@link CliPropertyField}. */
 type CliPropertyFieldArgs = {
-  /** The property's path in the body: `['location', 'lat']` for a nested one (spec R17). */
+  /** The property's own name: `lat`. */
+  name: string
+  /** The property's path in the body, which ends with its name: `['location', 'lat']` for a nested one (spec R17). */
   path: string[]
   /** The flag words of the object the property is in, for a nested one: `location`. */
   prefix: CliWords | undefined
@@ -330,10 +332,12 @@ type CliPropertyFieldArgs = {
  * {@link CliPropertyRename}).
  */
 export class CliPropertyField extends CliField {
-  constructor({ path, prefix, schema, required, override = {}, conflicts, implies, choices }: CliPropertyFieldArgs) {
+  constructor(
+    { name: wire, path, prefix, schema, required, override = {}, conflicts, implies, choices }: CliPropertyFieldArgs,
+  ) {
     const document = new SchemaDocument({ schema })
     const name = new CliFieldName({
-      wire: path.at(-1) ?? '',
+      wire,
       rename: new CliPropertyRename({ override, extensionFields: schema.extensionFields }).name,
       prefix,
     })

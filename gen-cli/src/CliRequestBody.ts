@@ -61,12 +61,13 @@ type PropertyVersion = {
   schema: OasSchema | OasRef<'schema'> | CustomValue
   steps: boolean[]
   /**
-   * In a union property (R17b): the property's schema in each of that union's
-   * members. An object child takes the properties of all of them together, as
-   * cf's `deepMergeObjects` does: `--source-secret-client-email` in
-   * `r2 super-slurper jobs create` is in the GCS member's `secret` only.
+   * The schemas an object child takes its properties from: `schema` alone, or,
+   * in a union property (R17b), the property's schema in each of that union's
+   * members, together, as cf's `deepMergeObjects` does:
+   * `--source-secret-client-email` in `r2 super-slurper jobs create` is in the
+   * GCS member's `secret` only.
    */
-  alternatives?: (OasSchema | OasRef<'schema'> | CustomValue)[]
+  alternatives: (OasSchema | OasRef<'schema'> | CustomValue)[]
 }
 
 /** One field option, with its property's version in each member that has its whole path. */
@@ -86,22 +87,30 @@ type LeafConstraint = {
   implies: string[]
 }
 
-/** The properties of a body schema, which of them it requires, and which cannot go together. */
-type BodyPropertiesShape = {
-  properties: BodyProperty[]
-  required: readonly string[]
-  /** By property name: the properties that no member has together with it (spec R17). */
-  conflicts: Record<string, string[]>
-  /** By property name: the enum values that the members of a union give the property, merged. */
-  choices: Record<string, Scalar[]>
+/** One property of a body schema, and what the members of the body say about it. */
+type BodyPropertyShape = {
+  name: string
+  /** Its schema in the first member that has it. */
+  schema: OasSchema | OasRef<'schema'> | CustomValue
+  /** Whether every member requires it. */
+  required: boolean
+  /** The properties that no member has together with it (spec R17). */
+  conflicts: string[]
+  /** The enum values that the members of a union give the property, merged, if any. */
+  choices: Scalar[] | undefined
   /**
-   * By property name: the properties that every member with it requires, when
-   * not every member requires them (cf's `implies`): Cloudflare's automatic
-   * platform optimization setting needs all six of its values.
+   * The properties that every member with it requires, when not every member
+   * requires them (cf's `implies`): Cloudflare's automatic platform
+   * optimization setting needs all six of its values.
    */
-  implies: Record<string, string[]>
-  /** By property name: its schema in each member that has it. */
-  versions: Record<string, PropertyVersion[]>
+  implies: string[]
+  /** Its schema in each member that has it. */
+  versions: PropertyVersion[]
+}
+
+/** The properties of a body schema, with what it requires and what cannot go together. */
+type BodyPropertiesShape = {
+  properties: BodyPropertyShape[]
   /** Whether the body is a union: its options then conflict and imply by their members (spec R17a). */
   union: boolean
   /** Whether a member requires a property, so the members are distinct shapes whose options conflict. */
@@ -228,42 +237,32 @@ class CliUnionProperties {
       members.filter((member) => member.properties.some(([property]) => property === name))
 
     this.shape = {
-      properties,
-      required,
-      conflicts: Object.fromEntries(names.map((name) => {
-        const together = members.filter((member) => member.properties.some(([property]) => property === name))
+      properties: properties.map(([name, schema]) => {
+        const together = containing(name)
 
-        return [
+        return {
           name,
-          distinct
+          schema,
+          required: required.includes(name),
+          conflicts: distinct
             ? names.filter((other) =>
               other !== name && !together.some((member) => member.properties.some(([property]) => property === other))
             )
             : [],
-        ]
-      })),
-      choices: Object.fromEntries(names.flatMap((name) => {
-        const choices = new CliMergedChoices({ name, members }).choices
-
-        return choices === undefined ? [] : [[name, choices]]
-      })),
-      implies: Object.fromEntries(names.map((name) => [
-        name,
-        names.filter((other) =>
-          other !== name && !required.includes(other) &&
-          containing(name).every((member) => member.required.includes(other))
-        ),
-      ])),
-      versions: Object.fromEntries(names.map((name) => [
-        name,
-        members.flatMap((member, index) =>
-          member.properties.filter(([property]) => property === name).map(([, schema]) => ({
-            member: index,
-            schema,
-            steps: [member.required.includes(name)],
-          }))
-        ),
-      ])),
+          choices: new CliMergedChoices({ name, members }).choices,
+          implies: names.filter((other) =>
+            other !== name && !required.includes(other) && together.every((member) => member.required.includes(other))
+          ),
+          versions: members.flatMap((member, index) =>
+            member.properties.filter(([property]) => property === name).map(([, version]) => ({
+              member: index,
+              schema: version,
+              steps: [member.required.includes(name)],
+              alternatives: [version],
+            }))
+          ),
+        }
+      }),
       union: true,
       distinct,
     }
@@ -294,29 +293,24 @@ class CliBodyProperties {
         const member = new CliObjectMember({ schema: object })
 
         return {
-          properties: member.properties,
-          required: member.required,
-          conflicts: {},
-          choices: {},
-          implies: {},
-          versions: Object.fromEntries(member.properties.map(([name, schema]) => [
-            name,
-            [{ member: 0, schema, steps: [member.required.includes(name)] }],
-          ])),
+          properties: member.properties.map(([name, schema]) => {
+            const required = member.required.includes(name)
+
+            return {
+              name,
+              schema,
+              required,
+              conflicts: [],
+              choices: undefined,
+              implies: [],
+              versions: [{ member: 0, schema, steps: [required], alternatives: [schema] }],
+            }
+          }),
           union: false,
           distinct: false,
         }
       })
-      .otherwise(() => ({
-        properties: [],
-        required: [],
-        conflicts: {},
-        choices: {},
-        implies: {},
-        versions: {},
-        union: false,
-        distinct: false,
-      }))
+      .otherwise(() => ({ properties: [], union: false, distinct: false }))
   }
 }
 
@@ -325,12 +319,12 @@ type CliLeafConstraintsArgs = {
   leaves: CliLeaf[]
   /** Whether a member requires a property, so that options of different members conflict. */
   distinct: boolean
-  /** By top-level property name: the members that have it. */
-  versions: Record<string, PropertyVersion[]>
+  /** The union's properties, each with the members that have it. */
+  properties: BodyPropertyShape[]
   /**
    * Where the union's properties are in each option's path: 0 for a union
-   * body, the property's depth for a union property (R17b), so `versions`
-   * is read at that segment.
+   * body, the property's depth for a union property (R17b), so the property
+   * of an option is the one with the name at that segment.
    */
   depth: number
 }
@@ -339,11 +333,18 @@ type CliLeafConstraintsArgs = {
 const mergeConstraints = (
   a: Record<string, LeafConstraint>,
   b: Record<string, LeafConstraint>,
-): Record<string, LeafConstraint> =>
-  Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((wire) => [wire, {
-    conflicts: [...new Set([...(a[wire]?.conflicts ?? []), ...(b[wire]?.conflicts ?? [])])],
-    implies: [...new Set([...(a[wire]?.implies ?? []), ...(b[wire]?.implies ?? [])])],
-  }]))
+): Record<string, LeafConstraint> => {
+  const all = [...Object.entries(a), ...Object.entries(b)]
+
+  return Object.fromEntries(all.map(([wire]) => {
+    const own = all.filter(([other]) => other === wire).map(([, constraint]) => constraint)
+
+    return [wire, {
+      conflicts: [...new Set(own.flatMap(({ conflicts }) => conflicts))],
+      implies: [...new Set(own.flatMap(({ implies }) => implies))],
+    }]
+  }))
+}
 
 /** How many steps two paths share from the body: `location.lat` and `location.long` share 1. */
 const toSharedSteps = (path: string[], other: string[]): number => {
@@ -375,18 +376,17 @@ const toSharedSteps = (path: string[], other: string[]): number => {
 class CliLeafConstraints {
   byWire: Record<string, LeafConstraint>
 
-  constructor({ leaves, distinct, versions, depth }: CliLeafConstraintsArgs) {
+  constructor({ leaves, distinct, properties, depth }: CliLeafConstraintsArgs) {
+    const toMembers = (versions: PropertyVersion[]): Set<number> => new Set(versions.map(({ member }) => member))
+    /** The members that have the option's property. */
+    const toTopMembers = (leaf: CliLeaf): Set<number> =>
+      toMembers(properties.filter(({ name }) => name === leaf.path[depth]).flatMap(({ versions }) => versions))
     // By members, not versions: a union property gives a member one version for each of its own members.
-    const isMemberSpecific = (leaf: CliLeaf): boolean => {
-      const top = new Set((versions[leaf.path[depth] ?? ''] ?? []).map(({ member }) => member))
-
-      return new Set(leaf.versions.map(({ member }) => member)).size < top.size
-    }
-    const memberCount = new Set(Object.values(versions).flat().map(({ member }) => member)).size
+    const isMemberSpecific = (leaf: CliLeaf): boolean => toMembers(leaf.versions).size < toTopMembers(leaf).size
+    const memberCount = toMembers(properties.flatMap(({ versions }) => versions)).size
     // An option whose top-level property only some members have, as `from` in Cloudflare's
     // workflow restart. One that every member has is checked by its object's group (R36).
-    const isInSomeMembers = (leaf: CliLeaf): boolean =>
-      new Set((versions[leaf.path[depth] ?? ''] ?? []).map(({ member }) => member)).size < memberCount
+    const isInSomeMembers = (leaf: CliLeaf): boolean => toTopMembers(leaf).size < memberCount
 
     this.byWire = Object.fromEntries(leaves.filter((leaf) => isMemberSpecific(leaf) || isInSomeMembers(leaf)).map((leaf) => {
       const members = leaf.versions.map(({ member }) => member)
@@ -470,18 +470,19 @@ class BodyFieldOptions {
 
   constructor({ schema, parameterNames, overrides, flatten }: BodyFieldOptionsArgs) {
     const shape = new CliBodyProperties({ schema }).shape
-    const properties = shape.properties.filter(([name]) => !parameterNames.has(name))
+    const properties = shape.properties.filter(({ name }) => !parameterNames.has(name))
     const toParts = (constraints: Record<string, LeafConstraint>): CliPropertyFields[] =>
-      properties.map(([name]) =>
+      properties.map(({ name, versions, required, conflicts, implies, choices }) =>
         new CliPropertyFields({
+          name,
           path: [name],
           prefix: undefined,
-          versions: shape.versions[name] ?? [],
-          required: shape.required.includes(name),
+          versions,
+          required,
           overrides,
-          conflicts: shape.conflicts[name] ?? [],
-          implies: shape.implies[name] ?? [],
-          choices: shape.choices[name],
+          conflicts,
+          implies,
+          choices,
           constraints,
           flatten,
         })
@@ -492,7 +493,7 @@ class BodyFieldOptions {
         new CliLeafConstraints({
           leaves: first.flatMap(({ leaves }) => leaves),
           distinct: shape.distinct,
-          versions: shape.versions,
+          properties: shape.properties,
           depth: 0,
         }).byWire,
       )
@@ -585,6 +586,7 @@ class RawBodyContent implements BodyContent {
         .with(P.union(undefined, { type: 'custom' }), () => [])
         .otherwise((resolved) => [
           new CliPropertyField({
+            name,
             path: [name],
             prefix: undefined,
             schema: resolved,
@@ -725,7 +727,9 @@ const isFileSchema = (schema: OasSchema | OasRef<'schema'> | CustomValue | undef
 
 /** Arguments for {@link CliPropertyFields}. */
 type CliPropertyFieldsArgs = {
-  /** The property's path in the body: `['location', 'lat']`. */
+  /** The property's own name: `lat`. */
+  name: string
+  /** The property's path in the body, which ends with its name: `['location', 'lat']`. */
   path: string[]
   /** The flag words of the object the property is in, for a nested one. */
   prefix: CliWords | undefined
@@ -853,7 +857,7 @@ class SinglePropertyField implements FieldsPart {
   leaves: CliLeaf[]
 
   constructor(
-    { path, prefix, versions, required, overrides, conflicts, implies, choices, constraints, schema }:
+    { name, path, prefix, versions, required, overrides, conflicts, implies, choices, constraints, schema }:
       SinglePropertyFieldArgs,
   ) {
     const wire = path.join('.')
@@ -861,6 +865,7 @@ class SinglePropertyField implements FieldsPart {
 
     this.fields = [
       new CliPropertyField({
+        name,
         path,
         prefix,
         schema,
@@ -900,7 +905,7 @@ class ObjectPropertyFields implements FieldsPart {
     const { path, versions, flatten } = args
     // A union property's child (R17b): the object of each of the union's members, together.
     const objects = versions.flatMap((version) =>
-      (version.alternatives ?? [version.schema]).flatMap((schema) =>
+      version.alternatives.flatMap((schema) =>
         match(schema.resolve())
           .returnType<ObjectVersion[]>()
           .with({ type: 'object' }, (resolved) => [{ version, object: resolved }])
@@ -935,11 +940,11 @@ class FlattenedObjectFields implements FieldsPart {
   leaves: CliLeaf[]
 
   constructor(
-    { path, prefix, required, overrides, conflicts, implies, constraints, flatten, object, objects, names }:
+    { name, path, prefix, required, overrides, conflicts, implies, constraints, flatten, object, objects, names }:
       FlattenedObjectFieldsArgs,
   ) {
     const words = new CliNestedWords({
-      name: path.at(-1) ?? '',
+      name,
       prefix,
       override: overrides[path.join('.')],
       extensionFields: object.extensionFields,
@@ -947,17 +952,17 @@ class FlattenedObjectFields implements FieldsPart {
     const members = objects.map(({ object: member }) => new CliObjectMember({ schema: member }))
     const part = toFieldsPart(names.map((childName) =>
       new CliPropertyFields({
+        name: childName,
         path: [...path, childName],
         prefix: words,
-        versions: objects.flatMap(({ version, object: member }) => {
-          const child = member.properties[childName]
-
-          return child === undefined ? [] : [{
+        versions: objects.flatMap(({ version, object: member }) =>
+          Object.entries(member.properties).filter(([property]) => property === childName).map(([, child]) => ({
             member: version.member,
             schema: child,
             steps: [...version.steps, member.required.includes(childName)],
-          }]
-        }),
+            alternatives: [child],
+          }))
+        ),
         required: required && objects.every(({ object: member }) => member.required.includes(childName)),
         overrides,
         conflicts,
@@ -1024,12 +1029,12 @@ class FlattenedUnionFields implements FieldsPart {
   leaves: CliLeaf[]
 
   constructor(
-    { path, prefix, versions, required, overrides, conflicts, constraints, flatten, union, members }:
+    { name, path, prefix, versions, required, overrides, conflicts, constraints, flatten, union, members }:
       FlattenedUnionFieldsArgs,
   ) {
     const shape = new CliUnionProperties({ members: members.map((schema) => new CliObjectMember({ schema })) }).shape
     const words = new CliNestedWords({
-      name: path.at(-1) ?? '',
+      name,
       prefix,
       override: overrides[path.join('.')],
       extensionFields: union.extensionFields,
@@ -1039,9 +1044,10 @@ class FlattenedUnionFields implements FieldsPart {
       constraints,
       new UnionInnerConstraints({ path, words, shape, overrides, flatten }).byWire,
     )
-    const part = toFieldsPart(shape.properties.map(([childName, child]) =>
+    const part = toFieldsPart(shape.properties.map((child) =>
       new CliPropertyFields({
-        path: [...path, childName],
+        name: child.name,
+        path: [...path, child.name],
         prefix: words,
         // This union's own members conflict and imply by `shape`. For the body's members, each option
         // inside it belongs to the members whose version is a union too: in `hyperdrive create` the
@@ -1053,15 +1059,15 @@ class FlattenedUnionFields implements FieldsPart {
           )
         ).map((version) => ({
           member: version.member,
-          schema: child,
-          steps: [...version.steps, shape.required.includes(childName)],
-          alternatives: (shape.versions[childName] ?? []).map(({ schema }) => schema),
+          schema: child.schema,
+          steps: [...version.steps, child.required],
+          alternatives: child.versions.map(({ schema }) => schema),
         })),
-        required: required && shape.required.includes(childName),
+        required: required && child.required,
         overrides,
-        conflicts: [...conflicts, ...toWires(shape.conflicts[childName] ?? [])],
-        implies: toWires(shape.implies[childName] ?? []),
-        choices: shape.choices[childName],
+        conflicts: [...conflicts, ...toWires(child.conflicts)],
+        implies: toWires(child.implies),
+        choices: child.choices,
         constraints: withInner,
         flatten,
       })
@@ -1096,28 +1102,28 @@ class UnionInnerConstraints {
 
   constructor({ path, words, shape, overrides, flatten }: UnionInnerConstraintsArgs) {
     this.byWire = new CliLeafConstraints({
-      leaves: shape.properties.flatMap(([childName]) =>
+      leaves: shape.properties.flatMap((child) =>
         new CliPropertyFields({
-          path: [...path, childName],
+          name: child.name,
+          path: [...path, child.name],
           prefix: words,
-          versions: (shape.versions[childName] ?? []).map((version) => ({
-            member: version.member,
-            schema: version.schema,
+          versions: child.versions.map((version) => ({
+            ...version,
             // The steps above the union are given: every member is inside them.
             steps: [...path.map(() => true), ...version.steps],
           })),
           // As cf's `requiredProperty`: required within the union, whether or not the body requires it.
-          required: shape.required.includes(childName),
+          required: child.required,
           overrides,
           conflicts: [],
           implies: [],
-          choices: shape.choices[childName],
+          choices: child.choices,
           constraints: {},
           flatten,
         }).leaves
       ),
       distinct: shape.distinct,
-      versions: shape.versions,
+      properties: shape.properties,
       depth: path.length,
     }).byWire
   }
@@ -1134,9 +1140,9 @@ class CliPropertyFields implements FieldsPart {
   leaves: CliLeaf[]
 
   constructor(args: CliPropertyFieldsArgs) {
-    const { path, versions, overrides, flatten } = args
+    const { name, path, versions, overrides, flatten } = args
     const option = new PropertyOptionSchema({
-      name: path.at(-1) ?? '',
+      name,
       schema: versions[0]?.schema,
       override: overrides[path.join('.')],
       multipartPart: !flatten && path.length === 1,
