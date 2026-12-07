@@ -55,6 +55,10 @@ A target is a JSONPath of RFC 9535. It starts with `$`. Write a name
 that has a `-` or a `/` in brackets: `$.info['x-status']`. See
 [JSONPath](../../reference/cli/overlay.md#jsonpath).
 
+In a YAML file, put a target in quotes when it is in a `{ }` mapping
+and has a `[`, a `]` or a `,`. YAML does not read it without the
+quotes.
+
 The targets are paths into the document as its author wrote it. For a
 Swagger 2 document, write them for the Swagger 2 document, not for the
 OpenAPI 3 document that Skmtc converts it to.

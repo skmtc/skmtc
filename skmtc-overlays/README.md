@@ -97,37 +97,38 @@ the first run in a new process, which is what one run of the CLI pays.
 `harness/overlays/`: `fixes` changes a few known places, and `sweep`
 has targets with `..` that look at every value.
 
-The numbers are from the build before the JSONPath of RFC 9535 and
-Overlay 1.1 and 1.2. Nobody measured again after that change.
-
-Measured on 2026-12-02 on a MacBook with Apple silicon, Deno 2.9.8.
-Other work ran on the machine, so each time is the lowest of 4 to 6
-processes:
+Measured on 2026-12-07 on a MacBook with Apple silicon, with the build
+that the CLI ships (the JSONPath of RFC 9535, Overlay 1.0 to 1.2). Other
+work ran on the machine, so each time is the lowest of 5 processes:
 
 | Document | Overlay | TypeScript first | wasm first | TypeScript warm | wasm warm |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI, YAML, 2.3 MB | `fixes` | 66 ms | 91 ms | 52 ms | 63 ms |
-| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 92 ms | over 120 s | 60 ms |
-| Reapit, JSON, 2.4 MB | `fixes` | 41 ms | 38 ms | 30 ms | 25 ms |
-| Reapit, JSON, 2.4 MB | `sweep` | over 120 s | 42 ms | over 120 s | 26 ms |
-| GitHub, JSON, 11.6 MB | `fixes` | 206 ms | 113 ms | 160 ms | 87 ms |
-| GitHub, JSON, 11.6 MB | `sweep` | fails | 103 ms | fails | 78 ms |
+| OpenAI, YAML, 2.3 MB | `fixes` | 65 ms | 90 ms | 50 ms | 60 ms |
+| OpenAI, YAML, 2.3 MB | `sweep` | over 120 s | 91 ms | over 120 s | 60 ms |
+| Reapit, JSON, 2.4 MB | `fixes` | 40 ms | 38 ms | 28 ms | 24 ms |
+| Reapit, JSON, 2.4 MB | `sweep` | over 120 s | 46 ms | over 120 s | 28 ms |
+| GitHub, JSON, 11.6 MB | `fixes` | 197 ms | 108 ms | 155 ms | 85 ms |
+| GitHub, JSON, 11.6 MB | `sweep` | fails | 113 ms | fails | 87 ms |
+
+The TypeScript times of the `sweep` rows are from 2026-12-02. Nobody
+measured them again: the TypeScript package did not change.
 
 For `fixes`, the two give the same document in each row.
 
 What the numbers say:
 
-- **The actions take about 1 ms here.** The native command applies
-  `fixes` and `sweep` to the GitHub document in 11 ms. The rest of the
-  time is the cost to read the document, write it as JSON, and parse
-  that JSON in JavaScript.
+- **The actions are a small part of the time.** The native command
+  applies `fixes` to the GitHub document in 1 ms and `sweep` in 12 ms.
+  The rest of the time is the cost to read the document, write it as
+  JSON, and parse that JSON in JavaScript.
 - **For a JSON document the module is faster**: 1.1 times for 2.4 MB
   and 1.8 times for 11.6 MB, on the first run.
 - **For a YAML document with a usual overlay the module is slower**, by
   about 25 ms on the first run for 2.3 MB. The CLI reads the YAML with
   the parser of a run with no overlays, and then the module reads the
   JSON of it (see "YAML in the CLI"). With the YAML read in the module,
-  the first run takes 64 ms.
+  the first run took 64 ms on 2026-12-02, with the build before this
+  one.
 - **For a target with `..` the TypeScript package is not usable on a
   large document.** A `remove` there looks at the full document again
   after each removal. On the GitHub document its search stops with
