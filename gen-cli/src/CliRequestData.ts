@@ -1,4 +1,5 @@
 import type { GenerateContextType, OasOperation } from '@skmtc/core'
+import { omitNothing } from './omitNothing.ts'
 import type { CliOption } from './CliOption.ts'
 import type { CliBodyMedia, CliRawParts, CliRequestBody } from './CliRequestBody.ts'
 import { CliWords } from './CliWords.ts'
@@ -168,7 +169,7 @@ export class CliRequestData {
       binaryOutput,
     }: CliRequestDataArgs,
   ) {
-    const requirements = operation.security ?? new OpenApiDocument({ context }).value.security ?? []
+    const requirements = omitNothing(operation.security) ?? new OpenApiDocument({ context }).value.security ?? []
     const { positionals, sent: fields } = inputs
     const options = inputs.options.filter(({ field }) => field.location !== 'body')
     const bodyOptions = inputs.options.filter(({ field }) => field.location === 'body')

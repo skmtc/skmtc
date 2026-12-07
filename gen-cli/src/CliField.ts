@@ -1,4 +1,5 @@
 import type { OasParameter, OasSchema } from '@skmtc/core'
+import { omitNothing } from './omitNothing.ts'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
@@ -166,10 +167,10 @@ class SchemaDocument {
   constructor({ schema }: SchemaDocumentArgs) {
     const forgeSchema = new ForgeSchemaExtensions({ extensionFields: schema.extensionFields })
 
-    this.description = schema.description ?? ''
+    this.description = omitNothing(schema.description) ?? ''
     this.deprecated = 'deprecated' in schema && schema.deprecated === true
     this.sensitive = forgeSchema.sensitive ?? false
-    this.shownDefault = 'default' in schema ? schema.default : undefined
+    this.shownDefault = 'default' in schema ? omitNothing(schema.default) : undefined
     this.problems = forgeSchema.problems
   }
 }
@@ -216,7 +217,7 @@ class ParameterDocument {
       .otherwise(() => 'query')
     this.rename = forgeParameter.name
     this.required = parameter.required ?? parameter.location === 'path'
-    this.description = parameter.description ?? schemaDocument.description
+    this.description = omitNothing(parameter.description) ?? schemaDocument.description
     this.deprecated = parameter.deprecated ?? false
     this.sensitive = schemaDocument.sensitive
     this.explode = parameter.explode ?? true

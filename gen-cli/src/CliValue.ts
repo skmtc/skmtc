@@ -1,6 +1,7 @@
 import type { GenerateContextType, OasSchema, OasUnion } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
+import { omitNothing } from './omitNothing.ts'
 import type { CliField } from './CliField.ts'
 import { CliUnionMembers } from './CliRequestBody.ts'
 import type { FromFile, Scalar } from './enrichments.ts'
@@ -241,7 +242,7 @@ class CliUnionValue {
       members.length > 0 && members.every(({ type }) => types.includes(type))
     const enums = members.map((member) =>
       match(member)
-        .with({ type: 'string' }, ({ enums: values }) => values)
+        .with({ type: 'string' }, ({ enums: values }) => omitNothing(values))
         .otherwise(() => undefined)
     )
 

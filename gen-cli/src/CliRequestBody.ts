@@ -9,6 +9,7 @@ import {
   type OasUnion,
 } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
+import { omitNothing } from './omitNothing.ts'
 import { CliFieldName, CliPropertyField, CliPropertyRename } from './CliField.ts'
 import { CliWords } from './CliWords.ts'
 import type { PropertyOverride, Scalar } from './enrichments.ts'
@@ -87,7 +88,7 @@ type LeafConstraint = {
 /** The properties of a body schema, which of them it requires, and which cannot go together. */
 type BodyPropertiesShape = {
   properties: BodyProperty[]
-  required: string[]
+  required: readonly string[]
   /** By property name: the properties that no member has together with it (spec R17). */
   conflicts: Record<string, string[]>
   /** By property name: the enum values that the members of a union give the property, merged. */
@@ -115,13 +116,13 @@ type CliObjectMemberArgs = {
 /** The properties of one object schema, and the names it requires. */
 type ObjectMemberShape = {
   properties: BodyProperty[]
-  required: string[]
+  required: readonly string[]
 }
 
 /** The properties and required names of an object schema. Any other schema has none. */
 class CliObjectMember {
   properties: BodyProperty[]
-  required: string[]
+  required: readonly string[]
 
   constructor({ schema }: CliObjectMemberArgs) {
     const shape = match(schema)
@@ -690,7 +691,7 @@ export class CliRequestBody {
     this.defaultMediaType = media.defaultMediaType
     this.supported = !this.present || this.mediaTypes.length > 0
     this.required = requestBody?.required ?? false
-    this.description = (requestBody?.description ?? '').trim()
+    this.description = (omitNothing(requestBody?.description) ?? '').trim()
     this.schema = content.schema
     this.fields = content.fields
     this.parts = content.parts

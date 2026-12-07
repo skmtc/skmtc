@@ -28,7 +28,12 @@ Deno.test('each refName gets a valid schema name, type name and file, and no two
 })
 
 Deno.test('two files that differ only in case fail the command that would write the second', () => {
-  const clash = run({ document: caseClashDocument })
+  // Core's default from 0.61 puts both definitions in the first file (`merge`). `strict` is the
+  // rule this test holds: the second file fails.
+  const clash = run({
+    document: caseClashDocument,
+    settings: { basePath: './src', generate: { fileCase: 'strict' } },
+  })
   const messages = clash.logs
     .filter(({ level }) => level === 'ERROR')
     .map(({ error, message }) => error?.message ?? message)

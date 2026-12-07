@@ -3,7 +3,7 @@ import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import denoJson from '../deno.json' with { type: 'json' }
 import { CommandDefaults } from './CommandDefaults.ts'
 import { CommandPath } from './CommandPath.ts'
-import { type CommandOptions, type EnrichmentSchema, toEnrichmentSchema } from './enrichments.ts'
+import type { CommandOptions, EnrichmentSchema } from './enrichments.ts'
 
 /**
  * The package's one projection base. A command's identifier and file come
@@ -28,6 +28,4 @@ export const CliCommandBase = toTsOasOperationProjectionBase<EnrichmentSchema, C
   toEnrichmentDefaults({ operation }): EnrichmentSchema {
     return { subject: new CommandDefaults({ operation }).subject, generator: undefined, stack: undefined }
   },
-
-  toEnrichmentSchema,
 })

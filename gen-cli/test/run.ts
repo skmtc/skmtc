@@ -1,10 +1,25 @@
 import { type ClientSettings, StackTrail, toArtifacts, toEnrichmentDefaults } from '@skmtc/core'
 import type { OpenAPIV3 } from 'openapi-types'
+import typescriptEntry from '@skmtc/gen-typescript'
+import zodEntry from '@skmtc/gen-zod'
 import commanderEntry from '../mod.ts'
 
 export const id = '@skmtc/gen-cli'
 
 type ToArtifactsArgs = Parameters<typeof toArtifacts>[0]
+
+/**
+ * The peers that this generator inserts from. Their entries are in the stack, where core reads
+ * their enrichment schemas, and `skip` names them, so a run writes only the models that a command
+ * inserts.
+ */
+const peers = { [zodEntry.id]: zodEntry, [typescriptEntry.id]: typescriptEntry }
+
+/** `settings`, with the peers added to its `skip`. */
+const withPeersSkipped = (settings: ClientSettings): ClientSettings => ({
+  ...settings,
+  skip: [...(settings.skip ?? []), ...Object.keys(peers)],
+})
 
 /** Arguments for {@link run}. */
 type RunArgs = {
@@ -22,12 +37,14 @@ export const run = ({ document, enrichments, settings }: RunArgs): ReturnType<ty
     spanId: 'fixture',
     startAt: Date.now(),
     document: { type: 'oas', value: document },
-    settings: settings ??
-      { basePath: './src', ...(enrichments === undefined ? {} : { enrichments: { [id]: enrichments } }) },
+    settings: withPeersSkipped(
+      settings ??
+        { basePath: './src', ...(enrichments === undefined ? {} : { enrichments: { [id]: enrichments } }) },
+    ),
     stackTrail: new StackTrail([]),
     silent: true,
     // @ts-expect-error - the map is generic over the enrichment type; one entry is not
-    toGeneratorConfigMap: (): ReturnType<ToArtifactsArgs['toGeneratorConfigMap']> => ({ [id]: commanderEntry }),
+    toGeneratorConfigMap: (): ReturnType<ToArtifactsArgs['toGeneratorConfigMap']> => ({ [id]: commanderEntry, ...peers }),
   })
 
 type EnrichmentDefaultsArgs = Parameters<typeof toEnrichmentDefaults>[0]

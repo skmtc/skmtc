@@ -1,4 +1,4 @@
-import { type Method, toOasOperationEntry } from '@skmtc/core'
+import { type Method, type OasOperationEntry, toOasOperationEntry } from '@skmtc/core'
 import denoJson from '../deno.json' with { type: 'json' }
 import { CliCommandBase } from './base.ts'
 import { CliCommand } from './CliCommand.ts'
@@ -14,7 +14,7 @@ const commandMethods: readonly Method[] = ['get', 'post', 'put', 'patch', 'delet
  * R3a). The command adds itself to its group, and each new group adds itself
  * to its parent, so the entry does nothing else.
  */
-export const commanderEntry = toOasOperationEntry<EnrichmentSchema>({
+export const commanderEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
   // Structure only: the operations a command can be built for. Which of them
@@ -25,7 +25,7 @@ export const commanderEntry = toOasOperationEntry<EnrichmentSchema>({
   },
   toEnrichmentDefaults: CliCommandBase.toEnrichmentDefaults,
   transform({ context, operation, variant }) {
-    const enrichments = CliCommand.toEnrichments({ operation, context, variant })
+    const enrichments = commanderEntry.toEnrichments({ operation, context, variant })
     const aliases = new CommandAliases({ operation, enrichment: enrichments.subject }).aliases
 
     if (aliases === undefined) {

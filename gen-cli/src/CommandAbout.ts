@@ -1,4 +1,5 @@
 import type { OasOperation } from '@skmtc/core'
+import { omitNothing } from './omitNothing.ts'
 import { match } from 'ts-pattern'
 import type { Availability } from './enrichments.ts'
 
@@ -29,9 +30,9 @@ export class CommandAbout {
       .with('alpha', 'beta', 'preview', 'deprecated', 'legacy', (value) => `[${value}]`)
       .otherwise(() => operation.deprecated ? '[deprecated]' : undefined)
 
-    this.description = (operation.description ?? operation.summary ?? '').trim()
+    this.description = (omitNothing(operation.description) ?? omitNothing(operation.summary) ?? '').trim()
 
-    const summary = [label, (operation.summary ?? this.description.split('\n')[0]).trim()]
+    const summary = [label, (omitNothing(operation.summary) ?? this.description.split('\n')[0]).trim()]
       .filter((part) => part !== undefined && part !== '')
       .join(' ')
 

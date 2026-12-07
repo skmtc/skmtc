@@ -1,4 +1,5 @@
 import { type GenerateContextType, toGeneratorEnrichment } from '@skmtc/core'
+import { omitNothing } from './omitNothing.ts'
 import invariant from 'tiny-invariant'
 import denoJson from '../deno.json' with { type: 'json' }
 import { CliWords } from './CliWords.ts'
@@ -36,7 +37,7 @@ class ProgramDocument {
 
     this.name = document.info.title
     this.version = document.info.version
-    this.description = document.info.description
+    this.description = omitNothing(document.info.description)
     this.schemes = Object.keys(document.components?.securitySchemes ?? {})
     this.extensionFields = document.extensionFields
   }

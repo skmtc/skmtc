@@ -1,2 +1,3 @@
 scripts/.cache/
 coverage/
+scripts/measure.ts
