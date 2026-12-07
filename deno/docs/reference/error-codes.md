@@ -553,9 +553,10 @@ Skmtc also checks the `tags` of each operation and webhook, and
 always keeps the operation or webhook. A `tags` that is a string that
 is not empty becomes a list with that one tag. Skmtc does not split
 the string, and logs one warning at `tags`. When `tags` is a different
-value that is not an array, the operation has no tags, and Skmtc logs
-one warning. Skmtc leaves out an entry that is not a string. It keeps
-the other entries and logs one warning at the index of the entry.
+value that is not an array, the operation or webhook has no tags,
+and Skmtc logs one warning. Skmtc leaves out an entry that is not a
+string. It keeps the other entries and logs one warning at the index
+of the entry.
 
 **Typical messages:**
 
@@ -564,7 +565,7 @@ the other entries and logs one warning at the index of the entry.
 - `"tags" must be an array; read the string as one tag`
 - `Operation tag is not a string; left out`
 
-**Example location:** `tags:3`
+**Example location:** `tags:3`, `paths:/pets:get:tags:1`
 
 **Remediation:** Give each tag a string `name`, and write `tags` as
 a list.
