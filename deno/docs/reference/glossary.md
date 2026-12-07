@@ -175,14 +175,6 @@ hit, registers the `Definition`. See
 
 ## E
 
-### Ejected file
-
-A generated file that the user owns. To eject a file, rename it to
-drop the generated suffix and add its export path to
-`settings.ejected`. Generators stop writing it. To return it to
-generation, remove the path and delete the file. See
-[`settings.ejected`](settings/client-json-schema.md#settingsejected-optional).
-
 ### Enrichment
 
 User-supplied configuration in `skmtc.config.json`. Core parses it with

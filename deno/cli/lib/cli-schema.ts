@@ -201,7 +201,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'status',
     description:
-      'Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate — a path in settings.ejected is what makes a file yours) / missing / unverified, plus orphaned files spared from pruning. Read-only.',
+      'Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate) / missing / unverified, plus orphaned files spared from pruning. Read-only.',
     args: ['<project>'],
     flags: [
       { flag: '--json', description: 'Emit structured JSON output.' },

@@ -66,9 +66,6 @@ export const printGenerateResult = ({
         // Artifact keys refused for resolving outside the app root. Always
         // present (empty when nothing was refused) so consumers can pin to it.
         escaped: result.escaped,
-        // Ejected-file drift report — present only when the project
-        // has ejected files, so the field's presence is the signal.
-        ...(result.ejections ? { ejections: result.ejections } : {}),
         errors: result.stats.errors,
         // Pass through ParseIssue verbatim — the shape is stable and
         // documented in `@skmtc/core` as part of the manifest schema.

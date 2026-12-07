@@ -126,10 +126,6 @@ export const printCleanResult = (
         console.log(`  (${result.skipped.length} refused — resolved outside the app root)`)
       }
 
-      if (result.ejected.length > 0) {
-        console.log(`  (${result.ejected.length} ejected — user-owned, never deleted)`)
-      }
-
       if (result.modified.length > 0) {
         const verb = result.dryRun ? 'would be deleted' : 'were deleted'
         console.log(

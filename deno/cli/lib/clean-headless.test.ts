@@ -210,9 +210,9 @@ Deno.test('cleanHeadless - skips dir pruning when basePath is absent', async () 
   }
 })
 
-// --- ejected + modified handling (override/eject arc) -----------------------
+// --- modified handling -------------------------------------------------------
 
-Deno.test('cleanHeadless - spares ejected files and reports modified ones', async () => {
+Deno.test('cleanHeadless - deletes modified files and reports them', async () => {
   const { writeGeneratedFiles } = await import('@/lib/write-generated-files.ts')
   const { cleanHeadless } = await import('@/lib/clean-headless.ts')
   const { join } = await import('@std/path/join')
@@ -229,12 +229,10 @@ Deno.test('cleanHeadless - spares ejected files and reports modified ones', asyn
     const skmtcRootPath = join(tempDir, '.skmtc')
     const projectPath = join(skmtcRootPath, 'my-api')
     const manifestPath = join(projectPath, '.settings', 'manifest.json')
-    const clientSettings = { ejected: ['@/src/owned.ts'] }
 
     writeGeneratedFiles({
       manifestPath,
       artifacts: {
-        'src/owned.ts': 'export const owned = 1\n',
         'src/edited.generated.ts': 'export const edited = 1\n',
         'src/plain.generated.ts': 'export const plain = 1\n'
       },
@@ -243,7 +241,6 @@ Deno.test('cleanHeadless - spares ejected files and reports modified ones', asyn
         traceId: 't',
         spanId: 't',
         files: {
-          'src/owned.ts': { lines: 1, characters: 1, destinationPath: '@/src/owned.ts' },
           'src/edited.generated.ts': {
             lines: 1,
             characters: 1,
@@ -260,8 +257,7 @@ Deno.test('cleanHeadless - spares ejected files and reports modified ones', asyn
         results: {},
         startAt: Date.now(),
         endAt: Date.now()
-      }),
-      clientSettings
+      })
     })
 
     Deno.writeTextFileSync(
@@ -269,24 +265,18 @@ Deno.test('cleanHeadless - spares ejected files and reports modified ones', asyn
       'export const edited = 1 // mine\n'
     )
 
-    // The writer never writes ejected files — on disk it exists because
-    // the eject flow renamed it there. Simulate that.
-    Deno.writeTextFileSync(join(tempDir, 'src/owned.ts'), 'export const owned = 1 // mine\n')
-
     const result = await cleanHeadless({
       projectName: 'my-api',
       dryRun: false,
-      clientSettings,
+      clientSettings: undefined,
       schemaSourceString: undefined,
       stackUrl: undefined,
       skmtcRootPath
     })
 
-    // The ejected file is spared; the modified file is deleted but
-    // reported; the plain file is deleted quietly.
-    assertEquals(result.ejected, ['src/owned.ts'])
+    // The modified file is deleted but reported; the plain file is
+    // deleted quietly.
     assertEquals(result.modified, ['src/edited.generated.ts'])
-    assertEquals(existsSync(join(tempDir, 'src/owned.ts')), true)
     assertEquals(existsSync(join(tempDir, 'src/edited.generated.ts')), false)
     assertEquals(existsSync(join(tempDir, 'src/plain.generated.ts')), false)
     assertEquals(result.deleted.sort(), ['src/edited.generated.ts', 'src/plain.generated.ts'])

@@ -86,10 +86,9 @@ static toExportPath({ operation }): string {
 ```
 
 `toExportPath` can return a path in any form. When the engine makes the
-settings, it does three things to that path. It normalizes the path. It
+settings, it does two things to that path. It normalizes the path. It
 inserts the generated suffix (`.generated`, or
-`settings.generatedSuffix`). If the result is in `settings.ejected`, it
-uses the ejected path. Thus for `@/forms/CreateUser.tsx`, `exportPath`
+`settings.generatedSuffix`). Thus for `@/forms/CreateUser.tsx`, `exportPath`
 is `@/forms/CreateUser.generated.tsx`.
 
 `exportPath` is a `WorkspacePath`, so the Drivers find its file by that
@@ -165,7 +164,7 @@ const settings = new ContentSettings({
     name: projection.toIdentifierName({ operation, enrichments, variant }),
     ...projection.toIdentifierType(operation, context)
   }),
-  // normalized, then suffixed; an ejected path replaces the result
+  // normalized, then suffixed
   exportPath: applyGeneratedSuffixToWorkspacePath(
     normalizeWorkspacePath(projection.toExportPath({ operation, enrichments, variant })),
     generatedSuffix
@@ -219,7 +218,7 @@ const identifier = lang.toIdentifier({
   name,
   ...projection.toIdentifierType(operation, context)
 })
-// normalized, then suffixed; an ejected path replaces the result
+// normalized, then suffixed
 const exportPath = applyGeneratedSuffixToWorkspacePath(
   normalizeWorkspacePath(projection.toExportPath({ operation, enrichments, variant })),
   generatedSuffix

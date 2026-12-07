@@ -105,11 +105,6 @@ export type GenerateLocalResult = {
   protectedPaths: string[]
   /** Artifact keys refused for resolving outside the app root (see `WriteGeneratedFilesResult`). */
   escaped: string[]
-  /**
-   * Drift report for ejected files (see `WriteGeneratedFilesResult`).
-   * Present only when the project has ejected files.
-   */
-  ejections?: WriteGeneratedFilesResult['ejections']
 }
 
 export const generateLocal = async ({
@@ -141,7 +136,7 @@ export const generateLocal = async ({
         stackUrl
       })
 
-    const { protectedPaths, escaped, ejections, onDiskDrift } = writeGeneratedFiles({
+    const { protectedPaths, escaped, onDiskDrift } = writeGeneratedFiles({
       manifestPath,
       artifacts,
       manifest,
@@ -257,8 +252,7 @@ export const generateLocal = async ({
       filePaths: Object.keys(writtenArtifacts),
       anchors: anchorsStats,
       protectedPaths,
-      escaped,
-      ...(ejections ? { ejections } : {})
+      escaped
     }
   } catch (error) {
     console.error(error instanceof Error ? error : 'Failed to generate artifacts')

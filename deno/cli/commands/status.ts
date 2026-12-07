@@ -2,7 +2,11 @@ import { printJsonResult } from '@/lib/project-config.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
 import { failWithRecipe, resolveOutputFormat } from '@/lib/strict-mode.ts'
-import { statusHeadless, type StatusHeadlessResult } from '@/lib/status-headless.ts'
+import {
+  type FileStatus,
+  statusHeadless,
+  type StatusHeadlessResult
+} from '@/lib/status-headless.ts'
 
 type RenderStatusArgs = {
   projectName: string | undefined
@@ -102,20 +106,16 @@ export const printStatusResult = (
 
       const { counts } = result
 
-      const ejectedSegment = counts.ejected > 0 ? `, ${counts.ejected} ejected` : ''
-
       console.log(
         `${result.files.length} generated file(s) in "${result.projectName}": ` +
           `${counts.clean} clean, ${counts.modified} modified, ` +
-          `${counts.missing} missing, ${counts.unverified} unverified${ejectedSegment}.`
+          `${counts.missing} missing, ${counts.unverified} unverified.`
       )
 
-      const listed = result.files.filter(({ status, ejection }) =>
-        verbose ? true : status === 'modified' || (ejection && ejection.state !== 'owned')
-      )
+      const listed = result.files.filter(({ status }) => verbose || status === 'modified')
 
-      for (const { path, status, ejection } of listed) {
-        console.log(`  ${toStatusGlyph(status)} ${path}${toEjectionNote(ejection)}`)
+      for (const { path, status } of listed) {
+        console.log(`  ${toStatusGlyph(status)} ${path}`)
       }
 
       if (counts.modified > 0) {
@@ -123,16 +123,6 @@ export const printStatusResult = (
           `\nModified files carry manual edits — \`generate\` will leave them untouched. ` +
             `Move lasting changes into enrichments or hand-written modules, or revert to resume generation.`
         )
-      }
-
-      if (result.staleEjections.length > 0) {
-        console.log(
-          `\n${result.staleEjections.length} ejected file(s) no longer produced by any ` +
-            `generator (the schema item was removed or renamed; the files stay yours):`
-        )
-        for (const path of result.staleEjections) {
-          console.log(`  E ${path}`)
-        }
       }
 
       if (result.orphaned.length > 0) {
@@ -159,28 +149,7 @@ export const printStatusResult = (
   }
 }
 
-const toEjectionNote = (ejection: StatusHeadlessResult['files'][number]['ejection']): string => {
-  if (!ejection) {
-    return ''
-  }
-
-  switch (ejection.state) {
-    case 'owned':
-      return ''
-    case 're-adoptable':
-      return ' (matches generated output — remove it from settings.ejected to resume generation)'
-    case 'stale':
-      return ' (no longer produced by any generator)'
-    default: {
-      const _exhaustive: never = ejection.state
-      throw new Error(`Unhandled ejection state: ${JSON.stringify(_exhaustive)}`)
-    }
-  }
-}
-
-const toStatusGlyph = (
-  status: 'clean' | 'modified' | 'missing' | 'unverified' | 'ejected'
-): string => {
+const toStatusGlyph = (status: FileStatus): string => {
   switch (status) {
     case 'clean':
       return '✓'
@@ -190,8 +159,6 @@ const toStatusGlyph = (
       return '?'
     case 'unverified':
       return '~'
-    case 'ejected':
-      return 'E'
     default: {
       const _exhaustive: never = status
       throw new Error(`Unhandled status: ${JSON.stringify(_exhaustive)}`)
