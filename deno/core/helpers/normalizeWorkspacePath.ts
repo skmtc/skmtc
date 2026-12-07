@@ -113,8 +113,7 @@ export const toNormalizedWorkspacePath = (
  * filesystem path, so it reads the same on every host. A generator may
  * return one as `@/types/User.ts`, `./types/User.ts`, `/types/User.ts`,
  * `types/User.ts`, or with Windows separators; the engine stores this form
- * and nothing else, so file-map keys, import modules and the ejected lookup
- * always agree. The result is a fixed point, and is typed
+ * and nothing else, so file-map keys and import modules always agree. The result is a fixed point, and is typed
  * {@link WorkspacePath} so that passing it in again does not compile: a
  * value of that type is already in this form.
  *

@@ -52,13 +52,11 @@ version and exits.
 | `overlay` | Apply OpenAPI Overlay documents to an OpenAPI document and print the result (read-only) | [overlay](overlay.md) |
 | `convert` | Convert an OpenAPI document to another version of OpenAPI: 2.0, 3.0, 3.1 or 3.2 (read-only) | [convert](convert.md) |
 
-### Ejected files
+### Generated files
 
 | Command  | Purpose                                                                                        | Reference           |
 | -------- | ---------------------------------------------------------------------------------------------- | ------------------- |
 | `status` | Classify generated files against the lock: clean / manually edited / missing / orphaned (read-only) | [status](status.md) |
-| `eject`  | Take ownership of a generated file — renamed off the generated suffix, never overwritten again | [eject](eject.md)   |
-| `adopt`  | Return an ejected file to generation                                                           | [adopt](adopt.md)   |
 
 ### Maintenance
 

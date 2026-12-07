@@ -29,7 +29,6 @@ import type { ClientSettings } from '@skmtc/core/Settings'
 import { Manifest } from '@/lib/manifest.ts'
 import { toRootPath } from '@/lib/to-root-path.ts'
 import { pruneEmptyDirs, toAnchorDirs } from '@/lib/prune-empty-dirs.ts'
-import { toEjectedArtifactPaths } from '@/lib/write-generated-files.ts'
 import { readGeneratedLock, toGeneratedLockPath } from '@/lib/generated-lock.ts'
 import { classifyDiskFile, type EditDetectionContext } from '@/lib/edit-detection.ts'
 import { resolveFreshArtifacts } from '@/lib/resolve-fresh-artifacts.ts'
@@ -71,8 +70,6 @@ export type CleanHeadlessResult = {
   /** Manifest-recorded paths that resolved outside the app root and
    *  were refused as a safety guard. Empty in normal operation. */
   skipped: string[]
-  /** Ejected (user-owned) paths — never deleted, listed for visibility. */
-  ejected: string[]
   /**
    * Deleted paths that carried manual edits (per the generated lock) —
    * `clean` removes the full generated set including these, but a hand
@@ -116,7 +113,6 @@ export const cleanHeadless = async ({
       deleted: [],
       missing: [],
       skipped: [],
-      ejected: [],
       modified: [],
       removedDirs: [],
       manifestRemoved: false,
@@ -127,10 +123,8 @@ export const cleanHeadless = async ({
   const deleted: string[] = []
   const missing: string[] = []
   const skipped: string[] = []
-  const ejected: string[] = []
   const modified: string[] = []
   const deletedAbsPaths: string[] = []
-  const ejectedArtifactPaths = toEjectedArtifactPaths(clientSettings)
 
   const lock = readGeneratedLock(toGeneratedLockPath(manifestPath))
   const detection: EditDetectionContext = {
@@ -170,16 +164,8 @@ export const cleanHeadless = async ({
     }).edited
   }
 
-  for (const [path, entry] of Object.entries(manifest.contents.files)) {
+  for (const path of Object.keys(manifest.contents.files)) {
     const absolutePath = join(skmtcRootPath, '..', path)
-
-    // Ejected files are the user's — `clean` removes generated output,
-    // and these are no longer generated output. Belt and braces: honor
-    // both the manifest annotation and the skmtc.config.json ejected set.
-    if (entry.ejected || ejectedArtifactPaths.has(path)) {
-      ejected.push(path)
-      continue
-    }
 
     // Containment guard: generated files always live under the app
     // root. A manifest key that escapes it (a stray `..` segment) is
@@ -244,7 +230,6 @@ export const cleanHeadless = async ({
     deleted,
     missing,
     skipped,
-    ejected,
     modified,
     removedDirs,
     manifestRemoved,

@@ -15,10 +15,9 @@ consults it — a `modified` file is a heads-up that the next generate
 will overwrite those edits, not a protection.
 
 `status` resolves the configured schema, builds the project's bundle
-and renders fresh content on demand — the same schema resolution and
-worker invocation `generate` uses — to disambiguate a formatter-config
-change from a hand edit, and to classify ejected files against what the
-generator would currently produce. It builds the bundle it renders with in a temporary directory, from the
+and renders fresh content on demand. These are the same schema
+resolution and worker invocation that `generate` uses. The fresh
+content tells a formatter-config change from a hand edit. It builds the bundle it renders with in a temporary directory, from the
 project's `deno.json` and `deno.lock` as they are (`deno bundle
 --frozen`), so it writes nothing to the project. The build downloads a
 pinned package only when the Deno cache lacks it, and gives up after
@@ -78,35 +77,14 @@ overall `clean` boolean. Logs and warnings go to stderr.
   when the schema is reachable this run; see [Behavior notes](#behavior-notes)).
 - **`modified`** — the file was hand-edited since the last generate.
   The next `generate` overwrites it (or prunes it when nothing renders
-  it anymore). Lasting changes belong in enrichments, hand-written
-  modules, or an [ejected](./eject.md) file.
+  it anymore). Lasting changes belong in enrichments or hand-written
+  modules.
 - **`missing`** — the manifest records it but it's gone from disk.
   The next `generate` rewrites it.
 - **`unverified`** — no lock entry exists (the project predates the
   lock, or a fresh clone without it — the lock is machine-local). Run
   `skmtc generate` once to seed it; classification activates from the
   following run.
-- **`ejected`** — user-owned by declaration
-  (`skmtc.config.json#settings.ejected`, glyph `E`). Expected to differ from
-  generated output, never overwritten or deleted; does not count as
-  dirty for `--check`. See [eject](./eject.md) / [adopt](./adopt.md).
-
-### Live state for ejected files
-
-Ejected is binary — owned until `skmtc adopt` — so there's no drift
-history to track or acknowledge, only whether the file currently
-matches what the generator would produce right now. Each `ejected`
-entry carries this live state, computed fresh each run against
-`status`'s own resolved schema (absent when the schema couldn't be
-reached this run):
-
-- **`re-adoptable`** — the disk file matches current generated output
-  (edit reverted, or the generator caught up): run `skmtc adopt`.
-- **`owned`** — the disk file differs from current generated output.
-  Expected and unremarkable — the file is the user's by design.
-- **`stale`** — no generator produces the file anymore (schema item
-  removed or renamed). Stale ejections that left the manifest are
-  listed separately.
 
 ### Orphaned files
 
@@ -126,11 +104,11 @@ on the next generate.
 - Formatter-drift resolution shells out to `settings.formatter` (via
   `sh -c`, one adjacent hidden temp file per suspect file); with no
   formatter configured, comparison is raw content hashes only.
-- When no schema is configured, the schema source is unreachable, or
-  the read-only bundle build fails, `status` degrades to comparing
-  the lock's recorded hashes only — formatter-drift resolution and
-  ejected-file sub-state are unavailable for that run, but `modified`
-  detection for ordinary edits still works.
+- Sometimes `status` cannot render fresh content: no schema is
+  configured, the source is unreachable, or the bundle build fails.
+  Then it compares only the lock's recorded hashes. Formatter-drift
+  resolution is unavailable for
+  that run. `modified` detection for ordinary edits still works.
 
 ## See also
 

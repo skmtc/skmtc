@@ -14,8 +14,10 @@ const runCli = async (
   env: Record<string, string>,
   permissions: string[] = ['--allow-all']
 ) => {
+  // `--quiet`: with a module that the Deno cache lacks, `deno run` prints
+  // a `Download` line for it on stderr, and a test here counts those lines.
   const output = await new Deno.Command(Deno.execPath(), {
-    args: ['run', ...permissions, 'mod.ts', ...args],
+    args: ['run', '--quiet', ...permissions, 'mod.ts', ...args],
     cwd: cliDirectory,
     env,
     stdout: 'piped',

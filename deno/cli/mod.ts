@@ -410,26 +410,6 @@ const run = async () => {
       })
     })
 
-  const ejectCommand = new Command()
-    .description(getCommandDescriptor('eject').description)
-    // Optional in Cliffy so missing args route to the recipe error
-    // (with discovery hints) — matches `clean` / `status`.
-    .arguments('[project:string] [file:string]')
-    .option('--json', 'Emit structured JSON output.')
-    .action(async ({ json }, projectName, file) => {
-      const { renderEject } = await import('@/commands/eject.ts')
-      await renderEject({ projectName, file, jsonFlag: json })
-    })
-
-  const adoptCommand = new Command()
-    .description(getCommandDescriptor('adopt').description)
-    .arguments('[project:string] [file:string]')
-    .option('--json', 'Emit structured JSON output.')
-    .action(async ({ json }, projectName, file) => {
-      const { renderAdopt } = await import('@/commands/eject.ts')
-      await renderAdopt({ projectName, file, jsonFlag: json })
-    })
-
   const describeCommand = new Command()
     .description(getCommandDescriptor('describe').description)
     // Optional project arg routes a missing value to the recipe error
@@ -952,8 +932,6 @@ const run = async () => {
     .command('lint', lintCommand)
     .command('overlay', overlayCommand)
     .command('convert', convertCommand)
-    .command('eject', ejectCommand)
-    .command('adopt', adoptCommand)
     .command('describe', describeCommand)
     .command('deploy', deployCommand)
     .command('promote', promoteCommand)

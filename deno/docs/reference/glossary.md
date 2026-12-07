@@ -175,13 +175,6 @@ hit, registers the `Definition`. See
 
 ## E
 
-### Eject / adopt
-
-Taking ownership of a generated file (`eject`: rename to drop the
-generated suffix, record in `settings.ejected`, generators stop
-writing it) and returning it to generation (`adopt`). See
-[eject](cli/eject.md) and [adopt](cli/adopt.md).
-
 ### Enrichment
 
 User-supplied configuration in `skmtc.config.json`. Core parses it with

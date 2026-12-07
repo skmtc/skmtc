@@ -491,7 +491,7 @@ export type ToOasOperationSettingsFields<
    * `toIndex`: the definition is declared inside its Index, so it has no
    * file of its own to compute, and restating one is a way for the two to
    * disagree. It is the Index's `ContentSettings.exportPath`, used as it
-   * is: the suffix and `ejected` were applied when that was made.
+   * is: the suffix was applied when that was made.
    */
   exportPath?: WorkspacePath
   /**

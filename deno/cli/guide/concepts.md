@@ -92,7 +92,7 @@ skmtc --help        # every command, with real descriptions
 skmtc <cmd> -h      # full flags for one command
 ```
 
-The newer commands' help descriptions (`status`, `eject`, `adopt`,
+The newer commands' help descriptions (`status`,
 `deploy`, `promote`, `push`, `pull`, `api publish`, `api link`) carry their full semantics — read them
 there rather than guessing from the names. One naming trap help
 cannot intercept: a stack is **deployed, not published**. `skmtc

@@ -7,8 +7,6 @@ import { ensureFileSync } from '@std/fs/ensure-file'
 import { existsSync } from '@std/fs/exists'
 import { type ManifestContent, manifestContent } from '@skmtc/core/Manifest'
 import type { ClientSettings } from '@skmtc/core/Settings'
-import { applyGeneratedSuffix, DEFAULT_GENERATED_SUFFIX } from '@skmtc/core/applyGeneratedSuffix'
-import { toResolvedArtifactPath } from '@skmtc/core/toResolvedArtifactPath'
 import * as v from 'valibot'
 import { toAbsoluteRootPath, toRootPath } from '@/lib/to-root-path.ts'
 import { pruneEmptyDirs, toAnchorDirs } from '@/lib/prune-empty-dirs.ts'
@@ -20,25 +18,6 @@ import {
   writeGeneratedLock
 } from '@/lib/generated-lock.ts'
 import { runFormatter } from '@/lib/formatter.ts'
-import { classifyEjectedFile } from '@/lib/ejection-state.ts'
-
-/**
- * Artifact-space keys of the project's ejected files: each
- * `settings.ejected` entry (a suffix-less export path like
- * `@/types/user.tsx`) resolved the same way the engine resolves
- * artifact keys, so membership can be tested directly against the
- * incoming `artifacts` map and manifest keys.
- */
-export const toEjectedArtifactPaths = (clientSettings?: ClientSettings): Set<string> => {
-  return new Set(
-    (clientSettings?.ejected ?? []).map(destinationPath =>
-      toResolvedArtifactPath({
-        basePath: clientSettings?.basePath,
-        destinationPath
-      })
-    )
-  )
-}
 
 type DeletePreviousArtifactsArgs = {
   skmtcRootPath: string
@@ -48,20 +27,13 @@ type DeletePreviousArtifactsArgs = {
    *  empty-dir prune that follows file deletion. When absent (no
    *  basePath, or called without settings), dirs aren't pruned. */
   clientSettings?: ClientSettings
-  /**
-   * Artifact-space paths of ejected (user-owned) files — never
-   * deleted, regardless of manifest state. Defaults to the set derived
-   * from `clientSettings.ejected`.
-   */
-  ejectedArtifactPaths?: Set<string>
 }
 
 export const deletePreviousArtifacts = ({
   skmtcRootPath,
   incomingPaths,
   manifestPath,
-  clientSettings,
-  ejectedArtifactPaths = toEjectedArtifactPaths(clientSettings)
+  clientSettings
 }: DeletePreviousArtifactsArgs): void => {
   if (!existsSync(manifestPath)) {
     return
@@ -88,12 +60,6 @@ export const deletePreviousArtifacts = ({
   for (const path of paths) {
     try {
       if (incomingPathSet.has(path)) {
-        continue
-      }
-
-      // Ejected files are the user's — never deleted, even when no
-      // generator produces them anymore.
-      if (ejectedArtifactPaths.has(path)) {
         continue
       }
 
@@ -188,13 +154,6 @@ export type WriteGeneratedFilesResult = {
    * the refusal here rather than from stderr.
    */
   escaped: string[]
-  /** Live report for ejected files, present when the project has any. All lists carry owned artifact paths. */
-  ejections?: {
-    reAdoptable: string[]
-    stale: string[]
-    /** Suffixed twins of ejected files that a (version-skewed) engine emitted — blocked from writing. */
-    twinBlocked: string[]
-  }
 }
 
 /**
@@ -222,30 +181,6 @@ export const writeGeneratedFiles = ({
   const lockPath = toGeneratedLockPath(manifestPath)
   const lock = readGeneratedLock(lockPath)
 
-  const ejectedArtifactPaths = toEjectedArtifactPaths(clientSettings)
-
-  // Suffixed twins of ejected files. A correctly-versioned engine maps
-  // an ejected item to its owned path, so its suffixed form should
-  // never appear in the artifacts — when it does (a project
-  // pinning a pre-ejection core), writing it would plant a duplicate
-  // next to the user's file. Blocked, loudly.
-  const generatedSuffix = clientSettings?.generatedSuffix ?? DEFAULT_GENERATED_SUFFIX
-  const twinArtifactPaths = new Set<string>()
-  for (const ejectedPath of clientSettings?.ejected ?? []) {
-    const ownedArtifact = toResolvedArtifactPath({
-      basePath: clientSettings?.basePath,
-      destinationPath: ejectedPath
-    })
-    const twinArtifact = toResolvedArtifactPath({
-      basePath: clientSettings?.basePath,
-      destinationPath: applyGeneratedSuffix(ejectedPath, generatedSuffix)
-    })
-    if (twinArtifact !== ownedArtifact) {
-      twinArtifactPaths.add(twinArtifact)
-    }
-  }
-  const twinBlocked: string[] = []
-
   // Containment guard: core guarantees every artifact key sits below
   // basePath, so a key that resolves outside the app root can only come
   // from a bundle whose pinned core predates that rule. Refused rather
@@ -266,15 +201,6 @@ export const writeGeneratedFiles = ({
     clientSettings
   })
 
-  // Mark ejected entries before the manifest lands on disk, so every
-  // manifest consumer (clean, status, agents reading --json) can tell
-  // user-owned files apart without re-deriving the ejected set.
-  for (const path of Object.keys(manifest.files)) {
-    if (ejectedArtifactPaths.has(path)) {
-      manifest.files[path].ejected = true
-    }
-  }
-
   ensureFileSync(manifestPath)
 
   Deno.writeTextFileSync(manifestPath, JSON.stringify(manifest, null, 2))
@@ -293,23 +219,6 @@ export const writeGeneratedFiles = ({
     const canonicalHash = toContentHash(content)
 
     if (escapedSet.has(artifactPath)) {
-      continue
-    }
-
-    if (twinArtifactPaths.has(artifactPath)) {
-      twinBlocked.push(artifactPath)
-      continue
-    }
-
-    if (ejectedArtifactPaths.has(artifactPath)) {
-      // Ejected: the user owns this file. The engine still rendered it
-      // (that content is drift detection's input) but the host never
-      // writes it. The lock entry carries forward untouched — it is
-      // the base a future adopt resolves from.
-      const previousEntry = lock?.files[artifactPath]
-      if (previousEntry) {
-        nextLockFiles[artifactPath] = previousEntry
-      }
       continue
     }
 
@@ -396,52 +305,7 @@ export const writeGeneratedFiles = ({
     }
   }
 
-  // Ejected files keep their lock entry even when no generator produced
-  // them this run (a stale ejection): the in-loop carry-forward only
-  // sees incoming artifact paths. Without this, a stale run drops the
-  // entry, a later adopt has nothing to re-key, and the post-adopt
-  // generate treats the user's file as untracked — overwriting it.
-  for (const path of ejectedArtifactPaths) {
-    const previousEntry = lock?.files[path]
-    if (previousEntry && !nextLockFiles[path]) {
-      nextLockFiles[path] = previousEntry
-    }
-  }
-
   writeGeneratedLock(lockPath, { version: 1, files: nextLockFiles })
-
-  const ejections = toEjectionReport({
-    artifacts: artifacts ?? {},
-    clientSettings,
-    skmtcRootPath,
-    appRoot,
-    twinBlocked
-  })
-
-  if (ejections) {
-    if (ejections.twinBlocked.length > 0) {
-      console.error(
-        `Warning: refused to write ${ejections.twinBlocked.length} generated twin(s) of ` +
-          `ejected file(s):\n${ejections.twinBlocked.map(path => `  ${path}`).join('\n')}\n` +
-          `The engine that produced this run does not honor settings.ejected — move the ` +
-          `project's @skmtc/core pin to a version that supports ejection.`
-      )
-    }
-    if (ejections.reAdoptable.length > 0) {
-      console.error(
-        `Note: ${ejections.reAdoptable.length} ejected file(s) now match generated output — ` +
-          `return them to generation with \`skmtc adopt\`:\n` +
-          ejections.reAdoptable.map(path => `  ${path}`).join('\n')
-      )
-    }
-    if (ejections.stale.length > 0) {
-      console.error(
-        `Note: ${ejections.stale.length} ejected file(s) are no longer produced by any ` +
-          `generator:\n${ejections.stale.map(path => `  ${path}`).join('\n')}\n` +
-          `The schema item was removed or renamed; the file stays yours.`
-      )
-    }
-  }
 
   // On-disk drift vs the raw render, for the sidecar/manifest realignment
   // in generate-local. Only FORMATTER-attributable drift qualifies:
@@ -454,9 +318,6 @@ export const writeGeneratedFiles = ({
   const onDiskDrift: Record<string, string> = {}
   if (formatterCommand) {
     for (const [artifactPath, artifactContent] of Object.entries(artifacts ?? {})) {
-      if (twinArtifactPaths.has(artifactPath) || ejectedArtifactPaths.has(artifactPath)) {
-        continue
-      }
       try {
         const onDisk = Deno.readTextFileSync(join(skmtcRootPath, '..', artifactPath))
         if (onDisk !== String(artifactContent)) {
@@ -473,67 +334,6 @@ export const writeGeneratedFiles = ({
     artifacts,
     protectedPaths: [],
     escaped,
-    onDiskDrift,
-    ...(ejections ? { ejections } : {})
+    onDiskDrift
   }
-}
-
-/**
- * Computes the live state of every ejected file against this run's
- * fresh render — the only moment both exist together: P (this run's
- * pristine render, present in `artifacts` because ejected items still
- * generate in memory) and D (the user's file on disk). No history is
- * consulted or persisted; ejected is binary, so "does it currently
- * match" is the whole question.
- */
-const toEjectionReport = ({
-  artifacts,
-  clientSettings,
-  skmtcRootPath,
-  appRoot,
-  twinBlocked
-}: {
-  artifacts: Record<string, string>
-  clientSettings: ClientSettings | undefined
-  skmtcRootPath: string
-  appRoot: string
-  twinBlocked: string[]
-}): WriteGeneratedFilesResult['ejections'] => {
-  const ejectedExportPaths = clientSettings?.ejected ?? []
-
-  if (ejectedExportPaths.length === 0 && twinBlocked.length === 0) {
-    return undefined
-  }
-
-  const formatterCommand = clientSettings?.formatter
-
-  const reAdoptable: string[] = []
-  const stale: string[] = []
-
-  for (const ejectedExportPath of ejectedExportPaths) {
-    const ownedArtifactPath = toResolvedArtifactPath({
-      basePath: clientSettings?.basePath,
-      destinationPath: ejectedExportPath
-    })
-    const absoluteOwned = join(skmtcRootPath, '..', ownedArtifactPath)
-
-    const pristine = artifacts[ownedArtifactPath]
-    const diskContent = existsSync(absoluteOwned) ? Deno.readTextFileSync(absoluteOwned) : undefined
-
-    const { state } = classifyEjectedFile({
-      pristine,
-      diskContent,
-      formatterCommand,
-      absolutePath: absoluteOwned,
-      appRoot
-    })
-
-    if (state === 'stale') {
-      stale.push(ownedArtifactPath)
-    } else if (state === 're-adoptable') {
-      reAdoptable.push(ownedArtifactPath)
-    }
-  }
-
-  return { reAdoptable, stale, twinBlocked }
 }
