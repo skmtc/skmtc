@@ -1,4 +1,4 @@
-import type { GenerateContextType, OasOperation } from '@skmtc/core'
+import type { OasOperation } from '@skmtc/core'
 import type { CliOption } from './CliOption.ts'
 import type { CliBodyMedia, CliRawParts, CliRequestBody } from './CliRequestBody.ts'
 import { CliWords } from './CliWords.ts'
@@ -101,7 +101,6 @@ export type CliRequestShape = {
 
 /** Arguments for {@link CliRequestData}. */
 type CliRequestDataArgs = {
-  context: GenerateContextType
   operation: OasOperation
   /** The command path below the program: `d1 list`. */
   command: string
@@ -157,7 +156,6 @@ export class CliRequestData {
 
   constructor(
     {
-      context,
       operation,
       command,
       inputs,

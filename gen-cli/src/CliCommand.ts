@@ -81,7 +81,6 @@ export class CliCommand extends CliCommandBase {
     })
 
     const request = new CliRequestData({
-      context,
       operation,
       command,
       inputs,
