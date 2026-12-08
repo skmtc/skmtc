@@ -25,8 +25,8 @@ import {
  *
  * This is pure orchestration — `Deno.Command` + fs — with **no JSX, ink,
  * or react**. It lives in a plain `.ts` (not the `GenerateBundleTask.tsx`
- * component that wraps it) so the headless paths (`bundle`/`generate`/
- * `dev` in `--json` / `--no-input`) can call it WITHOUT dragging the
+ * component that wraps it) so the headless paths (`bundle`/`generate`
+ * in `--json` / `--no-input`) can call it WITHOUT dragging the
  * ink@6 → react@19 renderer graph into their module graph. That graph
  * (~76MB, 1.6MB of react-reconciler alone) trips a Deno 2.7.5–2.8.1
  * module-evaluation scheduler regression that hangs evaluation even when
@@ -39,7 +39,7 @@ type CreateBundleArgs = {
   /**
    * Skip the build when `bundle.js` was built from the inputs the project
    * has now (see `@/lib/bundle-inputs.ts`). For `generate` and the first
-   * run of `dev`; `skmtc bundle` always builds.
+   * run of `generate --watch`; `skmtc bundle` always builds.
    */
   reuse?: boolean
   versions?: BundleVersions
@@ -165,7 +165,7 @@ type CreateReadOnlyBundleArgs = {
  * when the project can't be built that way — a missing `@skmtc/worker` or
  * `@skmtc/core` pin, or pins that changed since the last build — which
  * `skmtc generate` fixes. For the commands that must not write
- * (`status`, `clean`, `describe`).
+ * (`clean`, `describe`).
  */
 export const createReadOnlyBundle = async ({
   projectName,

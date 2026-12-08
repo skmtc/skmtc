@@ -65,14 +65,14 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@skmtc/core@0.69.0",
-      "jsr:@skmtc/lang-typescript@0.19.16"
+      "jsr:@skmtc/core@0.71.0",
+      "jsr:@skmtc/lang-typescript@0.20.0"
     ],
     "members": {
       "gen-md-docs": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69.0",
-          "jsr:@skmtc/lang-typescript@0.19.16",
+          "jsr:@skmtc/core@0.71.0",
+          "jsr:@skmtc/lang-typescript@0.20.0",
           "jsr:@std/assert@1",
           "jsr:@std/log@~0.224.6",
           "jsr:@std/path@^1.1.2",
@@ -82,8 +82,8 @@
       },
       "gen-md-types": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69.0",
-          "jsr:@skmtc/lang-typescript@0.19.16",
+          "jsr:@skmtc/core@0.71.0",
+          "jsr:@skmtc/lang-typescript@0.20.0",
           "jsr:@std/assert@1",
           "jsr:@std/log@~0.224.6",
           "npm:openapi-types@^12.1.3"
@@ -91,13 +91,13 @@
       }
     },
     "links": {
-      "jsr:@skmtc/cli@0.19.2": {
+      "jsr:@skmtc/cli@0.23.2": {
         "dependencies": [
           "jsr:@cliffy/command@1.1.0",
           "jsr:@deno/graph@0.111.0",
           "jsr:@skmtc/convert@~0.1.21",
-          "jsr:@skmtc/core@0.69",
-          "jsr:@skmtc/server@~0.6.15",
+          "jsr:@skmtc/core@0.71",
+          "jsr:@skmtc/server@~0.6.17",
           "jsr:@std/yaml@^1.1.0",
           "npm:@inkjs/ui@2",
           "npm:@types/react@19",
@@ -119,7 +119,7 @@
           "npm:openapi-types@^12.1.3"
         ]
       },
-      "jsr:@skmtc/core@0.69.0": {
+      "jsr:@skmtc/core@0.71.0": {
         "dependencies": [
           "jsr:@std/assert@^1.0.10",
           "jsr:@std/fmt@1",
@@ -133,78 +133,78 @@
           "npm:valibot@1.5.0"
         ]
       },
-      "jsr:@skmtc/lang-csharp@0.8.8": {
+      "jsr:@skmtc/lang-csharp@0.8.10": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9",
           "npm:tiny-invariant@1.3.3"
         ]
       },
-      "jsr:@skmtc/lang-erlang@0.1.9": {
+      "jsr:@skmtc/lang-erlang@0.1.11": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9"
         ]
       },
-      "jsr:@skmtc/lang-go@0.2.16": {
+      "jsr:@skmtc/lang-go@0.2.18": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9"
         ]
       },
-      "jsr:@skmtc/lang-java@0.1.10": {
+      "jsr:@skmtc/lang-java@0.1.12": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9",
           "npm:tiny-invariant@1.3.3"
         ]
       },
-      "jsr:@skmtc/lang-kotlin@0.13.16": {
+      "jsr:@skmtc/lang-kotlin@0.13.18": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9"
         ]
       },
-      "jsr:@skmtc/lang-php@0.2.8": {
+      "jsr:@skmtc/lang-php@0.2.10": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9",
           "npm:tiny-invariant@1.3.3"
         ]
       },
-      "jsr:@skmtc/lang-python@0.1.17": {
+      "jsr:@skmtc/lang-python@0.1.19": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69"
+          "jsr:@skmtc/core@0.71"
         ]
       },
-      "jsr:@skmtc/lang-ruby@0.1.8": {
+      "jsr:@skmtc/lang-ruby@0.1.10": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9",
           "npm:tiny-invariant@1.3.3"
         ]
       },
-      "jsr:@skmtc/lang-rust@0.2.8": {
+      "jsr:@skmtc/lang-rust@0.2.10": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9"
         ]
       },
-      "jsr:@skmtc/lang-scala@0.2.8": {
+      "jsr:@skmtc/lang-scala@0.2.10": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "jsr:@std/path@^1.0.9",
           "npm:tiny-invariant@1.3.3"
         ]
       },
-      "jsr:@skmtc/lang-swift@0.1.8": {
+      "jsr:@skmtc/lang-swift@0.1.10": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69"
+          "jsr:@skmtc/core@0.71"
         ]
       },
-      "jsr:@skmtc/lang-typescript@0.19.16": {
+      "jsr:@skmtc/lang-typescript@0.20.0": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69"
+          "jsr:@skmtc/core@0.71"
         ]
       },
       "jsr:@skmtc/lint-plugin@0.1.4": {
@@ -231,10 +231,10 @@
           "jsr:@std/yaml@^1.1.0"
         ]
       },
-      "jsr:@skmtc/server@0.6.15": {
+      "jsr:@skmtc/server@0.6.17": {
         "dependencies": [
           "jsr:@skmtc/convert@~0.1.21",
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "npm:@valibot/to-json-schema@1.8.0",
           "npm:hono@4.13.19"
         ]
@@ -248,9 +248,9 @@
           "npm:ajv@^8.17.1"
         ]
       },
-      "jsr:@skmtc/worker@0.3.138": {
+      "jsr:@skmtc/worker@0.3.140": {
         "dependencies": [
-          "jsr:@skmtc/core@0.69",
+          "jsr:@skmtc/core@0.71",
           "npm:openapi-types@^12.1.3"
         ]
       }

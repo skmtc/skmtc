@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert/equals'
-import { assert } from '@std/assert'
+import { assert, assertStringIncludes } from '@std/assert'
 import {
   AGENT_MODE_FLAGS,
   COMMAND_DESCRIPTORS,
@@ -90,9 +90,8 @@ Deno.test('cli-schema - deploy is a full agent-mode command with --existing', ()
     deploy.flags.map(f => f.flag.split(' ')[0]),
     ['--json', '--no-input', '--token', '--env', '--version', '--existing']
   )
-  // A stack is deployed, never published; only the alias names `publish`.
+  // A stack is deployed, never published.
   assert(!deploy.description.toLowerCase().includes('publish'))
-  assert(getCommandDescriptor('publish').description.includes('`deploy`'))
 })
 
 Deno.test('cli-schema - promote names both scopes and has no --existing', () => {
@@ -109,18 +108,30 @@ Deno.test('cli-schema - promote names both scopes and has no --existing', () => 
   assert(getCommandDescriptor('deploy').description.includes('`skmtc promote`'))
 })
 
-Deno.test('cli-schema - api publish declares an optional <file> and its hub flags', () => {
-  // A CI run discovers the command through agent-context. The file is
+Deno.test('cli-schema - api publish declares an optional file or url and its hub flags', () => {
+  // A CI run discovers the command through agent-context. The argument is
   // optional in Cliffy so a missing one reaches the recipe; the schema
   // must say the same.
   const apiPublish = getCommandDescriptor('api publish')
 
-  assertEquals(apiPublish.args, ['[file]'])
+  assertEquals(apiPublish.args, ['[file-or-url]'])
   assertEquals(apiPublish.agentMode, 'full')
   assertEquals(
     apiPublish.flags.map(f => f.flag.split(' ')[0]),
-    ['--json', '--no-input', '--api', '--visibility', '--origin-url', '--token', '--env']
+    [
+      '--json',
+      '--no-input',
+      '--api',
+      '--public',
+      '--private',
+      '--visibility',
+      '--origin-url',
+      '--no-refetch',
+      '--token',
+      '--env'
+    ]
   )
+  assert(apiPublish.description.includes('write:catalog'))
 })
 
 Deno.test('cli-schema - whoami and feedback declare their hub flags', () => {
@@ -160,6 +171,40 @@ Deno.test('cli-schema - api link declares no arguments and its hub flags', () =>
       '--env'
     ]
   )
+})
+
+Deno.test('cli-schema - api source declares no url and names publish <url>', () => {
+  const apiSource = getCommandDescriptor('api source')
+
+  // `source <url>` is a hidden form of `publish <url>`.
+  assertEquals(apiSource.args, [])
+  assertEquals(apiSource.agentMode, 'full')
+  assertEquals(
+    apiSource.flags.map(f => f.flag.split(' ')[0]),
+    ['--json', '--no-input', '--api', '--token', '--env']
+  )
+  assertStringIncludes(apiSource.description, '`skmtc api @account/slug publish <url>`')
+  assertStringIncludes(
+    getCommandDescriptor('api publish').description,
+    '`skmtc api @account/slug publish <file|url>`'
+  )
+})
+
+Deno.test('cli-schema - the hidden api source set alias has no entry', () => {
+  assertEquals(
+    COMMAND_DESCRIPTORS.some(descriptor => descriptor.name === 'api source set'),
+    false
+  )
+})
+
+Deno.test('cli-schema - each api command names the API after api, as the CLI reads it', () => {
+  for (const name of ['api publish', 'api link', 'api source']) {
+    const command = name.split(' ')[1]
+    assertStringIncludes(
+      getCommandDescriptor(name).description,
+      `skmtc api @account/slug ${command}`
+    )
+  }
 })
 
 Deno.test('cli-schema - doctor declares --offline, which agents discover through this schema', () => {
@@ -214,8 +259,14 @@ Deno.test('cli-schema - each command with an entry declares exactly the long fla
   const installSource = await Deno.readTextFile(
     new URL('../commands/install-command.ts', import.meta.url)
   )
-  const modBlocks = modSource.split(/\n  const \w+ = (?=new Command\(\)|\(name)/).slice(1)
-  const declared = toDeclaredCommands([...modBlocks, installSource])
+  const apiSource = await Deno.readTextFile(new URL('../commands/api-command.ts', import.meta.url))
+  const toBlocks = (source: string) =>
+    source.split(/\n {2}const \w+ = (?=new \w*Command\(\)|\(name)/).slice(1)
+  const declared = toDeclaredCommands([
+    ...toBlocks(modSource),
+    ...toBlocks(apiSource),
+    installSource
+  ])
 
   assertEquals(
     declared.map(command => command.name).sort(),

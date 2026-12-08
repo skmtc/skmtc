@@ -2,8 +2,6 @@ import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
 // Types only: the module with the wasm build is loaded in `applyOverlays`.
 import type { OverlayReport } from '@/lib/overlay-wasm.ts'
-import { fromModuleJson, toModuleDocument } from '@/lib/module-document.ts'
-import type { ModuleDocument } from '@/lib/module-document.ts'
 import type { FileType } from '@/lib/types.ts'
 
 /**
@@ -24,17 +22,11 @@ export type AppliedOverlay = OverlayReport & {
 
 export type AppliedOverlays = {
   /**
-   * The document after the overlays, as JSON. A date of a YAML document is
-   * its ISO text here, and `.inf` and `.nan` are `null`, as in
-   * `JSON.stringify`.
+   * The document after the overlays, as JSON. The module reads a YAML
+   * document as YAML 1.2 (`skmtc-overlays/src/yaml.rs`), so `.inf` and
+   * `.nan` are `null`.
    */
   json: string
-  /**
-   * The document as a value, with its dates as `Date` and with `Infinity`
-   * and `NaN`, when it is a YAML document that has one of them. `undefined`
-   * for every other document: `json` then says all of it.
-   */
-  typed: unknown
   overlays: AppliedOverlay[]
 }
 
@@ -110,17 +102,6 @@ export const toOverlayNotes = (overlays: AppliedOverlay[]): OverlayNotes => ({
   )
 })
 
-/** `toModuleDocument`, with an `OverlayError` for YAML that cannot be read. */
-const toOverlayDocument = (document: string): ModuleDocument => {
-  try {
-    return toModuleDocument(document)
-  } catch (error) {
-    throw new OverlayError(
-      `could not apply the overlays: the document cannot be read: ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
-}
-
 type ApplyOverlaysArgs = {
   /** The OpenAPI document: JSON or YAML. */
   document: string
@@ -150,9 +131,7 @@ export const applyOverlays = async ({
   // the wasm module.
   const { applyOverlayTexts } = await import('@/lib/overlay-wasm.ts')
 
-  const { text, marked } = toOverlayDocument(document)
-
-  const applied = applyOverlayTexts({ document: text, overlays: texts, indent })
+  const applied = applyOverlayTexts({ document, overlays: texts, indent })
 
   if ('error' in applied) {
     throw new OverlayError(`could not apply the overlays: the document cannot be read: ${applied.error}`)
@@ -160,7 +139,7 @@ export const applyOverlays = async ({
 
   const overlays = applied.reports.map((report, index) => ({ source: sources[index], ...report }))
 
-  return { ...fromModuleJson({ json: applied.json, marked, indent }), overlays }
+  return { json: applied.json, overlays }
 }
 
 /** The schema after the overlays, as text for generation. */
@@ -187,7 +166,7 @@ export const applyOverlaysStrict = async ({
   warn,
   ...args
 }: ApplyOverlaysStrictArgs): Promise<AppliedSchema> => {
-  const { json, typed, overlays } = await applyOverlays(args)
+  const { json, overlays } = await applyOverlays(args)
   const { errors, warnings } = toOverlayNotes(overlays)
 
   if (errors.length > 0) {
@@ -196,13 +175,5 @@ export const applyOverlaysStrict = async ({
 
   warnings.forEach(line => warn(`Warning: overlay ${line}`))
 
-  if (typed === undefined) {
-    return { contents: json, fileType: 'json' }
-  }
-
-  // Generation reads the schema from text. Only YAML has text for a date,
-  // `.inf` and `.nan`, so a document with one of them goes on as YAML.
-  const { stringify } = await import('@std/yaml/stringify')
-
-  return { contents: stringify(typed, { lineWidth: -1 }), fileType: 'yaml' }
+  return { contents: json, fileType: 'json' }
 }

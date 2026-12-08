@@ -908,9 +908,6 @@
                   "type": "string"
                 }
               },
-              "formatter": {
-                "type": "string"
-              },
               "generatedSuffix": {
                 "type": "string"
               }
@@ -1333,9 +1330,6 @@
                   "type": "string"
                 }
               },
-              "formatter": {
-                "type": "string"
-              },
               "generatedSuffix": {
                 "type": "string"
               }
@@ -1738,9 +1732,6 @@
                   "type": "string"
                 }
               },
-              "formatter": {
-                "type": "string"
-              },
               "generatedSuffix": {
                 "type": "string"
               }
@@ -2068,6 +2059,9 @@
                               "const": "INVALID_TAG"
                             },
                             {
+                              "const": "INVALID_DESCRIPTION"
+                            },
+                            {
                               "const": "INVALID_EXTERNAL_DOCS"
                             },
                             {
@@ -2244,6 +2238,9 @@
                               "const": "INVALID_TAG"
                             },
                             {
+                              "const": "INVALID_DESCRIPTION"
+                            },
+                            {
                               "const": "INVALID_EXTERNAL_DOCS"
                             },
                             {
@@ -2381,6 +2378,9 @@
                             },
                             {
                               "const": "INVALID_TAG"
+                            },
+                            {
+                              "const": "INVALID_DESCRIPTION"
                             },
                             {
                               "const": "INVALID_EXTERNAL_DOCS"

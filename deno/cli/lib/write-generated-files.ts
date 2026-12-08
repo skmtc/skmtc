@@ -1,3 +1,4 @@
+import { dirname } from '@std/path/dirname'
 import { join } from '@std/path/join'
 import { parse } from '@std/path/parse'
 import { resolve } from '@std/path/resolve'
@@ -10,14 +11,6 @@ import type { ClientSettings } from '@skmtc/core/Settings'
 import * as v from 'valibot'
 import { toAbsoluteRootPath, toRootPath } from '@/lib/to-root-path.ts'
 import { pruneEmptyDirs, toAnchorDirs } from '@/lib/prune-empty-dirs.ts'
-import {
-  type GeneratedLockEntry,
-  readGeneratedLock,
-  toContentHash,
-  toGeneratedLockPath,
-  writeGeneratedLock
-} from '@/lib/generated-lock.ts'
-import { runFormatter } from '@/lib/formatter.ts'
 
 type DeletePreviousArtifactsArgs = {
   skmtcRootPath: string
@@ -123,30 +116,13 @@ type WriteGeneratedFilesArgs = {
   artifacts: Record<string, string>
   manifest: ManifestContent
   /** Output anchors from the run's skmtc.config.json — forwarded to the
-   *  stale-artifact prune so it can clean up emptied directories.
-   *  Also supplies the `formatter` command for post-write formatting
-   *  and formatter-aware edit detection. */
+   *  stale-artifact prune so it can clean up emptied directories. */
   clientSettings?: ClientSettings
 }
 
 export type WriteGeneratedFilesResult = {
   manifest: ManifestContent
   artifacts: Record<string, string>
-  /**
-   * Always empty. Edit protection was removed — generated files are
-   * engine-owned and overwritten on every run. The field is retained
-   * so the `--json` result shape stays stable for consumers.
-   */
-  protectedPaths: string[]
-  /**
-   * On-disk content per artifact whose file no longer matches the raw
-   * engine render at the end of the run — formatted by
-   * `settings.formatter` this run, or left formatted by a previous run
-   * when this run's render was unchanged. The sidecar/manifest
-   * realignment in `generate-local.ts` consumes this so attribution
-   * describes the file as it actually exists on disk.
-   */
-  onDiskDrift: Record<string, string>
   /**
    * Artifact keys refused because they resolve outside the app root —
    * only possible from a bundle whose pinned core predates the export-path
@@ -172,14 +148,11 @@ export const writeGeneratedFiles = ({
   // Keep the last good files and the manifest that lists them: the next
   // run's prune reads that manifest.
   if (isFailedRun(manifest)) {
-    return { manifest, artifacts, protectedPaths: [], onDiskDrift: {}, escaped: [] }
+    return { manifest, artifacts, escaped: [] }
   }
 
   const skmtcRootPath = toRootPath()
   const appRoot = resolve(skmtcRootPath, '..')
-
-  const lockPath = toGeneratedLockPath(manifestPath)
-  const lock = readGeneratedLock(lockPath)
 
   // Containment guard: core guarantees every artifact key sits below
   // basePath, so a key that resolves outside the app root can only come
@@ -205,68 +178,27 @@ export const writeGeneratedFiles = ({
 
   Deno.writeTextFileSync(manifestPath, JSON.stringify(manifest, null, 2))
 
-  const nextLockFiles: Record<string, GeneratedLockEntry> = {}
-  const pendingWrites: Array<{
-    artifactPath: string
-    absolutePath: string
-    canonicalHash: string
-    content: string
-  }> = []
-
   for (const [artifactPath, artifactContent] of Object.entries(artifacts ?? {})) {
-    const content = String(artifactContent)
-    const absolutePath = join(skmtcRootPath, '..', artifactPath)
-    const canonicalHash = toContentHash(content)
-
     if (escapedSet.has(artifactPath)) {
       continue
     }
 
-    if (!existsSync(absolutePath)) {
-      const { dir } = parse(absolutePath)
-      ensureDirSync(dir)
-      Deno.writeTextFileSync(absolutePath, content)
-      pendingWrites.push({
-        artifactPath,
-        absolutePath,
-        canonicalHash,
-        content
-      })
+    const content = String(artifactContent)
+    const absolutePath = join(skmtcRootPath, '..', artifactPath)
+
+    // Generated files are engine-owned: any file that differs from the
+    // render is written again, hand edits and formatting included. A
+    // byte-identical file is left alone, so an unformatted project's
+    // mtimes stay stable for file watchers (Vite HMR, `--watch`).
+    if (existsSync(absolutePath) && Deno.readTextFileSync(absolutePath) === content) {
       continue
     }
 
-    // Render output is deterministic, so skipping byte-identical
-    // rewrites keeps mtimes stable for file-watch consumers (Vite
-    // HMR, `skmtc dev`).
-    const diskContent = Deno.readTextFileSync(absolutePath)
-
-    if (diskContent === content) {
-      nextLockFiles[artifactPath] = {
-        canonicalHash,
-        formattedHash: canonicalHash
-      }
-      continue
-    }
-
-    // Unchanged render whose on-disk bytes are exactly what the
-    // post-write formatter left last time → no write. This is a pure
-    // cache-validity check (same render in, same formatted bytes on
-    // disk); any other disk state — hand edits included — is
-    // overwritten below. Generated files are engine-owned.
-    const lockEntry = lock?.files[artifactPath]
-
-    if (
-      lockEntry &&
-      lockEntry.canonicalHash === canonicalHash &&
-      toContentHash(diskContent) === lockEntry.formattedHash
-    ) {
-      nextLockFiles[artifactPath] = lockEntry
-      continue
-    }
-
+    ensureDirSync(parse(absolutePath).dir)
     Deno.writeTextFileSync(absolutePath, content)
-    pendingWrites.push({ artifactPath, absolutePath, canonicalHash, content })
   }
+
+  removeLegacyLock(manifestPath)
 
   if (escaped.length > 0) {
     console.error(
@@ -277,63 +209,22 @@ export const writeGeneratedFiles = ({
     )
   }
 
-  // Post-write formatting: run the consumer's formatter over exactly
-  // the files this run wrote, then record the formatted content's hash
-  // so edit detection compares against what is actually on disk.
-  const formatterCommand = clientSettings?.formatter
-
-  if (formatterCommand && pendingWrites.length > 0) {
-    const result = runFormatter({
-      command: formatterCommand,
-      filePaths: pendingWrites.map(({ absolutePath }) => absolutePath),
-      cwd: appRoot
-    })
-
-    if (!result.ok) {
-      console.error(
-        `Warning: formatter command failed (${result.error}); ` +
-          `generated files were written unformatted.`
-      )
-    }
-  }
-
-  for (const { artifactPath, absolutePath, canonicalHash } of pendingWrites) {
-    const onDisk = Deno.readTextFileSync(absolutePath)
-    nextLockFiles[artifactPath] = {
-      canonicalHash,
-      formattedHash: toContentHash(onDisk)
-    }
-  }
-
-  writeGeneratedLock(lockPath, { version: 1, files: nextLockFiles })
-
-  // On-disk drift vs the raw render, for the sidecar/manifest realignment
-  // in generate-local. Only FORMATTER-attributable drift qualifies:
-  // collected only when `settings.formatter` is configured (no formatter
-  // → nothing legitimate can have drifted, and skipping the scan avoids
-  // re-reading the whole corpus per generate).
-  // Read AFTER the formatter step so a just-formatted file is captured;
-  // covers unwritten (unchanged-render) files too — their on-disk copy
-  // stays formatted from a previous run.
-  const onDiskDrift: Record<string, string> = {}
-  if (formatterCommand) {
-    for (const [artifactPath, artifactContent] of Object.entries(artifacts ?? {})) {
-      try {
-        const onDisk = Deno.readTextFileSync(join(skmtcRootPath, '..', artifactPath))
-        if (onDisk !== String(artifactContent)) {
-          onDiskDrift[artifactPath] = onDisk
-        }
-      } catch {
-        // unreadable → nothing to realign against; raw coordinates stand
-      }
-    }
-  }
-
   return {
     manifest,
     artifacts,
-    protectedPaths: [],
-    escaped,
-    onDiskDrift
+    escaped
+  }
+}
+
+/**
+ * Deletes `.settings/generated.lock.json`, which CLI versions before
+ * #669 wrote beside the manifest for edit detection. Nothing reads it
+ * now, so it would otherwise stay in the project for good.
+ */
+const removeLegacyLock = (manifestPath: string): void => {
+  try {
+    Deno.removeSync(join(dirname(manifestPath), 'generated.lock.json'))
+  } catch {
+    // Not there: the usual case.
   }
 }

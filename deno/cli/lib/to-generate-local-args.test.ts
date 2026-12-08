@@ -28,7 +28,7 @@ const openapi = {
  * settings it reads, and returns the output without its timings and ids.
  */
 const generate = async (projectName: string) => {
-  const args = await toGenerateLocalArgs({ projectName, schemaSourceString: undefined, watch: undefined })
+  const args = await toGenerateLocalArgs({ projectName, schemaSourceString: undefined })
 
   if (!args) {
     throw new Error(`no generate args for ${projectName}`)
@@ -87,7 +87,7 @@ Deno.test('generate - a config written with settings.parse reaches the engine as
       await Deno.writeTextFile(join(tempRoot, source), JSON.stringify(openapi))
 
       const { value: args } = await captureConsole(() =>
-        toGenerateLocalArgs({ projectName: 'legacy', schemaSourceString: undefined, watch: undefined })
+        toGenerateLocalArgs({ projectName: 'legacy', schemaSourceString: undefined })
       )
 
       // The stack server path: what the CLI posts is what the engine reads.

@@ -4,6 +4,7 @@ import { join } from '@std/path/join'
 import { toAbsoluteRootPath } from '@/lib/to-root-path.ts'
 import { SchemaFile } from '@/lib/schema-file.ts'
 import type { FileType, SchemaSource } from '@/lib/types.ts'
+import { DocumentError, isJsonText } from '@/lib/read-document.ts'
 
 type ToSchemaContentsOptions = {
   /**
@@ -31,23 +32,40 @@ export const toRunOverlays = ({ flags, config }: ToRunOverlaysArgs): string[] =>
   flags !== undefined && flags.length > 0 ? flags : (config ?? [])
 
 /**
- * The files of `overlays` for a watcher: each path, from the Skmtc root as
- * `withOverlays` reads it. An overlay from a URL is not watched, as a
- * schema from a URL is not.
+ * The files of `sources` for a watcher: each path, from the Skmtc root as
+ * `toSchemaContents` and `withOverlays` read it. `sources` are schemas and
+ * overlays. A source from a URL is not watched.
  */
-export const toOverlayWatchPaths = (overlays: string[] = []): string[] =>
-  overlays
-    .filter(overlay => toSchemaSource(overlay).type === 'local')
-    .map(overlay => (isAbsolute(overlay) ? overlay : join(toAbsoluteRootPath(), overlay)))
+export const toLocalWatchPaths = (sources: string[] = []): string[] =>
+  sources
+    .filter(source => toSchemaSource(source).type === 'local')
+    .map(source => (isAbsolute(source) ? source : join(toAbsoluteRootPath(), source)))
 
 /**
- * `schema` after the overlays: as JSON, or as YAML for a YAML schema with a
- * value that JSON has no text for. With no overlays, `schema` itself.
- * An overlay that cannot be read or applied throws: see `applyOverlaysStrict`.
+ * `schema` as generation gets it: after the overlays, and as JSON. A JSON
+ * schema with no overlays is `schema` itself. An overlay that cannot be
+ * read or applied throws: see `applyOverlaysStrict`. A YAML schema that
+ * cannot be read throws a `DocumentError`.
+ *
+ * A YAML schema is read here, and not where generation runs. So a local
+ * run and a run on a deployed stack get the same values: the stack reads
+ * YAML with another parser (`stringToSchema` of `@skmtc/convert`). And a
+ * schema that cannot be read stops the run before a worker starts.
  */
 export const withOverlays = async (schema: Schema, overlays: string[] = []): Promise<Schema> => {
   if (overlays.length === 0) {
-    return schema
+    if (isJsonText(schema.contents)) {
+      return schema
+    }
+
+    const { toJsonText } = await import('@/lib/overlay-wasm.ts')
+    const read = toJsonText(schema.contents)
+
+    if ('error' in read) {
+      throw new DocumentError(`could not read the schema: ${read.error}`)
+    }
+
+    return { contents: read.json, fileType: 'json', schemaSource: schema.schemaSource }
   }
 
   // Loaded only here: a project with no overlays does not pay for the code
@@ -68,18 +86,24 @@ export const withOverlays = async (schema: Schema, overlays: string[] = []): Pro
 }
 
 /**
- * Reads the schema that `schemaSourceString` names. With `overlays`, the
- * contents are the schema after those overlays: see `withOverlays`.
+ * Reads the schema that `schemaSourceString` names, as its text is. A
+ * relative path starts at the Skmtc root.
  */
-export const toSchemaContents = async (
-  schemaSourceString: string,
-  { overlays = [] }: ToSchemaContentsOptions = {}
-): Promise<Schema> => {
+export const readSchema = async (schemaSourceString: string): Promise<Schema> => {
   const schemaSource = toSchemaSource(schemaSourceString)
 
   if (schemaSource.type === 'local' && !isAbsolute(schemaSource.path)) {
     schemaSource.path = join(toAbsoluteRootPath(), schemaSource.path)
   }
 
-  return await withOverlays(await SchemaFile.getFromSource(schemaSource), overlays)
+  return await SchemaFile.getFromSource(schemaSource)
 }
+
+/**
+ * The schema that `schemaSourceString` names, as generation gets it: after
+ * `overlays`, and as JSON. See `withOverlays`.
+ */
+export const toSchemaContents = async (
+  schemaSourceString: string,
+  { overlays = [] }: ToSchemaContentsOptions = {}
+): Promise<Schema> => await withOverlays(await readSchema(schemaSourceString), overlays)

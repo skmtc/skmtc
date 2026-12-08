@@ -541,7 +541,7 @@ if (fillerHits === 0) {
 // 6. CLI command-surface sync — cli/mod.ts is the source of truth for
 //    the registered command surface. Registrations before the final
 //    `await new Command()` chain are nested subcommands (project
-//    create/rm, migrate variants); registrations after it are the
+//    create/rm, migrate config); registrations after it are the
 //    top-level surface. The per-command reference pages must track it in
 //    both directions; the skill instead points the agent at
 //    `skmtc --help`, and this check holds that pointer in place.

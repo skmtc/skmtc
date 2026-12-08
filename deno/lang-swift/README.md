@@ -61,7 +61,7 @@ import { toSwiftModelProjectionBase } from '@skmtc/lang-swift/toSwiftModelProjec
   is a producer. A generator stores producers and names, and writes no
   Swift text in a constructor.
 - **No formatter runs.** A producer writes four spaces for each level. A
-  project can set `settings.formatter` to `swift-format`.
+  project can run `swift-format` after `skmtc generate`.
 
 The skill `skmtc-lang-swift` in `docs/skills/` has the rules for a
 generator author.

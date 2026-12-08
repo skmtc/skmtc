@@ -405,9 +405,19 @@ GPT tokens of the output. Without the flag the run does not load the
 tokenizer, and the summary line is
 `Generated <files> files[ under <basePath>] in <time>ms.`.
 
-**`--watch` and `--json` are mutually exclusive.** `--json` writes a
-single result and exits; `--watch` is a long-running stream. Passing
-both → exit 2 with a recipe error.
+**`--watch` takes no `--json`, `--save` or `--typecheck`.** Each of
+these is for one run that ends; `--watch` runs until you stop it. Passing
+one with `--watch` → exit 2 with a recipe error.
+
+**`generate <project> --watch`** generates, then generates again after
+each change to the project folder (`.skmtc/<project>/`), the schema
+file or an overlay file. Each run reads the config again and builds the
+bundle. It prints lines with a time and no JSON. Each run prints the
+summary of a single run, such as
+`[18:19:02] Generated 12 files under ./src in 27ms.`, with its parse
+issues. A run that fails prints `error: <message>` and the command goes
+on. `Ctrl+C` exits 0. After a change to `source` or `overlays` in the
+config, start the command again: the paths are read one time.
 
 ### `lint`
 
@@ -552,9 +562,6 @@ stored release (semver; prereleases do not count; every page of
 the CLI did not get from `--version` picks again once; a second `409` →
 stage `upload`, exit 1. So CI can deploy every change without bumping.
 
-`skmtc publish` is the old name of `deploy`: same output and exit
-codes, after one notice line on stderr.
-
 ### `promote`
 
 ```jsonc
@@ -610,7 +617,7 @@ work:
 | Run Prettier in the pipeline | Don't — produce valid TS; consumer formats separately |
 | Restart from scratch when something's off | Run `skmtc doctor --json` first; targeted fix beats nuke-and-pave |
 | Manually edit `bundle.js` or `worker.ts` | They're derived; `skmtc generate` writes `worker.ts` on every run and builds `bundle.js` again when an input changed |
-| "Publish" a stack to the hub, then deploy it later | One step: `skmtc deploy` stores the immutable semver version (`POST /v1/stacks/{account}/{stack}/versions`) and deploys it (`POST /v1/stacks/{account}/{stack}/servers`), so a version that cannot build fails at once. `skmtc publish` is its old name. Deploying never moves the stack's `production` alias. `skmtc promote` moves it, and to go back, you promote the earlier version. |
+| "Publish" a stack to the hub, then deploy it later | One step: `skmtc deploy` stores the immutable semver version (`POST /v1/stacks/{account}/{stack}/versions`) and deploys it (`POST /v1/stacks/{account}/{stack}/servers`), so a version that cannot build fails at once. Deploying never moves the stack's `production` alias. `skmtc promote` moves it, and to go back, you promote the earlier version. |
 | After bumping to `@skmtc/core@0.5.0+`, treat the existing operation-level enrichment as still-valid | Wrap each `[id][path][method]` block in `{ "main": { … } }`. The variant level is now mandatory whenever an operation-level block exists — the engine throws at start with `"must include a 'main' variant"` if it's missing. See `skmtc guide enrichments`. |
 | Switch a generator between `install` and `clone` by editing only deno.json (or only the on-disk folder) | They're mutually exclusive states. A `jsr:` import in deno.json AND a `gen-X/` folder for the same name in the project root is a silent-failure footgun — deno's workspace resolver picks the local folder over the JSR pin, so the engine runs the vendored source even though the user thinks they're running the pinned version. See the *Imported vs cloned exclusivity* section below. |
 

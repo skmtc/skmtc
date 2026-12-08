@@ -11,7 +11,6 @@ import { runAgentContext } from '@/lib/agent-context-headless.ts'
 import { printAgentContext } from '@/commands/agent-context.ts'
 import { checkProjectConfigNames, runDoctor } from '@/lib/doctor-headless.ts'
 import { printDoctorResult } from '@/commands/doctor.ts'
-import { migrateVariantsHeadless } from '@/lib/migrate-variants-headless.ts'
 import { Project } from '@/lib/project.ts'
 import { createMockManager } from '@/tests/mocks/manager.mock.ts'
 import { captureConsole, withConfigRoot } from '@/tests/config-files.mock.ts'
@@ -104,6 +103,23 @@ Deno.test('reportConfigDeprecations - one warning per old name per run, on stder
   })
 })
 
+Deno.test('reportConfigDeprecations - a config that sets formatter is told, once, that skmtc no longer runs it', async () => {
+  const config = { settings: { basePath: 'src', formatter: 'npx oxfmt' } }
+
+  await withConfigRoot({ pets: { 'skmtc.config.json': config } }, async ({ tempRoot }) => {
+    const projectPath = join(tempRoot, '.skmtc', 'pets')
+    const { stdout, stderr } = await captureConsole(() => {
+      reportConfigDeprecations({ projectPath, location: toConfigLocation(projectPath), config })
+      reportConfigDeprecations({ projectPath, location: toConfigLocation(projectPath), config })
+    })
+
+    const formatter = stderr.filter(line => line.includes('settings.formatter'))
+    assertEquals(formatter.length, 1)
+    assertStringIncludes(formatter[0], 'Run your formatter after skmtc generate')
+    assertEquals(stdout, [])
+  })
+})
+
 Deno.test('reportConfigDeprecations - with parse and system, says system is ignored and names the keys that differ', async () => {
   const config = { settings: { parse: { allOf: 'strict', not: 'unknown' }, system: { allOf: 'latestWins', not: 'unknown' } } }
 
@@ -150,24 +166,6 @@ Deno.test('Project.open - a client.json that skmtc.config.json hides is an ignor
     const context = runAgentContext({ cliVersion: '0.0.0' })
     assertEquals(context.deprecations, [ignored])
   })
-})
-
-Deno.test('a command that writes config writes the file it read: skmtc migrate variants on each name', async () => {
-  for (const fileName of ['client.json', 'skmtc.config.json'] as const) {
-    const config = { settings: { system: { not: 'unknown' }, skip: [{ 'gen-a': { '/pets': ['get'] } }] } }
-
-    await withConfigRoot({ pets: { [fileName]: config } }, async ({ readFile }) => {
-      const result = await migrateVariantsHeadless({ projectName: 'pets' })
-      const other = fileName === 'client.json' ? 'skmtc.config.json' : 'client.json'
-
-      assertEquals(result.alreadyMigrated, false)
-      assertEquals(readFile('pets', other), undefined)
-      // It keeps `system` and the file name: only `migrate config` renames them.
-      assertEquals(JSON.parse(readFile('pets', fileName) ?? '{}'), {
-        settings: { system: { not: 'unknown' }, skip: [{ 'gen-a': { '/pets': { get: [] } } }] }
-      })
-    })
-  }
 })
 
 Deno.test('a command that writes config writes the file it read: Project.open cleanup on each name', async () => {

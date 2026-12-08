@@ -5,6 +5,7 @@ import type { CommandDescriptor } from '../cli/lib/cli-schema.ts'
 import type { GuideTopic } from '../cli/guide/topic.ts'
 import {
   buildCliReference,
+  namesCommand,
   parseOutputSections,
   readCliReference,
   renderCliReference,
@@ -119,6 +120,20 @@ Deno.test('a topic links to each command it names in code, of one word or two', 
   assertEquals(reference.commands[0].guideTopics, [
     { id: 'setup', summary: 'Create a project and generate' }
   ])
+})
+
+Deno.test('a topic names an api command that follows an API ref', () => {
+  const topic = {
+    id: 'source',
+    group: 'tasks',
+    title: 'Sources',
+    summary: 'Follow a URL',
+    body: 'Run `skmtc api @acme/pets source`, or:\n\n```bash\nskmtc api <@account/slug> link\n```'
+  }
+
+  assertEquals(namesCommand({ topic, name: 'api source' }), true)
+  assertEquals(namesCommand({ topic, name: 'api link' }), true)
+  assertEquals(namesCommand({ topic, name: 'api publish' }), false)
 })
 
 // The trap: a section for a command that is renamed or removed would be in

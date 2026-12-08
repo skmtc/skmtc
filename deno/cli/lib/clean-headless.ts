@@ -11,13 +11,6 @@
  * Strict mode invokes this directly. A `dryRun` enumerates what would
  * be deleted without touching disk — recommended before a real run
  * since the operation is destructive and not undoable.
- *
- * Resolves the schema and renders fresh content on demand (like
- * `status`) so the `modified` report can tell a formatter-config
- * change apart from a hand edit; degrades to lock-hash-only comparison
- * when the schema can't be reached. Either way, `clean` still deletes
- * the full generated set — the fresh render only affects what gets
- * *reported*, not what gets deleted.
  */
 
 import { join } from '@std/path/join'
@@ -29,10 +22,6 @@ import type { ClientSettings } from '@skmtc/core/Settings'
 import { Manifest } from '@/lib/manifest.ts'
 import { toRootPath } from '@/lib/to-root-path.ts'
 import { pruneEmptyDirs, toAnchorDirs } from '@/lib/prune-empty-dirs.ts'
-import { readGeneratedLock, toGeneratedLockPath } from '@/lib/generated-lock.ts'
-import { classifyDiskFile, type EditDetectionContext } from '@/lib/edit-detection.ts'
-import { resolveFreshArtifacts } from '@/lib/resolve-fresh-artifacts.ts'
-import { createReadOnlyBundle, type ReadOnlyBundle } from '@/lib/create-bundle.ts'
 
 type CleanHeadlessArgs = {
   projectName: string
@@ -40,18 +29,6 @@ type CleanHeadlessArgs = {
   /** Output anchors from the project's skmtc.config.json — used to bound
    *  empty-dir pruning. When absent (no basePath), dirs aren't pruned. */
   clientSettings: ClientSettings | undefined
-  /** `skmtc.config.json#source` — resolved fresh to disambiguate a
-   *  formatter-config change from a hand edit in the `modified` report.
-   *  Absent, or unreachable, degrades to lock-hash-only comparison. */
-  schemaSourceString: string | undefined
-  /** The `overlays` of the project config. */
-  overlays?: string[]
-  /** `skmtc.config.json#serverUrl` — generate against a deployed stack
-   *  server instead of the local bundle, when set. */
-  stackUrl: string | undefined
-  /** Builds the project's bundle without writing to the project.
-   *  Defaults to `createReadOnlyBundle`; tests stand in for it. */
-  buildBundle?: () => Promise<ReadOnlyBundle>
   /** Workspace root (`.skmtc`). Defaults to the cwd-derived
    *  `toRootPath()`. Injectable so tests can point at a temp workspace
    *  without depending on `Deno.cwd()`. */
@@ -70,12 +47,6 @@ export type CleanHeadlessResult = {
   /** Manifest-recorded paths that resolved outside the app root and
    *  were refused as a safety guard. Empty in normal operation. */
   skipped: string[]
-  /**
-   * Deleted paths that carried manual edits (per the generated lock) —
-   * `clean` removes the full generated set including these, but a hand
-   * edit the system knows about must never be destroyed *silently*.
-   */
-  modified: string[]
   /** Directories removed (or, on a dry run, that would be removed)
    *  because deleting the files left them empty. App-root-relative. */
   removedDirs: string[]
@@ -90,17 +61,10 @@ export const cleanHeadless = async ({
   projectName,
   dryRun,
   clientSettings,
-  schemaSourceString,
-  overlays,
-  stackUrl,
-  buildBundle,
   skmtcRootPath = toRootPath()
 }: CleanHeadlessArgs): Promise<CleanHeadlessResult> => {
   const appRoot = resolve(join(skmtcRootPath, '..'))
-  const projectPath = join(skmtcRootPath, projectName)
-  const buildProjectBundle =
-    buildBundle ?? (() => createReadOnlyBundle({ projectName, projectPath }))
-  const manifestPath = join(projectPath, '.settings', 'manifest.json')
+  const manifestPath = join(skmtcRootPath, projectName, '.settings', 'manifest.json')
 
   const manifest = await Manifest.openFromPath(projectName, manifestPath)
 
@@ -113,7 +77,6 @@ export const cleanHeadless = async ({
       deleted: [],
       missing: [],
       skipped: [],
-      modified: [],
       removedDirs: [],
       manifestRemoved: false,
       noManifest: true
@@ -123,46 +86,7 @@ export const cleanHeadless = async ({
   const deleted: string[] = []
   const missing: string[] = []
   const skipped: string[] = []
-  const modified: string[] = []
   const deletedAbsPaths: string[] = []
-
-  const lock = readGeneratedLock(toGeneratedLockPath(manifestPath))
-  const detection: EditDetectionContext = {
-    lock,
-    formatterCommand: clientSettings?.formatter,
-    appRoot
-  }
-
-  // Fresh content only tells a formatter change apart from a hand edit,
-  // so it is rendered once, and only for the first file that needs it.
-  const loadFreshArtifacts = once(() =>
-    resolveFreshArtifacts({
-      schemaSourceString,
-      overlays,
-      clientSettings,
-      stackUrl,
-      buildBundle: buildProjectBundle
-    })
-  )
-
-  const isHandEdited = async (path: string, absolutePath: string): Promise<boolean> => {
-    const lockEntry = lock?.files[path]
-    if (!lockEntry) return false
-    const withoutFresh = classifyDiskFile({
-      absolutePath,
-      lockEntry,
-      detection,
-      freshCanonicalContent: undefined
-    })
-    if (!withoutFresh.edited || !detection.formatterCommand) return withoutFresh.edited
-    const freshArtifacts = await loadFreshArtifacts()
-    return classifyDiskFile({
-      absolutePath,
-      lockEntry,
-      detection,
-      freshCanonicalContent: freshArtifacts?.[path]
-    }).edited
-  }
 
   for (const path of Object.keys(manifest.contents.files)) {
     const absolutePath = join(skmtcRootPath, '..', path)
@@ -179,13 +103,6 @@ export const cleanHeadless = async ({
     if (!existsSync(absolutePath)) {
       missing.push(path)
       continue
-    }
-
-    // Deleted either way (clean removes the FULL generated set), but a
-    // file the lock knows is hand-edited is reported, never destroyed
-    // silently. Use --dry-run to see these before a real run.
-    if (await isHandEdited(path, absolutePath)) {
-      modified.push(path)
     }
 
     if (!dryRun) {
@@ -230,15 +147,8 @@ export const cleanHeadless = async ({
     deleted,
     missing,
     skipped,
-    modified,
     removedDirs,
     manifestRemoved,
     noManifest: false
   }
-}
-
-/** Runs `load` on the first call only; later calls share its result. */
-const once = <T>(load: () => Promise<T>): (() => Promise<T>) => {
-  let result: Promise<T> | undefined
-  return () => (result ??= load())
 }

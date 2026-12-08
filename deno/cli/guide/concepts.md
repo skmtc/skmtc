@@ -13,7 +13,7 @@ schema source pinned in each project.
 | Project deps | `<root>/.skmtc/<project>/deno.json` | JSR imports of installed generators |
 | Schema pin | `<root>/.skmtc/<project>/.settings/skmtc.config.json` | `source` field — URL or path. Resolution: explicit schema arg → `skmtc.config.json#source` → interactive prompt (TTY only; strict mode fails with a recipe error). `skmtc generate <project> <schema> --save` writes it |
 | **basePath** | `skmtc.config.json#settings.basePath` | **Must match the consumer app's `@` alias root.** Both the on-disk root for generated files AND the alias root in the bundler's resolver. Generators produce `@/<subdir>/...` paths assuming this alignment. Absolute paths are rejected at `init`. `init` reads the alias from a tsconfig's `paths` or a `deno.json` import map: with no `basePath` argument it uses that folder, and with another folder it warns. `skmtc doctor` checks the match as `project-alias/<project>` |
-| Bundle | `<root>/.skmtc/<project>/bundle.js` | Compiled worker entry. Built by `generate`/`dev` when its inputs changed (recorded in `.settings/bundle-inputs.json`), and always by `bundle`/`clone`/`install`. `describe`/`status`/`clean` build their own copy outside the project. |
+| Bundle | `<root>/.skmtc/<project>/bundle.js` | Compiled worker entry. Built by `generate` when its inputs changed (recorded in `.settings/bundle-inputs.json`), and always by `bundle`/`clone`/`install`. `describe`/`clean` build their own copy outside the project. |
 | Manifest | `<root>/.skmtc/<project>/.settings/manifest.json` | Per-run record of every file written and every (generator × item) outcome |
 | Generator | JSR package or local folder | Local: `<root>/.skmtc/<project>/<gen-name>/` |
 | **Global state** | `~/.skmtc/` | `auth.json` (the hub login stored by `skmtc login`: its environment and token; `skmtc whoami` shows the account, environment and origin a hub command will use), shadow project state, schema caches. **Check this when local state alone doesn't explain a failure.** |
@@ -52,8 +52,8 @@ automatically:
 
 **For agents: add `--json` to every command.** The CLI auto-degrades
 to non-interactive mode on any non-TTY stdin/stdout — no PTY wrappers
-needed. (Two exceptions surface in help: `dev` is long-running and
-has no `--json`; `create` has no `--json` yet.)
+needed. (Two exceptions surface in help: `generate --watch` runs until
+you stop it and takes no `--json`; `create` has no `--json` yet.)
 
 Exit codes are consistent across all commands: `0` success (including
 documented no-ops), `2` required input missing or invalid (recipe
@@ -92,14 +92,39 @@ skmtc --help        # every command, with real descriptions
 skmtc <cmd> -h      # full flags for one command
 ```
 
-The newer commands' help descriptions (`status`,
-`deploy`, `promote`, `push`, `pull`, `api publish`, `api link`) carry their full semantics — read them
-there rather than guessing from the names. One naming trap help
+The newer commands' help descriptions (`deploy`, `promote`, `push`,
+`pull`, `api publish`, `api link`, `api source`) carry
+their full semantics — read them there rather than guessing from the
+names. One naming trap help
 cannot intercept: a stack is **deployed, not published**. `skmtc
 deploy` stores a new immutable semver version and deploys it in one
-step; `skmtc publish` is its old name, kept for one release. Deploying
+step. Deploying
 never moves the stack's `production` alias. `skmtc promote` moves it,
 and to go back, you promote the earlier version.
+
+The `api` commands take the API before the command:
+`skmtc api @acme/pets publish openapi.yaml`.
+
+A second trap: `skmtc api @acme/pets publish <file>` uploads a
+revision, and the hub never fetches an upload again, so the API goes
+stale. To keep an API current from a URL, publish the URL:
+
+```bash
+skmtc api @acme/pets publish openapi.yaml          # upload once
+skmtc api @acme/pets publish <url>                 # make <url> the only live source
+skmtc api @acme/pets publish <url> --no-refetch    # upload what <url> holds now; the hub records <url> and does not refetch it
+skmtc api @acme/pets source                        # the URL the hub fetches, or none
+```
+
+`publish <url>` needs `skmtc login` or a token with the
+`write:catalog` scope. It replaces any earlier live source, and exits
+0 when the hub's first fetch fails: the source is set, and the output
+prints the error. A missing API is created, from the file or the URL,
+private unless you pass `--public`. Without a flag, an existing API
+keeps its visibility; `--public` or `--private` changes it before the
+publish. `--no-refetch` with a file is a usage error. A URL that
+another API already has creates nothing: the command exits 1 with
+`conflict` and names that API.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace
@@ -134,7 +159,7 @@ run when it has no `deno.lock` after a build, when its `deno.json` has
 a `jsr:`/`npm:` import the lock does not hold, or when it sets
 `importMap`, `scopes`, `links` or `patch`. So pin changes and edits
 to cloned source apply on the next `generate` — no `skmtc bundle`
-step. `dev` does the same at its start and builds on every change after it; `describe`, `status` and `clean` build
+step. `generate --watch` does the same at its start and builds on every change after it; `describe` and `clean` build
 a read-only copy in a temporary directory (`deno bundle --frozen`), so
 after a pin change run `generate` once before them. A build failure exits 1 with the
 `deno bundle` error; a module graph with two copies of `@skmtc/core`

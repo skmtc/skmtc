@@ -2,7 +2,8 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { stub, type Stub } from '@std/testing/mock'
 import { isAbsolute } from '@std/path/is-absolute'
 import { join } from '@std/path/join'
-import { toSchemaContents } from '@/lib/to-schema-contents.ts'
+import { toSchemaContents, withOverlays } from '@/lib/to-schema-contents.ts'
+import { DocumentError } from '@/lib/read-document.ts'
 import { SchemaFile } from '@/lib/schema-file.ts'
 import type { FileType, SchemaSource } from '@/lib/types.ts'
 
@@ -57,9 +58,10 @@ Deno.test('toSchemaContents', async t => {
 
       const result = await toSchemaContents('https://api.example.com/openapi.yaml')
 
-      assertEquals(result.contents, mockContents)
+      // A YAML schema goes on as JSON: see `withOverlays`.
+      assertEquals(result.contents, '{"openapi":"3.0.0"}')
       assertEquals(result.schemaSource, mockSchemaSource)
-      assertEquals(result.fileType, 'yaml')
+      assertEquals(result.fileType, 'json')
     } finally {
       getFromSourceStub?.restore()
     }
@@ -159,8 +161,8 @@ Deno.test('toSchemaContents', async t => {
 
       const result = await toSchemaContents(absolutePath)
 
-      assertEquals(result.contents, mockContents)
-      assertEquals(result.fileType, 'yaml')
+      assertEquals(result.contents, '{"openapi":"3.0.0"}')
+      assertEquals(result.fileType, 'json')
     } finally {
       getFromSourceStub?.restore()
     }
@@ -240,4 +242,39 @@ Deno.test('toSchemaContents', async t => {
       getFromSourceStub?.restore()
     }
   })
+})
+
+Deno.test('withOverlays gives a YAML schema as JSON, read as YAML 1.2, with no overlays too', async () => {
+  const schemaSource: SchemaSource = { type: 'local', path: '/schema.yaml' }
+
+  const schema = await withOverlays({
+    contents: 'openapi: 3.1.0\nx-date: 2024-01-15\nx-old: 017\n',
+    fileType: 'yaml',
+    schemaSource
+  })
+
+  // What a deployed stack gets: it reads YAML with another parser.
+  assertEquals(schema, {
+    contents: '{"openapi":"3.1.0","x-date":"2024-01-15","x-old":17}',
+    fileType: 'json',
+    schemaSource
+  })
+
+  const json = { contents: '{"openapi":"3.1.0"}', fileType: 'json' as const, schemaSource }
+
+  assertEquals(await withOverlays(json), json)
+})
+
+Deno.test('withOverlays refuses a YAML schema that cannot be read, with the line', async () => {
+  const error = await assertRejects(
+    () =>
+      withOverlays({
+        contents: 'openapi: 3.1.0\nopenapi: 3.0.3\n',
+        fileType: 'yaml',
+        schemaSource: { type: 'local', path: '/schema.yaml' }
+      }),
+    DocumentError
+  )
+
+  assertEquals(error.message, 'could not read the schema: Duplicate key: openapi (line 2)')
 })

@@ -1,5 +1,6 @@
 import { nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toRecordForKeys } from '@/helpers/toSparseRecord.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toHeadersV3 } from '../header/toHeadersV3.ts'
@@ -126,7 +127,12 @@ export const toResponseV3 = ({
       new OasResponse(
         {
           summary: nothing,
-          description: toProse(description),
+          description: toProse(toDescriptiveText({
+            key: 'description',
+            value: description,
+            stackTrail,
+            context
+          })),
           headers: parsedHeaders,
           links: parsedLinks,
           content: parsedContent,

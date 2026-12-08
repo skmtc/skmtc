@@ -6,12 +6,11 @@ import {
   toHubOverlaysWarning,
   withConfigOverlays
 } from '@/lib/config-overlays.ts'
-import { resolveFreshArtifacts } from '@/lib/resolve-fresh-artifacts.ts'
 import { Manager } from '@/lib/manager.ts'
 import { OverlayError } from '@/lib/overlay-headless.ts'
 import { ConfigValidationError } from '@/lib/parse-or-explain.ts'
 import { toGenerateLocalArgs } from '@/lib/to-generate-local-args.ts'
-import { toOverlayWatchPaths, toRunOverlays } from '@/lib/to-schema-contents.ts'
+import { toLocalWatchPaths, toRunOverlays } from '@/lib/to-schema-contents.ts'
 import { captureConsole, withConfigRoot } from '@/tests/config-files.mock.ts'
 
 const openapi = {
@@ -38,7 +37,7 @@ const newTitle = {
 /** The schema that `skmtc generate` reads for the project, with the lines it prints on stderr. */
 const readSchema = async (projectName: string, overlays?: string[]) => {
   const { value, stderr } = await captureConsole(() =>
-    toGenerateLocalArgs({ projectName, schemaSourceString: undefined, watch: undefined, overlays })
+    toGenerateLocalArgs({ projectName, schemaSourceString: undefined, overlays })
   )
 
   if (!value) {
@@ -148,15 +147,15 @@ Deno.test('toRunOverlays takes the flags when there is one, and the config when 
   assertEquals(toRunOverlays({ flags: undefined, config: undefined }), [])
 })
 
-Deno.test('toOverlayWatchPaths gives the local overlays, from the Skmtc root', async () => {
+Deno.test('toLocalWatchPaths gives the local overlays, from the Skmtc root', async () => {
   await withConfigRoot({ pets: config() }, () => {
     const root = Deno.cwd()
 
     assertEquals(
-      toOverlayWatchPaths(['fixes.yaml', 'https://example.com/names.yaml', '/tmp/absolute.yaml']),
+      toLocalWatchPaths(['fixes.yaml', 'https://example.com/names.yaml', '/tmp/absolute.yaml']),
       [join(root, 'fixes.yaml'), '/tmp/absolute.yaml']
     )
-    assertEquals(toOverlayWatchPaths(undefined), [])
+    assertEquals(toLocalWatchPaths(undefined), [])
   })
 })
 
@@ -164,26 +163,6 @@ Deno.test('toHubOverlaysWarning warns only for a config with overlays', () => {
   assertEquals(toHubOverlaysWarning(undefined), undefined)
   assertEquals(toHubOverlaysWarning([]), undefined)
   assertStringIncludes(toHubOverlaysWarning(['fixes.yaml']) ?? '', 'skmtc-hub does not apply overlays yet')
-})
-
-Deno.test('status and clean name an overlay that fails, and go on with no fresh artifacts', async () => {
-  await withConfigRoot({ pets: config(['missing.json']) }, async ({ tempRoot }) => {
-    await Deno.writeTextFile(join(tempRoot, 'openapi.json'), JSON.stringify(openapi))
-
-    const { value, stderr } = await captureConsole(() =>
-      resolveFreshArtifacts({
-        schemaSourceString: 'openapi.json',
-        overlays: ['missing.json'],
-        clientSettings: undefined,
-        stackUrl: undefined,
-        buildBundle: undefined
-      })
-    )
-
-    assertEquals(value, null)
-    assertEquals(stderr.length, 1)
-    assertStringIncludes(stderr[0], 'Warning: could not read the overlay missing.json')
-  })
 })
 
 Deno.test('toConfigOverlays refuses overlays that are not a list of strings', () => {

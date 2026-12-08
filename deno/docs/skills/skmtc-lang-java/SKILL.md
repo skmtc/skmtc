@@ -230,7 +230,7 @@ A producer renders its own lines from column 0. `JavaBlock`,
 `JavaComponents`, `JavaChain` and `JavaIndented` are the only code that
 indents, by two spaces for each level. A line that continues a statement
 (`JavaChain`) is two levels deeper. Do not write an indent in a
-template. A project sets `settings.formatter` to its own formatter.
+template. A project runs its own formatter after `skmtc generate`.
 
 ## 9. Producers
 

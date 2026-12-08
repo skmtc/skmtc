@@ -64,8 +64,6 @@ Deno.test('cleanHeadless - deletes recorded files, prunes emptied dirs, removes 
       projectName: 'demo',
       dryRun: false,
       clientSettings: SETTINGS,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
       skmtcRootPath
     })
 
@@ -95,8 +93,6 @@ Deno.test('cleanHeadless - dry run touches nothing', async () => {
       projectName: 'demo',
       dryRun: true,
       clientSettings: SETTINGS,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
       skmtcRootPath
     })
 
@@ -123,8 +119,6 @@ Deno.test('cleanHeadless - no manifest is a no-op', async () => {
       projectName: 'demo',
       dryRun: false,
       clientSettings: SETTINGS,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
       skmtcRootPath
     })
     assertEquals(result.noManifest, true)
@@ -148,8 +142,6 @@ Deno.test('cleanHeadless - reports already-absent files under missing', async ()
       projectName: 'demo',
       dryRun: false,
       clientSettings: SETTINGS,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
       skmtcRootPath
     })
     assertEquals(result.deleted, ['src/gen/Present.ts'])
@@ -177,8 +169,6 @@ Deno.test('cleanHeadless - refuses to delete files resolving outside the app roo
       projectName: 'demo',
       dryRun: false,
       clientSettings: SETTINGS,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
       skmtcRootPath
     })
     assertEquals(result.deleted, ['src/gen/Safe.ts'])
@@ -197,8 +187,6 @@ Deno.test('cleanHeadless - skips dir pruning when basePath is absent', async () 
       projectName: 'demo',
       dryRun: false,
       clientSettings: undefined,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
       skmtcRootPath
     })
     // File still deleted, but no dir pruning without an anchor.
@@ -207,170 +195,5 @@ Deno.test('cleanHeadless - skips dir pruning when basePath is absent', async () 
     assertEquals(existsSync(join(appRoot, 'src/gen')), true)
   } finally {
     await Deno.remove(appRoot, { recursive: true })
-  }
-})
-
-// --- modified handling -------------------------------------------------------
-
-Deno.test('cleanHeadless - deletes modified files and reports them', async () => {
-  const { writeGeneratedFiles } = await import('@/lib/write-generated-files.ts')
-  const { cleanHeadless } = await import('@/lib/clean-headless.ts')
-  const { join } = await import('@std/path/join')
-  const { existsSync } = await import('@std/fs/exists')
-  const v = await import('valibot')
-  const { manifestContent } = await import('@skmtc/core/Manifest')
-
-  const tempDir = await Deno.makeTempDir()
-  const originalCwd = Deno.cwd()
-  const originalError = console.error
-  console.error = () => {}
-  try {
-    Deno.chdir(tempDir)
-    const skmtcRootPath = join(tempDir, '.skmtc')
-    const projectPath = join(skmtcRootPath, 'my-api')
-    const manifestPath = join(projectPath, '.settings', 'manifest.json')
-
-    writeGeneratedFiles({
-      manifestPath,
-      artifacts: {
-        'src/edited.generated.ts': 'export const edited = 1\n',
-        'src/plain.generated.ts': 'export const plain = 1\n'
-      },
-      manifest: v.parse(manifestContent, {
-        deploymentId: 't',
-        traceId: 't',
-        spanId: 't',
-        files: {
-          'src/edited.generated.ts': {
-            lines: 1,
-            characters: 1,
-            destinationPath: '@/src/edited.generated.ts'
-          },
-          'src/plain.generated.ts': {
-            lines: 1,
-            characters: 1,
-            destinationPath: '@/src/plain.generated.ts'
-          }
-        },
-        previews: {},
-        parseIssues: [],
-        results: {},
-        startAt: Date.now(),
-        endAt: Date.now()
-      })
-    })
-
-    Deno.writeTextFileSync(
-      join(tempDir, 'src/edited.generated.ts'),
-      'export const edited = 1 // mine\n'
-    )
-
-    const result = await cleanHeadless({
-      projectName: 'my-api',
-      dryRun: false,
-      clientSettings: undefined,
-      schemaSourceString: undefined,
-      stackUrl: undefined,
-      skmtcRootPath
-    })
-
-    // The modified file is deleted but reported; the plain file is
-    // deleted quietly.
-    assertEquals(result.modified, ['src/edited.generated.ts'])
-    assertEquals(existsSync(join(tempDir, 'src/edited.generated.ts')), false)
-    assertEquals(existsSync(join(tempDir, 'src/plain.generated.ts')), false)
-    assertEquals(result.deleted.sort(), ['src/edited.generated.ts', 'src/plain.generated.ts'])
-  } finally {
-    console.error = originalError
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('cleanHeadless - builds a bundle only for a drifted file a formatter could explain', async () => {
-  const { writeGeneratedFiles } = await import('@/lib/write-generated-files.ts')
-  const v = await import('valibot')
-  const { manifestContent } = await import('@skmtc/core/Manifest')
-  const { toStubBundle } = await import('@/tests/mocks/read-only-bundle.mock.ts')
-  const { stub } = await import('@std/testing/mock')
-  const { GenerateArtifacts } = await import('@/lib/generate-artifacts.ts')
-
-  // The stub bundle is never loaded: the render fails and clean falls back.
-  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () =>
-    Promise.reject(new Error('no worker in this test'))
-  )
-  const tempDir = await Deno.makeTempDir()
-  const originalCwd = Deno.cwd()
-  const originalError = console.error
-  console.error = () => {}
-  try {
-    Deno.chdir(tempDir)
-    const skmtcRootPath = join(tempDir, '.skmtc')
-    const manifestPath = join(skmtcRootPath, 'my-api', '.settings', 'manifest.json')
-    const schemaPath = join(tempDir, 'openapi.json')
-    Deno.writeTextFileSync(schemaPath, '{}')
-
-    writeGeneratedFiles({
-      manifestPath,
-      artifacts: { 'src/edited.generated.ts': 'export const edited = 1\n' },
-      manifest: v.parse(manifestContent, {
-        deploymentId: 't',
-        traceId: 't',
-        spanId: 't',
-        files: {
-          'src/edited.generated.ts': {
-            lines: 1,
-            characters: 1,
-            destinationPath: '@/src/edited.generated.ts'
-          }
-        },
-        previews: {},
-        parseIssues: [],
-        results: {},
-        startAt: Date.now(),
-        endAt: Date.now()
-      }),
-      clientSettings: {}
-    })
-    Deno.writeTextFileSync(
-      join(tempDir, 'src/edited.generated.ts'),
-      'export const edited = 1 // mine\n'
-    )
-
-    const builds: string[] = []
-    const buildBundle = () => {
-      builds.push('built')
-      return Promise.resolve(toStubBundle())
-    }
-
-    // No formatter: fresh content could not change the answer, so no build.
-    const withoutFormatter = await cleanHeadless({
-      projectName: 'my-api',
-      dryRun: true,
-      clientSettings: {},
-      schemaSourceString: schemaPath,
-      stackUrl: undefined,
-      buildBundle,
-      skmtcRootPath
-    })
-    assertEquals(withoutFormatter.modified, ['src/edited.generated.ts'])
-    assertEquals(builds, [])
-
-    // With a formatter, the drifted file needs fresh content: one build.
-    await cleanHeadless({
-      projectName: 'my-api',
-      dryRun: true,
-      clientSettings: { formatter: 'cat' },
-      schemaSourceString: schemaPath,
-      stackUrl: undefined,
-      buildBundle,
-      skmtcRootPath
-    })
-    assertEquals(builds, ['built'])
-  } finally {
-    workerStub.restore()
-    console.error = originalError
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
   }
 })

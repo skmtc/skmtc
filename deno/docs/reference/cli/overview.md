@@ -41,7 +41,6 @@ version and exits.
 | `generate` | Run the engine end-to-end on a project's spec                       | [generate](generate.md) |
 | `bundle`   | Rebuild the project's `bundle.js` (worker payload)                  | [bundle](bundle.md)     |
 | `clean`    | Delete a project's generated files + manifest, pruning emptied dirs | [clean](clean.md)       |
-| `dev`      | Watch mode for iterative generator development                      | [dev](dev.md)           |
 | `describe` | Report a project's preview metadata (supported subjects, enrichment descriptors) by running its bundle read-only | [describe](describe.md) |
 
 ### OpenAPI documents
@@ -52,18 +51,11 @@ version and exits.
 | `overlay` | Apply OpenAPI Overlay documents to an OpenAPI document and print the result (read-only) | [overlay](overlay.md) |
 | `convert` | Convert an OpenAPI document to another version of OpenAPI: 2.0, 3.0, 3.1 or 3.2 (read-only) | [convert](convert.md) |
 
-### Generated files
-
-| Command  | Purpose                                                                                        | Reference           |
-| -------- | ---------------------------------------------------------------------------------------------- | ------------------- |
-| `status` | Classify generated files against the lock: clean / manually edited / missing / orphaned (read-only) | [status](status.md) |
-
 ### Maintenance
 
 | Command            | Purpose                                                                     | Reference             |
 | ------------------ | --------------------------------------------------------------------------- | --------------------- |
 | `migrate config`   | Rename `client.json` to `skmtc.config.json` and move `settings.system` to `settings.parse` (idempotent) | [migrate](migrate.md) |
-| `migrate variants` | One-shot migration of `skmtc.config.json` to the variant-aware shape (idempotent) | [migrate](migrate.md) |
 
 ### Hub
 
@@ -71,11 +63,10 @@ version and exits.
 | --------- | ------------------------------------------------------------------------------------------------- | --------------------- |
 | `deploy`  | Store a new immutable stack version on skmtc-hub and deploy it; reports the server status         | [deploy](deploy.md)   |
 | `promote` | Point a stack's `production` alias at a deployed version; `--version` is required                 | [promote](promote.md) |
-| `publish` | The old name of `deploy`, kept for one release; prints a notice on stderr, then runs `deploy`     | [publish](publish.md) |
 | `push`    | Push a project's `skmtc.config.json` (config + enrichments) to its hub project                          | [push](push.md)       |
 | `pull`    | Pull a project's config (enrichments, filters and parse settings) from its hub project into the local `skmtc.config.json` | [pull](pull.md)       |
 | `project` | Manage a hub project built from the local setup: `create` a new project, `rm` it                  | [project](project.md) |
-| `api`     | `api publish`: add an OpenAPI document to a hub API as a revision (no workspace needed); `api link`: make a link request for a GitHub repository | [api](api.md)         |
+| `api`     | `api publish <file>`: add an OpenAPI document to a hub API as a revision (no workspace needed); `api publish <url>`: make the URL the source the hub fetches for an API (`--no-refetch` uploads it once instead and records the URL, which the hub does not refetch); `api link`: make a link request for a GitHub repository; `api source`: show the URL the hub fetches for an API. Each names the API first: `skmtc api @account/slug publish <file>` | [api](api.md)         |
 | `login`   | Validate + store a hub PAT (paste-a-PAT; becomes deploy's default credential)                     | [login](login.md)     |
 | `logout`  | Delete the stored hub credential (idempotent)                                                     | [logout](logout.md)   |
 | `whoami`  | Show the hub account, environment and origin that hub commands use, and the token's source        | [whoami](whoami.md)   |

@@ -3,14 +3,16 @@
  *
  * Used by:
  *   - `mod.ts`               — for each command that has an entry here,
- *                              takes the description from the schema. It
+ *                              takes the description from the schema
+ *                              (`install` and the `api` commands are built
+ *                              in `commands/install-command.ts` and
+ *                              `commands/api-command.ts`). It
  *                              declares the args and options by hand;
  *                              `cli-schema.test.ts` checks that the long
  *                              option names of each command with an entry
  *                              match its entry's flags. `project create`,
- *                              `project rm`, `migrate variants` and the
- *                              command groups have no entry and are not
- *                              checked.
+ *                              `project rm` and the command groups have
+ *                              no entry and are not checked.
  *   - `agent-context-headless.ts` — re-exports {@link COMMAND_DESCRIPTORS}
  *                              so agents can introspect the surface.
  *   - `commands/agent-context.ts` — prints the descriptors as text/JSON.
@@ -83,6 +85,36 @@ export const AGENT_MODE_FLAGS: FlagDescriptor[] = [
     description: NO_INPUT_DESCRIPTION
   }
 ]
+
+/**
+ * The `--api` help of the `api` commands. The option is hidden: the API
+ * comes after `api` instead, and the option stays for scripts that use it.
+ */
+export const API_OPTION_DESCRIPTION =
+  'The hub API as @account/slug, for scripts that pass it as an option. Give it after `api` instead: `skmtc api @account/slug <command>`.'
+
+/** The `--origin-url` help of `api publish`. */
+export const ORIGIN_URL_DESCRIPTION =
+  'Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route, for a new API, records it once the hub accepts it. Not with a URL, which is its own origin.'
+
+/** The `--public` help of `api publish`. */
+export const PUBLIC_DESCRIPTION =
+  'Create a missing API public, or make an existing API public before the publish.'
+
+/**
+ * The `--visibility` help of `api publish`. The option is hidden, and stays
+ * for skmtc/publish-action and scripts that use it.
+ */
+export const VISIBILITY_DESCRIPTION =
+  'public or private: the same as --public or --private, for scripts that pass it. Use --public or --private instead.'
+
+/** The `--private` help of `api publish`. */
+export const PRIVATE_DESCRIPTION =
+  'Create a missing API private, or make an existing API private before the publish. A missing API is private without it too.'
+
+/** The `--no-refetch` help of `api publish`. */
+export const NO_REFETCH_DESCRIPTION =
+  'With a URL: download it and upload what it holds now, with the URL as its origin. The URL is recorded on the API, and the hub does not refetch it; an API that already follows the URL stops following it. A file is never refetched, so a file with --no-refetch is a usage error.'
 
 /** The flags of `deploy`, and of `publish`, its old name. */
 const DEPLOY_FLAGS: FlagDescriptor[] = [
@@ -194,24 +226,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       {
         flag: '--verbose',
         description: 'List every deleted file and pruned directory in text output.'
-      }
-    ],
-    agentMode: 'json-only'
-  },
-  {
-    name: 'status',
-    description:
-      'Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate) / missing / unverified, plus orphaned files that the lock tracks and the manifest does not. Read-only.',
-    args: ['<project>'],
-    flags: [
-      { flag: '--json', description: 'Emit structured JSON output.' },
-      {
-        flag: '--check',
-        description: 'Exit 1 when any generated file is modified or orphaned (CI gate).'
-      },
-      {
-        flag: '--verbose',
-        description: 'List every file with its status, not just modified ones.'
       }
     ],
     agentMode: 'json-only'
@@ -376,14 +390,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
     agentMode: 'full'
   },
   {
-    name: 'publish',
-    description:
-      'The old name of `deploy`, kept for one release: runs `skmtc deploy` with the same options and exit codes, after a one-line notice on stderr.',
-    args: ['<project>'],
-    flags: DEPLOY_FLAGS,
-    agentMode: 'full'
-  },
-  {
     name: 'push',
     description:
       'Push this project\'s skmtc.config.json (config + enrichments) to its skmtc-hub project — the destination is the `project: "@account/slug"` field in skmtc.config.json (or --project). Overwrites the hub project\'s config; the project must already exist on the hub.',
@@ -452,23 +458,33 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api publish',
     description:
-      'Publish an OpenAPI document to skmtc-hub as a revision of the API @account/slug. Needs no Skmtc workspace; <file> is relative to the current directory. Without --visibility the API must already exist; with --visibility it is created when missing.',
-    args: ['[file]'],
+      'Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file; the URL is recorded on the API, and the hub does not refetch it. A missing API is created, from the upload or from the URL, private unless --public is passed; the output names it and its visibility. Without a flag an existing API keeps its visibility; --public or --private changes it first (PATCH /v1/apis/{account}/{api}, owner-only), and a refused change stops the command before the publish. `skmtc api @account/slug source` shows the URL the API follows.',
+    args: ['[file-or-url]'],
     flags: [
       ...AGENT_MODE_FLAGS,
       {
         flag: '--api <ref>',
-        description: 'The hub API as @account/slug. Required.'
+        description: API_OPTION_DESCRIPTION
+      },
+      {
+        flag: '--public',
+        description: PUBLIC_DESCRIPTION
+      },
+      {
+        flag: '--private',
+        description: PRIVATE_DESCRIPTION
       },
       {
         flag: '--visibility <visibility>',
-        description:
-          'public or private. Creates the API when it is missing; without it the API must exist.'
+        description: VISIBILITY_DESCRIPTION
       },
       {
         flag: '--origin-url <url>',
-        description:
-          'Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it.'
+        description: ORIGIN_URL_DESCRIPTION
+      },
+      {
+        flag: '--no-refetch',
+        description: NO_REFETCH_DESCRIPTION
       },
       {
         flag: '--token <pat>',
@@ -485,13 +501,13 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api link',
     description:
-      'Make a link request on skmtc-hub for a GitHub repository to publish to the API @account/slug, then open the page where an admin checks it and selects Link repository. The repository comes from the origin remote and the workflow from the only file in .github/workflows/ that publishes, unless --repo or --workflow names them. Needs `skmtc login` or a PAT; does not open the browser with --no-open or in CI.',
+      'Make a link request on skmtc-hub for a GitHub repository to publish to the API @account/slug, which comes after `api`: `skmtc api @account/slug link`. Then open the page where an admin checks it and selects Link repository. The repository comes from the origin remote and the workflow from the only file in .github/workflows/ that publishes, unless --repo or --workflow names them. Needs `skmtc login` or a PAT; does not open the browser with --no-open or in CI.',
     args: [],
     flags: [
       ...AGENT_MODE_FLAGS,
       {
         flag: '--api <ref>',
-        description: 'The hub API as @account/slug. Required.'
+        description: API_OPTION_DESCRIPTION
       },
       {
         flag: '--repo <owner/repo>',
@@ -515,6 +531,29 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
         flag: '--token <pat>',
         description:
           'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+      },
+      {
+        flag: '--env <env>',
+        description: ENV_DESCRIPTION
+      }
+    ],
+    agentMode: 'full'
+  },
+  {
+    name: 'api source',
+    description:
+      'Show the live source of the API @account/slug on skmtc-hub, which comes after `api`: `skmtc api @account/slug source`. It shows the URL the hub fetches, when it last checked it and the result. It is read only and works without a token on a public API; an API with no live source exits 0 and prints the command that sets one, `skmtc api @account/slug publish <url>`.',
+    args: [],
+    flags: [
+      ...AGENT_MODE_FLAGS,
+      {
+        flag: '--api <ref>',
+        description: API_OPTION_DESCRIPTION
+      },
+      {
+        flag: '--token <pat>',
+        description:
+          'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
       },
       {
         flag: '--env <env>',
@@ -604,7 +643,8 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       ...AGENT_MODE_FLAGS,
       {
         flag: '-w, --watch',
-        description: 'Watch schema for changes (incompatible with --json).'
+        description:
+          'Generate, then generate again after each change to the project folder, the schema file or an overlay file. Builds the bundle for each run. Cannot be used with --json, --save or --typecheck.'
       },
       {
         flag: '--typecheck',
@@ -656,13 +696,6 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       }
     ],
     agentMode: 'full'
-  },
-  {
-    name: 'dev',
-    description: 'Watch project files; rebundle + regenerate on change',
-    args: ['<project>', '[schema]'],
-    flags: [],
-    agentMode: 'none'
   },
   {
     name: 'doctor',

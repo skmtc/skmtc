@@ -1,4 +1,5 @@
 import { toProse } from '@/helpers/toProse.ts'
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import { isRef } from '@/helpers/refFns.ts'
@@ -208,7 +209,7 @@ const toParameterV3 = ({
   const fields: ParameterFields = {
     name,
     location: parsedLocation,
-    description: toProse(description),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     required: defaultRequired,
     deprecated,
     style: parsedStyle,

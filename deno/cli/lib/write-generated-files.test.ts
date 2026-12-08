@@ -1,6 +1,5 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { deletePreviousArtifacts, writeGeneratedFiles } from '@/lib/write-generated-files.ts'
-import { readGeneratedLock, toGeneratedLockPath } from '@/lib/generated-lock.ts'
 import { manifestContent } from '@skmtc/core/Manifest'
 import * as v from 'valibot'
 import { join } from '@std/path/join'
@@ -365,7 +364,7 @@ Deno.test('deletePreviousArtifacts - skips cleanup gracefully when manifest has 
 // --- writeGeneratedFiles: changed-only writes ------------------------------
 // Render output is deterministic, so most files are unchanged between runs.
 // writeGeneratedFiles must skip rewriting byte-identical files so file-watch
-// consumers (Vite HMR under the preview harness, `skmtc dev`) don't re-process
+// consumers (Vite HMR under the preview harness, `skmtc generate --watch`) don't re-process
 // every file on every regenerate. We prove "did not rewrite" by stamping the
 // file's mtime into the past and asserting it survives an identical regenerate.
 //
@@ -468,12 +467,9 @@ Deno.test('writeGeneratedFiles - rewrites a file whose content changed', async (
 
 // --- writeGeneratedFiles: engine ownership ---------------------------------
 // Generated files are engine-owned: every run converges the on-disk tree to
-// this run's render, hand edits included. The lock is a write-avoidance
-// cache only (byte-identical and unchanged-formatted skips keep mtimes
-// stable) — it never blocks an overwrite, and `protectedPaths` is always
-// empty.
+// this run's render, hand edits included.
 
-/** Runs a test body with console.error captured (formatter warnings land on stderr). */
+/** Runs a test body with console.error captured. */
 const withCapturedErrors = async (
   body: (errors: string[]) => Promise<void> | void
 ): Promise<void> => {
@@ -514,7 +510,6 @@ Deno.test('writeGeneratedFiles - overwrites a hand-edited file', async () => {
       })
 
       assertEquals(Deno.readTextFileSync(artifactPath), 'export const a = 2\n')
-      assertEquals(result.protectedPaths, [])
       assertEquals(
         errors.filter(msg => msg.includes('manual edits')),
         []
@@ -554,11 +549,6 @@ Deno.test('writeGeneratedFiles - prunes a stale file even when hand-edited', asy
 
       assertEquals(existsSync(oldPath), false)
       assertEquals(Deno.readTextFileSync(newPath), 'export const fresh = 1\n')
-      assertEquals(result.protectedPaths, [])
-
-      // The pruned file's lock entry is dropped with it.
-      const lock = readGeneratedLock(toGeneratedLockPath(manifestPath))
-      assertEquals(lock?.files['old.ts'], undefined)
     })
   } finally {
     Deno.chdir(originalCwd)
@@ -566,218 +556,22 @@ Deno.test('writeGeneratedFiles - prunes a stale file even when hand-edited', asy
   }
 })
 
-Deno.test('writeGeneratedFiles - overwrites pre-existing untracked files and seeds the lock', async () => {
+Deno.test('writeGeneratedFiles - deletes the lock file older CLI versions wrote', async () => {
   const tempDir = await Deno.makeTempDir()
   const originalCwd = Deno.cwd()
   try {
     Deno.chdir(tempDir)
-    await withCapturedErrors(() => {
-      const manifestPath = join(tempDir, 'manifest.json')
-      const artifactPath = join(tempDir, 'out.ts')
-      const manifest = manifestFor('out.ts')
+    const manifestPath = join(tempDir, 'manifest.json')
+    const lockPath = join(tempDir, 'generated.lock.json')
+    Deno.writeTextFileSync(lockPath, '{"version":1,"files":{}}')
 
-      // No lock yet (fresh clone / first run): the file is overwritten and
-      // the lock is seeded for the write-avoidance skips.
-      Deno.writeTextFileSync(artifactPath, 'export const a = 0 // pre-existing content\n')
-
-      const first = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': 'export const a = 1\n' },
-        manifest
-      })
-      assertEquals(first.protectedPaths, [])
-      assertEquals(Deno.readTextFileSync(artifactPath), 'export const a = 1\n')
-
-      const lock = readGeneratedLock(toGeneratedLockPath(manifestPath))
-      assertEquals(typeof lock?.files['out.ts']?.canonicalHash, 'string')
+    writeGeneratedFiles({
+      manifestPath,
+      artifacts: { 'out.ts': 'export const a = 1\n' },
+      manifest: manifestFor('out.ts')
     })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
 
-// --- writeGeneratedFiles: formatter integration ----------------------------
-// `deno fmt` serves as the test formatter: always present in CI, formats
-// explicit dot-prefixed paths, and `--options-single-quote` provides a
-// second "formatter config" for the drift tests. Canonical render output
-// below is single-quote/no-semicolon; `deno fmt` (default) rewrites it to
-// double-quote/semicolon.
-
-const canonical = `export const a = 'x'\n`
-const formattedDouble = `export const a = "x";\n`
-const formattedSingle = `export const a = 'x';\n`
-
-Deno.test('writeGeneratedFiles - formats written files and stays quiet on unchanged reruns', async () => {
-  const tempDir = await Deno.makeTempDir()
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await withCapturedErrors(() => {
-      const manifestPath = join(tempDir, 'manifest.json')
-      const artifactPath = join(tempDir, 'out.ts')
-      const manifest = manifestFor('out.ts')
-      const clientSettings = { formatter: 'deno fmt' }
-
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings
-      })
-      assertEquals(Deno.readTextFileSync(artifactPath), formattedDouble)
-
-      // Rerun with identical canonical output: the formatted file must be
-      // recognized as clean and unchanged — no rewrite, no protect.
-      Deno.utimeSync(artifactPath, PAST, PAST)
-      const rerun = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings
-      })
-
-      assertEquals(rerun.protectedPaths, [])
-      assertEquals(Deno.statSync(artifactPath).mtime?.getTime(), PAST.getTime())
-      assertEquals(Deno.readTextFileSync(artifactPath), formattedDouble)
-    })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('writeGeneratedFiles - a formatter config change converges after the repo reformat', async () => {
-  const tempDir = await Deno.makeTempDir()
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await withCapturedErrors(() => {
-      const manifestPath = join(tempDir, 'manifest.json')
-      const artifactPath = join(tempDir, 'out.ts')
-      const manifest = manifestFor('out.ts')
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings: { formatter: 'deno fmt' }
-      })
-      assertEquals(Deno.readTextFileSync(artifactPath), formattedDouble)
-
-      // Config change alone, render and disk untouched: the unchanged-render
-      // skip still applies — the file keeps the old style for now (lazy).
-      Deno.utimeSync(artifactPath, PAST, PAST)
-      const lazy = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings: { formatter: 'deno fmt --options-single-quote' }
-      })
-      assertEquals(lazy.protectedPaths, [])
-      assertEquals(Deno.statSync(artifactPath).mtime?.getTime(), PAST.getTime())
-
-      // The user reformats the repo under the new config (the usual next
-      // step): disk no longer matches the recorded state, so the next run
-      // rewrites and re-formats — converging on the new style.
-      Deno.writeTextFileSync(artifactPath, formattedSingle)
-      const rerun = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings: { formatter: 'deno fmt --options-single-quote' }
-      })
-      assertEquals(rerun.protectedPaths, [])
-      assertEquals(Deno.readTextFileSync(artifactPath), formattedSingle)
-
-      // The new formatted state is recorded: the next run skips the write.
-      Deno.utimeSync(artifactPath, PAST, PAST)
-      const third = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings: { formatter: 'deno fmt --options-single-quote' }
-      })
-      assertEquals(third.protectedPaths, [])
-      assertEquals(Deno.statSync(artifactPath).mtime?.getTime(), PAST.getTime())
-    })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('writeGeneratedFiles - a hand edit under a formatter is overwritten', async () => {
-  const tempDir = await Deno.makeTempDir()
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await withCapturedErrors(() => {
-      const manifestPath = join(tempDir, 'manifest.json')
-      const artifactPath = join(tempDir, 'out.ts')
-      const manifest = manifestFor('out.ts')
-      const clientSettings = { formatter: 'deno fmt' }
-
-      writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings
-      })
-
-      // A semantic edit in the formatted file — overwritten and re-formatted
-      // on the next run like any other divergence.
-      const edited = `${formattedDouble}export const b = 2;\n`
-      Deno.writeTextFileSync(artifactPath, edited)
-
-      const rerun = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings
-      })
-
-      assertEquals(rerun.protectedPaths, [])
-      assertEquals(Deno.readTextFileSync(artifactPath), formattedDouble)
-    })
-  } finally {
-    Deno.chdir(originalCwd)
-    await Deno.remove(tempDir, { recursive: true })
-  }
-})
-
-Deno.test('writeGeneratedFiles - formatter failure degrades gracefully', async () => {
-  const tempDir = await Deno.makeTempDir()
-  const originalCwd = Deno.cwd()
-  try {
-    Deno.chdir(tempDir)
-    await withCapturedErrors(errors => {
-      const manifestPath = join(tempDir, 'manifest.json')
-      const artifactPath = join(tempDir, 'out.ts')
-      const manifest = manifestFor('out.ts')
-
-      const result = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings: { formatter: 'false' }
-      })
-
-      // Files land unformatted, nothing is destroyed, the failure is reported.
-      assertEquals(result.protectedPaths, [])
-      assertEquals(Deno.readTextFileSync(artifactPath), canonical)
-      assertStringIncludes(errors.join('\n'), 'formatter command failed')
-
-      // Follow-up runs treat the unformatted content as the recorded state.
-      Deno.utimeSync(artifactPath, PAST, PAST)
-      const rerun = writeGeneratedFiles({
-        manifestPath,
-        artifacts: { 'out.ts': canonical },
-        manifest,
-        clientSettings: { formatter: 'false' }
-      })
-      assertEquals(rerun.protectedPaths, [])
-      assertEquals(Deno.statSync(artifactPath).mtime?.getTime(), PAST.getTime())
-    })
+    assertEquals(existsSync(lockPath), false)
   } finally {
     Deno.chdir(originalCwd)
     await Deno.remove(tempDir, { recursive: true })

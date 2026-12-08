@@ -36,12 +36,12 @@ This is the SKMTC CLI - a Deno-based command-line tool for generating code from 
 ### Command Structure
 
 Commands are organized into categories:
-- `commands/*` - One module per CLI command (init, create, clone, install, list, remove, generate, bundle, clean, dev, doctor, agent-context, guide, deploy, promote)
+- `commands/*` - One module per CLI command (init, create, clone, install, list, remove, generate, bundle, clean, doctor, agent-context, guide, deploy, promote)
 - `guide/*.md` - The text that `skmtc guide` prints. A topic starts at a `<!-- topic <id>: <summary> -->` line. After you edit a file, run `deno task build-guide` (from `deno/`) to write `guide/topics.json`, which the CLI imports. Never edit the JSON. Text about how to use the CLI goes here, not in the `skmtc-cli` skill: the guide ships with the binary, so it matches the installed version.
 - `cli-reference.json` - The CLI reference that docs.skmtc.dev renders: each entry of `COMMAND_DESCRIPTORS`, its section of the `output` guide topic, and the guide topics that name it. After you change a descriptor or the guide, run `deno task build-cli-reference` (from `deno/`). `deno task bump` writes it again when it changes the CLI version. Never edit the JSON. The CLI does not import it.
 - `lint/*` - The linter that `skmtc lint` runs: `skmtc_lint.wasm`, a build of the crate in `skmtc-lint/` at the root of the repository. `lint/README.md` says which build it is and how to put a new one there. Only `lib/lint-wasm.ts` imports it, and only `commands/lint.ts` reaches that module.
-- `overlays/*` - The code that applies OpenAPI Overlays: `skmtc_overlays.wasm`, a build of the crate in `skmtc-overlays/` at the root of the repository. `overlays/README.md` says which build it is and how to put a new one there. Only `lib/overlay-wasm.ts` imports it, and only `lib/overlay-headless.ts` reaches that module, through an `import()`: a run with no overlays does not load it. A change to `skmtc-lint/` changes this build too, because the crate reads documents with that crate.
-- `convert/*` - The code that converts an OpenAPI document between versions: `skmtc_convert.wasm`, a build of the crate in `skmtc-convert/` at the root of the repository. `convert/README.md` says which build it is and how to put a new one there. Only `lib/convert-wasm.ts` imports it, and only `lib/convert-headless.ts` reaches that module, through an `import()`: only `skmtc convert` loads it. A change to `skmtc-overlays/` or `skmtc-lint/` changes this build too, because the crate has its JSON value and its readers from those crates. `lib/module-document.ts` has how a YAML document goes to this module and to the overlays module.
+- `overlays/*` - The code that applies OpenAPI Overlays: `skmtc_overlays.wasm`, a build of the crate in `skmtc-overlays/` at the root of the repository. `overlays/README.md` says which build it is and how to put a new one there. Only `lib/overlay-wasm.ts` imports it. Only `lib/overlay-headless.ts` and `lib/read-document.ts` reach that module, each through an `import()`: a run with a JSON document and no overlays does not load it. The module also has the YAML reader of the CLI (`skmtc-overlays/src/yaml.rs`), which reads YAML 1.2. `generate` reads a YAML schema with it before generation starts (`withOverlays` in `lib/to-schema-contents.ts`), and sends JSON to the worker or to a deployed stack. `overlay` and `convert` give the YAML text to their modules, which have the same reader. So the three commands give one document the same values. `lint` has its own reader, which reads YAML as Spectral does.
+- `convert/*` - The code that converts an OpenAPI document between versions: `skmtc_convert.wasm`, a build of the crate in `skmtc-convert/` at the root of the repository. `convert/README.md` says which build it is and how to put a new one there. Only `lib/convert-wasm.ts` imports it, and only `lib/convert-headless.ts` reaches that module, through an `import()`: only `skmtc convert` loads it. A change to `skmtc-overlays/` changes this build too, because the crate has its JSON value and its readers from that crate.
 - `workspaces/*` - Workspace management (serve)
 - `lib/*` - Core business logic and utilities
 
@@ -88,7 +88,7 @@ Key generator operations:
 - `create` - Scaffold a new local generator in a project
 - `clone` - Pull generator source into the project for editing
 - `install` - Add JSR generators to a project
-- `deploy` - Store an immutable stack version on skmtc-hub and deploy it (`publish` is its old name, kept for one release)
+- `deploy` - Store an immutable stack version on skmtc-hub and deploy it
 - `promote` - Point a stack's `production` alias at a deployed version; `deploy` never moves it
 
 ## Development Patterns

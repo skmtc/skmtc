@@ -1,4 +1,5 @@
 import { toProse } from '@/helpers/toProse.ts'
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isRef } from '@/helpers/refFns.ts'
@@ -42,7 +43,7 @@ export const toRequestBodyV3 = ({
   })
 
   const fields: RequestBodyFields = {
-    description: toProse(description),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     content: stackTrail.trace('content', st => {
       return toMediaTypeItemsV3({ content, stackTrail: st, context })
     }),

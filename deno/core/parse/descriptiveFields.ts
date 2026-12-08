@@ -7,10 +7,12 @@ import {
   type OasExternalDocsData
 } from '@/oas/externalDocs/externalDocsTypes.ts'
 
-// Tags and external docs describe the document; they do not change how an
-// operation renders. A malformed one is left out with a warning, and its
+// Tags, external docs, summaries and descriptions describe the document; they
+// do not change how an operation renders. A malformed one is left out with a warning, and its
 // parent is kept. An operation `tags` that is a string is read as one tag,
-// also with a warning. Shared by the 3.0, 3.1 and 3.2 parsers.
+// also with a warning. A `summary` or `description` that is not a string is
+// left out with a warning, and its object is kept. Shared by the 3.0, 3.1
+// and 3.2 parsers.
 
 export type ToTagListArgs<Tag> = {
   tags: Tag[]
@@ -126,6 +128,43 @@ export const isValidTag = ({ tag, stackTrail, context }: IsValidTagArgs): boolea
   })
 
   return false
+}
+
+export type ToDescriptiveTextArgs = {
+  key: 'summary' | 'description'
+  /** As the input type has it; a document can hold any value here. */
+  value: unknown
+  /** Trail of the object that holds the field. */
+  stackTrail: StackTrail
+  context: ParseContextType
+}
+
+/**
+ * Check the `summary` or `description` of an object that is not a schema. A
+ * value that is present and not a string logs one `INVALID_DESCRIPTION`
+ * warning at the field and returns `undefined`.
+ */
+export const toDescriptiveText = ({
+  key,
+  value,
+  stackTrail,
+  context
+}: ToDescriptiveTextArgs): string | undefined => {
+  if (value === undefined || typeof value === 'string') {
+    return value
+  }
+
+  stackTrail.trace(key, st =>
+    context.logIssueNoKey({
+      stackTrail: st,
+      parent: value,
+      level: 'warning',
+      type: 'INVALID_DESCRIPTION',
+      message: `"${key}" is not a string; left out`
+    })
+  )
+
+  return undefined
 }
 
 export type ToValidExternalDocsArgs = {

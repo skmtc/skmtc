@@ -10,16 +10,11 @@
 // (`--offline` skips all three outright).
 export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<string>([
   'generate',
-  'dev',
   'doctor',
   'agent-context',
   // guide prints text that is part of the binary.
   'guide',
   'clean',
-  // status is read-only against the local manifest + lock. Its fresh
-  // render builds a bundle outside the project from the locked pins,
-  // bounded by a timeout, and degrades when that fails.
-  'status',
   // lint reads the documents it is given. The linter is part of the binary.
   'lint',
   // overlay reads the documents and the overlays it is given. The module
@@ -28,7 +23,7 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // convert reads only the document it is given. The module that converts
   // documents is part of the binary.
   'convert',
-  // migrate config and migrate variants rewrite the local config only.
+  // migrate config rewrites the local config only.
   'migrate',
   // describe builds the project's bundle outside the project from the
   // locked pins, then runs it to read generator capabilities. (generate
@@ -80,9 +75,7 @@ export const COMMANDS_THAT_NEED_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   'bundle',
   // deploy pins @skmtc/server in the project's deno.json and refreshes
   // deno.lock, which resolves packages from JSR.
-  'deploy',
-  // publish is the old name of deploy and runs the same code.
-  'publish'
+  'deploy'
 ])
 
 export const shouldSkipRegistryCheck = (args: readonly string[]): boolean => {
@@ -91,5 +84,7 @@ export const shouldSkipRegistryCheck = (args: readonly string[]): boolean => {
   if (args[0] === '--version' || args[0] === '-v') return true
   const firstArg = args.find(arg => !arg.startsWith('-'))
   if (!firstArg) return false
-  return COMMANDS_THAT_SKIP_REGISTRY_CHECK.has(firstArg)
+  // A name that is no command skips the check too: the answer is then
+  // `Unknown command` and exit 2, also offline.
+  return !COMMANDS_THAT_NEED_REGISTRY_CHECK.has(firstArg)
 }

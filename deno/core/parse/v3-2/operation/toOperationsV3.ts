@@ -18,7 +18,7 @@ import { toSecurityRequirementsV3 } from '../securityRequirement/toSecurityRequi
 import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 import { toOptionalServersV3 } from '../server/toServerV3.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
-import { toOperationTags } from '@/parse/descriptiveFields.ts'
+import { toOperationTags, toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { isDroppedByPathParameter } from '@/parse/pathParameters.ts'
 import { toPassOneOperations } from '@/parse/toPassOneOperations.ts'
 
@@ -108,9 +108,14 @@ export const toOperationV3 = ({
           path,
           method,
           operationId,
-          summary: toProse(summary),
+          summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
           tags: parsedTags,
-          description: toProse(description),
+          description: toProse(toDescriptiveText({
+            key: 'description',
+            value: description,
+            stackTrail,
+            context
+          })),
           parameters: parsedParameters,
           requestBody: parsedRequestBody,
           responses: parsedResponses,

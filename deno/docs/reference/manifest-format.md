@@ -4,7 +4,7 @@
 > every Skmtc generation run.
 
 The manifest is overwritten on every `skmtc generate` (and every
-`skmtc dev` rebuild). It records every file written, every
+run of `skmtc generate --watch`). It records every file written, every
 `(generator, item)` outcome, parse issues, timing, and per-projection
 previews. Treat it as the **source of truth** for what happened in
 the last run.
@@ -184,8 +184,8 @@ Where the exception text lives, by failure phase:
 
 | Phase that failed | Where the message and stack appear |
 |---|---|
-| **Bundle** (the build at the start of `generate`, `skmtc bundle`, or the build inside `clone` / `install` / `dev`) | `.skmtc/<project>/.settings/error-logs.txt`. The CLI writes the `deno bundle` subprocess stderr there on every build |
-| **Generate** (`skmtc generate` / `skmtc dev` re-run) | `.skmtc/<project>/.settings/logs.ndjson`, one `ERROR` line for each item that failed, and the live stderr of the invocation |
+| **Bundle** (the build at the start of `generate`, `skmtc bundle`, or the build inside `clone` / `install`) | `.skmtc/<project>/.settings/error-logs.txt`. The CLI writes the `deno bundle` subprocess stderr there on every build |
+| **Generate** (`skmtc generate`, and each run of `--watch`) | `.skmtc/<project>/.settings/logs.ndjson`, one `ERROR` line for each item that failed, and the live stderr of the invocation |
 | **`@skmtc/server` run** | The `logs` array of the `POST /artifacts` response |
 | **Hosted Sandbox API run** | `skmtc workspaces runtime-logs <project>` fetches them from the service using `manifest.spanId` |
 
@@ -457,8 +457,8 @@ non-zero (typically code 1).
 
 ## Update behavior
 
-The manifest is **overwritten** on every `generate` and `dev`
-rebuild. The previous run's contents are not preserved.
+The manifest is **overwritten** on every `generate` run, and on each
+run of `generate --watch`. The previous run's contents are not preserved.
 
 If you need to compare across runs:
 
@@ -493,8 +493,8 @@ No. The Worker computes the full result in memory and posts it back
 to the host as a single message. The host then writes the manifest
 and the files. There's no incremental streaming.
 
-For watch-mode-style behavior, use `skmtc dev`, which auto-reruns
-the whole pipeline on file changes. Each rerun overwrites the
+For watch-mode-style behavior, use `skmtc generate --watch`, which
+auto-reruns the whole pipeline on file changes. Each rerun overwrites the
 manifest.
 
 ### Why does the `results` structure have trace/span keys?

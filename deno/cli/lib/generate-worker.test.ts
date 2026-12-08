@@ -20,8 +20,10 @@ class MockWorker {
     // Mock postMessage
   }
 
+  terminated = false
+
   terminate() {
-    // Mock terminate
+    this.terminated = true
   }
 
   // Helper to simulate worker sending a message
@@ -263,10 +265,55 @@ Deno.test('generateWithWorker - rejects on ERROR message from worker', async () 
         fileType: 'json' as const,
         bundlePath: './worker.ts'
       })
-    }, Error)
+      // The message of the worker, and not `[object Object]`.
+    }, Error, 'Test error message')
   } finally {
     globalThis.Worker = OriginalWorker
   }
+})
+
+// The risk: an error event that nothing prevents goes on to the parent as an
+// unhandled error in a child worker, and ends it. A watch run stopped on a
+// generator that throws while its module loads.
+Deno.test('generateWithWorker - an error event of the worker is prevented, and the worker is terminated', async () => {
+  const seen = { defaultPrevented: false, terminated: 0 }
+
+  globalThis.Worker = class {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      const instance = new MockWorker(url.toString(), options)
+
+      instance.terminate = () => {
+        seen.terminated += 1
+      }
+
+      setTimeout(() => {
+        const event = new ErrorEvent('error', { message: 'Worker crashed', cancelable: true })
+
+        instance.onerror?.(event)
+        seen.defaultPrevented = event.defaultPrevented
+      }, 0)
+
+      return instance as unknown as Worker
+    }
+  } as unknown as typeof Worker
+
+  try {
+    await assertRejects(
+      () =>
+        generateWithWorker({
+          schemaContents: createMockSchemaContents(),
+          clientSettings: createMockClientSettings(),
+          fileType: 'json',
+          bundlePath: './worker.ts'
+        }),
+      Error,
+      'Worker crashed'
+    )
+  } finally {
+    globalThis.Worker = OriginalWorker
+  }
+
+  assertEquals(seen, { defaultPrevented: true, terminated: 1 })
 })
 
 Deno.test('generateWithWorker - rejects on worker.onerror', async () => {
@@ -458,6 +505,40 @@ Deno.test('generateWithWorker - posts OAS payload (protocol=oas, documentObject)
     if (payload.document.type === 'oas') {
       assertEquals(payload.document.value.openapi, '3.0.0')
     }
+  } finally {
+    globalThis.Worker = OriginalWorker
+  }
+})
+
+Deno.test('generateWithWorker - rejects for a schema that cannot be read, and stops the worker', async () => {
+  const workers: MockWorker[] = []
+
+  globalThis.Worker = class {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      const instance = new MockWorker(url.toString(), options)
+
+      workers.push(instance)
+      setTimeout(() => instance.simulateMessage({ type: 'READY' }), 0)
+
+      return instance as unknown as Worker
+    }
+  } as unknown as typeof Worker
+
+  try {
+    // Without a catch in the message handler, this ends the process.
+    const error = await assertRejects(
+      () =>
+        generateWithWorker({
+          schemaContents: 'a: 1\na: 2\n',
+          clientSettings: createMockClientSettings(),
+          fileType: 'yaml' as const,
+          bundlePath: './worker.ts'
+        }),
+      Error
+    )
+
+    assertEquals(error.message, 'Duplicate key: a (line 2)')
+    assertEquals(workers.map(worker => worker.terminated), [true])
   } finally {
     globalThis.Worker = OriginalWorker
   }

@@ -253,7 +253,7 @@ const runOverlay = async ({
   const text =
     outputFormat === 'json'
       ? `${applied.json}\n`
-      : await toYaml(applied.typed ?? JSON.parse(applied.json))
+      : await toYaml(JSON.parse(applied.json))
 
   if (output === undefined) {
     await write(text)

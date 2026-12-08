@@ -1,4 +1,5 @@
 import { toProse } from '@/helpers/toProse.ts'
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toServerV3 } from '../server/toServerV3.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -61,7 +62,7 @@ const toLinkV3 = ({ link, stackTrail, context }: ToLinkV3Args): OasLink | OasRef
     operationId,
     parameters,
     requestBody,
-    description: toProse(description),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     server:
       server !== undefined
         ? stackTrail.trace('server', st => toServerV3({ server, stackTrail: st, context }))

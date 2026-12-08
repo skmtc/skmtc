@@ -1,8 +1,9 @@
 import * as v from 'valibot'
 // The code that applies overlays: a wasm build of `skmtc-overlays/` at the
 // root of the repository. `overlays/README.md` says which build this is.
-// Only `lib/overlay-headless.ts` reaches this module, through an `import()`,
-// so a run with no overlays does not load it.
+// It also reads YAML for the CLI. Only `lib/overlay-headless.ts` and
+// `lib/read-document.ts` reach this module, each through an `import()`, so
+// a run with a JSON document and no overlays does not load it.
 import { alloc, apply, finish, free, memory, start } from '@/overlays/skmtc_overlays.wasm'
 
 /** What one action of an overlay did. */
@@ -80,6 +81,22 @@ export type AppliedOverlayTexts = {
 }
 
 /**
+ * The document as JSON, on one line. YAML is read as YAML 1.2. For a
+ * document that cannot be read, the result is the reason.
+ */
+export const toJsonText = (document: string): { json: string } | { error: string } => {
+  const error = take(start(...give(document)))
+
+  if (error !== undefined) {
+    return { error }
+  }
+
+  const json = take(finish(0))
+
+  return json === undefined ? { error: GONE } : { json }
+}
+
+/**
  * Applies each overlay to the document, in order. An overlay or an action
  * that fails changes nothing and says why in its report: the caller decides
  * what that means. For a document that cannot be read, the result is the
@@ -102,7 +119,7 @@ export const applyOverlayTexts = ({
     const report = take(apply(...give(overlay)))
 
     // Null: the module has no document. That is so after a trap in an
-    // earlier call, in a process that lives on, such as `skmtc dev`.
+    // earlier call, in a process that lives on, such as `skmtc generate --watch`.
     if (report === undefined) {
       return { error: GONE }
     }

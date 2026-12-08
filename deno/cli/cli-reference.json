@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.19.2",
+  "cliVersion": "0.23.2",
   "commands": [
     {
       "name": "init",
@@ -208,30 +208,6 @@
           "summary": "Delete every generated file of a project"
         }
       ]
-    },
-    {
-      "name": "status",
-      "description": "Classify every generated file against the generated lock: clean / modified (hand-edited, and overwritten by the next generate) / missing / unverified, plus orphaned files that the lock tracks and the manifest does not. Read-only.",
-      "args": [
-        "<project>"
-      ],
-      "flags": [
-        {
-          "flag": "--json",
-          "description": "Emit structured JSON output."
-        },
-        {
-          "flag": "--check",
-          "description": "Exit 1 when any generated file is modified or orphaned (CI gate)."
-        },
-        {
-          "flag": "--verbose",
-          "description": "List every file with its status, not just modified ones."
-        }
-      ],
-      "agentMode": "json-only",
-      "jsonOutput": null,
-      "guideTopics": []
     },
     {
       "name": "lint",
@@ -454,7 +430,7 @@
         }
       ],
       "agentMode": "full",
-      "jsonOutput": "```jsonc\n// Deployed — the version is stored, then deployed as a stack server.\n// Exit 0, except `deploy.status: \"error\"` → exit 1.\n{\n  \"type\": \"deployed\",\n  \"projectName\": \"my-api\",\n  \"stack\": { \"account\": \"ada\", \"slug\": \"my-api\" },\n  \"version\": \"3.0.1\",            // the version stored and deployed\n  \"versionPicked\": false,        // true: deno.json's version was stored, the CLI picked this one\n  // null with --existing (nothing uploaded)\n  \"upload\": {\n    \"sourceHash\": \"e3b0c44298fc1c14...\",\n    \"versionUrl\": \"https://skmtc.dev/ada/stacks/my-api/versions/3.0.1\",\n    \"sourceFileCount\": 28,\n    \"sourceTotalBytes\": 96512\n  },\n  // the @skmtc/server pin this run changed in deno.json, or null\n  \"serverPin\": { \"package\": \"@skmtc/server\", \"from\": \"jsr:@skmtc/server@0.3.34\", \"to\": \"jsr:@skmtc/server@0.3.33\" },\n  \"deploy\": {\n    \"status\": \"active\",          // deploying | active | idle | paused | error\n    \"statusReason\": null,        // set when status is \"error\"\n    \"endpointUrl\": \"\",           // always empty: a stack server has no direct URL\n    \"url\": \"https://api.skmtc.dev/v1/stacks/ada/my-api/servers/3.0.1\"\n  }\n}\n\n// Failure — `stage` pinpoints where; `stored: true` means the version\n// is on the hub and cannot change (fix, bump the version, deploy again):\n//   \"version\"  — no deno.json#version and no --version (before any\n//                network call), or the deno.json version is stored and\n//                the next patch cannot be picked (versions list unreadable)\n//   \"identity\" — deno.json#name missing or not @account/slug\n//   \"exists\"   — the --version version is already stored (exit 2): pick\n//                another, or `skmtc deploy <project> --version <v> --existing`\n//   \"source\"   — source collection failed, or deno.lock is missing\n//   \"upload\"   — POST .../versions failed, or 409'd again after a re-pick\n//   \"deploy\"   — POST .../servers failed, was refused (needs the\n//                write:releases scope), is still deploying (409: wait,\n//                then --existing) or was not confirmed (re-run with\n//                --existing; the route is idempotent)\n{\n  \"type\": \"failed\",\n  \"projectName\": \"my-api\",\n  \"reason\": \"Version 3.0.1 already exists. Pass another `--version`, run `skmtc deploy my-api` to deploy the deno.json version (or the next patch when it is stored), or run `skmtc deploy my-api --version 3.0.1 --existing` to deploy the stored version.\",\n  \"stage\": \"exists\",\n  \"stored\": true\n}\n```\n\n**Call a deployed stack** through the hub, at the `url` of the output:\n`https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}` (or\n`production` as the version). To generate, `POST` to that URL plus\n`/artifacts`. A private stack needs a hub token\n(`Authorization: Bearer <token>`).\n\n**Version rule.** `--version <v>` is exact: stored → exit 2. Without it,\nthe `deno.json` version deploys as it is when the hub does not store it.\nWhen the hub does, the CLI deploys the next patch after the stack's newest\nstored release (semver; prereleases do not count; every page of\n`GET /v1/stacks/{account}/{slug}/versions`), prints\n`Version 0.1.5 is stored: deploying 0.1.6.` on stderr, and sets\n`versionPicked: true`. It never writes the picked version into\n`deno.json` — the hub holds the versions. An upload `409` for a version\nthe CLI did not get from `--version` picks again once; a second `409` →\nstage `upload`, exit 1. So CI can deploy every change without bumping.\n\n`skmtc publish` is the old name of `deploy`: same output and exit\ncodes, after one notice line on stderr.",
+      "jsonOutput": "```jsonc\n// Deployed — the version is stored, then deployed as a stack server.\n// Exit 0, except `deploy.status: \"error\"` → exit 1.\n{\n  \"type\": \"deployed\",\n  \"projectName\": \"my-api\",\n  \"stack\": { \"account\": \"ada\", \"slug\": \"my-api\" },\n  \"version\": \"3.0.1\",            // the version stored and deployed\n  \"versionPicked\": false,        // true: deno.json's version was stored, the CLI picked this one\n  // null with --existing (nothing uploaded)\n  \"upload\": {\n    \"sourceHash\": \"e3b0c44298fc1c14...\",\n    \"versionUrl\": \"https://skmtc.dev/ada/stacks/my-api/versions/3.0.1\",\n    \"sourceFileCount\": 28,\n    \"sourceTotalBytes\": 96512\n  },\n  // the @skmtc/server pin this run changed in deno.json, or null\n  \"serverPin\": { \"package\": \"@skmtc/server\", \"from\": \"jsr:@skmtc/server@0.3.34\", \"to\": \"jsr:@skmtc/server@0.3.33\" },\n  \"deploy\": {\n    \"status\": \"active\",          // deploying | active | idle | paused | error\n    \"statusReason\": null,        // set when status is \"error\"\n    \"endpointUrl\": \"\",           // always empty: a stack server has no direct URL\n    \"url\": \"https://api.skmtc.dev/v1/stacks/ada/my-api/servers/3.0.1\"\n  }\n}\n\n// Failure — `stage` pinpoints where; `stored: true` means the version\n// is on the hub and cannot change (fix, bump the version, deploy again):\n//   \"version\"  — no deno.json#version and no --version (before any\n//                network call), or the deno.json version is stored and\n//                the next patch cannot be picked (versions list unreadable)\n//   \"identity\" — deno.json#name missing or not @account/slug\n//   \"exists\"   — the --version version is already stored (exit 2): pick\n//                another, or `skmtc deploy <project> --version <v> --existing`\n//   \"source\"   — source collection failed, or deno.lock is missing\n//   \"upload\"   — POST .../versions failed, or 409'd again after a re-pick\n//   \"deploy\"   — POST .../servers failed, was refused (needs the\n//                write:releases scope), is still deploying (409: wait,\n//                then --existing) or was not confirmed (re-run with\n//                --existing; the route is idempotent)\n{\n  \"type\": \"failed\",\n  \"projectName\": \"my-api\",\n  \"reason\": \"Version 3.0.1 already exists. Pass another `--version`, run `skmtc deploy my-api` to deploy the deno.json version (or the next patch when it is stored), or run `skmtc deploy my-api --version 3.0.1 --existing` to deploy the stored version.\",\n  \"stage\": \"exists\",\n  \"stored\": true\n}\n```\n\n**Call a deployed stack** through the hub, at the `url` of the output:\n`https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}` (or\n`production` as the version). To generate, `POST` to that URL plus\n`/artifacts`. A private stack needs a hub token\n(`Authorization: Bearer <token>`).\n\n**Version rule.** `--version <v>` is exact: stored → exit 2. Without it,\nthe `deno.json` version deploys as it is when the hub does not store it.\nWhen the hub does, the CLI deploys the next patch after the stack's newest\nstored release (semver; prereleases do not count; every page of\n`GET /v1/stacks/{account}/{slug}/versions`), prints\n`Version 0.1.5 is stored: deploying 0.1.6.` on stderr, and sets\n`versionPicked: true`. It never writes the picked version into\n`deno.json` — the hub holds the versions. An upload `409` for a version\nthe CLI did not get from `--version` picks again once; a second `409` →\nstage `upload`, exit 1. So CI can deploy every change without bumping.",
       "guideTopics": [
         {
           "id": "commands",
@@ -524,59 +500,6 @@
         {
           "id": "promote",
           "summary": "Point a stack's production alias at a deployed version"
-        }
-      ]
-    },
-    {
-      "name": "publish",
-      "description": "The old name of `deploy`, kept for one release: runs `skmtc deploy` with the same options and exit codes, after a one-line notice on stderr.",
-      "args": [
-        "<project>"
-      ],
-      "flags": [
-        {
-          "flag": "--json",
-          "description": "Emit structured JSON output (implies --no-input)."
-        },
-        {
-          "flag": "--no-input",
-          "description": "Disable interactive prompts; fail on missing args."
-        },
-        {
-          "flag": "--token <pat>",
-          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`."
-        },
-        {
-          "flag": "--env <env>",
-          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
-        },
-        {
-          "flag": "--version <semver>",
-          "description": "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
-        },
-        {
-          "flag": "--existing",
-          "description": "Deploy the version already stored on the hub, without uploading. Use it after a deploy that was not confirmed, or after a fix on the hub."
-        }
-      ],
-      "agentMode": "full",
-      "jsonOutput": null,
-      "guideTopics": [
-        {
-          "id": "commands",
-          "summary": "Where the command list is, and the deploy and publish names"
-        },
-        {
-          "id": "output",
-          "summary": "The JSON that each command prints with --json"
-        },
-        {
-          "id": "principles",
-          "summary": "Where Skmtc differs from what an agent would do by default"
-        },
-        {
-          "id": "deploy",
-          "summary": "Store a stack version on skmtc-hub and deploy it"
         }
       ]
     },
@@ -667,9 +590,9 @@
     },
     {
       "name": "api publish",
-      "description": "Publish an OpenAPI document to skmtc-hub as a revision of the API @account/slug. Needs no Skmtc workspace; <file> is relative to the current directory. Without --visibility the API must already exist; with --visibility it is created when missing.",
+      "description": "Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file; the URL is recorded on the API, and the hub does not refetch it. A missing API is created, from the upload or from the URL, private unless --public is passed; the output names it and its visibility. Without a flag an existing API keeps its visibility; --public or --private changes it first (PATCH /v1/apis/{account}/{api}, owner-only), and a refused change stops the command before the publish. `skmtc api @account/slug source` shows the URL the API follows.",
       "args": [
-        "[file]"
+        "[file-or-url]"
       ],
       "flags": [
         {
@@ -682,15 +605,27 @@
         },
         {
           "flag": "--api <ref>",
-          "description": "The hub API as @account/slug. Required."
+          "description": "The hub API as @account/slug, for scripts that pass it as an option. Give it after `api` instead: `skmtc api @account/slug <command>`."
+        },
+        {
+          "flag": "--public",
+          "description": "Create a missing API public, or make an existing API public before the publish."
+        },
+        {
+          "flag": "--private",
+          "description": "Create a missing API private, or make an existing API private before the publish. A missing API is private without it too."
         },
         {
           "flag": "--visibility <visibility>",
-          "description": "public or private. Creates the API when it is missing; without it the API must exist."
+          "description": "public or private: the same as --public or --private, for scripts that pass it. Use --public or --private instead."
         },
         {
           "flag": "--origin-url <url>",
-          "description": "Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it."
+          "description": "Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route, for a new API, records it once the hub accepts it. Not with a URL, which is its own origin."
+        },
+        {
+          "flag": "--no-refetch",
+          "description": "With a URL: download it and upload what it holds now, with the URL as its origin. The URL is recorded on the API, and the hub does not refetch it; an API that already follows the URL stops following it. A file is never refetched, so a file with --no-refetch is a usage error."
         },
         {
           "flag": "--token <pat>",
@@ -703,11 +638,16 @@
       ],
       "agentMode": "full",
       "jsonOutput": null,
-      "guideTopics": []
+      "guideTopics": [
+        {
+          "id": "commands",
+          "summary": "Where the command list is, and the deploy and publish names"
+        }
+      ]
     },
     {
       "name": "api link",
-      "description": "Make a link request on skmtc-hub for a GitHub repository to publish to the API @account/slug, then open the page where an admin checks it and selects Link repository. The repository comes from the origin remote and the workflow from the only file in .github/workflows/ that publishes, unless --repo or --workflow names them. Needs `skmtc login` or a PAT; does not open the browser with --no-open or in CI.",
+      "description": "Make a link request on skmtc-hub for a GitHub repository to publish to the API @account/slug, which comes after `api`: `skmtc api @account/slug link`. Then open the page where an admin checks it and selects Link repository. The repository comes from the origin remote and the workflow from the only file in .github/workflows/ that publishes, unless --repo or --workflow names them. Needs `skmtc login` or a PAT; does not open the browser with --no-open or in CI.",
       "args": [],
       "flags": [
         {
@@ -720,7 +660,7 @@
         },
         {
           "flag": "--api <ref>",
-          "description": "The hub API as @account/slug. Required."
+          "description": "The hub API as @account/slug, for scripts that pass it as an option. Give it after `api` instead: `skmtc api @account/slug <command>`."
         },
         {
           "flag": "--repo <owner/repo>",
@@ -752,6 +692,41 @@
       "guideTopics": []
     },
     {
+      "name": "api source",
+      "description": "Show the live source of the API @account/slug on skmtc-hub, which comes after `api`: `skmtc api @account/slug source`. It shows the URL the hub fetches, when it last checked it and the result. It is read only and works without a token on a public API; an API with no live source exits 0 and prints the command that sets one, `skmtc api @account/slug publish <url>`.",
+      "args": [],
+      "flags": [
+        {
+          "flag": "--json",
+          "description": "Emit structured JSON output (implies --no-input)."
+        },
+        {
+          "flag": "--no-input",
+          "description": "Disable interactive prompts; fail on missing args."
+        },
+        {
+          "flag": "--api <ref>",
+          "description": "The hub API as @account/slug, for scripts that pass it as an option. Give it after `api` instead: `skmtc api @account/slug <command>`."
+        },
+        {
+          "flag": "--token <pat>",
+          "description": "Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none."
+        },
+        {
+          "flag": "--env <env>",
+          "description": "Hub environment: production, staging or local. Defaults to $SKMTC_ENV, then the environment of the stored login, then production."
+        }
+      ],
+      "agentMode": "full",
+      "jsonOutput": null,
+      "guideTopics": [
+        {
+          "id": "commands",
+          "summary": "Where the command list is, and the deploy and publish names"
+        }
+      ]
+    },
+    {
       "name": "login",
       "description": "Sign in to skmtc-hub in the browser: prints a link and a code to approve, then stores the token. --with-token stores a personal access token from stdin instead. When a token for the environment is already stored, reports the logged-in handle.",
       "args": [],
@@ -779,6 +754,10 @@
         {
           "id": "model",
           "summary": "The workspace: root, project, config, bundle and manifest"
+        },
+        {
+          "id": "commands",
+          "summary": "Where the command list is, and the deploy and publish names"
         },
         {
           "id": "deploy",
@@ -912,7 +891,7 @@
         },
         {
           "flag": "-w, --watch",
-          "description": "Watch schema for changes (incompatible with --json)."
+          "description": "Generate, then generate again after each change to the project folder, the schema file or an overlay file. Builds the bundle for each run. Cannot be used with --json, --save or --typecheck."
         },
         {
           "flag": "--typecheck",
@@ -956,7 +935,7 @@
         }
       ],
       "agentMode": "full",
-      "jsonOutput": "```jsonc\n{\n  \"type\": \"generated\",\n  \"projectName\": \"my-api\",\n  \"basePath\": \"mobile-app/src\",\n  \"manifestPath\": \".skmtc/my-api/.settings/manifest.json\",\n  // stats.tokens: only with --count-tokens (never null; test for the key)\n  \"stats\": { \"tokens\": 201029, \"lines\": 1234, \"files\": 753, \"totalTimeMs\": 180 },\n  \"files\": [\"mobile-app/src/types/User.generated.ts\", \"...\"],\n  // errors: array of paths through manifest.results ending at 'error' leaves.\n  // Shape: [traceId, spanId, \"generate\", generatorId, ...item, \"variant\", variant]\n  // item: path, method (OAS) | \"webhook\", name, method | refName (model)\n  \"errors\": [\n    [\"trace-1778185255674\", \"span-1778185255674\", \"generate\",\n     \"@skmtc/gen-zod\", \"BrokenModel\", \"variant\", \"main\"]\n  ],\n  \"parseIssues\": [\n    { \"protocol\": \"oas\", \"level\": \"warning\", \"type\": \"MISSING_OBJECT_TYPE\",\n      \"location\": \"components:schemas:User\", \"message\": \"...\" }\n  ]\n}\n```\n\nWhen `generate` cannot read the schema or apply an overlay, it prints\nthis object and exits `1`. A bundle that does not build, and `--save`\nwith no config to write, print on stderr only:\n\n```jsonc\n{ \"type\": \"failed\", \"projectName\": \"my-api\", \"stage\": \"schema\", \"reason\": \"could not apply the overlays: ...\" }\n```\n\nWith `--typecheck`, gains a `typecheck` field (`{ type: \"passed\" | \"failed\" | \"no-tsconfig\" | \"tsc-error\" | \"skipped\", ... }`).\nA `failed` typecheck → exit 1; generated files stay on disk.\n\nWith `--save`, gains a `savedSource` field (`{ source, configPath, changed, stored }`):\nthe schema argument, the config file it was written to, and `changed: false`\nwhen that source was already stored. `stored: false` when the run had an\n`error` level issue: the source is then not written, and exit is 1.\n\n`stats.tokens` is there only with `--count-tokens`, which counts the\nGPT tokens of the output. Without the flag the run does not load the\ntokenizer, and the summary line is\n`Generated <files> files[ under <basePath>] in <time>ms.`.\n\n**`--watch` and `--json` are mutually exclusive.** `--json` writes a\nsingle result and exits; `--watch` is a long-running stream. Passing\nboth → exit 2 with a recipe error.",
+      "jsonOutput": "```jsonc\n{\n  \"type\": \"generated\",\n  \"projectName\": \"my-api\",\n  \"basePath\": \"mobile-app/src\",\n  \"manifestPath\": \".skmtc/my-api/.settings/manifest.json\",\n  // stats.tokens: only with --count-tokens (never null; test for the key)\n  \"stats\": { \"tokens\": 201029, \"lines\": 1234, \"files\": 753, \"totalTimeMs\": 180 },\n  \"files\": [\"mobile-app/src/types/User.generated.ts\", \"...\"],\n  // errors: array of paths through manifest.results ending at 'error' leaves.\n  // Shape: [traceId, spanId, \"generate\", generatorId, ...item, \"variant\", variant]\n  // item: path, method (OAS) | \"webhook\", name, method | refName (model)\n  \"errors\": [\n    [\"trace-1778185255674\", \"span-1778185255674\", \"generate\",\n     \"@skmtc/gen-zod\", \"BrokenModel\", \"variant\", \"main\"]\n  ],\n  \"parseIssues\": [\n    { \"protocol\": \"oas\", \"level\": \"warning\", \"type\": \"MISSING_OBJECT_TYPE\",\n      \"location\": \"components:schemas:User\", \"message\": \"...\" }\n  ]\n}\n```\n\nWhen `generate` cannot read the schema or apply an overlay, it prints\nthis object and exits `1`. A bundle that does not build, and `--save`\nwith no config to write, print on stderr only:\n\n```jsonc\n{ \"type\": \"failed\", \"projectName\": \"my-api\", \"stage\": \"schema\", \"reason\": \"could not apply the overlays: ...\" }\n```\n\nWith `--typecheck`, gains a `typecheck` field (`{ type: \"passed\" | \"failed\" | \"no-tsconfig\" | \"tsc-error\" | \"skipped\", ... }`).\nA `failed` typecheck → exit 1; generated files stay on disk.\n\nWith `--save`, gains a `savedSource` field (`{ source, configPath, changed, stored }`):\nthe schema argument, the config file it was written to, and `changed: false`\nwhen that source was already stored. `stored: false` when the run had an\n`error` level issue: the source is then not written, and exit is 1.\n\n`stats.tokens` is there only with `--count-tokens`, which counts the\nGPT tokens of the output. Without the flag the run does not load the\ntokenizer, and the summary line is\n`Generated <files> files[ under <basePath>] in <time>ms.`.\n\n**`--watch` takes no `--json`, `--save` or `--typecheck`.** Each of\nthese is for one run that ends; `--watch` runs until you stop it. Passing\none with `--watch` → exit 2 with a recipe error.\n\n**`generate <project> --watch`** generates, then generates again after\neach change to the project folder (`.skmtc/<project>/`), the schema\nfile or an overlay file. Each run reads the config again and builds the\nbundle. It prints lines with a time and no JSON. Each run prints the\nsummary of a single run, such as\n`[18:19:02] Generated 12 files under ./src in 27ms.`, with its parse\nissues. A run that fails prints `error: <message>` and the command goes\non. `Ctrl+C` exits 0. After a change to `source` or `overlays` in the\nconfig, start the command again: the paths are read one time.",
       "guideTopics": [
         {
           "id": "model",
@@ -983,33 +962,16 @@
           "summary": "Store the schema source, so generate needs no schema argument"
         },
         {
+          "id": "customize",
+          "summary": "Clone a published generator into the project and edit it"
+        },
+        {
           "id": "local-generator",
           "summary": "Register generator source that is already on disk"
         },
         {
           "id": "ci",
           "summary": "Install a pinned CLI and generate in CI"
-        },
-        {
-          "id": "overlays",
-          "summary": "Change the schema with OpenAPI Overlays before generation"
-        }
-      ]
-    },
-    {
-      "name": "dev",
-      "description": "Watch project files; rebundle + regenerate on change",
-      "args": [
-        "<project>",
-        "[schema]"
-      ],
-      "flags": [],
-      "agentMode": "none",
-      "jsonOutput": null,
-      "guideTopics": [
-        {
-          "id": "customize",
-          "summary": "Clone a published generator into the project and edit it"
         },
         {
           "id": "overlays",

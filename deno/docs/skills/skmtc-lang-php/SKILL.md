@@ -213,8 +213,8 @@ lines from column 0. `PhpBlock`, `PhpArray`, `PhpArguments`,
 writes the spaces, so blocks nest to any depth. Do not write an indent in
 a template.
 
-A producer does not wrap a long line. A project sets `settings.formatter`
-to its formatter.
+A producer does not wrap a long line. A project runs its formatter after
+`skmtc generate`.
 
 ## 9. Producers
 

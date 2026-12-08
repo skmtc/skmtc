@@ -2,7 +2,8 @@ import { assertEquals } from '@std/assert'
 import { COMMAND_DESCRIPTORS } from '@/lib/cli-schema.ts'
 import {
   COMMANDS_THAT_NEED_REGISTRY_CHECK,
-  COMMANDS_THAT_SKIP_REGISTRY_CHECK
+  COMMANDS_THAT_SKIP_REGISTRY_CHECK,
+  shouldSkipRegistryCheck
 } from '@/lib/registry-check.ts'
 
 type RootCommands = {
@@ -13,14 +14,14 @@ type RootCommands = {
 
 // The test reads the source text of `mod.ts`: importing it runs the CLI.
 // The root command is the chain from `await new Command()` to
-// `.parse(Deno.args)`, and each `.command(` in it is a top-level command.
+// its `.parse(`, and each `.command(` in it is a top-level command.
 // Command groups such as `project` have no descriptor of their own.
 // A name can carry arguments (`'foo <bar:string>'`), so only its first
 // word counts. A call the test cannot read is reported, so a command
 // cannot slip past the check through a variable or an unusual quote.
 const toRootCommands = (source: string): RootCommands => {
   const start = source.indexOf('await new Command()')
-  const end = source.indexOf('.parse(Deno.args)', start)
+  const end = source.indexOf('.parse(', start)
   if (start < 0 || end < 0) return { names: [], unreadable: ['mod.ts has no root command chain'] }
   const chain = source.slice(start, end)
   const calls = [...chain.matchAll(/\.command\(\s*([^,)]*)/g)].map(match => match[1].trim())
@@ -132,4 +133,21 @@ Deno.test('registry-check - a source with no root command chain is reported', ()
     names: [],
     unreadable: ['mod.ts has no root command chain']
   })
+})
+
+Deno.test('registry-check - a name that is no command skips the check, so Cliffy rejects it offline', () => {
+  assertEquals(shouldSkipRegistryCheck(['status', 'pets', '--check']), true)
+  assertEquals(shouldSkipRegistryCheck(['publish', 'pets']), true)
+  assertEquals(shouldSkipRegistryCheck(['instal']), true)
+})
+
+Deno.test('registry-check - a command and the interactive mode keep their answer', () => {
+  for (const name of COMMANDS_THAT_NEED_REGISTRY_CHECK) {
+    assertEquals(shouldSkipRegistryCheck([name]), false)
+  }
+  for (const name of COMMANDS_THAT_SKIP_REGISTRY_CHECK) {
+    assertEquals(shouldSkipRegistryCheck([name]), true)
+  }
+  assertEquals(shouldSkipRegistryCheck([]), false)
+  assertEquals(shouldSkipRegistryCheck(['--version']), true)
 })

@@ -28,7 +28,7 @@ type Run = { code: number; stdout: string; stderr: string }
 
 const runOverlay = async (args: string[], cwd = fixtures): Promise<Run> => {
   const { code, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
-    args: ['run', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'overlay', ...args],
+    args: ['run', '--quiet', '--allow-all', '--config', join(cliDir, 'deno.json'), join(cliDir, 'mod.ts'), 'overlay', ...args],
     cwd,
     stdin: 'null',
     stdout: 'piped',
@@ -168,7 +168,7 @@ Deno.test('skmtc overlay --json prints the report of each overlay and the docume
   assertEquals(result.document, await expected('town-remove-example'))
 })
 
-Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that it cannot read', async () => {
+Deno.test('skmtc overlay reads a YAML document as YAML 1.2, and refuses JSON that it cannot read', async () => {
   const dir = await Deno.makeTempDir()
 
   await Deno.writeTextFile(join(dir, 'dated.yaml'), 'openapi: 3.1.0\nx-date: 2017-07-21\nx-max: .inf\n')
@@ -179,17 +179,11 @@ Deno.test('skmtc overlay keeps a date of a YAML document, and refuses JSON that 
   const yaml = await overlay({ document: join(dir, 'dated.yaml'), overlays })
   const json = await overlay({ document: join(dir, 'dated.yaml'), overlays, format: 'json' })
 
-  // A date again when the YAML is read, not a string.
-  assertEquals(parseYaml(yaml.stdout), {
-    openapi: '3.1.0',
-    'x-date': new Date('2017-07-21'),
-    'x-max': Infinity
-  })
-  assertEquals(JSON.parse(json.stdout), {
-    openapi: '3.1.0',
-    'x-date': '2017-07-21T00:00:00.000Z',
-    'x-max': null
-  })
+  // A date with no quotes is a string, and it has quotes in the output, so
+  // a YAML 1.1 reader gives a string too.
+  assertStringIncludes(yaml.stdout, "x-date: '2017-07-21'\n")
+  assertEquals(parseYaml(yaml.stdout), { openapi: '3.1.0', 'x-date': '2017-07-21', 'x-max': null })
+  assertEquals(JSON.parse(json.stdout), { openapi: '3.1.0', 'x-date': '2017-07-21', 'x-max': null })
 
   // Not read as YAML, which would change the string.
   const half = await overlay({ document: join(dir, 'half.json'), overlays })

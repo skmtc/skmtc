@@ -83,7 +83,7 @@ export const generateWithServer = async ({
       // when the request asks. 0.5.x honors the field, and a server before
       // 0.5.0 ignores it and makes them anyway. The request asks for them
       // also when anchors are off: a run with attribution gives the renders
-      // that `status` and `clean` compare with, and it does not fail for a
+      // that `clean` compares with, and it does not fail for a
       // stack that inserts a projection its entry does not list.
       body: JSON.stringify({
         protocol,

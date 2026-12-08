@@ -174,7 +174,7 @@ producing their normal output.
 skmtc clone <project> -g @skmtc/gen-<name> --json
 # Inspect: ls .skmtc/<project>/<gen-name>/src/
 # Edit src/base.ts (paths, identifiers) or src/<Main>.ts (output shape)
-skmtc dev <project>                           # rebundle + regenerate on save
+skmtc generate <project> --watch              # rebundle + regenerate on save
 ```
 
 Clone when the output of a generator must change and no enrichment
@@ -278,7 +278,7 @@ Then, **by hand**, write under `.skmtc/lab/`:
    }
    ```
    `init` writes an empty `{}`. `skmtc generate` (and any command that
-   builds the bundle — `bundle`, `clone`, `dev`) adds the `@skmtc/core` and
+   builds the bundle — `bundle`, `clone`) adds the `@skmtc/core` and
    `@skmtc/worker` pins automatically, at the CLI's own versions, when
    it generates `worker.ts` — so you no longer hand-pin those two. You
    **do** still pin every *other* bare specifier the generator source
@@ -433,11 +433,11 @@ Key facts:
   [{ target, matches, error, warning }] }], document }`. `document` is
   `null` when `failed` is `true`.
 - **A change to a local overlay file starts a new run** in
-  `skmtc dev`.
+  `skmtc generate --watch`.
 - **`generate --json` prints `{ type: "failed", projectName, stage:
   "schema", reason }`** and exits `1` when it cannot read the schema or
-  apply an overlay. `status` and `clean` print a warning for an overlay
-  that fails, and go on.
+  apply an overlay. `clean` prints a warning for an overlay that fails,
+  and goes on.
 - **skmtc-hub does not apply overlays yet.** `push` and
   `project create` do not send `overlays`, and print a warning.
 - **JSONPath is RFC 9535, and nothing more:** `$.a.b`, `['a/b']`,
@@ -570,7 +570,6 @@ Key facts:
   built-in defaults + `.skmtcignore`) in one multipart request. The
   root `deno.json` must be in the upload — the hub reconciles the
   version's generator composition from it.
-- `skmtc publish` is the old name: same code, plus a notice on stderr.
 
 Full reference: [`reference/cli/deploy.md`](https://github.com/skmtc/skmtc/blob/main/deno/docs/reference/cli/deploy.md).
 

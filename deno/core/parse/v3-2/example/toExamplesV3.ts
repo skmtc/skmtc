@@ -1,5 +1,6 @@
 import { nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { isRef } from '@/helpers/refFns.ts'
@@ -179,8 +180,8 @@ export const toExampleV3 = ({
   })
 
   return new OasExample({
-    summary: toProse(summary),
-    description: toProse(description),
+    summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     value: kept.has('value') ? value : undefined,
     dataValue: kept.has('dataValue') ? dataValue : undefined,
     serializedValue: kept.has('serializedValue') ? serializedValue : undefined,

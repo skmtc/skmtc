@@ -1,7 +1,6 @@
 import { Command, EnumType } from '@cliffy/command'
 import { EnvVariableError } from '@/lib/env.ts'
 import { HUB_ENVS } from '@/lib/hub-env.ts'
-import { API_VISIBILITIES } from '@/lib/api-publish-headless.ts'
 import { FEEDBACK_KINDS } from '@/lib/feedback-headless.ts'
 import { assertJsrReachable, JsrRegistryUnreachableError } from '@/lib/jsr-registry.ts'
 import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
@@ -15,6 +14,9 @@ import {
   NO_INPUT_DESCRIPTION
 } from '@/lib/cli-schema.ts'
 import { toInstallCommand } from '@/commands/install-command.ts'
+import { toApiCommand } from '@/commands/api-command.ts'
+import { API_REF_PLACEHOLDER, toApiRefArguments } from '@/lib/api-ref-arguments.ts'
+import { failWithInvalidArg } from '@/lib/strict-mode.ts'
 import denoJson from './deno.json' with { type: 'json' }
 
 // Sentry.init({
@@ -30,11 +32,25 @@ const FORCE_DESC =
   'Replace a generator that is already cloned: delete its folder and its edits, and clone the published version again.'
 
 const run = async () => {
+  // `skmtc api @account/slug publish …` names the API before the command;
+  // Cliffy reads it as `--api` (`lib/api-ref-arguments.ts`).
+  const apiRefArguments = toApiRefArguments(Deno.args)
+
+  if (apiRefArguments.type === 'conflict') {
+    return failWithInvalidArg({
+      message: apiRefArguments.message,
+      usage: `skmtc api ${API_REF_PLACEHOLDER} <command>`,
+      example: 'skmtc api @acme/pets publish openapi.yaml'
+    })
+  }
+
+  const args = apiRefArguments.args
+
   // In interactive mode, a command that reads a project on a deprecated
   // config name offers to migrate it (`lib/config-migration-offer.ts`).
-  enableConfigMigrationOffer(toRunOffersConfigMigration(Deno.args))
+  enableConfigMigrationOffer(toRunOffersConfigMigration(args))
 
-  if (!shouldSkipRegistryCheck(Deno.args)) {
+  if (!shouldSkipRegistryCheck(args)) {
     try {
       await assertJsrReachable()
     } catch (error) {
@@ -48,7 +64,6 @@ const run = async () => {
 
   const generatorType = new EnumType(['operation', 'model'])
   const hubEnv = new EnumType(HUB_ENVS)
-  const apiVisibility = new EnumType(API_VISIBILITIES)
   const feedbackKind = new EnumType(FEEDBACK_KINDS)
   const generatorLanguage = new EnumType(['typescript', 'kotlin'])
 
@@ -157,7 +172,10 @@ const run = async () => {
   const generateCommand = new Command()
     .description(getCommandDescriptor('generate').description)
     .arguments('<project:string> [schema:string]')
-    .option('-w, --watch', 'Watch for changes to schema and generate artifacts')
+    .option(
+      '-w, --watch',
+      'Generate, then generate again after each change to the project folder, the schema file or an overlay file. Builds the bundle for each run.'
+    )
     .option('--no-input', NO_INPUT_DESC)
     .option('--json', JSON_DESC + ' Incompatible with --watch.')
     .option(
@@ -293,25 +311,6 @@ const run = async () => {
       })
     })
 
-  const statusCommand = new Command()
-    .description(getCommandDescriptor('status').description)
-    // Optional in Cliffy so a missing project routes to the recipe
-    // error (with the `ls .skmtc/` discovery hint) instead of Cliffy's
-    // terse "Missing argument(s)" — matches `clean` / `list`.
-    .arguments('[project:string]')
-    .option('--json', 'Emit structured JSON output.')
-    .option('--check', 'Exit 1 when any generated file is modified or orphaned (CI gate).')
-    .option('--verbose', 'List every file with its status, not just modified ones.')
-    .action(async ({ json, check, verbose }, projectName) => {
-      const { renderStatus } = await import('@/commands/status.ts')
-      await renderStatus({
-        projectName,
-        jsonFlag: json,
-        checkFlag: check,
-        verboseFlag: verbose
-      })
-    })
-
   // The arguments and flags of `spectral lint`, with their short names, so
   // that a call of Spectral runs with `skmtc` in its place. `--json` and
   // `--project` are Skmtc's own.
@@ -425,45 +424,31 @@ const run = async () => {
       })
     })
 
-  const devCommand = new Command()
-    .description(getCommandDescriptor('dev').description)
-    .arguments('<project:string> [schema:string]')
-    .action(async (_options, projectName, schemaSourceString) => {
-      const { dev } = await import('@/commands/dev.ts')
-      await dev({ projectName, schemaSourceString })
-    })
-
-  // `publish` is the old name of `deploy`: the same options and the same
-  // code, after a one-line notice on stderr.
-  const toDeployCommand = (name: 'deploy' | 'publish') =>
-    new Command()
-      .description(getCommandDescriptor(name).description)
-      .arguments('<project:string>')
-      .option('--no-input', NO_INPUT_DESC)
-      .option('--json', JSON_DESC)
-      .option('--token <token:string>', 'Personal access token. Defaults to $SKMTC_HUB_TOKEN.')
-      .type('hubEnv', hubEnv)
-      .option('--env <env:hubEnv>', ENV_DESC)
-      .option(
-        '--version <version:string>',
-        "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
-      )
-      .option('--existing', 'Deploy the version already stored on the hub, without uploading.')
-      .action(async ({ json, input, token, env, version, existing }, projectName) => {
-        const { renderDeploy, renderPublishAlias } = await import('@/commands/deploy.tsx')
-        await (name === 'publish' ? renderPublishAlias : renderDeploy)({
-          projectName,
-          token,
-          env,
-          version,
-          existing,
-          jsonFlag: json,
-          noInputFlag: input === false
-        })
+  const deployCommand = new Command()
+    .description(getCommandDescriptor('deploy').description)
+    .arguments('<project:string>')
+    .option('--no-input', NO_INPUT_DESC)
+    .option('--json', JSON_DESC)
+    .option('--token <token:string>', 'Personal access token. Defaults to $SKMTC_HUB_TOKEN.')
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESC)
+    .option(
+      '--version <version:string>',
+      "Version to store and deploy, exactly; refused when already stored. Defaults to the project root deno.json's `version`, or the next patch when that is stored."
+    )
+    .option('--existing', 'Deploy the version already stored on the hub, without uploading.')
+    .action(async ({ json, input, token, env, version, existing }, projectName) => {
+      const { renderDeploy } = await import('@/commands/deploy.tsx')
+      await renderDeploy({
+        projectName,
+        token,
+        env,
+        version,
+        existing,
+        jsonFlag: json,
+        noInputFlag: input === false
       })
-
-  const deployCommand = toDeployCommand('deploy')
-  const publishCommand = toDeployCommand('publish')
+    })
 
   const promoteCommand = new Command()
     .description(getCommandDescriptor('promote').description)
@@ -765,108 +750,7 @@ const run = async () => {
     .command('create', projectCreateCommand)
     .command('rm', projectRmCommand)
 
-  const apiPublishCommand = new Command()
-    .description(getCommandDescriptor('api publish').description)
-    .arguments('[file:string]')
-    .option('--no-input', NO_INPUT_DESC)
-    .option('--json', JSON_DESC)
-    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
-    .type('visibility', apiVisibility)
-    .option(
-      '--visibility <visibility:visibility>',
-      'public or private. Creates the API when it is missing; without it the API must exist.'
-    )
-    .option(
-      '--origin-url <url:string>',
-      'Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it.'
-    )
-    .option(
-      '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`, then, in GitHub Actions with `id-token: write`, a linked repository token for the API.'
-    )
-    .type('hubEnv', hubEnv)
-    .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, input, api, visibility, originUrl, token, env }, file) => {
-      const { renderApiPublish } = await import('@/commands/api.ts')
-      await renderApiPublish({
-        file,
-        api,
-        visibility,
-        originUrl,
-        token,
-        env,
-        jsonFlag: json,
-        noInputFlag: input === false
-      })
-    })
-
-  const apiLinkCommand = new Command()
-    .description(getCommandDescriptor('api link').description)
-    .option('--no-input', NO_INPUT_DESC)
-    .option('--json', JSON_DESC)
-    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
-    .option(
-      '--repo <repo:string>',
-      'The GitHub repository as <owner>/<repo>. Defaults to the origin remote.'
-    )
-    .option(
-      '--workflow <path:string>',
-      'The workflow file, e.g. .github/workflows/publish.yml. Defaults to the only workflow that publishes.'
-    )
-    .option(
-      '--environment <name:string>',
-      'The GitHub environment the workflow job runs in. Unset: any environment.'
-    )
-    .option(
-      '--no-open',
-      'Print the page and do not open the browser. --json alone still opens it; an agent passes --no-open.'
-    )
-    .option(
-      '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
-    )
-    .type('hubEnv', hubEnv)
-    .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, input, api, repo, workflow, environment, open, token, env }) => {
-      const { renderApiLink } = await import('@/commands/api.ts')
-      await renderApiLink({
-        api,
-        repo,
-        workflow,
-        environment,
-        open,
-        token,
-        env,
-        jsonFlag: json,
-        noInputFlag: input === false
-      })
-    })
-
-  const apiCommand = new Command()
-    .description('Manage hub APIs (publish, link).')
-    .action(() => {
-      console.error('Usage: skmtc api <subcommand>')
-      console.error('Subcommands:')
-      console.error('  publish <file> --api @account/slug   Add a document as an API revision.')
-      console.error(
-        '  link --api @account/slug             Make a link request for a GitHub repository.'
-      )
-      Deno.exit(2)
-    })
-    .command('publish', apiPublishCommand)
-    .command('link', apiLinkCommand)
-
-  const migrateVariantsCommand = new Command()
-    .description(
-      "Migrate a project's skmtc.config.json to the variant-aware shape introduced in @skmtc/core@0.5.0. " +
-        'Idempotent — safe to re-run.'
-    )
-    .arguments('<project:string>')
-    .option('--json', 'Emit structured JSON output.')
-    .action(async ({ json }, projectName) => {
-      const { renderMigrateVariants } = await import('@/commands/migrate-variants.ts')
-      await renderMigrateVariants({ projectName, jsonFlag: json })
-    })
+  const apiCommand = toApiCommand()
 
   const migrateConfigCommand = new Command()
     .description(getCommandDescriptor('migrate config').description)
@@ -890,20 +774,18 @@ const run = async () => {
   const migrateCommand = new Command()
     .description(
       'Apply one-shot migrations to a project: `config` (move to skmtc.config.json and ' +
-        'settings.parse) and `variants` (wrap operation enrichments + reshape skip/include ' +
-        'for the variant axis).'
+        'settings.parse).'
     )
     .action(() => {
       console.error('Usage: skmtc migrate <subcommand>')
       console.error('Subcommands:')
       console.error('  config [project]     Move to skmtc.config.json and settings.parse.')
-      console.error('  variants <project>   Migrate to the variant-aware shape.')
       Deno.exit(2)
     })
     .command('config', migrateConfigCommand)
-    .command('variants', migrateVariantsCommand)
 
   await new Command()
+    .name('skmtc')
     .description('Generate code from an OpenAPI schema')
     // Root-local (not global) so it never clashes with `deploy
     // --version <v>`. `standalone` means it can't be combined with a
@@ -928,14 +810,12 @@ const run = async () => {
     .command('generate', generateCommand)
     .command('bundle', bundleCommand)
     .command('clean', cleanCommand)
-    .command('status', statusCommand)
     .command('lint', lintCommand)
     .command('overlay', overlayCommand)
     .command('convert', convertCommand)
     .command('describe', describeCommand)
     .command('deploy', deployCommand)
     .command('promote', promoteCommand)
-    .command('publish', publishCommand)
     .command('push', pushCommand)
     .command('pull', pullCommand)
     .command('project', projectCommand)
@@ -944,12 +824,11 @@ const run = async () => {
     .command('logout', logoutCommand)
     .command('whoami', whoamiCommand)
     .command('feedback', feedbackCommand)
-    .command('dev', devCommand)
     .command('doctor', doctorCommand)
     .command('agent-context', agentContextCommand)
     .command('guide', guideCommand)
     .command('migrate', migrateCommand)
-    .parse(Deno.args)
+    .parse(args)
 }
 
 // A malformed environment variable, or a stored sign-in that cannot be
@@ -961,7 +840,7 @@ run().catch(error => {
     Deno.exit(1)
   }
   // Exit 2, as a recipe error: exit 1 already means something else for
-  // some commands, such as "dirty" for `status --check`.
+  // some commands, such as a failed deploy for `deploy`.
   if (error instanceof ProjectLoadError) {
     console.error(error.message)
     Deno.exit(2)

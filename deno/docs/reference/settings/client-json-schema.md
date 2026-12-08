@@ -116,7 +116,7 @@ documents (1.0, 1.1 or 1.2), in JSON or YAML. Each entry is a path or an http(s)
 for `source`. A relative path starts at the Skmtc root.
 
 Each command that reads the schema of the project applies the overlays
-first: `generate`, `dev`, `describe`, `status` and `clean`. The overlays
+first: `generate`, `describe` and `clean`. The overlays
 apply in the order of the list, each to the result of the one before
 it. They apply to the document as its author wrote it, before Skmtc
 converts a Swagger 2 document.
@@ -124,10 +124,10 @@ converts a Swagger 2 document.
 `skmtc generate <project> --overlay <overlay>` uses the overlays of
 its flags for one run, and not this list.
 
-`generate`, `dev` and `describe` stop when Skmtc cannot read an
-overlay, or when an action fails. `status` and `clean` print a warning
-for that overlay and go on: they then compare files by their recorded
-hashes only. A target that finds nothing gives a warning on stderr, and
+`generate` and `describe` stop when Skmtc cannot read an
+overlay, or when an action fails. `clean` prints a warning for that
+overlay and goes on: it then compares files by their recorded hashes
+only. A target that finds nothing gives a warning on stderr, and
 the run goes on.
 
 skmtc-hub does not apply overlays yet. `skmtc push` and
@@ -589,26 +589,6 @@ Preview input-matcher discovery directories, project-root relative
 the generation engine ignores it. Declared in the schema so the CLI
 preserves it when reading `skmtc.config.json` and carries it through
 `skmtc push` to the hub.
-
-### `settings.formatter` (optional)
-
-Shell command the CLI runs over freshly written artifacts after each
-`generate`, for example `"npx prettier --write"` or `"deno fmt"`. The
-written file paths are appended (shell-quoted) and the command runs
-via `sh -c` from the app root, so project-local configs and binaries
-resolve normally.
-
-A host concern: the generation engine itself never formats — render
-output stays canonical. The hook exists so on-disk files match the
-consumer's own code style. The writer records the formatted content's
-hash in `generated.lock.json` so an unchanged render whose disk bytes
-still match can skip the rewrite (keeping mtimes stable for
-file-watchers); a formatter-config change alone doesn't trigger a
-mass rewrite — files converge to the new style when their render
-changes or after the repo is reformatted.
-
-Guard rails: a crashing or missing formatter is never destructive —
-files land unformatted and a warning goes to stderr.
 
 ### `settings.generatedSuffix` (optional)
 

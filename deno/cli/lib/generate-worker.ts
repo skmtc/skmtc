@@ -58,15 +58,22 @@ export const generateWithWorker = ({
 
       switch (type) {
         case 'READY': {
-          const document = await toDocumentInput(schemaContents, fileType)
-          worker.postMessage({
-            type: 'GENERATE',
-            payload: {
-              document,
-              clientSettings,
-              attribution
-            }
-          })
+          // An error here is in a message handler, so nothing catches it:
+          // without the catch it ends the process.
+          try {
+            const document = await toDocumentInput(schemaContents, fileType)
+            worker.postMessage({
+              type: 'GENERATE',
+              payload: {
+                document,
+                clientSettings,
+                attribution
+              }
+            })
+          } catch (error) {
+            worker.terminate()
+            reject(error)
+          }
           break
         }
 
@@ -81,7 +88,8 @@ export const generateWithWorker = ({
           console.error('❌ Worker error:', e.data.error)
           worker.terminate()
 
-          reject(new Error(e.data))
+          // `error` is the message that the worker caught, as text.
+          reject(new Error(String(e.data.error), { cause: e.data }))
           break
         }
       }
@@ -90,7 +98,14 @@ export const generateWithWorker = ({
     worker.onerror = error => {
       console.error('❌ Worker error:', error)
 
-      reject(error)
+      // Without `preventDefault`, the error goes on to this process as an
+      // unhandled error in a child worker, and ends it: a watch run too.
+      error.preventDefault()
+      worker.terminate()
+
+      // An `Error` with the message of the event: a caller that prints
+      // `error.message` then names the cause, and not `[object ErrorEvent]`.
+      reject(new Error(error.message, { cause: error }))
     }
   })
 }

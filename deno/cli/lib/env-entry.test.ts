@@ -358,3 +358,38 @@ Deno.test('mod.ts - api link with a --workflow outside .github/workflows/ exits 
   assertEquals(code, 2)
   assertStringIncludes(stderr, 'invalid --workflow "ci/publish.yml"')
 })
+
+// --- the API ref after api -------------------------------------------------------
+
+Deno.test('mod.ts - an API given after api and as a different --api exits 2 naming both', async () => {
+  const { code, stdout, stderr } = await runCli(
+    ['api', '@acme/pets', 'source', '--api', '@acme/birds', '--no-input'],
+    { SKMTC_HUB_TOKEN: '' },
+    ['--deny-net', '--allow-read', '--allow-env', '--allow-sys']
+  )
+
+  // Before the exit code, so a failure shows the output of the child.
+  assertStringIncludes(stderr, '@acme/pets')
+  assertStringIncludes(stderr, '--api @acme/birds')
+  assertEquals(code, 2)
+  assertEquals(stdout, '')
+})
+
+Deno.test('mod.ts - the usage line of an api command names skmtc and puts the API first', async () => {
+  const { code, stdout } = await runCli(['api', 'publish', '--help'], { NO_COLOR: '1' })
+
+  assertStringIncludes(stdout, 'Usage: skmtc api <@account/slug> publish [file-or-url]')
+  assertEquals(code, 0)
+})
+
+Deno.test('mod.ts - --help after an API ref prints the help and exits 0', async () => {
+  for (const command of ['publish', 'link', 'source']) {
+    const { code, stdout, stderr } = await runCli(['api', '@acme/pets', command, '--help'], {
+      NO_COLOR: '1'
+    })
+
+    assertStringIncludes(stdout, `Usage: skmtc api <@account/slug> ${command}`)
+    assertEquals(stderr, '')
+    assertEquals(code, 0)
+  }
+})

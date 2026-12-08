@@ -84,8 +84,8 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
   a comment. `JavaDocText` changes both. `JavaStringLiteral` writes a
   string that Java reads back as the same string.
 - **No formatter runs.** A producer writes two spaces for each level. A
-  project sets `settings.formatter` to its own formatter, such as
-  `google-java-format`.
+  project runs its own formatter, such as `google-java-format`, after
+  `skmtc generate`.
 
 ## Names
 

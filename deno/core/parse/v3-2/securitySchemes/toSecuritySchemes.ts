@@ -1,5 +1,6 @@
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import {
   OasHttpSecurityScheme,
@@ -142,11 +143,22 @@ const toSecuritySchemeV3 = ({
     return toRefV31({ ref: securityScheme, refType: 'securityScheme', stackTrail, context })
   }
 
-  switch (securityScheme.type) {
+  // A description that is not a string would fail the whole scheme in valibot.
+  const checked = {
+    ...securityScheme,
+    description: toDescriptiveText({
+      key: 'description',
+      value: securityScheme.description,
+      stackTrail,
+      context
+    })
+  }
+
+  switch (checked.type) {
     case 'http': {
       const { description, deprecated, scheme, bearerFormat } = v.parse(
         httpSecuritySchemeData,
-        securityScheme
+        checked
       )
 
       logSkippedKeys({
@@ -171,7 +183,7 @@ const toSecuritySchemeV3 = ({
         description,
         deprecated,
         name
-      } = v.parse(apiKeySecuritySchemeData, securityScheme)
+      } = v.parse(apiKeySecuritySchemeData, checked)
 
       logSkippedKeys({
         value: securityScheme,
@@ -192,7 +204,7 @@ const toSecuritySchemeV3 = ({
     case 'oauth2': {
       const { flows, description, deprecated, oauth2MetadataUrl } = v.parse(
         oAuth2SecuritySchemeData,
-        securityScheme
+        checked
       )
 
       logSkippedKeys({
@@ -205,7 +217,7 @@ const toSecuritySchemeV3 = ({
 
       stackTrail.trace('flows', st =>
         logSkippedKeys({
-          value: securityScheme.flows,
+          value: checked.flows,
           known: oAuth2FlowsData.entries,
           parentType: 'oauthFlows',
           stackTrail: st,
@@ -224,7 +236,7 @@ const toSecuritySchemeV3 = ({
     case 'openIdConnect': {
       const { description, deprecated, openIdConnectUrl } = v.parse(
         openIdSecuritySchemeData,
-        securityScheme
+        checked
       )
 
       logSkippedKeys({
@@ -246,7 +258,7 @@ const toSecuritySchemeV3 = ({
       // Exhaustive over the discriminated union: a value reaching here has a
       // `type` outside the OpenAPI set. `tryParseAt` isolates the throw to
       // this one scheme.
-      const _exhaustiveCheck: never = securityScheme
+      const _exhaustiveCheck: never = checked
       throw new Error(`Unknown security scheme type: ${JSON.stringify(_exhaustiveCheck)}`)
     }
   }

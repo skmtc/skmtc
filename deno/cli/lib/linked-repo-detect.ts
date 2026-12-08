@@ -14,8 +14,12 @@ const REPOSITORY_PATTERN = /^[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,10
 /** The hub's rule for `workflowPath`. */
 const WORKFLOW_PATH_PATTERN = /^\.github\/workflows\/[^/]+\.ya?ml$/
 
-/** A workflow publishes when its text contains one of these. */
-const PUBLISH_MARKERS = ['skmtc/publish-action', 'skmtc api publish']
+/**
+ * A workflow publishes when its text uses the action or runs
+ * `skmtc api @account/slug publish`, or `skmtc api publish` with `--api`.
+ * The ref can be any one word, such as `"$API"`.
+ */
+const PUBLISH_MARKER = /skmtc\/publish-action|skmtc\s+api\s+(?:\S+\s+)?publish\b/
 
 const WORKFLOWS_FOLDER = '.github/workflows'
 
@@ -62,7 +66,7 @@ export const findPublishWorkflows = async (cwd: string): Promise<string[]> => {
   const publishing = await Promise.all(
     candidates.map(async name => {
       const text = await Deno.readTextFile(join(folder, name)).catch(() => '')
-      return PUBLISH_MARKERS.some(marker => text.includes(marker)) ? [name] : []
+      return PUBLISH_MARKER.test(text) ? [name] : []
     })
   )
   return publishing
@@ -127,7 +131,7 @@ export const resolveWorkflow = async ({
     return {
       type: 'invalid',
       message:
-        `no workflow in ${WORKFLOWS_FOLDER}/ uses skmtc/publish-action or runs skmtc api publish. ` +
+        `no workflow in ${WORKFLOWS_FOLDER}/ uses skmtc/publish-action or runs skmtc api <@account/slug> publish. ` +
         'Pass --workflow <path>.'
     }
   }

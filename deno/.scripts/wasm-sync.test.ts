@@ -16,18 +16,18 @@ import {
 const names = (order: { name: string }[]) => order.map(crate => crate.name)
 
 Deno.test('toSyncOrder - a crate and each crate that uses it, in dependency order', () => {
-  assertEquals(names(toSyncOrder('skmtc-lint')), ['skmtc-lint', 'skmtc-overlays', 'skmtc-convert'])
+  assertEquals(names(toSyncOrder('skmtc-lint')), ['skmtc-lint'])
   assertEquals(names(toSyncOrder('skmtc-overlays')), ['skmtc-overlays', 'skmtc-convert'])
   assertEquals(names(toSyncOrder('skmtc-convert')), ['skmtc-convert'])
   assertEquals(names(toSyncOrder('all')), ['skmtc-lint', 'skmtc-overlays', 'skmtc-convert'])
 })
 
 Deno.test('toSyncOrder - reads the dependencies from the table', () => {
-  const table = crates.map(crate =>
-    crate.name === 'skmtc-overlays' ? { ...crate, dependsOn: [] } : crate
+  const table = crates.map((crate): Crate =>
+    crate.name === 'skmtc-overlays' ? { ...crate, dependsOn: ['skmtc-lint'] } : crate
   )
 
-  assertEquals(names(toSyncOrder('skmtc-lint', table)), ['skmtc-lint'])
+  assertEquals(names(toSyncOrder('skmtc-lint', table)), ['skmtc-lint', 'skmtc-overlays', 'skmtc-convert'])
   assertEquals(names(toSyncOrder('skmtc-overlays', table)), ['skmtc-overlays', 'skmtc-convert'])
 })
 
@@ -189,13 +189,13 @@ Deno.test('sync - writes nothing when a build fails or a README lacks its lines'
   )
 
   await assertRejects(
-    () => sync(toSyncOrder('skmtc-lint'), { root, build: fakeBuild }),
+    () => sync(toSyncOrder('all'), { root, build: fakeBuild }),
     Error,
     '"- Size:" line in the README, found 0'
   )
   await assertRejects(
     () =>
-      sync(toSyncOrder('skmtc-lint'), {
+      sync(toSyncOrder('all'), {
         root,
         build: crate =>
           crate.name === 'skmtc-convert'
@@ -219,7 +219,7 @@ Deno.test('sync - writes nothing when a build fails or a README lacks its lines'
 })
 
 Deno.test('describePlan - names the notices for skmtc-lint only', () => {
-  const plan = describePlan(toSyncOrder('skmtc-lint')).join('\n')
+  const plan = describePlan(toSyncOrder('all')).join('\n')
 
   assertEquals(plan.includes('skmtc-lint/THIRD_PARTY_NOTICES.md -> deno/cli/lint/THIRD_PARTY_NOTICES.md'), true)
   assertEquals(plan.match(/THIRD_PARTY_NOTICES/g)?.length, 2)
