@@ -15,7 +15,7 @@ export class ZodString extends TsSnippet {
   type = "string" as const;
   format: Maybe<string>;
   enums: Maybe<string[] | (string | null)[]>;
-  constraints: List<Maybe<ZodConstraint>>;
+  constraints: List<ZodConstraint>;
   modifiers: Modifiers;
   constructor(
     { context, stringSchema, generatorKey, destinationPath, modifiers }:

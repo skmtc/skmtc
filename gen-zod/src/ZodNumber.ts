@@ -15,7 +15,7 @@ export class ZodNumber extends TsSnippet {
   type = "number" as const;
   modifiers: Modifiers;
   enums: Maybe<number[] | (number | null)[]>;
-  constraints: List<Maybe<ZodConstraint>>;
+  constraints: List<ZodConstraint>;
   constructor(
     { context, modifiers, schema, destinationPath, generatorKey }:
       ZodNumberArgs,

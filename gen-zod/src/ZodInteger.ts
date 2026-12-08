@@ -16,7 +16,7 @@ export class ZodInteger extends TsSnippet {
   modifiers: Modifiers;
   format: Maybe<"int32" | "int64">;
   enums: Maybe<number[] | (number | null)[]>;
-  constraints: List<Maybe<ZodConstraint>>;
+  constraints: List<ZodConstraint>;
   constructor(
     { context, schema, modifiers, destinationPath, generatorKey }:
       ZodIntegerArgs,
