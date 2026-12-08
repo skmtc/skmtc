@@ -124,12 +124,6 @@ export type WriteGeneratedFilesResult = {
   manifest: ManifestContent
   artifacts: Record<string, string>
   /**
-   * Always empty. Edit protection was removed — generated files are
-   * engine-owned and overwritten on every run. The field is retained
-   * so the `--json` result shape stays stable for consumers.
-   */
-  protectedPaths: string[]
-  /**
    * Artifact keys refused because they resolve outside the app root —
    * only possible from a bundle whose pinned core predates the export-path
    * rule. Not written, not in the manifest; a strict-JSON consumer reads
@@ -154,7 +148,7 @@ export const writeGeneratedFiles = ({
   // Keep the last good files and the manifest that lists them: the next
   // run's prune reads that manifest.
   if (isFailedRun(manifest)) {
-    return { manifest, artifacts, protectedPaths: [], escaped: [] }
+    return { manifest, artifacts, escaped: [] }
   }
 
   const skmtcRootPath = toRootPath()
@@ -218,7 +212,6 @@ export const writeGeneratedFiles = ({
   return {
     manifest,
     artifacts,
-    protectedPaths: [],
     escaped
   }
 }

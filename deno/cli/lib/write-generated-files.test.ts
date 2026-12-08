@@ -467,8 +467,7 @@ Deno.test('writeGeneratedFiles - rewrites a file whose content changed', async (
 
 // --- writeGeneratedFiles: engine ownership ---------------------------------
 // Generated files are engine-owned: every run converges the on-disk tree to
-// this run's render, hand edits included, and `protectedPaths` is always
-// empty.
+// this run's render, hand edits included.
 
 /** Runs a test body with console.error captured. */
 const withCapturedErrors = async (
@@ -511,7 +510,6 @@ Deno.test('writeGeneratedFiles - overwrites a hand-edited file', async () => {
       })
 
       assertEquals(Deno.readTextFileSync(artifactPath), 'export const a = 2\n')
-      assertEquals(result.protectedPaths, [])
       assertEquals(
         errors.filter(msg => msg.includes('manual edits')),
         []
@@ -551,7 +549,6 @@ Deno.test('writeGeneratedFiles - prunes a stale file even when hand-edited', asy
 
       assertEquals(existsSync(oldPath), false)
       assertEquals(Deno.readTextFileSync(newPath), 'export const fresh = 1\n')
-      assertEquals(result.protectedPaths, [])
     })
   } finally {
     Deno.chdir(originalCwd)

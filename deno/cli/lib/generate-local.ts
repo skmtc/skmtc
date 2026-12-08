@@ -93,12 +93,6 @@ export type GenerateLocalResult = {
    * post-pass actually ran. Mirrored to the `--json` output.
    */
   anchors?: GenerateLocalAnchorsStats
-  /**
-   * Always empty — edit protection was removed (generated files are
-   * engine-owned). Retained so the `--json` result shape stays stable
-   * for consumers (see `WriteGeneratedFilesResult`).
-   */
-  protectedPaths: string[]
   /** Artifact keys refused for resolving outside the app root (see `WriteGeneratedFilesResult`). */
   escaped: string[]
 }
@@ -132,7 +126,7 @@ export const generateLocal = async ({
         stackUrl
       })
 
-    const { protectedPaths, escaped } = writeGeneratedFiles({
+    const { escaped } = writeGeneratedFiles({
       manifestPath,
       artifacts,
       manifest,
@@ -204,7 +198,6 @@ export const generateLocal = async ({
       enrichmentWarnings: manifest.enrichmentWarnings ?? [],
       filePaths: Object.keys(writtenArtifacts),
       anchors: anchorsStats,
-      protectedPaths,
       escaped
     }
   } catch (error) {
