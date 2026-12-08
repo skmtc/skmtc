@@ -22,7 +22,7 @@
   },
   "lint": {
     "plugins": [
-      "../../../../deno/lint-plugin/mod.ts"
+      "../../../deno/lint-plugin/mod.ts"
     ],
     "rules": {
       "exclude": [

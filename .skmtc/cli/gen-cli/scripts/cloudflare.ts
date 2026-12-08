@@ -30,8 +30,8 @@ const cliAudience = 'cf-cli'
 
 const here = dirname(fromFileUrl(import.meta.url))
 const cache = join(here, '.cache')
-// scripts → gen-cli → cli → .skmtc → the sandbox.
-const sandbox = join(here, '../../../..')
+// scripts → gen-cli → cli → .skmtc → the Skmtc root, which holds the app in `cli-sandbox`.
+const sandbox = join(here, '../../../../cli-sandbox')
 // Named after the release: a new release is fetched, not read from an older cached file.
 const documentPath = join(cache, `openapi.forge.${releaseSha.slice(0, 8)}.json`)
 const project = join(cache, 'project')

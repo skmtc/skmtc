@@ -1,20 +1,7 @@
-# The repo root ignores `.skmtc` and `openapi.json`. This folder is a Skmtc root, and both are checked in.
-!/.skmtc
+# The repo root ignores `openapi.json`. This one is the schema of the Skmtc project `cli`, and it is checked in.
 !/openapi.json
-
-# Derived by `skmtc generate` on every run
-.skmtc/cli/bundle.js
-.skmtc/cli/.settings/bundle-inputs.json
-.skmtc/cli/worker.ts
-.skmtc/cli/.settings/manifest.json
-.skmtc/cli/.settings/generated.lock.json
-.skmtc/cli/.settings/logs*
-.skmtc/cli/.settings/error-logs.txt
 
 # Generated output
 src/**/*.generated.ts
 
 coverage/
-
-# The real-spec harness: cached document, report and generated project
-.skmtc/cli/gen-cli/scripts/.cache/

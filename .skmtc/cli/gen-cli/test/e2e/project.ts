@@ -4,8 +4,8 @@
  */
 import { dirname, fromFileUrl, join } from '@std/path'
 
-// The sandbox that holds this generator, five levels up from this folder.
-const sandbox = fromFileUrl(new URL('../../../../../', import.meta.url))
+// The app that this project generates into: `cli-sandbox` in the Skmtc root, five levels up from this folder.
+const sandbox = fromFileUrl(new URL('../../../../../cli-sandbox/', import.meta.url))
 
 /** The output of one `deno` call in the project. */
 export type Output = {

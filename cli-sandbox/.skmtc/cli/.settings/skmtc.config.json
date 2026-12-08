@@ -1,6 +1,0 @@
-{
-  "source": "./openapi.json",
-  "settings": {
-    "basePath": "./src"
-  }
-}
