@@ -54,9 +54,9 @@ Deno.test('a property whose name is taken gets the -body suffix, and x-forge-sen
   assertStringIncludes(create, `.addOption(new Option('--force-body', "Replace a database of the same name."))`)
   assertStringIncludes(
     create,
-    `"fields":[{"attribute":"name","wire":"name","path":["name"],"cli":"name","required":true,"prompt":{"kind":"text","question":"The name."}},{"attribute":"primaryLocationHint","wire":"primary_location_hint","path":["primary_location_hint"],"cli":"primary-location-hint"},{"attribute":"token","wire":"token","path":["token"],"cli":"token"},{"attribute":"forceBody","wire":"force","path":["force"],"cli":"force-body"}]`,
+    `fields: {name: askedField(requiredField(bodyOption('name', options.name)), askText('The name.')), primary_location_hint: bodyOption('primary-location-hint', options.primaryLocationHint), token: bodyOption('token', options.token), force: bodyOption('force-body', options.forceBody)}`,
   )
-  assertStringIncludes(create, `"sensitive":["token"]`)
+  assertStringIncludes(create, `printDryRun({request, sensitiveBodyPaths: [["token"]]})`)
 })
 
 Deno.test('the property override renames, hides, requires and masks a field option (spec R0, R17)', () => {
@@ -66,13 +66,17 @@ Deno.test('the property override renames, hides, requires and masks a field opti
     create,
     `.addOption(new Option('-n, --database-name <value>', "The new name. (required in the body)"))`,
   )
-  assertStringIncludes(create, `"wire":"name","path":["name"],"cli":"database-name"`)
+  assertStringIncludes(
+    create,
+    `name: askedField(requiredField(bodyOption('database-name', options.databaseName)), askText('The new name.'))`,
+  )
   assertStringIncludes(
     create,
     `.addOption(new Option('--primary-location-hint <value>', "").choices(["weur","enam"]).hideHelp())`,
   )
   assertStringIncludes(create, `"name":"force-body","in":"body","wire":"force","required":true`)
-  assertStringIncludes(create, `"sensitive":["token","force"]`)
+  assertStringIncludes(create, `force: requiredField(bodyOption('force-body', options.forceBody))`)
+  assertStringIncludes(create, `sensitiveBodyPaths: [["token"],["force"]]`)
   assertEquals(create.includes(`'--name <value>'`), false)
   // `fromFile` replaces the kind: the value is a path, read as text.
   assertStringIncludes(create, `.addOption(new Option('--token <value>', "A secret.").argParser(readFileText))`)
@@ -85,30 +89,36 @@ Deno.test('two media types add --content-type, with the first JSON type as the d
     query,
     `.addOption(new Option('--content-type <value>', "The media type of the body.").choices(["application/json","application/x-www-form-urlencoded"]).default("application/json"))`,
   )
+  // The SDK's request function sends JSON. The other media type encodes the same body.
   assertStringIncludes(
     query,
-    `"mediaTypes":[{"mediaType":"application/json","kind":"json"},{"mediaType":"application/x-www-form-urlencoded","kind":"form"}]`,
+    `body}), options.contentType, {'application/x-www-form-urlencoded': () => formBody(body)}))`,
   )
   assertStringIncludes(query, `.addOption(new Option('--params <value>', "").argParser(collectStrings))`)
   // One media type: nothing to choose.
   assertEquals(bodies.artifacts['src/cli/d1/create.generated.ts'].includes('--content-type'), false)
 })
 
-Deno.test('a multipart binary property takes a file path, and the body lists it as a file', () => {
+Deno.test('a multipart binary property takes a file path, and the body reads it as a file', () => {
   const upload = bodies.artifacts['src/cli/d1/import.generated.ts']
 
   assertStringIncludes(upload, `import {parseFilePath} from '@/cli/lib/parse.ts'`)
   assertStringIncludes(upload, `.addOption(new Option('--file <value>', "The SQL file.").argParser(parseFilePath))`)
-  assertStringIncludes(upload, `"defaultMediaType":"multipart/form-data"`)
-  assertStringIncludes(upload, `"files":["file"]`)
+  assertStringIncludes(upload, `file: fileField(bodyOption('file', options.file))`)
+  assertStringIncludes(
+    bodies.artifacts['src/sdk/createApiAccountsAccountIdD1DatabaseDatabaseIdImport.generated.ts'],
+    'multipartBody(args.body)',
+  )
 })
 
 Deno.test('a raw body takes --body only, with no field options (spec R19)', () => {
   const dump = bodies.artifacts['src/cli/d1/upload.generated.ts']
 
   assertStringIncludes(dump, `.option('--body <value>', "The body: @file, or - for stdin.")`)
-  assertStringIncludes(dump, `"mediaTypes":[{"mediaType":"application/octet-stream","kind":"raw"}]`)
-  assertStringIncludes(dump, `"required":true,"fields":[],"files":[]`)
+  assertStringIncludes(
+    dump,
+    `const body = await readRawBody({source: options.body, mediaType: 'application/octet-stream'})`,
+  )
   assertEquals(dump.includes('new Option('), false)
 })
 
@@ -119,7 +129,7 @@ Deno.test('a property with the name of a parameter has no option, and the others
   // The trap: as cf, one clash drops only that property, not every field option as Forge does.
   assertStringIncludes(rename, `'--name <value>'`)
   assertEquals(rename.includes(`'--database-id-body <value>'`), false)
-  assertEquals(rename.includes('"wire":"database_id","path":["database_id"],"cli":"database-id'), false)
+  assertEquals(rename.includes('database_id: bodyOption('), false)
 })
 
 Deno.test('an operation whose only media type the CLI cannot build is not supported (spec R19)', () => {
@@ -157,7 +167,7 @@ Deno.test('--content-type imports Option itself, on a command with no field opti
             requestBody: {
               content: {
                 'application/json': { schema: { type: 'array', items: { type: 'string' } } },
-                'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+                'application/merge-patch+json': { schema: { type: 'array', items: { type: 'string' } } },
               },
             },
             responses: { '200': { description: 'OK' } },
@@ -248,15 +258,12 @@ Deno.test('a union of unions is one choice among all their members, as in the DN
 
 Deno.test('the body has a gen-zod schema for the check, and the clone leaves out readOnly properties (spec R36)', () => {
   // A `$ref` body is the peer's named model; an inline one renders beside the command.
-  assertStringIncludes(
-    bodies.artifacts['src/cli/d1/create.generated.ts'],
-    `{params: D1CreateCommandParams, body: newDatabase}) })`,
-  )
-  assertStringIncludes(bodies.artifacts['src/cli/d1/raw.generated.ts'], `body: D1RawCommandBody}) })`)
+  assertStringIncludes(bodies.artifacts['src/cli/d1/create.generated.ts'], `schema: newDatabase, dryRun:`)
+  assertStringIncludes(bodies.artifacts['src/cli/d1/raw.generated.ts'], `schema: D1RawCommandBody, dryRun:`)
   // The trap: `uuid` is required and readOnly. In the check it would refuse every correct request.
   assertEquals(bodies.artifacts['src/types/NewDatabase.generated.ts'].includes('uuid'), false)
   // A raw body has no schema to check.
-  assertStringIncludes(bodies.artifacts['src/cli/d1/upload.generated.ts'], `, {params: D1UploadCommandParams}) })`)
+  assertEquals(bodies.artifacts['src/cli/d1/upload.generated.ts'].includes('D1UploadCommandBody'), false)
 })
 
 Deno.test('two refNames that differ only in separators get two models (Cloudflare stream watermarks)', () => {
@@ -348,16 +355,16 @@ Deno.test('a nested object in the body is flattened: each of its properties is a
   assertStringIncludes(create, `.addOption(new Option('--location-long <value>', "").argParser(parseNumber))`)
   assertStringIncludes(
     create,
-    `{"attribute":"locationLat","wire":"location.lat","path":["location","lat"],"cli":"location-lat","group":"location","required":true}`,
+    `location: bodyGroup('location', {lat: requiredField(bodyOption('location-lat', options.locationLat)), long: bodyOption('location-long', options.locationLong)})`,
   )
-  // The object's x-forge-property-name names the flag; the wire path keeps the property name.
+  // The object's x-forge-property-name names the flag; the body keeps the property name.
   assertStringIncludes(
     create,
-    `{"attribute":"sourceAddress","wire":"origin.address","path":["origin","address"],"cli":"source-address","group":"source"}`,
+    `origin: bodyGroup('source', {address: bodyOption('source-address', options.sourceAddress),`,
   )
   // The trap: `address` is required in `origin`, but `origin` is optional, so the flag is not required.
   assertStringIncludes(create, `.addOption(new Option('--source-address <value>', ""))`)
-  assertStringIncludes(create, `"sensitive":["origin.key"]`)
+  assertStringIncludes(create, `sensitiveBodyPaths: [["origin","key"]]`)
   // An object takes no flag of its own once it is flattened.
   assertEquals(create.includes(`'--location <value>'`), false)
   // readOnly, and a name that cannot be a flag segment: set with --body only.
@@ -399,8 +406,11 @@ Deno.test('a union in a body property gets the options of its object members, na
     `.addOption(new Option('--value-hostnames <value>', "").argParser(collectStrings).conflicts(["valuePoolId"]))`,
   )
   // A member with `cf` requires `enabled` and `hostnames` as well; both object members have `enabled`, so it needs nothing.
-  assertStringIncludes(edit, `"cli":"value-cf","group":"value","implies":["value.enabled","value.hostnames"]`)
-  assertStringIncludes(edit, `"cli":"value-enabled","group":"value"}`)
+  assertStringIncludes(
+    edit,
+    `cf: implyingField(bodyOption('value-cf', options.valueCf), ["value.enabled","value.hostnames"])`,
+  )
+  assertStringIncludes(edit, `value: bodyGroup('value', {enabled: bodyOption('value-enabled', options.valueEnabled),`)
 })
 
 Deno.test('a union in a body property with a member that is not an object gets no option of its own, as in cf (spec R17b)', () => {
@@ -408,7 +418,7 @@ Deno.test('a union in a body property with a member that is not an object gets n
 
   // The trap: `--value` (the string member) was a second way to set what `--value-*` and --body set.
   assertEquals(edit.includes(`'--value <value>'`), false)
-  assertEquals(edit.includes(`"cli":"value"}`), false)
+  assertEquals(edit.includes(`bodyOption('value',`), false)
 })
 
 Deno.test('a union option with no string member takes JSON only (spec R11)', () => {
@@ -439,10 +449,12 @@ Deno.test('in a union body, an option needs what every member with it requires, 
   // `integration` is not required by the body, but it is given once one of its options is.
   assertStringIncludes(
     create,
-    `"cli":"integration-provider","group":"integration","implies":["integration.database_name"]}`,
+    `provider: implyingField(bodyOption('integration-provider', options.integrationProvider), ["integration.database_name"])`,
   )
-  assertStringIncludes(create, `"cli":"origin-port","group":"origin","implies":["origin.host"]}`)
-  assertStringIncludes(create, `"cli":"origin-host","group":"origin"}`)
+  assertStringIncludes(
+    create,
+    `origin: bodyGroup('origin', {host: bodyOption('origin-host', options.originHost), port: implyingField(bodyOption('origin-port', options.originPort), ["origin.host"])})`,
+  )
 })
 
 Deno.test('a body property with no type has no option, as in cf (spec R17)', () => {
@@ -516,11 +528,8 @@ Deno.test('an anyOf in a body property gets the options of its object members, a
 Deno.test("a property's name falls back to x-fern-property-name, after the override and x-forge-property-name (spec R0)", () => {
   const create = bodies.artifacts['src/cli/pools/create.generated.ts']
 
-  assertStringIncludes(
-    create,
-    `{"attribute":"sourceLoadWeight","wire":"origin.weight","path":["origin","weight"],"cli":"source-load-weight","group":"source"}`,
-  )
-  assertStringIncludes(create, `{"attribute":"tag","wire":"label","path":["label"],"cli":"tag"}`)
+  assertStringIncludes(create, `weight: bodyOption('source-load-weight', options.sourceLoadWeight)`)
+  assertStringIncludes(create, `label: bodyOption('tag', options.tag)`)
   assertEquals(create.includes('--caption'), false)
   assertEquals(create.includes('--source-weight '), false)
 })
@@ -569,9 +578,9 @@ Deno.test("in a union body, an option inside one member's optional object needs 
     }, 'status'),
   }).artifacts['src/cli/instances/status/edit.generated.ts']
 
-  assertStringIncludes(status, `"cli":"from-count","group":"from","implies":["from.name"]}`)
+  assertStringIncludes(status, `count: implyingField(bodyOption('from-count', options.fromCount), ["from.name"])`)
   // The trap: `from` is optional, so `--from-name` alone needs nothing, and `status` is always required.
-  assertStringIncludes(status, `"cli":"from-name","group":"from"}`)
+  assertStringIncludes(status, `name: bodyOption('from-name', options.fromName)`)
 })
 
 Deno.test("a union property's object child gets the properties of every member's object, as cf (spec R17b)", () => {
@@ -712,7 +721,10 @@ Deno.test('inside a union property, an option conflicts and needs by its members
   }).artifacts['src/cli/services/create.generated.ts']
 
   // The trap: the union's own conflicts and implies were only between `hostname`, `ipv4` and the objects.
-  assertStringIncludes(services, `"cli":"host-hostname","group":"host","implies":["host.resolver_network.tunnel_id"]`)
+  assertStringIncludes(
+    services,
+    `hostname: implyingField(bodyOption('host-hostname', options.hostHostname), ["host.resolver_network.tunnel_id"])`,
+  )
   assertStringIncludes(services, `new Option('--host-resolver-network-tunnel-id <value>', "").conflicts(["hostIpv4"`)
 })
 
@@ -744,7 +756,7 @@ Deno.test('a multipart file part with a dot in its name gets an option named as 
   }).artifacts['src/cli/deployments/create.generated.ts']
 
   assertStringIncludes(deploy, `new Option('--worker-bundle <value>'`)
-  assertStringIncludes(deploy, '"wire":"_worker.bundle","path":["_worker.bundle"]')
+  assertStringIncludes(deploy, `'_worker.bundle': fileField(bodyOption('worker-bundle', options.workerBundle))`)
   // The trap: only a file part is named this way. Any other name with a dot keeps rule B2.
   assertEquals(deploy.includes('--name-starts-with'), false)
 })

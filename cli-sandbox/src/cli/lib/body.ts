@@ -1,7 +1,11 @@
 /**
- * Builds the body of a request from `--body` and the field options
- * (spec R16 to R20), and keeps a copy with sensitive values masked for
- * `--dry-run`.
+ * Reads the body of a request from `--body` and the field options
+ * (spec R16, R17), asks for what is missing, and checks it (R36). It returns
+ * the body as a value: the SDK's request function encodes it.
+ *
+ * A JSON, form or multipart body is read with {@link readBody}: `--body` is
+ * JSON, and a file part is a path, read into a `File` (R19). A raw body is
+ * read with {@link readRawBody}: `--body` is a file or stdin, as bytes.
  *
  * Adapted from cloudflare/cf `packages/cli/src/lib/body-parser.ts` and
  * `input-validation.ts`. Copyright (c) 2020 Cloudflare, Inc. Licensed under
@@ -12,79 +16,107 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import process from 'node:process'
 import { UsageError } from './exit.ts'
-import type { CheckSchema } from './run.ts'
+import type { CheckSchema } from './values.ts'
 import { type CheckIssue, toClosestIssues, toGroupProblem, toMissingOption, toProblem } from './problems.ts'
 import { askForValue, type CliPrompt, readPipedValue } from './prompt.ts'
 import { isNonInteractiveOrCI } from './interactive.ts'
 
-/** How the CLI builds a body of one media type (spec R19). */
-export type CliBodyKind = 'json' | 'form' | 'multipart' | 'raw'
-
-/** One media type the operation takes. */
-export type CliBodyMedia = {
-  mediaType: string
-  kind: CliBodyKind
+/**
+ * One property of the body that the command line gives: a field option, or a
+ * body positional. A generated action writes one with `bodyOption`, at the
+ * property's place in the body (spec R17).
+ */
+export type BodyField = {
+  kind: 'field'
+  /** The option's long name, for questions and messages: `location-lat`. */
+  cli: string
+  /** What the command line gave, or `undefined`. */
+  value: unknown
+  /** Whether the API requires the value, its object and each object above it included. */
+  required: boolean
+  /** How to ask for it when it is required and missing, as cf does. `undefined` when cf would not ask. */
+  prompt: CliPrompt | undefined
+  /** For an option of a union member: the wire names of the options that member requires as well (cf's `implies`). */
+  implies: string[]
+  /** Whether the value is a file path (`format: binary`), read into a `File` before the body is checked. */
+  file: boolean
 }
+
+/** An object in the body whose properties have field options: `location`, for `--location-lat`. */
+export type BodyGroup = {
+  kind: 'group'
+  /** The words of the object's options, for cf's message when one is missing: `location`. */
+  name: string
+  fields: BodyFields
+}
+
+/** The field options of a body, in the body's own shape: each property is a field, or an object of them. */
+export type BodyFields = {
+  [property: string]: BodyField | BodyGroup
+}
+
+/** A field option, or a body positional, with the value the command line gave it. */
+export const bodyOption = (cli: string, value: unknown): BodyField => ({
+  kind: 'field',
+  cli,
+  value,
+  required: false,
+  prompt: undefined,
+  implies: [],
+  file: false,
+})
+
+/** The field options of an object inside the body. `name` is the words they share: `location`. */
+export const bodyGroup = (name: string, fields: BodyFields): BodyGroup => ({ kind: 'group', name, fields })
+
+/** The same field, which the API requires. */
+export const requiredField = (field: BodyField): BodyField => ({ ...field, required: true })
+
+/** The same field, with how to ask for it when it is missing. */
+export const askedField = (field: BodyField, prompt: CliPrompt): BodyField => ({ ...field, prompt })
+
+/** The same field, which needs the fields with these wire names as well (cf's `implies`). */
+export const implyingField = (field: BodyField, implies: string[]): BodyField => ({ ...field, implies })
+
+/** The same field, whose value is the path of a file to send (spec R19). */
+export const fileField = (field: BodyField): BodyField => ({ ...field, file: true })
+
+/** Asks for text, with the option's description as the question. */
+export const askText = (question: string): CliPrompt => ({ kind: 'text', question })
+
+/** Asks for text that the terminal does not show. */
+export const askSecret = (question: string): CliPrompt => ({ kind: 'secret', question })
+
+/** Asks for one of a list. */
+export const askEnum = (question: string, choices: string[]): CliPrompt => ({ kind: 'enum', question, choices })
 
 /**
- * One field option: commander's attribute name, the property's name, its
- * path in the body, and the long name. A property inside a nested object has
- * a path of two or more keys (`['location', 'lat']`, wire `location.lat`).
+ * One field with where it is in the body: its path (`['location', 'lat']`),
+ * its wire name (`location.lat`), and the words of the object it is in.
  */
-export type CliBodyField = {
-  attribute: string
+type PlacedField = BodyField & {
   wire: string
   path: string[]
-  cli: string
   /** For an option inside a nested object, the words of that object's options: `location` for `--location-lat`. */
-  group?: string
-  /** Whether the API requires the value, its object and each object above it included. */
-  required?: boolean
-  /** How to ask for it when it is required and missing, as cf does; left out when cf would not ask. */
-  prompt?: CliPrompt
-  /** For an option of a union member: the wire names of the options that member requires as well (cf's `implies`). */
-  implies?: string[]
-  /** For a body positional (spec R17d): its place among the command's positionals. */
-  positional?: number
+  group: string | undefined
 }
 
-/** The body of a request, as the command's action passes it. */
-export type CliBody = {
-  /** In declared order. */
-  mediaTypes: CliBodyMedia[]
-  defaultMediaType: string
-  required: boolean
-  fields: CliBodyField[]
-  /** The fields whose value is a file path (`format: binary`). */
-  files: string[]
-  /**
-   * The multipart form a raw body can also be sent as (spec R19a): its media
-   * type, and the part `--body` is. `null` when there is none.
-   */
-  parts: { mediaType: string; payload: string } | null
-}
+/** Every field of `fields`, each with its path in the body. */
+const toFieldList = (fields: BodyFields, path: string[] = [], name?: string): PlacedField[] =>
+  Object.entries(fields).flatMap(([property, field]) =>
+    field.kind === 'group'
+      ? toFieldList(field.fields, [...path, property], field.name)
+      : [{ ...field, path: [...path, property], wire: [...path, property].join('.'), group: name }]
+  )
 
-/** A body ready to send, and the same body as `--dry-run` prints it. */
-export type BuiltBody = {
-  init: BodyInit
-  /** `undefined` for multipart: `fetch` writes the boundary itself. */
-  contentType: string | undefined
-  printable: unknown
-}
-
-/** Arguments for {@link buildBody}. */
-type BuildBodyArgs = {
-  body: CliBody
+/** Arguments for {@link readBody} and {@link readOptionalBody}. */
+type ReadBodyArgs<Body> = {
   /** `--body`, when it was given. */
   source: string | undefined
-  /** `--content-type`, when it was given. */
-  contentType: string | undefined
-  /** The field option values, by wire name (`location.lat` for a nested one). */
-  values: Record<string, unknown>
-  /** Property names whose values print as `***`. */
-  sensitive: string[]
-  /** The gen-zod body schema (spec R36), when the command has one. */
-  schema: CheckSchema | undefined
+  /** The field options and the body positionals, with their values, in the body's own shape. */
+  fields: BodyFields
+  /** The gen-zod schema of the body (spec R36). */
+  schema: CheckSchema<Body>
   /** `--dry-run`: as in cf, it asks for nothing. */
   dryRun: boolean
 }
@@ -130,9 +162,12 @@ const parseJson = (bytes: Uint8Array): unknown => {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** A form or multipart value as text: objects as JSON, as cf's client writes them. */
-const toText = (value: unknown): string =>
-  typeof value === 'object' && value !== null ? JSON.stringify(value) : `${value}`
+/** Arguments for {@link toAnswers}. */
+type ToAnswersArgs = {
+  fields: PlacedField[]
+  /** The field option values, by wire name. */
+  values: Record<string, unknown>
+}
 
 /**
  * The required options cf would ask for that are missing, by wire name: asked
@@ -140,8 +175,8 @@ const toText = (value: unknown): string =>
  * piped stdin (the first, as stdin is read once). One still missing is named
  * by the body check.
  */
-const toAnswers = async (body: CliBody, values: Record<string, unknown>): Promise<Record<string, string>> => {
-  const missing = body.fields.flatMap((field) =>
+const toAnswers = async ({ fields, values }: ToAnswersArgs): Promise<Record<string, string>> => {
+  const missing = fields.flatMap((field) =>
     field.prompt === undefined || values[field.wire] !== undefined ? [] : [{ field, prompt: field.prompt }]
   )
 
@@ -165,16 +200,16 @@ const toAnswers = async (body: CliBody, values: Record<string, unknown>): Promis
 type BodyIssue = {
   issue: CheckIssue
   /** The field whose path is the longest start of the problem's: `--location-lat`, not `--body`. */
-  field: CliBodyField | undefined
+  field: PlacedField | undefined
   /** The rest of the problem's path below the field, joined with `.`; empty when the problem is the field's own. */
   at: string
   /** The value at the problem's path, `undefined` when it is missing. */
   value: unknown
 }
 
-const toBodyIssue = (body: CliBody, sent: unknown, issue: CheckIssue): BodyIssue => {
+const toBodyIssue = (fields: PlacedField[], sent: unknown, issue: CheckIssue): BodyIssue => {
   const keys = issue.path.map((key) => String(key))
-  const field = body.fields
+  const field = fields
     .filter((candidate) => candidate.path.every((key, index) => keys[index] === key))
     .toSorted((a, b) => b.path.length - a.path.length)[0]
 
@@ -182,12 +217,12 @@ const toBodyIssue = (body: CliBody, sent: unknown, issue: CheckIssue): BodyIssue
 }
 
 type ToBodyProblemsArgs = {
-  body: CliBody
+  fields: PlacedField[]
   /** The body as it is sent. */
   sent: unknown
   issues: CheckIssue[]
   /** The field options given. */
-  given: CliBodyField[]
+  given: PlacedField[]
   /** Whether `--body` was given. */
   fromBody: boolean
 }
@@ -201,9 +236,9 @@ type ToBodyProblemsArgs = {
  * cf's generated commands: `--location-lat is required when any
  * --location-* flag is set`. It stands where the first of them would.
  */
-const toBodyProblems = ({ body, sent, issues, given, fromBody }: ToBodyProblemsArgs): string[] => {
+const toBodyProblems = ({ fields, sent, issues, given, fromBody }: ToBodyProblemsArgs): string[] => {
   // A union body names the problems of the member it came closest to, not only `must match an allowed shape`.
-  const located = toClosestIssues(issues).map((issue) => toBodyIssue(body, sent, issue))
+  const located = toClosestIssues(issues).map((issue) => toBodyIssue(fields, sent, issue))
 
   const groupOf = ({ issue, field, at, value }: BodyIssue): string | undefined => {
     const group = field?.group
@@ -226,7 +261,7 @@ const toBodyProblems = ({ body, sent, issues, given, fromBody }: ToBodyProblemsA
 
     const isMissing = value === undefined && issue.code === 'invalid_type'
     // A required object that is missing names the options it requires, as cf does: `--magic-mtu is required (…)`.
-    const required = isMissing ? toRequiredInside(body, issue.path) : []
+    const required = isMissing ? toRequiredInside(fields, issue.path) : []
 
     if (required.length > 0) {
       return required.map(({ cli, prompt }) => toMissingOption({ name: `--${cli}`, prompt, fromBody }))
@@ -249,9 +284,9 @@ const toBodyProblems = ({ body, sent, issues, given, fromBody }: ToBodyProblemsA
 }
 
 type ToImplicationsArgs = {
-  body: CliBody
+  fields: PlacedField[]
   /** The field options given. */
-  given: CliBodyField[]
+  given: PlacedField[]
   /** The body as it is sent. */
   sent: unknown
 }
@@ -262,18 +297,20 @@ type ToImplicationsArgs = {
  * (`.implies`): ` value-cf -> value-enabled`. yargs writes them on one line;
  * here each has its own.
  */
-const toImplications = ({ body, given, sent }: ToImplicationsArgs): string[] =>
+const toImplications = ({ fields, given, sent }: ToImplicationsArgs): string[] =>
   given.flatMap((field) =>
-    (field.implies ?? []).flatMap((wire) => {
-      const implied = body.fields.find((candidate) => candidate.wire === wire)
+    field.implies.flatMap((wire) => {
+      const implied = fields.find((candidate) => candidate.wire === wire)
 
-      return implied === undefined || toValueAt(sent, implied.path) !== undefined ? [] : [` ${field.cli} -> ${implied.cli}`]
+      return implied === undefined || toValueAt(sent, implied.path) !== undefined
+        ? []
+        : [` ${field.cli} -> ${implied.cli}`]
     })
   )
 
 /** The required field options below `path`: the options of a missing object that the API requires. */
-const toRequiredInside = (body: CliBody, path: PropertyKey[]): CliBodyField[] =>
-  body.fields.filter((field) =>
+const toRequiredInside = (fields: PlacedField[], path: PropertyKey[]): PlacedField[] =>
+  fields.filter((field) =>
     field.required === true && field.path.length > path.length &&
     path.every((key, index) => field.path[index] === String(key))
   )
@@ -309,155 +346,142 @@ const setPath = (value: Record<string, unknown>, path: string[], item: unknown):
   return { ...value, [key]: setPath(isObject(inner) ? inner : {}, rest, item) }
 }
 
-/** The body, with each sensitive property masked, nested ones too (`location.secret`). */
-const mask = (value: unknown, sensitive: string[], prefix: string[] = []): unknown =>
-  isObject(value)
-    ? Object.fromEntries(Object.entries(value).map(([key, item]) => {
-      const wire = [...prefix, key].join('.')
+/** The file at `path`, with or without a leading `@`, as cf's dry run shows it. */
+const toFile = async (path: string): Promise<File> => {
+  const clean = path.replace(/^@/, '')
 
-      return [key, sensitive.includes(wire) ? '***' : mask(item, sensitive, [...prefix, key])]
-    }))
-    : value
+  return new File([await readSource(`@${clean}`)], basename(clean))
+}
+
+/** A file path, or a list of them, as files. Any other value stays as it is: the body check names it. */
+const toFiles = (value: unknown): Promise<unknown> => {
+  if (typeof value === 'string') {
+    return toFile(value)
+  }
+
+  return Array.isArray(value)
+    ? Promise.all(value.map((item) => typeof item === 'string' ? toFile(item) : item))
+    : Promise.resolve(value)
+}
+
+/** The body, with the path at each file field read into a `File` (spec R19). */
+const withFiles = async (sent: unknown, fields: PlacedField[]): Promise<unknown> => {
+  const files = fields.filter(({ file, path }) => file && toValueAt(sent, path) !== undefined)
+
+  if (!isObject(sent) || files.length === 0) {
+    return sent
+  }
+
+  const read = await Promise.all(files.map(async ({ path }) => ({ path, value: await toFiles(toValueAt(sent, path)) })))
+
+  return read.reduce((built, { path, value }) => setPath(built, path, value), sent)
+}
 
 /**
- * Builds the body, or returns `undefined` when there is none to send. A
- * required body with no input at all is a usage error.
- *
- * - raw: `--body` as bytes, sent as they are.
- * - json, form and multipart: `--body` as JSON, the whole body. As in cf, the
- *   field options are left out when `--body` is given (spec R16); without
- *   it, the body is built from them (R17).
+ * Whether the schema accepts `value`. The body is sent as it was given, with
+ * any property the schema does not name, so it is the value that is typed,
+ * not the schema's copy of it.
  */
-export const buildBody = async (
-  { body, source, contentType, values, sensitive, schema, dryRun }: BuildBodyArgs,
-): Promise<BuiltBody | undefined> => {
-  const media = body.mediaTypes.find(({ mediaType }) => mediaType === (contentType ?? body.defaultMediaType)) ??
-    body.mediaTypes[0]
-  // An optional body that is not given is not sent: none of its options are required then.
-  const building = body.required || source !== undefined || body.fields.some(({ wire }) => values[wire] !== undefined)
+const isAccepted = <Body>(schema: CheckSchema<Body>, value: unknown): value is Body => schema.safeParse(value).success
+
+/** The schema's problems with `value`. */
+const toIssues = (schema: CheckSchema, value: unknown): CheckIssue[] => {
+  const check = schema.safeParse(value)
+
+  return check.success ? [] : check.error.issues
+}
+
+/**
+ * The body of an operation that requires one, as the command line gives it,
+ * checked. No input at all is a usage error.
+ *
+ * `--body` is JSON, the whole body. As in cf, the field options are left out
+ * when `--body` is given (spec R16); without it, the body is built from them
+ * (R17).
+ */
+export const readBody = async <Body>({ source, fields, schema, dryRun }: ReadBodyArgs<Body>): Promise<Body> => {
+  const placed = toFieldList(fields)
+  // The field option values, by wire name (`location.lat` for a nested one).
+  const values = Object.fromEntries(placed.map(({ wire, value }) => [wire, value]))
   // As in cf: with no --body, the required options it can ask for are asked for first.
-  const answers = building && source === undefined && media.kind !== 'raw' && !dryRun ? await toAnswers(body, values) : {}
+  const answers = source === undefined && !dryRun ? await toAnswers({ fields: placed, values }) : {}
   const answered = { ...values, ...answers }
   // Spec R17: each given field option, where it goes in the body. As in cf, `--body` is the
   // whole body: the field options are left out when it is given ("bypasses individual flags").
-  // A raw body's `--body` is one part (R19a), so the part options still count.
-  const given = source !== undefined && media.kind !== 'raw' ? [] : body.fields.flatMap((field) =>
-    answered[field.wire] === undefined ? [] : [{ field, value: answered[field.wire] }]
-  )
-  const hasFields = given.length > 0
-
-  if (!building) {
-    return undefined
-  }
+  const given = source === undefined
+    ? placed.map((field) => ({ field, value: answered[field.wire] })).filter(({ value }) => value !== undefined)
+    : []
 
   // A required body with required options goes on: the check names each missing one, as cf does.
-  if (source === undefined && !hasFields && !body.fields.some(({ required }) => required === true)) {
+  if (source === undefined && given.length === 0 && !placed.some((field) => field.required)) {
     throw new UsageError('The body is required. Give --body, or the body options.')
   }
 
-  if (media.kind === 'raw') {
-    if (hasFields && body.parts === null) {
-      throw new UsageError(`A ${media.mediaType} body takes --body only, not the body options.`)
-    }
-
-    if (source === undefined || (source !== '-' && !source.startsWith('@'))) {
-      throw new UsageError(`A ${media.mediaType} body takes --body @file or --body -.`)
-    }
-
-    const bytes = await readSource(source)
-
-    // Spec R19a, as cf's `kv keys put --metadata`: with a part option, the body is a multipart
-    // form, and --body is its payload part.
-    if (hasFields && body.parts !== null) {
-      const { payload } = body.parts
-      const form = new FormData()
-
-      form.append(payload, new Blob([bytes]), source === '-' ? payload : basename(source.slice(1)))
-
-      for (const { field, value } of given) {
-        form.append(field.wire, toText(value))
-      }
-
-      const printable = {
-        [payload]: source === '-' ? `<${bytes.length} bytes>` : source,
-        ...Object.fromEntries(given.map(({ field, value }) => [field.wire, value])),
-      }
-
-      return { init: form, contentType: undefined, printable: mask(printable, sensitive) }
-    }
-
-    return {
-      init: bytes,
-      contentType: media.mediaType,
-      printable: media.mediaType.startsWith('text/') ? new TextDecoder().decode(bytes) : `<${bytes.length} bytes>`,
-    }
-  }
-
   // As cf: `--body` is sent as it is. Without it, the field options build the body.
-  const sent = source === undefined
-    ? given.reduce<Record<string, unknown>>((built, { field, value }) => setPath(built, field.path, value), {})
+  const built = source === undefined
+    ? given.reduce<Record<string, unknown>>((body, { field, value }) => setPath(body, field.path, value), {})
     : parseJson(await readSource(source))
+  const sent = await withFiles(built, placed)
   // As cf: an option of a union member needs the others that member requires, before the body check.
-  const implications = toImplications({ body, given: given.map(({ field }) => field), sent })
+  const implications = toImplications({ fields: placed, given: given.map(({ field }) => field), sent })
 
   if (implications.length > 0) {
     throw new UsageError(['Implications failed:', ...implications].join('\n'))
   }
 
-  const check = schema?.safeParse(sent)
-
   // Spec R36: the body is checked as it is sent, and each problem is named by its option.
-  if (check !== undefined && !check.success) {
-    throw new UsageError(
-      toBodyProblems({
-        body,
-        sent,
-        issues: check.error.issues,
-        given: given.map(({ field }) => field),
-        fromBody: source !== undefined,
-      }).join('\n'),
-    )
+  if (isAccepted(schema, sent)) {
+    return sent
   }
 
-  if (media.kind === 'json') {
-    return { init: JSON.stringify(sent), contentType: media.mediaType, printable: mask(sent, sensitive) }
-  }
-
-  if (!isObject(sent)) {
-    throw new UsageError(`A ${media.mediaType} body must be a JSON object.`)
-  }
-
-  if (media.kind === 'form') {
-    const form = new URLSearchParams()
-
-    for (const [key, value] of Object.entries(sent)) {
-      for (const item of Array.isArray(value) ? value : [value]) {
-        form.append(key, toText(item))
-      }
-    }
-
-    return { init: form.toString(), contentType: media.mediaType, printable: mask(sent, sensitive) }
-  }
-
-  const form = new FormData()
-
-  for (const [key, value] of Object.entries(sent)) {
-    if (body.files.includes(key) && typeof value === 'string') {
-      // A path from --body JSON can keep its `@`; the field option has already removed it.
-      const path = value.replace(/^@/, '')
-
-      form.append(key, new Blob([await readSource(`@${path}`)]), basename(path))
-    } else {
-      form.append(key, toText(value))
-    }
-  }
-
-  // cf's dry run shows a file part as its path.
-  const printable = Object.fromEntries(
-    Object.entries(sent).map((
-      [key, value],
-    ) => [key, body.files.includes(key) && typeof value === 'string' ? `@${value.replace(/^@/, '')}` : value]),
+  throw new UsageError(
+    toBodyProblems({
+      fields: placed,
+      sent,
+      issues: toIssues(schema, sent),
+      given: given.map(({ field }) => field),
+      fromBody: source !== undefined,
+    }).join('\n'),
   )
-
-  return { init: form, contentType: undefined, printable: mask(printable, sensitive) }
 }
+
+/**
+ * The body of an operation that can go without one. With no `--body` and no
+ * field option, there is no body to send, and none of its options are
+ * required.
+ */
+export const readOptionalBody = <Body>(args: ReadBodyArgs<Body>): Promise<Body | undefined> => {
+  const hasOptions = toFieldList(args.fields).some(({ value }) => value !== undefined)
+
+  return args.source === undefined && !hasOptions ? Promise.resolve(undefined) : readBody(args)
+}
+
+/** Arguments for {@link readRawBody} and {@link readOptionalRawBody}. */
+type ReadRawBodyArgs = {
+  /** `--body`, when it was given. */
+  source: string | undefined
+  /** The media type of the body, for the message. */
+  mediaType: string
+}
+
+/**
+ * The raw body of an operation that requires one (spec R19): `--body @file`
+ * or `--body -`, as bytes, sent as they are. A file keeps its name.
+ */
+export const readRawBody = async ({ source, mediaType }: ReadRawBodyArgs): Promise<Blob> => {
+  if (source === undefined) {
+    throw new UsageError('The body is required. Give --body, or the body options.')
+  }
+
+  if (source !== '-' && !source.startsWith('@')) {
+    throw new UsageError(`A ${mediaType} body takes --body @file or --body -.`)
+  }
+
+  const bytes = await readSource(source)
+
+  return source === '-' ? new Blob([bytes]) : new File([bytes], basename(source.slice(1)))
+}
+
+/** The raw body of an operation that can go without one. With no `--body`, there is no body to send. */
+export const readOptionalRawBody = (args: ReadRawBodyArgs): Promise<Blob | undefined> =>
+  args.source === undefined ? Promise.resolve(undefined) : readRawBody(args)

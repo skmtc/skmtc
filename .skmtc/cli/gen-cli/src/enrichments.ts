@@ -190,44 +190,26 @@ export type ScopeParameter = {
 }
 
 /**
- * The environment variables of one security scheme (spec R28), where the
- * default names do not fit. Only the keys of the scheme's kind are read.
+ * The generator-scope settings, at `skmtc.config.json` `[id]._generator`
+ * (spec §4). The settings for credentials (`envPrefix`, `auth`, `security`,
+ * spec R27 and R28) are `@skmtc/gen-sdk`'s: the SDK sends them.
  */
-export type AuthOverride = {
-  /** A bearer token, OAuth 2, OpenID Connect or an API key. */
-  env?: string
-  /** HTTP basic. */
-  usernameEnv?: string
-  /** HTTP basic. */
-  passwordEnv?: string
-}
-
-/** The generator-scope settings, at `skmtc.config.json` `[id]._generator` (spec §4). */
 export type GeneratorEnrichment = {
   bin?: string
   /** The program's help text, in place of the document's `info.description` (spec R25). */
   description?: string
-  envPrefix?: string
   /** By wire name. */
   contextParameters?: Record<string, ContextParameter>
   /** By the wire name of the path parameter that takes the scope's value. */
   scopeParameters?: Record<string, ScopeParameter>
   /** By dotted group path. */
   groups?: Record<string, GroupHelp>
-  /** By scheme name under `components.securitySchemes`. */
-  auth?: Record<string, AuthOverride>
-  /**
-   * Replaces the `security` of the document and of every operation (spec
-   * R28): alternatives, each a list of scheme names that are sent together.
-   */
-  security?: string[][]
 } | undefined
 
 export const generatorEnrichmentSchema: v.GenericSchema<GeneratorEnrichment> = v.optional(
   v.object({
     bin: v.optional(v.string()),
     description: v.optional(v.string()),
-    envPrefix: v.optional(v.string()),
     contextParameters: v.optional(
       v.record(
         v.string(),
@@ -254,17 +236,6 @@ export const generatorEnrichmentSchema: v.GenericSchema<GeneratorEnrichment> = v
     groups: v.optional(
       v.record(v.string(), v.object({ description: v.string(), epilogue: v.optional(v.string()) })),
     ),
-    auth: v.optional(
-      v.record(
-        v.string(),
-        v.object({
-          env: v.optional(v.string()),
-          usernameEnv: v.optional(v.string()),
-          passwordEnv: v.optional(v.string()),
-        }),
-      ),
-    ),
-    security: v.optional(v.array(v.array(v.string()))),
   }),
 )
 

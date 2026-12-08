@@ -136,7 +136,7 @@ export const toTsValue: SchemaToValueFn = ({
     )
     .with(
       { type: 'unknown' },
-      unknownSchema => new TsUnknown({ context, generatorKey, schema: unknownSchema })
+      unknownSchema => new TsUnknown({ context, generatorKey, schema: unknownSchema, modifiers })
     )
     .exhaustive()
 }

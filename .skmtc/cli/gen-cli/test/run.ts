@@ -1,19 +1,23 @@
 import { type ClientSettings, StackTrail, toArtifacts, toEnrichmentDefaults } from '@skmtc/core'
 import type { OpenAPIV3 } from 'openapi-types'
+import sdkEntry from '@skmtc/gen-sdk'
 import typescriptEntry from '@skmtc/gen-typescript'
 import zodEntry from '@skmtc/gen-zod'
 import commanderEntry from '../mod.ts'
 
 export const id = '@skmtc/gen-cli'
 
+/** The generator of the SDK that each command calls. Its settings name the credentials. */
+export const sdkId = '@skmtc/gen-sdk'
+
 type ToArtifactsArgs = Parameters<typeof toArtifacts>[0]
 
 /**
  * The peers that this generator inserts from. Their entries are in the stack, where core reads
- * their enrichment schemas, and `skip` names them, so a run writes only the models that a command
- * inserts.
+ * their enrichment schemas, and `skip` names them, so a run writes only the request functions and
+ * the models that a command inserts.
  */
-const peers = { [zodEntry.id]: zodEntry, [typescriptEntry.id]: typescriptEntry }
+const peers = { [sdkEntry.id]: sdkEntry, [zodEntry.id]: zodEntry, [typescriptEntry.id]: typescriptEntry }
 
 /** `settings`, with the peers added to its `skip`. */
 const withPeersSkipped = (settings: ClientSettings): ClientSettings => ({
@@ -26,12 +30,14 @@ type RunArgs = {
   document: OpenAPIV3.Document
   /** This generator's `skmtc.config.json` enrichments, as under `settings.enrichments[id]`. */
   enrichments?: Record<string, unknown>
+  /** The SDK generator's enrichments, as under `settings.enrichments['@skmtc/gen-sdk']`. */
+  sdk?: Record<string, unknown>
   /** Whole `skmtc.config.json` settings, for `include` or `skip`. They replace `enrichments`. */
   settings?: ClientSettings
 }
 
 /** One run of this generator over `document`, with `basePath: './src'`, as the CLI host runs it. */
-export const run = ({ document, enrichments, settings }: RunArgs): ReturnType<typeof toArtifacts> =>
+export const run = ({ document, enrichments, sdk, settings }: RunArgs): ReturnType<typeof toArtifacts> =>
   toArtifacts({
     traceId: 'gen-cli-test',
     spanId: 'fixture',
@@ -39,7 +45,13 @@ export const run = ({ document, enrichments, settings }: RunArgs): ReturnType<ty
     document: { type: 'oas', value: document },
     settings: withPeersSkipped(
       settings ??
-        { basePath: './src', ...(enrichments === undefined ? {} : { enrichments: { [id]: enrichments } }) },
+        {
+          basePath: './src',
+          enrichments: {
+            ...(enrichments === undefined ? {} : { [id]: enrichments }),
+            ...(sdk === undefined ? {} : { [sdkId]: sdk }),
+          },
+        },
     ),
     stackTrail: new StackTrail([]),
     silent: true,

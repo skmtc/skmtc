@@ -124,7 +124,7 @@ Deno.test('the enrichment defaults, written into skmtc.config.json, give the com
       'src/cli/r2/index.generated.ts',
     ],
   )
-  assertStringIncludes(generated.artifacts['src/cli/r2/buckets/delete.generated.ts'], `"sensitive":["cf-token"]`)
+  assertStringIncludes(generated.artifacts['src/cli/r2/buckets/delete.generated.ts'], `headers: {'cf-token': args['cf-token']}}), ["cf-token"]))`)
   assertStringIncludes(generated.artifacts['src/cli/r2/buckets/delete.generated.ts'], `'<bucket>'`)
   assertStringIncludes(generated.artifacts['src/cli/r2/buckets/make.generated.ts'], `'--region <value>'`)
 
@@ -148,7 +148,7 @@ Deno.test('an enrichment wins over a vendor key, setting by setting (spec R0)', 
   assertEquals(artifacts['src/cli/r2/buckets/list.generated.ts'], undefined)
   assertStringIncludes(artifacts['src/cli/r2/buckets/delete.generated.ts'], `'<target>'`)
   // What the enrichment does not set stays the document's.
-  assertStringIncludes(artifacts['src/cli/r2/buckets/delete.generated.ts'], `"sensitive":["cf-token"]`)
+  assertStringIncludes(artifacts['src/cli/r2/buckets/delete.generated.ts'], `headers: {'cf-token': args['cf-token']}}), ["cf-token"]))`)
 })
 
 Deno.test('the enrichment defaults are keyed as skmtc.config.json enrichments are: path, method, then the main variant', () => {

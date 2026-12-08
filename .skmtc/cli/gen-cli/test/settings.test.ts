@@ -27,8 +27,7 @@ const enriched = run({
 Deno.test('x-forge-group-name and x-forge-method-name name the commands, not the path', () => {
   // `broken list` comes from the path: its x-forge-hidden is of the wrong
   // type and left out, and it has no x-forge-group-name.
-  assertEquals(Object.keys(forge.artifacts).toSorted(), [
-    'src/cli/api.generated.ts',
+  assertEquals(Object.keys(forge.artifacts).filter((path) => path.startsWith('src/cli/')).toSorted(), [
     'src/cli/broken/index.generated.ts',
     'src/cli/broken/list.generated.ts',
     'src/cli/d1/delete.generated.ts',

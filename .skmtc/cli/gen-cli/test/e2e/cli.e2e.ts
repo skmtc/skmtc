@@ -45,12 +45,12 @@ for (const [path, content] of Object.entries(artifacts)) {
   await writeFile(join(project, path), content)
 }
 
-for await (const entry of Deno.readDir(join(sandbox, 'src/cli/lib'))) {
-  if (entry.isFile) {
-    await writeFile(
-      join(project, 'src/cli/lib', entry.name),
-      await Deno.readTextFile(join(sandbox, 'src/cli/lib', entry.name)),
-    )
+// The base files of the CLI, and those of the SDK that its commands call.
+for (const lib of ['src/cli/lib', 'src/sdk/lib']) {
+  for await (const entry of Deno.readDir(join(sandbox, lib))) {
+    if (entry.isFile) {
+      await writeFile(join(project, lib, entry.name), await Deno.readTextFile(join(sandbox, lib, entry.name)))
+    }
   }
 }
 

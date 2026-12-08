@@ -46,6 +46,11 @@ export class ZodString extends TsSnippet {
         : `z.enum([${enums.map((str) => `"${str}"`).join(", ")}])`
     );
 
-    return applyModifiers(`${literals.valueOr("z.string()")}${this.constraints}`, this.modifiers);
+    // `format: binary` is a file: `z.file()` takes a `File`, which the project's gen-typescript types as a `Blob`.
+    const value = this.format.valueOr("") === "binary"
+      ? "z.file()"
+      : `${literals.valueOr("z.string()")}${this.constraints}`;
+
+    return applyModifiers(value, this.modifiers);
   }
 }

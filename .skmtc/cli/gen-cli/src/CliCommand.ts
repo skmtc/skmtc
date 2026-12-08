@@ -1,5 +1,6 @@
 import { List, type Maybe, type OasOperationProjectionConstructorArgs } from '@skmtc/core'
-import { CliAction, CliCheckSchemas } from './CliAction.ts'
+import { SdkRequest } from '@skmtc/gen-sdk'
+import { CliAction } from './CliAction.ts'
 import type { CliArgument } from './CliArgument.ts'
 import { CliBodyInput } from './CliBodyInput.ts'
 import { CliBuiltInOptions } from './CliBuiltInOptions.ts'
@@ -9,7 +10,6 @@ import { CliHelpText } from './CliHelpText.ts'
 import type { CliNegation, CliOption } from './CliOption.ts'
 import { isBinaryOutput } from './CliOutputKind.ts'
 import { CliRequestBody } from './CliRequestBody.ts'
-import { CliRequestData } from './CliRequestData.ts'
 import { CliSlot } from './CliSlot.ts'
 import { CommandAbout } from './CommandAbout.ts'
 import { CommandInputs } from './CommandInputs.ts'
@@ -19,7 +19,9 @@ import { ProgramSettings } from './ProgramSettings.ts'
 
 /**
  * One operation as one commander `Command`, in its own file: one chain of
- * calls, one per line, ending in the action that sends the request.
+ * calls, one per line, ending in the action that sends the request. The
+ * request is the SDK's: the command inserts the operation's request function
+ * from `@skmtc/gen-sdk`, and its action calls it.
  */
 export class CliCommand extends CliCommandBase {
   /** The command's name on the command line. */
@@ -70,24 +72,6 @@ export class CliCommand extends CliCommandBase {
       destinationPath,
     })
 
-    const schemas = new CliCheckSchemas({
-      context,
-      destinationPath,
-      operation,
-      requestBody,
-      identifier: settings.identifier.name,
-    })
-
-    const request = new CliRequestData({
-      operation,
-      command,
-      inputs,
-      requestBody,
-      confirm,
-      security: program.security,
-      binaryOutput,
-    })
-
     this.cliName = place.name.kebab
     this.summary = about.summary.map((text) => new CliSummary({ context, text }))
     this.description = about.description.map((text) => new CliDescription({ context, text }))
@@ -106,7 +90,7 @@ export class CliCommand extends CliCommandBase {
       confirm,
       availability: commandSettings.availability,
       binaryOutput,
-      body: request.body,
+      body: requestBody.present && requestBody.defaultMediaType !== undefined ? requestBody : null,
     })
     this.help = new CliHelpText({
       context,
@@ -116,7 +100,18 @@ export class CliCommand extends CliCommandBase {
       placeholders: inputs.placeholders,
       command,
     })
-    this.action = new CliAction({ context, destinationPath, request, schemas })
+    this.action = new CliAction({
+      context,
+      destinationPath,
+      operation,
+      requestFunction: this.insertOperation(SdkRequest, operation).toName(),
+      inputs,
+      program,
+      requestBody,
+      identifier: settings.identifier.name,
+      confirm,
+      binaryOutput,
+    })
 
     this.register({ imports: { commander: ['Command'] } })
 

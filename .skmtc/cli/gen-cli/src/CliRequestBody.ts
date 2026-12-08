@@ -715,6 +715,11 @@ type CliRequestBodyArgs = {
 export class CliRequestBody {
   /** Whether the operation has a body at all. */
   present: boolean
+  /**
+   * The media types the command can send: the default one, and each other
+   * that is built from the same input (spec R20). A raw body is a file, and
+   * any other is JSON or the body options, so the two do not mix.
+   */
   mediaTypes: CliBodyMedia[]
   defaultMediaType: CliBodyMedia | undefined
   required: boolean
@@ -739,7 +744,9 @@ export class CliRequestBody {
     })
 
     this.present = media.requestBody !== undefined
-    this.mediaTypes = media.mediaTypes
+    this.mediaTypes = media.mediaTypes.filter(
+      ({ kind }) => (kind === 'raw') === (media.defaultMediaType?.kind === 'raw')
+    )
     this.defaultMediaType = media.defaultMediaType
     this.required = required ?? false
     this.description = description
@@ -763,7 +770,7 @@ const UNFLAGGABLE = /[/~.[\]{}()]/
 const FILE_PART_NAME = /^[_.]*[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 /** Whether a schema is a file: `format: binary`, or a list of them. */
-const isFileSchema = (schema: OasSchema | OasRef<'schema'> | CustomValue | undefined): boolean =>
+export const isFileSchema = (schema: OasSchema | OasRef<'schema'> | CustomValue | undefined): boolean =>
   match(schema?.resolve())
     .returnType<boolean>()
     .with({ type: 'string', format: { inner: 'binary' } }, () => true)

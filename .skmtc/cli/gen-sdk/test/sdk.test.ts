@@ -120,7 +120,7 @@ Deno.test('a body that the document gives no schema is sent: any value as JSON, 
 
   assertStringIncludes(
     ping,
-    `export type CreateApiDatabasesDatabaseIdPingRequestArgs = { path: { database_id: string }; body: unknown }`,
+    `export type CreateApiDatabasesDatabaseIdPingRequestArgs = { path: { database_id: string }; body?: unknown }`,
   )
   assertStringIncludes(ping, `body: jsonBody(args.body),`)
   assertStringIncludes(

@@ -1,10 +1,8 @@
 import { type GenerateContextType, List, Maybe } from '@skmtc/core'
-import { createVariable, defineAndRegister } from '@skmtc/lang-typescript'
-import { CliApi } from './CliApi.ts'
 import { CliDescription, CliExitOverride, CliGlobalOption } from './CliCalls.ts'
 import { CliParent } from './CliParent.ts'
 import { GroupCatalog } from './GroupCatalog.ts'
-import { API_FILE, CLI_ROOT, LIB_LAZY } from './paths.ts'
+import { CLI_ROOT, LIB_LAZY } from './paths.ts'
 import { ProgramSettings } from './ProgramSettings.ts'
 
 /** Arguments for {@link CliProgram}. */
@@ -15,7 +13,7 @@ type CliProgramArgs = {
 /**
  * The root command, `cli`, in `@/cli/index.generated.ts`. The first top-level
  * group or root command creates it. It builds the `GroupCatalog` that every
- * group reads its help from, and `api`, which every command imports.
+ * group reads its help from.
  *
  * Spec R42: the program is a `LazyProgram`, a commander `Command` from the
  * base file `lazy.ts`. Each child is one `.addLazyChild({...})` call in the
@@ -67,16 +65,6 @@ export class CliProgram extends CliParent {
     )
 
     this.register({ imports: { [LIB_LAZY]: ['LazyProgram'] }, destinationPath })
-
-    const found = context.findDefinition({ name: 'api', exportPath: API_FILE })
-
-    if (found === undefined) {
-      defineAndRegister(context, {
-        identifier: createVariable('api'),
-        value: new CliApi({ context, settings }),
-        destinationPath: API_FILE,
-      })
-    }
   }
 
   override toString(): string {

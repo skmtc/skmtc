@@ -134,8 +134,16 @@ export const formBody = (value: object | undefined): RequestBody | undefined => 
   return { init: form.toString(), contentType: 'application/x-www-form-urlencoded', printable: value }
 }
 
+/** Whether a value is a list of files: each is a part of its own. */
+const isFileList = (value: unknown): value is Blob[] =>
+  Array.isArray(value) && value.length > 0 && value.every((item) => item instanceof Blob)
+
 /** A file part as a caller prints it: `@name` for a `File`, else its size. */
 const toPrintablePart = (value: unknown): unknown => {
+  if (isFileList(value)) {
+    return value.map(toPrintablePart)
+  }
+
   if (value instanceof File) {
     return `@${value.name}`
   }
@@ -145,7 +153,8 @@ const toPrintablePart = (value: unknown): unknown => {
 
 /**
  * A `multipart/form-data` body. A `Blob` is a file part, and a `File` keeps
- * its name. Any other value is a text part.
+ * its name. A list of them is one part for each. Any other value is a text
+ * part.
  */
 export const multipartBody = (value: object | undefined): RequestBody | undefined => {
   if (value === undefined) {
@@ -155,10 +164,12 @@ export const multipartBody = (value: object | undefined): RequestBody | undefine
   const form = new FormData()
 
   for (const [key, item] of toFormEntries(value)) {
-    if (item instanceof Blob) {
-      form.append(key, item)
-    } else {
-      form.append(key, toFormText(item))
+    for (const part of isFileList(item) ? item : [item]) {
+      if (part instanceof Blob) {
+        form.append(key, part)
+      } else {
+        form.append(key, toFormText(part))
+      }
     }
   }
 

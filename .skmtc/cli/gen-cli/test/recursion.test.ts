@@ -80,7 +80,7 @@ Deno.test('a cycle of two models in two files: each file imports the other, the 
   assertStringIncludes(group, `export type Group = {`)
   // The trap: the back-reference crosses files. Before core's toModelRef,
   // nothing imported `group` (or `Group`) here.
-  assertStringIncludes(condition, `import {group, type Group} from '@/types/Group.generated.ts'`)
+  assertStringIncludes(condition, `import {type Group, group} from '@/types/Group.generated.ts'`)
   // No model is `any`.
   assertEquals(Object.values(artifacts).some((file) => file.includes('ZodTypeAny')), false)
 })

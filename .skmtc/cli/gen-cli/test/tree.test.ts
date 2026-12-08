@@ -12,7 +12,6 @@ const tree = run({ document: treeDocument })
 const clash = run({ document: clashDocument })
 
 const treeFiles = [
-  'src/cli/api.generated.ts',
   'src/cli/databases/create.generated.ts',
   'src/cli/databases/get.generated.ts',
   'src/cli/databases/index.generated.ts',
@@ -24,7 +23,7 @@ const treeFiles = [
 
 Deno.test('every group up to the program gets an index file, and every command its own file', () => {
   assertNoResultErrors(tree.manifest)
-  assertEquals(Object.keys(tree.artifacts).toSorted(), treeFiles)
+  assertEquals(Object.keys(tree.artifacts).filter((path) => path.startsWith('src/cli/')).toSorted(), treeFiles)
 })
 
 Deno.test('a group adds each direct child once, and imports only its direct children', async () => {

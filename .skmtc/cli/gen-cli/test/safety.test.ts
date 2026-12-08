@@ -1,6 +1,6 @@
 /**
- * M4: a command that needs confirmation passes its sentence to `run`, and
- * has `-f, --force` (spec R21, R22).
+ * M4: a command that needs confirmation asks with its sentence before it
+ * sends, and has `-f, --force` (spec R21, R22).
  */
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { forgeDocument } from './settingsFixtures.ts'
@@ -38,27 +38,30 @@ const safety = run({
 
 const force = `.option('-f, --force', 'Skip the confirmation question.')`
 
-Deno.test('the confirmation sentence goes to run with the request, and the command gets --force', () => {
+Deno.test('the command asks with the confirmation sentence after --dry-run and before it sends, and gets --force', () => {
   const remove = safety.artifacts['src/cli/d1/delete.generated.ts']
 
   assertStringIncludes(remove, force)
   assertStringIncludes(
     remove,
-    `"body":null,"confirm":"This deletes the database.","text":false}, {params: D1DeleteCommandParams})`,
+    "await confirmRequest({sentence: 'This deletes the database.', requestLine: `${request.printable.method} ${request.printable.url}`, force: options.force === true})",
   )
+  // --dry-run prints and exits before the question.
+  assertEquals(remove.indexOf('printDryRun(') < remove.indexOf('confirmRequest('), true)
+  assertEquals(remove.indexOf('confirmRequest(') < remove.indexOf('sendRequest(request)'), true)
 })
 
 Deno.test('DELETE with no sentence, and an empty sentence, still ask (spec R21)', () => {
   // The trap: '' is falsy, but Forge treats an empty sentence as "ask".
   for (const path of ['src/cli/d1/clear.generated.ts', 'src/cli/d1/reset.generated.ts']) {
     assertStringIncludes(safety.artifacts[path], force, path)
-    assertStringIncludes(safety.artifacts[path], `"confirm":"","text":false}`, path)
+    assertStringIncludes(safety.artifacts[path], `await confirmRequest({sentence: '',`, path)
   }
 })
 
-Deno.test('a command that does not ask has no --force, and passes confirm: null', () => {
+Deno.test('a command that does not ask has no --force and no question', () => {
   const list = safety.artifacts['src/cli/d1/list.generated.ts']
 
   assertEquals(list.includes('--force'), false)
-  assertStringIncludes(list, `"body":null,"confirm":null,"text":false}, {params: D1ListCommandParams})`)
+  assertEquals(list.includes('confirmRequest'), false)
 })

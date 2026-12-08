@@ -9,8 +9,12 @@ import type { CommandSettings } from './CommandSettings.ts'
 import { BUILT_IN_OPTIONS, OptionNames } from './OptionNames.ts'
 import type { ProgramSettings } from './ProgramSettings.ts'
 
-/** Header parameters the CLI sets itself (spec R14). */
-const SET_BY_CLI: readonly string[] = ['authorization', 'content-type']
+/**
+ * Header parameters the command has no option for (spec R14). As OpenAPI
+ * says, the SDK leaves their definitions out: the security requirements give
+ * `Authorization`, and the body and the response give the other two.
+ */
+const SET_BY_CLI: readonly string[] = ['accept', 'authorization', 'content-type']
 
 /** Arguments for {@link CommandInputs}. */
 type CommandInputsArgs = {

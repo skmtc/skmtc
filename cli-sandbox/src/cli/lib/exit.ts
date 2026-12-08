@@ -13,7 +13,7 @@ export const EXIT = {
   api: 1,
   /** A usage or validation error. */
   usage: 2,
-  /** No response: the network failed. */
+  /** No response: the network failed. The SDK's `NetworkError`. */
   network: 3,
   /** Confirmation refused, or not possible. */
   confirmation: 4,
@@ -24,11 +24,6 @@ export const EXIT = {
 /** A usage or validation error: exit code 2. The message names the option or positional. */
 export class UsageError extends Error {
   override name = 'UsageError'
-}
-
-/** The request got no response: exit code 3. */
-export class NetworkError extends Error {
-  override name = 'NetworkError'
 }
 
 /** The request was not confirmed, so nothing was sent: exit code 4. */

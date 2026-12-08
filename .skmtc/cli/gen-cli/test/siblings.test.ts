@@ -73,7 +73,8 @@ Deno.test('a keyword the target cannot take is left out, with a warning when the
 
   const warnings = logs.filter(({ level }) => level === 'WARN').map(({ message }) => message)
 
-  assertEquals(warnings, [
+  // Once for the schema of the check, and once for the type of the SDK's request function.
+  assertEquals([...new Set(warnings)], [
     'The keywords minLength next to the reference to #/components/schemas/Tags at parse:components:schemas:NewPool:properties:tags:allOf do not fit its target and are left out.',
   ])
 })
