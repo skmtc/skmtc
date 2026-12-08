@@ -1,0 +1,17 @@
+{
+  "imports": {
+    "@skmtc/gen-md-docs": "./gen-md-docs/mod.ts",
+    "@skmtc/gen-md-types": "./gen-md-types/mod.ts",
+    "@skmtc/core": "jsr:@skmtc/core@0.69.0",
+    "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.19.16"
+  },
+  "workspace": [
+    "./gen-md-docs",
+    "./gen-md-types"
+  ],
+  "minimumDependencyAge": "0",
+  "links": [
+    "../../deno/core",
+    "../../deno/lang-typescript"
+  ]
+}

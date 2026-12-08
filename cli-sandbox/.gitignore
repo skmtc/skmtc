@@ -1,7 +1,8 @@
 # The repo root ignores `openapi.json`. This one is the schema of the Skmtc project `cli`, and it is checked in.
 !/openapi.json
 
-# Generated output
+# Generated output: the project `cli` writes to src/, the project `docs` to docs/
 src/**/*.generated.ts
+docs/
 
 coverage/

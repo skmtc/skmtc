@@ -62,16 +62,16 @@ openapi.json
 !deno/server/openapi.json
 
 .skmtc
-# The repo root is a Skmtc root: the project `cli` is checked in, with its
-# generators. What `skmtc generate` derives on each run is not.
+# The repo root is a Skmtc root: the projects `cli` and `docs` are checked in,
+# with their generators. What `skmtc generate` derives on each run is not.
 !/.skmtc
-/.skmtc/cli/bundle.js
-/.skmtc/cli/worker.ts
-/.skmtc/cli/.settings/bundle-inputs.json
-/.skmtc/cli/.settings/manifest.json
-/.skmtc/cli/.settings/generated.lock.json
-/.skmtc/cli/.settings/logs*
-/.skmtc/cli/.settings/error-logs.txt
+/.skmtc/*/bundle.js
+/.skmtc/*/worker.ts
+/.skmtc/*/.settings/bundle-inputs.json
+/.skmtc/*/.settings/manifest.json
+/.skmtc/*/.settings/generated.lock.json
+/.skmtc/*/.settings/logs*
+/.skmtc/*/.settings/error-logs.txt
 /.skmtc/cli/gen-cli/scripts/.cache/
 
 # Test fixture working directories (smoke tests build ephemeral

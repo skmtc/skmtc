@@ -1,0 +1,6 @@
+{
+  "source": "./cli-sandbox/openapi.json",
+  "settings": {
+    "basePath": "./cli-sandbox"
+  }
+}

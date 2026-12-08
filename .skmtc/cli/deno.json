@@ -10,13 +10,13 @@
     "ts-pattern": "npm:ts-pattern@^5.8.0",
     "valibot": "npm:valibot@1.1.0"
   },
-  "minimumDependencyAge": "0",
   "workspace": [
     "./gen-cli",
     "./gen-sdk",
     "./gen-zod",
     "./gen-typescript"
   ],
+  "minimumDependencyAge": "0",
   "links": [
     "../../deno/core",
     "../../deno/lang-typescript"
