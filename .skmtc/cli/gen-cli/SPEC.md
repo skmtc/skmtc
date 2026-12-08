@@ -130,9 +130,9 @@ are treated differently when a value has the wrong type:
 | Group help | `x-forge-commands`, `x-forge-group-info` (document root) | `groups` (by dotted group path, of `{ description, epilogue? }`) | generator | R37 |
 | Program name | none | `bin` | generator | R25 |
 | Program description | none (`info.description` is the default) | `description` | generator | R25 |
-| Environment prefix | none | `envPrefix` | generator | R27 |
-| Credential variables | none | `auth` (by scheme name, of `{ env?, usernameEnv?, passwordEnv? }`) | generator | R28 |
-| Security | `security` (document, operation) | `security` (alternatives of scheme names) | generator | R28: replaces every operation's |
+| Environment prefix | none | `envPrefix`, a setting of `@skmtc/gen-sdk` | generator | R27 |
+| Credential variables | none | `auth` (by scheme name, of `{ env?, usernameEnv?, passwordEnv? }`), a setting of `@skmtc/gen-sdk` | generator | R28 |
+| Security | `security` (document, operation) | `security` (alternatives of scheme names), a setting of `@skmtc/gen-sdk` | generator | R28: replaces every operation's |
 | Context parameters | none | `contextParameters` (by wire name, of `{ option, short?, env, description? }`) | generator | R8 |
 | Scope parameters | none | `scopeParameters` (by wire name, of `{ id, scopes: [{ value, context }] }`) | generator | R8a |
 
@@ -341,6 +341,7 @@ commands are at the root.
 - **R13** A deprecated parameter stays. Help shows "(deprecated)".
 - **R14** Header parameters:
   - `Authorization` is dropped. Auth is global (§5.7).
+  - `Accept` is dropped. The response gives it.
   - `Content-Type` is an option with choices only when the body has more than
     one media type.
   - Cookie parameters are ignored.
@@ -497,7 +498,10 @@ commands are at the root.
   the raw schema. Example: `kv keys put k --body @value.txt --metadata
   '{"a":1}'` sends `value` and `metadata` as two parts.
 - **R20** When the body has more than one media type, `--content-type`
-  selects one. The default is the first JSON type.
+  selects one. The default is the first JSON type. The choices are the default
+  type and each other type that takes the same input. A raw type takes a file.
+  Any other type takes JSON or the body options. So a raw type next to a JSON
+  type is not a choice.
 
 ### 5.6 Safety
 
@@ -526,8 +530,9 @@ commands are at the root.
 - **R26** The base URL is the first of: `--base-url`, `<PREFIX>_BASE_URL`,
   `servers[0].url` with the defaults of its variables. A relative server URL
   with no override is a usage error.
-- **R27** `<PREFIX>` is the generator enrichment `envPrefix`, else
-  `info.title` in upper snake case.
+- **R27** `<PREFIX>` is the generator enrichment `envPrefix` of
+  `@skmtc/gen-sdk`, else `info.title` in upper snake case. The SDK reads the
+  variables, so the setting is the SDK's.
 - **R28** Auth comes from `components.securitySchemes`. The operation's
   `security` selects the schemes, else the document's `security` does:
 
@@ -538,7 +543,7 @@ commands are at the root.
 | apiKey | `<PREFIX>_API_KEY` for one scheme, `<PREFIX>_<SCHEME>` for more than one | A header or a query parameter, by the scheme's `in` and `name` |
 
 The CLI sends the first alternative whose credentials are all set. Two
-generator enrichments change what the document gives:
+generator enrichments of `@skmtc/gen-sdk` change what the document gives:
 
 - `auth` names a scheme's variables in place of the defaults above:
   `{ "api_token": { "env": "CLOUDFLARE_API_TOKEN" } }`. It takes `env`, or
@@ -550,7 +555,8 @@ generator enrichments change what the document gives:
   for the token, the email and the key at once, so a token alone sends nothing.
 
 A scheme name in `auth` or `security` that is not in
-`components.securitySchemes` fails each command, with the name in the message.
+`components.securitySchemes` fails each request function of the SDK, and so
+each command, with the name in the message.
 
 - **R29** In v1, credentials come only from the environment. There is no
   `--token` option, because shell history keeps options.
@@ -719,7 +725,6 @@ each group. Each index file imports only its direct children.
 ```
 @/cli/
   index.generated.ts                    `cli`: the root command, with its global options, top-level groups and root commands
-  api.generated.ts                      `api`: base URL, auth schemes, environment variable names (M2)
   d1/index.generated.ts                 group `d1`: its commands and subgroups
   d1/query.generated.ts                 command `d1 query`, with its gen-zod params schema
   d1/time-travel/index.generated.ts     group `d1 time-travel`
@@ -752,9 +757,13 @@ export const d1Group = new Command('d1')
 
 `d1/list.generated.ts`, as M1 writes it. M2 adds two calls:
 `.exitOverride(exitOnCommanderError)` after the description, and, last,
-`.action(function () { return run(this, api, {...}, {params: D1ListCommandParams}) })`.
-The last argument holds the gen-zod schemas that `run` checks the values with
-(R36): `params`, `body`, both, or `{}` for a command with neither:
+`.action(function () { return runAction(async () => { ... }) })`. The action
+is code. It checks the values with the gen-zod schema of the parameters
+(R36), reads the body and checks it with the gen-zod schema of the body, and
+gets the request from the operation's request function in `@/sdk/`, which
+`@skmtc/gen-sdk` writes. Then it prints the request (`--dry-run`), or sends it
+and prints the response. `api`, with the base URL and the credentials, is the
+SDK's `@/sdk/api.generated.ts`:
 
 ```ts fragment
 import {Argument, Option, Command} from 'commander'
@@ -790,16 +799,18 @@ license notice.
 
 | Base file | Does | Adapted from `cf` |
 | --- | --- | --- |
-| `@/cli/lib/run.ts` | The action of every command: collects the values (R8), checks them with the params schema (R36), then prints the request (`--dry-run`, R23) or sends it with a spinner and prints the response | the generated handlers in `src/commands/_generated/` |
+| `@/cli/lib/run.ts` | `runAction` runs the action of a command, and gives each error its exit code (R35) | the generated handlers in `src/commands/_generated/` |
+| `@/cli/lib/values.ts` | `contextValue` reads a context parameter from its global option, then its environment variable (R8). `chooseScope` gives the scope and its id (R8a). `checkArgs` checks the values with the params schema (R36) | the generated handlers in `src/commands/_generated/` |
 | `@/cli/lib/problems.ts` | Writes each problem the params or body check finds in cf's words (R36) | the messages of cf's generated commands, and `src/lib/schema-flags.ts` |
-| `@/cli/lib/request.ts` | Fills the path (R9), writes the query (form style), adds headers and credentials from the environment (R28 to R30), keeps a masked copy for `--dry-run`, sends | `src/api/client.ts`, `fetch.ts`, `path.ts` |
+| `@/cli/lib/request.ts` | Changes the SDK's request for the command line: `withSecrets` masks the sensitive parameters (R23), `encodedAs` writes the body in the media type of `--content-type` (R20), `withParts` puts a raw body in a form with its part options (R19a) | a stand-in |
+| `@/sdk/lib/request.ts` | The SDK's base file, which `@skmtc/gen-sdk` names. Fills the path (R9), writes the query, adds headers and credentials from the environment (R28 to R30), keeps a masked copy for `--dry-run`, sends | `src/api/client.ts`, `fetch.ts`, `path.ts` |
 | `@/cli/lib/output.ts` | JSON output, indented on a TTY (R31 to R34), with cf's Cloudflare envelope rule | `src/lib/output.ts`, `src/api/fetch.ts` (`unwrapEnvelope`) |
 | `@/cli/lib/exit.ts` | Exit codes (R35), and `exitOnCommanderError` for commander's usage errors | `src/lib/cli-exit.ts` |
 | `@/cli/lib/progress.ts`, `osc-progress.ts`, `interactive.ts`, `args.ts` | The spinner with a timer on stderr, OSC 9;4 terminal progress, the TTY and CI check, `--quiet` | the same files in `src/lib/` |
 | `@/cli/lib/parse.ts` | Reads option values: numbers, repeatable lists, JSON and `@file` (R11). `parseJsonOrText` takes text that is not JSON as a string. A value that does not parse is a usage error. `parseFilePath` gives the path of a multipart file, and a path with no file is a usage error | a stand-in. `parseFilePath` follows `readFileForFlag` in `src/lib/input-validation.ts` |
 | `@/cli/lib/schema.ts` | `--schema` output (R39) | a stand-in |
-| `@/cli/lib/body.ts` | Reads `--body` (inline, `@file` or `-` for stdin), the whole body (R16). Without it, the field options build the body, each at its path (R17). Builds a JSON, form, multipart or raw body (R19), and keeps a masked copy for `--dry-run` (R23). A required body with no input is a usage error | `src/lib/body-parser.ts`, `input-validation.ts` |
-| `@/cli/lib/prompt.ts` | Asks y/N before a command that needs confirmation sends its request (R21, R22). `run.ts` asks after the `--dry-run` check (R24). Asks for a required body option that is missing, or reads a sensitive one from piped stdin (R36) | `confirmDelete`, `promptForRequiredField` and `promptForRequiredEnumField` in `src/lib/prompt.ts`, `dialog.ts` |
+| `@/cli/lib/body.ts` | `readBody` reads `--body` (inline, `@file` or `-` for stdin), the whole body (R16). Without it, the field options build the body, each at its path (R17). It reads each file option into a file, and checks the body with its schema (R36). `readRawBody` reads a raw body from a file or stdin (R19). The SDK encodes the body. A required body with no input is a usage error | `src/lib/body-parser.ts`, `input-validation.ts` |
+| `@/cli/lib/prompt.ts` | Asks y/N before a command that needs confirmation sends its request (R21, R22). The action asks after the `--dry-run` check (R24). Asks for a required body option that is missing, or reads a sensitive one from piped stdin (R36) | `confirmDelete`, `promptForRequiredField` and `promptForRequiredEnumField` in `src/lib/prompt.ts`, `dialog.ts` |
 
 Generated code imports these from fixed paths, which are constants in the
 generator's `src/paths.ts`. To change a path, clone the generator.
@@ -903,13 +914,16 @@ insertOperation(CliCommand, options: { place, settings })
     CommandAbout                            summary, description, and the line in the parent's help
     CliRequestBody                          media types (R19); what the default media type gives: a schema and its field options (R17, R18), or a raw body
     CommandInputs                           parameters less context parameters; option names (R15); positionals (R7) and options (R10 to R13, R17)
-    CliCheckSchemas                         insertNormalizedModel(ZodProjection): params and body schemas (R36); only the names are kept
-    CliRequestData                          the request description, with its body and confirm
+    insertOperation(SdkRequest)             the operation's request function, from @skmtc/gen-sdk; only its name is kept
     CliSummary, CliDescription, CliExitOverride
     CliBodyInput                            --body (R16); --content-type for two or more media types (R20)
     CliBuiltInOptions                       --dry-run; --text for binary output; -f, --force when confirmation is needed; --schema and its handler
     CliHelpText                             epilogue, scope lines (R8a), "Runs: METHOD /path", the --schema hint
-    CliAction                               the action, with the request description and the schemas
+    CliAction                               the action, as code:
+      CommandValues, ArgsCheck              where each value comes from (R8, R8a); insertNormalizedModel(ZodProjection): the params schema (R36)
+      SchemaBodyRead or RawBodyRead         the body, with its field options; insertNormalizedModel(ZodProjection): the body schema (R36)
+      SdkRequestCall                        the call of the SDK's request function, in SecretValues, ContentTypeChoice or RawParts when the command line changes the request
+      DryRunPrint, Confirmation             --dry-run (R23); the question (R21, R22)
     addChild                                last: adds the command to its group
   CliGroup constructor (once for each group)
     CliSlot                                 finds or creates the parent group, or CliProgram
@@ -917,7 +931,6 @@ insertOperation(CliCommand, options: { place, settings })
     addChild                                adds the group to its parent
   CliProgram constructor (once for each document)
     ProgramSettings, GroupCatalog           bin, version, context parameters, every group's help
-    M2: gets or creates CliApi (base URL, auth schemes)
   CliChildRef or CliLazyChild constructor
     adds the child to its parent's children: `.addCommand(...)` with a named import in a group,
     `.addLazyChild({...})` with a loader in the program (R42)
@@ -949,7 +962,7 @@ Built in M0 and M1:
 | `CommandPlace` | value class | Where a command sits: its groups and its name. One constructor applies R0 to each of the two: the enrichment, the `CommandDocument`, then `PathNaming` (§5.2). Sets the name, the full name and the parent path. The transform makes it and passes it in the options of the insert. The base writes the identifier and the file from its full name | not rendered |
 | `PathNaming` | value class | The groups and the name that method and path give (§5.2). The method names are a table, `METHOD_NAMES` | not rendered |
 | `GroupPath`, `ProgramPath` | value classes | A group's or the program's name, identifier, index file, catalog key and parent. `toProducer` builds a new `CliGroup` or `CliProgram` | not rendered |
-| `ProgramSettings` | value class | Applies the generator enrichment over `ProgramDocument`: the `info`, the names of the security schemes and the root extensions | not rendered |
+| `ProgramSettings` | value class | Applies the generator enrichment over `ProgramDocument`: the `info` and the root extensions. `<PREFIX>` comes from `ApiDocument` of `@skmtc/gen-sdk` | not rendered |
 | `GroupCatalog`, `toGroupKey` | value class, function | Every group's help: the `groups` enrichment, then `x-forge-group-info`, then `x-forge-commands` (R37). Built once, by the program | not rendered |
 | `CommandAbout`, `GroupAbout` | value classes | The summary, the description and the line in the parent's help of a command; the description and epilogue of a group. Each text is `''` when there is none | not rendered |
 | `CliField` | value class | One field with its overrides (R0): `CliParameterField` over `ParameterDocument`, or `CliPropertyField`. `SchemaDocument` reads the field's schema, and `CliFieldName` its option name | not rendered |
@@ -974,10 +987,12 @@ Built in M2:
 
 | Class | Kind | The constructor | `toString` renders |
 | --- | --- | --- | --- |
-| `CliRequestData` | value class | The request description: method, path, positionals and options by wire and CLI name (with commander's attribute name), query parameters with `explode`, headers, security alternatives (the operation's, else the document's) and sensitive names. Built from the same `CliArgument` and `CliOption` producers that render the command | not rendered |
-| `CliCheckSchemas` | snippet | Inserts the gen-zod params and body schemas (R36). Only their names are kept | `{params: Params, body: Body}`, or `{}` for a command with neither |
-| `CliAction` | snippet | Holds the request description and the `CliCheckSchemas`. Registers `run` and `api` | `.action(function () { return run(this, api, {...}, {params: Params}) })` |
-| `CliApi` | singleton, `api` in `@/cli/api.generated.ts` | The base URL (`servers[0]` with its variable defaults), `<PREFIX>`, one entry for each security scheme with its environment variables, the context parameters | `{...} satisfies CliApi` |
+| `CliAction` | snippet | Holds the parts of the action: the scopes, the `ArgsCheck`, the body read, the request, the `DryRunPrint` and the `Confirmation`. Selects the body read by the kind of the body that the SDK sends. Registers `runAction`, `withProgress`, `printResponse`, and the SDK's `api`, `buildRequest` and `sendRequest` | `.action(function () { return runAction(async () => { ... }) })` |
+| `CommandValues` | value class | Where the command gets the value of each parameter: a positional (`PositionalValue`), an option (`OptionValue`), a context parameter (`ContextValue`, R8) or a scope (`ScopeChoice`, `ScopeValue`, R8a) | not rendered |
+| `ArgsCheck` | snippet | Inserts the gen-zod params schema (R36). Holds the values and the name of each on the command line | `const args = checkArgs({schema: Params, values: {...}, names: {...}})` |
+| `SdkRequestCall` | snippet | The checked values by location, as the SDK's `OperationArgs` gives them, and the body | `getApiDatabasesRequest({path: {...}, query: {...}, body})` |
+| `SecretValues`, `ContentTypeChoice`, `RawParts` | snippets | Each holds a request and what the command line changes in it: the sensitive parameters (R23), the other media types of `--content-type` (R20), the part options of a raw body (R19a) | `withSecrets(<request>, [...])`, `encodedAs(<request>, options.contentType, {...})`, `withParts(<request>, {...})` |
+| `DryRunPrint`, `Confirmation` | snippets | The paths of the sensitive body properties (R23). The confirmation sentence (R21) | `if (options.dryRun === true) { printDryRun({...}) }`, `await confirmRequest({...})` |
 | `CliExitOverride` | snippet | Registers `exitOnCommanderError` | `.exitOverride(exitOnCommanderError)`, on every command, group and the program |
 
 Built in M3:
@@ -990,10 +1005,13 @@ Built in M3:
 | `CliPropertyField` | value class | One property as a field, with its path in the body (`wirePath`). The `properties` override (R0) wins over `x-forge-property-name` and `x-forge-sensitive`. A field option is never mandatory, because `--body` can carry its value | not rendered |
 | `CliBodyInput` | snippet | Holds `CliBodyOption`, with the `--body` help for the body kind, and `CliContentTypeOption`, with the media types and the default. Each gives `''` when the operation has no body that the CLI can build, or one media type only | `.option('--body <value>', ...)`, `.addOption(new Option('--content-type <value>', ...).choices([...]).default(...))` |
 
-`CliRequestData` adds the body to the request description: the media types,
-the default type, `required`, the field options by attribute, wire and CLI
-name, and the file fields. `CliSchemaHandler` adds the media types and
-`required` to `--schema`, or `"body": null`.
+`SchemaBodyRead` writes how the action reads a JSON, form or multipart body:
+`readBody` with the field options in the shape of the body (`BodyFieldTree`,
+`BodyFieldGroup`, `BodyFieldOption`) and the gen-zod schema of the body. The
+schema is the one of the SDK's `OperationBody`, so the checked body has the
+type that the request function takes. `RawBodyRead` writes `readRawBody` for a
+raw body. `CliSchemaHandler` adds the media types and `required` to
+`--schema`, or `"body": null`.
 
 A singleton is a definition that `CliProgram` gets or creates with
 `context.findDefinition(...) ?? defineAndRegister(...)`. Nothing changes it
@@ -1309,6 +1327,7 @@ The tree uses only engine paths that stock generators already use:
 | M2 Requests (done) | 1 day | The `cf` base files for request, output, exit codes and the spinner (§6.2). `CliAction`, `CliRequestData`, `CliApi`, `CliExitOverride`. Base URL (R26), credentials (R28 to R30), `--dry-run` (R23), output and exit codes (R31 to R35), zod parameter checks (R36). End to end against a mock API |
 | M3 Bodies (done) | 1 day | The body base file (§6.2). `CliRequestBody`, `CliPropertyField`, `--body` (inline, `@file`, stdin), JSON, form, multipart and raw bodies, `--content-type`, and `fromFile` on body properties. End to end against a mock API |
 | M4 Safety (done) | half a day | The confirmation prompt and refusal (R22, exit code 4), `--force`, and no question on `--dry-run` (R24). Sensitive values print as `***` since M2 (parameters) and M3 (body). Hidden, availability, epilogue and the `--force` option came in M1 |
+| M5 SDK (done) | not timed | The request is the SDK's. Each command inserts the operation's request function from `@skmtc/gen-sdk`, and its action is code that calls it. `CliRequestData` and `CliApi` of M2 are gone, with the `run` base file that read them. The settings `envPrefix`, `auth` and `security` are the SDK's. The end-to-end tests pass with no change to what they expect |
 
 ## 10. Tests
 
