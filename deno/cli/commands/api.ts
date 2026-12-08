@@ -178,7 +178,8 @@ export type ApiPublishOutcome = (ApiPublishResult | ApiPublishFollowed | ApiPubl
 /**
  * Publish `input`. A URL becomes the source the hub follows, unless
  * `refetch` is `false`: then it is downloaded and uploaded as a file is,
- * with the URL as its origin. `missing` when there is no token to send.
+ * with the URL as its origin and refetch off, so the hub records the URL
+ * and does not fetch it again. `missing` when there is no token to send.
  *
  * `visibility` unset leaves an existing API as it is; a missing API is
  * created private. Set, it is the visibility of a new API, and an existing
@@ -205,7 +206,15 @@ export const runApiPublish = async ({
     return await runApiUpload({ input, api, visibility, originUrl, tokenFlag, envFlag })
   }
   if (refetch) return await runApiFollow({ url: input, api, visibility, tokenFlag, envFlag })
-  return await runApiUpload({ input, api, visibility, originUrl: input, tokenFlag, envFlag })
+  return await runApiUpload({
+    input,
+    api,
+    visibility,
+    originUrl: input,
+    originRefetch: false,
+    tokenFlag,
+    envFlag
+  })
 }
 
 /**
@@ -218,6 +227,7 @@ const runApiUpload = async ({
   api,
   visibility,
   originUrl,
+  originRefetch,
   tokenFlag,
   envFlag
 }: {
@@ -225,6 +235,8 @@ const runApiUpload = async ({
   api: Scoped
   visibility: ApiVisibility | undefined
   originUrl: string | undefined
+  /** `false`: the hub records `originUrl` with refetch off. */
+  originRefetch?: false
   tokenFlag: string | undefined
   envFlag: HubEnv | undefined
 }): Promise<ApiPublishOutcome | ApiPublishMissing> => {
@@ -246,6 +258,7 @@ const runApiUpload = async ({
       api,
       visibility: createWith,
       originUrl,
+      originRefetch,
       token: auth.token,
       tokenSource: auth.tokenSource,
       ...target

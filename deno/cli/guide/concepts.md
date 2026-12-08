@@ -112,7 +112,7 @@ stale. To keep an API current from a URL, publish the URL:
 ```bash
 skmtc api @acme/pets publish openapi.yaml          # upload once
 skmtc api @acme/pets publish <url>                 # make <url> the only live source
-skmtc api @acme/pets publish <url> --no-refetch    # upload what <url> holds now; the hub does not follow it
+skmtc api @acme/pets publish <url> --no-refetch    # upload what <url> holds now; the hub records <url> and does not refetch it
 skmtc api @acme/pets source                        # the URL the hub fetches, or none
 ```
 

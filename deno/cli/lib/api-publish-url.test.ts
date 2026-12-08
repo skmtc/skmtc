@@ -482,7 +482,7 @@ Deno.test('publish <url> - in GitHub Actions with no token says a linked reposit
 
 // --- publish <url> --no-refetch: the CLI downloads and uploads ----------------------
 
-Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with originUrl, never the sources route', async () => {
+Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with originUrl and originRefetch=false, never the sources route', async () => {
   const { run, calls } = await runCli(
     ['publish', URL_INPUT, '--no-refetch', '--token', 'pat-123'],
     call => (call.url === URL_INPUT ? new Response(DOCUMENT) : json(imported({ isNewApi: false })))
@@ -492,7 +492,8 @@ Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with or
   assertStringIncludes(run.stdout, 'Published @acme/pets revision 1a2b3c4d5e6f')
   const query = new URLSearchParams([
     ['filename', 'openapi.json'],
-    ['originUrl', URL_INPUT]
+    ['originUrl', URL_INPUT],
+    ['originRefetch', 'false']
   ])
   assertEquals(calls, [
     { method: 'GET', url: URL_INPUT, authorization: undefined, body: undefined },
@@ -522,7 +523,37 @@ Deno.test('publish <url> --no-refetch - creates a missing API private from the d
   assertEquals(upload.pathname, '/v1/apis/publish')
   assertEquals(upload.searchParams.get('visibility'), 'private')
   assertEquals(upload.searchParams.get('originUrl'), URL_INPUT)
+  assertEquals(upload.searchParams.get('originRefetch'), 'false')
   assertEquals(calls[2].body, DOCUMENT)
+})
+
+Deno.test('publish <url> without --no-refetch and publish <file> send no originRefetch', async () => {
+  const runs = [
+    await runCli(['publish', URL_INPUT, '--token', 'pat-123'], () => json(apiSource)),
+    await runCli(['publish', 'openapi.json', '--token', 'pat-123'], () =>
+      json(imported({ isNewApi: false }))
+    ),
+    await runCli(
+      ['publish', 'openapi.json', '--origin-url', URL_INPUT, '--token', 'pat-123'],
+      () => json(imported({ isNewApi: false }))
+    ),
+    await runCli(['publish', 'openapi.json', '--public', '--token', 'pat-123'], call =>
+      new URL(call.url).pathname.endsWith('/revisions') || call.method === 'GET'
+        ? notFound()
+        : json(imported({ isNewApi: true }))
+    )
+  ]
+
+  for (const { run, calls } of runs) {
+    assertEquals(run.exitCode, 0, run.stderr)
+    assertEquals(calls.length > 0, true)
+    for (const call of calls) {
+      assertEquals(new URL(call.url).searchParams.has('originRefetch'), false, call.url)
+      assertEquals(call.body?.includes('originRefetch') ?? false, false, call.body)
+    }
+  }
+  // The file with --origin-url still sends its origin.
+  assertEquals(new URL(runs[2].calls[0].url).searchParams.get('originUrl'), URL_INPUT)
 })
 
 Deno.test('publish <url> --no-refetch - a URL that fails to download exits 1, names the URL and the status, and sends nothing to the hub', async () => {
