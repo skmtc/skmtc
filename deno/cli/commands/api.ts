@@ -260,7 +260,8 @@ const runApiUpload = async ({
   if (step.type === 'missing' && mayCreate) return await create(publish, visibility)
 
   const published = await publish(undefined)
-  if (published.type === 'failed' && published.code === 'not-found' && mayCreate) {
+  // A 404 after a read that found the API is reported as it is, with any change made.
+  if (isNotFound(published) && step.type === 'skipped' && mayCreate) {
     return await create(publish, visibility)
   }
   return withNote(published, step.type === 'exists' ? step.change : undefined)
@@ -364,9 +365,12 @@ const runApiFollow = async ({
 
   const set = await apiSourceSetHeadless({ api, url, token, ...target })
   if (set.type === 'set') return withNote({ type: 'set', api, source: set.source, ...target }, change)
-  if (set.code === 'not-found') return await create(importFrom, visibility)
+  if (isNotFound(set) && step.type === 'skipped') return await create(importFrom, visibility)
   return withNote({ ...set, ...target }, change)
 }
+
+const isNotFound = (result: { type: string; code?: string }): boolean =>
+  result.type === 'failed' && result.code === 'not-found'
 
 type ApiPublishAuth =
   | {

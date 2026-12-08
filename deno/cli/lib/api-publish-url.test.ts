@@ -271,6 +271,23 @@ for (const input of [URL_INPUT, 'openapi.json']) {
   })
 }
 
+for (const input of [URL_INPUT, 'openapi.json']) {
+  Deno.test(`publish ${input} --private - a 404 after the PATCH creates nothing and still prints the change`, async () => {
+    const { run, calls } = await runCli(
+      ['publish', input, '--private', '--token', 'pat-123'],
+      call => (call.url === API_URL ? publicApiRoute(call) : notFound())
+    )
+
+    assertEquals(run.exitCode, 1)
+    assertStringIncludes(run.stderr, 'Publish failed (not-found, 404)')
+    assertStringIncludes(run.stderr, 'made private (was public)')
+    assertEquals(
+      calls.map(call => call.method),
+      ['GET', 'PATCH', 'POST']
+    )
+  })
+}
+
 // --- no flag: an existing API is left as it is, a missing one is created private ----
 
 Deno.test('publish <file> - on an existing API uploads to the revisions route: no GET, no PATCH', async () => {

@@ -222,7 +222,7 @@ The command never prints the OIDC token or the linked repository token.
 | `forbidden`        | 403: the token has no `publish:schemas` scope or no write access. With `--public` or `--private`, also a change of visibility by a token that is not the owner's. |
 | `unprocessable`    | 422 to the `PATCH`: the hub refused the change of visibility. A translation has the visibility of its API. |
 | `not-found`        | 404: the API does not exist, or you cannot see it.                       |
-| `conflict`         | 409: another API has these bytes, or the visibility of the API changed after the command read it. |
+| `conflict`         | 409 to the upload: another API has these bytes, or another request made the API with a different visibility after the command found it missing. |
 | `invalid-document` | 422: the document is not a valid OpenAPI document.                       |
 | `network`          | The command cannot reach the hub.                                         |
 | `hub-error`        | Another answer from the hub.                                              |
