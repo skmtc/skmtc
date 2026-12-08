@@ -10,7 +10,10 @@ import {
   JSON_DESCRIPTION,
   NO_INPUT_DESCRIPTION,
   NO_REFETCH_DESCRIPTION,
-  ORIGIN_URL_DESCRIPTION
+  ORIGIN_URL_DESCRIPTION,
+  PRIVATE_DESCRIPTION,
+  PUBLIC_DESCRIPTION,
+  VISIBILITY_DESCRIPTION
 } from '@/lib/cli-schema.ts'
 
 type AgentFlags = { jsonFlag?: boolean; noInputFlag?: boolean }
@@ -111,11 +114,12 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
     .option('--no-input', NO_INPUT_DESCRIPTION)
     .option('--json', JSON_DESCRIPTION)
     .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
+    .option('--public', PUBLIC_DESCRIPTION)
+    .option('--private', PRIVATE_DESCRIPTION)
     .type('visibility', apiVisibility)
-    .option(
-      '--visibility <visibility:visibility>',
-      'public or private. Creates the API when it is missing; without it the API must exist.'
-    )
+    // An older form, hidden and kept for skmtc/publish-action and existing
+    // CI: `--visibility public` is `--public`.
+    .option('--visibility <visibility:visibility>', VISIBILITY_DESCRIPTION, { hidden: true })
     .option('--origin-url <url:string>', ORIGIN_URL_DESCRIPTION)
     .option('--no-refetch', NO_REFETCH_DESCRIPTION)
     .option(
@@ -124,11 +128,22 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
     )
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESCRIPTION)
-    .action(async ({ json, input, api, visibility, originUrl, refetch, token, env }, fileOrUrl) => {
+    .action(async (options, fileOrUrl) => {
+      const { json, input, api, visibility, originUrl, refetch, token, env } = options
+      // `--visibility` is the hidden older form of the two flags.
+      const flagged = { public: options.public === true, private: options.private === true }
+      const chosen = API_VISIBILITIES.filter(each => flagged[each] || each === visibility)
+      if (chosen.length > 1) {
+        return failWithInvalidArg({
+          message: 'pass --public or --private, not both',
+          usage: `skmtc api ${API_REF_PLACEHOLDER} publish <file|url> [--public|--private]`,
+          example: 'skmtc api @acme/pets publish openapi.yaml --public'
+        })
+      }
       await actions.publish({
         input: fileOrUrl,
         api,
-        visibility,
+        visibility: chosen[0],
         originUrl,
         refetch,
         token,

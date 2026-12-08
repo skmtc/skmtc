@@ -198,7 +198,7 @@ Deno.test('apiPublishHeadless - encodes account and slug on both routes', async 
   )
 })
 
-Deno.test('apiPublishHeadless - a 404 on /revisions names --visibility and "cannot see it"', async () => {
+Deno.test('apiPublishHeadless - a 404 on /revisions says "cannot see it"', async () => {
   const root = await makeFolder()
 
   await withFolder(
@@ -212,8 +212,7 @@ Deno.test('apiPublishHeadless - a 404 on /revisions names --visibility and "cann
       assertEquals(result.code, 'not-found')
       assertEquals(result.status, 404)
       assertEquals(result.requestId, 'req-1')
-      assertStringIncludes(result.message, '@acme/pets not found, or you cannot see it')
-      assertStringIncludes(result.message, '--visibility')
+      assertEquals(result.message, 'API @acme/pets not found, or you cannot see it. Check the name.')
     }
   )
 })

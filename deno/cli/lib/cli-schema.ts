@@ -95,7 +95,22 @@ export const API_OPTION_DESCRIPTION =
 
 /** The `--origin-url` help of `api publish`. */
 export const ORIGIN_URL_DESCRIPTION =
-  'Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it. Not with a URL, which is its own origin.'
+  'Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route, for a new API, records it once the hub accepts it. Not with a URL, which is its own origin.'
+
+/** The `--public` help of `api publish`. */
+export const PUBLIC_DESCRIPTION =
+  'Create a missing API public, or make an existing API public before the publish.'
+
+/**
+ * The `--visibility` help of `api publish`. The option is hidden, and stays
+ * for skmtc/publish-action and scripts that use it.
+ */
+export const VISIBILITY_DESCRIPTION =
+  'public or private: the same as --public or --private, for scripts that pass it. Use --public or --private instead.'
+
+/** The `--private` help of `api publish`. */
+export const PRIVATE_DESCRIPTION =
+  'Create a missing API private, or make an existing API private before the publish. A missing API is private without it too.'
 
 /** The `--no-refetch` help of `api publish`. */
 export const NO_REFETCH_DESCRIPTION =
@@ -443,7 +458,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api publish',
     description:
-      'Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file, and the hub does not follow it. Without --visibility the API must already exist; with --visibility it is created when missing, from the upload or from the URL, and an API with a different visibility is a conflict. `skmtc api @account/slug source` shows the URL the API follows.',
+      'Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file, and the hub does not follow it. A missing API is created, from the upload or from the URL, private unless --public is passed; the output names it and its visibility. Without a flag an existing API keeps its visibility; --public or --private changes it first (PATCH /v1/apis/{account}/{api}, owner-only), and a refused change stops the command before the publish. `skmtc api @account/slug source` shows the URL the API follows.',
     args: ['[file-or-url]'],
     flags: [
       ...AGENT_MODE_FLAGS,
@@ -452,9 +467,16 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
         description: API_OPTION_DESCRIPTION
       },
       {
+        flag: '--public',
+        description: PUBLIC_DESCRIPTION
+      },
+      {
+        flag: '--private',
+        description: PRIVATE_DESCRIPTION
+      },
+      {
         flag: '--visibility <visibility>',
-        description:
-          'public or private. Creates the API when it is missing; without it the API must exist.'
+        description: VISIBILITY_DESCRIPTION
       },
       {
         flag: '--origin-url <url>',

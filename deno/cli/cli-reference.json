@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.22.3",
+  "cliVersion": "0.22.4",
   "commands": [
     {
       "name": "init",
@@ -590,7 +590,7 @@
     },
     {
       "name": "api publish",
-      "description": "Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file, and the hub does not follow it. Without --visibility the API must already exist; with --visibility it is created when missing, from the upload or from the URL, and an API with a different visibility is a conflict. `skmtc api @account/slug source` shows the URL the API follows.",
+      "description": "Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file, and the hub does not follow it. A missing API is created, from the upload or from the URL, private unless --public is passed; the output names it and its visibility. Without a flag an existing API keeps its visibility; --public or --private changes it first (PATCH /v1/apis/{account}/{api}, owner-only), and a refused change stops the command before the publish. `skmtc api @account/slug source` shows the URL the API follows.",
       "args": [
         "[file-or-url]"
       ],
@@ -608,12 +608,20 @@
           "description": "The hub API as @account/slug, for scripts that pass it as an option. Give it after `api` instead: `skmtc api @account/slug <command>`."
         },
         {
+          "flag": "--public",
+          "description": "Create a missing API public, or make an existing API public before the publish."
+        },
+        {
+          "flag": "--private",
+          "description": "Create a missing API private, or make an existing API private before the publish. A missing API is private without it too."
+        },
+        {
           "flag": "--visibility <visibility>",
-          "description": "public or private. Creates the API when it is missing; without it the API must exist."
+          "description": "public or private: the same as --public or --private, for scripts that pass it. Use --public or --private instead."
         },
         {
           "flag": "--origin-url <url>",
-          "description": "Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it. Not with a URL, which is its own origin."
+          "description": "Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route, for a new API, records it once the hub accepts it. Not with a URL, which is its own origin."
         },
         {
           "flag": "--no-refetch",

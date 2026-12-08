@@ -119,9 +119,10 @@ skmtc api @acme/pets source                        # the URL the hub fetches, or
 `publish <url>` needs `skmtc login` or a token with the
 `write:catalog` scope. It replaces any earlier live source, and exits
 0 when the hub's first fetch fails: the source is set, and the output
-prints the error. With `--visibility`, it creates a missing API from
-the URL, and fails with `conflict` on an API that has a different
-visibility. `--no-refetch` with a file is a usage error.
+prints the error. A missing API is created, from the file or the URL,
+private unless you pass `--public`. Without a flag, an existing API
+keeps its visibility; `--public` or `--private` changes it before the
+publish. `--no-refetch` with a file is a usage error.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace

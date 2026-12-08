@@ -19,6 +19,7 @@ const HUB = 'https://api.skmtc.dev'
 const API_URL = `${HUB}/v1/apis/acme/pets`
 const SOURCES_URL = `${API_URL}/sources`
 const IMPORT_URL = `${HUB}/v1/apis/import`
+const REVISIONS_URL = `${API_URL}/revisions?filename=openapi.json`
 
 /** The hub's `ApiSource`, as the sources route answers it. */
 const apiSource = {
@@ -142,15 +143,15 @@ Deno.test('publish <url> - on an existing API sends the request source <url> sen
   assertEquals(source.run, publish.run)
 })
 
-Deno.test('publish <url> --visibility public - on a missing API imports it with owner, slug and visibility', async () => {
+Deno.test('publish <url> --public - on a missing API imports it with owner, slug and public', async () => {
   const { run, calls } = await runCli(
-    ['publish', URL_INPUT, '--visibility', 'public', '--token', 'pat-123'],
+    ['publish', URL_INPUT, '--public', '--token', 'pat-123'],
     call => (call.url === API_URL ? notFound() : json(imported({ isNewApi: true }), 201))
   )
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, 'Published @acme/pets revision 1a2b3c4d5e6f')
-  assertStringIncludes(run.stdout, 'created API')
+  assertStringIncludes(run.stdout, 'created API @acme/pets (public)')
   assertEquals(
     calls.map(call => [call.method, call.url]),
     [
@@ -167,14 +168,15 @@ Deno.test('publish <url> --visibility public - on a missing API imports it with 
   })
 })
 
-Deno.test('publish <url> --visibility - an API with that visibility is followed, not imported', async () => {
+Deno.test('publish <url> --private - an API with that visibility is followed: no PATCH, no import', async () => {
   const { run, calls } = await runCli(
-    ['publish', URL_INPUT, '--visibility', 'private', '--token', 'pat-123'],
+    ['publish', URL_INPUT, '--private', '--token', 'pat-123'],
     call => (call.url === API_URL ? json(existingApi('private')) : json(apiSource))
   )
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, `@acme/pets now follows ${URL_INPUT}`)
+  assertEquals(run.stdout.includes('made '), false)
   assertEquals(
     calls.map(call => [call.method, call.url]),
     [
@@ -184,58 +186,174 @@ Deno.test('publish <url> --visibility - an API with that visibility is followed,
   )
 })
 
-Deno.test('publish <url> --visibility - an API with another visibility is a conflict and sets no source', async () => {
-  const { run, calls } = await runCli(
-    ['publish', URL_INPUT, '--visibility', 'private', '--token', 'pat-123', '--json'],
-    call => (call.url === API_URL ? json(existingApi('public')) : json(apiSource))
-  )
+/** An existing public API: the GET says so, the PATCH and every other route succeed. */
+const publicApiRoute = (call: Call): Response => {
+  if (call.url === API_URL) return json(call.method === 'GET' ? existingApi('public') : {})
+  if (call.url === SOURCES_URL) return json(apiSource)
+  return json(imported({ isNewApi: false }))
+}
 
-  assertEquals(run.exitCode, 1)
-  const result = JSON.parse(run.stdout)
-  assertEquals(result.code, 'conflict')
-  assertEquals(
-    result.message,
-    '@acme/pets is public, not private. The source was not set. Drop --visibility, or pass --visibility public.'
-  )
-  assertEquals(
-    calls.map(call => [call.method, call.url]),
-    [['GET', API_URL]]
-  )
-})
-
-Deno.test('publish <url> --visibility - an API answer with no visibility is a conflict and sets no source', async () => {
-  const { run, calls } = await runCli(
-    ['publish', URL_INPUT, '--visibility', 'private', '--token', 'pat-123', '--json'],
-    call => (call.url === API_URL ? json({ sources: [] }) : json(apiSource))
-  )
-
-  assertEquals(run.exitCode, 1)
-  assertEquals(JSON.parse(run.stdout).code, 'conflict')
-  assertEquals(
-    calls.map(call => call.url),
-    [API_URL]
-  )
-})
-
-for (const form of [['publish'], ['source'], ['source', 'set']]) {
-  Deno.test(`${form.join(' ')} <url> - a missing API without --visibility names the publish command that creates it`, async () => {
-    const { run, calls } = await runCli([...form, URL_INPUT, '--token', 'pat-123'], notFound)
-
-    assertEquals(run.exitCode, 1)
-    assertStringIncludes(
-      run.stderr,
-      'API @acme/pets not found, or you cannot see it. Check the name, or create it with `skmtc api @acme/pets publish <url> --visibility public|private`.'
+for (const flags of [['--private'], ['--visibility', 'private']]) {
+  Deno.test(`publish <url> ${flags.join(' ')} - on a public API sends the PATCH before the sources call and prints the change`, async () => {
+    const { run, calls } = await runCli(
+      ['publish', URL_INPUT, ...flags, '--token', 'pat-123'],
+      publicApiRoute
     )
+
+    assertEquals(run.exitCode, 0)
+    assertStringIncludes(run.stdout, `@acme/pets now follows ${URL_INPUT}`)
+    assertStringIncludes(run.stdout, 'made private (was public)')
     assertEquals(
-      calls.map(call => call.url),
-      [SOURCES_URL]
+      calls.map(call => [call.method, call.url]),
+      [
+        ['GET', API_URL],
+        ['PATCH', API_URL],
+        ['POST', SOURCES_URL]
+      ]
+    )
+    assertEquals(calls[1].authorization, 'Bearer pat-123')
+    assertEquals(JSON.parse(calls[1].body ?? ''), { visibility: 'private' })
+  })
+
+  Deno.test(`publish <file> ${flags.join(' ')} - on a public API sends the PATCH before the publish and prints the change`, async () => {
+    const { run, calls } = await runCli(
+      ['publish', 'openapi.json', ...flags, '--token', 'pat-123'],
+      publicApiRoute
+    )
+
+    assertEquals(run.exitCode, 0)
+    assertStringIncludes(run.stdout, 'made private (was public)')
+    assertEquals(
+      calls.map(call => [call.method, call.url]),
+      [
+        ['GET', API_URL],
+        ['PATCH', API_URL],
+        ['POST', REVISIONS_URL]
+      ]
     )
   })
 }
 
-Deno.test('publish <url> --visibility - an import the token may not make names write:catalog', async () => {
+Deno.test('publish <url> --private - an API answer with no visibility gets the PATCH', async () => {
+  const { run, calls } = await runCli(
+    ['publish', URL_INPUT, '--private', '--token', 'pat-123', '--json'],
+    call => (call.url === SOURCES_URL ? json(apiSource) : json({ sources: [] }))
+  )
+
+  assertEquals(run.exitCode, 0)
+  assertEquals(JSON.parse(run.stdout).visibility, { type: 'changed', from: null, to: 'private' })
+  assertEquals(
+    calls.map(call => call.method),
+    ['GET', 'PATCH', 'POST']
+  )
+})
+
+for (const input of [URL_INPUT, 'openapi.json']) {
+  Deno.test(`publish ${input} --private - a PATCH the hub refuses stops before the publish and names the status`, async () => {
+    const { run, calls } = await runCli(
+      ['publish', input, '--private', '--token', 'pat-123'],
+      call =>
+        call.method === 'PATCH'
+          ? json({ message: 'Only the owner can change the visibility.' }, 403)
+          : publicApiRoute(call)
+    )
+
+    assertEquals(run.exitCode, 1)
+    assertStringIncludes(run.stderr, 'Publish failed (forbidden, 403)')
+    assertStringIncludes(
+      run.stderr,
+      '@acme/pets was not made private, and nothing was published. Only the owner can change the visibility.'
+    )
+    assertEquals(
+      calls.map(call => call.method),
+      ['GET', 'PATCH']
+    )
+  })
+}
+
+// --- no flag: an existing API is left as it is, a missing one is created private ----
+
+Deno.test('publish <file> - on an existing API uploads to the revisions route: no GET, no PATCH', async () => {
+  const { run, calls } = await runCli(['publish', 'openapi.json', '--token', 'pat-123'], () =>
+    json(imported({ isNewApi: false }))
+  )
+
+  assertEquals(run.exitCode, 0)
+  assertEquals(
+    calls.map(call => [call.method, call.url]),
+    [['POST', REVISIONS_URL]]
+  )
+})
+
+Deno.test('publish <file> - on a missing API creates it private and names it', async () => {
+  const { run, calls } = await runCli(['publish', 'openapi.json', '--token', 'pat-123'], call =>
+    call.url === REVISIONS_URL ? notFound() : json(imported({ isNewApi: true }), 201)
+  )
+
+  assertEquals(run.exitCode, 0)
+  assertStringIncludes(run.stdout, 'created API @acme/pets (private)')
+  assertEquals(calls.length, 2)
+  const create = new URL(calls[1].url)
+  assertEquals(create.pathname, '/v1/apis/publish')
+  assertEquals(create.searchParams.get('visibility'), 'private')
+  assertEquals(calls[1].body, DOCUMENT)
+})
+
+Deno.test('publish <file> --public - on a missing API creates it public', async () => {
+  const { run, calls } = await runCli(
+    ['publish', 'openapi.json', '--public', '--token', 'pat-123'],
+    call => (call.url === API_URL ? notFound() : json(imported({ isNewApi: true }), 201))
+  )
+
+  assertEquals(run.exitCode, 0)
+  assertStringIncludes(run.stdout, 'created API @acme/pets (public)')
+  assertEquals(
+    calls.map(call => call.method),
+    ['GET', 'POST']
+  )
+  const create = new URL(calls[1].url)
+  assertEquals(create.pathname, '/v1/apis/publish')
+  assertEquals(create.searchParams.get('visibility'), 'public')
+})
+
+for (const form of [['publish'], ['source'], ['source', 'set']]) {
+  Deno.test(`${form.join(' ')} <url> - a missing API is imported private`, async () => {
+    const { run, calls } = await runCli([...form, URL_INPUT, '--token', 'pat-123'], call =>
+      call.url === SOURCES_URL ? notFound() : json(imported({ isNewApi: true }), 201)
+    )
+
+    assertEquals(run.exitCode, 0)
+    assertStringIncludes(run.stdout, 'created API @acme/pets (private)')
+    assertEquals(
+      calls.map(call => [call.method, call.url]),
+      [
+        ['POST', SOURCES_URL],
+        ['POST', IMPORT_URL]
+      ]
+    )
+    assertEquals(JSON.parse(calls[1].body ?? '').visibility, 'private')
+  })
+}
+
+Deno.test('publish --public --private - is a usage error, exit 2, and sends no request', async () => {
+  for (const flags of [
+    ['--public', '--private'],
+    ['--visibility', 'public', '--private']
+  ]) {
+    const { run, calls } = await runCli(
+      ['publish', 'openapi.json', ...flags, '--token', 'pat-123'],
+      () => json(imported({ isNewApi: false }))
+    )
+
+    assertEquals(run.exitCode, 2)
+    assertStringIncludes(run.stderr, 'pass --public or --private, not both')
+    assertEquals(calls, [])
+  }
+})
+
+Deno.test('publish <url> --public - an import the token may not make names write:catalog', async () => {
   const { run } = await runCli(
-    ['publish', URL_INPUT, '--visibility', 'public', '--token', 'pat-123'],
+    ['publish', URL_INPUT, '--public', '--token', 'pat-123'],
     call => (call.url === API_URL ? notFound() : json({ message: 'Forbidden' }, 403))
   )
 
@@ -286,19 +404,24 @@ Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with or
   ])
 })
 
-Deno.test('publish <url> --no-refetch --visibility - creates the API from the download as for a file', async () => {
+Deno.test('publish <url> --no-refetch - creates a missing API private from the download as for a file', async () => {
   const { run, calls } = await runCli(
-    ['publish', URL_INPUT, '--no-refetch', '--visibility', 'private', '--token', 'pat-123'],
-    call => (call.url === URL_INPUT ? new Response(DOCUMENT) : json(imported({ isNewApi: true })))
+    ['publish', URL_INPUT, '--no-refetch', '--token', 'pat-123'],
+    call => {
+      if (call.url === URL_INPUT) return new Response(DOCUMENT)
+      if (new URL(call.url).pathname.endsWith('/revisions')) return notFound()
+      return json(imported({ isNewApi: true }))
+    }
   )
 
   assertEquals(run.exitCode, 0)
-  assertStringIncludes(run.stdout, 'created API')
-  const upload = new URL(calls[1].url)
+  assertStringIncludes(run.stdout, 'created API @acme/pets (private)')
+  assertEquals(calls.length, 3)
+  const upload = new URL(calls[2].url)
   assertEquals(upload.pathname, '/v1/apis/publish')
   assertEquals(upload.searchParams.get('visibility'), 'private')
   assertEquals(upload.searchParams.get('originUrl'), URL_INPUT)
-  assertEquals(calls[1].body, DOCUMENT)
+  assertEquals(calls[2].body, DOCUMENT)
 })
 
 Deno.test('publish <url> --no-refetch - a URL that fails to download exits 1, names the URL and the status, and sends nothing to the hub', async () => {

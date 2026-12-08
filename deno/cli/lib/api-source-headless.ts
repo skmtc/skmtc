@@ -4,7 +4,8 @@
  * `api publish <url>` calls `POST /v1/apis/{account}/{api}/sources`. The hub
  * fetches the URL before it answers and makes it the API's only live source.
  * `api source` with no URL reads `GET /v1/apis/{account}/{api}` and picks the
- * live source from its `sources`.
+ * live source from its `sources`. `apiVisibilitySetHeadless` changes the
+ * API's visibility with `PATCH /v1/apis/{account}/{api}`.
  */
 
 import * as v from 'valibot'
@@ -75,10 +76,15 @@ export const toApiSourcesUrl = ({ api, origin }: { api: Scoped; origin: string }
   `${toApiUrl({ api, origin })}/sources`
 
 /** What the token needs, by route. */
-type Access = { scope: 'write:catalog' | 'read:catalog'; relation: 'writer' | 'reader' }
+type Access = {
+  scope: 'write:catalog' | 'read:catalog'
+  relation: 'owner' | 'writer' | 'reader'
+}
 
 const WRITE_ACCESS: Access = { scope: 'write:catalog', relation: 'writer' }
 const READ_ACCESS: Access = { scope: 'read:catalog', relation: 'reader' }
+/** The hub documents `updateApi` as owner-only. */
+const OWNER_ACCESS: Access = { scope: 'write:catalog', relation: 'owner' }
 
 /** What to do next, for the failures the caller can fix. */
 const toHint = (
@@ -228,6 +234,42 @@ export const apiSourceSetHeadless = async ({
     if (!res.ok) return await toFailure(res, { api, env, access: WRITE_ACCESS, tokenSent: true })
     const body: unknown = await res.json().catch(rethrowTimeout)
     return toSet(body, res.status, api)
+  } catch (err) {
+    return networkFailure(origin, err)
+  }
+}
+
+// --- visibility -------------------------------------------------------------
+
+export type ApiVisibilitySetHeadlessResult = { type: 'updated' } | ApiSourceFailure
+
+/** Change the visibility of `api` with `PATCH /v1/apis/{account}/{api}`. */
+export const apiVisibilitySetHeadless = async ({
+  api,
+  visibility,
+  token,
+  origin,
+  env,
+  timeoutMs = READ_TIMEOUT_MS
+}: {
+  api: Scoped
+  visibility: ApiVisibility
+  token: string
+  origin: string
+  env: HubEnv
+  timeoutMs?: number
+}): Promise<ApiVisibilitySetHeadlessResult> => {
+  try {
+    const res = await fetch(toApiUrl({ api, origin }), {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      // The hub's `UpdateApiRequest`.
+      body: JSON.stringify({ visibility }),
+      signal: AbortSignal.timeout(timeoutMs)
+    })
+    if (!res.ok) return await toFailure(res, { api, env, access: OWNER_ACCESS, tokenSent: true })
+    await res.body?.cancel()
+    return { type: 'updated' }
   } catch (err) {
     return networkFailure(origin, err)
   }

@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertObjectMatch, assertRejects, assertStringIncludes } from '@std/assert'
 import { stripAnsiCode } from '@std/fmt/colors'
 import type { ApiActions } from '@/commands/api-command.ts'
 import { parseApiCli } from '@/tests/mocks/api-cli.mock.ts'
@@ -184,6 +184,30 @@ Deno.test('api command - help shows neither --api nor source set', async () => {
   assertEquals(/^\s+set\b/m.test(sourceHelp), false, 'set in the help of api source')
   // `source <url>` is a hidden form of `publish <url>`.
   assertEquals(sourceHelp.includes('url]'), false, '[url] in the help of api source')
+})
+
+Deno.test('api command - publish help shows --public and --private, and hides --visibility', async () => {
+  const help = await toHelp(['publish'])
+
+  assertStringIncludes(help, '--public')
+  assertStringIncludes(help, '--private')
+  assertEquals(help.includes('--visibility'), false)
+})
+
+Deno.test('api command - --public, --private and the hidden --visibility pass one visibility', async () => {
+  const cases: Array<{ flags: string[]; visibility: string | undefined }> = [
+    { flags: [], visibility: undefined },
+    { flags: ['--public'], visibility: 'public' },
+    { flags: ['--private'], visibility: 'private' },
+    { flags: ['--visibility', 'private'], visibility: 'private' },
+    { flags: ['--visibility', 'public', '--public'], visibility: 'public' }
+  ]
+  for (const { flags, visibility } of cases) {
+    const calls = await parseCalls(['api', '@acme/pets', 'publish', 'openapi.yaml', ...flags])
+
+    assertEquals(calls.length, 1)
+    assertObjectMatch(calls[0], { action: 'publish', args: { visibility } }, flags.join(' '))
+  }
 })
 
 Deno.test('api command - an option with no value at the end names that option, not the API', async () => {

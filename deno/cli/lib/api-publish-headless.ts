@@ -6,6 +6,7 @@
  * `POST /v1/apis/publish`, which creates the API when it is missing. Without
  * one it calls `POST /v1/apis/{account}/{api}/revisions`, which never creates
  * an API. `apiImportHeadless` creates an API from a URL the hub follows.
+ * `runApiPublish` in `commands/api.ts` picks the route.
  */
 
 import { resolve } from '@std/path/resolve'
@@ -85,7 +86,7 @@ type ApiPublishArgs = {
   /** The document's file name, from `readPublishFile`. */
   filename: string
   api: Scoped
-  /** Set: create the API when it is missing. Unset: the API must exist. */
+  /** Set: the create route, for a missing API. Unset: the revisions route. */
   visibility?: ApiVisibility
   /** Where these bytes can be fetched. */
   originUrl?: string
@@ -221,8 +222,7 @@ type PublishScope = 'publish:schemas' | 'write:catalog'
 
 /** A missing API, for a publish that may not create it. */
 const toApiNotFoundMessage = (api: Scoped): string =>
-  `API @${api.account}/${api.slug} not found, or you cannot see it. ` +
-  'Check the name, or pass --visibility public|private to create it.'
+  `API @${api.account}/${api.slug} not found, or you cannot see it. Check the name.`
 
 /** The lead sentence the CLI writes itself, in place of the hub's message. */
 const toOwnLead = (
