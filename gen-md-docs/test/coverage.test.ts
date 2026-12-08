@@ -4,7 +4,7 @@
  * appears, and a request body documents every field.
  */
 import { assert, assertEquals, assertExists } from '@std/assert'
-import type { OasOperation } from '@skmtc/core'
+import type { OasOperation } from '@skmtc/core/OasOperation'
 import { kitchenSinkBasePath, kitchenSinkDocument, runKitchenSink } from './helpers/kitchenSink.ts'
 import { toParsedDocument } from './helpers/toParsedDocument.ts'
 import { toDocsExportPath } from '../src/paths.ts'

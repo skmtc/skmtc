@@ -1,13 +1,8 @@
-import {
-  fromUndefined,
-  List,
-  Nothing,
-  nothing,
-  SnippetBase,
-  type GenerateContextType,
-  type Maybe,
-  type OasOperation
-} from '@skmtc/core'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { OasOperation } from '@skmtc/core/OasOperation'
+import { List } from '@skmtc/lang-typescript'
+import { YamlField, YamlString } from '@skmtc/gen-md-types'
 
 type FrontmatterArgs = {
   context: GenerateContextType
@@ -22,27 +17,33 @@ type FrontmatterArgs = {
  * and `path` are always present.
  */
 export class Frontmatter extends SnippetBase {
-  fields: List<YamlField | YamlList>
+  fields: List<(YamlField | YamlList)[], '\n', 'none'>
 
   constructor({ context, operation, servers }: FrontmatterArgs) {
     super({ context, stackTrail: operation.stackTrail.clone() })
 
-    this.fields = new List<YamlField | YamlList>(
+    const tags = operation.tags ?? []
+
+    this.fields = new List<(YamlField | YamlList)[], '\n', 'none'>(
       [
         new YamlField({ context, key: 'type', value: 'operation' }),
-        YamlField.from({ context, key: 'title', value: YamlString.from({ context, value: operation.summary }) }),
-        YamlField.from({
-          context,
-          key: 'operationId',
-          value: YamlString.from({ context, value: fromUndefined(operation.operationId) })
-        }),
+        operation.summary !== undefined
+          ? new YamlField({ context, key: 'title', value: new YamlString({ context, value: operation.summary }) })
+          : undefined,
+        operation.operationId !== undefined
+          ? new YamlField({
+              context,
+              key: 'operationId',
+              value: new YamlString({ context, value: operation.operationId })
+            })
+          : undefined,
         new YamlField({ context, key: 'method', value: operation.method.toUpperCase() }),
         new YamlField({ context, key: 'path', value: new YamlString({ context, value: operation.path }) }),
-        YamlList.from({ context, key: 'servers', values: servers }),
-        YamlList.from({ context, key: 'tags', values: operation.tags }),
-        operation.deprecated === true ? new YamlField({ context, key: 'deprecated', value: 'true' }) : nothing
+        servers.length > 0 ? new YamlList({ context, key: 'servers', values: servers }) : undefined,
+        tags.length > 0 ? new YamlList({ context, key: 'tags', values: tags }) : undefined,
+        operation.deprecated === true ? new YamlField({ context, key: 'deprecated', value: 'true' }) : undefined
       ],
-      '\n'
+      { separator: '\n' }
     )
   }
 
@@ -51,111 +52,26 @@ export class Frontmatter extends SnippetBase {
   }
 }
 
-type YamlStringArgs = {
-  context: GenerateContextType
-  value: string
-}
-
-type YamlStringFromArgs = {
-  context: GenerateContextType
-  /** `nothing` when there is no value. */
-  value: Maybe<string>
-}
-
-/** A double-quoted YAML scalar, escaped — paths, titles and ids carry `:` `{` `#`. */
-export class YamlString extends SnippetBase {
-  value: string
-
-  constructor({ context, value }: YamlStringArgs) {
-    super({ context })
-
-    this.value = value
-  }
-
-  /** `nothing` when there is no value. */
-  static from({ context, value }: YamlStringFromArgs): YamlString | Nothing {
-    return Nothing.is(value) ? nothing : new YamlString({ context, value })
-  }
-
-  override toString(): string {
-    const escaped = this.value
-      .replace(/\\/g, '\\\\')
-      .replace(/"/g, '\\"')
-      .replace(/\n/g, '\\n')
-      .replace(/\r/g, '\\r')
-      .replace(/\t/g, '\\t')
-
-    return `"${escaped}"`
-  }
-}
-
-type YamlFieldArgs = {
-  context: GenerateContextType
-  key: string
-  /** A plain value such as `operation` or `GET`, or a quoted string. */
-  value: string | YamlString
-}
-
-type YamlFieldFromArgs = Omit<YamlFieldArgs, 'value'> & {
-  /** `nothing` when the field has no value. */
-  value: Maybe<string | YamlString>
-}
-
-/** One YAML field: `method: GET`, `path: "/pets/{id}"`. */
-export class YamlField extends SnippetBase {
-  key: string
-  value: string | YamlString
-
-  constructor({ context, key, value }: YamlFieldArgs) {
-    super({ context })
-
-    this.key = key
-    this.value = value
-  }
-
-  /** `nothing` when the field has no value: the line is left out. */
-  static from({ context, key, value }: YamlFieldFromArgs): YamlField | Nothing {
-    return Nothing.is(value) ? nothing : new YamlField({ context, key, value })
-  }
-
-  override toString(): string {
-    return `${this.key}: ${this.value}`
-  }
-}
-
 type YamlListArgs = {
   context: GenerateContextType
   key: string
-  /** At least one item. */
-  items: List<YamlListItem>
-}
-
-type YamlListFromArgs = {
-  context: GenerateContextType
-  key: string
-  values: readonly string[]
+  /** The values: at least one. */
+  values: string[]
 }
 
 /** A YAML block list of quoted strings: `tags:`, then `  - "pets"` per value. */
 class YamlList extends SnippetBase {
   key: string
-  items: List<YamlListItem>
+  items: List<YamlListItem[], '\n', 'none'>
 
-  constructor({ context, key, items }: YamlListArgs) {
+  constructor({ context, key, values }: YamlListArgs) {
     super({ context })
 
     this.key = key
-    this.items = items
-  }
-
-  /** `nothing` when there are no values: the field is left out. */
-  static from({ context, key, values }: YamlListFromArgs): YamlList | Nothing {
-    const items = new List(
+    this.items = new List(
       values.map(value => new YamlListItem({ context, value: new YamlString({ context, value }) })),
-      '\n'
+      { separator: '\n' }
     )
-
-    return items.isNothing() ? nothing : new YamlList({ context, key, items })
   }
 
   override toString(): string {

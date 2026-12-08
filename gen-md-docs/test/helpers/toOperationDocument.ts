@@ -1,4 +1,5 @@
-import type { SkmtcParsedDocument, OasOperation } from '@skmtc/core'
+import type { SkmtcParsedDocument } from '@skmtc/core/SkmtcDocument'
+import type { OasOperation } from '@skmtc/core/OasOperation'
 import { OperationDoc } from '../../src/snippets/OperationDoc.ts'
 import { toDocumentPath } from '../../src/paths.ts'
 import { toGenerateContext } from './toGenerateContext.ts'

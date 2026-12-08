@@ -1,5 +1,7 @@
 import { assert, assertEquals } from '@std/assert'
-import { OasNumber, OasObject, OasString, nothing } from '@skmtc/core'
+import { OasNumber } from '@skmtc/core/OasNumber'
+import { OasObject } from '@skmtc/core/OasObject'
+import { OasString } from '@skmtc/core/OasString'
 import { Section } from '../../src/snippets/Section.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
@@ -14,7 +16,7 @@ Deno.test('Section - renders heading, schema and a collated example', () => {
     destinationPath: DOC,
     title: 'Request body',
     schema: new OasObject({ properties: { id: new OasNumber({ example: 1 }) }, required: ['id'] }),
-    description: nothing,
+    description: undefined,
     mediaTypes: []
   })
 
@@ -30,7 +32,7 @@ Deno.test('Section - omits the example block when there are no examples', () => 
     destinationPath: DOC,
     title: 'Request body',
     schema: new OasObject({ properties: { id: new OasNumber({}) } }),
-    description: nothing,
+    description: undefined,
     mediaTypes: []
   })
 
@@ -56,7 +58,7 @@ Deno.test('Section - lists the media types it is given', () => {
     destinationPath: DOC,
     title: 'Request body',
     schema: new OasString({ format: 'binary' }),
-    description: nothing,
+    description: undefined,
     mediaTypes: ['application/octet-stream']
   })
 

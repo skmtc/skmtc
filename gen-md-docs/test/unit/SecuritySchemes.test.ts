@@ -1,7 +1,8 @@
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { nothing } from '@skmtc/core'
+import { assert, assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
+import { OasApiKeySecurityScheme } from '@skmtc/core/OasSecurityScheme'
 import { Security } from '../../src/snippets/Security.ts'
-import { TopIndex } from '../../src/snippets/DocsIndex.ts'
+import { TopHeader } from '../../src/snippets/DocsContents.ts'
+import { toSchemeDetail, toSchemeKind } from '../../src/snippets/SecuritySchemes.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
 
@@ -50,7 +51,7 @@ Deno.test('Security - names each scheme by its kind, and a requirement that dema
 
   const security = new Security({
     context: toGenerateContext({ oasDocument: parsed }),
-    security: operation.toEffectiveSecurity(),
+    security: operation.security ?? [],
     securitySchemes: parsed.value.components?.securitySchemes
   })
 
@@ -67,14 +68,14 @@ Deno.test('Security - names each scheme by its kind, and a requirement that dema
   )
 })
 
-Deno.test("TopIndex - the Authentication list gives each OAuth2 flow's URLs and every scope, and the OpenID Connect URL", () => {
+Deno.test("TopHeader - the Authentication list gives each OAuth2 flow's URLs and every scope, and the OpenID Connect URL", () => {
   const parsed = parse()
 
-  const index = new TopIndex({
+  const index = new TopHeader({
     context: toGenerateContext({ oasDocument: parsed }),
     title: 'Schemes',
     version: undefined,
-    description: nothing,
+    description: undefined,
     servers: [],
     externalDocs: undefined,
     securitySchemes: parsed.value.components?.securitySchemes
@@ -91,5 +92,25 @@ Deno.test("TopIndex - the Authentication list gives each OAuth2 flow's URLs and 
         'password (token `https://auth.example.com/token`); scopes: `read` (Read pets), `admin`, `write` (Change pets)',
       '- `oidc` — OpenID Connect (`https://auth.example.com/.well-known/openid-configuration`)'
     ].join('\n')
+  )
+})
+
+// As if core had added a type after these were written.
+const unknownScheme = () =>
+  Object.assign(new OasApiKeySecurityScheme({ name: 'key', in: 'header' }), { type: 'mutualTLS' })
+
+Deno.test('toSchemeKind - a security scheme type it has no case for fails and names the type', () => {
+  assertThrows(
+    () => toSchemeKind({ context: toGenerateContext(), scheme: unknownScheme() }),
+    Error,
+    'Unhandled security scheme type: mutualTLS'
+  )
+})
+
+Deno.test('toSchemeDetail - a security scheme type it has no case for fails and names the type', () => {
+  assertThrows(
+    () => toSchemeDetail({ context: toGenerateContext(), scheme: unknownScheme() }),
+    Error,
+    'Unhandled security scheme type: mutualTLS'
   )
 })

@@ -1,5 +1,4 @@
 import { assertEquals } from '@std/assert'
-import { nothing } from '@skmtc/core'
 import { toExampleBlock } from '../../src/snippets/Example.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 
@@ -24,11 +23,11 @@ Deno.test('Example - renders a number inline', () => {
 Deno.test('Example - there is no block when the example is absent', () => {
   const snippet = toExampleBlock({ context: toGenerateContext(), example: undefined })
 
-  assertEquals(snippet, nothing)
+  assertEquals(snippet, undefined)
 })
 
 Deno.test('Example - there is no block for a null example', () => {
   const snippet = toExampleBlock({ context: toGenerateContext(), example: null })
 
-  assertEquals(snippet, nothing)
+  assertEquals(snippet, undefined)
 })

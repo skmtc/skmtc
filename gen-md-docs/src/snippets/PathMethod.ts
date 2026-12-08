@@ -1,4 +1,5 @@
-import { SnippetBase, type GenerateContextType } from '@skmtc/core'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
 
 type PathMethodArgs = {
   context: GenerateContextType

@@ -1,32 +1,21 @@
-import {
-  List,
-  Nothing,
-  nothing,
-  SnippetBase,
-  type GenerateContextType,
-  type Maybe,
-  type OasRequestBody,
-  type OasSchema,
-  type OasRef
-} from '@skmtc/core'
-import { Schema } from './Schema.ts'
-import { DocumentSchema } from './DocumentSchema.ts'
-import { Description } from './Description.ts'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { OasRequestBody } from '@skmtc/core/OasRequestBody'
+import type { OasSchema } from '@skmtc/core/OasSchema'
+import type { OasRef } from '@skmtc/core/OasRef'
+import { List } from '@skmtc/lang-typescript'
+import { Schema, DocumentSchema, Description, Heading, InlineCode, UnresolvedMarker, safeResolve } from '@skmtc/gen-md-types'
 import { toExampleBlock, type InlineExample, type JsonExample } from './Example.ts'
-import { Heading } from './Heading.ts'
-import { InlineCode } from './InlineCode.ts'
 import { MediaTypes } from './MediaTypes.ts'
-import { UnresolvedMarker } from './Unresolved.ts'
 import { toExample } from '../toExample.ts'
 import { toContent } from '../toContent.ts'
-import { safeResolve } from '../safeResolve.ts'
 
 type SectionArgs = {
   context: GenerateContextType
   title: string
   schema: OasSchema | OasRef<'schema'> | undefined
-  /** The description: `nothing` when there is none. */
-  description: Maybe<string>
+  /** The description, trimmed; `undefined` when there is none. */
+  description: string | undefined
   /** The document the section is written in. */
   destinationPath: string
   /** The media types to list; empty for none or for the plain single `application/json`. */
@@ -46,27 +35,27 @@ type SectionBlock = Heading | RequiredNote | Description | MediaTypes | Document
  * description.
  */
 export class Section extends SnippetBase {
-  blocks: List<SectionBlock>
+  blocks: List<SectionBlock[], '\n\n', 'none'>
 
   constructor({ context, title, schema, description, destinationPath, mediaTypes, required }: SectionArgs) {
     super({ context, stackTrail: schema?.stackTrail.clone() })
 
-    this.blocks = new List<SectionBlock>(
+    this.blocks = new List<SectionBlock[], '\n\n', 'none'>(
       [
         new Heading({ context, level: 2, text: title }),
-        required === true ? new RequiredNote({ context }) : nothing,
-        Description.from({ context, description }),
-        MediaTypes.from({ context, mediaTypes }),
+        required === true ? new RequiredNote({ context }) : undefined,
+        description ? new Description({ context, description }) : undefined,
+        mediaTypes.length > 0 ? new MediaTypes({ context, mediaTypes }) : undefined,
         schema !== undefined
           ? new DocumentSchema({
               context,
-              schema: new Schema({ context, name: undefined, schema, required: undefined, description: nothing }),
+              schema: new Schema({ context, name: undefined, schema, required: undefined }),
               documentPath: destinationPath
             })
-          : nothing,
+          : undefined,
         toExampleBlock({ context, example: toExample(schema) })
       ],
-      '\n\n'
+      { separator: '\n\n' }
     )
   }
 
@@ -130,15 +119,15 @@ type ToRequestBodySectionArgs = {
 /**
  * The request body's section, chosen once: an {@link UnresolvedSection} for a
  * body whose `$ref` names nothing, the body's {@link Section} when it has a
- * schema or a description, and `nothing` for an operation that takes no body.
+ * schema or a description, and `undefined` for an operation that takes no body.
  */
 export const toRequestBodySection = ({
   context,
   requestBody,
   destinationPath
-}: ToRequestBodySectionArgs): Section | UnresolvedSection | Nothing => {
+}: ToRequestBodySectionArgs): Section | UnresolvedSection | undefined => {
   if (requestBody === undefined) {
-    return nothing
+    return undefined
   }
 
   const resolved = safeResolve(requestBody)
@@ -146,20 +135,21 @@ export const toRequestBodySection = ({
   if (resolved === undefined) {
     return requestBody.isRef()
       ? new UnresolvedSection({ context, title: 'Request body', ref: requestBody.$ref })
-      : nothing
+      : undefined
   }
 
   const content = toContent(resolved.content)
+  const description = resolved.description?.trim()
 
-  return content.schema !== undefined || !Nothing.is(resolved.description)
+  return content.schema !== undefined || description
     ? new Section({
         context,
         title: 'Request body',
         schema: content.schema,
-        description: resolved.description,
+        description,
         destinationPath,
         mediaTypes: content.listedMediaTypes,
         required: resolved.required
       })
-    : nothing
+    : undefined
 }

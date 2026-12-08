@@ -1,6 +1,8 @@
-import { List, nothing, SnippetBase, type GenerateContextType, type Nothing, type OasSecurityScheme } from '@skmtc/core'
-import { match } from 'ts-pattern'
-import { InlineCode } from './InlineCode.ts'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { OasSecurityScheme } from '@skmtc/core/OasSecurityScheme'
+import { List } from '@skmtc/lang-typescript'
+import { InlineCode } from '@skmtc/gen-md-types'
 
 /** A security scheme of one type, by the `type` it declares. */
 type SchemeOf<Type extends OasSecurityScheme['type']> = Extract<OasSecurityScheme, { type: Type }>
@@ -86,13 +88,22 @@ type ToSchemeArgs = {
 }
 
 /** The kind of a security scheme, by its type: one dispatch, so each type reads only its own fields. */
-export const toSchemeKind = ({ context, scheme }: ToSchemeArgs): SchemeKind =>
-  match(scheme)
-    .with({ type: 'http' }, http => new HttpScheme({ context, scheme: http }))
-    .with({ type: 'apiKey' }, apiKey => new ApiKeyScheme({ context, scheme: apiKey }))
-    .with({ type: 'oauth2' }, () => new OAuth2Scheme({ context }))
-    .with({ type: 'openIdConnect' }, () => new OpenIdConnectScheme({ context }))
-    .exhaustive()
+export const toSchemeKind = ({ context, scheme }: ToSchemeArgs): SchemeKind => {
+  switch (scheme.type) {
+    case 'http':
+      return new HttpScheme({ context, scheme })
+    case 'apiKey':
+      return new ApiKeyScheme({ context, scheme })
+    case 'oauth2':
+      return new OAuth2Scheme({ context })
+    case 'openIdConnect':
+      return new OpenIdConnectScheme({ context })
+    default: {
+      const _exhaustive: never = scheme
+      throw new Error(`Unhandled security scheme type: ${Reflect.get(_exhaustive, 'type')}`)
+    }
+  }
+}
 
 type UrlFlowArgs = {
   context: GenerateContextType
@@ -199,17 +210,15 @@ type OAuth2ScopesArgs = {
 
 /** The scopes an OAuth2 scheme offers across its flows: ``scopes: `read` (Read), `write` ``. */
 class OAuth2Scopes extends SnippetBase {
-  scopes: List<OAuth2Scope>
+  scopes: List<OAuth2Scope[], ', ', 'none'>
 
   constructor({ context, scopes }: OAuth2ScopesArgs) {
     super({ context })
 
-    this.scopes = new List(Object.entries(scopes).map(([name, detail]) => new OAuth2Scope({ context, name, detail })))
-  }
-
-  /** `nothing` when no flow offers a scope. */
-  static from({ context, scopes }: OAuth2ScopesArgs): OAuth2Scopes | Nothing {
-    return Object.keys(scopes).length === 0 ? nothing : new OAuth2Scopes({ context, scopes })
+    this.scopes = new List(
+      Object.entries(scopes).map(([name, detail]) => new OAuth2Scope({ context, name, detail })),
+      { separator: ', ' }
+    )
   }
 
   override toString(): string {
@@ -230,8 +239,7 @@ type OAuth2Part = AuthorizationCodeFlow | ClientCredentialsFlow | ImplicitFlow |
  * the scopes of every flow — ``OAuth2 — client credentials (token `…`); scopes: `read` ``.
  */
 export class OAuth2Detail extends SnippetBase {
-  /** `OAuth2`, then its parts when it has any. */
-  detail: List<string | List<OAuth2Part>>
+  parts: List<OAuth2Part[], '; ', 'none'>
 
   constructor({ context, scheme }: OAuth2DetailArgs) {
     super({ context })
@@ -244,7 +252,7 @@ export class OAuth2Detail extends SnippetBase {
       ...flows.authorizationCode?.scopes
     }
 
-    const parts = new List<OAuth2Part>(
+    this.parts = new List<OAuth2Part[], '; ', 'none'>(
       [
         flows.authorizationCode !== undefined
           ? new AuthorizationCodeFlow({
@@ -252,24 +260,22 @@ export class OAuth2Detail extends SnippetBase {
               authorizationUrl: flows.authorizationCode.authorizationUrl,
               tokenUrl: flows.authorizationCode.tokenUrl
             })
-          : nothing,
+          : undefined,
         flows.clientCredentials !== undefined
           ? new ClientCredentialsFlow({ context, url: flows.clientCredentials.tokenUrl })
-          : nothing,
+          : undefined,
         flows.implicit !== undefined
           ? new ImplicitFlow({ context, url: flows.implicit.authorizationUrl })
-          : nothing,
-        flows.password !== undefined ? new PasswordFlow({ context, url: flows.password.tokenUrl }) : nothing,
-        OAuth2Scopes.from({ context, scopes })
+          : undefined,
+        flows.password !== undefined ? new PasswordFlow({ context, url: flows.password.tokenUrl }) : undefined,
+        Object.keys(scopes).length > 0 ? new OAuth2Scopes({ context, scopes }) : undefined
       ],
-      '; '
+      { separator: '; ' }
     )
-
-    this.detail = new List<string | List<OAuth2Part>>(['OAuth2', parts], ' — ')
   }
 
   override toString(): string {
-    return `${this.detail}`
+    return this.parts.values.length > 0 ? `OAuth2 — ${this.parts}` : 'OAuth2'
   }
 }
 
@@ -301,10 +307,19 @@ export type SchemeDetail = HttpScheme | ApiKeyScheme | OAuth2Detail | OpenIdConn
  * HTTP or API key scheme, and the details only the index shows for OAuth2
  * (flows and scopes) and OpenID Connect (its URL).
  */
-export const toSchemeDetail = ({ context, scheme }: ToSchemeArgs): SchemeDetail =>
-  match(scheme)
-    .with({ type: 'http' }, http => new HttpScheme({ context, scheme: http }))
-    .with({ type: 'apiKey' }, apiKey => new ApiKeyScheme({ context, scheme: apiKey }))
-    .with({ type: 'oauth2' }, oauth2 => new OAuth2Detail({ context, scheme: oauth2 }))
-    .with({ type: 'openIdConnect' }, openIdConnect => new OpenIdConnectDetail({ context, scheme: openIdConnect }))
-    .exhaustive()
+export const toSchemeDetail = ({ context, scheme }: ToSchemeArgs): SchemeDetail => {
+  switch (scheme.type) {
+    case 'http':
+      return new HttpScheme({ context, scheme })
+    case 'apiKey':
+      return new ApiKeyScheme({ context, scheme })
+    case 'oauth2':
+      return new OAuth2Detail({ context, scheme })
+    case 'openIdConnect':
+      return new OpenIdConnectDetail({ context, scheme })
+    default: {
+      const _exhaustive: never = scheme
+      throw new Error(`Unhandled security scheme type: ${Reflect.get(_exhaustive, 'type')}`)
+    }
+  }
+}

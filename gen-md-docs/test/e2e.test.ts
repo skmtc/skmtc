@@ -3,9 +3,11 @@
  * through the real pipeline, pinning the generated Markdown byte-for-byte.
  */
 import { assertEquals } from '@std/assert'
-import { StackTrail, toArtifacts } from '@skmtc/core'
+import { StackTrail } from '@skmtc/core/StackTrail'
+import { toArtifacts } from '@skmtc/core/toArtifacts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { mdDocsEntry } from '../src/mod.ts'
+import { mdTypesEntry } from '@skmtc/gen-md-types'
 
 const documentObject: OpenAPIV3.Document = {
   openapi: '3.0.0',
@@ -43,8 +45,9 @@ const documentObject: OpenAPIV3.Document = {
   }
 }
 
-// The engine's default `generatedSuffix`: each document is named
-// `….generated.md`, and the indexes and catalog link to those names. The
+// The engine's default `generatedSuffix`: each document and each contents
+// page is named `….generated.md`, and the contents pages and catalog link to
+// those names. The
 // kitchen-sink golden runs with `''`, as the skmtc-md-docs stack does.
 const runFixture = () =>
   toArtifacts({
@@ -57,7 +60,9 @@ const runFixture = () =>
     silent: true,
     toGeneratorConfigMap: () => ({
       // @ts-expect-error - factory-emitted transform is monomorphic over Acc
-      '@skmtc/gen-md-docs': mdDocsEntry
+      '@skmtc/gen-md-docs': mdDocsEntry,
+      // @ts-expect-error - factory-emitted transform is monomorphic over Acc
+      '@skmtc/gen-md-types': mdTypesEntry
     })
   })
 
@@ -66,9 +71,9 @@ Deno.test('e2e - generates one Markdown file per operation, no parse errors', ()
 
   assertEquals(Object.keys(artifacts), [
     'src/docs/pets/pets-id-GET.generated.md',
-    'src/docs/index.md',
+    'src/docs/index.generated.md',
     'src/docs/index.json',
-    'src/docs/pets/index.md'
+    'src/docs/pets/index.generated.md'
   ])
   assertEquals(manifest.parseIssues.filter(issue => issue.level === 'error'), [])
 })
@@ -78,19 +83,19 @@ Deno.test('e2e - accumulates the top index, a per-tag index and the JSON catalog
 
   // Top index: version + a lightweight tag directory.
   assertEquals(
-    artifacts['src/docs/index.md'],
+    artifacts['src/docs/index.generated.md'],
     [
       '# Fixture API',
       '> Version 1.0.0.',
       '## Operations',
       '> Reference for 1 operation, grouped by tag.',
-      '- [pets](pets/index.md) — 1 operation'
+      '- [pets](pets/index.generated.md) — 1 operation'
     ].join('\n\n')
   )
 
   // Per-tag index: the tag's operations, linked within the folder.
   assertEquals(
-    artifacts['src/docs/pets/index.md'],
+    artifacts['src/docs/pets/index.generated.md'],
     ['# pets', '- [Get pet by ID](pets-id-GET.generated.md) — `GET` `/pets/{id}`'].join('\n\n')
   )
 

@@ -41,14 +41,18 @@ export const checkIndexIntegrity = (artifacts: Artifacts): string[] => {
   const violations: string[] = []
   const has = (path: string): boolean => Object.hasOwn(artifacts, path)
 
-  const topIndexKey = Object.keys(artifacts).find(path => path.endsWith('docs/index.md'))
+  // A contents page is `index.md`, or `index<suffix>.md` with the project's generatedSuffix.
+  const isContentsPage = (path: string): boolean => /\/index(\.[\w-]+)?\.md$/.test(path)
+  const topIndexKey = Object.keys(artifacts).find(
+    path => isContentsPage(path) && path.slice(0, path.lastIndexOf('/')).endsWith('/docs')
+  )
 
   if (topIndexKey === undefined) {
     return ['no top index (docs/index.md) emitted']
   }
 
   // `<base>/docs/`
-  const docsPrefix = topIndexKey.slice(0, topIndexKey.length - 'index.md'.length)
+  const docsPrefix = topIndexKey.slice(0, topIndexKey.lastIndexOf('/') + 1)
   const catalogKey = `${docsPrefix}index.json`
 
   // An expandable object's page (`docs/_types/`) is not an operation document.
@@ -56,7 +60,7 @@ export const checkIndexIntegrity = (artifacts: Artifacts): string[] => {
     path =>
       path.startsWith(docsPrefix) &&
       path.endsWith('.md') &&
-      !path.endsWith('/index.md') &&
+      !isContentsPage(path) &&
       !path.startsWith(`${docsPrefix}_types/`)
   )
 
@@ -83,7 +87,7 @@ export const checkIndexIntegrity = (artifacts: Artifacts): string[] => {
   }
 
   for (const [path, content] of Object.entries(artifacts)) {
-    if (!path.endsWith('/index.md')) {
+    if (!isContentsPage(path)) {
       continue
     }
 

@@ -4,9 +4,12 @@
  * documents they are defined in, and where each document is written.
  */
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { StackTrail, toArtifacts, type SystemSettings } from '@skmtc/core'
+import { StackTrail } from '@skmtc/core/StackTrail'
+import { toArtifacts } from '@skmtc/core/toArtifacts'
+import type { SystemSettings } from '@skmtc/core/Settings'
 import type { OpenAPIV3 } from 'openapi-types'
 import { mdDocsEntry } from '../src/mod.ts'
+import { mdTypesEntry } from '@skmtc/gen-md-types'
 import { docsSystem } from './helpers/docsSystem.ts'
 
 const ok = { description: 'ok' }
@@ -22,17 +25,19 @@ const run = (document: Omit<OpenAPIV3.Document, 'openapi' | 'info'>, system?: Sy
     spanId: 'run',
     startAt: Date.now(),
     document: { type: 'oas', value: { openapi: '3.0.3', info: { title: 'Types', version: '1' }, ...document } },
-    settings: { basePath: './src', generatedSuffix: '', system },
+    settings: { basePath: './src', generatedSuffix: '', parse: system },
     stackTrail: new StackTrail([]),
     silent: true,
     toGeneratorConfigMap: () => ({
       // @ts-expect-error - factory-emitted transform is monomorphic over Acc
-      '@skmtc/gen-md-docs': mdDocsEntry
+      '@skmtc/gen-md-docs': mdDocsEntry,
+      // @ts-expect-error - factory-emitted transform is monomorphic over Acc
+      '@skmtc/gen-md-types': mdTypesEntry
     })
   })
 
 /**
- * A run with the `system` settings the skmtc-md-docs stack runs with: every
+ * A run with the `settings.parse` the skmtc-md-docs stack runs with: every
  * kind of `$ref` may name nothing. Core names a loop of `$ref`s a dangling
  * ref, so without them the parser removes the loop and what uses it.
  */
@@ -309,4 +314,79 @@ Deno.test('aliases - the keywords next to a $ref that names a schema still apply
   })
 
   assertStringIncludes(artifacts['src/docs/pets-GET.md'], '- **owner** [`Person`](#type-Person) nullable — Who owns the pet')
+})
+
+Deno.test('referenced types - two deep targets that share a refName are both defined, each at its own anchor', () => {
+  const toPointer = (status: string) => `#/components/responses/${status}/content/application~1json/schema`
+  const toResponse = (property: string) => ({
+    ...ok,
+    content: json({ type: 'object', properties: { [property]: { type: 'string' } } })
+  })
+  const { artifacts } = run({
+    paths: {
+      '/pets': {
+        get: {
+          responses: {
+            '400': { ...ok, content: json({ $ref: toPointer('400') }) },
+            '422': { ...ok, content: json({ $ref: toPointer('422') }) }
+          }
+        }
+      }
+    },
+    components: { responses: { '400': toResponse('reason'), '422': toResponse('field') } }
+  })
+  const markdown = Object.entries(artifacts).find(([path]) => path.endsWith('pets-GET.md'))?.[1] ?? ''
+
+  assertEquals(
+    toTypeHeadings(markdown),
+    ['400', '422'].map(status => `### <a id="type-${encodeURIComponent(toPointer(status))}"></a>Schema`)
+  )
+})
+
+Deno.test('expandable objects - two deep targets that share a refName have a page each', () => {
+  const toPointer = (owner: string) => `#/components/schemas/${owner}/properties/disk`
+  const toOwner = (property: string): OpenAPIV3.SchemaObject => ({
+    type: 'object',
+    properties: { disk: { type: 'object', properties: { [property]: { type: 'string' } } } }
+  })
+  const toField = (owner: string) => ({
+    anyOf: [{ type: 'string' as const }, { $ref: toPointer(owner) }],
+    'x-expansionResources': { oneOf: [{ $ref: toPointer(owner) }] }
+  })
+  const { artifacts } = run({
+    paths: { '/disks': { get: { responses: { '200': { ...ok, content: json(ref('Disks')) } } } } },
+    components: {
+      schemas: {
+        A: toOwner('first'),
+        B: toOwner('second'),
+        Disks: { type: 'object', properties: { a: toField('A'), b: toField('B') } }
+      }
+    }
+  })
+  const pages = Object.entries(artifacts).filter(([path]) => path.includes('/_types/'))
+
+  assertEquals(pages.length, 2)
+  assertEquals(pages.map(([, page]) => page.includes('**first**')).toSorted(), [false, true])
+})
+
+Deno.test('intersections - an allOf that keeps a $ref lists each member, and defines the type it links to', () => {
+  const { artifacts } = run(
+    {
+      paths: { '/pets': { get: { responses: { '200': { ...ok, content: json(ref('Pet')) } } } } },
+      components: {
+        schemas: {
+          Animal: { type: 'object', required: ['kind'], properties: { kind: { type: 'string' } } },
+          Pet: { allOf: [ref('Animal'), { type: 'object', properties: { name: { type: 'string' } } }] }
+        }
+      }
+    },
+    { intersections: 'all' }
+  )
+  const markdown = Object.entries(artifacts).find(([path]) => path.endsWith('pets-GET.md'))?.[1] ?? ''
+
+  assertStringIncludes(
+    markdown,
+    '`intersection`\n- [`Animal`](#type-Animal)\n- `object`\n  - **name** `string`'
+  )
+  assertEquals(toTypeHeadings(markdown), ['### <a id="type-Animal"></a>Animal', '### <a id="type-Pet"></a>Pet'])
 })

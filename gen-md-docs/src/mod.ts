@@ -1,31 +1,38 @@
-import {
-  fromUndefined,
-  MarkdownFile,
-  Nothing,
-  toOasOperationEntry,
-  type GenerateContextType,
-  type OasOperation,
-  type Stringable
-} from '@skmtc/core'
+import { MarkdownFile } from '@skmtc/core/MarkdownFile'
+import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { OasOperation } from '@skmtc/core/OasOperation'
 import { OperationDoc } from './snippets/OperationDoc.ts'
+import { mdTypesProjections } from '@skmtc/gen-md-types'
 import { toDocumentPath } from './paths.ts'
-import { TopIndex, TagIndex, Catalog, type IndexEntry } from './snippets/DocsIndex.ts'
+import { Catalog, type Server } from './snippets/DocsContents.ts'
+import { TopEntry, TagEntry } from './ContentsEntry.ts'
+import { toContentsEntry, toTagFolder } from './toContentsEntry.ts'
 import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
-const topIndexPath = '@/docs/index.md'
 const catalogPath = '@/docs/index.json'
 
 /**
  * The gen-md-docs operation entry. Every operation is documentable (no
  * `isSupported` gate): the transform renders each operation as a self-contained
- * Markdown document and accumulates it into the discovery indexes — a top-level
- * tag directory (`docs/index.md`), a per-tag index (`docs/<tag>/index.md`), and
- * a machine catalog (`docs/index.json`).
+ * Markdown document and adds it to the contents pages — the top-level tag
+ * directory (`docs/index.md`) and its tag's page (`docs/<tag>/index.md`) — and
+ * to the machine catalog (`docs/index.json`).
+ *
+ * The contents pages are Indexes: each operation inserts its entry, and the
+ * engine creates a page on its first entry.
  */
 export const mdDocsEntry = toOasOperationEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
+  // Every projection the generator inserts. The contents entries find their
+  // file through their page, so the plan knows which operations hold each
+  // page. The document and its type sections take their path from an option
+  // that `transform` passes on the insert; core cannot ask for it before the
+  // run, so their files stay to the end. The type sections and the object
+  // pages are projections of `@skmtc/gen-md-types`.
+  projections: [OperationDoc, TopEntry, TagEntry, ...mdTypesProjections],
   transform: ({ context, operation, variant }) => {
     const document = context.insertOperation({
       projection: OperationDoc,
@@ -34,111 +41,45 @@ export const mdDocsEntry = toOasOperationEntry<EnrichmentSchema>({
       options: { documentPath: toDocumentPath({ context, operation }) }
     })
 
-    // The engine's path for the document, so the index links follow the
-    // project's `generatedSuffix` (the skmtc-md-docs stack sets it to '').
-    addToIndexes({ context, operation, destinationPath: document.toExportPath() })
+    // The engine's path for the document, so the contents links follow the
+    // project's `generatedSuffix`.
+    const documentPath = document.toExportPath()
+
+    context.insertOperation({ projection: TopEntry, operation, variant, options: { documentPath } })
+
+    addToCatalog({ context, operation, documentPath })
+
+    if (toTagFolder(operation) !== '') {
+      context.insertOperation({ projection: TagEntry, operation, variant, options: { documentPath } })
+    }
   }
 })
 
 export default mdDocsEntry
 
-type AddToIndexesArgs = {
+type AddToCatalogArgs = {
   context: GenerateContextType
   operation: OasOperation
-  destinationPath: string
+  documentPath: string
 }
 
-/** Accumulate the operation into the top index, its per-tag index, and the catalog. */
-const addToIndexes = ({ context, operation, destinationPath }: AddToIndexesArgs): void => {
-  // An operation entry runs only on an OpenAPI document.
-  if (context.document.type !== 'oas') {
+/** Add the operation to the JSON catalog. A JSON file holds no Index, so the catalog stays an accumulator. */
+const addToCatalog = ({ context, operation, documentPath }: AddToCatalogArgs): void => {
+  const existing = context.getFile(catalogPath)
+
+  if (existing instanceof MarkdownFile && existing.content instanceof Catalog) {
+    existing.content.add(toContentsEntry(operation, documentPath))
+
     return
   }
 
-  const entry = toIndexEntry(operation, destinationPath)
-  const document = context.document.value
-  const title = document.info.title
-  const { servers } = document
+  const document = context.document.type === 'oas' ? context.document.value : undefined
+  const servers: Server[] = (document?.servers ?? []).map(server => ({
+    url: server.url,
+    description: server.description
+  }))
+  const catalog = new Catalog({ context, title: document?.info.title ?? 'API reference', servers })
 
-  getOrCreate(
-    context,
-    topIndexPath,
-    (content): content is TopIndex => content instanceof TopIndex,
-    () =>
-      new TopIndex({
-        context,
-        title,
-        version: document.info.version,
-        description: document.info.description,
-        servers,
-        externalDocs: document.externalDocs,
-        securitySchemes: document.components.securitySchemes
-      })
-  ).add(entry)
-
-  getOrCreate(
-    context,
-    catalogPath,
-    (content): content is Catalog => content instanceof Catalog,
-    () => new Catalog({ context, title, servers })
-  ).add(entry)
-
-  if (entry.tagFolder !== '') {
-    // `@/docs/<tag>/<file>.md` -> `@/docs/<tag>/index.md`
-    const tagIndexPath = destinationPath.replace(/[^/]+$/, 'index.md')
-    const tagName = entry.tags[0] ?? entry.tagFolder
-
-    getOrCreate(
-      context,
-      tagIndexPath,
-      (content): content is TagIndex => content instanceof TagIndex,
-      () => {
-        const tag = document.tags.find(candidate => candidate.name === tagName)
-
-        return new TagIndex({
-          context,
-          tag: tagName,
-          description: fromUndefined(tag?.description),
-          externalDocs: tag?.externalDocs
-        })
-      }
-    ).add(entry)
-  }
-}
-
-/** Return the accumulator at `path`, registering a fresh one on first sight. */
-const getOrCreate = <T extends Stringable>(
-  context: GenerateContextType,
-  path: string,
-  is: (content: Stringable) => content is T,
-  make: () => T
-): T => {
-  const existing = context.getFile(path)
-
-  if (existing instanceof MarkdownFile && is(existing.content)) {
-    return existing.content
-  }
-
-  const content = make()
-  context.registerMarkdown({ destinationPath: path, markdown: content })
-
-  return content
-}
-
-const toIndexEntry = (operation: OasOperation, destinationPath: string): IndexEntry => {
-  const link = destinationPath.replace('@/docs/', '')
-  const slash = link.lastIndexOf('/')
-
-  return {
-    tags: operation.tags,
-    tagFolder: slash >= 0 ? link.slice(0, slash) : '',
-    file: slash >= 0 ? link.slice(slash + 1) : link,
-    link,
-    title: Nothing.is(operation.summary)
-      ? (operation.operationId ?? `${operation.method.toUpperCase()} ${operation.path}`)
-      : operation.summary,
-    method: operation.method.toUpperCase(),
-    path: operation.path,
-    operationId: operation.operationId
-  }
+  catalog.add(toContentsEntry(operation, documentPath))
+  context.registerMarkdown({ destinationPath: catalogPath, markdown: catalog })
 }

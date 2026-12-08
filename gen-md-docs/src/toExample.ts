@@ -1,4 +1,6 @@
-import { collateExamples, type OasSchema, type OasRef } from '@skmtc/core'
+import { collateExamples } from '@skmtc/core/collateExamples'
+import type { OasSchema } from '@skmtc/core/OasSchema'
+import type { OasRef } from '@skmtc/core/OasRef'
 
 /**
  * Collate an example value from a schema; a collation failure is logged and

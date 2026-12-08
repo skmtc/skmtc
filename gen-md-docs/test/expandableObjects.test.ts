@@ -6,9 +6,12 @@
  * made each Stripe document about 1 MB.
  */
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { StackTrail, toArtifacts, type ClientSettings } from '@skmtc/core'
+import { StackTrail } from '@skmtc/core/StackTrail'
+import { toArtifacts } from '@skmtc/core/toArtifacts'
+import type { ClientSettings } from '@skmtc/core/Settings'
 import type { OpenAPIV3 } from 'openapi-types'
 import { mdDocsEntry } from '../src/mod.ts'
+import { mdTypesEntry } from '@skmtc/gen-md-types'
 import { checkAll } from './helpers/invariants.ts'
 
 const ref = (name: string): OpenAPIV3.ReferenceObject => ({ $ref: `#/components/schemas/${name}` })
@@ -54,7 +57,7 @@ const document = {
   }
 }
 
-const run = (settings: ClientSettings) =>
+const run = (settings: ClientSettings, onArtifact?: (path: string, content: string) => void) =>
   toArtifacts({
     traceId: 'gen-md-docs-expandable',
     spanId: 'run',
@@ -66,11 +69,30 @@ const run = (settings: ClientSettings) =>
     silent: true,
     toGeneratorConfigMap: () => ({
       // @ts-expect-error - factory-emitted transform is monomorphic over Acc
-      '@skmtc/gen-md-docs': mdDocsEntry
-    })
+      '@skmtc/gen-md-docs': mdDocsEntry,
+      // @ts-expect-error - factory-emitted transform is monomorphic over Acc
+      '@skmtc/gen-md-types': mdTypesEntry
+    }),
+    onArtifact
   })
 
 const { artifacts } = run({ basePath: './src', generatedSuffix: '' })
+
+Deno.test('expandable objects - a run file by file gives the same pages as a run to the end', () => {
+  // An object's page is planned by the models each operation reaches, so the
+  // plan may give it out before the run ends; it must still be complete.
+  const streamed: Record<string, string> = {}
+
+  run({ basePath: './src', generatedSuffix: '' }, (path, content) => {
+    streamed[path] = content
+  })
+
+  assertEquals(Object.keys(streamed).toSorted(), Object.keys(artifacts).toSorted())
+
+  for (const [path, content] of Object.entries(artifacts)) {
+    assertEquals(streamed[path], content, path)
+  }
+})
 
 Deno.test('expandable objects - a document links to the page of an expandable object instead of writing it out', () => {
   const markdown = artifacts['src/docs/charges/charges-id-GET.md']

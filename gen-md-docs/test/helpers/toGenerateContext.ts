@@ -1,6 +1,9 @@
-import { GenerateContext, OasDocument } from '@skmtc/core'
-import type { SkmtcParsedDocument } from '@skmtc/core'
+import { GenerateContext } from '@skmtc/core/GenerateContext'
+import { OasDocument } from '@skmtc/core/OasDocument'
+import type { SkmtcParsedDocument } from '@skmtc/core/SkmtcDocument'
 import * as log from '@std/log/logger'
+import { mdTypesEntry } from '@skmtc/gen-md-types'
+import { mdDocsEntry } from '../../src/mod.ts'
 
 type ToGenerateContextArgs = {
   oasDocument?: SkmtcParsedDocument
@@ -10,7 +13,8 @@ type ToGenerateContextArgs = {
  * Build a real `GenerateContext` over an empty OpenAPI document, for unit
  * testing presentational snippets in isolation. Mirrors the per-package test
  * helper used across the generator workspace — a real context, no mock types
- * and no casts.
+ * and no casts. Its stack has the two generators, because core reads the
+ * enrichments of an inserted projection through its generator's entry.
  */
 export const toGenerateContext = ({ oasDocument }: ToGenerateContextArgs = {}) =>
   new GenerateContext({
@@ -18,5 +22,10 @@ export const toGenerateContext = ({ oasDocument }: ToGenerateContextArgs = {}) =
     settings: undefined,
     logger: new log.Logger('test', 'ERROR'),
     captureCurrentResult: () => {},
-    toGeneratorConfigMap: () => ({})
+    toGeneratorConfigMap: () => ({
+      // @ts-expect-error - factory-emitted transform is monomorphic over Acc
+      '@skmtc/gen-md-docs': mdDocsEntry,
+      // @ts-expect-error - factory-emitted transform is monomorphic over Acc
+      '@skmtc/gen-md-types': mdTypesEntry
+    })
   })

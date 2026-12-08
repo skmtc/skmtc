@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from '@std/assert'
-import { nothing } from '@skmtc/core'
 import type { OpenAPIV3 } from 'openapi-types'
-import { TopIndex } from '../../src/snippets/DocsIndex.ts'
+import { TopHeader } from '../../src/snippets/DocsContents.ts'
 import { docsSystem } from '../helpers/docsSystem.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toOperationDocument } from '../helpers/toOperationDocument.ts'
@@ -138,7 +137,7 @@ Deno.test("parameters - the path item's parameters are documented with the opera
   assertStringIncludes(markdown, '**limit** `integer`')
 })
 
-Deno.test("dangling refs - the index's Authentication list marks a security scheme $ref that names nothing", () => {
+Deno.test("dangling refs - the contents page's Authentication list marks a security scheme $ref that names nothing", () => {
   const parsed = toParsedDocument(
     {
       openapi: '3.0.3',
@@ -155,11 +154,11 @@ Deno.test("dangling refs - the index's Authentication list marks a security sche
   )
   assert(parsed.type === 'oas')
 
-  const index = new TopIndex({
+  const index = new TopHeader({
     context: toGenerateContext({ oasDocument: parsed }),
     title: 'Dangling',
     version: undefined,
-    description: nothing,
+    description: undefined,
     servers: [],
     externalDocs: undefined,
     securitySchemes: parsed.value.components?.securitySchemes

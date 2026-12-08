@@ -1,26 +1,15 @@
-import {
-  List,
-  nothing,
-  SnippetBase,
-  type GenerateContextType,
-  type Nothing,
-  type OasResponse,
-  type OasHeader,
-  type OasLink,
-  type OasRef
-} from '@skmtc/core'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { OasResponse } from '@skmtc/core/OasResponse'
+import type { OasHeader } from '@skmtc/core/OasHeader'
+import type { OasLink } from '@skmtc/core/OasLink'
+import type { OasRef } from '@skmtc/core/OasRef'
+import { List } from '@skmtc/lang-typescript'
 import { Bullet } from './Bullet.ts'
-import { Name } from './Name.ts'
-import { Schema } from './Schema.ts'
-import { DocumentSchema } from './DocumentSchema.ts'
-import { DescriptionClause } from './Description.ts'
+import { Name, Schema, DocumentSchema, DescriptionClause, Heading, InlineCode, UnresolvedMarker, safeResolve } from '@skmtc/gen-md-types'
 import { toExampleBlock, type InlineExample, type JsonExample } from './Example.ts'
-import { Heading } from './Heading.ts'
-import { InlineCode } from './InlineCode.ts'
 import { MediaTypes } from './MediaTypes.ts'
-import { UnresolvedMarker } from './Unresolved.ts'
 import { toExample } from '../toExample.ts'
-import { safeResolve } from '../safeResolve.ts'
 import { toContent } from '../toContent.ts'
 
 type ResponsesArgs = {
@@ -36,15 +25,15 @@ type ResponsesArgs = {
  * code, with its description, schema and a collated example. Documenting the
  * error responses (their status codes and schemas), not just the success one,
  * is the highest-value content for an agent generating request and error
- * handling.
+ * handling. Its owner writes it only when the operation declares a response.
  */
 export class Responses extends SnippetBase {
-  blocks: List<Heading | ResponseEntry | UnresolvedResponseEntry>
+  blocks: List<(Heading | ResponseEntry | UnresolvedResponseEntry)[], '\n\n', 'none'>
 
   constructor({ context, responses, destinationPath }: ResponsesArgs) {
     super({ context })
 
-    this.blocks = new List<Heading | ResponseEntry | UnresolvedResponseEntry>(
+    this.blocks = new List<(Heading | ResponseEntry | UnresolvedResponseEntry)[], '\n\n', 'none'>(
       [
         new Heading({ context, level: 2, text: 'Responses' }),
         ...Object.entries(responses).map(([code, response]) => {
@@ -55,13 +44,8 @@ export class Responses extends SnippetBase {
             : new UnresolvedResponseEntry({ context, code })
         })
       ],
-      '\n\n'
+      { separator: '\n\n' }
     )
-  }
-
-  /** `nothing` when the operation declares no response. */
-  static from(args: ResponsesArgs): Responses | Nothing {
-    return Object.keys(args.responses).length === 0 ? nothing : new Responses(args)
   }
 
   override toString(): string {
@@ -91,59 +75,69 @@ type ResponseBlock =
  * has — its media types, its schema, its headers, its links and an example.
  */
 class ResponseEntry extends SnippetBase {
-  blocks: List<ResponseBlock>
+  blocks: List<ResponseBlock[], '\n\n', 'none'>
 
   constructor({ context, code, response, destinationPath }: ResponseEntryArgs) {
     const content = toContent(response.content)
 
     super({ context, stackTrail: content.schema?.stackTrail.clone() })
 
-    this.blocks = new List<ResponseBlock>(
+    const description = response.description?.trim()
+    const headers = Object.entries(response.headers ?? {})
+    const links = Object.entries(response.links ?? {})
+
+    this.blocks = new List<ResponseBlock[], '\n\n', 'none'>(
       [
         new Heading({
           context,
           level: 3,
-          text: new List<InlineCode | DescriptionClause>(
+          text: new List<(InlineCode | DescriptionClause)[], ' ', 'none'>(
             [
               new InlineCode({ context, value: code }),
-              DescriptionClause.from({ context, description: response.description })
+              description ? new DescriptionClause({ context, description }) : undefined
             ],
-            ' '
+            { separator: ' ' }
           )
         }),
-        MediaTypes.from({ context, mediaTypes: content.listedMediaTypes }),
+        content.listedMediaTypes.length > 0
+          ? new MediaTypes({ context, mediaTypes: content.listedMediaTypes })
+          : undefined,
         content.schema !== undefined
           ? new DocumentSchema({
               context,
-              schema: new Schema({ context, name: undefined, schema: content.schema, required: undefined, description: nothing }),
+              schema: new Schema({ context, name: undefined, schema: content.schema, required: undefined }),
               documentPath: destinationPath
             })
-          : nothing,
-        LabeledList.from({
-          context,
-          label: 'Headers',
-          items: Object.entries(response.headers).map(([name, header]) => {
-            const resolved = safeResolve(header)
+          : undefined,
+        headers.length > 0
+          ? new LabeledList({
+              context,
+              label: 'Headers',
+              items: headers.map(([name, header]) => {
+                const resolved = safeResolve(header)
 
-            return resolved !== undefined
-              ? new Header({ context, name, header: resolved, destinationPath })
-              : new UnresolvedEntry({ context, name })
-          })
-        }),
-        LabeledList.from({
-          context,
-          label: 'Links',
-          items: Object.entries(response.links).map(([name, link]) => {
-            const resolved = safeResolve(link)
+                return resolved !== undefined
+                  ? new Header({ context, name, header: resolved, destinationPath })
+                  : new UnresolvedEntry({ context, name })
+              })
+            })
+          : undefined,
+        links.length > 0
+          ? new LabeledList({
+              context,
+              label: 'Links',
+              items: links.map(([name, link]) => {
+                const resolved = safeResolve(link)
 
-            return resolved !== undefined
-              ? new Link({ context, name, link: resolved })
-              : new UnresolvedEntry({ context, name })
-          })
-        }),
+                return resolved !== undefined
+                  ? new Link({ context, name, link: resolved })
+                  : new UnresolvedEntry({ context, name })
+              })
+            })
+          : undefined,
         toExampleBlock({ context, example: toExample(content.schema) })
       ],
-      '\n\n'
+      { separator: '\n\n' }
     )
   }
 
@@ -171,9 +165,9 @@ class UnresolvedResponseEntry extends SnippetBase {
     this.heading = new Heading({
       context,
       level: 3,
-      text: new List<InlineCode | UnresolvedMarker>(
+      text: new List<(InlineCode | UnresolvedMarker)[], ' ', 'none'>(
         [new InlineCode({ context, value: code }), new UnresolvedMarker({ context })],
-        ' '
+        { separator: ' ' }
       )
     })
   }
@@ -193,7 +187,7 @@ type LabeledListArgs<Item> = {
 /** A bold label over a bullet list: `**Headers**`, then `- …` per item. */
 class LabeledList<Item extends SnippetBase> extends SnippetBase {
   label: string
-  items: List<Bullet<Item>>
+  items: List<Bullet<Item>[], '\n', 'none'>
 
   constructor({ context, label, items }: LabeledListArgs<Item>) {
     super({ context })
@@ -201,13 +195,8 @@ class LabeledList<Item extends SnippetBase> extends SnippetBase {
     this.label = label
     this.items = new List(
       items.map(item => new Bullet({ context, item })),
-      '\n'
+      { separator: '\n' }
     )
-  }
-
-  /** `nothing` when there are no items. */
-  static from<Item extends SnippetBase>(args: LabeledListArgs<Item>): LabeledList<Item> | Nothing {
-    return args.items.length === 0 ? nothing : new LabeledList(args)
   }
 
   override toString(): string {
@@ -248,7 +237,7 @@ type HeaderArgs = {
 }
 
 /** One part of a {@link Header}. */
-type HeaderPart = DocumentSchema | List<Name | DescriptionClause> | DeprecatedNote
+type HeaderPart = DocumentSchema | List<(Name | DescriptionClause)[], ' ', 'none'> | DeprecatedNote
 
 /**
  * One response header — its schema (name, type, required, description), or
@@ -256,12 +245,14 @@ type HeaderPart = DocumentSchema | List<Name | DescriptionClause> | DeprecatedNo
  * deprecated.
  */
 class Header extends SnippetBase {
-  parts: List<HeaderPart>
+  parts: List<HeaderPart[], ' ', 'none'>
 
   constructor({ context, name, header, destinationPath }: HeaderArgs) {
     super({ context, stackTrail: header.schema?.stackTrail.clone() })
 
-    this.parts = new List<HeaderPart>(
+    const description = header.description?.trim()
+
+    this.parts = new List<HeaderPart[], ' ', 'none'>(
       [
         header.schema !== undefined
           ? new DocumentSchema({
@@ -275,13 +266,16 @@ class Header extends SnippetBase {
               }),
               documentPath: destinationPath
             })
-          : new List<Name | DescriptionClause>(
-              [new Name({ context, name }), DescriptionClause.from({ context, description: header.description })],
-              ' '
+          : new List<(Name | DescriptionClause)[], ' ', 'none'>(
+              [
+                new Name({ context, name }),
+                description ? new DescriptionClause({ context, description }) : undefined
+              ],
+              { separator: ' ' }
             ),
-        header.deprecated === true ? new DeprecatedNote({ context }) : nothing
+        header.deprecated === true ? new DeprecatedNote({ context }) : undefined
       ],
-      ' '
+      { separator: ' ' }
     )
   }
 
@@ -316,20 +310,21 @@ type LinkArgs = {
  * the target operation (`operationId` or `operationRef`) and its description.
  */
 class Link extends SnippetBase {
-  parts: List<Name | LinkTarget | DescriptionClause>
+  parts: List<(Name | LinkTarget | DescriptionClause)[], ' ', 'none'>
 
   constructor({ context, name, link }: LinkArgs) {
     super({ context })
 
     const target = link.operationId ?? link.operationRef
+    const description = link.description?.trim()
 
-    this.parts = new List<Name | LinkTarget | DescriptionClause>(
+    this.parts = new List<(Name | LinkTarget | DescriptionClause)[], ' ', 'none'>(
       [
         new Name({ context, name }),
-        target !== undefined ? new LinkTarget({ context, target }) : nothing,
-        DescriptionClause.from({ context, description: link.description })
+        target !== undefined ? new LinkTarget({ context, target }) : undefined,
+        description ? new DescriptionClause({ context, description }) : undefined
       ],
-      ' '
+      { separator: ' ' }
     )
   }
 

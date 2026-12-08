@@ -1,19 +1,14 @@
-import { List, Nothing, nothing, SnippetBase, type GenerateContextType, type Maybe } from '@skmtc/core'
-import { Description } from './Description.ts'
-import { Heading } from './Heading.ts'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import { List } from '@skmtc/lang-typescript'
+import { Description, Heading } from '@skmtc/gen-md-types'
 
 type SummaryArgs = {
   context: GenerateContextType
-  /** The heading and the description: at least one is present. */
-  blocks: List<Heading | Description>
-}
-
-type SummaryFromArgs = {
-  context: GenerateContextType
-  /** The operation's summary: `nothing` when there is none. */
-  summary: Maybe<string>
-  /** The operation's description: `nothing` when there is none. */
-  description: Maybe<string>
+  /** The summary, trimmed; `undefined` when there is none. */
+  summary: string | undefined
+  /** The description, trimmed; `undefined` when there is none. */
+  description: string | undefined
 }
 
 /**
@@ -22,25 +17,18 @@ type SummaryFromArgs = {
  * only when the operation has it.
  */
 export class Summary extends SnippetBase {
-  blocks: List<Heading | Description>
+  blocks: List<(Heading | Description)[], '\n\n', 'none'>
 
-  constructor({ context, blocks }: SummaryArgs) {
+  constructor({ context, summary, description }: SummaryArgs) {
     super({ context })
 
-    this.blocks = blocks
-  }
-
-  /** `nothing` when the operation has neither a summary nor a description. */
-  static from({ context, summary, description }: SummaryFromArgs): Summary | Nothing {
-    const blocks = new List<Heading | Description>(
+    this.blocks = new List<(Heading | Description)[], '\n\n', 'none'>(
       [
-        Nothing.is(summary) ? nothing : new Heading({ context, level: 1, text: summary.trim() }),
-        Description.from({ context, description })
+        summary ? new Heading({ context, level: 1, text: summary }) : undefined,
+        description ? new Description({ context, description }) : undefined
       ],
-      '\n\n'
+      { separator: '\n\n' }
     )
-
-    return blocks.isNothing() ? nothing : new Summary({ context, blocks })
   }
 
   override toString(): string {

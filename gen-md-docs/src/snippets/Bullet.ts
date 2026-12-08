@@ -1,4 +1,6 @@
-import { SnippetBase, type GenerateContextType, type Stringable } from '@skmtc/core'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 type BulletArgs<Item> = {
   context: GenerateContextType

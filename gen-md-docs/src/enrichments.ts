@@ -1,4 +1,4 @@
-import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core'
+import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 
 export const toEnrichmentSchema = () => emptyEnrichmentSchema
 

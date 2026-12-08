@@ -1,33 +1,16 @@
-import {
-  List,
-  nothing,
-  SnippetBase,
-  type GenerateContextType,
-  type Nothing,
-  type OasOperation,
-  type OasParameter,
-  type OasParameterLocation
-} from '@skmtc/core'
-import { Name } from './Name.ts'
-import { Schema } from './Schema.ts'
-import { DocumentSchema } from './DocumentSchema.ts'
-import { DescriptionClause } from './Description.ts'
+import { SnippetBase } from '@skmtc/core/SnippetBase'
+import type { GenerateContextType } from '@skmtc/core/generate'
+import type { OasOperation } from '@skmtc/core/OasOperation'
+import type { OasParameter } from '@skmtc/core/OasParameter'
+import type { OasParameterLocation } from '@skmtc/core/OasParameterTypes'
+import { List } from '@skmtc/lang-typescript'
+import { Name, Schema, DocumentSchema, DescriptionClause, Heading, InlineCode, UnresolvedMarker, safeResolve, toSiteSchema } from '@skmtc/gen-md-types'
 import { toExampleBlock, type InlineExample, type JsonExample } from './Example.ts'
-import { Heading } from './Heading.ts'
-import { InlineCode } from './InlineCode.ts'
 import { MediaTypes } from './MediaTypes.ts'
-import { UnresolvedMarker } from './Unresolved.ts'
 import { toExample } from '../toExample.ts'
 import { toContent } from '../toContent.ts'
-import { safeResolve, toSiteSchema } from '../safeResolve.ts'
 
 type OperationParametersArgs = {
-  context: GenerateContextType
-  /** A group for each location that has parameters, then the ones whose `$ref` names nothing: at least one. */
-  sections: List<Parameters | UnresolvedParameters>
-}
-
-type OperationParametersFromArgs = {
   context: GenerateContextType
   operation: OasOperation
   /** The document the parameters are written in. */
@@ -57,38 +40,28 @@ const PARAMETER_GROUPS: ParameterGroup[] = [
  */
 export class OperationParameters extends SnippetBase {
   /** A group for each location that has parameters, then the ones whose `$ref` names nothing. */
-  sections: List<Parameters | UnresolvedParameters>
+  sections: List<(Parameters | UnresolvedParameters)[], '\n\n', 'none'>
 
-  constructor({ context, sections }: OperationParametersArgs) {
+  constructor({ context, operation, destinationPath }: OperationParametersArgs) {
     super({ context })
 
-    this.sections = sections
-  }
-
-  /** `nothing` when the operation has no parameters. */
-  static from({ context, operation, destinationPath }: OperationParametersFromArgs): OperationParameters | Nothing {
     const parameters = operation.toEffectiveParameters()
     const resolved = parameters.flatMap(parameter => safeResolve(parameter) ?? [])
     const unresolvedRefs = parameters.flatMap(parameter =>
       parameter.isRef() && safeResolve(parameter) === undefined ? [parameter.$ref] : []
     )
 
-    const sections = new List<Parameters | UnresolvedParameters>(
+    this.sections = new List<(Parameters | UnresolvedParameters)[], '\n\n', 'none'>(
       [
-        ...PARAMETER_GROUPS.map(({ title, location }) =>
-          Parameters.from({
-            context,
-            title,
-            parameters: resolved.filter(parameter => parameter.location === location),
-            destinationPath
-          })
-        ),
-        UnresolvedParameters.from({ context, refs: unresolvedRefs })
-      ],
-      '\n\n'
-    )
+        ...PARAMETER_GROUPS.map(({ title, location }) => {
+          const located = resolved.filter(parameter => parameter.location === location)
 
-    return sections.isNothing() ? nothing : new OperationParameters({ context, sections })
+          return located.length > 0 ? new Parameters({ context, title, parameters: located, destinationPath }) : undefined
+        }),
+        unresolvedRefs.length > 0 ? new UnresolvedParameters({ context, refs: unresolvedRefs }) : undefined
+      ],
+      { separator: '\n\n' }
+    )
   }
 
   override toString(): string {
@@ -110,23 +83,18 @@ type ParametersArgs = {
  * the Markdown counterpart of the docs viewer's `Parameters`.
  */
 export class Parameters extends SnippetBase {
-  blocks: List<Heading | Parameter>
+  blocks: List<(Heading | Parameter)[], '\n\n', 'none'>
 
   constructor({ context, title, parameters, destinationPath }: ParametersArgs) {
     super({ context })
 
-    this.blocks = new List<Heading | Parameter>(
+    this.blocks = new List<(Heading | Parameter)[], '\n\n', 'none'>(
       [
         new Heading({ context, level: 2, text: title }),
         ...parameters.map(parameter => new Parameter({ context, parameter, destinationPath }))
       ],
-      '\n\n'
+      { separator: '\n\n' }
     )
-  }
-
-  /** `nothing` when the location has no parameters. */
-  static from(args: ParametersArgs): Parameters | Nothing {
-    return args.parameters.length === 0 ? nothing : new Parameters(args)
   }
 
   override toString(): string {
@@ -147,7 +115,7 @@ type UnresolvedParametersArgs = {
  */
 class UnresolvedParameters extends SnippetBase {
   heading: Heading
-  lines: List<UnresolvedParameter>
+  lines: List<UnresolvedParameter[], '\n', 'none'>
 
   constructor({ context, refs }: UnresolvedParametersArgs) {
     super({ context })
@@ -155,13 +123,8 @@ class UnresolvedParameters extends SnippetBase {
     this.heading = new Heading({ context, level: 2, text: 'Parameters' })
     this.lines = new List(
       refs.map(ref => new UnresolvedParameter({ context, ref })),
-      '\n'
+      { separator: '\n' }
     )
-  }
-
-  /** `nothing` when each parameter's `$ref` names a parameter. */
-  static from({ context, refs }: UnresolvedParametersArgs): UnresolvedParameters | Nothing {
-    return refs.length === 0 ? nothing : new UnresolvedParameters({ context, refs })
   }
 
   override toString(): string {
@@ -201,7 +164,7 @@ type ParameterArgs = {
 /** One block of a {@link Parameter}. */
 type ParameterBlock =
   | DocumentSchema
-  | List<Name | DescriptionClause>
+  | List<(Name | DescriptionClause)[], ' ', 'none'>
   | MediaTypes
   | ParameterNote
   | JsonExample
@@ -217,8 +180,9 @@ type ParameterBlock =
  * neither falls back to its bold name and description.
  */
 class Parameter extends SnippetBase {
-  blocks: List<ParameterBlock>
+  blocks: List<ParameterBlock[], '\n\n', 'none'>
 
+  // deno-lint-ignore skmtc/complexity -- predates the rule (lint-plugin 0.1.3); split it in its own change
   constructor({ context, parameter, destinationPath }: ParameterArgs) {
     super({ context, stackTrail: parameter.stackTrail.clone() })
 
@@ -227,10 +191,16 @@ class Parameter extends SnippetBase {
         ? toContent(parameter.content)
         : undefined
     const schema = parameter.schema ?? content?.schema
+    const description = parameter.description?.trim()
     const site = schema !== undefined ? toSiteSchema(schema) : undefined
     const type = site?.type === 'schema' ? site.schema.type : undefined
+    const note = new ParameterNote({
+      context,
+      parameter,
+      serializes: content === undefined && (type === 'array' || type === 'object')
+    })
 
-    this.blocks = new List<ParameterBlock>(
+    this.blocks = new List<ParameterBlock[], '\n\n', 'none'>(
       [
         schema !== undefined
           ? new DocumentSchema({
@@ -244,22 +214,20 @@ class Parameter extends SnippetBase {
               }),
               documentPath: destinationPath
             })
-          : new List<Name | DescriptionClause>(
+          : new List<(Name | DescriptionClause)[], ' ', 'none'>(
               [
                 new Name({ context, name: parameter.name }),
-                DescriptionClause.from({ context, description: parameter.description })
+                description ? new DescriptionClause({ context, description }) : undefined
               ],
-              ' '
+              { separator: ' ' }
             ),
-        MediaTypes.from({ context, mediaTypes: content?.listedMediaTypes ?? [] }),
-        ParameterNote.from({
-          context,
-          parameter,
-          serializes: content === undefined && (type === 'array' || type === 'object')
-        }),
+        content !== undefined && content.listedMediaTypes.length > 0
+          ? new MediaTypes({ context, mediaTypes: content.listedMediaTypes })
+          : undefined,
+        note.parts.values.length > 0 ? note : undefined,
         toExampleBlock({ context, example: toExample(schema) })
       ],
-      '\n\n'
+      { separator: '\n\n' }
     )
   }
 
@@ -283,8 +251,9 @@ type ParameterNoteArgs = {
  * leaves those out. Its owner writes it only when it has a part.
  */
 class ParameterNote extends SnippetBase {
-  parts: List<string | ParameterStyle | Explode>
+  parts: List<(string | ParameterStyle | Explode)[], ', ', 'none'>
 
+  // deno-lint-ignore skmtc/complexity -- predates the rule (lint-plugin 0.1.3); split it in its own change
   constructor({ context, parameter, serializes }: ParameterNoteArgs) {
     super({ context })
 
@@ -294,19 +263,15 @@ class ParameterNote extends SnippetBase {
     const style = serializes && parameter.style !== defaultStyle ? parameter.style : undefined
     const explode = serializes && parameter.explode !== defaultExplode ? parameter.explode : undefined
 
-    this.parts = new List<string | ParameterStyle | Explode>([
-      parameter.deprecated === true ? 'deprecated' : nothing,
-      style !== undefined ? new ParameterStyle({ context, style }) : nothing,
-      explode !== undefined ? new Explode({ context, exploded: explode }) : nothing,
-      parameter.allowReserved === true ? 'allows reserved characters' : nothing
-    ])
-  }
-
-  /** `nothing` when the note has no part. */
-  static from(args: ParameterNoteArgs): ParameterNote | Nothing {
-    const note = new ParameterNote(args)
-
-    return note.parts.isNothing() ? nothing : note
+    this.parts = new List<(string | ParameterStyle | Explode)[], ', ', 'none'>(
+      [
+        parameter.deprecated === true ? 'deprecated' : undefined,
+        style !== undefined ? new ParameterStyle({ context, style }) : undefined,
+        explode !== undefined ? new Explode({ context, exploded: explode }) : undefined,
+        parameter.allowReserved === true ? 'allows reserved characters' : undefined
+      ],
+      { separator: ', ' }
+    )
   }
 
   override toString(): string {

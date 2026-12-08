@@ -1,6 +1,8 @@
-import { StackTrail, toArtifacts } from '@skmtc/core'
+import { StackTrail } from '@skmtc/core/StackTrail'
+import { toArtifacts } from '@skmtc/core/toArtifacts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { mdDocsEntry } from '../../src/mod.ts'
+import { mdTypesEntry } from '@skmtc/gen-md-types'
 
 export const kitchenSinkBasePath = 'api'
 
@@ -290,8 +292,8 @@ export const kitchenSinkDocument: OpenAPIV3.Document = {
   }
 }
 
-/** Run the generator over the kitchen-sink document. */
-export const runKitchenSink = () =>
+/** Run the generator over the kitchen-sink document; with `onArtifact`, file by file as each is complete. */
+export const runKitchenSink = (onArtifact?: (path: string, content: string) => void) =>
   toArtifacts({
     traceId: 'kitchen-sink',
     spanId: 'run',
@@ -304,6 +306,9 @@ export const runKitchenSink = () =>
     silent: true,
     toGeneratorConfigMap: () => ({
       // @ts-expect-error - factory-emitted transform is monomorphic over Acc
-      '@skmtc/gen-md-docs': mdDocsEntry
-    })
+      '@skmtc/gen-md-docs': mdDocsEntry,
+      // @ts-expect-error - factory-emitted transform is monomorphic over Acc
+      '@skmtc/gen-md-types': mdTypesEntry
+    }),
+    onArtifact
   })
