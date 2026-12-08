@@ -842,6 +842,20 @@ raw-value design can have that structure too.
 5. **`new Present(x)` where code makes a `Maybe` by hand.** 5 places in core
    source, 1 in gen-cli.
 
+### Decided (owner, 2026-12-08)
+
+- The input of an OAS class stays `Maybe<T>`. A type `T | Maybe<T>` gives
+  three ways to pass one value, and only test code gets a benefit.
+- Cost 2 (checks that compile and stop matching) is a minor issue and does
+  not stop the design. It stays in this list.
+- The memory cost is acceptable. One run on the Cloudflare document makes
+  about 137,000 `Present` objects (about 115,000 in the parse, 22,000 in
+  gen-cli), and RSS goes from 570 MB to 576 MB. The measure script parses
+  the document two times, so its count of 251,953 is too high.
+- A design is judged on three things: it is simple, most of all in a
+  customer's generator; it is consistent and has no edge cases; it is fast
+  and uses the least memory.
+
 ### Open
 
 - The input of an OAS class. It is `Maybe<T>`, so a test writes
