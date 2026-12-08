@@ -15,14 +15,12 @@ export const toContentsEntry = (operation: OasOperation, documentPath: string): 
   const slash = link.lastIndexOf('/')
 
   return {
-    tags: operation.tags ?? [],
+    tags: operation.tags,
     tagFolder: toTagFolder(operation),
     file: slash >= 0 ? link.slice(slash + 1) : link,
     link,
     title:
-      operation.summary ??
-      operation.operationId ??
-      `${operation.method.toUpperCase()} ${operation.path}`,
+      operation.summary.valueOr(operation.operationId ?? `${operation.method.toUpperCase()} ${operation.path}`),
     method: operation.method.toUpperCase(),
     path: operation.path,
     operationId: operation.operationId

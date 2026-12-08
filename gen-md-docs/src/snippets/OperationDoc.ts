@@ -1,5 +1,6 @@
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { nothing } from '@skmtc/core/Nothing'
 import { OperationDocBase, type OperationDocOptions } from '../base.ts'
 import type { EnrichmentSchema } from '../enrichments.ts'
 import { Frontmatter } from './Frontmatter.ts'
@@ -35,7 +36,7 @@ type OperationBlock =
  * document is self-contained and lookup-free.
  */
 export class OperationDoc extends OperationDocBase {
-  blocks: List<OperationBlock[], '\n\n', 'none'>
+  blocks: List<OperationBlock>
 
   // deno-lint-ignore skmtc/complexity -- predates the rule (lint-plugin 0.1.3); split it in its own change
   constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema, OperationDocOptions>) {
@@ -44,31 +45,30 @@ export class OperationDoc extends OperationDocBase {
     const { context, operation, settings } = args
     const destinationPath = settings.exportPath
     const document = context.document.type === 'oas' ? context.document.value : undefined
-    const summary = operation.summary?.trim()
-    const description = operation.description?.trim()
-    const security = operation.security ?? document?.security ?? []
+    const { summary, description } = operation
+    const security = operation.security.valueOr(document?.security ?? [])
     // OpenAPI: an operation's servers replace its path item's, which replace the document's.
-    const servers = operation.servers ?? operation.pathItem?.servers ?? document?.servers ?? []
+    const servers = operation.servers.or(operation.pathItem?.servers ?? nothing).valueOr(document?.servers ?? [])
     const parameters = new OperationParameters({ context, operation, destinationPath })
 
-    this.blocks = new List<OperationBlock[], '\n\n', 'none'>(
+    this.blocks = new List<OperationBlock>(
       [
         new Frontmatter({ context, operation, servers: servers.map(server => server.url) }),
-        summary || description ? new Summary({ context, summary, description }) : undefined,
+        summary.isNothing() && description.isNothing() ? nothing : new Summary({ context, summary, description }),
         new PathMethod({ context, method: operation.method, path: operation.path }),
         operation.externalDocs !== undefined
           ? new ExternalDocs({ context, externalDocs: operation.externalDocs })
-          : undefined,
+          : nothing,
         security.length > 0
           ? new Security({ context, security, securitySchemes: document?.components?.securitySchemes })
-          : undefined,
-        parameters.sections.values.length > 0 ? parameters : undefined,
+          : nothing,
+        parameters.sections.isNothing() ? nothing : parameters,
         toRequestBodySection({ context, requestBody: operation.requestBody, destinationPath }),
         Object.keys(operation.responses).length > 0
           ? new Responses({ context, responses: operation.responses, destinationPath })
-          : undefined
+          : nothing
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 

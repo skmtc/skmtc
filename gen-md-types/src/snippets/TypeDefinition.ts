@@ -4,7 +4,8 @@ import type { ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { OasDocument } from '@skmtc/core/OasDocument'
 import type { OasRef } from '@skmtc/core/OasRef'
 import type { OasSchema } from '@skmtc/core/OasSchema'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { nothing } from '@skmtc/core/Nothing'
 import { TypeDefinitionBase, type TypeDefinitionOptions } from '../base.ts'
 import type { EnrichmentSchema } from '../enrichments.ts'
 import { isExpandable } from '../expandable.ts'
@@ -25,21 +26,21 @@ import { TypeTitle } from './ComponentName.ts'
  * define the types the object links to.
  */
 export class TypeDefinition extends TypeDefinitionBase {
-  blocks: List<(Heading | TypeContent | PageLink)[], '\n\n', 'none'>
+  blocks: List<Heading | TypeContent | PageLink>
 
   constructor(args: ModelProjectionArgs<EnrichmentSchema, TypeDefinitionOptions>) {
     super(args)
 
     const { context, ref, settings } = args
 
-    this.blocks = new List<(Heading | TypeContent | PageLink)[], '\n\n', 'none'>(
+    this.blocks = new List<Heading | TypeContent | PageLink>(
       [
         new Heading({ context, level: 3, text: new TypeTitle({ context, ref }) }),
         isExpandable({ context, ref })
           ? new PageLink({ context, ref, documentPath: settings.exportPath })
           : new TypeContent({ context, ref, documentPath: settings.exportPath })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -62,7 +63,7 @@ type TypeContentArgs = {
  * defined in turn. (`context.resolveSchemaRefOnce` looks one step past the
  * component, which for an alias is what it names.)
  */
-export class TypeContent extends List<(DocumentSchema | ExternalDocs)[], '\n\n', 'none'> {
+export class TypeContent extends List<DocumentSchema | ExternalDocs> {
   constructor({ context, ref, documentPath }: TypeContentArgs) {
     const component =
       context.document.type === 'oas' ? toTypeSchema(context.document.value, ref) : undefined
@@ -77,9 +78,9 @@ export class TypeContent extends List<(DocumentSchema | ExternalDocs)[], '\n\n',
     super(
       [
         new DocumentSchema({ context, schema: toTypeRows({ context, ref, component }), documentPath }),
-        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : undefined
+        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : nothing
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 }

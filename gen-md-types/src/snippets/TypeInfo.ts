@@ -3,15 +3,18 @@ import type { GenerateContextType } from '@skmtc/core/generate'
 import type { OasSchema } from '@skmtc/core/OasSchema'
 import type { OasRef } from '@skmtc/core/OasRef'
 import type { RefParts } from '@skmtc/core/refFns'
-import { List } from '@skmtc/lang-typescript'
-import { Enums } from './Enums.ts'
+import { Group } from '@skmtc/core/Group'
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import {
   ArrayConstraints,
+  type ConstraintItem,
   Constraints,
   NumberConstraints,
   ObjectConstraints,
   StringConstraints
 } from './Constraints.ts'
+import { InlineCode } from './InlineCode.ts'
 import { UnresolvedMarker } from './Unresolved.ts'
 import { ComponentName } from './ComponentName.ts'
 import { toSiteSchema } from '../safeResolve.ts'
@@ -70,7 +73,8 @@ export class TypeName extends SnippetBase {
 }
 
 type ModifiersArgs = {
-  format?: string
+  /** `nothing` for a type that has no format. */
+  format?: Maybe<string>
   nullable?: boolean
   required: boolean | undefined
   deprecated?: boolean
@@ -79,38 +83,44 @@ type ModifiersArgs = {
 }
 
 /** A schema's format and flags, space-separated: `date-time nullable required read-only`. */
-export class Modifiers extends List<string[], ' ', 'none'> {
-  constructor({ format, nullable, required, deprecated, readOnly, writeOnly }: ModifiersArgs) {
+export class Modifiers extends List<string> {
+  constructor({ format = nothing, nullable, required, deprecated, readOnly, writeOnly }: ModifiersArgs) {
     super(
       [
-        format === '' ? undefined : format,
-        nullable === true ? 'nullable' : undefined,
-        required === true ? 'required' : undefined,
-        deprecated === true ? 'deprecated' : undefined,
-        readOnly === true ? 'read-only' : undefined,
-        writeOnly === true ? 'write-only' : undefined
+        format.map(text => (text === '' ? nothing : text)),
+        nullable === true ? 'nullable' : nothing,
+        required === true ? 'required' : nothing,
+        deprecated === true ? 'deprecated' : nothing,
+        readOnly === true ? 'read-only' : nothing,
+        writeOnly === true ? 'write-only' : nothing
       ],
-      { separator: ' ' }
+      ' '
     )
   }
 }
 
 type TypeFacetsArgs = {
+  context: GenerateContextType
   modifiers: Modifiers
-  /** `undefined` for a type that has no allowed values: a union, an intersection, an unknown. */
-  enums: Enums | undefined
+  /** `nothing` for a type that has no allowed values: a union, an intersection, an unknown. */
+  enums: Maybe<readonly unknown[]>
   constraints: Constraints
 }
 
 /**
  * What a type annotation shows after the type: its modifiers, its allowed
- * values ({@link Enums}) and its {@link Constraints}, each only when it has any.
+ * values as inline code (``(`active`, `inactive`)``) and its
+ * {@link Constraints} (`(min length: 3)`), each only when it has any.
  */
-export class TypeFacets extends List<(Modifiers | Enums | Constraints)[], ' ', 'none'> {
-  constructor({ modifiers, enums, constraints }: TypeFacetsArgs) {
+export class TypeFacets extends List<Modifiers | Group<InlineCode> | Group<ConstraintItem>> {
+  constructor({ context, modifiers, enums, constraints }: TypeFacetsArgs) {
     super(
-      [modifiers, enums, constraints].filter(group => group !== undefined && group.values.length > 0),
-      { separator: ' ' }
+      [
+        modifiers,
+        Group.from(List.from(enums, value => new InlineCode({ context, value: String(value) })), '(', ')'),
+        Group.from(constraints, '(', ')')
+      ],
+      ' '
     )
   }
 }
@@ -129,6 +139,7 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
   switch (schema.type) {
     case 'string':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({
           format: schema.format,
           nullable: schema.nullable,
@@ -137,12 +148,13 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
           readOnly: schema.readOnly,
           writeOnly: schema.writeOnly
         }),
-        enums: new Enums({ context, enums: schema.enums ?? [] }),
+        enums: schema.enums,
         constraints: new StringConstraints({ context, schema })
       })
     case 'number':
     case 'integer':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({
           format: schema.format,
           nullable: schema.nullable,
@@ -151,11 +163,12 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
           readOnly: schema.readOnly,
           writeOnly: schema.writeOnly
         }),
-        enums: new Enums({ context, enums: schema.enums ?? [] }),
+        enums: schema.enums,
         constraints: new NumberConstraints({ context, schema })
       })
     case 'array':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({
           nullable: schema.nullable,
           required,
@@ -163,11 +176,12 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
           readOnly: schema.readOnly,
           writeOnly: schema.writeOnly
         }),
-        enums: new Enums({ context, enums: schema.enums ?? [] }),
+        enums: schema.enums,
         constraints: new ArrayConstraints({ context, schema })
       })
     case 'object':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({
           nullable: schema.nullable,
           required,
@@ -175,11 +189,12 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
           readOnly: schema.readOnly,
           writeOnly: schema.writeOnly
         }),
-        enums: new Enums({ context, enums: schema.enums ?? [] }),
+        enums: schema.enums,
         constraints: new ObjectConstraints({ context, schema })
       })
     case 'boolean':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({
           nullable: schema.nullable,
           required,
@@ -187,21 +202,23 @@ const toTypeFacets = ({ context, schema, required }: ToTypeFacetsArgs): TypeFace
           readOnly: schema.readOnly,
           writeOnly: schema.writeOnly
         }),
-        enums: new Enums({ context, enums: schema.enums ?? [] }),
+        enums: schema.enums,
         constraints: new Constraints({ context, values: [], defaultValue: schema.default })
       })
     case 'union':
     case 'intersection':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({ nullable: schema.nullable, required }),
-        enums: undefined,
+        enums: nothing,
         constraints: new Constraints({ context, values: [], defaultValue: schema.default })
       })
     case 'unknown':
       return new TypeFacets({
+        context,
         modifiers: new Modifiers({ nullable: schema.nullable, required }),
-        enums: undefined,
-        constraints: new Constraints({ context, values: [], defaultValue: undefined })
+        enums: nothing,
+        constraints: new Constraints({ context, values: [], defaultValue: nothing })
       })
     default: {
       const _exhaustive: never = schema
@@ -226,7 +243,7 @@ type TypeInfoArgs = {
  * `` `string` required (min length: 3, pattern: `^[a-z]+$`) ``.
  */
 export class TypeInfo extends SnippetBase {
-  annotation: List<(TypeName | TypeFacets | UnresolvedMarker)[], ' ', 'none'>
+  annotation: List<TypeName | TypeFacets | UnresolvedMarker>
   /** The component schemas the annotation links to. */
   links: RefParts[]
 
@@ -238,14 +255,7 @@ export class TypeInfo extends SnippetBase {
 
     this.links = typeName.links
 
-    this.annotation = new List(
-      [
-        typeName,
-        facets.values.length > 0 ? facets : undefined,
-        typeName.unresolved ? new UnresolvedMarker({ context }) : undefined
-      ],
-      { separator: ' ' }
-    )
+    this.annotation = new List([typeName, facets, typeName.unresolved ? new UnresolvedMarker({ context }) : nothing], ' ')
   }
 
   override toString(): string {
@@ -266,7 +276,7 @@ type UnresolvedTypeInfoArgs = {
  * facets or link to show. Example: `` `Missing` required (unresolved $ref) ``.
  */
 export class UnresolvedTypeInfo extends SnippetBase {
-  annotation: List<(TypeName | string | UnresolvedMarker)[], ' ', 'none'>
+  annotation: List<TypeName | string | UnresolvedMarker>
   /** The component schemas the annotation links to: none, as its `$ref` names nothing. */
   links: RefParts[]
 
@@ -276,14 +286,7 @@ export class UnresolvedTypeInfo extends SnippetBase {
     const typeName = new TypeName({ context, schema })
 
     this.links = typeName.links
-    this.annotation = new List(
-      [
-        typeName,
-        required === true ? 'required' : undefined,
-        new UnresolvedMarker({ context })
-      ],
-      { separator: ' ' }
-    )
+    this.annotation = new List([typeName, required === true ? 'required' : nothing, new UnresolvedMarker({ context })], ' ')
   }
 
   override toString(): string {
@@ -305,7 +308,7 @@ type AliasTypeInfoArgs = {
  * Example: `` [`AccountId`](#type-account_id) required ``.
  */
 export class AliasTypeInfo extends SnippetBase {
-  annotation: List<(TypeName | string)[], ' ', 'none'>
+  annotation: List<TypeName | string>
   /** The component schemas the annotation links to: the alias. */
   links: RefParts[]
 
@@ -315,7 +318,7 @@ export class AliasTypeInfo extends SnippetBase {
     const typeName = new TypeName({ context, schema })
 
     this.links = typeName.links
-    this.annotation = new List([typeName, required === true ? 'required' : undefined], { separator: ' ' })
+    this.annotation = new List([typeName, required === true ? 'required' : nothing], ' ')
   }
 
   override toString(): string {

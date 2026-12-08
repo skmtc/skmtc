@@ -5,6 +5,7 @@ import { TopHeader } from '../../src/snippets/DocsContents.ts'
 import { toSchemeDetail, toSchemeKind } from '../../src/snippets/SecuritySchemes.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
+import { nothing } from '@skmtc/core/Nothing'
 
 /** A document with one scheme of each type, and one operation that names each, or none. */
 const parse = () => {
@@ -51,7 +52,7 @@ Deno.test('Security - names each scheme by its kind, and a requirement that dema
 
   const security = new Security({
     context: toGenerateContext({ oasDocument: parsed }),
-    security: operation.security ?? [],
+    security: operation.security.valueOr([]),
     securitySchemes: parsed.value.components?.securitySchemes
   })
 
@@ -75,7 +76,7 @@ Deno.test("TopHeader - the Authentication list gives each OAuth2 flow's URLs and
     context: toGenerateContext({ oasDocument: parsed }),
     title: 'Schemes',
     version: undefined,
-    description: undefined,
+    description: nothing,
     servers: [],
     externalDocs: undefined,
     securitySchemes: parsed.value.components?.securitySchemes
@@ -97,7 +98,7 @@ Deno.test("TopHeader - the Authentication list gives each OAuth2 flow's URLs and
 
 // As if core had added a type after these were written.
 const unknownScheme = () =>
-  Object.assign(new OasApiKeySecurityScheme({ name: 'key', in: 'header' }), { type: 'mutualTLS' })
+  Object.assign(new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header' }), { type: 'mutualTLS' })
 
 Deno.test('toSchemeKind - a security scheme type it has no case for fails and names the type', () => {
   assertThrows(

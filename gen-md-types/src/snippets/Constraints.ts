@@ -5,7 +5,8 @@ import type { OasInteger } from '@skmtc/core/OasInteger'
 import type { OasNumber } from '@skmtc/core/OasNumber'
 import type { OasObject } from '@skmtc/core/OasObject'
 import type { OasString } from '@skmtc/core/OasString'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import { InlineCode } from './InlineCode.ts'
 
 type ConstraintArgs = {
@@ -78,29 +79,28 @@ export type ConstraintItem = Constraint | Bound | UniqueItems
 
 type ConstraintsArgs = {
   context: GenerateContextType
-  /** The constraints of the schema's type, in order: `undefined` for one it does not set. */
-  values: (ConstraintItem | undefined)[]
-  /** The schema's `default`. It is not written when it is `undefined` or `null`. */
-  defaultValue: unknown
+  /** The constraints of the schema's type, in order: `nothing` for one it does not set. */
+  values: Maybe<ConstraintItem>[]
+  /** The schema's `default`. It is not written when it is `nothing` or `null`. */
+  defaultValue: Maybe<unknown>
 }
 
 /**
- * The validation constraints a schema carries, then its default, as one
- * group an agent needs to build a valid value: ``(min length: 3, default: `guest`)``.
- * Renders the empty string when there are none.
+ * The validation constraints a schema carries, then its default, which an
+ * agent needs to build a valid value: ``min length: 3, default: `guest` ``.
+ * `TypeFacets` writes them between `(` and `)`, and leaves them out when
+ * there are none.
  */
-export class Constraints extends List<ConstraintItem[], ', ', '()'> {
+export class Constraints extends List<ConstraintItem> {
   constructor({ context, values, defaultValue }: ConstraintsArgs) {
-    const defaultConstraint =
-      defaultValue === undefined || defaultValue === null
-        ? undefined
-        : new Constraint({
-            context,
-            label: 'default',
-            value: new InlineCode({ context, value: String(defaultValue) })
-          })
-
-    super([...values, defaultConstraint], { separator: ', ', bookends: '()', skipEmpty: true })
+    super([
+      ...values,
+      defaultValue.map(value =>
+        value === null
+          ? nothing
+          : new Constraint({ context, label: 'default', value: new InlineCode({ context, value: String(value) }) })
+      )
+    ])
   }
 }
 
@@ -115,15 +115,11 @@ export class StringConstraints extends Constraints {
     super({
       context,
       values: [
-        schema.minLength !== undefined
-          ? new Constraint({ context, label: 'min length', value: schema.minLength })
-          : undefined,
-        schema.maxLength !== undefined
-          ? new Constraint({ context, label: 'max length', value: schema.maxLength })
-          : undefined,
-        schema.pattern !== undefined
-          ? new Constraint({ context, label: 'pattern', value: new InlineCode({ context, value: schema.pattern }) })
-          : undefined
+        schema.minLength.map(value => new Constraint({ context, label: 'min length', value })),
+        schema.maxLength.map(value => new Constraint({ context, label: 'max length', value })),
+        schema.pattern.map(
+          value => new Constraint({ context, label: 'pattern', value: new InlineCode({ context, value }) })
+        )
       ],
       defaultValue: schema.default
     })
@@ -141,15 +137,13 @@ export class NumberConstraints extends Constraints {
     super({
       context,
       values: [
-        schema.minimum !== undefined
-          ? new Bound({ context, label: 'minimum', value: schema.minimum, exclusive: schema.exclusiveMinimum === true })
-          : undefined,
-        schema.maximum !== undefined
-          ? new Bound({ context, label: 'maximum', value: schema.maximum, exclusive: schema.exclusiveMaximum === true })
-          : undefined,
-        schema.multipleOf !== undefined
-          ? new Constraint({ context, label: 'multiple of', value: schema.multipleOf })
-          : undefined
+        schema.minimum.map(
+          value => new Bound({ context, label: 'minimum', value, exclusive: schema.exclusiveMinimum === true })
+        ),
+        schema.maximum.map(
+          value => new Bound({ context, label: 'maximum', value, exclusive: schema.exclusiveMaximum === true })
+        ),
+        schema.multipleOf.map(value => new Constraint({ context, label: 'multiple of', value }))
       ],
       defaultValue: schema.default
     })
@@ -170,15 +164,11 @@ export class ArrayConstraints extends Constraints {
     super({
       context,
       values: [
-        schema.minItems !== undefined
-          ? new Constraint({ context, label: 'min items', value: schema.minItems })
-          : undefined,
-        schema.maxItems !== undefined
-          ? new Constraint({ context, label: 'max items', value: schema.maxItems })
-          : undefined,
-        schema.uniqueItems === true ? new UniqueItems({ context }) : undefined
+        schema.minItems.map(value => new Constraint({ context, label: 'min items', value })),
+        schema.maxItems.map(value => new Constraint({ context, label: 'max items', value })),
+        schema.uniqueItems === true ? new UniqueItems({ context }) : nothing
       ],
-      defaultValue: undefined
+      defaultValue: nothing
     })
   }
 }
@@ -194,12 +184,8 @@ export class ObjectConstraints extends Constraints {
     super({
       context,
       values: [
-        schema.minProperties !== undefined
-          ? new Constraint({ context, label: 'min properties', value: schema.minProperties })
-          : undefined,
-        schema.maxProperties !== undefined
-          ? new Constraint({ context, label: 'max properties', value: schema.maxProperties })
-          : undefined
+        schema.minProperties.map(value => new Constraint({ context, label: 'min properties', value })),
+        schema.maxProperties.map(value => new Constraint({ context, label: 'max properties', value }))
       ],
       defaultValue: schema.default
     })

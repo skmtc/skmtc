@@ -4,7 +4,9 @@ import type { OasSchema } from '@skmtc/core/OasSchema'
 import type { OasRef } from '@skmtc/core/OasRef'
 import type { OasObject } from '@skmtc/core/OasObject'
 import type { RefParts } from '@skmtc/core/refFns'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
+import { toProse } from '@skmtc/core/toProse'
 import { Name } from './Name.ts'
 import { AliasTypeInfo, TypeInfo, UnresolvedTypeInfo } from './TypeInfo.ts'
 import { DescriptionClause } from './Description.ts'
@@ -16,7 +18,7 @@ type SchemaArgs = {
   schema: OasSchema | OasRef<'schema'>
   required: boolean | undefined
   /** An external description (e.g. a parameter's), used in place of the schema's own when present. */
-  description?: string
+  description?: Maybe<string>
   depth?: number
 }
 
@@ -39,38 +41,39 @@ type SchemaRowPart = Name | TypeInfo | AliasTypeInfo | UnresolvedTypeInfo | Titl
  */
 export class Schema extends SnippetBase {
   /** The row, then the children's rows when it has any. */
-  lines: List<(List<SchemaRowPart[], ' ', 'none'> | Properties)[], '\n', 'none'>
+  lines: List<List<SchemaRowPart> | Properties>
   /** The component schemas the rows link to, in order; a type linked twice is listed twice. */
   links: RefParts[]
 
-  constructor({ context, name, schema, required, description, depth = 0 }: SchemaArgs) {
+  constructor({ context, name, schema, required, description = nothing, depth = 0 }: SchemaArgs) {
     super({ context, stackTrail: schema.stackTrail.clone() })
 
     const site = toSiteSchema(schema)
     // What the row reads its title and description from: the schema it shows,
     // or, for an alias or a `$ref` that names nothing, the keywords next to the `$ref`.
     const shown = site.type === 'schema' ? site.schema : schema
-    const title = shown.title
-    const descriptionText = (description ?? shown.description)?.trim()
+    // Core keeps the keywords next to a `$ref` as the document has them.
+    const title = shown.isRef() ? toProse(shown.title) : shown.title
+    const text = description.or(shown.isRef() ? toProse(shown.description) : shown.description)
     const expansion = toExpansion(schema)
     const typeInfo = toSiteTypeInfo({ context, schema, required, site })
-    const properties = expansion.length > 0 ? new Properties({ context, properties: expansion, depth }) : undefined
+    const properties = expansion.length > 0 ? new Properties({ context, properties: expansion, depth }) : nothing
 
-    this.links = [...typeInfo.links, ...(properties?.links ?? [])]
+    this.links = [...typeInfo.links, ...properties.map(({ links }) => links).valueOr([])]
     this.lines = new List(
       [
-        new List<SchemaRowPart[], ' ', 'none'>(
+        new List<SchemaRowPart>(
           [
-            name ? new Name({ context, name }) : undefined,
+            name ? new Name({ context, name }) : nothing,
             typeInfo,
-            title ? new Title({ context, title }) : undefined,
-            descriptionText ? new DescriptionClause({ context, description: descriptionText }) : undefined
+            title.map(title => new Title({ context, title })),
+            text.map(description => new DescriptionClause({ context, description }))
           ],
-          { separator: ' ' }
+          ' '
         ),
         properties
       ],
-      { separator: '\n' }
+      '\n'
     )
   }
 
@@ -117,7 +120,7 @@ type PropertiesArgs = {
  * gen-typescript's `TsObjectProperties`.
  */
 class Properties extends SnippetBase {
-  rows: List<PropertyRow[], '\n', 'none'>
+  rows: List<PropertyRow>
   /** The component schemas the rows link to. */
   links: RefParts[]
 
@@ -129,7 +132,7 @@ class Properties extends SnippetBase {
     this.links = schemas.flatMap(schema => schema.links)
     this.rows = new List(
       schemas.map(schema => new PropertyRow({ context, depth, schema })),
-      { separator: '\n' }
+      '\n'
     )
   }
 

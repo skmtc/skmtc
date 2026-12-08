@@ -2,7 +2,7 @@ import { SnippetBase } from '@skmtc/core/SnippetBase'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { RefParts } from '@skmtc/core/refFns'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
 import { ObjectPageBase } from '../base.ts'
 import type { EnrichmentSchema } from '../enrichments.ts'
 import { isExpandable } from '../expandable.ts'
@@ -19,20 +19,20 @@ import { TypeContent } from './TypeDefinition.ts'
  * page, so a page holds the object and the types only it reaches.
  */
 export class ObjectPage extends ObjectPageBase {
-  blocks: List<(ObjectFrontmatter | Heading | TypeContent)[], '\n\n', 'none'>
+  blocks: List<ObjectFrontmatter | Heading | TypeContent>
 
   constructor(args: ModelProjectionArgs<EnrichmentSchema>) {
     super(args)
 
     const { context, ref, settings } = args
 
-    this.blocks = new List<(ObjectFrontmatter | Heading | TypeContent)[], '\n\n', 'none'>(
+    this.blocks = new List<ObjectFrontmatter | Heading | TypeContent>(
       [
         new ObjectFrontmatter({ context, ref }),
         new Heading({ context, level: 1, text: new TypeTitle({ context, ref }) }),
         new TypeContent({ context, ref, documentPath: settings.exportPath })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -51,12 +51,12 @@ type ObjectFrontmatterArgs = {
  * object is shown by, which a retrieval layer reads as the page's title.
  */
 class ObjectFrontmatter extends SnippetBase {
-  fields: List<YamlField[], '\n', 'none'>
+  fields: List<YamlField>
 
   constructor({ context, ref }: ObjectFrontmatterArgs) {
     super({ context })
 
-    this.fields = new List<YamlField[], '\n', 'none'>(
+    this.fields = new List<YamlField>(
       [
         new YamlField({ context, key: 'type', value: 'schema' }),
         new YamlField({ context, key: 'name', value: new YamlString({ context, value: ref.refName }) }),
@@ -66,7 +66,7 @@ class ObjectFrontmatter extends SnippetBase {
           value: new YamlString({ context, value: new ComponentName({ context, ref }).name })
         })
       ],
-      { separator: '\n' }
+      '\n'
     )
   }
 

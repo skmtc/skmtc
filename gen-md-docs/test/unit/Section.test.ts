@@ -6,6 +6,7 @@ import { Section } from '../../src/snippets/Section.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
 import { toContent } from '../../src/toContent.ts'
+import { Present, nothing } from '@skmtc/core/Nothing'
 
 /** The document the snippets are written in, suffixed as the engine names a projection's file. */
 const DOC = '@/docs/test.generated.md'
@@ -15,8 +16,8 @@ Deno.test('Section - renders heading, schema and a collated example', () => {
     context: toGenerateContext(),
     destinationPath: DOC,
     title: 'Request body',
-    schema: new OasObject({ properties: { id: new OasNumber({ example: 1 }) }, required: ['id'] }),
-    description: undefined,
+    schema: new OasObject({ ...OasObject.filler, properties: { id: new OasNumber({ ...OasNumber.filler, example: new Present(1) }) }, required: ['id'] }),
+    description: nothing,
     mediaTypes: []
   })
 
@@ -31,8 +32,8 @@ Deno.test('Section - omits the example block when there are no examples', () => 
     context: toGenerateContext(),
     destinationPath: DOC,
     title: 'Request body',
-    schema: new OasObject({ properties: { id: new OasNumber({}) } }),
-    description: undefined,
+    schema: new OasObject({ ...OasObject.filler, properties: { id: new OasNumber(OasNumber.filler) } }),
+    description: nothing,
     mediaTypes: []
   })
 
@@ -45,7 +46,7 @@ Deno.test('Section - renders a description without a schema', () => {
     destinationPath: DOC,
     title: 'Response',
     schema: undefined,
-    description: 'Pet found.',
+    description: new Present('Pet found.'),
     mediaTypes: []
   })
 
@@ -57,8 +58,8 @@ Deno.test('Section - lists the media types it is given', () => {
     context: toGenerateContext(),
     destinationPath: DOC,
     title: 'Request body',
-    schema: new OasString({ format: 'binary' }),
-    description: undefined,
+    schema: new OasString({ ...OasString.filler, format: new Present('binary') }),
+    description: nothing,
     mediaTypes: ['application/octet-stream']
   })
 

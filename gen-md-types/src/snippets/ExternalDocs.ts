@@ -1,10 +1,11 @@
 import { SnippetBase } from '@skmtc/core/SnippetBase'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import type { Maybe } from '@skmtc/core/Nothing'
 
 /** The bits of an OpenAPI `externalDocs` object we render (core doesn't export the type). */
 export type ExternalDocsData = {
   url: string
-  description: string | undefined
+  description: Maybe<string>
 }
 
 type ExternalDocsArgs = {
@@ -27,7 +28,7 @@ export class ExternalDocs extends SnippetBase {
     super({ context })
 
     this.label = label
-    this.text = externalDocs.description ?? externalDocs.url
+    this.text = externalDocs.description.valueOr(externalDocs.url)
     this.url = externalDocs.url
   }
 

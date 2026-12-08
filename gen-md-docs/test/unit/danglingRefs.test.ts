@@ -5,6 +5,7 @@ import { docsSystem } from '../helpers/docsSystem.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toOperationDocument } from '../helpers/toOperationDocument.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
+import { nothing } from '@skmtc/core/Nothing'
 
 /** The document of one `GET /things`, and the components it may name. */
 type RenderArgs = {
@@ -158,7 +159,7 @@ Deno.test("dangling refs - the contents page's Authentication list marks a secur
     context: toGenerateContext({ oasDocument: parsed }),
     title: 'Dangling',
     version: undefined,
-    description: undefined,
+    description: nothing,
     servers: [],
     externalDocs: undefined,
     securitySchemes: parsed.value.components?.securitySchemes

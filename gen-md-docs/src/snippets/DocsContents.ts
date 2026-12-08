@@ -4,14 +4,15 @@ import { SnippetBase } from '@skmtc/core/SnippetBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { OasRef } from '@skmtc/core/OasRef'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import { Bullet } from './Bullet.ts'
 import { Description, DescriptionClause, ExternalDocs, type ExternalDocsData, Heading, InlineCode, UnresolvedMarker, safeResolve } from '@skmtc/gen-md-types'
 import { toSchemeDetail, type SchemeDetail } from './SecuritySchemes.ts'
 
 export type ContentsEntry = {
   /** Every tag on the operation (for the JSON catalog). */
-  tags: string[]
+  tags: readonly string[]
   /** The kebab folder of the primary tag, or '' when untagged (`toTagFolder`). */
   tagFolder: string
   /** The operation document's file name (a link from within the tag folder). */
@@ -26,7 +27,7 @@ export type ContentsEntry = {
 
 export type Server = {
   url: string
-  description: string | undefined
+  description: Maybe<string>
 }
 
 type SecuritySchemes = Record<string, OasSecurityScheme | OasRef<'securityScheme'>> | undefined
@@ -35,7 +36,7 @@ type TopHeaderArgs = {
   context: GenerateContextType
   title: string
   version: string | undefined
-  description: string | undefined
+  description: Maybe<string>
   servers: Server[]
   externalDocs: ExternalDocsData | undefined
   securitySchemes: SecuritySchemes
@@ -50,23 +51,23 @@ type TopHeaderBlock = Heading | VersionNote | Description | ExternalDocs | Serve
  * `TopContents` Index writes the operations below it.
  */
 export class TopHeader extends SnippetBase {
-  blocks: List<TopHeaderBlock[], '\n\n', 'none'>
+  blocks: List<TopHeaderBlock>
 
   constructor({ context, title, version, description, servers, externalDocs, securitySchemes }: TopHeaderArgs) {
     super({ context })
 
     const schemes = Object.entries(securitySchemes ?? {})
 
-    this.blocks = new List<TopHeaderBlock[], '\n\n', 'none'>(
+    this.blocks = new List<TopHeaderBlock>(
       [
         new Heading({ context, level: 1, text: title }),
-        version !== undefined ? new VersionNote({ context, version }) : undefined,
-        description ? new Description({ context, description }) : undefined,
-        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : undefined,
-        servers.length > 0 ? new ServersSection({ context, servers }) : undefined,
-        schemes.length > 0 ? new AuthSection({ context, schemes }) : undefined
+        version !== undefined ? new VersionNote({ context, version }) : nothing,
+        description.map(description => new Description({ context, description })),
+        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : nothing,
+        servers.length > 0 ? new ServersSection({ context, servers }) : nothing,
+        schemes.length > 0 ? new AuthSection({ context, schemes }) : nothing
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -78,7 +79,7 @@ export class TopHeader extends SnippetBase {
 type TagHeaderArgs = {
   context: GenerateContextType
   tag: string
-  description: string | undefined
+  description: Maybe<string>
   externalDocs: ExternalDocsData | undefined
 }
 
@@ -87,18 +88,18 @@ type TagHeaderArgs = {
  * its description. The `TagContents` Index writes the operations below it.
  */
 export class TagHeader extends SnippetBase {
-  blocks: List<(Heading | Description | ExternalDocs)[], '\n\n', 'none'>
+  blocks: List<Heading | Description | ExternalDocs>
 
   constructor({ context, tag, description, externalDocs }: TagHeaderArgs) {
     super({ context })
 
-    this.blocks = new List<(Heading | Description | ExternalDocs)[], '\n\n', 'none'>(
+    this.blocks = new List<Heading | Description | ExternalDocs>(
       [
         new Heading({ context, level: 1, text: tag }),
-        description ? new Description({ context, description }) : undefined,
-        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : undefined
+        description.map(description => new Description({ context, description })),
+        externalDocs !== undefined ? new ExternalDocs({ context, externalDocs }) : nothing
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -258,7 +259,7 @@ type ServersSectionArgs = {
 /** `## Servers`: each server's URL, with its description when it has one. */
 class ServersSection extends SnippetBase {
   heading: Heading
-  servers: List<Bullet<List<(InlineCode | DescriptionClause)[], ' ', 'none'>>[], '\n', 'none'>
+  servers: List<Bullet<List<InlineCode | DescriptionClause>>>
 
   constructor({ context, servers }: ServersSectionArgs) {
     super({ context })
@@ -269,18 +270,16 @@ class ServersSection extends SnippetBase {
         server =>
           new Bullet({
             context,
-            item: new List<(InlineCode | DescriptionClause)[], ' ', 'none'>(
+            item: new List<InlineCode | DescriptionClause>(
               [
                 new InlineCode({ context, value: server.url }),
-                server.description
-                  ? new DescriptionClause({ context, description: server.description })
-                  : undefined
+                server.description.map(description => new DescriptionClause({ context, description }))
               ],
-              { separator: ' ' }
+              ' '
             )
           })
       ),
-      { separator: '\n' }
+      '\n'
     )
   }
 
@@ -298,7 +297,7 @@ type AuthSectionArgs = {
 /** `## Authentication`: each security scheme the document declares, as the index describes it. */
 class AuthSection extends SnippetBase {
   heading: Heading
-  schemes: List<Bullet<AuthScheme | UnresolvedAuthScheme>[], '\n', 'none'>
+  schemes: List<Bullet<AuthScheme | UnresolvedAuthScheme>>
 
   constructor({ context, schemes }: AuthSectionArgs) {
     super({ context })
@@ -316,7 +315,7 @@ class AuthSection extends SnippetBase {
               : new UnresolvedAuthScheme({ context, name })
         })
       }),
-      { separator: '\n' }
+      '\n'
     )
   }
 
@@ -333,18 +332,18 @@ type AuthSchemeArgs = {
 
 /** One security scheme in the index: ``\`oauth\` — OAuth2 — client credentials (token `…`) — Our login``. */
 class AuthScheme extends SnippetBase {
-  parts: List<(InlineCode | SchemeDetail | string)[], ' — ', 'none'>
+  parts: List<InlineCode | SchemeDetail | string>
 
   constructor({ context, name, scheme }: AuthSchemeArgs) {
     super({ context })
 
-    this.parts = new List<(InlineCode | SchemeDetail | string)[], ' — ', 'none'>(
+    this.parts = new List<InlineCode | SchemeDetail | string>(
       [
         new InlineCode({ context, value: name }),
         toSchemeDetail({ context, scheme }),
-        scheme.description === '' ? undefined : scheme.description
+        scheme.description
       ],
-      { separator: ' — ' }
+      ' — '
     )
   }
 

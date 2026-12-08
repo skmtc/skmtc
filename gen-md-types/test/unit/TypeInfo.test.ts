@@ -9,6 +9,7 @@ import { OasUnknown } from '@skmtc/core/OasUnknown'
 import type { OasSchema } from '@skmtc/core/OasSchema'
 import { TypeInfo } from '../../src/snippets/TypeInfo.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
+import { Present } from '@skmtc/core/Nothing'
 
 /** An inline schema resolves to itself. */
 const inline = <S extends OasSchema>(schema: S) => ({ schema, resolved: schema })
@@ -16,7 +17,7 @@ const inline = <S extends OasSchema>(schema: S) => ({ schema, resolved: schema }
 Deno.test('TypeInfo - renders a bare type as inline code', () => {
   const snippet = new TypeInfo({
     context: toGenerateContext(),
-    ...inline(new OasObject({})),
+    ...inline(new OasObject(OasObject.filler)),
     required: false
   })
 
@@ -26,7 +27,7 @@ Deno.test('TypeInfo - renders a bare type as inline code', () => {
 Deno.test('TypeInfo - appends format and required modifiers in order', () => {
   const snippet = new TypeInfo({
     context: toGenerateContext(),
-    ...inline(new OasString({ format: 'date-time' })),
+    ...inline(new OasString({ ...OasString.filler, format: new Present('date-time') })),
     required: true
   })
 
@@ -36,7 +37,7 @@ Deno.test('TypeInfo - appends format and required modifiers in order', () => {
 Deno.test('TypeInfo - renders format, nullable and required in source order', () => {
   const snippet = new TypeInfo({
     context: toGenerateContext(),
-    ...inline(new OasString({ format: 'email', nullable: true })),
+    ...inline(new OasString({ ...OasString.filler, format: new Present('email'), nullable: true })),
     required: true
   })
 
@@ -46,17 +47,27 @@ Deno.test('TypeInfo - renders format, nullable and required in source order', ()
 Deno.test('TypeInfo - composes the enum list after the modifiers', () => {
   const snippet = new TypeInfo({
     context: toGenerateContext(),
-    ...inline(new OasString({ enums: ['active', 'inactive'] })),
+    ...inline(new OasString({ ...OasString.filler, enums: new Present(['active', 'inactive']) })),
     required: true
   })
 
   assertEquals(snippet.toString(), '`string` required (`active`, `inactive`)')
 })
 
+Deno.test('TypeInfo - writes each enum value through String(), and no group for an empty enum', () => {
+  const context = toGenerateContext()
+  const numbers = new OasInteger({ ...OasInteger.filler, enums: new Present([1, 2]) })
+  const empty = new OasString({ ...OasString.filler, enums: new Present([]) })
+
+  assertEquals(new TypeInfo({ context, ...inline(numbers), required: undefined }).toString(), '`integer` (`1`, `2`)')
+  // The trap: an empty group would write `()` and a second space.
+  assertEquals(new TypeInfo({ context, ...inline(empty), required: true }).toString(), '`string` required')
+})
+
 Deno.test('TypeInfo - renders an array as the item type with []', () => {
   const snippet = new TypeInfo({
     context: toGenerateContext(),
-    ...inline(new OasArray({ items: new OasString({}) })),
+    ...inline(new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler) })),
     required: false
   })
 
@@ -68,18 +79,18 @@ Deno.test('TypeInfo - a boolean shows its default, a nullable union its flag, an
   const toInfo = (schema: OasSchema, required: boolean) =>
     `${new TypeInfo({ context, ...inline(schema), required })}`
 
-  assertEquals(toInfo(new OasBoolean({ default: true }), true), '`boolean` required (default: `true`)')
+  assertEquals(toInfo(new OasBoolean({ ...OasBoolean.filler, default: new Present(true) }), true), '`boolean` required (default: `true`)')
   assertEquals(
-    toInfo(new OasUnion({ members: [new OasString({}), new OasInteger({})], nullable: true }), false),
+    toInfo(new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler), new OasInteger(OasInteger.filler)], nullable: true }), false),
     '`union` nullable'
   )
-  assertEquals(toInfo(new OasUnknown({}), false), '`unknown`')
+  assertEquals(toInfo(new OasUnknown(OasUnknown.filler), false), '`unknown`')
 })
 
 Deno.test('TypeInfo - an array shows its item counts and whether its items are unique', () => {
   const snippet = new TypeInfo({
     context: toGenerateContext(),
-    ...inline(new OasArray({ items: new OasString({}), minItems: 1, uniqueItems: true })),
+    ...inline(new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler), minItems: new Present(1), uniqueItems: true })),
     required: false
   })
 
@@ -88,7 +99,7 @@ Deno.test('TypeInfo - an array shows its item counts and whether its items are u
 
 Deno.test('TypeInfo - a schema type it has no case for fails and names the type', () => {
   // As if core had added a type after this snippet was written.
-  const schema = Object.assign(new OasString({}), { type: 'tuple' })
+  const schema = Object.assign(new OasString(OasString.filler), { type: 'tuple' })
 
   assertThrows(
     () => new TypeInfo({ context: toGenerateContext(), ...inline(schema), required: true }),

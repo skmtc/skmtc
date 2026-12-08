@@ -3,7 +3,8 @@ import type { GenerateContextType } from '@skmtc/core/generate'
 import type { OasSecurityRequirement } from '@skmtc/core/OasSecurityRequirement'
 import type { OasSecurityScheme } from '@skmtc/core/OasSecurityScheme'
 import type { OasRef } from '@skmtc/core/OasRef'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { nothing } from '@skmtc/core/Nothing'
 import { Heading, InlineCode, UnresolvedMarker, safeResolve } from '@skmtc/gen-md-types'
 import { toSchemeKind, type SchemeKind } from './SecuritySchemes.ts'
 
@@ -27,7 +28,7 @@ type SecurityArgs = {
  */
 export class Security extends SnippetBase {
   heading: Heading
-  requirements: List<RequirementLine[], '\n', 'none'>
+  requirements: List<RequirementLine>
 
   constructor({ context, security, securitySchemes }: SecurityArgs) {
     super({ context })
@@ -35,7 +36,7 @@ export class Security extends SnippetBase {
     this.heading = new Heading({ context, level: 2, text: 'Security' })
     this.requirements = new List(
       security.map(requirement => new RequirementLine({ context, requirement, securitySchemes })),
-      { separator: '\n' }
+      '\n'
     )
   }
 
@@ -94,7 +95,7 @@ type SchemeUsesArgs = {
 
 /** The schemes one requirement names, AND-ed: `` `oauth` (OAuth2) — scopes: `read` + `key` (API key in header `X`) ``. */
 class SchemeUses extends SnippetBase {
-  uses: List<(SchemeUse | SchemeName)[], ' + ', 'none'>
+  uses: List<SchemeUse | SchemeName>
 
   constructor({ context, schemes, securitySchemes }: SchemeUsesArgs) {
     super({ context })
@@ -108,7 +109,7 @@ class SchemeUses extends SnippetBase {
           ? new SchemeUse({ context, name, scopes, scheme })
           : new SchemeName({ context, name, scopes, unresolved: entry !== undefined })
       }),
-      { separator: ' + ' }
+      ' + '
     )
   }
 
@@ -129,18 +130,18 @@ type SchemeUsePart = SchemeHead | Scopes | string
 
 /** A scheme the requirement names: its name and kind, the scopes it needs, and its description. */
 class SchemeUse extends SnippetBase {
-  parts: List<SchemeUsePart[], ' — ', 'none'>
+  parts: List<SchemeUsePart>
 
   constructor({ context, name, scopes, scheme }: SchemeUseArgs) {
     super({ context })
 
-    this.parts = new List<SchemeUsePart[], ' — ', 'none'>(
+    this.parts = new List<SchemeUsePart>(
       [
         new SchemeHead({ context, name, kind: toSchemeKind({ context, scheme }) }),
-        scopes.length > 0 ? new Scopes({ context, scopes }) : undefined,
-        scheme.description === '' ? undefined : scheme.description
+        scopes.length > 0 ? new Scopes({ context, scopes }) : nothing,
+        scheme.description
       ],
-      { separator: ' — ' }
+      ' — '
     )
   }
 
@@ -186,20 +187,20 @@ type SchemeNameArgs = {
  * declare at all is shown as it is.
  */
 class SchemeName extends SnippetBase {
-  parts: List<(List<(InlineCode | UnresolvedMarker)[], ' ', 'none'> | Scopes)[], ' — ', 'none'>
+  parts: List<List<InlineCode | UnresolvedMarker> | Scopes>
 
   constructor({ context, name, scopes, unresolved }: SchemeNameArgs) {
     super({ context })
 
-    this.parts = new List<(List<(InlineCode | UnresolvedMarker)[], ' ', 'none'> | Scopes)[], ' — ', 'none'>(
+    this.parts = new List<List<InlineCode | UnresolvedMarker> | Scopes>(
       [
-        new List<(InlineCode | UnresolvedMarker)[], ' ', 'none'>(
-          [new InlineCode({ context, value: name }), unresolved ? new UnresolvedMarker({ context }) : undefined],
-          { separator: ' ' }
+        new List<InlineCode | UnresolvedMarker>(
+          [new InlineCode({ context, value: name }), unresolved ? new UnresolvedMarker({ context }) : nothing],
+          ' '
         ),
-        scopes.length > 0 ? new Scopes({ context, scopes }) : undefined
+        scopes.length > 0 ? new Scopes({ context, scopes }) : nothing
       ],
-      { separator: ' — ' }
+      ' — '
     )
   }
 
@@ -216,14 +217,14 @@ type ScopesArgs = {
 
 /** The scopes a requirement needs from a scheme: ``scopes: `read`, `write` ``. */
 class Scopes extends SnippetBase {
-  scopes: List<InlineCode[], ', ', 'none'>
+  scopes: List<InlineCode>
 
   constructor({ context, scopes }: ScopesArgs) {
     super({ context })
 
     this.scopes = new List(
       scopes.map(scope => new InlineCode({ context, value: scope })),
-      { separator: ', ' }
+      ', '
     )
   }
 

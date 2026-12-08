@@ -6,6 +6,7 @@ import { TopHeader, TagHeader, Catalog, type ContentsEntry } from '../../src/sni
 import { mdDocsEntry } from '../../src/mod.ts'
 import { mdTypesEntry } from '@skmtc/gen-md-types'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
+import { Present, nothing } from '@skmtc/core/Nothing'
 
 const entry = (over: Partial<ContentsEntry>): ContentsEntry => ({
   tags: ['pets'],
@@ -79,9 +80,9 @@ Deno.test('TopHeader - renders version, description, servers and external docs',
     context: toGenerateContext(),
     title: 'Pet API',
     version: '2.0.0',
-    description: 'A store for pets.',
-    servers: [{ url: 'https://api.pets.example.com', description: 'Production' }],
-    externalDocs: { url: 'https://docs.pets.example.com', description: 'Full docs' },
+    description: new Present('A store for pets.'),
+    servers: [{ url: 'https://api.pets.example.com', description: new Present('Production') }],
+    externalDocs: { url: 'https://docs.pets.example.com', description: new Present('Full docs') },
     securitySchemes: undefined
   })
 
@@ -101,7 +102,7 @@ Deno.test('TagHeader - renders the tag and its description', () => {
   const tag = new TagHeader({
     context: toGenerateContext(),
     tag: 'pets',
-    description: 'Everything about pets.',
+    description: new Present('Everything about pets.'),
     externalDocs: undefined
   })
 
@@ -112,7 +113,7 @@ Deno.test('Catalog - renders servers and a structured record per operation', () 
   const catalog = new Catalog({
     context: toGenerateContext(),
     title: 'Pet API',
-    servers: [{ url: 'https://api.pets.example.com', description: undefined }]
+    servers: [{ url: 'https://api.pets.example.com', description: nothing }]
   })
 
   catalog.add(entry({ operationId: 'listPets' }))

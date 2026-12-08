@@ -3,7 +3,8 @@ import type { GenerateContextType } from '@skmtc/core/generate'
 import type { OasRequestBody } from '@skmtc/core/OasRequestBody'
 import type { OasSchema } from '@skmtc/core/OasSchema'
 import type { OasRef } from '@skmtc/core/OasRef'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { type Maybe, type Nothing, nothing } from '@skmtc/core/Nothing'
 import { Schema, DocumentSchema, Description, Heading, InlineCode, UnresolvedMarker, safeResolve } from '@skmtc/gen-md-types'
 import { toExampleBlock, type InlineExample, type JsonExample } from './Example.ts'
 import { MediaTypes } from './MediaTypes.ts'
@@ -14,8 +15,7 @@ type SectionArgs = {
   context: GenerateContextType
   title: string
   schema: OasSchema | OasRef<'schema'> | undefined
-  /** The description, trimmed; `undefined` when there is none. */
-  description: string | undefined
+  description: Maybe<string>
   /** The document the section is written in. */
   destinationPath: string
   /** The media types to list; empty for none or for the plain single `application/json`. */
@@ -35,27 +35,27 @@ type SectionBlock = Heading | RequiredNote | Description | MediaTypes | Document
  * description.
  */
 export class Section extends SnippetBase {
-  blocks: List<SectionBlock[], '\n\n', 'none'>
+  blocks: List<SectionBlock>
 
   constructor({ context, title, schema, description, destinationPath, mediaTypes, required }: SectionArgs) {
     super({ context, stackTrail: schema?.stackTrail.clone() })
 
-    this.blocks = new List<SectionBlock[], '\n\n', 'none'>(
+    this.blocks = new List<SectionBlock>(
       [
         new Heading({ context, level: 2, text: title }),
-        required === true ? new RequiredNote({ context }) : undefined,
-        description ? new Description({ context, description }) : undefined,
-        mediaTypes.length > 0 ? new MediaTypes({ context, mediaTypes }) : undefined,
+        required === true ? new RequiredNote({ context }) : nothing,
+        description.map(description => new Description({ context, description })),
+        mediaTypes.length > 0 ? new MediaTypes({ context, mediaTypes }) : nothing,
         schema !== undefined
           ? new DocumentSchema({
               context,
               schema: new Schema({ context, name: undefined, schema, required: undefined }),
               documentPath: destinationPath
             })
-          : undefined,
+          : nothing,
         toExampleBlock({ context, example: toExample(schema) })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -119,15 +119,15 @@ type ToRequestBodySectionArgs = {
 /**
  * The request body's section, chosen once: an {@link UnresolvedSection} for a
  * body whose `$ref` names nothing, the body's {@link Section} when it has a
- * schema or a description, and `undefined` for an operation that takes no body.
+ * schema or a description, and `nothing` for an operation that takes no body.
  */
 export const toRequestBodySection = ({
   context,
   requestBody,
   destinationPath
-}: ToRequestBodySectionArgs): Section | UnresolvedSection | undefined => {
+}: ToRequestBodySectionArgs): Section | UnresolvedSection | Nothing => {
   if (requestBody === undefined) {
-    return undefined
+    return nothing
   }
 
   const resolved = safeResolve(requestBody)
@@ -135,14 +135,15 @@ export const toRequestBodySection = ({
   if (resolved === undefined) {
     return requestBody.isRef()
       ? new UnresolvedSection({ context, title: 'Request body', ref: requestBody.$ref })
-      : undefined
+      : nothing
   }
 
   const content = toContent(resolved.content)
-  const description = resolved.description?.trim()
+  const { description } = resolved
 
-  return content.schema !== undefined || description
-    ? new Section({
+  return content.schema === undefined && description.isNothing()
+    ? nothing
+    : new Section({
         context,
         title: 'Request body',
         schema: content.schema,
@@ -151,5 +152,4 @@ export const toRequestBodySection = ({
         mediaTypes: content.listedMediaTypes,
         required: resolved.required
       })
-    : undefined
 }

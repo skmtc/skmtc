@@ -1,5 +1,6 @@
 import { SnippetBase } from '@skmtc/core/SnippetBase'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import { type Nothing, nothing } from '@skmtc/core/Nothing'
 
 type JsonExampleArgs = {
   context: GenerateContextType
@@ -54,9 +55,9 @@ type ToExampleBlockArgs = {
  * viewer's `Example`: a {@link JsonExample} for an object or array, an
  * {@link InlineExample} for a scalar, and `undefined` when there is no example.
  */
-export const toExampleBlock = ({ context, example }: ToExampleBlockArgs): JsonExample | InlineExample | undefined => {
+export const toExampleBlock = ({ context, example }: ToExampleBlockArgs): JsonExample | InlineExample | Nothing => {
   if (example === null || example === undefined) {
-    return undefined
+    return nothing
   }
 
   return typeof example === 'object'

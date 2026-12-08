@@ -1,4 +1,5 @@
 import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import { nothing } from '@skmtc/core/Nothing'
 import { toMdOasOperationIndexBase } from '@skmtc/gen-md-types'
 import type { EnrichmentSchema } from './enrichments.ts'
 import { TagHeader } from './snippets/DocsContents.ts'
@@ -36,7 +37,7 @@ export class TagContents extends TagContentsBase {
     this.header = new TagHeader({
       context,
       tag: tagName,
-      description: tag?.description,
+      description: tag?.description ?? nothing,
       externalDocs: tag?.externalDocs
     })
   }

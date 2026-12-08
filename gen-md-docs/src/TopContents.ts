@@ -2,6 +2,7 @@ import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import { SnippetBase } from '@skmtc/core/SnippetBase'
+import { nothing } from '@skmtc/core/Nothing'
 import { toMdOasOperationIndexBase, Heading } from '@skmtc/gen-md-types'
 import type { EnrichmentSchema } from './enrichments.ts'
 import { OperationCount, ReferenceNote, TopHeader } from './snippets/DocsContents.ts'
@@ -40,7 +41,7 @@ export class TopContents extends TopContentsBase {
       context,
       title: document?.info.title ?? 'API reference',
       version: document?.info.version,
-      description: document?.info.description,
+      description: document?.info.description ?? nothing,
       servers: (document?.servers ?? []).map(server => ({ url: server.url, description: server.description })),
       externalDocs: document?.externalDocs,
       securitySchemes: document?.components?.securitySchemes

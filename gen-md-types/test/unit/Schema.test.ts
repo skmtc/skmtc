@@ -11,6 +11,7 @@ import { MdFile } from '../../src/lang/MdFile.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
 import { docsSystem } from '../helpers/docsSystem.ts'
+import { Present } from '@skmtc/core/Nothing'
 
 /** The document the snippets are written in, suffixed as the engine names a projection's file. */
 const DOC = '@/docs/test.generated.md'
@@ -19,7 +20,7 @@ Deno.test('Schema - renders a named scalar with its description', () => {
   const snippet = new Schema({
     context: toGenerateContext(),
     name: 'id',
-    schema: new OasString({ description: 'The pet identifier' }),
+    schema: new OasString({ ...OasString.filler, description: new Present('The pet identifier') }),
     required: true
   })
 
@@ -30,7 +31,7 @@ Deno.test('Schema - renders the format modifier from the schema', () => {
   const snippet = new Schema({
     context: toGenerateContext(),
     name: 'createdAt',
-    schema: new OasString({ format: 'date-time' }),
+    schema: new OasString({ ...OasString.filler, format: new Present('date-time') }),
     required: true
   })
 
@@ -41,7 +42,7 @@ Deno.test('Schema - renders enum values and omits required when optional', () =>
   const snippet = new Schema({
     context: toGenerateContext(),
     name: 'status',
-    schema: new OasString({ enums: ['active', 'inactive'] }),
+    schema: new OasString({ ...OasString.filler, enums: new Present(['active', 'inactive']) }),
     required: false
   })
 
@@ -52,7 +53,7 @@ Deno.test('Schema - drops the bold name for a root schema', () => {
   const snippet = new Schema({
     context: toGenerateContext(),
     name: undefined,
-    schema: new OasString({}),
+    schema: new OasString(OasString.filler),
     required: true
   })
 
@@ -64,7 +65,7 @@ Deno.test('Schema - renders object properties as a nested bullet list', () => {
     context: toGenerateContext(),
     name: undefined,
     schema: new OasObject({
-      properties: { id: new OasString({}), name: new OasString({}) },
+      ...OasObject.filler, properties: { id: new OasString(OasString.filler), name: new OasString(OasString.filler) },
       required: ['id']
     }),
     required: false
@@ -78,8 +79,8 @@ Deno.test('Schema - indents a nested object one level deeper', () => {
     context: toGenerateContext(),
     name: undefined,
     schema: new OasObject({
-      properties: {
-        owner: new OasObject({ properties: { name: new OasString({}) } })
+      ...OasObject.filler, properties: {
+        owner: new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) } })
       }
     }),
     required: false
@@ -92,7 +93,7 @@ Deno.test('Schema - renders an array of scalars as a leaf', () => {
   const snippet = new Schema({
     context: toGenerateContext(),
     name: 'tags',
-    schema: new OasArray({ items: new OasString({}) }),
+    schema: new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler) }),
     required: false
   })
 
@@ -104,9 +105,9 @@ Deno.test('Schema - expands the item properties of an object array', () => {
     context: toGenerateContext(),
     name: undefined,
     schema: new OasObject({
-      properties: {
+      ...OasObject.filler, properties: {
         addresses: new OasArray({
-          items: new OasObject({ properties: { city: new OasString({}) } })
+          ...OasArray.filler, items: new OasObject({ ...OasObject.filler, properties: { city: new OasString(OasString.filler) } })
         })
       }
     }),
@@ -120,7 +121,7 @@ Deno.test('Schema - renders union members as bullets', () => {
   const snippet = new Schema({
     context: toGenerateContext(),
     name: undefined,
-    schema: new OasUnion({ members: [new OasString({}), new OasNumber({})] }),
+    schema: new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)] }),
     required: false
   })
 
@@ -132,9 +133,9 @@ Deno.test('Schema - renders intersection members as bullets', () => {
     context: toGenerateContext(),
     name: undefined,
     schema: new OasIntersection({
-      members: [
-        new OasObject({ properties: { kind: new OasString({}) }, required: ['kind'] }),
-        new OasObject({ properties: { name: new OasString({}) } })
+      ...OasIntersection.filler, members: [
+        new OasObject({ ...OasObject.filler, properties: { kind: new OasString(OasString.filler) }, required: ['kind'] }),
+        new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) } })
       ],
       nullable: true
     }),
@@ -151,7 +152,7 @@ Deno.test('Schema - renders string length, pattern and default constraints', () 
   const snippet = new Schema({
     context: toGenerateContext(),
     name: 'username',
-    schema: new OasString({ minLength: 3, maxLength: 20, pattern: '^[a-z]+$', default: 'guest' }),
+    schema: new OasString({ ...OasString.filler, minLength: new Present(3), maxLength: new Present(20), pattern: new Present('^[a-z]+$'), default: new Present('guest') }),
     required: true
   })
 
@@ -165,7 +166,7 @@ Deno.test('Schema - renders numeric range with read-only and deprecated flags', 
   const snippet = new Schema({
     context: toGenerateContext(),
     name: 'age',
-    schema: new OasNumber({ minimum: 0, maximum: 120, readOnly: true, deprecated: true }),
+    schema: new OasNumber({ ...OasNumber.filler, minimum: new Present(0), maximum: new Present(120), readOnly: true, deprecated: true }),
     required: false
   })
 
@@ -256,7 +257,7 @@ Deno.test('Schema - renders a $ref by name, linked to its definition in the same
 
 Deno.test('Schema - a schema type it has no case for fails and names the type', () => {
   // As if core had added a type after this snippet was written.
-  const schema = Object.assign(new OasString({}), { type: 'tuple' })
+  const schema = Object.assign(new OasString(OasString.filler), { type: 'tuple' })
 
   assertThrows(
     () => new Schema({ context: toGenerateContext(), name: 'id', schema, required: true }),
@@ -270,7 +271,7 @@ Deno.test('toSiteTypeInfo - a site it has no case for fails and names its type',
   const site = Object.assign({ type: 'alias' as const }, { type: 'inline' })
 
   assertThrows(
-    () => toSiteTypeInfo({ context: toGenerateContext(), schema: new OasString({}), required: true, site }),
+    () => toSiteTypeInfo({ context: toGenerateContext(), schema: new OasString(OasString.filler), required: true, site }),
     Error,
     'Unhandled schema site type: inline'
   )

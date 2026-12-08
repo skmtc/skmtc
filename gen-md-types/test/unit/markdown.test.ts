@@ -7,6 +7,7 @@ import { safeResolve } from '../../src/safeResolve.ts'
 import { toGenerateContext } from '../helpers/toGenerateContext.ts'
 import { toParsedDocument } from '../helpers/toParsedDocument.ts'
 import { docsSystem } from '../helpers/docsSystem.ts'
+import { Present } from '@skmtc/core/Nothing'
 
 const context = toGenerateContext()
 
@@ -115,7 +116,7 @@ Deno.test('safeResolve - the component a $ref names; undefined for one that name
 
   const { responses } = parsed.value.operations[0]
 
-  assertEquals(safeResolve(responses['200'])?.description, 'ok')
+  assertEquals(safeResolve(responses['200'])?.description, new Present('ok'))
   assertEquals(safeResolve(responses['404']), undefined)
   assertEquals(safeResolve(responses['500']), undefined)
 })

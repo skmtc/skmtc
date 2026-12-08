@@ -3,7 +3,8 @@ import type { GenerateContextType } from '@skmtc/core/generate'
 import type { OasOperation } from '@skmtc/core/OasOperation'
 import type { OasParameter } from '@skmtc/core/OasParameter'
 import type { OasParameterLocation } from '@skmtc/core/OasParameterTypes'
-import { List } from '@skmtc/lang-typescript'
+import { List } from '@skmtc/core/List'
+import { nothing } from '@skmtc/core/Nothing'
 import { Name, Schema, DocumentSchema, DescriptionClause, Heading, InlineCode, UnresolvedMarker, safeResolve, toSiteSchema } from '@skmtc/gen-md-types'
 import { toExampleBlock, type InlineExample, type JsonExample } from './Example.ts'
 import { MediaTypes } from './MediaTypes.ts'
@@ -40,7 +41,7 @@ const PARAMETER_GROUPS: ParameterGroup[] = [
  */
 export class OperationParameters extends SnippetBase {
   /** A group for each location that has parameters, then the ones whose `$ref` names nothing. */
-  sections: List<(Parameters | UnresolvedParameters)[], '\n\n', 'none'>
+  sections: List<Parameters | UnresolvedParameters>
 
   constructor({ context, operation, destinationPath }: OperationParametersArgs) {
     super({ context })
@@ -51,16 +52,16 @@ export class OperationParameters extends SnippetBase {
       parameter.isRef() && safeResolve(parameter) === undefined ? [parameter.$ref] : []
     )
 
-    this.sections = new List<(Parameters | UnresolvedParameters)[], '\n\n', 'none'>(
+    this.sections = new List<Parameters | UnresolvedParameters>(
       [
         ...PARAMETER_GROUPS.map(({ title, location }) => {
           const located = resolved.filter(parameter => parameter.location === location)
 
-          return located.length > 0 ? new Parameters({ context, title, parameters: located, destinationPath }) : undefined
+          return located.length > 0 ? new Parameters({ context, title, parameters: located, destinationPath }) : nothing
         }),
-        unresolvedRefs.length > 0 ? new UnresolvedParameters({ context, refs: unresolvedRefs }) : undefined
+        unresolvedRefs.length > 0 ? new UnresolvedParameters({ context, refs: unresolvedRefs }) : nothing
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -83,17 +84,17 @@ type ParametersArgs = {
  * the Markdown counterpart of the docs viewer's `Parameters`.
  */
 export class Parameters extends SnippetBase {
-  blocks: List<(Heading | Parameter)[], '\n\n', 'none'>
+  blocks: List<Heading | Parameter>
 
   constructor({ context, title, parameters, destinationPath }: ParametersArgs) {
     super({ context })
 
-    this.blocks = new List<(Heading | Parameter)[], '\n\n', 'none'>(
+    this.blocks = new List<Heading | Parameter>(
       [
         new Heading({ context, level: 2, text: title }),
         ...parameters.map(parameter => new Parameter({ context, parameter, destinationPath }))
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -115,7 +116,7 @@ type UnresolvedParametersArgs = {
  */
 class UnresolvedParameters extends SnippetBase {
   heading: Heading
-  lines: List<UnresolvedParameter[], '\n', 'none'>
+  lines: List<UnresolvedParameter>
 
   constructor({ context, refs }: UnresolvedParametersArgs) {
     super({ context })
@@ -123,7 +124,7 @@ class UnresolvedParameters extends SnippetBase {
     this.heading = new Heading({ context, level: 2, text: 'Parameters' })
     this.lines = new List(
       refs.map(ref => new UnresolvedParameter({ context, ref })),
-      { separator: '\n' }
+      '\n'
     )
   }
 
@@ -164,7 +165,7 @@ type ParameterArgs = {
 /** One block of a {@link Parameter}. */
 type ParameterBlock =
   | DocumentSchema
-  | List<(Name | DescriptionClause)[], ' ', 'none'>
+  | List<Name | DescriptionClause>
   | MediaTypes
   | ParameterNote
   | JsonExample
@@ -180,7 +181,7 @@ type ParameterBlock =
  * neither falls back to its bold name and description.
  */
 class Parameter extends SnippetBase {
-  blocks: List<ParameterBlock[], '\n\n', 'none'>
+  blocks: List<ParameterBlock>
 
   // deno-lint-ignore skmtc/complexity -- predates the rule (lint-plugin 0.1.3); split it in its own change
   constructor({ context, parameter, destinationPath }: ParameterArgs) {
@@ -191,7 +192,7 @@ class Parameter extends SnippetBase {
         ? toContent(parameter.content)
         : undefined
     const schema = parameter.schema ?? content?.schema
-    const description = parameter.description?.trim()
+    const { description } = parameter
     const site = schema !== undefined ? toSiteSchema(schema) : undefined
     const type = site?.type === 'schema' ? site.schema.type : undefined
     const note = new ParameterNote({
@@ -200,7 +201,7 @@ class Parameter extends SnippetBase {
       serializes: content === undefined && (type === 'array' || type === 'object')
     })
 
-    this.blocks = new List<ParameterBlock[], '\n\n', 'none'>(
+    this.blocks = new List<ParameterBlock>(
       [
         schema !== undefined
           ? new DocumentSchema({
@@ -214,20 +215,20 @@ class Parameter extends SnippetBase {
               }),
               documentPath: destinationPath
             })
-          : new List<(Name | DescriptionClause)[], ' ', 'none'>(
+          : new List<Name | DescriptionClause>(
               [
                 new Name({ context, name: parameter.name }),
-                description ? new DescriptionClause({ context, description }) : undefined
+                description.map(description => new DescriptionClause({ context, description }))
               ],
-              { separator: ' ' }
+              ' '
             ),
         content !== undefined && content.listedMediaTypes.length > 0
           ? new MediaTypes({ context, mediaTypes: content.listedMediaTypes })
-          : undefined,
-        note.parts.values.length > 0 ? note : undefined,
+          : nothing,
+        note.parts.isNothing() ? nothing : note,
         toExampleBlock({ context, example: toExample(schema) })
       ],
-      { separator: '\n\n' }
+      '\n\n'
     )
   }
 
@@ -251,7 +252,7 @@ type ParameterNoteArgs = {
  * leaves those out. Its owner writes it only when it has a part.
  */
 class ParameterNote extends SnippetBase {
-  parts: List<(string | ParameterStyle | Explode)[], ', ', 'none'>
+  parts: List<string | ParameterStyle | Explode>
 
   // deno-lint-ignore skmtc/complexity -- predates the rule (lint-plugin 0.1.3); split it in its own change
   constructor({ context, parameter, serializes }: ParameterNoteArgs) {
@@ -263,14 +264,14 @@ class ParameterNote extends SnippetBase {
     const style = serializes && parameter.style !== defaultStyle ? parameter.style : undefined
     const explode = serializes && parameter.explode !== defaultExplode ? parameter.explode : undefined
 
-    this.parts = new List<(string | ParameterStyle | Explode)[], ', ', 'none'>(
+    this.parts = new List<string | ParameterStyle | Explode>(
       [
-        parameter.deprecated === true ? 'deprecated' : undefined,
-        style !== undefined ? new ParameterStyle({ context, style }) : undefined,
-        explode !== undefined ? new Explode({ context, exploded: explode }) : undefined,
-        parameter.allowReserved === true ? 'allows reserved characters' : undefined
+        parameter.deprecated === true ? 'deprecated' : nothing,
+        style !== undefined ? new ParameterStyle({ context, style }) : nothing,
+        explode !== undefined ? new Explode({ context, exploded: explode }) : nothing,
+        parameter.allowReserved === true ? 'allows reserved characters' : nothing
       ],
-      { separator: ', ' }
+      ', '
     )
   }
 
