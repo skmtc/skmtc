@@ -134,8 +134,13 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
       const flagged = { public: options.public === true, private: options.private === true }
       const chosen = API_VISIBILITIES.filter(each => flagged[each] || each === visibility)
       if (chosen.length > 1) {
+        const passed = [
+          ...(flagged.public ? ['--public'] : []),
+          ...(flagged.private ? ['--private'] : []),
+          ...(visibility ? [`--visibility ${visibility}`] : [])
+        ]
         return failWithInvalidArg({
-          message: 'pass --public or --private, not both',
+          message: `${passed.join(' and ')} name different visibilities: pass --public or --private, not both`,
           usage: `skmtc api ${API_REF_PLACEHOLDER} publish <file|url> [--public|--private]`,
           example: 'skmtc api @acme/pets publish openapi.yaml --public'
         })

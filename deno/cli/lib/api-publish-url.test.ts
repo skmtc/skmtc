@@ -353,9 +353,9 @@ for (const form of [['publish'], ['source'], ['source', 'set']]) {
 }
 
 Deno.test('publish --public --private - is a usage error, exit 2, and sends no request', async () => {
-  for (const flags of [
-    ['--public', '--private'],
-    ['--visibility', 'public', '--private']
+  for (const { flags, named } of [
+    { flags: ['--public', '--private'], named: '--public and --private' },
+    { flags: ['--visibility', 'public', '--private'], named: '--private and --visibility public' }
   ]) {
     const { run, calls } = await runCli(
       ['publish', 'openapi.json', ...flags, '--token', 'pat-123'],
@@ -363,7 +363,10 @@ Deno.test('publish --public --private - is a usage error, exit 2, and sends no r
     )
 
     assertEquals(run.exitCode, 2)
-    assertStringIncludes(run.stderr, 'pass --public or --private, not both')
+    assertStringIncludes(
+      run.stderr,
+      `${named} name different visibilities: pass --public or --private, not both`
+    )
     assertEquals(calls, [])
   }
 })
