@@ -1,7 +1,22 @@
-import type { GenerateContextType, OasObject, OasOperation } from '@skmtc/core'
+import { type GenerateContextType, OasObject, type OasOperation, type OasParameter } from '@skmtc/core'
 import { TsProjection } from '@skmtc/gen-typescript'
 import { TsSnippet } from '@skmtc/lang-typescript'
-import { ARGS } from './base.ts'
+import { ARGS, BODY_ARG, HEADER_ARGS, PATH_ARGS, QUERY_ARGS } from './base.ts'
+
+/**
+ * OpenAPI: the definition of a header parameter with one of these names is
+ * ignored. The security requirements give `Authorization`, and the body and
+ * the response give the other two.
+ */
+const ignoredHeaders = ['accept', 'content-type', 'authorization']
+
+/** The parameters of one location, as an object with a property for each. */
+const toGroup = (parameters: OasParameter[]): OasObject =>
+  parameters.reduce<OasObject>(
+    (group, parameter) =>
+      group.addProperty({ name: parameter.name, schema: parameter.toSchema(), required: parameter.required }),
+    OasObject.empty(),
+  )
 
 /** Arguments for {@link OperationArgs}. */
 type OperationArgsArgs = {
@@ -9,25 +24,41 @@ type OperationArgsArgs = {
 }
 
 /**
- * What the document says a caller gives an operation: its path, query and
- * header parameters as one object, with the JSON body as the property
- * `body`.
+ * What the document says a caller gives an operation: its path parameters,
+ * its query parameters, its header parameters and its JSON body. Each is a
+ * property of one object, and a kind that the operation does not have is
+ * left out.
  */
 export class OperationArgs {
-  schema: OasObject
+  path: OasParameter[]
+  query: OasParameter[]
+  headers: OasParameter[]
   hasBody: boolean
+  schema: OasObject
   /** Whether the operation takes nothing: no parameter and no body. */
   isEmpty: boolean
 
   constructor({ operation }: OperationArgsArgs) {
-    const parameters = operation.toParametersObject()
+    this.path = operation.toParams(['path'])
+    this.query = operation.toParams(['query'])
+    this.headers = operation.toParams(['header']).filter(({ name }) => !ignoredHeaders.includes(name.toLowerCase()))
+
+    const groups = [
+      { name: PATH_ARGS, parameters: this.path },
+      { name: QUERY_ARGS, parameters: this.query },
+      { name: HEADER_ARGS, parameters: this.headers },
+    ].filter(({ parameters }) => parameters.length > 0)
+    const parameters = groups.reduce<OasObject>(
+      (schema, group) => schema.addProperty({ name: group.name, schema: toGroup(group.parameters), required: true }),
+      OasObject.empty(),
+    )
     const withBody = operation.toRequestBody(({ schema, requestBody }) =>
-      parameters.addProperty({ name: 'body', schema, required: requestBody.required === true })
+      parameters.addProperty({ name: BODY_ARG, schema, required: requestBody.required === true })
     )
 
-    this.schema = withBody ?? parameters
     this.hasBody = withBody !== undefined
-    this.isEmpty = withBody === undefined && operation.toParams().length === 0
+    this.schema = withBody ?? parameters
+    this.isEmpty = withBody === undefined && groups.length === 0
   }
 }
 

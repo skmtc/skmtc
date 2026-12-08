@@ -78,6 +78,25 @@ export const sdkDocument: OpenAPIV3.Document = {
         responses: ok,
       },
     },
+    // Names that clash: a query parameter called `body` beside a body, the name `database_id` in the path and in
+    // the query, and the three header names that OpenAPI says to ignore.
+    '/databases/{database_id}/rows': {
+      post: {
+        parameters: [
+          databaseId,
+          { name: 'database_id', in: 'query', schema: { type: 'string' } },
+          { name: 'body', in: 'query', schema: { type: 'string' } },
+          { name: 'Authorization', in: 'header', schema: { type: 'string' } },
+          { name: 'content-type', in: 'header', schema: { type: 'string' } },
+          { name: 'Accept', in: 'header', schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/NewDatabase' } } },
+        },
+        responses: ok,
+      },
+    },
     '/databases/{database_id}/labels': {
       put: {
         parameters: [databaseId],
@@ -90,7 +109,12 @@ export const sdkDocument: OpenAPIV3.Document = {
       },
     },
     '/health': {
-      get: { security: [], responses: ok },
+      // Its one parameter is a header that OpenAPI says to ignore, so the operation takes nothing.
+      get: {
+        parameters: [{ name: 'Authorization', in: 'header', schema: { type: 'string' } }],
+        security: [],
+        responses: ok,
+      },
     },
     '/databases/{database_id}/import': {
       post: {

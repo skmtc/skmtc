@@ -29,9 +29,7 @@ export class SdkRequest extends SdkRequestBase {
     super({ context, operation, settings })
 
     const destinationPath = settings.exportPath
-    const { schema, hasBody, isEmpty } = new OperationArgs({ operation })
-    const query = operation.toParams(['query'])
-    const headers = operation.toParams(['header'])
+    const { path, query, headers, schema, hasBody, isEmpty } = new OperationArgs({ operation })
 
     this.args = isEmpty ? nothing : Maybe.fromUndefined(
       new ArgsParameter({ context, destinationPath, schema, typeName: toArgsName(settings.identifier.name) }),
@@ -41,7 +39,7 @@ export class SdkRequest extends SdkRequestBase {
       context,
       destinationPath,
       path: operation.path,
-      names: operation.toParams(['path']).map(({ name }) => name),
+      names: path.map(({ name }) => name),
     })
     this.query = query.length === 0
       ? nothing

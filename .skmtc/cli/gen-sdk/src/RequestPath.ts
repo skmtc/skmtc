@@ -1,6 +1,6 @@
 import type { GenerateContextType } from '@skmtc/core'
 import { handlePropertyName, toPathTemplate, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
-import { ARGS, LIB_REQUEST } from './base.ts'
+import { ARGS, LIB_REQUEST, PATH_ARGS } from './base.ts'
 
 /** Arguments for {@link PathValue}. */
 type PathValueArgs = {
@@ -23,7 +23,7 @@ export class PathValue extends TsSnippet {
   }
 
   override toString(): string {
-    return `segment(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, ARGS)})`
+    return `segment(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, `${ARGS}.${PATH_ARGS}`)})`
   }
 }
 
@@ -50,10 +50,10 @@ export class RequestPath extends TsSnippet {
   }
 
   override toString(): string {
-    // `toPathTemplate` writes each value as `${args.<name>}`. It has no way to wrap a value, so each one is replaced.
+    // `toPathTemplate` writes each value as `${args.path.<name>}`. It has no way to wrap a value, so each one is replaced.
     const template = this.values.reduce(
-      (text, value) => text.replaceAll(`\${${handlePropertyName(value.name, ARGS)}}`, `\${${value}}`),
-      toPathTemplate(this.path, ARGS),
+      (text, value) => text.replaceAll(`\${${handlePropertyName(value.name, `${ARGS}.${PATH_ARGS}`)}}`, `\${${value}}`),
+      toPathTemplate(this.path, `${ARGS}.${PATH_ARGS}`),
     )
 
     return `\`${template}\``

@@ -10,13 +10,13 @@ import {
 } from '@/sdk/lib/request.ts'
 import { api } from '@/sdk/api.generated.ts'
 
-export type CreateApiAccountsAccountIdD1DatabaseRequestArgs = { account_id: string; body: NewDatabase }
+export type CreateApiAccountsAccountIdD1DatabaseRequestArgs = { path: { account_id: string }; body: NewDatabase }
 
 export const createApiAccountsAccountIdD1DatabaseRequest = (
   args: CreateApiAccountsAccountIdD1DatabaseRequestArgs,
 ): ApiRequest => ({
   method: 'POST',
-  path: `/accounts/${segment('account_id', args.account_id)}/d1/database`,
+  path: `/accounts/${segment('account_id', args.path.account_id)}/d1/database`,
 
   security: [[api.auth.bearerAuth]],
   body: jsonBody(args.body),

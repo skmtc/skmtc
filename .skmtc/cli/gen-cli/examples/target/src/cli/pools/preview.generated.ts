@@ -83,7 +83,10 @@ export const poolsPreviewCommand = new Command('preview')
         schema: PoolsPreviewCommandBody,
         dryRun: options.dryRun === true,
       })
-      const request = buildRequest(client, createApiAccountsAccountIdPoolsPreviewRequest({ ...args, body }))
+      const request = buildRequest(
+        client,
+        createApiAccountsAccountIdPoolsPreviewRequest({ path: { account_id: args.account_id }, body }),
+      )
 
       if (options.dryRun === true) {
         printDryRun({ request })

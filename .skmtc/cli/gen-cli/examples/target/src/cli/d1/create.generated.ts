@@ -70,7 +70,10 @@ export const d1CreateCommand = new Command('create')
         schema: newDatabase,
         dryRun: options.dryRun === true,
       })
-      const request = buildRequest(client, createApiAccountsAccountIdD1DatabaseRequest({ ...args, body }))
+      const request = buildRequest(
+        client,
+        createApiAccountsAccountIdD1DatabaseRequest({ path: { account_id: args.account_id }, body }),
+      )
 
       if (options.dryRun === true) {
         printDryRun({ request, sensitiveBodyPaths: [['token']] })

@@ -1,6 +1,6 @@
 import type { GenerateContextType, OasParameter } from '@skmtc/core'
 import { handlePropertyName, List, type ListArray, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
-import { ARGS, LIB_REQUEST } from './base.ts'
+import { ARGS, BODY_ARG, HEADER_ARGS, LIB_REQUEST, QUERY_ARGS } from './base.ts'
 
 /** Arguments for {@link QueryValue}. */
 type QueryValueArgs = {
@@ -26,7 +26,7 @@ export class QueryValue extends TsSnippet {
   }
 
   override toString(): string {
-    return `${this.style}(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, ARGS)})`
+    return `${this.style}(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, `${ARGS}.${QUERY_ARGS}`)})`
   }
 }
 
@@ -72,7 +72,7 @@ export class HeaderValue extends TsSnippet {
   }
 
   override toString(): string {
-    return `header(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, ARGS)})`
+    return `header(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, `${ARGS}.${HEADER_ARGS}`)})`
   }
 }
 
@@ -106,6 +106,6 @@ export class JsonBody extends TsSnippet {
   }
 
   override toString(): string {
-    return `body: jsonBody(${ARGS}.body),`
+    return `body: jsonBody(${ARGS}.${BODY_ARG}),`
   }
 }

@@ -18,6 +18,16 @@ export const API_NAME = 'api'
 /** The name of the argument that every generated function reads its values from. */
 export const ARGS = 'args'
 
+/**
+ * The properties of `args`. Each kind of value has its own, so a query
+ * parameter called `id` or `body` does not replace the path parameter `id`
+ * or the body.
+ */
+export const PATH_ARGS = 'path'
+export const QUERY_ARGS = 'query'
+export const HEADER_ARGS = 'headers'
+export const BODY_ARG = 'body'
+
 /** Arguments for {@link toFunctionName}. */
 type ToFunctionNameArgs = {
   operation: OasOperation

@@ -36,6 +36,7 @@ Deno.test('every operation with no body or a JSON body has a file, and no subjec
   assertEquals(Object.keys(artifacts).toSorted(), [
     'src/sdk/api.generated.ts',
     'src/sdk/createApiDatabases.generated.ts',
+    'src/sdk/createApiDatabasesDatabaseIdRows.generated.ts',
     'src/sdk/getApiDatabases.generated.ts',
     'src/sdk/getApiDatabasesDatabaseId.generated.ts',
     'src/sdk/getApiHealth.generated.ts',
@@ -53,11 +54,11 @@ Deno.test('a response the document names is read with the model of that name', a
 import { api } from '@/sdk/api.generated.ts'
 import { database } from '@/types/Database.generated.ts'
 
-export type GetApiDatabasesDatabaseIdRequestArgs = { database_id: string }
+export type GetApiDatabasesDatabaseIdRequestArgs = { path: { database_id: string } }
 
 export const getApiDatabasesDatabaseIdRequest = (args: GetApiDatabasesDatabaseIdRequestArgs): ApiRequest => ({
   method: 'GET',
-  path: \`/databases/\${segment('database_id', args.database_id)}\`,
+  path: \`/databases/\${segment('database_id', args.path.database_id)}\`,
 
   security: [[api.auth.bearerAuth]],
 })
@@ -74,8 +75,8 @@ export const getApiDatabasesDatabaseId = async (client: ApiClient, args: GetApiD
 Deno.test('query and header parameters keep their style, and an inline response has a schema beside the function', async () => {
   const file = await toFile('getApiDatabases')
 
-  assertStringIncludes(file, `query: [joined('tag', args.tag), exploded('page', args.page)],`)
-  assertStringIncludes(file, `headers: [header('X-Trace-Id', args['X-Trace-Id'])],`)
+  assertStringIncludes(file, `query: [joined('tag', args.query.tag), exploded('page', args.query.page)],`)
+  assertStringIncludes(file, `headers: [header('X-Trace-Id', args.headers['X-Trace-Id'])],`)
   assertStringIncludes(file, `export const getApiDatabasesResponse = z.object({ result: z.array(database) })`)
   assertStringIncludes(file, `return getApiDatabasesResponse.parse(await readJson(response))`)
 })
@@ -96,6 +97,34 @@ Deno.test('a required body and an optional body are both the property body of ar
   assertStringIncludes(create, `await readNothing(response)`)
   assertStringIncludes(labels, `body?: ({ color?: string | undefined }) | undefined`)
   assertStringIncludes(labels, `body: jsonBody(args.body),`)
+})
+
+Deno.test('path, query and body values with one name stay apart', async () => {
+  const rows = await toFile('createApiDatabasesDatabaseIdRows')
+
+  assertStringIncludes(
+    rows,
+    `export type CreateApiDatabasesDatabaseIdRowsRequestArgs = {
+  path: { database_id: string }
+  query: { database_id?: string | undefined; body?: string | undefined }
+  body: NewDatabase
+}`,
+  )
+  assertStringIncludes(rows, `path: \`/databases/\${segment('database_id', args.path.database_id)}/rows\`,`)
+  assertStringIncludes(
+    rows,
+    `query: [exploded('database_id', args.query.database_id), exploded('body', args.query.body)],`,
+  )
+  assertStringIncludes(rows, `body: jsonBody(args.body),`)
+})
+
+Deno.test('a header parameter named Authorization, Content-Type or Accept is left out, as OpenAPI says', async () => {
+  const rows = await toFile('createApiDatabasesDatabaseIdRows')
+
+  assertEquals(rows.includes('headers'), false)
+  assertEquals(rows.toLowerCase().includes(`'authorization'`), false)
+  assertEquals(rows.toLowerCase().includes(`'content-type'`), false)
+  assertEquals(rows.toLowerCase().includes(`'accept'`), false)
 })
 
 Deno.test('an operation with no parameter and no body takes no args', async () => {

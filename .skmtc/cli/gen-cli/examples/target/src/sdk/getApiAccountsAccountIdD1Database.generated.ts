@@ -3,7 +3,6 @@ import {
   type ApiRequest,
   buildRequest,
   exploded,
-  header,
   readNothing,
   segment,
   sendRequest,
@@ -11,20 +10,17 @@ import {
 import { api } from '@/sdk/api.generated.ts'
 
 export type GetApiAccountsAccountIdD1DatabaseRequestArgs = {
-  account_id: string
-  name?: string | undefined
-  page?: number | undefined
-  order?: ('asc' | 'desc') | undefined
-  Authorization?: string | undefined
+  path: { account_id: string }
+  query: { name?: string | undefined; page?: number | undefined; order?: ('asc' | 'desc') | undefined }
 }
 
 export const getApiAccountsAccountIdD1DatabaseRequest = (
   args: GetApiAccountsAccountIdD1DatabaseRequestArgs,
 ): ApiRequest => ({
   method: 'GET',
-  path: `/accounts/${segment('account_id', args.account_id)}/d1/database`,
-  query: [exploded('name', args.name), exploded('page', args.page), exploded('order', args.order)],
-  headers: [header('Authorization', args.Authorization)],
+  path: `/accounts/${segment('account_id', args.path.account_id)}/d1/database`,
+  query: [exploded('name', args.query.name), exploded('page', args.query.page), exploded('order', args.query.order)],
+
   security: [[api.auth.bearerAuth]],
 })
 

@@ -10,7 +10,7 @@ import {
 import { api } from '@/sdk/api.generated.ts'
 
 export type CreateApiAccountsAccountIdPoolsPreviewRequestArgs = {
-  account_id: string
+  path: { account_id: string }
   body?:
     | ({ name: string; location?: ({ lat?: number | undefined; long?: number | undefined }) | undefined } | {
       batch: string
@@ -22,7 +22,7 @@ export const createApiAccountsAccountIdPoolsPreviewRequest = (
   args: CreateApiAccountsAccountIdPoolsPreviewRequestArgs,
 ): ApiRequest => ({
   method: 'POST',
-  path: `/accounts/${segment('account_id', args.account_id)}/pools/preview`,
+  path: `/accounts/${segment('account_id', args.path.account_id)}/pools/preview`,
 
   security: [[api.auth.bearerAuth]],
   body: jsonBody(args.body),

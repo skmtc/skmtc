@@ -60,7 +60,13 @@ export const d1ListCommand = new Command('list')
         values: { account_id: options.accountId, name: options.name, page: options.page, order: options.order },
         names: { account_id: '--account-id', name: '--name', page: '--page', order: '--order' },
       })
-      const request = buildRequest(client, getApiAccountsAccountIdD1DatabaseRequest(args))
+      const request = buildRequest(
+        client,
+        getApiAccountsAccountIdD1DatabaseRequest({
+          path: { account_id: args.account_id },
+          query: { name: args.name, page: args.page, order: args.order },
+        }),
+      )
 
       if (options.dryRun === true) {
         printDryRun({ request })
