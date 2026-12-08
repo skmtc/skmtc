@@ -1,3 +1,4 @@
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { isRef } from '@/helpers/refFns.ts'
@@ -162,8 +163,8 @@ export const toExampleV3 = ({
   })
 
   return new OasExample({
-    summary,
-    description,
+    summary: toDescriptiveText({ key: 'summary', value: summary, stackTrail, context }),
+    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
     value,
     externalValue,
     extensionFields

@@ -14,7 +14,7 @@ import { isEmpty } from '@/helpers/isEmpty.ts'
 import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 import { toOptionalServersV3 } from '../server/toServerV3.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
-import { toOperationTags } from '@/parse/descriptiveFields.ts'
+import { toOperationTags, toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { isDroppedByPathParameter } from '@/parse/pathParameters.ts'
 import { toPassOneOperations } from '@/parse/toPassOneOperations.ts'
 
@@ -102,9 +102,14 @@ export const toOperationV3 = ({
           path,
           method,
           operationId,
-          summary,
+          summary: toDescriptiveText({ key: 'summary', value: summary, stackTrail, context }),
           tags: parsedTags,
-          description,
+          description: toDescriptiveText({
+            key: 'description',
+            value: description,
+            stackTrail,
+            context
+          }),
           parameters: parsedParameters,
           requestBody: parsedRequestBody,
           responses: parsedResponses,

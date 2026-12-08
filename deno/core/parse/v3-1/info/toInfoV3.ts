@@ -1,3 +1,4 @@
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
@@ -33,7 +34,7 @@ export const toInfoV3 = ({ info, stackTrail, context }: ToInfoV3Args): OasInfo =
 
   return new OasInfo({
     title: toInfoString({ value: title, key: 'title', parent: presentInfo, stackTrail, context }),
-    description,
+    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
     termsOfService,
     contact: contact ? toContactV3(contact, stackTrail, context) : undefined,
     license: license ? toLicenseV3(license, stackTrail, context) : undefined,
