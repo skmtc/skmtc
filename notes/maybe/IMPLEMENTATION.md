@@ -787,8 +787,14 @@ security.valueOr([])                                             // fall back to
   it as it is, so a `Maybe` never holds a `Maybe`.
   `minLength.map((n) => n > 0 ? new Min(n) : nothing)` is a filter.
 - `Nothing` has the same three methods. No method is a free function.
-- `Present.value` reads the value as data, after `Nothing.is` has ruled out a
-  `Nothing`.
+- `Present.inner` reads the value as data, after `Nothing.is` has ruled out a
+  `Nothing`. The first name was `value`. The owner chose `inner`, because
+  generators use `value` as a field name for other things.
+- A snippet is present by itself. `SnippetBase` has the mark of a `Present`,
+  `inner` (the snippet), `map`, `or` and `valueOr`. Thus
+  `binaryOutput ? new CliTextOption({ context }) : nothing` is a
+  `Maybe<CliTextOption>` with no `new Present(...)`, and `map` gives the
+  snippet that its function builds.
 - The types need no `as`.
 
 ### What was changed
@@ -796,7 +802,10 @@ security.valueOr([])                                             // fall back to
 | Package | Change | Check |
 | --- | --- | --- |
 | `core` (source) | 48 compiler findings. 37 are `ref?.x ?? this.x` in `clone()`, now `Maybe.fromUndefined(ref?.x).or(this.x)` | `deno check mod.ts` passes |
-| `core` (tests) | Not changed | 1,454 type errors in 121 files. Without the type check, 302 of 3,665 tests fail |
+| `core` (tests) | 97 files: 1,518 `new Present(...)` and 5 `.inner`. 10 new tests for `Present`, `map`, `or`, `valueOr`, `Maybe.fromUndefined` and a snippet as a `Maybe` | 3,675 tests pass with the type check. Before the port: 1,445 type errors |
+| `core` (`List`) | An item is any value that renders (`readonly T[]`), so `new List(['a', nothing, 'b'])` needs no type argument | In the run above |
+| `.scripts` | 3 places in `work-run.ts` and `openapi-grid-core.ts` | `deno task test:rest`: 5,247 tests pass |
+| Docs | `concepts/stringable-composition.md`, 2 reference pages, 4 pages of the generator skill, the lint-plugin README | `deno task verify-docs`: only the 3 version checks fail (see "Open") |
 | `lang-typescript` | `withDescription` and 6 callers | 473 tests pass |
 | `gen-typescript` copy | 3 `toString()` | Types pass, through gen-cli |
 | `gen-zod` copy | 4 classes | Types pass, through gen-cli |
@@ -825,22 +834,34 @@ raw-value design can have that structure too.
 
 1. **Core's tests.** They give plain values to the OAS classes and compare
    fields with plain values. Each such place needs `new Present(...)` or
-   `.value`. This is the largest cost, and it is not paid.
+   `.inner`. **Paid:** a script took the position of each compiler error,
+   found the expression there with the TypeScript parser, and put
+   `new Present(...)` around it. It fixed 1,433 of 1,445 errors. 12 type
+   errors and 52 assertions that failed at run time were fixed by hand. The
+   52 compare a field inside an array or with `null`, where the expected
+   value has type `unknown` and the compiler reports nothing.
 2. **Checks that compile and stop matching.** The compiler did not report
    these 9 places. A search found them.
    - `Array.isArray(enums)`: 5 (gen-zod 4, gen-typescript 1).
    - A ts-pattern arm `format: 'binary'`: 3 (gen-cli).
    - A field of type `unknown` that holds a `Maybe`, compared with
      `=== true`: 1 (gen-cli).
-3. **Two types for a part that can be absent.** `map` gives `Maybe<Part>`. A
+3. **Two types for a part that can be absent.** `map` gave `Maybe<Part>`. A
    condition that is not a `Maybe` (`binaryOutput ? new Part() : nothing`)
-   gives `Part | Nothing`. gen-cli has 4 fields of the second type. A `List`
-   and a template take the two.
-4. **A read as data needs `.value`.** gen-cli has 3 reads and 6 ts-pattern
-   arms with `{ value: ... }`. Generators also use `value` as a field name
-   for other things (`this.value`, `definition.value`).
+   gave `Part | Nothing`. **Solved:** a snippet is present by itself, so the
+   two are one type, `Maybe<Part>`.
+4. **A read as data needs an accessor.** gen-cli has 3 reads and 6 ts-pattern
+   arms. **Solved in part:** the accessor is `inner`, which no generator uses
+   for another thing. A ts-pattern arm with the old `{ value: ... }` is a
+   compile error.
 5. **`new Present(x)` where code makes a `Maybe` by hand.** 5 places in core
-   source, 1 in gen-cli.
+   source, 1 in gen-cli (`CommandAbout`, for a string).
+6. **The skeleton of the generator skill is not ported.**
+   `docs/skills/skmtc-generator/skeleton` has its own import map with a
+   published core, so the workspace does not compile it.
+   `MyLibString.toString()` reads `enums?.length`, which is always
+   `undefined` on a `Present`. Port it when a core with `Present` is
+   published.
 
 ### Decided (owner, 2026-12-08)
 
@@ -859,13 +880,17 @@ raw-value design can have that structure too.
   customer's generator; it is consistent and has no edge cases; it is fast
   and uses the least memory.
 
+- The accessor of a `Present` is `inner`.
+- A part counts as a `Maybe` by itself, with no `new Present(...)` around it.
+
 ### Open
 
-- The input of an OAS class. It is `Maybe<T>`, so a test writes
-  `new Present('text')`. If the constructor took `T | Maybe<T>` and made the
-  `Present` itself, most of cost 1 goes, but each OAS class then converts
-  its inputs.
-- One type or two for a part that can be absent (cost 3).
+- The version checks of `deno task verify-docs` fail, as they must before a
+  release: `deno task bump core --minor`, `deno task bump lang-typescript
+  --minor` and `deno task bump-plugin` are not run. A bump belongs to the
+  release, which the owner has not decided.
+- The stock generators, the skeleton (cost 6) and the gen-md-docs copy are
+  not ported.
 - A lint rule for cost 2. `Array.isArray`, `typeof` and a ts-pattern arm on a
   `Maybe` are always wrong.
 - `or` and `valueOr` compute the fallback before the call. No case in the
