@@ -9,6 +9,7 @@ import {
 } from '../securitySchemes/SecurityScheme.ts'
 import type { OasDocument } from '../document/Document.ts'
 import { OasComponents } from '../components/Components.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Helper function to create a mock OasDocument with security schemes
 const createMockDocument = (securitySchemes?: Record<string, any>): OasDocument => {
@@ -350,7 +351,7 @@ Deno.test('OasSecurityRequirement - integration with OasHttpSecurityScheme (bear
   const bearerScheme = new OasHttpSecurityScheme({
     scheme: 'bearer',
     bearerFormat: 'JWT',
-    description: 'JWT Bearer authentication'
+    description: new Present('JWT Bearer authentication')
   })
 
   const mockDoc = createMockDocument({
@@ -378,7 +379,7 @@ Deno.test('OasSecurityRequirement - integration with OasApiKeySecurityScheme (he
   const apiKeyScheme = new OasApiKeySecurityScheme({
     name: 'X-API-Key',
     in: 'header',
-    description: 'API key in header'
+    description: new Present('API key in header')
   })
 
   const mockDoc = createMockDocument({
@@ -440,7 +441,7 @@ Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme wit
 Deno.test('OasSecurityRequirement - integration with OasOpenIdSecurityScheme', () => {
   const openIdScheme = new OasOpenIdSecurityScheme({
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
-    description: 'OpenID Connect'
+    description: new Present('OpenID Connect')
   })
 
   const mockDoc = createMockDocument({

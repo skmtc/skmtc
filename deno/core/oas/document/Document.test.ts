@@ -18,6 +18,7 @@ import { OasRequestBody } from '@/oas/requestBody/RequestBody.ts'
 import { OasHeader } from '@/oas/header/Header.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Helper to create minimal DocumentFields for testing
 const createMinimalFields = (): DocumentFields => ({
@@ -36,7 +37,7 @@ const createFullFields = (): DocumentFields => ({
   info: new OasInfo({
     title: 'Full Test API',
     version: '2.0.0',
-    description: 'A complete test API'
+    description: new Present('A complete test API')
   }),
   servers: [
     new OasServer({
@@ -69,8 +70,8 @@ const createFullFields = (): DocumentFields => ({
   ],
   components: new OasComponents({
     schemas: {
-      User: new OasObject({ ...OasObject.filler, title: 'User' }),
-      Post: new OasObject({ ...OasObject.filler, title: 'Post' })
+      User: new OasObject({ ...OasObject.filler, title: new Present('User') }),
+      Post: new OasObject({ ...OasObject.filler, title: new Present('Post') })
     } as Record<RefName, OasObject>
   }),
   tags: [
@@ -404,12 +405,12 @@ Deno.test('OasDocument', async t => {
     // An entry named `User` in every bucket: each trail removes only its own bucket's entry.
     const user = 'User' as RefName
     const toEntries = () => ({
-      schemas: new OasObject({ ...OasObject.filler, title: 'User' }),
-      responses: new OasResponse({ ...OasResponse.filler, description: 'user response' }),
+      schemas: new OasObject({ ...OasObject.filler, title: new Present('User') }),
+      responses: new OasResponse({ ...OasResponse.filler, description: new Present('user response') }),
       parameters: new OasParameter({ ...OasParameter.filler, name: 'user', location: 'query' }),
       examples: new OasExample({ ...OasExample.filler, value: 'user' }),
       requestBodies: new OasRequestBody({ ...OasRequestBody.filler, content: {} }),
-      headers: new OasHeader({ description: 'user header' }),
+      headers: new OasHeader({ description: new Present('user header') }),
       securitySchemes: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' }),
       links: new OasLink({ ...OasLink.filler, operationId: 'getUser' })
     })

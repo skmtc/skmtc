@@ -1,6 +1,8 @@
 import { assertEquals } from '@std/assert'
-import { type CanBeNothing, isNothing, type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type CanBeNothing, isNothing, Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
+import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
+import { toGenerateContext } from '@/test/toGenerateContext.ts'
 
 Deno.test('nothing renders an empty string in a template literal', () => {
   assertEquals(`a${nothing}b`, 'ab')
@@ -39,10 +41,10 @@ Deno.test('Nothing.is knows a Nothing that another copy of core made', () => {
 })
 
 Deno.test('Nothing.is narrows a Maybe to the present value', () => {
-  const description: Maybe<string> = 'A user'
+  const description: Maybe<string> = new Present('A user')
 
   // Type-level: in the other branch `description` is a `string`, with no `as`.
-  const length = Nothing.is(description) ? 0 : description.length
+  const length = Nothing.is(description) ? 0 : description.inner.length
 
   assertEquals(length, 6)
 })
@@ -63,4 +65,118 @@ Deno.test('isNothing reads isNothing() of any object that has it', () => {
   // Renders '' but has no isNothing(): present. Presence is never read from
   // the rendered text.
   assertEquals(isNothing(plain), false)
+})
+
+Deno.test('a Present renders its value, and JSON.stringify writes the value', () => {
+  const description: Maybe<string> = new Present('A user')
+
+  assertEquals(`${description}`, 'A user')
+  assertEquals(JSON.stringify({ description, summary: nothing }), '{"description":"A user"}')
+})
+
+Deno.test('Maybe.fromUndefined gives nothing for undefined only', () => {
+  assertEquals(Maybe.fromUndefined(undefined), nothing)
+
+  // `null`, `''`, `0` and `false` are values.
+  for (const value of [null, '', 0, false]) {
+    assertEquals(Maybe.fromUndefined(value), new Present(value))
+  }
+})
+
+Deno.test('map calls the function for a Present and not for a Nothing', () => {
+  const present: Maybe<string> = new Present('A user\nMore text')
+  const absent: Maybe<string> = nothing
+  const calls: string[] = []
+  const firstLine = (text: string): string => {
+    calls.push(text)
+
+    return text.split('\n')[0]
+  }
+
+  assertEquals(present.map(firstLine), new Present('A user'))
+  assertEquals(absent.map(firstLine), nothing)
+  assertEquals(calls, ['A user\nMore text'])
+})
+
+Deno.test('map returns a Maybe that the function gives, so a Maybe never holds a Maybe', () => {
+  const min: Maybe<number> = new Present(0)
+  const max: Maybe<number> = new Present(5)
+  const toLimit = (limit: Maybe<number>): Maybe<string> => limit.map(value => (value > 0 ? `max ${value}` : nothing))
+
+  // The trap: a Present that holds `nothing` would render '' and still count as present in a List.
+  assertEquals(toLimit(min), nothing)
+  assertEquals(toLimit(max), new Present('max 5'))
+  assertEquals(max.map(value => new Present(value + 1)), new Present(6))
+})
+
+Deno.test('or gives the fallback Maybe for a Nothing only', () => {
+  const summary: Maybe<string> = nothing
+  const description: Maybe<string> = new Present('The description')
+
+  assertEquals(summary.or(description), description)
+  assertEquals(description.or(new Present('other')), description)
+  assertEquals(summary.or(nothing), nothing)
+})
+
+Deno.test('valueOr gives the value, or the fallback for a Nothing', () => {
+  const security: Maybe<string[]> = nothing
+
+  assertEquals(security.valueOr([]), [])
+  assertEquals(new Present(['apiKey']).valueOr([]), ['apiKey'])
+  // `0` is a value: the fallback is for a Nothing only.
+  assertEquals(new Present(0).valueOr(10), 0)
+})
+
+Deno.test('Present.is knows a Present that another copy of core made', () => {
+  const otherCopyBrand: unique symbol = Symbol.for('@skmtc/core/Present')
+
+  class OtherCopyPresent {
+    readonly [otherCopyBrand] = true
+    readonly inner = 'A user'
+  }
+
+  assertEquals(Present.is(new OtherCopyPresent()), true)
+  assertEquals(Present.is(new Present('A user')), true)
+  assertEquals(Present.is(nothing), false)
+  assertEquals(Present.is('A user'), false)
+})
+
+Deno.test('a Present of a value that renders nothing is nothing to a List', () => {
+  const empty: CanBeNothing = { isNothing: () => true, toString: () => '' }
+
+  assertEquals(isNothing(new Present(empty)), true)
+  assertEquals(isNothing(new Present('')), false)
+})
+
+class Flag extends SnippetBase {
+  name: string
+
+  constructor(name: string) {
+    super({ context: toGenerateContext() })
+
+    this.name = name
+  }
+
+  override toString(): string {
+    return `--${this.name}`
+  }
+}
+
+Deno.test('a snippet is a Maybe of its own class, with no Present around it', () => {
+  const toFlag = (shown: boolean): Maybe<Flag> => (shown ? new Flag('text') : nothing)
+  const flag = toFlag(true)
+
+  assertEquals(Present.is(flag), true)
+  assertEquals(Nothing.is(flag) ? '' : flag.inner.name, 'text')
+  assertEquals(`${toFlag(true)}${toFlag(false)}`, '--text')
+})
+
+Deno.test('map gives the snippet that the function builds, not a Present that holds it', () => {
+  const name: Maybe<string> = new Present('force')
+  const flag = name.map(text => new Flag(text))
+
+  assertEquals(flag instanceof Flag, true)
+  assertEquals(flag.map(snippet => snippet.name), new Present('force'))
+  assertEquals(flag.or(nothing), flag)
+  assertEquals(flag.valueOr('none') instanceof Flag, true)
 })

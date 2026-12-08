@@ -5,6 +5,7 @@ import { assertEquals } from '@std/assert/equals'
 import { OasInteger } from '@/oas/integer/Integer.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
+import { Present } from '@/dsl/Nothing.ts'
 Deno.test('toInteger - basic integer type', () => {
   const stackTrail = new StackTrail(['TEST'])
   const schema: OpenAPIV3.SchemaObject = { type: 'integer' }
@@ -18,7 +19,7 @@ Deno.test('toInteger - allows default:null on a nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'integer', nullable: true, default: null }
   const oasInteger = toInteger({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasInteger, new OasInteger({ ...OasInteger.filler, nullable: true, default: null }))
+  assertEquals(oasInteger, new OasInteger({ ...OasInteger.filler, nullable: true, default: new Present(null) }))
 })
 
 Deno.test('toInteger - rejects null default on a non-nullable schema', () => {
@@ -59,9 +60,9 @@ Deno.test('toInteger - validation fields', () => {
     oasInteger,
     new OasInteger({
       ...OasInteger.filler,
-      multipleOf: 10,
-      maximum: 100,
-      minimum: 0,
+      multipleOf: new Present(10),
+      maximum: new Present(100),
+      minimum: new Present(0),
       exclusiveMaximum: true,
       exclusiveMinimum: true
     })

@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { List } from '@/dsl/List.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 
 Deno.test('List joins items with ", " by default', () => {
   assertEquals(`${new List(['a', 'b', 'c'])}`, 'a, b, c')
@@ -58,7 +58,7 @@ Deno.test('a List with no present item renders an empty string', () => {
 })
 
 Deno.test('List.from maps each value to an item', () => {
-  assertEquals(`${List.from(['a', 'b'], value => `\`${value}\``)}`, '`a`, `b`')
+  assertEquals(`${List.from(new Present(['a', 'b']), value => `\`${value}\``)}`, '`a`, `b`')
 })
 
 Deno.test('List.from gives an empty list for absent values', () => {
@@ -69,7 +69,7 @@ Deno.test('List.from gives an empty list for absent values', () => {
 })
 
 Deno.test('List.from leaves out a value whose item is nothing, and keeps the separator', () => {
-  const list = List.from([1, 2, 3], value => (value === 2 ? nothing : `${value}`), ' | ')
+  const list = List.from(new Present([1, 2, 3]), value => (value === 2 ? nothing : `${value}`), ' | ')
 
   assertEquals(`${list}`, '1 | 3')
 })

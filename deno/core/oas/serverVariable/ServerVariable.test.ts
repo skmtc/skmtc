@@ -2,6 +2,7 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServerVariable } from './ServerVariable.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('OasServerVariable - constructor with only required field (default)', () => {
   const serverVar = new OasServerVariable({
@@ -20,11 +21,11 @@ Deno.test('OasServerVariable - constructor with description field', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'api',
-    description: 'API subdomain for the service'
+    description: new Present('API subdomain for the service')
   })
 
   assertEquals(serverVar.default, 'api')
-  assertEquals(serverVar.description, 'API subdomain for the service')
+  assertEquals(serverVar.description, new Present('API subdomain for the service'))
   assertEquals(serverVar.enums, nothing)
   assertEquals(serverVar.extensionFields, {})
 })
@@ -33,11 +34,11 @@ Deno.test('OasServerVariable - constructor with enums field', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'v1',
-    enums: ['v1', 'v2', 'v3']
+    enums: new Present(['v1', 'v2', 'v3'])
   })
 
   assertEquals(serverVar.default, 'v1')
-  assertEquals(serverVar.enums, ['v1', 'v2', 'v3'])
+  assertEquals(serverVar.enums, new Present(['v1', 'v2', 'v3']))
   assertEquals(serverVar.description, nothing)
   assertEquals(serverVar.extensionFields, {})
 })
@@ -64,22 +65,22 @@ Deno.test('OasServerVariable - constructor with extensionFields', () => {
 Deno.test('OasServerVariable - constructor with all fields', () => {
   const serverVar = new OasServerVariable({
     default: 'api',
-    description: 'API subdomain',
-    enums: ['api', 'api-staging', 'api-dev'],
+    description: new Present('API subdomain'),
+    enums: new Present(['api', 'api-staging', 'api-dev']),
     extensionFields: { 'x-custom': 'value' }
   })
 
   assertEquals(serverVar.default, 'api')
-  assertEquals(serverVar.description, 'API subdomain')
-  assertEquals(serverVar.enums, ['api', 'api-staging', 'api-dev'])
+  assertEquals(serverVar.description, new Present('API subdomain'))
+  assertEquals(serverVar.enums, new Present(['api', 'api-staging', 'api-dev']))
   assertEquals(serverVar.extensionFields, { 'x-custom': 'value' })
   assertEquals(serverVar.oasType, 'serverVariable')
 })
 
 Deno.test('OasServerVariable - oasType property is always "serverVariable"', () => {
   const serverVar1 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v1' })
-  const serverVar2 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v2', description: 'Test' })
-  const serverVar3 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v3', enums: ['v3', 'v4'] })
+  const serverVar2 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v2', description: new Present('Test') })
+  const serverVar3 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v3', enums: new Present(['v3', 'v4']) })
 
   assertEquals(serverVar1.oasType, 'serverVariable')
   assertEquals(serverVar2.oasType, 'serverVariable')
@@ -88,8 +89,8 @@ Deno.test('OasServerVariable - oasType property is always "serverVariable"', () 
 
 Deno.test('OasServerVariable - isRef() always returns false', () => {
   const serverVar1 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v1' })
-  const serverVar2 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v2', description: 'Test' })
-  const serverVar3 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v3', enums: ['v3'] })
+  const serverVar2 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v2', description: new Present('Test') })
+  const serverVar3 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v3', enums: new Present(['v3']) })
 
   assertEquals(serverVar1.isRef(), false)
   assertEquals(serverVar2.isRef(), false)
@@ -100,26 +101,26 @@ Deno.test('OasServerVariable - resolve() returns itself', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'api',
-    description: 'Test'
+    description: new Present('Test')
   })
   const resolved = serverVar.resolve()
 
   assertStrictEquals(resolved, serverVar)
   assertEquals(resolved.default, 'api')
-  assertEquals(resolved.description, 'Test')
+  assertEquals(resolved.description, new Present('Test'))
 })
 
 Deno.test('OasServerVariable - resolveOnce() returns itself', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'prod',
-    enums: ['prod', 'staging']
+    enums: new Present(['prod', 'staging'])
   })
   const resolved = serverVar.resolveOnce()
 
   assertStrictEquals(resolved, serverVar)
   assertEquals(resolved.default, 'prod')
-  assertEquals(resolved.enums, ['prod', 'staging'])
+  assertEquals(resolved.enums, new Present(['prod', 'staging']))
 })
 
 Deno.test('OasServerVariable - toJsonSchema() with minimal fields (only default)', () => {
@@ -141,7 +142,7 @@ Deno.test('OasServerVariable - toJsonSchema() with description', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'api',
-    description: 'API subdomain'
+    description: new Present('API subdomain')
   })
 
   const jsonSchema = toJsonSchema(serverVar, {} as any)
@@ -157,7 +158,7 @@ Deno.test('OasServerVariable - toJsonSchema() with enums array', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'v1',
-    enums: ['v1', 'v2', 'v3']
+    enums: new Present(['v1', 'v2', 'v3'])
   })
 
   const jsonSchema = toJsonSchema(serverVar, {} as any)
@@ -172,8 +173,8 @@ Deno.test('OasServerVariable - toJsonSchema() with enums array', () => {
 Deno.test('OasServerVariable - toJsonSchema() with all fields', () => {
   const serverVar = new OasServerVariable({
     default: 'prod',
-    description: 'Environment',
-    enums: ['prod', 'staging', 'dev'],
+    description: new Present('Environment'),
+    enums: new Present(['prod', 'staging', 'dev']),
     extensionFields: { 'x-custom': 'value' }
   })
 
@@ -190,7 +191,7 @@ Deno.test('OasServerVariable - toJsonSchema() maps enums to enum property', () =
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'v1',
-    enums: ['v1', 'v2']
+    enums: new Present(['v1', 'v2'])
   })
 
   const jsonSchema = toJsonSchema(serverVar, {} as any)
@@ -222,10 +223,10 @@ Deno.test('OasServerVariable - empty enums array', () => {
   const serverVar = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'v1',
-    enums: []
+    enums: new Present([])
   })
 
-  assertEquals(serverVar.enums, [])
+  assertEquals(serverVar.enums, new Present([]))
   assertEquals(toJsonSchema(serverVar, {} as any).enum, [])
 })
 
@@ -243,19 +244,19 @@ Deno.test('OasServerVariable - multiple instances are independent', () => {
   const serverVar1 = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'v1',
-    description: 'Version 1'
+    description: new Present('Version 1')
   })
   const serverVar2 = new OasServerVariable({
     ...OasServerVariable.filler,
     default: 'v2',
-    description: 'Version 2'
+    description: new Present('Version 2')
   })
 
   assertEquals(serverVar1 !== serverVar2, true)
   assertEquals(serverVar1.default, 'v1')
   assertEquals(serverVar2.default, 'v2')
-  assertEquals(serverVar1.description, 'Version 1')
-  assertEquals(serverVar2.description, 'Version 2')
+  assertEquals(serverVar1.description, new Present('Version 1'))
+  assertEquals(serverVar2.description, new Present('Version 2'))
 })
 
 Deno.test('OasServerVariable - default value can be any string', () => {
@@ -311,13 +312,13 @@ Deno.test('OasServerVariable - extensionFields supports various value types', ()
 Deno.test('OasServerVariable - typical usage for environment selection', () => {
   const environment = new OasServerVariable({
     default: 'prod',
-    description: 'Environment for the API server',
-    enums: ['prod', 'staging', 'dev']
+    description: new Present('Environment for the API server'),
+    enums: new Present(['prod', 'staging', 'dev'])
   })
 
   assertEquals(environment.default, 'prod')
-  assertEquals(environment.description, 'Environment for the API server')
-  assertEquals(environment.enums, ['prod', 'staging', 'dev'])
+  assertEquals(environment.description, new Present('Environment for the API server'))
+  assertEquals(environment.enums, new Present(['prod', 'staging', 'dev']))
   assertEquals(environment.oasType, 'serverVariable')
 
   const jsonSchema = toJsonSchema(environment, {} as any)
@@ -328,13 +329,13 @@ Deno.test('OasServerVariable - typical usage for environment selection', () => {
 Deno.test('OasServerVariable - typical usage for API versioning', () => {
   const version = new OasServerVariable({
     default: 'v1',
-    description: 'API version',
-    enums: ['v1', 'v2', 'v3']
+    description: new Present('API version'),
+    enums: new Present(['v1', 'v2', 'v3'])
   })
 
   assertEquals(version.default, 'v1')
-  assertEquals(version.description, 'API version')
-  assertEquals(version.enums, ['v1', 'v2', 'v3'])
+  assertEquals(version.description, new Present('API version'))
+  assertEquals(version.enums, new Present(['v1', 'v2', 'v3']))
 
   // Verify toJsonSchema works correctly
   const jsonSchema = toJsonSchema(version, {} as any)

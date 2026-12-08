@@ -11,6 +11,7 @@ import { OasDocument } from '../document/Document.ts'
 import { OasInfo } from '../info/Info.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Helper to create basic ToJsonSchemaOptions
 const createMockOptions = (): ToJsonSchemaOptions => ({
@@ -38,7 +39,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
 
   await t.step('should create request body with all fields', () => {
     const requestBody = new OasRequestBody({
-      description: 'User creation request',
+      description: new Present('User creation request'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
@@ -57,7 +58,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
     })
 
     assertEquals(requestBody.oasType, 'requestBody')
-    assertEquals(requestBody.description, 'User creation request')
+    assertEquals(requestBody.description, new Present('User creation request'))
     assertExists(requestBody.content)
     assertEquals(requestBody.required, true)
     assertEquals(requestBody.extensionFields, { 'x-custom': 'value' })
@@ -65,7 +66,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
 
   await t.step('should create request body with multiple content types', () => {
     const requestBody = new OasRequestBody({
-      description: 'Multi-format request',
+      description: new Present('Multi-format request'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
@@ -96,7 +97,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
 
   await t.step('should create request body with required flag set to false', () => {
     const requestBody = new OasRequestBody({
-      description: 'Optional request',
+      description: new Present('Optional request'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
@@ -168,7 +169,7 @@ Deno.test('OasRequestBody - Type Methods', async t => {
 
 Deno.test('OasRequestBody - toSchema()', async t => {
   await t.step('should extract schema for default application/json media type', () => {
-    const schema = new OasString({ ...OasString.filler, description: 'Test schema' })
+    const schema = new OasString({ ...OasString.filler, description: new Present('Test schema') })
     const requestBody = new OasRequestBody({
       ...OasRequestBody.filler,
       content: {
@@ -184,8 +185,8 @@ Deno.test('OasRequestBody - toSchema()', async t => {
   })
 
   await t.step('should extract schema for custom media type', () => {
-    const jsonSchema = new OasString({ ...OasString.filler, description: 'JSON schema' })
-    const xmlSchema = new OasObject({ ...OasObject.filler, description: 'XML schema' })
+    const jsonSchema = new OasString({ ...OasString.filler, description: new Present('JSON schema') })
+    const xmlSchema = new OasObject({ ...OasObject.filler, description: new Present('XML schema') })
     const requestBody = new OasRequestBody({
       ...OasRequestBody.filler,
       content: {
@@ -261,7 +262,7 @@ Deno.test('OasRequestBody - toSchema()', async t => {
     const formSchema = new OasObject({
       ...OasObject.filler,
       properties: {
-        file: new OasString({ ...OasString.filler, format: 'binary' }),
+        file: new OasString({ ...OasString.filler, format: new Present('binary') }),
         filename: new OasString(OasString.filler)
       }
     })
@@ -284,7 +285,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
 
   await t.step('should convert request body with all fields to JSON', () => {
     const requestBody = new OasRequestBody({
-      description: 'User creation',
+      description: new Present('User creation'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
@@ -321,7 +322,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
 
   await t.step('should convert multiple content types properly', () => {
     const requestBody = new OasRequestBody({
-      description: 'Multi-format',
+      description: new Present('Multi-format'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
@@ -414,7 +415,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle file upload with multipart/form-data', () => {
     const requestBody = new OasRequestBody({
-      description: 'File upload',
+      description: new Present('File upload'),
       required: true,
       content: {
         'multipart/form-data': new OasMediaType({
@@ -422,7 +423,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
           schema: new OasObject({
             ...OasObject.filler,
             properties: {
-              file: new OasString({ ...OasString.filler, format: 'binary' }),
+              file: new OasString({ ...OasString.filler, format: new Present('binary') }),
               filename: new OasString(OasString.filler),
               description: new OasString(OasString.filler)
             },
@@ -431,12 +432,12 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
         }),
         'application/octet-stream': new OasMediaType({
           mediaType: 'application/octet-stream',
-          schema: new OasString({ ...OasString.filler, format: 'binary' })
+          schema: new OasString({ ...OasString.filler, format: new Present('binary') })
         })
       }
     })
 
-    assertEquals(requestBody.description, 'File upload')
+    assertEquals(requestBody.description, new Present('File upload'))
     assertEquals(requestBody.required, true)
     assertExists(requestBody.content['multipart/form-data'])
     assertExists(requestBody.content['application/octet-stream'])
@@ -460,7 +461,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
     )
 
     const requestBody = new OasRequestBody({
-      description: 'Create user',
+      description: new Present('Create user'),
       required: true,
       content: {
         'application/json': new OasMediaType({
@@ -477,7 +478,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle request body with extension fields', () => {
     const requestBody = new OasRequestBody({
-      description: 'Extended request',
+      description: new Present('Extended request'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
@@ -499,7 +500,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle form-urlencoded request body', () => {
     const requestBody = new OasRequestBody({
-      description: 'Form submission',
+      description: new Present('Form submission'),
       required: true,
       content: {
         'application/x-www-form-urlencoded': new OasMediaType({
@@ -524,7 +525,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle complex nested request body schema', () => {
     const requestBody = new OasRequestBody({
-      description: 'Order creation',
+      description: new Present('Order creation'),
       required: true,
       content: {
         'application/json': new OasMediaType({
@@ -543,7 +544,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
                 ...OasObject.filler,
                 properties: {
                   productId: new OasString(OasString.filler),
-                  quantity: new OasInteger({ ...OasInteger.filler, minimum: 1 })
+                  quantity: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) })
                 }
               })
             },
@@ -564,7 +565,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle optional request body for PATCH operations', () => {
     const requestBody = new OasRequestBody({
-      description: 'Partial update',
+      description: new Present('Partial update'),
       required: false,
       content: {
         'application/json': new OasMediaType({
@@ -608,20 +609,20 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle binary content types', () => {
     const requestBody = new OasRequestBody({
-      description: 'Binary data upload',
+      description: new Present('Binary data upload'),
       required: true,
       content: {
         'application/octet-stream': new OasMediaType({
           mediaType: 'application/octet-stream',
-          schema: new OasString({ ...OasString.filler, format: 'binary' })
+          schema: new OasString({ ...OasString.filler, format: new Present('binary') })
         }),
         'image/png': new OasMediaType({
           mediaType: 'image/png',
-          schema: new OasString({ ...OasString.filler, format: 'binary' })
+          schema: new OasString({ ...OasString.filler, format: new Present('binary') })
         }),
         'application/pdf': new OasMediaType({
           mediaType: 'application/pdf',
-          schema: new OasString({ ...OasString.filler, format: 'binary' })
+          schema: new OasString({ ...OasString.filler, format: new Present('binary') })
         })
       }
     })

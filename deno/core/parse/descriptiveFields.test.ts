@@ -3,6 +3,7 @@ import type { OpenAPIV3 } from 'openapi-types'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Tags and external docs do not change how an operation renders. A malformed
 // tag entry is left out with an INVALID_TAG warning, and an operation
@@ -140,7 +141,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(logged, [])
     assertEquals(document.externalDocs?.url, 'https://example.com')
-    assertEquals(document.externalDocs?.description, 'd')
+    assertEquals(document.externalDocs?.description, new Present('d'))
     assertEquals(document.tags?.[0].externalDocs?.url, 'https://example.com/pets')
   })
 

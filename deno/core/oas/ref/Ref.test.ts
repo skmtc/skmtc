@@ -19,6 +19,7 @@ import { OasComponents } from '../components/Components.ts'
 import { OasMediaType } from '../mediaType/MediaType.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type { OasSchema } from '../schema/Schema.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('OasRef', async t => {
   await t.step('constructor and basic properties', async t => {
@@ -285,7 +286,7 @@ Deno.test('OasRef', async t => {
     await t.step('should resolve response reference', () => {
       const errorResponse = new OasResponse({
         ...OasResponse.filler,
-        description: 'Error response'
+        description: new Present('Error response')
       })
 
       const components = new OasComponents({
@@ -560,7 +561,7 @@ Deno.test('OasRef', async t => {
     await t.step('should throw on oasType mismatch when target is resolved', () => {
       const wrongTypeObject = new OasResponse({
         ...OasResponse.filler,
-        description: 'This is a response, not a schema'
+        description: new Present('This is a response, not a schema')
       })
 
       const components = new OasComponents({
@@ -589,7 +590,7 @@ Deno.test('OasRef', async t => {
 
     await t.step('should throw when specific component collection is undefined', () => {
       const components = new OasComponents({
-        responses: { SomeResponse: new OasResponse({ ...OasResponse.filler, description: 'test' }) } as Record<
+        responses: { SomeResponse: new OasResponse({ ...OasResponse.filler, description: new Present('test') }) } as Record<
           RefName,
           OasResponse
         >
@@ -738,7 +739,7 @@ Deno.test('OasRef', async t => {
     await t.step('should work with different reference types', () => {
       const response = new OasResponse({
         ...OasResponse.filler,
-        description: 'Success'
+        description: new Present('Success')
       })
 
       const components = new OasComponents({
@@ -1211,7 +1212,7 @@ Deno.test('OasRef', async t => {
 
       const errorResponse = new OasResponse({
         ...OasResponse.filler,
-        description: 'Error response'
+        description: new Present('Error response')
       })
 
       const pageParam = new OasParameter({

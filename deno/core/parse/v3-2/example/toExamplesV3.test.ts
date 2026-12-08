@@ -7,6 +7,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
+import { Present } from '@/dsl/Nothing.ts'
 Deno.test('toExamplesV3 - no examples', () => {
   const stackTrail = new StackTrail(['TEST'])
   const result = toExamplesV3({
@@ -83,7 +84,7 @@ Deno.test('toExamplesV3 - a named example keeps its externalValue', () => {
   assertEquals(result, {
     large: new OasExample({
       ...OasExample.filler,
-      summary: 'Too big to inline',
+      summary: new Present('Too big to inline'),
       externalValue: 'https://example.com/big.json'
     })
   })
@@ -105,8 +106,8 @@ Deno.test('toExamplesV3 - examples wins when a document declares both', () => {
   })
 
   assertEquals(result, {
-    empty: new OasExample({ ...OasExample.filler, summary: 'No body', value: null }),
-    full: new OasExample({ ...OasExample.filler, summary: 'Populated', value: { id: 1 } })
+    empty: new OasExample({ ...OasExample.filler, summary: new Present('No body'), value: null }),
+    full: new OasExample({ ...OasExample.filler, summary: new Present('Populated'), value: { id: 1 } })
   })
 })
 

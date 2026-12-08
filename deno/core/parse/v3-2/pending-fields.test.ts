@@ -3,6 +3,7 @@ import { assert, assertEquals } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Present } from '@/dsl/Nothing.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 
 // A 3.2-only field the v3-2 tree does not read into the IR yet must surface
@@ -161,7 +162,7 @@ const readFields: Array<{
     field: 'response summary',
     location: 'TEST:paths:/pets:get:responses:200:summary',
     toValue: () => toPetsResponse().summary,
-    expected: 'A page of pets'
+    expected: new Present('A page of pets')
   },
   {
     field: 'example dataValue',
@@ -193,7 +194,7 @@ const readFields: Array<{
     field: 'tag summary',
     location: 'TEST:tags:0:summary',
     toValue: () => toDocument().tags?.map(tag => tag.summary),
-    expected: ['Pets', nothing]
+    expected: [new Present('Pets'), nothing]
   },
   {
     field: 'server name',

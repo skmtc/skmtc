@@ -9,6 +9,7 @@ import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { CustomValue } from '@/dsl/CustomValue.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
@@ -116,8 +117,8 @@ Deno.test('resolve() applies the keywords next to a reference to a copy of the t
   const title = atSite(site.title)
 
   assertEquals(title.type, 'string')
-  assertEquals(title.type === 'string' ? title.minLength : undefined, 3)
-  assertEquals(title.description, 'The title.')
+  assertEquals(title.type === 'string' ? title.minLength : undefined, new Present(3))
+  assertEquals(title.description, new Present('The title.'))
   assertEquals(title.extensionFields?.['x-fern-property-name'], 'heading')
 
   // resolveOnce() applies no siblings: it is one step along the chain.
@@ -128,7 +129,7 @@ Deno.test('resolve() applies the keywords next to a reference to a copy of the t
   const name = atSite(site.plain)
   assertEquals(name.type === 'string' ? [name.minLength, name.description] : [], [
     nothing,
-    'A name.'
+    new Present('A name.')
   ])
 })
 
@@ -141,7 +142,7 @@ Deno.test(
 
     assertEquals(base.type === 'object' ? Object.keys(base.properties ?? {}) : [], ['a', 'b'])
     assertEquals(base.type === 'object' ? base.required : [], ['a', 'b'])
-    assertEquals(tags.type === 'array' ? [tags.minItems, tags.items.type] : [], [1, 'string'])
+    assertEquals(tags.type === 'array' ? [tags.minItems, tags.items.type] : [], [new Present(1), 'string'])
   }
 )
 
@@ -150,9 +151,9 @@ Deno.test('keywords next to a union, and along a chain of references, apply too'
   const pet = atSite(site.pet)
   const short = atSite(site.short)
 
-  assertEquals([pet.type, pet.description], ['union', 'A pet.'])
+  assertEquals([pet.type, pet.description], ['union', new Present('A pet.')])
   // Short is itself Name with maxLength 10; this site adds minLength 2.
-  assertEquals(short.type === 'string' ? [short.minLength, short.maxLength] : [], [2, 10])
+  assertEquals(short.type === 'string' ? [short.minLength, short.maxLength] : [], [new Present(2), new Present(10)])
 })
 
 Deno.test(
@@ -162,7 +163,7 @@ Deno.test(
     const next = node.properties?.next
     const copy = atSite(next)
 
-    assertEquals(copy.description, 'The next node.')
+    assertEquals(copy.description, new Present('The next node.'))
     assertEquals(copy.type === 'object' ? copy.deprecated : undefined, true)
     // No new reference is made, so following it again ends where it began.
     assertStrictEquals(copy.type === 'object' ? copy.properties?.next : undefined, next)
@@ -181,7 +182,7 @@ Deno.test('a use-site flag alone is a sibling: the reference resolves to a copy 
   const copy = atSite(flagged)
 
   assertEquals(flagged?.isRef() ? flagged.hasSiblings() : undefined, true)
-  assertEquals(copy.type === 'string' ? [copy.nullable, copy.description] : [], [true, 'A name.'])
+  assertEquals(copy.type === 'string' ? [copy.nullable, copy.description] : [], [true, new Present('A name.')])
   // The trap: the shared Name does not become nullable.
   assertEquals(atSite(site.plain).nullable, undefined)
   // `nullable` changes values, but a reference renders it by name (`name.nullable()`).
@@ -206,7 +207,7 @@ Deno.test(
     const resolved = copy.resolve()
     assertEquals(
       resolved.type === 'string' ? [resolved.minLength, resolved.maxLength] : [],
-      [2, 10]
+      [new Present(2), new Present(10)]
     )
     // The trap: Short keeps only its own keyword.
     assertEquals([short.minLength, short.maxLength], [undefined, 10])
@@ -218,7 +219,7 @@ Deno.test('clone(ref) carries the use-site flags onto the copy at a site with ke
   const nick = atSite(site.nick)
 
   assertEquals(nick.type === 'string' ? [nick.maxLength, nick.nullable, nick.isReadOnly()] : [], [
-    5,
+    new Present(5),
     true,
     true
   ])
@@ -234,7 +235,7 @@ Deno.test('keywords apply to a target the parser types without a `type` keyword'
   const { site } = parse()
   const letter = atSite(site.letter)
 
-  assertEquals(letter.type === 'string' ? [letter.minLength, letter.enums] : [], [1, ['a', 'b']])
+  assertEquals(letter.type === 'string' ? [letter.minLength, letter.enums] : [], [new Present(1), new Present(['a', 'b'])])
 })
 
 Deno.test('toSkippedSiblings() names what clone leaves out, and the copy goes without it', () => {
@@ -258,7 +259,7 @@ Deno.test('toSkippedSiblings() names what clone leaves out, and the copy goes wi
   const wrongExample = atSite(site.wrongExample)
 
   assertEquals('minLength' in longTags, false)
-  assertEquals([wrongExample.example, wrongExample.description], [nothing, 'Still described.'])
+  assertEquals([wrongExample.example, wrongExample.description], [nothing, new Present('Still described.')])
 })
 
 Deno.test(
@@ -348,7 +349,7 @@ Deno.test(
       badRequired.type === 'object'
         ? [badRequired.required, badRequired.minProperties]
         : 'not an object',
-      [['a'], 1]
+      [['a'], new Present(1)]
     )
     assertEquals(
       issues
@@ -397,5 +398,5 @@ Deno.test('keywords apply next to a 3.1 type list', () => {
   const site = schemas?.['Site' as RefName]
   const maybe = atSite(site?.type === 'object' ? site.properties?.maybe : undefined)
 
-  assertEquals(maybe.type === 'string' ? [maybe.minLength, maybe.nullable] : [], [3, true])
+  assertEquals(maybe.type === 'string' ? [maybe.minLength, maybe.nullable] : [], [new Present(3), true])
 })

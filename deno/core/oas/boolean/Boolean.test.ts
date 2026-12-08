@@ -2,6 +2,7 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasBoolean } from './Boolean.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
   const bool = new OasBoolean(OasBoolean.filler)
@@ -23,12 +24,12 @@ Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
 Deno.test('OasBoolean - constructor with title and description', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    title: 'Active Flag',
-    description: 'Indicates whether the item is active'
+    title: new Present('Active Flag'),
+    description: new Present('Indicates whether the item is active')
   })
 
-  assertEquals(bool.title, 'Active Flag')
-  assertEquals(bool.description, 'Indicates whether the item is active')
+  assertEquals(bool.title, new Present('Active Flag'))
+  assertEquals(bool.description, new Present('Indicates whether the item is active'))
   assertEquals(bool.type, 'boolean')
 })
 
@@ -36,75 +37,75 @@ Deno.test('OasBoolean - constructor with nullable=true', () => {
   const bool = new OasBoolean<true>({
     ...OasBoolean.filler,
     nullable: true,
-    example: null,
-    default: null,
-    enums: [true, false, null]
+    example: new Present(null),
+    default: new Present(null),
+    enums: new Present([true, false, null])
   })
 
   assertEquals(bool.nullable, true)
-  assertEquals(bool.example, null)
-  assertEquals(bool.default, null)
-  assertEquals(bool.enums, [true, false, null])
+  assertEquals(bool.example, new Present(null))
+  assertEquals(bool.default, new Present(null))
+  assertEquals(bool.enums, new Present([true, false, null]))
 })
 
 Deno.test('OasBoolean - constructor with nullable=false', () => {
   const bool = new OasBoolean<false>({
     ...OasBoolean.filler,
     nullable: false,
-    example: true,
-    default: false
+    example: new Present(true),
+    default: new Present(false)
   })
 
   assertEquals(bool.nullable, false)
-  assertEquals(bool.example, true)
-  assertEquals(bool.default, false)
+  assertEquals(bool.example, new Present(true))
+  assertEquals(bool.default, new Present(false))
 })
 
 Deno.test('OasBoolean - constructor with example', () => {
-  const boolTrue = new OasBoolean({ ...OasBoolean.filler, example: true })
-  const boolFalse = new OasBoolean({ ...OasBoolean.filler, example: false })
+  const boolTrue = new OasBoolean({ ...OasBoolean.filler, example: new Present(true) })
+  const boolFalse = new OasBoolean({ ...OasBoolean.filler, example: new Present(false) })
 
-  assertEquals(boolTrue.example, true)
-  assertEquals(boolFalse.example, false)
+  assertEquals(boolTrue.example, new Present(true))
+  assertEquals(boolFalse.example, new Present(false))
 })
 
 Deno.test('OasBoolean - constructor with enums', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    enums: [true, false]
+    enums: new Present([true, false])
   })
 
-  assertEquals(bool.enums, [true, false])
+  assertEquals(bool.enums, new Present([true, false]))
 })
 
 Deno.test('OasBoolean - constructor with default value', () => {
-  const boolTrue = new OasBoolean({ ...OasBoolean.filler, default: true })
-  const boolFalse = new OasBoolean({ ...OasBoolean.filler, default: false })
+  const boolTrue = new OasBoolean({ ...OasBoolean.filler, default: new Present(true) })
+  const boolFalse = new OasBoolean({ ...OasBoolean.filler, default: new Present(false) })
 
-  assertEquals(boolTrue.default, true)
-  assertEquals(boolFalse.default, false)
+  assertEquals(boolTrue.default, new Present(true))
+  assertEquals(boolFalse.default, new Present(false))
 })
 
 Deno.test('OasBoolean - constructor with all fields', () => {
   const bool = new OasBoolean({
-    title: 'Enabled',
-    description: 'Feature enabled flag',
+    title: new Present('Enabled'),
+    description: new Present('Feature enabled flag'),
     nullable: false,
-    example: true,
-    enums: [true, false],
-    default: false,
+    example: new Present(true),
+    enums: new Present([true, false]),
+    default: new Present(false),
     readOnly: true,
     writeOnly: false,
     deprecated: true,
     extensionFields: { 'x-custom': 'value' }
   })
 
-  assertEquals(bool.title, 'Enabled')
-  assertEquals(bool.description, 'Feature enabled flag')
+  assertEquals(bool.title, new Present('Enabled'))
+  assertEquals(bool.description, new Present('Feature enabled flag'))
   assertEquals(bool.nullable, false)
-  assertEquals(bool.example, true)
-  assertEquals(bool.enums, [true, false])
-  assertEquals(bool.default, false)
+  assertEquals(bool.example, new Present(true))
+  assertEquals(bool.enums, new Present([true, false]))
+  assertEquals(bool.default, new Present(false))
   assertEquals(bool.readOnly, true)
   assertEquals(bool.writeOnly, false)
   assertEquals(bool.deprecated, true)
@@ -113,7 +114,7 @@ Deno.test('OasBoolean - constructor with all fields', () => {
 
 Deno.test('OasBoolean - oasType property is always "schema"', () => {
   const bool1 = new OasBoolean(OasBoolean.filler)
-  const bool2 = new OasBoolean({ ...OasBoolean.filler, title: 'Test' })
+  const bool2 = new OasBoolean({ ...OasBoolean.filler, title: new Present('Test') })
   const bool3 = new OasBoolean({ ...OasBoolean.filler, nullable: true })
 
   assertEquals(bool1.oasType, 'schema')
@@ -123,8 +124,8 @@ Deno.test('OasBoolean - oasType property is always "schema"', () => {
 
 Deno.test('OasBoolean - type property is always "boolean"', () => {
   const bool1 = new OasBoolean(OasBoolean.filler)
-  const bool2 = new OasBoolean({ ...OasBoolean.filler, example: true })
-  const bool3 = new OasBoolean({ ...OasBoolean.filler, enums: [true, false] })
+  const bool2 = new OasBoolean({ ...OasBoolean.filler, example: new Present(true) })
+  const bool3 = new OasBoolean({ ...OasBoolean.filler, enums: new Present([true, false]) })
 
   assertEquals(bool1.type, 'boolean')
   assertEquals(bool2.type, 'boolean')
@@ -133,7 +134,7 @@ Deno.test('OasBoolean - type property is always "boolean"', () => {
 
 Deno.test('OasBoolean - isRef() always returns false', () => {
   const bool1 = new OasBoolean(OasBoolean.filler)
-  const bool2 = new OasBoolean({ ...OasBoolean.filler, title: 'Test' })
+  const bool2 = new OasBoolean({ ...OasBoolean.filler, title: new Present('Test') })
   const bool3 = new OasBoolean({ ...OasBoolean.filler, nullable: true })
 
   assertEquals(bool1.isRef(), false)
@@ -144,27 +145,27 @@ Deno.test('OasBoolean - isRef() always returns false', () => {
 Deno.test('OasBoolean - resolve() returns itself', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    title: 'Active',
-    example: true
+    title: new Present('Active'),
+    example: new Present(true)
   })
   const resolved = bool.resolve()
 
   assertStrictEquals(resolved, bool)
-  assertEquals(resolved.title, 'Active')
-  assertEquals(resolved.example, true)
+  assertEquals(resolved.title, new Present('Active'))
+  assertEquals(resolved.example, new Present(true))
 })
 
 Deno.test('OasBoolean - resolveOnce() returns itself', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    description: 'Flag',
-    default: false
+    description: new Present('Flag'),
+    default: new Present(false)
   })
   const resolved = bool.resolveOnce()
 
   assertStrictEquals(resolved, bool)
-  assertEquals(resolved.description, 'Flag')
-  assertEquals(resolved.default, false)
+  assertEquals(resolved.description, new Present('Flag'))
+  assertEquals(resolved.default, new Present(false))
 })
 
 Deno.test('OasBoolean - toJsonSchema() with minimal fields', () => {
@@ -189,8 +190,8 @@ Deno.test('OasBoolean - toJsonSchema() with minimal fields', () => {
 Deno.test('OasBoolean - toJsonSchema() with title and description', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    title: 'Active',
-    description: 'Is active'
+    title: new Present('Active'),
+    description: new Present('Is active')
   })
 
   const jsonSchema = toJsonSchema(bool)
@@ -215,7 +216,7 @@ Deno.test('OasBoolean - toJsonSchema() with nullable=true', () => {
 Deno.test('OasBoolean - toJsonSchema() with example value', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    example: true
+    example: new Present(true)
   })
 
   const jsonSchema = toJsonSchema(bool)
@@ -227,7 +228,7 @@ Deno.test('OasBoolean - toJsonSchema() with example value', () => {
 Deno.test('OasBoolean - toJsonSchema() with enums', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    enums: [true, false]
+    enums: new Present([true, false])
   })
 
   const jsonSchema = toJsonSchema(bool)
@@ -239,7 +240,7 @@ Deno.test('OasBoolean - toJsonSchema() with enums', () => {
 Deno.test('OasBoolean - toJsonSchema() with default value', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    default: false
+    default: new Present(false)
   })
 
   const jsonSchema = toJsonSchema(bool)
@@ -283,20 +284,20 @@ Deno.test('OasBoolean - toJsonSchema() excludes extensionFields', () => {
 Deno.test('OasBoolean - example can be true', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    example: true
+    example: new Present(true)
   })
 
-  assertEquals(bool.example, true)
+  assertEquals(bool.example, new Present(true))
   assertEquals(toJsonSchema(bool).example, true)
 })
 
 Deno.test('OasBoolean - example can be false', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    example: false
+    example: new Present(false)
   })
 
-  assertEquals(bool.example, false)
+  assertEquals(bool.example, new Present(false))
   assertEquals(toJsonSchema(bool).example, false)
 })
 
@@ -311,20 +312,20 @@ Deno.test('OasBoolean - example can be null when nullable=true', () => {
   const bool = new OasBoolean<true>({
     ...OasBoolean.filler,
     nullable: true,
-    example: null
+    example: new Present(null)
   })
 
-  assertEquals(bool.example, null)
+  assertEquals(bool.example, new Present(null))
   assertEquals(toJsonSchema(bool).example, null)
 })
 
 Deno.test('OasBoolean - enums with [true, false] values', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    enums: [true, false]
+    enums: new Present([true, false])
   })
 
-  assertEquals(bool.enums, [true, false])
+  assertEquals(bool.enums, new Present([true, false]))
   assertEquals(toJsonSchema(bool).enum, [true, false])
 })
 
@@ -332,30 +333,30 @@ Deno.test('OasBoolean - enums with [true, false, null] when nullable=true', () =
   const bool = new OasBoolean<true>({
     ...OasBoolean.filler,
     nullable: true,
-    enums: [true, false, null]
+    enums: new Present([true, false, null])
   })
 
-  assertEquals(bool.enums, [true, false, null])
+  assertEquals(bool.enums, new Present([true, false, null]))
   assertEquals(toJsonSchema(bool).enum, [true, false, null])
 })
 
 Deno.test('OasBoolean - default value can be true', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    default: true
+    default: new Present(true)
   })
 
-  assertEquals(bool.default, true)
+  assertEquals(bool.default, new Present(true))
   assertEquals(toJsonSchema(bool).default, true)
 })
 
 Deno.test('OasBoolean - default value can be false', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    default: false
+    default: new Present(false)
   })
 
-  assertEquals(bool.default, false)
+  assertEquals(bool.default, new Present(false))
   assertEquals(toJsonSchema(bool).default, false)
 })
 
@@ -370,20 +371,20 @@ Deno.test('OasBoolean - default value can be null when nullable=true', () => {
   const bool = new OasBoolean<true>({
     ...OasBoolean.filler,
     nullable: true,
-    default: null
+    default: new Present(null)
   })
 
-  assertEquals(bool.default, null)
+  assertEquals(bool.default, new Present(null))
   assertEquals(toJsonSchema(bool).default, null)
 })
 
 Deno.test('OasBoolean - empty enums array', () => {
   const bool = new OasBoolean({
     ...OasBoolean.filler,
-    enums: []
+    enums: new Present([])
   })
 
-  assertEquals(bool.enums, [])
+  assertEquals(bool.enums, new Present([]))
   assertEquals(toJsonSchema(bool).enum, [])
 })
 
@@ -399,20 +400,20 @@ Deno.test('OasBoolean - empty extensionFields object', () => {
 Deno.test('OasBoolean - multiple instances are independent', () => {
   const bool1 = new OasBoolean({
     ...OasBoolean.filler,
-    title: 'Boolean 1',
-    example: true
+    title: new Present('Boolean 1'),
+    example: new Present(true)
   })
   const bool2 = new OasBoolean({
     ...OasBoolean.filler,
-    title: 'Boolean 2',
-    example: false
+    title: new Present('Boolean 2'),
+    example: new Present(false)
   })
 
   assertEquals(bool1 !== bool2, true)
-  assertEquals(bool1.title, 'Boolean 1')
-  assertEquals(bool2.title, 'Boolean 2')
-  assertEquals(bool1.example, true)
-  assertEquals(bool2.example, false)
+  assertEquals(bool1.title, new Present('Boolean 1'))
+  assertEquals(bool2.title, new Present('Boolean 2'))
+  assertEquals(bool1.example, new Present(true))
+  assertEquals(bool2.example, new Present(false))
 })
 
 Deno.test('OasBoolean - readOnly and writeOnly can both be set', () => {
@@ -468,15 +469,15 @@ Deno.test('OasBoolean - nullable=true allows null in example, default, enums', (
   const bool = new OasBoolean<true>({
     ...OasBoolean.filler,
     nullable: true,
-    example: null,
-    default: null,
-    enums: [true, false, null]
+    example: new Present(null),
+    default: new Present(null),
+    enums: new Present([true, false, null])
   })
 
   assertEquals(bool.nullable, true)
-  assertEquals(bool.example, null)
-  assertEquals(bool.default, null)
-  assertEquals(bool.enums, [true, false, null])
+  assertEquals(bool.example, new Present(null))
+  assertEquals(bool.default, new Present(null))
+  assertEquals(bool.enums, new Present([true, false, null]))
 
   const jsonSchema = toJsonSchema(bool)
   assertEquals(jsonSchema.nullable, true)
@@ -489,15 +490,15 @@ Deno.test('OasBoolean - nullable=false does not allow null', () => {
   const bool = new OasBoolean<false>({
     ...OasBoolean.filler,
     nullable: false,
-    example: true,
-    default: false,
-    enums: [true, false]
+    example: new Present(true),
+    default: new Present(false),
+    enums: new Present([true, false])
   })
 
   assertEquals(bool.nullable, false)
-  assertEquals(bool.example, true)
-  assertEquals(bool.default, false)
-  assertEquals(bool.enums, [true, false])
+  assertEquals(bool.example, new Present(true))
+  assertEquals(bool.default, new Present(false))
+  assertEquals(bool.enums, new Present([true, false]))
 })
 
 Deno.test('OasBoolean - type narrowing works correctly with nullable parameter', () => {

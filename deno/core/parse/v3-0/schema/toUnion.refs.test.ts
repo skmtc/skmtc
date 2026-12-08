@@ -11,6 +11,7 @@ import { assert, assertEquals } from '@std/assert'
 import { OasUnion } from '@/oas/union/Union.ts'
 import { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // `documentObject` is deliberately empty: preserving refs must NOT resolve
 // them, so `toGetRef` is never consulted. If the parser regressed to inlining,
@@ -81,8 +82,8 @@ Deno.test('toSchemaV3 - union-level metadata stays on the union; $ref members pr
   })
 
   assert(result instanceof OasUnion)
-  assertEquals(result.description, 'Where a widget came from.')
-  assertEquals(result.title, 'WidgetSource')
+  assertEquals(result.description, new Present('Where a widget came from.'))
+  assertEquals(result.title, new Present('WidgetSource'))
   assertEquals(result.members.length, 2)
   assert(
     result.members.every(member => member instanceof OasRef),

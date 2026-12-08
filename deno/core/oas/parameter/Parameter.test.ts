@@ -1,5 +1,5 @@
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { OasParameter } from './Parameter.ts'
 import { OasString } from '../string/String.ts'
@@ -70,7 +70,7 @@ Deno.test('OasParameter - constructor with header parameter', () => {
   const param = new OasParameter({
     name: 'Authorization',
     location: 'header',
-    description: 'Bearer token',
+    description: new Present('Bearer token'),
     required: true,
     style: 'simple',
     schema: new OasString(OasString.filler)
@@ -78,7 +78,7 @@ Deno.test('OasParameter - constructor with header parameter', () => {
 
   assertEquals(param.name, 'Authorization')
   assertEquals(param.location, 'header')
-  assertEquals(param.description, 'Bearer token')
+  assertEquals(param.description, new Present('Bearer token'))
   assertEquals(param.required, true)
   assertEquals(param.style, 'simple')
 })
@@ -100,7 +100,7 @@ Deno.test('OasParameter - constructor with cookie parameter', () => {
 })
 
 Deno.test('OasParameter - constructor with schema field', () => {
-  const schema = new OasString({ ...OasString.filler, minLength: 1, maxLength: 50 })
+  const schema = new OasString({ ...OasString.filler, minLength: new Present(1), maxLength: new Present(50) })
   const param = new OasParameter({
     ...OasParameter.filler,
     name: 'username',
@@ -138,7 +138,7 @@ Deno.test('OasParameter - constructor with all fields', () => {
   const param = new OasParameter({
     name: 'complexParam',
     location: 'query',
-    description: 'A complex parameter',
+    description: new Present('A complex parameter'),
     required: true,
     deprecated: true,
     allowEmptyValue: true,
@@ -153,7 +153,7 @@ Deno.test('OasParameter - constructor with all fields', () => {
 
   assertEquals(param.name, 'complexParam')
   assertEquals(param.location, 'query')
-  assertEquals(param.description, 'A complex parameter')
+  assertEquals(param.description, new Present('A complex parameter'))
   assertEquals(param.required, true)
   assertEquals(param.deprecated, true)
   assertEquals(param.allowEmptyValue, true)
@@ -215,7 +215,7 @@ Deno.test('OasParameter - resolveOnce() returns itself', () => {
 })
 
 Deno.test('OasParameter - toSchema() returns direct schema when available', () => {
-  const schema = new OasString({ ...OasString.filler, minLength: 1 })
+  const schema = new OasString({ ...OasString.filler, minLength: new Present(1) })
   const param = new OasParameter({
     ...OasParameter.filler,
     name: 'username',
@@ -349,7 +349,7 @@ Deno.test('OasParameter - toJsonSchema() with all optional fields', () => {
   const param = new OasParameter({
     name: 'param',
     location: 'query',
-    description: 'Test parameter',
+    description: new Present('Test parameter'),
     required: true,
     deprecated: true,
     allowEmptyValue: true,
@@ -374,7 +374,7 @@ Deno.test('OasParameter - toJsonSchema() with all optional fields', () => {
 })
 
 Deno.test('OasParameter - toJsonSchema() converts schema correctly', () => {
-  const schema = new OasString({ ...OasString.filler, minLength: 1, maxLength: 50 })
+  const schema = new OasString({ ...OasString.filler, minLength: new Present(1), maxLength: new Present(50) })
   const param = new OasParameter({
     ...OasParameter.filler,
     name: 'username',
@@ -426,7 +426,7 @@ Deno.test('OasParameter - toJsonSchema() includes all parameter properties', () 
   const param = new OasParameter({
     name: 'testParam',
     location: 'header',
-    description: 'Test description',
+    description: new Present('Test description'),
     required: true,
     schema,
     style: 'simple',
@@ -599,12 +599,12 @@ Deno.test('OasParameter - typical path parameter with validation', () => {
   const param = new OasParameter({
     name: 'userId',
     location: 'path',
-    description: 'Unique identifier for the user',
+    description: new Present('Unique identifier for the user'),
     required: true,
     schema: new OasString({
       ...OasString.filler,
-      minLength: 24,
-      maxLength: 24
+      minLength: new Present(24),
+      maxLength: new Present(24)
     }),
     style: 'simple',
     explode: false
@@ -612,7 +612,7 @@ Deno.test('OasParameter - typical path parameter with validation', () => {
 
   assertEquals(param.name, 'userId')
   assertEquals(param.location, 'path')
-  assertEquals(param.description, 'Unique identifier for the user')
+  assertEquals(param.description, new Present('Unique identifier for the user'))
   assertEquals(param.required, true)
   assertEquals(param.style, 'simple')
   assertEquals(param.explode, false)
@@ -628,12 +628,12 @@ Deno.test('OasParameter - typical query parameter with pagination', () => {
   const param = new OasParameter({
     name: 'page',
     location: 'query',
-    description: 'Page number for pagination',
+    description: new Present('Page number for pagination'),
     required: false,
     schema: new OasInteger({
       ...OasInteger.filler,
-      minimum: 1,
-      default: 1
+      minimum: new Present(1),
+      default: new Present(1)
     }),
     style: 'form',
     explode: true
@@ -641,7 +641,7 @@ Deno.test('OasParameter - typical query parameter with pagination', () => {
 
   assertEquals(param.name, 'page')
   assertEquals(param.location, 'query')
-  assertEquals(param.description, 'Page number for pagination')
+  assertEquals(param.description, new Present('Page number for pagination'))
   assertEquals(param.required, false)
   assertEquals(param.style, 'form')
   assertEquals(param.explode, true)
@@ -651,7 +651,7 @@ Deno.test('OasParameter - typical header parameter (Authorization)', () => {
   const param = new OasParameter({
     name: 'Authorization',
     location: 'header',
-    description: 'Bearer token for authentication',
+    description: new Present('Bearer token for authentication'),
     required: true,
     schema: new OasString(OasString.filler),
     style: 'simple',
@@ -660,7 +660,7 @@ Deno.test('OasParameter - typical header parameter (Authorization)', () => {
 
   assertEquals(param.name, 'Authorization')
   assertEquals(param.location, 'header')
-  assertEquals(param.description, 'Bearer token for authentication')
+  assertEquals(param.description, new Present('Bearer token for authentication'))
   assertEquals(param.required, true)
   assertEquals(param.style, 'simple')
 })
@@ -669,12 +669,12 @@ Deno.test('OasParameter - typical cookie parameter (session)', () => {
   const param = new OasParameter({
     name: 'sessionId',
     location: 'cookie',
-    description: 'Session identifier cookie',
+    description: new Present('Session identifier cookie'),
     required: false,
     schema: new OasString({
       ...OasString.filler,
-      minLength: 32,
-      maxLength: 128
+      minLength: new Present(32),
+      maxLength: new Present(128)
     }),
     style: 'form',
     explode: false
@@ -682,7 +682,7 @@ Deno.test('OasParameter - typical cookie parameter (session)', () => {
 
   assertEquals(param.name, 'sessionId')
   assertEquals(param.location, 'cookie')
-  assertEquals(param.description, 'Session identifier cookie')
+  assertEquals(param.description, new Present('Session identifier cookie'))
   assertEquals(param.required, false)
   assertEquals(param.style, 'form')
 })
@@ -692,7 +692,7 @@ Deno.test('OasParameter - complex query parameter with content/media type', () =
   const param = new OasParameter({
     name: 'filter',
     location: 'query',
-    description: 'Complex filter object',
+    description: new Present('Complex filter object'),
     required: false,
     content: {
       'application/json': new OasMediaType({
@@ -706,7 +706,7 @@ Deno.test('OasParameter - complex query parameter with content/media type', () =
 
   assertEquals(param.name, 'filter')
   assertEquals(param.location, 'query')
-  assertEquals(param.description, 'Complex filter object')
+  assertEquals(param.description, new Present('Complex filter object'))
   assertEquals(param.content !== undefined, true)
   assertEquals(param.style, 'deepObject')
   assertEquals(param.explode, true)

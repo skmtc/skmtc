@@ -1,6 +1,6 @@
 import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
 import { OasObject, type OasObjectFields, type AddPropertyArgs } from './Object.ts'
 import { OasString } from '../string/String.ts'
@@ -15,8 +15,8 @@ Deno.test('OasObject', async t => {
   await t.step('constructor and property initialization', async t => {
     await t.step('should initialize with all properties provided', () => {
       const obj = new OasObject({
-        title: 'User',
-        description: 'A user object',
+        title: new Present('User'),
+        description: new Present('A user object'),
         properties: {
           id: new OasString(OasString.filler),
           name: new OasString(OasString.filler)
@@ -24,29 +24,29 @@ Deno.test('OasObject', async t => {
         required: ['id'],
         additionalProperties: false,
         nullable: false,
-        maxProperties: 10,
-        minProperties: 1,
-        example: { id: '123', name: 'John' },
-        default: { id: '0', name: 'Guest' },
+        maxProperties: new Present(10),
+        minProperties: new Present(1),
+        example: new Present({ id: '123', name: 'John' }),
+        default: new Present({ id: '0', name: 'Guest' }),
         readOnly: true,
         writeOnly: false,
         deprecated: true,
         extensionFields: { 'x-custom': 'value' },
-        enums: [{ status: 'active' }, { status: 'inactive' }]
+        enums: new Present([{ status: 'active' }, { status: 'inactive' }])
       })
 
       assertEquals(obj.oasType, 'schema')
       assertEquals(obj.type, 'object')
-      assertEquals(obj.title, 'User')
-      assertEquals(obj.description, 'A user object')
+      assertEquals(obj.title, new Present('User'))
+      assertEquals(obj.description, new Present('A user object'))
       assertEquals(Object.keys(obj.properties ?? {}).length, 2)
       assertEquals(obj.required, ['id'])
       assertEquals(obj.additionalProperties, false)
       assertEquals(obj.nullable, false)
-      assertEquals(obj.maxProperties, 10)
-      assertEquals(obj.minProperties, 1)
-      assertEquals(obj.example, { id: '123', name: 'John' })
-      assertEquals(obj.default, { id: '0', name: 'Guest' })
+      assertEquals(obj.maxProperties, new Present(10))
+      assertEquals(obj.minProperties, new Present(1))
+      assertEquals(obj.example, new Present({ id: '123', name: 'John' }))
+      assertEquals(obj.default, new Present({ id: '0', name: 'Guest' }))
       assertEquals(obj.readOnly, true)
       assertEquals(obj.writeOnly, false)
       assertEquals(obj.deprecated, true)
@@ -72,28 +72,28 @@ Deno.test('OasObject', async t => {
       const obj = new OasObject<true>({
         ...OasObject.filler,
         nullable: true,
-        default: null,
-        example: null,
-        enums: [{ status: 'active' }, null]
+        default: new Present(null),
+        example: new Present(null),
+        enums: new Present([{ status: 'active' }, null])
       })
 
       assertEquals(obj.nullable, true)
-      assertEquals(obj.default, null)
-      assertEquals(obj.example, null)
-      assertEquals(obj.enums, [{ status: 'active' }, null])
+      assertEquals(obj.default, new Present(null))
+      assertEquals(obj.example, new Present(null))
+      assertEquals(obj.enums, new Present([{ status: 'active' }, null]))
     })
 
     await t.step('should initialize with nullable=false', () => {
       const obj = new OasObject<false>({
         ...OasObject.filler,
         nullable: false,
-        default: { value: 'test' },
-        example: { value: 'example' }
+        default: new Present({ value: 'test' }),
+        example: new Present({ value: 'example' })
       })
 
       assertEquals(obj.nullable, false)
-      assertEquals(obj.default, { value: 'test' })
-      assertEquals(obj.example, { value: 'example' })
+      assertEquals(obj.default, new Present({ value: 'test' }))
+      assertEquals(obj.example, new Present({ value: 'example' }))
     })
 
     await t.step('should initialize properties with various schema types', () => {
@@ -183,13 +183,13 @@ Deno.test('OasObject', async t => {
     await t.step('should initialize with validation constraints', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        maxProperties: 5,
-        minProperties: 1,
+        maxProperties: new Present(5),
+        minProperties: new Present(1),
         required: ['id', 'name']
       })
 
-      assertEquals(obj.maxProperties, 5)
-      assertEquals(obj.minProperties, 1)
+      assertEquals(obj.maxProperties, new Present(5))
+      assertEquals(obj.minProperties, new Present(1))
       assertEquals(obj.required, ['id', 'name'])
     })
   })
@@ -312,8 +312,8 @@ Deno.test('OasObject', async t => {
     await t.step('should preserve other object properties when adding', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        title: 'TestObject',
-        description: 'Test description',
+        title: new Present('TestObject'),
+        description: new Present('Test description'),
         additionalProperties: false,
         nullable: false,
         extensionFields: { 'x-custom': 'value' }
@@ -324,8 +324,8 @@ Deno.test('OasObject', async t => {
         schema: new OasString(OasString.filler)
       })
 
-      assertEquals(result.title, 'TestObject')
-      assertEquals(result.description, 'Test description')
+      assertEquals(result.title, new Present('TestObject'))
+      assertEquals(result.description, new Present('Test description'))
       assertEquals(result.additionalProperties, false)
       assertEquals(result.nullable, false)
       assertEquals(result.extensionFields, { 'x-custom': 'value' })
@@ -406,8 +406,8 @@ Deno.test('OasObject', async t => {
     await t.step('should preserve other properties when removing', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        title: 'TestObject',
-        description: 'Test description',
+        title: new Present('TestObject'),
+        description: new Present('Test description'),
         properties: {
           field1: new OasString(OasString.filler),
           field2: new OasString(OasString.filler)
@@ -419,8 +419,8 @@ Deno.test('OasObject', async t => {
 
       const result = obj.removeProperty('field1')
 
-      assertEquals(result.title, 'TestObject')
-      assertEquals(result.description, 'Test description')
+      assertEquals(result.title, new Present('TestObject'))
+      assertEquals(result.description, new Present('Test description'))
       assertEquals(result.additionalProperties, false)
       assertEquals(result.nullable, false)
       assertEquals(result.extensionFields, { 'x-custom': 'value' })
@@ -430,7 +430,7 @@ Deno.test('OasObject', async t => {
   await t.step('isRef() method', async t => {
     await t.step('should always return false', () => {
       const obj1 = OasObject.empty()
-      const obj2 = new OasObject({ ...OasObject.filler, title: 'Test' })
+      const obj2 = new OasObject({ ...OasObject.filler, title: new Present('Test') })
       const obj3 = new OasObject({ ...OasObject.filler, nullable: true })
 
       assertEquals(obj1.isRef(), false)
@@ -452,7 +452,7 @@ Deno.test('OasObject', async t => {
 
   await t.step('resolve() method', async t => {
     await t.step('should return itself', () => {
-      const obj = new OasObject({ ...OasObject.filler, title: 'Test' })
+      const obj = new OasObject({ ...OasObject.filler, title: new Present('Test') })
       const result = obj.resolve()
 
       assertStrictEquals(result, obj)
@@ -461,7 +461,7 @@ Deno.test('OasObject', async t => {
     await t.step('should maintain properties after resolve', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        title: 'User',
+        title: new Present('User'),
         properties: {
           id: new OasString(OasString.filler)
         }
@@ -469,14 +469,14 @@ Deno.test('OasObject', async t => {
 
       const result = obj.resolve()
 
-      assertEquals(result.title, 'User')
+      assertEquals(result.title, new Present('User'))
       assertEquals(Object.keys(result.properties ?? {}).length, 1)
     })
   })
 
   await t.step('resolveOnce() method', async t => {
     await t.step('should return itself', () => {
-      const obj = new OasObject({ ...OasObject.filler, description: 'Test object' })
+      const obj = new OasObject({ ...OasObject.filler, description: new Present('Test object') })
       const result = obj.resolveOnce()
 
       assertStrictEquals(result, obj)
@@ -485,7 +485,7 @@ Deno.test('OasObject', async t => {
     await t.step('should maintain properties after resolveOnce', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        description: 'User object',
+        description: new Present('User object'),
         properties: {
           name: new OasString(OasString.filler)
         },
@@ -494,7 +494,7 @@ Deno.test('OasObject', async t => {
 
       const result = obj.resolveOnce()
 
-      assertEquals(result.description, 'User object')
+      assertEquals(result.description, new Present('User object'))
       assertEquals(Object.keys(result.properties ?? {}).length, 1)
       assertEquals(result.required, ['name'])
     })
@@ -504,8 +504,8 @@ Deno.test('OasObject', async t => {
     await t.step('should convert basic object with properties', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        title: 'User',
-        description: 'A user object',
+        title: new Present('User'),
+        description: new Present('A user object'),
         properties: {
           id: new OasString(OasString.filler),
           name: new OasString(OasString.filler)
@@ -600,8 +600,8 @@ Deno.test('OasObject', async t => {
     await t.step('should include min/max properties constraints', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        minProperties: 1,
-        maxProperties: 10
+        minProperties: new Present(1),
+        maxProperties: new Present(10)
       })
 
       const json = toJsonSchema(obj, mockOptions)
@@ -624,7 +624,7 @@ Deno.test('OasObject', async t => {
     await t.step('should include example value', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        example: { id: '123', name: 'John' }
+        example: new Present({ id: '123', name: 'John' })
       })
 
       const json = toJsonSchema(obj, mockOptions)
@@ -635,7 +635,7 @@ Deno.test('OasObject', async t => {
     await t.step('should include enums', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        enums: [{ status: 'active' }, { status: 'inactive' }]
+        enums: new Present([{ status: 'active' }, { status: 'inactive' }])
       })
 
       const json = toJsonSchema(obj, mockOptions)
@@ -774,7 +774,7 @@ Deno.test('OasObject', async t => {
     await t.step('should handle additionalProperties as schema', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        additionalProperties: new OasString({ ...OasString.filler, minLength: 1 })
+        additionalProperties: new OasString({ ...OasString.filler, minLength: new Present(1) })
       })
 
       assert(obj.additionalProperties instanceof OasString)
@@ -800,46 +800,46 @@ Deno.test('OasObject', async t => {
       const obj = new OasObject<true>({
         ...OasObject.filler,
         nullable: true,
-        default: null
+        default: new Present(null)
       })
 
       assertEquals(obj.nullable, true)
-      assertEquals(obj.default, null)
+      assertEquals(obj.default, new Present(null))
     })
 
     await t.step('should allow null example when nullable=true', () => {
       const obj = new OasObject<true>({
         ...OasObject.filler,
         nullable: true,
-        example: null
+        example: new Present(null)
       })
 
       assertEquals(obj.nullable, true)
-      assertEquals(obj.example, null)
+      assertEquals(obj.example, new Present(null))
     })
 
     await t.step('should allow null in enums when nullable=true', () => {
       const obj = new OasObject<true>({
         ...OasObject.filler,
         nullable: true,
-        enums: [{ status: 'active' }, null]
+        enums: new Present([{ status: 'active' }, null])
       })
 
       assertEquals(obj.nullable, true)
-      assertEquals(obj.enums, [{ status: 'active' }, null])
+      assertEquals(obj.enums, new Present([{ status: 'active' }, null]))
     })
 
     await t.step('should not allow null when nullable=false', () => {
       const obj = new OasObject<false>({
         ...OasObject.filler,
         nullable: false,
-        default: { value: 'test' },
-        example: { value: 'example' }
+        default: new Present({ value: 'test' }),
+        example: new Present({ value: 'example' })
       })
 
       assertEquals(obj.nullable, false)
-      assertEquals(obj.default, { value: 'test' })
-      assertEquals(obj.example, { value: 'example' })
+      assertEquals(obj.default, new Present({ value: 'test' }))
+      assertEquals(obj.example, new Present({ value: 'example' }))
     })
 
     await t.step('should handle nullable in toJsonSchema', () => {
@@ -913,9 +913,9 @@ Deno.test('OasObject', async t => {
     await t.step('should handle record-style objects with additionalProperties', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        title: 'StringMap',
+        title: new Present('StringMap'),
         additionalProperties: new OasString(OasString.filler),
-        minProperties: 1
+        minProperties: new Present(1)
       })
 
       const json = toJsonSchema(obj, mockOptions)
@@ -944,8 +944,8 @@ Deno.test('OasObject', async t => {
     await t.step('should handle all validation constraints together', () => {
       const obj = new OasObject({
         ...OasObject.filler,
-        minProperties: 1,
-        maxProperties: 10,
+        minProperties: new Present(1),
+        maxProperties: new Present(10),
         required: ['id', 'name'],
         additionalProperties: false
       })

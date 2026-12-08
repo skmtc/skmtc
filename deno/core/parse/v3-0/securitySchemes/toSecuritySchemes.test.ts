@@ -12,6 +12,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toSecuritySchemesV3', async t => {
   await t.step('input handling', async t => {
@@ -156,7 +157,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertEquals((result.digestAuth as OasHttpSecurityScheme).scheme, 'digest')
       assertEquals(
         (result.digestAuth as OasHttpSecurityScheme).description,
-        'Digest authentication'
+        new Present('Digest authentication')
       )
     })
 
@@ -301,7 +302,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals(
         (result.apiKey as OasApiKeySecurityScheme).description,
-        'API key for authentication'
+        new Present('API key for authentication')
       )
     })
 
@@ -639,7 +640,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       )
       assertEquals(
         (result.openId as OasOpenIdSecurityScheme).description,
-        'OpenID Connect authentication'
+        new Present('OpenID Connect authentication')
       )
     })
 
@@ -665,7 +666,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       )
       assertEquals(
         (result.oidc as OasOpenIdSecurityScheme).description,
-        'Enterprise SSO via OpenID Connect'
+        new Present('Enterprise SSO via OpenID Connect')
       )
     })
   })
@@ -692,7 +693,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals((result.http as OasHttpSecurityScheme).scheme, 'bearer')
       assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, 'JWT')
-      assertEquals((result.http as OasHttpSecurityScheme).description, 'Bearer token')
+      assertEquals((result.http as OasHttpSecurityScheme).description, new Present('Bearer token'))
     })
 
     await t.step('should identify unknown/extra fields as skipped', () => {

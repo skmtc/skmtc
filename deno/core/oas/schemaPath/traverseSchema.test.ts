@@ -18,6 +18,7 @@ import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // A parse context whose document holds `schemas` in components, so `OasRef`s
 // constructed against it resolve.
@@ -40,7 +41,7 @@ const schemaRef = ($ref: string, context: ParseContextType): OasRef<'schema'> =>
 const jsonResponse = (schema: OasSchema | OasRef<'schema'>) =>
   new OasResponse({
     ...OasResponse.filler,
-    description: 'ok',
+    description: new Present('ok'),
     content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
   })
 

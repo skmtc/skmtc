@@ -4,6 +4,7 @@ import { assertEquals, assertExists } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from './Array.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('OasArray', async t => {
   await t.step('constructor and property initialization', async t => {
@@ -11,16 +12,16 @@ Deno.test('OasArray', async t => {
       const items = new OasUnknown(OasUnknown.filler)
       const array = new OasArray({
         items,
-        title: 'User Array',
-        description: 'An array of user objects',
+        title: new Present('User Array'),
+        description: new Present('An array of user objects'),
         nullable: true,
         uniqueItems: true,
         extensionFields: { 'x-custom': 'metadata' },
-        example: [{ id: 1 }, { id: 2 }],
-        maxItems: 100,
-        minItems: 1,
-        enums: [[{ id: 1 }], [{ id: 2 }]],
-        defaultValue: [{ id: 0 }],
+        example: new Present([{ id: 1 }, { id: 2 }]),
+        maxItems: new Present(100),
+        minItems: new Present(1),
+        enums: new Present([[{ id: 1 }], [{ id: 2 }]]),
+        defaultValue: new Present([{ id: 0 }]),
         readOnly: true,
         writeOnly: false,
         deprecated: false
@@ -29,16 +30,16 @@ Deno.test('OasArray', async t => {
       assertEquals(array.oasType, 'schema')
       assertEquals(array.type, 'array')
       assertEquals(array.items, items)
-      assertEquals(array.title, 'User Array')
-      assertEquals(array.description, 'An array of user objects')
+      assertEquals(array.title, new Present('User Array'))
+      assertEquals(array.description, new Present('An array of user objects'))
       assertEquals(array.nullable, true)
       assertEquals(array.uniqueItems, true)
       assertEquals(array.extensionFields, { 'x-custom': 'metadata' })
-      assertEquals(array.example, [{ id: 1 }, { id: 2 }])
-      assertEquals(array.maxItems, 100)
-      assertEquals(array.minItems, 1)
-      assertEquals(array.enums, [[{ id: 1 }], [{ id: 2 }]])
-      assertEquals(array.defaultValue, [{ id: 0 }])
+      assertEquals(array.example, new Present([{ id: 1 }, { id: 2 }]))
+      assertEquals(array.maxItems, new Present(100))
+      assertEquals(array.minItems, new Present(1))
+      assertEquals(array.enums, new Present([[{ id: 1 }], [{ id: 2 }]]))
+      assertEquals(array.defaultValue, new Present([{ id: 0 }]))
       assertEquals(array.readOnly, true)
       assertEquals(array.writeOnly, false)
       assertEquals(array.deprecated, false)
@@ -71,13 +72,13 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items,
-        title: 'String Array',
-        maxItems: 10
+        title: new Present('String Array'),
+        maxItems: new Present(10)
       })
 
       assertEquals(array.items, items)
-      assertEquals(array.title, 'String Array')
-      assertEquals(array.maxItems, 10)
+      assertEquals(array.title, new Present('String Array'))
+      assertEquals(array.maxItems, new Present(10))
       assertEquals(array.description, nothing)
       assertEquals(array.nullable, undefined)
     })
@@ -113,11 +114,11 @@ Deno.test('OasArray', async t => {
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
         nullable: true,
-        example: null
+        example: new Present(null)
       })
 
       assertEquals(array.nullable, true)
-      assertEquals(array.example, null)
+      assertEquals(array.example, new Present(null))
     })
 
     await t.step('should handle uniqueItems constraint', () => {
@@ -136,7 +137,7 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Test Array'
+        title: new Present('Test Array')
       })
 
       assertEquals(array.isRef(), false)
@@ -155,9 +156,9 @@ Deno.test('OasArray', async t => {
     await t.step('should always return false regardless of properties', () => {
       const arrays = [
         new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler) }),
-        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), title: 'Array' }),
+        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), title: new Present('Array') }),
         new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), nullable: true }),
-        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), maxItems: 10, minItems: 1 })
+        new OasArray({ ...OasArray.filler, items: new OasUnknown(OasUnknown.filler), maxItems: new Present(10), minItems: new Present(1) })
       ]
 
       arrays.forEach(array => {
@@ -171,15 +172,15 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Items Array',
-        description: 'Array of items'
+        title: new Present('Items Array'),
+        description: new Present('Array of items')
       })
 
       const resolved = array.resolve()
 
       assertEquals(resolved, array)
-      assertEquals(resolved.title, 'Items Array')
-      assertEquals(resolved.description, 'Array of items')
+      assertEquals(resolved.title, new Present('Items Array'))
+      assertEquals(resolved.description, new Present('Array of items'))
     })
 
     await t.step('should not throw errors', () => {
@@ -192,23 +193,23 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Product Array',
-        description: 'Array of products',
+        title: new Present('Product Array'),
+        description: new Present('Array of products'),
         nullable: true,
         uniqueItems: true,
-        maxItems: 50,
-        minItems: 5,
+        maxItems: new Present(50),
+        minItems: new Present(5),
         extensionFields: { 'x-version': '2.0' }
       })
 
       const resolved = array.resolve()
 
-      assertEquals(resolved.title, 'Product Array')
-      assertEquals(resolved.description, 'Array of products')
+      assertEquals(resolved.title, new Present('Product Array'))
+      assertEquals(resolved.description, new Present('Array of products'))
       assertEquals(resolved.nullable, true)
       assertEquals(resolved.uniqueItems, true)
-      assertEquals(resolved.maxItems, 50)
-      assertEquals(resolved.minItems, 5)
+      assertEquals(resolved.maxItems, new Present(50))
+      assertEquals(resolved.minItems, new Present(5))
       assertEquals(resolved.extensionFields, { 'x-version': '2.0' })
     })
   })
@@ -218,21 +219,21 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        example: [1, 2, 3]
+        example: new Present([1, 2, 3])
       })
 
       const resolved = array.resolveOnce()
 
       assertEquals(resolved, array)
-      assertEquals(resolved.example, [1, 2, 3])
+      assertEquals(resolved.example, new Present([1, 2, 3]))
     })
 
     await t.step('should behave identically to resolve() for non-reference arrays', () => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Test Array',
-        description: 'Test description'
+        title: new Present('Test Array'),
+        description: new Present('Test description')
       })
 
       const resolved = array.resolve()
@@ -246,18 +247,18 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Tags',
-        description: 'Array of tags',
-        example: ['tag1', 'tag2', 'tag3'],
+        title: new Present('Tags'),
+        description: new Present('Array of tags'),
+        example: new Present(['tag1', 'tag2', 'tag3']),
         uniqueItems: true,
         extensionFields: { 'x-tags': ['meta', 'collection'] }
       })
 
       const resolved = array.resolveOnce()
 
-      assertEquals(resolved.title, 'Tags')
-      assertEquals(resolved.description, 'Array of tags')
-      assertEquals(resolved.example, ['tag1', 'tag2', 'tag3'])
+      assertEquals(resolved.title, new Present('Tags'))
+      assertEquals(resolved.description, new Present('Array of tags'))
+      assertEquals(resolved.example, new Present(['tag1', 'tag2', 'tag3']))
       assertEquals(resolved.uniqueItems, true)
       assertEquals(resolved.extensionFields, { 'x-tags': ['meta', 'collection'] })
     })
@@ -268,8 +269,8 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Simple Array',
-        description: 'A simple array'
+        title: new Present('Simple Array'),
+        description: new Present('A simple array')
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -282,16 +283,16 @@ Deno.test('OasArray', async t => {
 
     await t.step('should include all standard properties when provided', () => {
       const array = new OasArray({
-        items: new OasUnknown({ ...OasUnknown.filler, title: 'Item' }),
-        title: 'Complete Array',
-        description: 'Array with all properties',
+        items: new OasUnknown({ ...OasUnknown.filler, title: new Present('Item') }),
+        title: new Present('Complete Array'),
+        description: new Present('Array with all properties'),
         nullable: true,
         uniqueItems: true,
-        maxItems: 100,
-        minItems: 1,
-        example: [{ id: 1 }],
-        enums: [[{ a: 1 }], [{ b: 2 }]],
-        defaultValue: [{ default: true }],
+        maxItems: new Present(100),
+        minItems: new Present(1),
+        example: new Present([{ id: 1 }]),
+        enums: new Present([[{ a: 1 }], [{ b: 2 }]]),
+        defaultValue: new Present([{ default: true }]),
         readOnly: true,
         writeOnly: false
       })
@@ -313,11 +314,11 @@ Deno.test('OasArray', async t => {
     })
 
     await t.step('should recursively convert items schema', () => {
-      const itemsSchema = new OasUnknown({ ...OasUnknown.filler, title: 'User', description: 'User object' })
+      const itemsSchema = new OasUnknown({ ...OasUnknown.filler, title: new Present('User'), description: new Present('User object') })
       const array = new OasArray({
         ...OasArray.filler,
         items: itemsSchema,
-        title: 'Users'
+        title: new Present('Users')
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -356,7 +357,7 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        example: ['value1', 'value2', 'value3']
+        example: new Present(['value1', 'value2', 'value3'])
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -368,11 +369,11 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        enums: [
+        enums: new Present([
           ['a', 'b'],
           ['c', 'd'],
           ['e', 'f']
-        ]
+        ])
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -388,7 +389,7 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        defaultValue: ['default1', 'default2']
+        defaultValue: new Present(['default1', 'default2'])
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -400,8 +401,8 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        minItems: 1,
-        maxItems: 10
+        minItems: new Present(1),
+        maxItems: new Present(10)
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -461,7 +462,7 @@ Deno.test('OasArray', async t => {
 
   await t.step('property handling and edge cases', async t => {
     await t.step('should handle items with OasUnknown schema', () => {
-      const items = new OasUnknown({ ...OasUnknown.filler, title: 'Unknown Type' })
+      const items = new OasUnknown({ ...OasUnknown.filler, title: new Present('Unknown Type') })
       const array = new OasArray({ ...OasArray.filler, items })
 
       assertEquals(array.items, items)
@@ -472,52 +473,52 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        example: []
+        example: new Present([])
       })
 
-      assertEquals(array.example, [])
+      assertEquals(array.example, new Present([]))
     })
 
     await t.step('should handle empty enums array', () => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        enums: []
+        enums: new Present([])
       })
 
-      assertEquals(array.enums, [])
+      assertEquals(array.enums, new Present([]))
     })
 
     await t.step('should handle empty defaultValue array', () => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        defaultValue: []
+        defaultValue: new Present([])
       })
 
-      assertEquals(array.defaultValue, [])
+      assertEquals(array.defaultValue, new Present([]))
     })
 
     await t.step('should handle zero minItems', () => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        minItems: 0
+        minItems: new Present(0)
       })
 
-      assertEquals(array.minItems, 0)
+      assertEquals(array.minItems, new Present(0))
     })
 
     await t.step('should handle maxItems equal to minItems', () => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        minItems: 5,
-        maxItems: 5
+        minItems: new Present(5),
+        maxItems: new Present(5)
       })
 
-      assertEquals(array.minItems, 5)
-      assertEquals(array.maxItems, 5)
+      assertEquals(array.minItems, new Present(5))
+      assertEquals(array.maxItems, new Present(5))
     })
 
     await t.step('should handle nullable with null in enums', () => {
@@ -525,11 +526,11 @@ Deno.test('OasArray', async t => {
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
         nullable: true,
-        enums: [['a'], null, ['b']]
+        enums: new Present([['a'], null, ['b']])
       })
 
       assertEquals(array.nullable, true)
-      assertEquals(array.enums, [['a'], null, ['b']])
+      assertEquals(array.enums, new Present([['a'], null, ['b']]))
     })
 
     await t.step('should handle nullable with null default value', () => {
@@ -537,11 +538,11 @@ Deno.test('OasArray', async t => {
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
         nullable: true,
-        defaultValue: null
+        defaultValue: new Present(null)
       })
 
       assertEquals(array.nullable, true)
-      assertEquals(array.defaultValue, null)
+      assertEquals(array.defaultValue, new Present(null))
     })
 
     await t.step('should handle deprecated flag', () => {
@@ -587,17 +588,17 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Tags',
-        description: 'Array of tag strings',
-        minItems: 1,
-        maxItems: 10,
+        title: new Present('Tags'),
+        description: new Present('Array of tag strings'),
+        minItems: new Present(1),
+        maxItems: new Present(10),
         uniqueItems: true,
-        example: ['typescript', 'deno', 'openapi']
+        example: new Present(['typescript', 'deno', 'openapi'])
       })
 
-      assertEquals(array.title, 'Tags')
-      assertEquals(array.minItems, 1)
-      assertEquals(array.maxItems, 10)
+      assertEquals(array.title, new Present('Tags'))
+      assertEquals(array.minItems, new Present(1))
+      assertEquals(array.maxItems, new Present(10))
       assertEquals(array.uniqueItems, true)
     })
 
@@ -605,29 +606,29 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Scores',
-        description: 'Array of numeric scores',
-        minItems: 0,
-        maxItems: 100,
-        example: [95, 87, 92, 88],
-        defaultValue: []
+        title: new Present('Scores'),
+        description: new Present('Array of numeric scores'),
+        minItems: new Present(0),
+        maxItems: new Present(100),
+        example: new Present([95, 87, 92, 88]),
+        defaultValue: new Present([])
       })
 
-      assertEquals(array.title, 'Scores')
-      assertEquals(array.example, [95, 87, 92, 88])
-      assertEquals(array.defaultValue, [])
+      assertEquals(array.title, new Present('Scores'))
+      assertEquals(array.example, new Present([95, 87, 92, 88]))
+      assertEquals(array.defaultValue, new Present([]))
     })
 
     await t.step('should handle array of objects (entities)', () => {
       const array = new OasArray({
         ...OasArray.filler,
-        items: new OasUnknown({ ...OasUnknown.filler, title: 'User' }),
-        title: 'Users',
-        description: 'List of user objects',
-        example: [
+        items: new OasUnknown({ ...OasUnknown.filler, title: new Present('User') }),
+        title: new Present('Users'),
+        description: new Present('List of user objects'),
+        example: new Present([
           { id: 1, name: 'Alice' },
           { id: 2, name: 'Bob' }
-        ]
+        ])
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -646,8 +647,8 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Results',
-        description: 'Read-only results array',
+        title: new Present('Results'),
+        description: new Present('Read-only results array'),
         readOnly: true
       })
 
@@ -661,8 +662,8 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Permissions',
-        description: 'Write-only permissions array',
+        title: new Present('Permissions'),
+        description: new Present('Write-only permissions array'),
         writeOnly: true
       })
 
@@ -676,10 +677,10 @@ Deno.test('OasArray', async t => {
       const array = new OasArray({
         ...OasArray.filler,
         items: new OasUnknown(OasUnknown.filler),
-        title: 'Optional Items',
-        description: 'Array that can be null',
+        title: new Present('Optional Items'),
+        description: new Present('Array that can be null'),
         nullable: true,
-        example: null
+        example: new Present(null)
       })
 
       const result = toJsonSchema(array, { resolve: false })
@@ -691,17 +692,17 @@ Deno.test('OasArray', async t => {
     await t.step('should handle paginated results array', () => {
       const array = new OasArray({
         ...OasArray.filler,
-        items: new OasUnknown({ ...OasUnknown.filler, title: 'Item' }),
-        title: 'Page Items',
-        description: 'Paginated array of items',
-        minItems: 0,
-        maxItems: 50,
-        example: [{ id: 1 }, { id: 2 }, { id: 3 }]
+        items: new OasUnknown({ ...OasUnknown.filler, title: new Present('Item') }),
+        title: new Present('Page Items'),
+        description: new Present('Paginated array of items'),
+        minItems: new Present(0),
+        maxItems: new Present(50),
+        example: new Present([{ id: 1 }, { id: 2 }, { id: 3 }])
       })
 
-      assertEquals(array.minItems, 0)
-      assertEquals(array.maxItems, 50)
-      assertEquals(array.example, [{ id: 1 }, { id: 2 }, { id: 3 }])
+      assertEquals(array.minItems, new Present(0))
+      assertEquals(array.maxItems, new Present(50))
+      assertEquals(array.example, new Present([{ id: 1 }, { id: 2 }, { id: 3 }]))
     })
   })
 })

@@ -1,12 +1,13 @@
 import { assertEquals } from '@std/assert'
 import type { TypeSystemString } from '@/types/TypeSystem.ts'
 import { nothing } from '@/dsl/Nothing.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('TypeSystemString allows a null enum member only when Nullable is true', () => {
   const nullable: TypeSystemString<true> = {
     type: 'string',
     format: nothing,
-    enums: ['active', null],
+    enums: new Present(['active', null]),
     modifiers: { nullable: true }
   }
 
@@ -21,5 +22,5 @@ Deno.test('TypeSystemString allows a null enum member only when Nullable is true
   // @ts-expect-error `modifiers.nullable` is the same flag as `Nullable`.
   const mismatched: TypeSystemString<false> = { type: 'string', format: nothing, enums: nothing, modifiers: { nullable: true } }
 
-  assertEquals([nullable.enums, strict.modifiers.nullable, mismatched.enums], [['active', null], false, nothing])
+  assertEquals([nullable.enums, strict.modifiers.nullable, mismatched.enums], [new Present(['active', null]), false, nothing])
 })

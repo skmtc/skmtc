@@ -5,6 +5,7 @@ import { assertEquals } from '@std/assert/equals'
 import { OasNumber } from '@/oas/number/Number.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
+import { Present } from '@/dsl/Nothing.ts'
 Deno.test('toNumber - basic number type', () => {
   const stackTrail = new StackTrail(['TEST'])
   const schema: OpenAPIV3.SchemaObject = { type: 'number' }
@@ -21,7 +22,7 @@ Deno.test('toNumber - allows default:null on a nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'number', nullable: true, default: null }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber({ ...OasNumber.filler, nullable: true, default: null }))
+  assertEquals(oasNumber, new OasNumber({ ...OasNumber.filler, nullable: true, default: new Present(null) }))
 })
 
 Deno.test('toNumber - rejects null default on a non-nullable schema', () => {
@@ -66,9 +67,9 @@ Deno.test('toNumber - validation fields', () => {
     oasNumber,
     new OasNumber({
       ...OasNumber.filler,
-      multipleOf: 10,
-      maximum: 100,
-      minimum: 0,
+      multipleOf: new Present(10),
+      maximum: new Present(100),
+      minimum: new Present(0),
       exclusiveMaximum: true,
       exclusiveMinimum: true
     })

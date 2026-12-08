@@ -9,6 +9,7 @@ import { OasPathItem } from '@/oas/pathItem/PathItem.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toPathItemV3 - basic path item', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -46,7 +47,7 @@ const parse = (document: Record<string, unknown>) => {
 }
 
 const toServerSummaries = (pathItem: OasPathItem | undefined) =>
-  omitNothing(pathItem?.servers)?.map(({ url, description }) => ({ url, description }))
+  omitNothing(pathItem?.servers)?.map(({ url, description }) => ({ url, description: omitNothing(description) }))
 
 Deno.test('toPathItemV3 - an operation path item exposes its servers', () => {
   const { issues, document } = parse({ paths: { '/pets': { servers, get: ok } } })
@@ -82,7 +83,7 @@ Deno.test('toPathItemV3 - servers that is not an array logs an issue instead of 
   assertEquals(
     document.operations.map(({ path, pathItem }) => ({ path, servers: pathItem?.servers })),
     [
-      { path: '/pets', servers: [] },
+      { path: '/pets', servers: new Present([]) },
       { path: '/owners', servers: undefined }
     ]
   )

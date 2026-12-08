@@ -5,6 +5,7 @@ import lodashIsEqual from 'npm:lodash-es@4.17.21/isEqual.js'
 import { OasInteger } from '@/oas/integer/Integer.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 type Case = [label: string, left: unknown, right: unknown, expected: boolean]
 
@@ -151,14 +152,14 @@ testCases('class instances', [
   ['one class that differs only in a private field', new Named('a', 1), new Named('a', 2), true],
   ['two classes with equal fields', new Named('a'), new Renamed('a'), false],
   ['an instance against an object literal', new Renamed('a'), { name: 'a' }, false],
-  ['equal schemas', new OasString({ ...OasString.filler, title: 'a' }), new OasString({ ...OasString.filler, title: 'a' }), true],
+  ['equal schemas', new OasString({ ...OasString.filler, title: new Present('a') }), new OasString({ ...OasString.filler, title: new Present('a') }), true],
   [
     'schemas with another keyword',
-    new OasString({ ...OasString.filler, minLength: 1 }),
-    new OasString({ ...OasString.filler, minLength: 2 }),
+    new OasString({ ...OasString.filler, minLength: new Present(1) }),
+    new OasString({ ...OasString.filler, minLength: new Present(2) }),
     false
   ],
-  ['schemas of two types', new OasString({ ...OasString.filler, title: 'a' }), new OasInteger({ ...OasInteger.filler, title: 'a' }), false],
+  ['schemas of two types', new OasString({ ...OasString.filler, title: new Present('a') }), new OasInteger({ ...OasInteger.filler, title: new Present('a') }), false],
   [
     'records of schemas, one under a `constructor` name',
     { constructor: new OasString(OasString.filler) },

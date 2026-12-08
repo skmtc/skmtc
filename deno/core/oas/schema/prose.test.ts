@@ -5,6 +5,7 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 const parse = (openapi: string, schemas: Record<string, unknown>) => {
   const document: OpenAPIV3.Document = JSON.parse(
@@ -27,7 +28,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
   Deno.test(`${openapi} a description next to a reference replaces the target's`, () => {
     const toSchema = parse(openapi, { Target: target, Site: { allOf: [{ $ref: '#/components/schemas/Target' }], description: 'Site text' } })
 
-    assertEquals(toSchema('Site').description, 'Site text')
+    assertEquals(toSchema('Site').description, new Present('Site text'))
   })
 
   Deno.test(`${openapi} description: '' next to a reference removes the target's, and gives nothing`, () => {
@@ -36,7 +37,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const toSchema = parse(openapi, { Target: target, Site: { allOf: [{ $ref: '#/components/schemas/Target' }], description: '' } })
 
     assertEquals(toSchema('Site').description, nothing)
-    assertEquals(toSchema('Site').title, 'Target title')
+    assertEquals(toSchema('Site').title, new Present('Target title'))
   })
 
   Deno.test(`${openapi} a schema with no description, or only whitespace, gives nothing`, () => {
@@ -51,8 +52,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       Padded: { type: 'object', title: ' Padded ', description: '\n  First line.\n\n  Second line.\n' }
     })
 
-    assertEquals(toSchema('Padded').title, 'Padded')
-    assertEquals(toSchema('Padded').description, 'First line.\n\n  Second line.')
+    assertEquals(toSchema('Padded').title, new Present('Padded'))
+    assertEquals(toSchema('Padded').description, new Present('First line.\n\n  Second line.'))
   })
 
   Deno.test(`${openapi} a description next to a reference has no whitespace around it`, () => {
@@ -61,6 +62,6 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       Site: { allOf: [{ $ref: '#/components/schemas/Target' }], description: 'Site text\n' }
     })
 
-    assertEquals(toSchema('Site').description, 'Site text')
+    assertEquals(toSchema('Site').description, new Present('Site text'))
   })
 }

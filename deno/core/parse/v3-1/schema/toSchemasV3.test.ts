@@ -14,6 +14,7 @@ import { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
+import { Present } from '@/dsl/Nothing.ts'
 
 const realContext = (): ParseContext =>
   new ParseContext({
@@ -628,7 +629,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasBoolean)
-    assertEquals(result, new OasBoolean({ ...OasBoolean.filler, example: false }))
+    assertEquals(result, new OasBoolean({ ...OasBoolean.filler, example: new Present(false) }))
   })
 
   await t.step('should infer string type from string default and log warning', () => {
@@ -645,7 +646,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, default: 'default value' }))
+    assertEquals(result, new OasString({ ...OasString.filler, default: new Present('default value') }))
   })
 
   await t.step('should infer string type from string example and log warning', () => {
@@ -662,7 +663,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, example: 'example value' }))
+    assertEquals(result, new OasString({ ...OasString.filler, example: new Present('example value') }))
   })
 
   await t.step('should infer string type from string enum and log warning', () => {
@@ -679,7 +680,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, enums: ['option1', 'option2', 'option3'] }))
+    assertEquals(result, new OasString({ ...OasString.filler, enums: new Present(['option1', 'option2', 'option3']) }))
   })
 
   await t.step('should infer string type from format and log warning', () => {
@@ -696,7 +697,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, format: 'date-time' }))
+    assertEquals(result, new OasString({ ...OasString.filler, format: new Present('date-time') }))
   })
 })
 
@@ -827,9 +828,9 @@ Deno.test('toSchemaV3 - extension fields', async t => {
         required: ['id', 'name', 'weight', 'color'],
         properties: {
           id: new OasString(OasString.filler),
-          name: new OasString({ ...OasString.filler, minLength: 3, maxLength: 50 }),
-          weight: new OasInteger({ ...OasInteger.filler, format: 'int32', minimum: 0, maximum: 100 }),
-          color: new OasString({ ...OasString.filler, enums: ['red', 'blue'] })
+          name: new OasString({ ...OasString.filler, minLength: new Present(3), maxLength: new Present(50) }),
+          weight: new OasInteger({ ...OasInteger.filler, format: new Present('int32'), minimum: new Present(0), maximum: new Present(100) }),
+          color: new OasString({ ...OasString.filler, enums: new Present(['red', 'blue']) })
         }
       })
     )
@@ -956,7 +957,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 native null members', async t => {
 
     assert(result instanceof OasString)
     assertEquals(result.nullable, true)
-    assertEquals(result.minLength, 1)
+    assertEquals(result.minLength, new Present(1))
   })
 
   await t.step('anyOf:[{type:string},{type:null}] is a nullable string', () => {
@@ -1008,7 +1009,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 const (single-value literal)', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.enums, ['active'])
+    assertEquals(result.enums, new Present(['active']))
   })
 
   await t.step('a bare string const (no type) resolves to OasString via the enum fallback', () => {
@@ -1019,7 +1020,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 const (single-value literal)', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.enums, ['active'])
+    assertEquals(result.enums, new Present(['active']))
   })
 
   await t.step('a typed integer const becomes OasInteger with a single enum', () => {
@@ -1030,7 +1031,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 const (single-value literal)', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasInteger)
-    assertEquals(result.enums, [5])
+    assertEquals(result.enums, new Present([5]))
   })
 })
 
@@ -1043,7 +1044,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 examples[] and numeric exclusive bounds', as
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.example, 'hello')
+    assertEquals(result.example, new Present('hello'))
   })
 
   await t.step('a numeric exclusiveMinimum becomes minimum + a boolean flag', () => {
@@ -1054,7 +1055,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 examples[] and numeric exclusive bounds', as
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasNumber)
-    assertEquals(result.minimum, 5)
+    assertEquals(result.minimum, new Present(5))
     assertEquals(result.exclusiveMinimum, true)
   })
 
@@ -1066,7 +1067,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 examples[] and numeric exclusive bounds', as
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasInteger)
-    assertEquals(result.maximum, 10)
+    assertEquals(result.maximum, new Present(10))
     assertEquals(result.exclusiveMaximum, true)
   })
 })
@@ -1084,7 +1085,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 content keywords map to string format', asyn
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.format, 'binary')
+    assertEquals(result.format, new Present('binary'))
   })
 
   await t.step('contentEncoding base64 becomes format byte', () => {
@@ -1095,7 +1096,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 content keywords map to string format', asyn
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.format, 'byte')
+    assertEquals(result.format, new Present('byte'))
   })
 
   await t.step('a pre-existing format wins; the content keyword is dropped', () => {
@@ -1108,7 +1109,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 content keywords map to string format', asyn
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.format, 'date-time')
+    assertEquals(result.format, new Present('date-time'))
   })
 })
 
@@ -1180,7 +1181,7 @@ Deno.test('toSchemaV3 - single-member combinator collapse (CASE 1)', async t => 
 
     assert(result instanceof OasString)
     assertEquals(result.nullable, true)
-    assertEquals(result.minLength, 1)
+    assertEquals(result.minLength, new Present(1))
   })
 
   await t.step('anyOf single member carries the wrapper nullable', () => {
@@ -1210,7 +1211,7 @@ Deno.test('toSchemaV3 - single-member combinator collapse (CASE 1)', async t => 
 
     assert(result instanceof OasString)
     assertEquals(result.nullable, true)
-    assertEquals(result.description, 'A nullable name')
+    assertEquals(result.description, new Present('A nullable name'))
   })
 
   await t.step('nullable OR-ins even when the member is explicitly non-nullable', () => {
