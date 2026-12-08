@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert/equals'
-import { assert } from '@std/assert'
+import { assert, assertStringIncludes } from '@std/assert'
 import {
   AGENT_MODE_FLAGS,
   COMMAND_DESCRIPTORS,
@@ -161,26 +161,39 @@ Deno.test('cli-schema - api link declares no arguments and its hub flags', () =>
   )
 })
 
-Deno.test('cli-schema - api source and api source set declare their hub flags', () => {
+Deno.test('cli-schema - api source takes an optional url and declares its hub flags', () => {
   const apiSource = getCommandDescriptor('api source')
-  const apiSourceSet = getCommandDescriptor('api source set')
-  const hubFlags = ['--json', '--no-input', '--api', '--token', '--env']
 
-  assertEquals(apiSource.args, [])
+  // No url shows the live source; a url sets it.
+  assertEquals(apiSource.args, ['[url]'])
   assertEquals(apiSource.agentMode, 'full')
   assertEquals(
     apiSource.flags.map(f => f.flag.split(' ')[0]),
-    hubFlags
+    ['--json', '--no-input', '--api', '--token', '--env']
   )
-  // The url is optional in Cliffy so a missing one reaches the recipe.
-  assertEquals(apiSourceSet.args, ['[url]'])
-  assertEquals(apiSourceSet.agentMode, 'full')
+  assert(apiSource.description.includes('write:catalog'))
+  assert(
+    getCommandDescriptor('api publish').description.includes(
+      '`skmtc api @account/slug source <url>`'
+    )
+  )
+})
+
+Deno.test('cli-schema - the hidden api source set alias has no entry', () => {
   assertEquals(
-    apiSourceSet.flags.map(f => f.flag.split(' ')[0]),
-    hubFlags
+    COMMAND_DESCRIPTORS.some(descriptor => descriptor.name === 'api source set'),
+    false
   )
-  assert(apiSourceSet.description.includes('write:catalog'))
-  assert(getCommandDescriptor('api publish').description.includes('`skmtc api source set`'))
+})
+
+Deno.test('cli-schema - each api command names the API after api, as the CLI reads it', () => {
+  for (const name of ['api publish', 'api link', 'api source']) {
+    const command = name.split(' ')[1]
+    assertStringIncludes(
+      getCommandDescriptor(name).description,
+      `skmtc api @account/slug ${command}`
+    )
+  }
 })
 
 Deno.test('cli-schema - doctor declares --offline, which agents discover through this schema', () => {
@@ -235,8 +248,14 @@ Deno.test('cli-schema - each command with an entry declares exactly the long fla
   const installSource = await Deno.readTextFile(
     new URL('../commands/install-command.ts', import.meta.url)
   )
-  const modBlocks = modSource.split(/\n  const \w+ = (?=new Command\(\)|\(name)/).slice(1)
-  const declared = toDeclaredCommands([...modBlocks, installSource])
+  const apiSource = await Deno.readTextFile(new URL('../commands/api-command.ts', import.meta.url))
+  const toBlocks = (source: string) =>
+    source.split(/\n {2}const \w+ = (?=new \w*Command\(\)|\(name)/).slice(1)
+  const declared = toDeclaredCommands([
+    ...toBlocks(modSource),
+    ...toBlocks(apiSource),
+    installSource
+  ])
 
   assertEquals(
     declared.map(command => command.name).sort(),

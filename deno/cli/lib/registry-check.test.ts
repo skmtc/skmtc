@@ -14,14 +14,14 @@ type RootCommands = {
 
 // The test reads the source text of `mod.ts`: importing it runs the CLI.
 // The root command is the chain from `await new Command()` to
-// `.parse(Deno.args)`, and each `.command(` in it is a top-level command.
+// its `.parse(`, and each `.command(` in it is a top-level command.
 // Command groups such as `project` have no descriptor of their own.
 // A name can carry arguments (`'foo <bar:string>'`), so only its first
 // word counts. A call the test cannot read is reported, so a command
 // cannot slip past the check through a variable or an unusual quote.
 const toRootCommands = (source: string): RootCommands => {
   const start = source.indexOf('await new Command()')
-  const end = source.indexOf('.parse(Deno.args)', start)
+  const end = source.indexOf('.parse(', start)
   if (start < 0 || end < 0) return { names: [], unreadable: ['mod.ts has no root command chain'] }
   const chain = source.slice(start, end)
   const calls = [...chain.matchAll(/\.command\(\s*([^,)]*)/g)].map(match => match[1].trim())

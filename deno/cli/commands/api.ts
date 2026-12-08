@@ -22,6 +22,7 @@ import {
 import { resolveHubAuth, resolveHubTarget } from '@/lib/hub-token.ts'
 import { HUB_HOSTS, type HubEnv, toMissingTokenHint } from '@/lib/hub-env.ts'
 import { parseScopedName } from '@/lib/scoped-name.ts'
+import { API_REF_PLACEHOLDER } from '@/lib/api-ref-arguments.ts'
 import { type ApiLinkFailure, apiLinkHeadless } from '@/lib/api-link-headless.ts'
 import {
   type ApiSourceFailure,
@@ -54,9 +55,11 @@ type RenderApiPublishArgs = {
   noInputFlag?: boolean
 }
 
-const PUBLISH_USAGE =
-  'skmtc api publish <file> --api @<account>/<slug> [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>]'
-const PUBLISH_EXAMPLE = 'skmtc api publish openapi.yaml --api @acme/pets'
+const PUBLISH_USAGE = `skmtc api ${API_REF_PLACEHOLDER} publish <file> [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>]`
+const PUBLISH_EXAMPLE = 'skmtc api @acme/pets publish openapi.yaml'
+
+/** What a missing or invalid API ref points to. */
+const API_DISCOVER = 'The hub API as @account/slug, e.g. @acme/pets.'
 
 export const renderApiPublish = async ({
   file,
@@ -83,10 +86,10 @@ export const renderApiPublish = async ({
   if (api === undefined) {
     return failWithRecipe({
       command: 'api publish',
-      arg: '--api',
+      arg: API_REF_PLACEHOLDER,
       usage: PUBLISH_USAGE,
       example: PUBLISH_EXAMPLE,
-      discover: 'The hub API as @account/slug, e.g. @acme/pets.'
+      discover: API_DISCOVER
     })
   }
 
@@ -305,9 +308,8 @@ type RenderApiLinkArgs = {
   noInputFlag?: boolean
 }
 
-const LINK_USAGE =
-  'skmtc api link --api @<account>/<slug> [--repo <owner>/<repo>] [--workflow <path>] [--environment <name>] [--no-open] [--env <env>] [--token <pat>]'
-const LINK_EXAMPLE = 'skmtc api link --api @acme/pets'
+const LINK_USAGE = `skmtc api ${API_REF_PLACEHOLDER} link [--repo <owner>/<repo>] [--workflow <path>] [--environment <name>] [--no-open] [--env <env>] [--token <pat>]`
+const LINK_EXAMPLE = 'skmtc api @acme/pets link'
 
 export const renderApiLink = async ({
   api,
@@ -325,10 +327,10 @@ export const renderApiLink = async ({
   if (api === undefined) {
     return failWithRecipe({
       command: 'api link',
-      arg: '--api',
+      arg: API_REF_PLACEHOLDER,
       usage: LINK_USAGE,
       example: LINK_EXAMPLE,
-      discover: 'The hub API as @account/slug, e.g. @acme/pets.'
+      discover: API_DISCOVER
     })
   }
 
@@ -504,18 +506,14 @@ export const printApiLinkResult = (
 
 type Scoped = { account: string; slug: string }
 
-const SOURCE_USAGE = 'skmtc api source --api @<account>/<slug> [--env <env>] [--token <pat>]'
-const SOURCE_EXAMPLE = 'skmtc api source --api @acme/pets'
-const SOURCE_SET_USAGE =
-  'skmtc api source set <url> --api @<account>/<slug> [--env <env>] [--token <pat>]'
-const SOURCE_SET_EXAMPLE =
-  'skmtc api source set https://petstore.example.com/openapi.json --api @acme/pets'
-
-const API_DISCOVER = 'The hub API as @account/slug, e.g. @acme/pets.'
+const SOURCE_USAGE = `skmtc api ${API_REF_PLACEHOLDER} source [--env <env>] [--token <pat>]`
+const SOURCE_EXAMPLE = 'skmtc api @acme/pets source'
+const SOURCE_SET_USAGE = `skmtc api ${API_REF_PLACEHOLDER} source <url> [--env <env>] [--token <pat>]`
+const SOURCE_SET_EXAMPLE = 'skmtc api @acme/pets source https://petstore.example.com/openapi.json'
 
 /** The command that sets the live source of `api`. */
 export const toSourceSetCommand = (api: Scoped): string =>
-  `skmtc api source set <url> --api @${api.account}/${api.slug}`
+  `skmtc api @${api.account}/${api.slug} source <url>`
 
 type RenderApiSourceArgs = {
   api: string | undefined
@@ -537,7 +535,7 @@ export const renderApiSource = async ({
   if (api === undefined) {
     return failWithRecipe({
       command: 'api source',
-      arg: '--api',
+      arg: API_REF_PLACEHOLDER,
       usage: SOURCE_USAGE,
       example: SOURCE_EXAMPLE,
       discover: API_DISCOVER
@@ -654,7 +652,7 @@ export const renderApiSourceSet = async ({
 
   if (url === undefined) {
     return failWithRecipe({
-      command: 'api source set',
+      command: 'api source',
       arg: '<url>',
       usage: SOURCE_SET_USAGE,
       example: SOURCE_SET_EXAMPLE,
@@ -664,8 +662,8 @@ export const renderApiSourceSet = async ({
 
   if (api === undefined) {
     return failWithRecipe({
-      command: 'api source set',
-      arg: '--api',
+      command: 'api source',
+      arg: API_REF_PLACEHOLDER,
       usage: SOURCE_SET_USAGE,
       example: SOURCE_SET_EXAMPLE,
       discover: API_DISCOVER
@@ -685,7 +683,7 @@ export const renderApiSourceSet = async ({
 
   if (result.type === 'missing') {
     return failWithRecipe({
-      command: 'api source set',
+      command: 'api source',
       arg: '--token',
       usage: SOURCE_SET_USAGE,
       example: SOURCE_SET_EXAMPLE,

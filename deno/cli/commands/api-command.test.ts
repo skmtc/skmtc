@@ -1,0 +1,170 @@
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { stripAnsiCode } from '@std/fmt/colors'
+import type { ApiActions } from '@/commands/api-command.ts'
+import { parseApiCli } from '@/tests/mocks/api-cli.mock.ts'
+import { withCapturedExit } from '@/tests/mocks/exit.mock.ts'
+
+type Call = { action: keyof ApiActions; args: unknown }
+
+/** Parse `args` against actions that only record what they receive. */
+const parseCalls = async (args: string[]): Promise<Call[]> => {
+  const calls: Call[] = []
+  const record =
+    (action: keyof ApiActions) =>
+    (received: unknown): Promise<void> => {
+      calls.push({ action, args: received })
+      return Promise.resolve()
+    }
+  await parseApiCli(args, {
+    publish: record('publish'),
+    link: record('link'),
+    source: record('source'),
+    sourceSet: record('sourceSet')
+  })
+  return calls
+}
+
+/** What `skmtc api <path…> --help` prints, without colors. */
+const toHelp = async (path: string[]): Promise<string> => {
+  const run = await withCapturedExit(() => parseApiCli(['api', ...path, '--help']))
+  assertEquals(run.exitCode, 0)
+  return stripAnsiCode(run.stdout)
+}
+
+Deno.test('api command - api @x/y publish <file> is api publish <file> --api @x/y', async () => {
+  const flags = ['--visibility', 'public', '--origin-url', 'https://x', '--json']
+  const refFirst = await parseCalls(['api', '@acme/pets', 'publish', 'openapi.yaml', ...flags])
+  const option = await parseCalls([
+    'api',
+    'publish',
+    'openapi.yaml',
+    ...flags,
+    '--api',
+    '@acme/pets'
+  ])
+
+  assertEquals(refFirst, [
+    {
+      action: 'publish',
+      args: {
+        file: 'openapi.yaml',
+        api: '@acme/pets',
+        visibility: 'public',
+        originUrl: 'https://x',
+        token: undefined,
+        env: undefined,
+        jsonFlag: true,
+        noInputFlag: false
+      }
+    }
+  ])
+  assertEquals(option, refFirst)
+})
+
+Deno.test('api command - api @x/y link is api link --api @x/y', async () => {
+  const flags = ['--repo', 'acme/pets', '--no-open', '--env', 'staging']
+  const refFirst = await parseCalls(['api', '@acme/pets', 'link', ...flags])
+  const option = await parseCalls(['api', 'link', '--api', '@acme/pets', ...flags])
+
+  assertEquals(refFirst, [
+    {
+      action: 'link',
+      args: {
+        api: '@acme/pets',
+        repo: 'acme/pets',
+        workflow: undefined,
+        environment: undefined,
+        open: false,
+        token: undefined,
+        env: 'staging',
+        jsonFlag: undefined,
+        noInputFlag: false
+      }
+    }
+  ])
+  assertEquals(option, refFirst)
+})
+
+Deno.test('api command - api @x/y source shows; with a url it sets', async () => {
+  assertEquals(await parseCalls(['api', '@acme/pets', 'source']), [
+    {
+      action: 'source',
+      args: {
+        api: '@acme/pets',
+        token: undefined,
+        env: undefined,
+        jsonFlag: undefined,
+        noInputFlag: false
+      }
+    }
+  ])
+  assertEquals(await parseCalls(['api', '@acme/pets', 'source', 'https://x', '--token', 'pat']), [
+    {
+      action: 'sourceSet',
+      args: {
+        url: 'https://x',
+        api: '@acme/pets',
+        token: 'pat',
+        env: undefined,
+        jsonFlag: undefined,
+        noInputFlag: false
+      }
+    }
+  ])
+})
+
+Deno.test('api command - the old api source set <url> --api @x/y still sets the source', async () => {
+  assertEquals(
+    await parseCalls([
+      'api',
+      'source',
+      'set',
+      'https://x',
+      '--api',
+      '@acme/pets',
+      '--token',
+      'pat'
+    ]),
+    await parseCalls(['api', '@acme/pets', 'source', 'https://x', '--token', 'pat'])
+  )
+})
+
+Deno.test('api command - usage lines put the API ref before the command', async () => {
+  assertStringIncludes(await toHelp(['publish']), 'Usage: skmtc api <@account/slug> publish [file]')
+  assertStringIncludes(await toHelp(['link']), 'Usage: skmtc api <@account/slug> link')
+  assertStringIncludes(await toHelp(['source']), 'Usage: skmtc api <@account/slug> source [url]')
+  assertStringIncludes(await toHelp([]), 'Usage: skmtc api <@account/slug> <command>')
+})
+
+Deno.test('api command - help shows neither --api nor source set', async () => {
+  for (const path of [[], ['publish'], ['link'], ['source']]) {
+    const help = await toHelp(path)
+
+    assertStringIncludes(help, 'Usage: skmtc api')
+    assertEquals(help.includes('--api'), false, `--api in the help of api ${path.join(' ')}`)
+  }
+  const sourceHelp = await toHelp(['source'])
+  assertEquals(/^\s+set\b/m.test(sourceHelp), false, 'set in the help of api source')
+})
+
+Deno.test('api command - an option with no value at the end names that option, not the API', async () => {
+  const error = await assertRejects(() => parseCalls(['api', '@acme/pets', 'source', '--token']))
+
+  assertStringIncludes(String(error), '--token')
+  assertEquals(String(error).includes('@acme/pets'), false)
+})
+
+Deno.test('api command - api @x/y with no command prints the usage and exits 2', async () => {
+  const run = await withCapturedExit(() => parseCalls(['api', '@acme/pets']))
+
+  assertEquals(run.exitCode, 2)
+  assertStringIncludes(run.stderr, 'Usage: skmtc api <@account/slug> <command>')
+})
+
+Deno.test('api command - --api before the command is an unknown option of api', async () => {
+  const error = await assertRejects(() =>
+    parseCalls(['api', '--api', '@acme/pets', 'publish', 'openapi.yaml'])
+  )
+
+  assertStringIncludes(String(error), 'Unknown option "--api"')
+})

@@ -93,7 +93,7 @@ skmtc <cmd> -h      # full flags for one command
 ```
 
 The newer commands' help descriptions (`deploy`, `promote`, `push`,
-`pull`, `api publish`, `api link`, `api source`, `api source set`) carry
+`pull`, `api publish`, `api link`, `api source`) carry
 their full semantics — read them there rather than guessing from the
 names. One naming trap help
 cannot intercept: a stack is **deployed, not published**. `skmtc
@@ -102,18 +102,21 @@ step. Deploying
 never moves the stack's `production` alias. `skmtc promote` moves it,
 and to go back, you promote the earlier version.
 
-A second trap: `skmtc api publish` uploads a revision, and the hub
-never fetches an upload again, so the API goes stale. To keep an API
-current from a URL, set its live source:
+The `api` commands take the API before the command:
+`skmtc api @acme/pets publish openapi.yaml`.
+
+A second trap: `skmtc api @acme/pets publish` uploads a revision, and
+the hub never fetches an upload again, so the API goes stale. To keep
+an API current from a URL, set its live source:
 
 ```bash
-skmtc api source --api @acme/pets                  # the URL the hub fetches, or none
-skmtc api source set <url> --api @acme/pets        # make <url> the only live source
+skmtc api @acme/pets source              # the URL the hub fetches, or none
+skmtc api @acme/pets source <url>        # make <url> the only live source
 ```
 
-`set` needs a token with the `write:catalog` scope. It replaces any
-earlier live source, and exits 0 when the hub's first fetch fails:
-the source is set, and the output prints the error.
+`source <url>` needs a token with the `write:catalog` scope. It
+replaces any earlier live source, and exits 0 when the hub's first
+fetch fails: the source is set, and the output prints the error.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace
