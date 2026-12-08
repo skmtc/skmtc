@@ -109,7 +109,7 @@ For a URL without `--no-refetch`, see
 
 | Option                  | Meaning                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file. It sends no `originUrl`, because the hub follows the URL of an upload that has one. The hub does not follow the URL. With a file, the command exits `2`: the hub never fetches an upload again. |
+| `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file, with the URL as `--origin-url`. The hub does not follow the URL. With a file, the command exits `2`: the hub never fetches an upload again. |
 | `--public`              | Makes a missing API public, or changes the API to public before the publish.                                                                                                         |
 | `--private`             | Makes a missing API private, or changes the API to private before the publish. Without a flag, a missing API is private too.                                                         |
 | `--origin-url <url>`    | For a file: the URL where these bytes are available. The command sends it on both routes. The revisions route records it as the revision source. The create route records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. With a URL, the command exits `2`: the URL is the origin. |
@@ -163,8 +163,8 @@ Before the first run:
   token cannot change the visibility. When `--public` or `--private`
   differs from the API, the command fails with `forbidden`.
 - A linked repository token cannot add a source. With `--origin-url`,
-  the command fails with `bad-request` before it gets an OIDC token. A
-  URL with `--no-refetch` is an upload, as for a file. A URL without `--no-refetch` needs
+  or a URL with `--no-refetch`, the command fails with `bad-request`
+  before it gets an OIDC token. A URL without `--no-refetch` needs
   `skmtc login` or a PAT, and the command does not get an OIDC token
   for it.
 - The job needs the `id-token: write` permission:

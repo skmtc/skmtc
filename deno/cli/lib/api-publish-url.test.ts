@@ -398,7 +398,7 @@ Deno.test('publish <url> - in GitHub Actions with no token says a linked reposit
 
 // --- publish <url> --no-refetch: the CLI downloads and uploads ----------------------
 
-Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with no originUrl, never the sources route', async () => {
+Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with originUrl, never the sources route', async () => {
   const { run, calls } = await runCli(
     ['publish', URL_INPUT, '--no-refetch', '--token', 'pat-123'],
     call => (call.url === URL_INPUT ? new Response(DOCUMENT) : json(imported({ isNewApi: false })))
@@ -406,13 +406,15 @@ Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with no
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, 'Published @acme/pets revision 1a2b3c4d5e6f')
-  // The hub follows the URL of an upload that has an originUrl.
-  assertEquals(new URL(calls[1].url).searchParams.has('originUrl'), false)
+  const query = new URLSearchParams([
+    ['filename', 'openapi.json'],
+    ['originUrl', URL_INPUT]
+  ])
   assertEquals(calls, [
     { method: 'GET', url: URL_INPUT, authorization: undefined, body: undefined },
     {
       method: 'POST',
-      url: `${HUB}/v1/apis/acme/pets/revisions?filename=openapi.json`,
+      url: `${HUB}/v1/apis/acme/pets/revisions?${query}`,
       authorization: 'Bearer pat-123',
       body: DOCUMENT
     }
@@ -435,7 +437,7 @@ Deno.test('publish <url> --no-refetch - creates a missing API private from the d
   const upload = new URL(calls[2].url)
   assertEquals(upload.pathname, '/v1/apis/publish')
   assertEquals(upload.searchParams.get('visibility'), 'private')
-  assertEquals(upload.searchParams.has('originUrl'), false)
+  assertEquals(upload.searchParams.get('originUrl'), URL_INPUT)
   assertEquals(calls[2].body, DOCUMENT)
 })
 

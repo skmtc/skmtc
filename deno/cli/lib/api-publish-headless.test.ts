@@ -886,7 +886,7 @@ Deno.test('runApiPublish - --origin-url under OIDC is refused before any call', 
       type: 'failed',
       code: 'bad-request',
       message:
-        '--origin-url needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
+        '--origin-url, or a URL with --no-refetch, needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
       origin: 'https://api.skmtc.dev',
       env: 'production'
     })

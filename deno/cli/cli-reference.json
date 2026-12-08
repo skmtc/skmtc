@@ -625,7 +625,7 @@
         },
         {
           "flag": "--no-refetch",
-          "description": "With a URL: download it and upload what it holds now, as a file is uploaded, with no origin URL. The hub does not follow it. A file is never refetched, so a file with --no-refetch is a usage error."
+          "description": "With a URL: download it and upload what it holds now, with the URL as its origin. The hub does not follow it. A file is never refetched, so a file with --no-refetch is a usage error."
         },
         {
           "flag": "--token <pat>",
