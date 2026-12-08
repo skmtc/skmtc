@@ -44,13 +44,13 @@ export type InfoFields = {
  *
  * @example Basic API information
  * ```typescript
- * import { OasInfo } from '@skmtc/core';
+ * import { OasInfo, Present } from '@skmtc/core';
  *
  * const apiInfo = new OasInfo({
  *   ...OasInfo.filler,
  *   title: 'Pet Store API',
  *   version: '1.0.0',
- *   description: 'A sample API that uses a petstore as an example'
+ *   description: new Present('A sample API that uses a petstore as an example')
  * });
  * ```
  *
@@ -60,7 +60,7 @@ export type InfoFields = {
  *   ...OasInfo.filler,
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
- *   description: 'Comprehensive e-commerce API for managing products, orders, and customers',
+ *   description: new Present('Comprehensive e-commerce API for managing products, orders, and customers'),
  *   termsOfService: 'https://api.example.com/terms',
  *   contact: new OasContact({
  *     name: 'API Support Team',
@@ -80,7 +80,7 @@ export type InfoFields = {
  *   ...OasInfo.filler,
  *   title: 'User Management Service',
  *   version: '3.2.1',
- *   description: 'RESTful API for user authentication and profile management',
+ *   description: new Present('RESTful API for user authentication and profile management'),
  *   contact: new OasContact({
  *     name: 'Development Team',
  *     email: 'dev@company.com'

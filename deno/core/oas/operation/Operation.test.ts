@@ -917,6 +917,45 @@ Deno.test('OasOperation', async t => {
       assertEquals(document.components?.schemas?.[('Identifier' as RefName)]?.isReadOnly(), true)
     })
 
+    // `parse.danglingRefs` keeps a reference that names nothing. It reaches no schema to read.
+    await t.step('a parameter whose schema is a reference that names nothing stays that reference', () => {
+      const document = new OasDocument({
+        openapi: '3.0.0',
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        operations: []
+      })
+      const context = toRefParseContextStub({ type: 'oas', value: document })
+      const missing = new OasRef({ refType: 'schema', $ref: '#/components/schemas/Missing' }, context)
+      const readOnlyMissing = new OasRef(
+        { refType: 'schema', $ref: '#/components/schemas/Missing', readOnly: true },
+        context
+      )
+      const toParameter = (parameterName: string, schema: OasRef<'schema'>) =>
+        new OasParameter({
+          ...OasParameter.filler,
+          name: parameterName,
+          location: 'path',
+          required: true,
+          schema,
+          style: 'simple',
+          explode: false
+        })
+
+      const operation = new OasOperation({
+        ...OasOperation.filler,
+        path: '/accounts/{account_id}/zones/{zone_id}',
+        method: 'get',
+        pathItem: undefined,
+        parameters: [toParameter('account_id', missing), toParameter('zone_id', readOnlyMissing)],
+        responses: {}
+      })
+
+      const { properties } = operation.toParametersObject()
+
+      assertEquals(properties?.account_id === missing, true)
+      assertEquals(properties?.zone_id === readOnlyMissing, true)
+    })
+
     await t.step('should filter parameters by location', () => {
       const operation = new OasOperation({
         ...OasOperation.filler,

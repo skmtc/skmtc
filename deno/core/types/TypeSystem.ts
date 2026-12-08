@@ -327,7 +327,7 @@ export type TypeSystemObjectProperties = {
  * ```typescript
  * const emailString: TypeSystemString = {
  *   type: 'string',
- *   format: 'email',
+ *   format: new Present('email'),
  *   enums: nothing,
  *   modifiers: { optional: false, nullable: false }
  * };
@@ -335,7 +335,7 @@ export type TypeSystemObjectProperties = {
  * const statusEnum: TypeSystemString = {
  *   type: 'string',
  *   format: nothing,
- *   enums: ['active', 'inactive', 'pending'],
+ *   enums: new Present(['active', 'inactive', 'pending']),
  *   modifiers: { optional: false, nullable: false }
  * };
  * ```

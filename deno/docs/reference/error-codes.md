@@ -474,6 +474,10 @@ The scheme must be a valid OAS `http` / `apiKey` / `oauth2` /
 (e.g., a number-typed `example` on a `type: array` schema). The
 example is dropped; the schema is otherwise unchanged.
 
+**Also when:** An `example` on a union, an intersection or a schema
+with no type is not a JSON value. An example is a `Date`, which a YAML
+reader can give for `example: 2024-01-15`.
+
 **Also when:** An OpenAPI 3.2 Example Object has two value fields
 that the spec does not allow together. `value` cannot be next to
 `dataValue`, `serializedValue` or `externalValue`. `serializedValue`
@@ -486,7 +490,8 @@ removes the other. The location names the removed field.
 **When:** A schema's `default` value doesn't conform to its
 declared type (e.g., a string default on an enum that has no
 matching member, or a non-array default on an array schema). The
-default is dropped; the schema is otherwise unchanged.
+default is dropped; the schema is otherwise unchanged. The parser also
+removes a `default` on a union or an intersection that is not a JSON value.
 
 ### `INVALID_FORMAT` — debug
 
@@ -527,6 +532,10 @@ deterministically (singular wins) and warns.
   member does not make a schema nullable. The parser removes only the
   `null` member, and the message is `Removed null from enum: the schema is
   not nullable`.
+- `null` is the only member of an `enum`, and the schema is not nullable. The
+  parser removes the full `enum` list, because an enum with no member allows
+  no value. The message is `Removed enum: null is its only member, and the
+  schema is not nullable`.
 
 A nullable schema can hold a `null` member. It is nullable without one too.
 

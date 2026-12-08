@@ -1,4 +1,5 @@
-import { toJsonValue } from '@/types/JsonValue.ts'
+import { isNonNullJsonValue } from '@/types/JsonValue.ts'
+import { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -49,8 +50,8 @@ export const toUnion = ({
     context,
     parent: value,
     nullable,
-    check: isPresent,
-    toMessage: item => `Removed invalid example. Expected a non-null value, got: ${item}`,
+    check: isNonNullJsonValue,
+    toMessage: item => `Removed invalid example. Expected a JSON value that is not null, got: ${item}`,
     stackTrail
   })
 
@@ -59,8 +60,8 @@ export const toUnion = ({
     context,
     parent: value,
     nullable,
-    check: isPresent,
-    toMessage: item => `Removed invalid default. Expected a non-null value, got: ${item}`,
+    check: isNonNullJsonValue,
+    toMessage: item => `Removed invalid default. Expected a JSON value that is not null, got: ${item}`,
     stackTrail
   })
 
@@ -98,10 +99,10 @@ export const toUnion = ({
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),
           nullable,
-          default: toJsonValue(defaultValue),
+          default: Maybe.fromUndefined(defaultValue),
           discriminator: discriminatorParsed,
           members: membersParsed,
-          example: toJsonValue(example),
+          example: Maybe.fromUndefined(example),
           extensionFields
         },
         context
@@ -111,7 +112,4 @@ export const toUnion = ({
 
 // A union (anyOf/oneOf) value may match any of its members, so the most we
 // can validate without resolving members is that a present default/example
-// is not a bare `null` on a non-nullable schema.
-const isPresent = (value: unknown): value is NonNullable<unknown> => {
-  return value !== null && value !== undefined
-}
+// is JSON, and is not a bare `null` on a non-nullable schema.

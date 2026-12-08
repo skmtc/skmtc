@@ -100,4 +100,21 @@ for (const [openapi, nullable, notNullable] of nullableString) {
 
     assertEquals(toSchema('Site').enums, new Present(['a']))
   })
+
+  // An enum with no member allows no value, and a generator has no form for it.
+  Deno.test(`${openapi} an enum whose only member is null is removed from a schema that is not nullable`, () => {
+    const { toSchema, issues } = parseWithIssues(openapi, {
+      Letter: { ...notNullable, enum: [null] },
+      Target: { ...notNullable, enum: ['z'] },
+      Site: site({ enum: [null] })
+    })
+
+    assertEquals(toSchema('Letter').enums, nothing)
+    // The site gives no enum of its own, so the target's enum stays.
+    assertEquals(toSchema('Site').enums, new Present(['z']))
+    assertEquals(
+      issues.filter(({ type }) => type === 'INVALID_ENUM').map(({ level, message }) => ({ level, message })),
+      [{ level: 'warning', message: 'Removed enum: null is its only member, and the schema is not nullable' }]
+    )
+  })
 }

@@ -41,20 +41,20 @@ export type PathItemFields = {
  *
  * @example Basic path item with shared parameters
  * ```typescript
- * import { OasPathItem, OasParameter, OasString } from '@skmtc/core';
+ * import { OasPathItem, OasParameter, OasString, Present } from '@skmtc/core';
  *
  * const userPathItem = new OasPathItem({
  *   ...OasPathItem.filler,
- *   summary: 'User operations',
- *   description: 'Operations for managing individual users',
+ *   summary: new Present('User operations'),
+ *   description: new Present('Operations for managing individual users'),
  *   parameters: [
  *     new OasParameter({
  *       ...OasParameter.filler,
  *       name: 'userId',
  *       in: 'path',
  *       required: true,
- *       schema: new OasString({ ...OasString.filler, format: 'uuid' }),
- *       description: 'Unique identifier for the user'
+ *       schema: new OasString({ ...OasString.filler, format: new Present('uuid') }),
+ *       description: new Present('Unique identifier for the user')
  *     })
  *   ]
  * });
@@ -64,16 +64,16 @@ export type PathItemFields = {
  * ```typescript
  * const apiPathItem = new OasPathItem({
  *   ...OasPathItem.filler,
- *   summary: 'API endpoint',
- *   description: 'Authenticated endpoint requiring API key',
+ *   summary: new Present('API endpoint'),
+ *   description: new Present('Authenticated endpoint requiring API key'),
  *   parameters: [
  *     new OasParameter({
  *       ...OasParameter.filler,
  *       name: 'Authorization',
  *       in: 'header',
  *       required: true,
- *       schema: new OasString({ ...OasString.filler, pattern: '^Bearer .+$' }),
- *       description: 'Bearer token for authentication'
+ *       schema: new OasString({ ...OasString.filler, pattern: new Present('^Bearer .+$') }),
+ *       description: new Present('Bearer token for authentication')
  *     }),
  *     new OasParameter({
  *       ...OasParameter.filler,
@@ -81,7 +81,7 @@ export type PathItemFields = {
  *       in: 'header',
  *       required: false,
  *       schema: new OasString({ ...OasString.filler, enum: ['v1', 'v2'] }),
- *       description: 'API version preference'
+ *       description: new Present('API version preference')
  *     })
  *   ]
  * });
@@ -91,16 +91,16 @@ export type PathItemFields = {
  * ```typescript
  * const resourcePathItem = new OasPathItem({
  *   ...OasPathItem.filler,
- *   summary: 'Product resource',
- *   description: 'CRUD operations for product management',
+ *   summary: new Present('Product resource'),
+ *   description: new Present('CRUD operations for product management'),
  *   parameters: [
  *     new OasParameter({
  *       ...OasParameter.filler,
  *       name: 'productId',
  *       in: 'path',
  *       required: true,
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: 1 }),
- *       description: 'Product identifier'
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) }),
+ *       description: new Present('Product identifier')
  *     }),
  *     new OasParameter({
  *       ...OasParameter.filler,
@@ -108,7 +108,7 @@ export type PathItemFields = {
  *       in: 'query',
  *       required: false,
  *       schema: new OasString({ ...OasString.filler, enum: ['details', 'reviews', 'images'] }),
- *       description: 'Additional data to include in response'
+ *       description: new Present('Additional data to include in response')
  *     })
  *   ]
  * });

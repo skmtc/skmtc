@@ -66,18 +66,18 @@ export type ParameterFields = {
  *
  * @example Basic path parameter
  * ```typescript
- * import { OasParameter, OasString } from '@skmtc/core';
+ * import { OasParameter, OasString, Present } from '@skmtc/core';
  *
  * const userIdParam = new OasParameter({
  *   ...OasParameter.filler,
  *   name: 'userId',
  *   location: 'path',
- *   description: 'Unique identifier for the user',
+ *   description: new Present('Unique identifier for the user'),
  *   required: true,
  *   schema: new OasString({
  *     ...OasString.filler,
- *     pattern: '^[0-9a-f]{24}$',
- *     example: '507f1f77bcf86cd799439011'
+ *     pattern: new Present('^[0-9a-f]{24}$'),
+ *     example: new Present('507f1f77bcf86cd799439011')
  *   }),
  *   style: 'simple',
  *   explode: false
@@ -92,13 +92,13 @@ export type ParameterFields = {
  *   ...OasParameter.filler,
  *   name: 'pageSize',
  *   location: 'query',
- *   description: 'Number of items to return per page',
+ *   description: new Present('Number of items to return per page'),
  *   required: false,
  *   schema: new OasInteger({
  *     ...OasInteger.filler,
- *     minimum: 1,
- *     maximum: 100,
- *     default: 20
+ *     minimum: new Present(1),
+ *     maximum: new Present(100),
+ *     default: new Present(20)
  *   }),
  *   style: 'form',
  *   explode: true,
@@ -118,12 +118,12 @@ export type ParameterFields = {
  *   ...OasParameter.filler,
  *   name: 'Authorization',
  *   location: 'header',
- *   description: 'Bearer token for authentication',
+ *   description: new Present('Bearer token for authentication'),
  *   required: true,
  *   schema: new OasString({
  *     ...OasString.filler,
- *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
- *     example: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+ *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
+ *     example: new Present('Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...')
  *   }),
  *   style: 'simple',
  *   explode: false
@@ -136,7 +136,7 @@ export type ParameterFields = {
  *   ...OasParameter.filler,
  *   name: 'filter',
  *   location: 'query',
- *   description: 'Complex filter object',
+ *   description: new Present('Complex filter object'),
  *   required: false,
  *   content: {
  *     'application/json': new OasMediaType({
@@ -168,13 +168,13 @@ export type ParameterFields = {
  *   ...OasParameter.filler,
  *   name: 'tags',
  *   location: 'query',
- *   description: 'Filter by multiple tags',
+ *   description: new Present('Filter by multiple tags'),
  *   required: false,
  *   schema: new OasArray({
  *     ...OasArray.filler,
  *     items: new OasString(OasString.filler),
- *     minItems: 1,
- *     maxItems: 10
+ *     minItems: new Present(1),
+ *     maxItems: new Present(10)
  *   }),
  *   style: 'form',
  *   explode: true // Results in: ?tags=tech&tags=api&tags=rest
@@ -190,12 +190,12 @@ export type ParameterFields = {
  *   ...OasParameter.filler,
  *   name: 'sessionId',
  *   location: 'cookie',
- *   description: 'Session identifier cookie',
+ *   description: new Present('Session identifier cookie'),
  *   required: false,
  *   schema: new OasString({
  *     ...OasString.filler,
- *     minLength: 32,
- *     maxLength: 128
+ *     minLength: new Present(32),
+ *     maxLength: new Present(128)
  *   }),
  *   style: 'form',
  *   explode: false

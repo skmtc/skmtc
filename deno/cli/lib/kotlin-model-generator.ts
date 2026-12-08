@@ -288,7 +288,7 @@ export type KtValueFields = {
   }
 
   toStringValue() {
-    return `import type { GenerateContextType, Modifiers, OasString } from '@skmtc/core'
+    return `import type { GenerateContextType, Maybe, Modifiers, OasString } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -312,8 +312,8 @@ export class StringValue extends KtSnippet {
   // \`deno check\` — which \`bundle\`/\`generate\` do NOT run (esbuild
   // does not typecheck). Filter at the point of use instead.
   type = 'string' as const
-  format: string | undefined
-  enums: string[] | (string | null)[] | undefined
+  format: Maybe<string>
+  enums: Maybe<string[] | (string | null)[]>
   modifiers: Modifiers
   // Protocol field (protocol.ts): annotations this value self-declares.
   // Empty — plain String implies none. A format-specific sibling
@@ -341,7 +341,7 @@ export class StringValue extends KtSnippet {
   }
 
   toIntegerValue() {
-    return `import type { GenerateContextType, Modifiers, OasInteger } from '@skmtc/core'
+    return `import type { GenerateContextType, Maybe, Modifiers, OasInteger } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -353,7 +353,7 @@ type IntegerValueArgs = {
 
 export class IntegerValue extends KtSnippet {
   type = 'integer' as const
-  format: 'int32' | 'int64' | undefined
+  format: Maybe<'int32' | 'int64'>
   modifiers: Modifiers
   // Protocol field (protocol.ts) — this type implies no annotations.
   annotations: KtAnnotation[] = []
@@ -371,14 +371,14 @@ export class IntegerValue extends KtSnippet {
     // are unhandled — Kotlin cannot express them in the type, so they
     // need either validation annotations or a deliberate decision to
     // drop them.
-    return this.format === 'int64' ? 'Long' : 'Int'
+    return this.format.valueOr('int32') === 'int64' ? 'Long' : 'Int'
   }
 }
 `
   }
 
   toNumberValue() {
-    return `import type { GenerateContextType, Modifiers, OasNumber } from '@skmtc/core'
+    return `import type { GenerateContextType, Maybe, Modifiers, OasNumber } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -390,7 +390,7 @@ type NumberValueArgs = {
 
 export class NumberValue extends KtSnippet {
   type = 'number' as const
-  format: 'float' | 'double' | undefined
+  format: Maybe<'float' | 'double'>
   modifiers: Modifiers
   // Protocol field (protocol.ts) — this type implies no annotations.
   annotations: KtAnnotation[] = []
@@ -407,7 +407,7 @@ export class NumberValue extends KtSnippet {
     // Float. An exact-decimal value (money) is NOT a number in most
     // schemas: it arrives as a string with \`format: decimal\`, so that
     // policy belongs in StringValue, not here.
-    return this.format === 'float' ? 'Float' : 'Double'
+    return this.format.valueOr('double') === 'float' ? 'Float' : 'Double'
   }
 }
 `
@@ -589,7 +589,7 @@ export class DataClassValue extends KtSnippet {
       )
     }
 
-    const required = objectSchema.required ?? []
+    const required = objectSchema.required
     const properties: Record<string, TypeSystemValue> = {}
 
     // Properties route back through the toKtValue seam. EVERYTHING is
@@ -597,7 +597,7 @@ export class DataClassValue extends KtSnippet {
     // the imports the routed snippets register, and the
     // KtParameterList itself. toString() only reads: it constructs
     // nothing (the structural eval flags any \`new\` inside toString).
-    this.parameters = Object.entries(objectSchema.properties ?? {}).map(
+    this.parameters = Object.entries(objectSchema.properties).map(
       ([wireName, property]) => {
         const value = toKtValue({
           context,

@@ -86,16 +86,16 @@ export type AddPropertyArgs = {
  *
  * @example Basic object schema
  * ```typescript
- * import { OasObject } from '@skmtc/core';
+ * import { OasObject, Present } from '@skmtc/core';
  *
  * const userObject = new OasObject({
  *   ...OasObject.filler,
- *   title: 'User',
- *   description: 'A user in the system',
+ *   title: new Present('User'),
+ *   description: new Present('A user in the system'),
  *   properties: {
- *     id: new OasString({ ...OasString.filler, title: 'User ID' }),
- *     name: new OasString({ ...OasString.filler, title: 'Full Name' }),
- *     email: new OasString({ ...OasString.filler, format: 'email' })
+ *     id: new OasString({ ...OasString.filler, title: new Present('User ID') }),
+ *     name: new OasString({ ...OasString.filler, title: new Present('Full Name') }),
+ *     email: new OasString({ ...OasString.filler, format: new Present('email') })
  *   },
  *   required: ['id', 'name'],
  *   additionalProperties: false
@@ -128,10 +128,10 @@ export type AddPropertyArgs = {
  * ```typescript
  * const recordObject = new OasObject({
  *   ...OasObject.filler,
- *   title: 'StringMap',
- *   description: 'A map of string keys to string values',
+ *   title: new Present('StringMap'),
+ *   description: new Present('A map of string keys to string values'),
  *   additionalProperties: new OasString(OasString.filler), // Any string key -> string value
- *   minProperties: 1 // At least one property required
+ *   minProperties: new Present(1) // At least one property required
  * });
  *
  * // This allows: { [key: string]: string }
@@ -145,7 +145,7 @@ export type AddPropertyArgs = {
  *   properties: {
  *     name: new OasString(OasString.filler)
  *   },
- *   default: null // Can have null default when nullable
+ *   default: new Present(null) // Can have null default when nullable
  * });
  *
  * // This represents: { name: string } | null
@@ -237,10 +237,10 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * ```typescript
    * const userSchema = new OasObject({
    *   ...OasObject.filler,
-   *   title: 'User',
+   *   title: new Present('User'),
    *   properties: {
-   *     id: new OasString({ ...OasString.filler, title: 'ID' }),
-   *     name: new OasString({ ...OasString.filler, title: 'Name' })
+   *     id: new OasString({ ...OasString.filler, title: new Present('ID') }),
+   *     name: new OasString({ ...OasString.filler, title: new Present('Name') })
    *   },
    *   required: ['id'],
    *   additionalProperties: false
@@ -333,7 +333,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * const original = OasObject.empty();
    * const withName = original.addProperty({
    *   name: 'username',
-   *   schema: new OasString({ ...OasString.filler, minLength: 3 }),
+   *   schema: new OasString({ ...OasString.filler, minLength: new Present(3) }),
    *   required: true
    * });
    *
@@ -350,12 +350,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *   })
    *   .addProperty({
    *     name: 'email',
-   *     schema: new OasString({ ...OasString.filler, format: 'email' }),
+   *     schema: new OasString({ ...OasString.filler, format: new Present('email') }),
    *     required: true
    *   })
    *   .addProperty({
    *     name: 'age',
-   *     schema: new OasInteger({ ...OasInteger.filler, minimum: 0 }),
+   *     schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) }),
    *     required: false
    *   });
    * ```

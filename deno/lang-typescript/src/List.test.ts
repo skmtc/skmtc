@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { type Maybe, nothing, Present } from '@skmtc/core'
 import { List } from './List.ts'
 
 Deno.test('List - basic comma-separated list', () => {
@@ -736,4 +737,17 @@ Deno.test('List - type inference for generics works', () => {
   assertEquals(list.bookends, '{}')
   assertEquals(list.separator, ', ')
   assertEquals(list.values.length, 3)
+})
+
+// From core 0.71 a keyword that the document leaves out is `nothing`, not `undefined`.
+Deno.test('List - a Nothing of core is absent, as undefined is', () => {
+  const minLength: Maybe<number> = nothing
+  const maxLength: Maybe<number> = new Present(5)
+
+  assertEquals(`${List.toFilteredRecord({ min: minLength, max: maxLength })}`, '{max: 5}')
+  assertEquals(List.toFilteredKeyValue('min', minLength), undefined)
+  assertEquals(`${List.toParams(['a', minLength])}`, '(a)')
+  assertEquals(`${List.toArray([minLength, maxLength])}`, '[5]')
+  assertEquals(List.hasValue(minLength), false)
+  assertEquals(List.hasValue(maxLength), true)
 })

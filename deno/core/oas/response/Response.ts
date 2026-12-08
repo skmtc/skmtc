@@ -52,11 +52,11 @@ export type ResponseFields = {
  *
  * @example Basic JSON response
  * ```typescript
- * import { OasResponse, OasMediaType, OasObject, OasString } from '@skmtc/core';
+ * import { OasResponse, OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
  *
  * const successResponse = new OasResponse({
  *   ...OasResponse.filler,
- *   description: 'User retrieved successfully',
+ *   description: new Present('User retrieved successfully'),
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
@@ -64,7 +64,7 @@ export type ResponseFields = {
  *         properties: {
  *           id: new OasString(OasString.filler),
  *           name: new OasString(OasString.filler),
- *           email: new OasString({ ...OasString.filler, format: 'email' })
+ *           email: new OasString({ ...OasString.filler, format: new Present('email') })
  *         }
  *       })
  *     })
@@ -76,21 +76,21 @@ export type ResponseFields = {
  * ```typescript
  * const paginatedResponse = new OasResponse({
  *   ...OasResponse.filler,
- *   description: 'Paginated list of items',
+ *   description: new Present('Paginated list of items'),
  *   headers: {
  *     'X-Total-Count': new OasHeader({
  *       ...OasHeader.filler,
- *       description: 'Total number of items',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: 0 })
+ *       description: new Present('Total number of items'),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
  *     }),
  *     'X-Page-Number': new OasHeader({
  *       ...OasHeader.filler,
- *       description: 'Current page number',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: 1 })
+ *       description: new Present('Current page number'),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) })
  *     }),
  *     'Link': new OasHeader({
  *       ...OasHeader.filler,
- *       description: 'Pagination links',
+ *       description: new Present('Pagination links'),
  *       schema: new OasString(OasString.filler)
  *     })
  *   },
@@ -109,7 +109,7 @@ export type ResponseFields = {
  * ```typescript
  * const multiFormatResponse = new OasResponse({
  *   ...OasResponse.filler,
- *   description: 'User data in multiple formats',
+ *   description: new Present('User data in multiple formats'),
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasRef({ $ref: '#/components/schemas/User' })
@@ -126,7 +126,7 @@ export type ResponseFields = {
  *     'text/csv': new OasMediaType({
  *       schema: new OasString({
  *         ...OasString.filler,
- *         description: 'User data in CSV format'
+ *         description: new Present('User data in CSV format')
  *       })
  *     })
  *   }
@@ -137,14 +137,14 @@ export type ResponseFields = {
  * ```typescript
  * const errorResponse = new OasResponse({
  *   ...OasResponse.filler,
- *   description: 'Validation error occurred',
+ *   description: new Present('Validation error occurred'),
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
  *         ...OasObject.filler,
  *         properties: {
- *           error: new OasString({ ...OasString.filler, description: 'Error message' }),
- *           code: new OasString({ ...OasString.filler, description: 'Error code' }),
+ *           error: new OasString({ ...OasString.filler, description: new Present('Error message') }),
+ *           code: new OasString({ ...OasString.filler, description: new Present('Error code') }),
  *           details: new OasArray({
  *             ...OasArray.filler,
  *             items: new OasObject({
@@ -167,32 +167,32 @@ export type ResponseFields = {
  * ```typescript
  * const fileDownloadResponse = new OasResponse({
  *   ...OasResponse.filler,
- *   description: 'File download',
+ *   description: new Present('File download'),
  *   headers: {
  *     'Content-Disposition': new OasHeader({
  *       ...OasHeader.filler,
- *       description: 'Attachment filename',
- *       schema: new OasString({ ...OasString.filler, example: 'attachment; filename="report.pdf"' })
+ *       description: new Present('Attachment filename'),
+ *       schema: new OasString({ ...OasString.filler, example: new Present('attachment; filename="report.pdf"') })
  *     }),
  *     'Content-Length': new OasHeader({
  *       ...OasHeader.filler,
- *       description: 'File size in bytes',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: 0 })
+ *       description: new Present('File size in bytes'),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
  *     })
  *   },
  *   content: {
  *     'application/pdf': new OasMediaType({
  *       schema: new OasString({
  *         ...OasString.filler,
- *         format: 'binary',
- *         description: 'PDF file content'
+ *         format: new Present('binary'),
+ *         description: new Present('PDF file content')
  *       })
  *     }),
  *     'application/octet-stream': new OasMediaType({
  *       schema: new OasString({
  *         ...OasString.filler,
- *         format: 'binary',
- *         description: 'Generic binary content'
+ *         format: new Present('binary'),
+ *         description: new Present('Generic binary content')
  *       })
  *     })
  *   }
@@ -203,7 +203,7 @@ export type ResponseFields = {
  * ```typescript
  * const noContentResponse = new OasResponse({
  *   ...OasResponse.filler,
- *   description: 'Operation completed successfully, no content returned'
+ *   description: new Present('Operation completed successfully, no content returned')
  *   // No content or headers - represents HTTP 204 No Content
  * });
  * ```
@@ -218,14 +218,14 @@ export type ResponseFields = {
  *     '200': successResponse,
  *     '404': new OasResponse({
  *       ...OasResponse.filler,
- *       description: 'User not found',
+ *       description: new Present('User not found'),
  *       content: {
  *         'application/json': new OasMediaType({
  *           schema: new OasObject({
  *             ...OasObject.filler,
  *             properties: {
- *               error: new OasString({ ...OasString.filler, example: 'User not found' }),
- *               code: new OasString({ ...OasString.filler, example: 'USER_NOT_FOUND' })
+ *               error: new OasString({ ...OasString.filler, example: new Present('User not found') }),
+ *               code: new OasString({ ...OasString.filler, example: new Present('USER_NOT_FOUND') })
  *             }
  *           })
  *         })

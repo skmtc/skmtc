@@ -293,6 +293,10 @@ it out. `null` is a value, and only a nullable schema can hold it. A
 `default: null` next to a reference replaces the target's default.
 `OasUnion` and `OasUnknown` take any JSON value: `Maybe<JsonValue>`.
 
+A reader that is not a JSON reader can give a value that JSON cannot hold, such
+as a `Date` for `example: 2024-01-15` in YAML. The parser removes such a value
+with an `INVALID_EXAMPLE` or `INVALID_DEFAULT` warning.
+
 ### `OasUnknown` — `type: 'unknown'`
 
 The fallback variant when the parser can't infer a more specific
@@ -356,7 +360,8 @@ function describe(schema: OasSchema): string {
     case 'array':
       return `array of ${describe(schema.items.resolve())}`
     case 'string':
-      return schema.format ? `string (${schema.format})` : 'string'
+      // `format` is a `Maybe`: `nothing` when the schema gives none.
+      return schema.format.map(format => `string (${format})`).valueOr('string')
     case 'union':
       return `union of ${schema.variants.length}`
     // ...

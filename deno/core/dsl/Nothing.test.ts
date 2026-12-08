@@ -83,6 +83,17 @@ Deno.test('Maybe.fromUndefined gives nothing for undefined only', () => {
   }
 })
 
+// A field that is a `Maybe` already is an easy input: the keywords next to a
+// `$ref` are `undefined` when absent, and a schema's own are `nothing`.
+Deno.test('Maybe.fromUndefined gives a Maybe as it is, so a Maybe never holds a Maybe', () => {
+  const present: Maybe<string> = new Present('A user')
+  const absent: Maybe<string> = nothing
+
+  assertEquals(Maybe.fromUndefined(present) === present, true)
+  assertEquals(Maybe.fromUndefined(absent) === nothing, true)
+  assertEquals(Maybe.fromUndefined(absent).valueOr('fallback'), 'fallback')
+})
+
 Deno.test('map calls the function for a Present and not for a Nothing', () => {
   const present: Maybe<string> = new Present('A user\nMore text')
   const absent: Maybe<string> = nothing

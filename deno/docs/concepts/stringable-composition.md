@@ -193,13 +193,13 @@ List.toFilteredRecord({ id: 'string', name: undefined })
 ```
 
 `List.hasValue(v)` is the canonical "is this worth including"
-predicate. It returns `false` for `undefined`, empty arrays, and
-empty Lists. Use it instead of falsy checks (`!v`) which treat
+predicate. It returns `false` for `undefined`, `nothing`, empty arrays,
+and empty Lists. Use it instead of falsy checks (`!v`) which treat
 `0` and `''` as absent.
 
 ### `Nothing` and the core `List`
 
-`@skmtc/core` 0.45 adds a smaller `List` and a value for absence. They are the
+`@skmtc/core` 0.71 adds a smaller `List` and a value for absence. They are the
 start of a replacement for the `List` above. That `List` stays until a later
 release removes it. Import them from `@skmtc/core`, or from the subpaths
 `@skmtc/core/Nothing`, `@skmtc/core/List` and `@skmtc/core/Group`.
@@ -209,7 +209,7 @@ release removes it. Import them from `@skmtc/core`, or from the subpaths
 | `Nothing`, `nothing` | A value that is absent. `nothing` is the shared instance. It renders `''`. |
 | `Present<T>` | A value that is present. Its `inner` field holds the value. It renders the value. |
 | `Maybe<T>` | `Present<T> \| Nothing`. Core gives each value that the document can leave out as a `Maybe`. |
-| `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. |
+| `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. A value that is a `Maybe` already is the result as it is. |
 | `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. The parser applies it to each title, summary and description, so you need it only for a keyword next to a `$ref`. |
 | `Nothing.is(value)` | True when `value` is a `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
 | `List` | `new List(items, separator = ', ')`. Joins the present items. Drops each absent item with its separator. Has no bookends. |
@@ -523,8 +523,8 @@ const config = List.toRecord({
 // → "{url: '/users/${userId}', method: 'POST', body: <bodyExpression>}"
 ```
 
-`List.toFilteredRecord` does the same but drops `undefined`
-values up front. Useful for generators where every property is
+`List.toFilteredRecord` does the same but drops `undefined` and
+`nothing` values up front. Useful for generators where every property is
 conditional.
 
 ### Key-driven generation

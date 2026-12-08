@@ -24,6 +24,18 @@ Deno.test('withDescription - handles empty description', () => {
   assertEquals(result, 'const x = 1')
 })
 
+// A description next to a `$ref` is the document's raw text. A schema's own is
+// trimmed by the parser, so both must give the same comment.
+Deno.test('withDescription - trims the text, and text of only whitespace gives no comment', () => {
+  // A YAML block scalar (`description: |`) ends in a line break.
+  assertEquals(
+    withDescription('const x = 1', { description: new Present('A constant\n') }),
+    '/**\n * A constant\n */\nconst x = 1'
+  )
+  assertEquals(withDescription('const x = 1', { description: new Present('  \n') }), 'const x = 1')
+  assertEquals(withDescription('const x = 1', { description: new Present('') }), 'const x = 1')
+})
+
 Deno.test('withDescription - handles multiline code', () => {
   const code = 'function test() {\n  return true\n}'
   const result = withDescription(code, { description: new Present('A test function') })

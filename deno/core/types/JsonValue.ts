@@ -1,5 +1,3 @@
-import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
-
 /** A value that JSON can hold. `null` is a value. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
@@ -27,12 +25,12 @@ export const isJsonValue = (value: unknown): value is JsonValue => {
 }
 
 /**
- * An `example` or `default` that any type can take, as an OAS class holds it:
- * `nothing` when the document leaves it out, else the value. `null` is a
- * value. A value JSON cannot hold (it cannot come from a document) is
- * `nothing` too.
+ * True when `value` is a {@link JsonValue} other than `null`. A parser checks
+ * with it the `example` or `default` of a schema that takes a value of any
+ * type (a union, an intersection, a schema with no type). `null` is left to
+ * the schema's `nullable`. A YAML reader can give a value that is not JSON,
+ * such as a `Date` for `example: 2024-01-15`.
  */
-export const toJsonValue = (value: unknown): Maybe<JsonValue> => {
-  // `nothing` is a class instance, not JSON: test it first.
-  return value === undefined || Nothing.is(value) || !isJsonValue(value) ? nothing : new Present(value)
+export const isNonNullJsonValue = (value: unknown): value is Exclude<JsonValue, null> => {
+  return value !== null && isJsonValue(value)
 }

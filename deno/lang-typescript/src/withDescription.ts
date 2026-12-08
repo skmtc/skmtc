@@ -1,4 +1,4 @@
-import { type Modifiers, nothing, type Stringable } from '@skmtc/core'
+import { type Modifiers, nothing, type Stringable, toProse } from '@skmtc/core'
 
 /**
  * Prepends a value with a multi-line JSDoc comment when a description is
@@ -6,9 +6,16 @@ import { type Modifiers, nothing, type Stringable } from '@skmtc/core'
  * description becomes a ` * ` gutter line, so an already-wrapped
  * description renders as multiple comment lines.
  *
+ * The text is read as core reads a schema's description (`toProse`): no
+ * whitespace around it, and text of only whitespace gives no comment. A
+ * description next to a `$ref` is the document's raw text, and a YAML block
+ * scalar ends in a line break.
+ *
  * @example
  * ```typescript
- * withDescription('export const API_URL = "...";', { description: 'Base URL' })
+ * import { Present } from '@skmtc/core'
+ *
+ * withDescription('export const API_URL = "...";', { description: new Present('Base URL') })
  * // /**
  * //  * Base URL
  * //  *\/
@@ -16,7 +23,7 @@ import { type Modifiers, nothing, type Stringable } from '@skmtc/core'
  * ```
  */
 export const withDescription = (value: Stringable, { description = nothing }: Modifiers): string => {
-  const comment = description.map(text => (text === '' ? nothing : new DocComment({ text })))
+  const comment = description.map(toProse).map(text => new DocComment({ text }))
 
   return `${comment}${value}`
 }

@@ -21,6 +21,7 @@ import type { OasDocument } from '@/oas/document/Document.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
+import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 
 /**
  * Fields for configuring an OpenAPI operation object.
@@ -93,13 +94,23 @@ export type ToRequestBodyMapArgs = {
  * the keyword. Any other schema is given as it is, so a reference stays a
  * reference.
  *
- * An intersection that is `readOnly` through one of its members stays so.
+ * An intersection that is `readOnly` through one of its members stays so. A
+ * reference that names nothing, which the parser keeps when
+ * `parse.danglingRefs` lists `schema`, reaches no schema and stays as it is.
  */
 const toSentSchema = (schema: OasSchema | OasRef<'schema'>): OasSchema | OasRef<'schema'> => {
-  if (!schema.isReadOnly()) {
-    return schema
-  }
+  try {
+    return schema.isReadOnly() ? toCopyWithoutReadOnly(schema) : schema
+  } catch (error) {
+    if (DanglingRefError.is(error)) {
+      return schema
+    }
 
+    throw error
+  }
+}
+
+const toCopyWithoutReadOnly = (schema: OasSchema | OasRef<'schema'>): OasSchema => {
   const copy = schema.resolve().clone()
 
   if ('readOnly' in copy) {

@@ -163,18 +163,29 @@ export const nothing: Nothing = new Nothing()
 /** A {@link Present} value of type `T`, or {@link Nothing} when it is absent. */
 export type Maybe<T> = Present<T> | Nothing
 
+function fromUndefined<T extends Nothing | Present<unknown>>(value: T | undefined): T | Nothing
+function fromUndefined<T>(value: T | undefined): Maybe<T>
+function fromUndefined(value: unknown): Maybe<unknown> {
+  if (value === undefined) {
+    return nothing
+  }
+
+  return Nothing.is(value) || Present.is(value) ? value : new Present(value)
+}
+
 /** The functions that make a {@link Maybe} from a value that is not one. */
 export const Maybe: {
   /**
    * `nothing` for `undefined`, else a {@link Present} of the value (Effect's
-   * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values.
+   * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values. A
+   * value that is a `Maybe` already is the result as it is, so a `Maybe`
+   * never holds a `Maybe`, as with {@link Present.map}.
    */
-  fromUndefined: <T>(value: T | undefined) => Maybe<T>
-} = {
-  fromUndefined: <T>(value: T | undefined): Maybe<T> => {
-    return value === undefined ? nothing : new Present(value)
+  fromUndefined: {
+    <T extends Nothing | Present<unknown>>(value: T | undefined): T | Nothing
+    <T>(value: T | undefined): Maybe<T>
   }
-}
+} = { fromUndefined }
 
 /**
  * A value that can be absent at render: a {@link Nothing}, or a `List` with no

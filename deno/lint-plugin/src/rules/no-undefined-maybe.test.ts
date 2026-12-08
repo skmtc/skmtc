@@ -3,7 +3,7 @@ import { lint, messagesFrom } from '../test/lint.ts'
 
 const RULE = 'no-undefined-maybe'
 
-// Each of these type-checks against core 0.45 and gives the wrong answer:
+// Each of these type-checks against core 0.71 and gives the wrong answer:
 // a Maybe field is `nothing`, an object, when the document leaves it out.
 Deno.test('no-undefined-maybe: flags a comparison with undefined, on either side', () => {
   const messages = messagesFrom(

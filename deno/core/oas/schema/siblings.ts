@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { toProse } from '@/helpers/toProse.ts'
+import { isJsonValue } from '@/types/JsonValue.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
@@ -440,9 +441,8 @@ export const isBooleanValue = (value: unknown): value is boolean => typeof value
 export const isArrayValue = (value: unknown): value is unknown[] => Array.isArray(value)
 export const isObjectValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-const isAnyValue = (_value: unknown): _value is unknown => true
 
-/** {@link isStringValue} and the others, keyed by the type they check for. A union, intersection or unknown takes any value. */
+/** {@link isStringValue} and the others, keyed by the type they check for. A union, intersection or unknown takes any JSON value. */
 export const VALUE_CHECKS: Record<OasSchema['type'], (value: unknown) => boolean> = {
   string: isStringValue,
   number: isNumberValue,
@@ -450,9 +450,9 @@ export const VALUE_CHECKS: Record<OasSchema['type'], (value: unknown) => boolean
   boolean: isBooleanValue,
   array: isArrayValue,
   object: isObjectValue,
-  union: isAnyValue,
-  intersection: isAnyValue,
-  unknown: isAnyValue
+  union: isJsonValue,
+  intersection: isJsonValue,
+  unknown: isJsonValue
 }
 
 /** The formats a number and an integer take. A string takes any format. */
@@ -479,14 +479,23 @@ export const firstDefined = <A, B>(over: A | undefined, base: B): A | B => (over
  * `enums` when every member passes `check`, else `undefined`. A `null` member
  * stays at a nullable site. At a site that is not nullable it does not make
  * the site nullable: it is removed and the other members stay, as `parseEnum`
- * does for a schema's own `enum`.
+ * does for a schema's own `enum`. When no other member is left, the result is
+ * `undefined`, so the target keeps its own enum.
  */
 export const toSiblingEnums = <T>(
   enums: unknown[] | undefined,
   check: (value: unknown) => value is T,
   nullable: boolean | undefined
 ): (T | null)[] | undefined => {
-  const members = enums?.filter(item => nullable === true || item !== null)
+  if (enums === undefined) {
+    return undefined
+  }
 
-  return members?.every((item): item is T | null => item === null || check(item)) ? members : undefined
+  const members = enums.filter(item => nullable === true || item !== null)
+
+  if (members.length === 0 && enums.length > 0) {
+    return undefined
+  }
+
+  return members.every((item): item is T | null => item === null || check(item)) ? members : undefined
 }

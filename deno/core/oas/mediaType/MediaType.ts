@@ -49,7 +49,7 @@ export type MediaTypeFields = {
  *
  * @example JSON content type
  * ```typescript
- * import { OasMediaType, OasObject, OasString } from '@skmtc/core';
+ * import { OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
  *
  * const jsonContent = new OasMediaType({
  *   mediaType: 'application/json',
@@ -57,13 +57,13 @@ export type MediaTypeFields = {
  *     ...OasObject.filler,
  *     properties: {
  *       name: new OasString(OasString.filler),
- *       email: new OasString({ ...OasString.filler, format: 'email' })
+ *       email: new OasString({ ...OasString.filler, format: new Present('email') })
  *     }
  *   }),
  *   examples: {
  *     user: new OasExample({
  *       ...OasExample.filler,
- *       summary: 'Sample user',
+ *       summary: new Present('Sample user'),
  *       value: { name: 'John Doe', email: 'john@example.com' }
  *     })
  *   }
@@ -77,7 +77,7 @@ export type MediaTypeFields = {
  *   schema: new OasObject({
  *     ...OasObject.filler,
  *     properties: {
- *       file: new OasString({ ...OasString.filler, format: 'binary' }),
+ *       file: new OasString({ ...OasString.filler, format: new Present('binary') }),
  *       description: new OasString(OasString.filler)
  *     }
  *   }),

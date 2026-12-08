@@ -98,9 +98,10 @@ export const schemaToField = (args) => {
 
   // ... existing cases ...
 
-  // Date and date-time formats → DatePicker
+  // Date and date-time formats → DatePicker. `format` is a `Maybe`, so read
+  // its value: `schema.format === 'date'` is always false.
   if (!schema.isRef() && schema.type === 'string'
-      && (schema.format === 'date' || schema.format === 'date-time')) {
+      && ['date', 'date-time'].includes(schema.format.valueOr(''))) {
     return new DatePickerInput({ context, destinationPath, fieldName })
   }
 

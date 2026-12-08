@@ -59,15 +59,15 @@ export type UnionFields = {
  *
  * @example Basic union type
  * ```typescript
- * import { OasUnion, OasString, OasInteger } from '@skmtc/core';
+ * import { OasUnion, OasString, OasInteger, Present } from '@skmtc/core';
  *
  * const stringOrNumber = new OasUnion({
  *   ...OasUnion.filler,
- *   title: 'StringOrNumber',
- *   description: 'A value that can be either a string or number',
+ *   title: new Present('StringOrNumber'),
+ *   description: new Present('A value that can be either a string or number'),
  *   members: [
- *     new OasString({ ...OasString.filler, title: 'String Value' }),
- *     new OasInteger({ ...OasInteger.filler, title: 'Integer Value' })
+ *     new OasString({ ...OasString.filler, title: new Present('String Value') }),
+ *     new OasInteger({ ...OasInteger.filler, title: new Present('Integer Value') })
  *   ]
  * });
  *
@@ -78,8 +78,8 @@ export type UnionFields = {
  * ```typescript
  * const shape = new OasUnion({
  *   ...OasUnion.filler,
- *   title: 'Shape',
- *   description: 'Different types of geometric shapes',
+ *   title: new Present('Shape'),
+ *   description: new Present('Different types of geometric shapes'),
  *   discriminator: new OasDiscriminator({
  *     propertyName: 'type',
  *     mapping: {
@@ -100,13 +100,13 @@ export type UnionFields = {
  * ```typescript
  * const nullableStatus = new OasUnion({
  *   ...OasUnion.filler,
- *   title: 'NullableStatus',
+ *   title: new Present('NullableStatus'),
  *   nullable: true,
  *   members: [
  *     new OasString({ ...OasString.filler, enum: ['active', 'inactive'] }),
  *     new OasString({ ...OasString.filler, enum: ['pending', 'suspended'] })
  *   ],
- *   default: null
+ *   default: new Present(null)
  * });
  *
  * // This represents: ('active' | 'inactive' | 'pending' | 'suspended') | null
@@ -116,20 +116,20 @@ export type UnionFields = {
  * ```typescript
  * const apiResponse = new OasUnion({
  *   ...OasUnion.filler,
- *   title: 'ApiResponse',
- *   description: 'Response from API endpoint',
+ *   title: new Present('ApiResponse'),
+ *   description: new Present('Response from API endpoint'),
  *   members: [
  *     new OasObject({
  *       ...OasObject.filler,
- *       title: 'SuccessResponse',
+ *       title: new Present('SuccessResponse'),
  *       properties: {
- *         success: new OasBoolean({ ...OasBoolean.filler, default: true }),
+ *         success: new OasBoolean({ ...OasBoolean.filler, default: new Present(true) }),
  *         data: new OasObject({ ...OasObject.filler, additionalProperties: true })
  *       }
  *     }),
  *     new OasObject({
  *       ...OasObject.filler,
- *       title: 'ErrorResponse',
+ *       title: new Present('ErrorResponse'),
  *       properties: {
  *         error: new OasString(OasString.filler),
  *         code: new OasInteger(OasInteger.filler)
@@ -145,8 +145,8 @@ export type UnionFields = {
  * ```typescript
  * const userOrAdmin = new OasUnion({
  *   ...OasUnion.filler,
- *   title: 'UserOrAdmin',
- *   description: 'Either a regular user or an admin user',
+ *   title: new Present('UserOrAdmin'),
+ *   description: new Present('Either a regular user or an admin user'),
  *   members: [
  *     new OasRef({ $ref: '#/components/schemas/User' }),
  *     new OasRef({ $ref: '#/components/schemas/Admin' })

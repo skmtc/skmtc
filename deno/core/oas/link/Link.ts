@@ -35,13 +35,13 @@ export type LinkFields = {
  *
  * @example
  * ```typescript
- * import { OasLink } from '@skmtc/core';
+ * import { OasLink, Present } from '@skmtc/core';
  *
  * const getUserByUserId = new OasLink({
  *   ...OasLink.filler,
  *   operationId: 'getUser',
  *   parameters: { userId: '$response.body#/id' },
- *   description: 'The `id` of the created user is the `userId` of GET /users/{userId}'
+ *   description: new Present('The `id` of the created user is the `userId` of GET /users/{userId}')
  * });
  * ```
  */

@@ -4,7 +4,7 @@ import { toInlineText, unwrapChain } from '../shared/nodes.ts'
 /**
  * `skmtc/no-undefined-maybe` — test a `Maybe` field with `Nothing.is`.
  *
- * From `@skmtc/core` 0.45, a schema keyword that the document leaves out is
+ * From `@skmtc/core` 0.71, a schema keyword that the document leaves out is
  * `nothing`, not `undefined`: `description`, `example`, `default`, `enums`,
  * `format`, `minLength`, and the others in `MAYBE_FIELDS`. `nothing` is an
  * object, so each old absence test still type-checks, because TypeScript

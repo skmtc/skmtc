@@ -36,12 +36,12 @@ export type VoidFields = {
  *
  * @example Basic void schema for empty responses
  * ```typescript
- * import { OasVoid } from '@skmtc/core';
+ * import { OasVoid, Present } from '@skmtc/core';
  *
  * const emptyResponse = new OasVoid({
  *   ...OasVoid.filler,
- *   title: 'No Content',
- *   description: 'Operation completed successfully with no response body'
+ *   title: new Present('No Content'),
+ *   description: new Present('Operation completed successfully with no response body')
  * });
  *
  * // Used for HTTP 204 No Content responses
@@ -64,14 +64,14 @@ export type VoidFields = {
  *   responses: {
  *     '204': new OasResponse({
  *       ...OasResponse.filler,
- *       description: 'User deleted successfully',
+ *       description: new Present('User deleted successfully'),
  *       content: {
  *         // No content for successful deletion
  *       }
  *     }),
  *     '404': new OasResponse({
  *       ...OasResponse.filler,
- *       description: 'User not found'
+ *       description: new Present('User not found')
  *     })
  *   }
  * });
@@ -96,10 +96,10 @@ export type VoidFields = {
  * const userProfile = new OasObject({
  *   ...OasObject.filler,
  *   properties: {
- *     name: new OasString({ ...OasString.filler, description: 'User name' }),
+ *     name: new OasString({ ...OasString.filler, description: new Present('User name') }),
  *     avatar: new OasString({
  *       ...OasString.filler,
- *       description: 'Avatar URL',
+ *       description: new Present('Avatar URL'),
  *       nullable: true
  *     }),
  *     // Some properties might be processed as void if not defined
@@ -115,22 +115,22 @@ export type VoidFields = {
  * // DELETE - Resource removal
  * const deleteResponse = new OasVoid({
  *   ...OasVoid.filler,
- *   title: 'Deletion Successful',
- *   description: 'Resource was successfully deleted'
+ *   title: new Present('Deletion Successful'),
+ *   description: new Present('Resource was successfully deleted')
  * });
  *
  * // PUT - Update with no response body
  * const updateResponse = new OasVoid({
  *   ...OasVoid.filler,
- *   title: 'Update Successful',
- *   description: 'Resource was successfully updated'
+ *   title: new Present('Update Successful'),
+ *   description: new Present('Resource was successfully updated')
  * });
  *
  * // POST - Action with no return value
  * const actionResponse = new OasVoid({
  *   ...OasVoid.filler,
- *   title: 'Action Completed',
- *   description: 'Action was successfully performed'
+ *   title: new Present('Action Completed'),
+ *   description: new Present('Action was successfully performed')
  * });
  * ```
  *

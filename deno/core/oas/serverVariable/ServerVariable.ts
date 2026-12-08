@@ -31,8 +31,8 @@ export type ServerVariableFields = {
  * const serverVar = new OasServerVariable({
  *   ...OasServerVariable.filler,
  *   default: 'api',
- *   description: 'API version subdomain',
- *   enums: ['api', 'api-staging', 'api-dev']
+ *   description: new Present('API version subdomain'),
+ *   enums: new Present(['api', 'api-staging', 'api-dev'])
  * });
  *
  * console.log(serverVar.default); // 'api'

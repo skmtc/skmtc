@@ -8,18 +8,18 @@ import type { Maybe } from '@/dsl/Nothing.ts'
  *
  * @example Basic usage
  * ```typescript
- * import { Modifiers } from '@skmtc/core';
+ * import { Modifiers, Present } from '@skmtc/core';
  *
  * const stringModifiers: Modifiers = {
  *   required: true,
  *   nullable: false,
- *   description: 'User email address'
+ *   description: new Present('User email address')
  * };
  *
  * const optionalModifiers: Modifiers = {
  *   required: false,
  *   nullable: true,
- *   description: 'Optional user profile image URL'
+ *   description: new Present('Optional user profile image URL')
  * };
  * ```
  *

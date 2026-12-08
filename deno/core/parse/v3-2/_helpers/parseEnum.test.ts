@@ -180,7 +180,8 @@ Deno.test('parseEnum', async t => {
       contextSpy.restore()
     })
 
-    await t.step('gives an empty list when null is the only member and nullable is false', () => {
+    // An enum with no member allows no value, and a generator has no form for it.
+    await t.step('removes the whole list when null is the only member and nullable is false', () => {
       const stackTrail = new StackTrail(['TEST'])
 
       const contextSpy = spy(mockParseContext, 'logIssue')
@@ -195,8 +196,12 @@ Deno.test('parseEnum', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(result, [])
+      assertEquals(result, undefined)
       assertSpyCalls(contextSpy, 1)
+      assertEquals(
+        contextSpy.calls[0].args[0].message,
+        'Removed enum: null is its only member, and the schema is not nullable'
+      )
 
       contextSpy.restore()
     })

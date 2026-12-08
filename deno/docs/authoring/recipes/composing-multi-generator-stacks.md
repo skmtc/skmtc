@@ -355,7 +355,9 @@ export const schemaToField = ({ isRequired, schema, ... }) => {
   if (schema.type === 'integer') return new IntegerInput({ ... })
   if (schema.type === 'boolean') return new CheckboxInput({ ... })
   if (schema.type === 'string') {
-    if (schema.enums?.length) return new SelectInput({ ..., enums })
+    // `enums` is a `Maybe`: `nothing` when the schema has no enum.
+    const enums = schema.enums.valueOr([])
+    if (enums.length > 0) return new SelectInput({ ..., enums })
   }
   return new StringInput({ ... })
 }

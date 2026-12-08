@@ -103,7 +103,7 @@ const withoutEntry = <K extends string, T>(
  *
  * @example Basic component access
  * ```typescript
- * import { OasComponents } from '@skmtc/core';
+ * import { OasComponents, Present } from '@skmtc/core';
  *
  * // Typically created during document parsing
  * const components = new OasComponents({
@@ -126,7 +126,7 @@ const withoutEntry = <K extends string, T>(
  *   responses: {
  *     NotFound: new OasResponse({
  *       ...OasResponse.filler,
- *       description: '404 - Resource not found'
+ *       description: new Present('404 - Resource not found')
  *     })
  *   }
  * });
@@ -162,13 +162,13 @@ const withoutEntry = <K extends string, T>(
  *       ...OasParameter.filler,
  *       name: 'pageSize',
  *       in: 'query',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: 1, maximum: 100, default: 20 })
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1), maximum: new Present(100), default: new Present(20) })
  *     }),
  *     PageNumber: new OasParameter({
  *       ...OasParameter.filler,
  *       name: 'page',
  *       in: 'query',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: 1, default: 1 })
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1), default: new Present(1) })
  *     })
  *   }
  * });
@@ -184,13 +184,13 @@ const withoutEntry = <K extends string, T>(
  *   responses: {
  *     Success: new OasResponse({
  *       ...OasResponse.filler,
- *       description: 'Successful operation',
+ *       description: new Present('Successful operation'),
  *       content: {
  *         'application/json': {
  *           schema: new OasObject({
  *             ...OasObject.filler,
  *             properties: {
- *               success: new OasBoolean({ ...OasBoolean.filler, default: true }),
+ *               success: new OasBoolean({ ...OasBoolean.filler, default: new Present(true) }),
  *               data: new OasObject({ ...OasObject.filler, additionalProperties: true })
  *             }
  *           })
@@ -199,7 +199,7 @@ const withoutEntry = <K extends string, T>(
  *     }),
  *     ValidationError: new OasResponse({
  *       ...OasResponse.filler,
- *       description: 'Validation failed',
+ *       description: new Present('Validation failed'),
  *       content: {
  *         'application/json': {
  *           schema: new OasObject({

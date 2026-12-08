@@ -31,7 +31,7 @@ export type ServerFields = {
  * const server = new OasServer({
  *   ...OasServer.filler,
  *   url: 'https://api.example.com/v1',
- *   description: 'Production API server'
+ *   description: new Present('Production API server')
  * });
  * ```
  *
@@ -40,18 +40,18 @@ export type ServerFields = {
  * const server = new OasServer({
  *   ...OasServer.filler,
  *   url: 'https://{environment}.example.com/{version}',
- *   description: 'Configurable API server',
+ *   description: new Present('Configurable API server'),
  *   variables: {
  *     environment: new OasServerVariable({
  *       ...OasServerVariable.filler,
  *       enum: ['api', 'staging', 'dev'],
  *       default: 'api',
- *       description: 'API environment'
+ *       description: new Present('API environment')
  *     }),
  *     version: new OasServerVariable({
  *       ...OasServerVariable.filler,
  *       default: 'v1',
- *       description: 'API version'
+ *       description: new Present('API version')
  *     })
  *   }
  * });

@@ -1,4 +1,4 @@
-import type { Stringable } from '@skmtc/core'
+import { isNothing, type Stringable } from '@skmtc/core'
 
 /** Type alias for object-style lists with curly braces: `{item1, item2}` */
 export type ListObject<V extends Stringable> = List<V[], ', ', '{}'>
@@ -156,7 +156,8 @@ export class List<
   /**
    * Creates a new List instance.
    *
-   * @param values - Array of values (undefined values are automatically filtered out)
+   * @param values - Array of values. An absent value is filtered out: `undefined`, a `Nothing` of
+   *   `@skmtc/core`, and a core `List` with no present item.
    * @param options - Configuration options
    * @param options.separator - String to use between items (default: ', ')
    * @param options.bookends - Style of bookends to wrap the list (default: 'none')
@@ -179,7 +180,7 @@ export class List<
     values: (ExtractArrayItem<Values> | undefined)[],
     { separator, bookends, skipEmpty }: ConstructorOptions<Separator, Bookends> = {}
   ) {
-    this.values = values.filter(value => value !== undefined)
+    this.values = values.filter(value => value !== undefined).filter(value => !isNothing(value))
 
     this.separator = separator ?? (', ' as Separator)
     this.bookends = bookends ?? ('none' as Bookends)
@@ -392,14 +393,15 @@ export class List<
   }
 
   /**
-   * Check if `value` is not undefined and is not an empty array or List.
+   * Check if `value` is present: not `undefined`, not a `Nothing` of `@skmtc/core` (the value of a
+   * keyword that the document leaves out), and not an empty array or List.
    * @param value
-   * @returns `true` if `value` is not undefined and is not an empty array or List. `false` otherwise.
+   * @returns `true` if `value` is present. `false` otherwise.
    */
   static hasValue = (
     value: undefined | Stringable | Stringable[] | List
   ): value is Stringable | Stringable[] | List => {
-    if (value === undefined) {
+    if (value === undefined || isNothing(value)) {
       return false
     }
 

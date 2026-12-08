@@ -144,10 +144,9 @@ All are `Stringable`, and all join at render.
   `List.fromKeys(record).toObject(fn)`, `new List(values, { separator,
   bookends, skipEmpty })`. Build a `List` in the constructor: the lint
   rule `skmtc/tostring-purity` reports `new List(…)` in `toString()`.
-  A `List` leaves out an item that is `undefined`. It keeps an item
-  that renders `''`, and `skipEmpty` acts on an empty list only.
-  It also keeps a `nothing`, and the separator of that item stays in the
-  output. For items that can be `nothing`, use the `List` of `@skmtc/core`.
+  A `List` leaves out an item that is `undefined` or `nothing`, with its
+  separator. It keeps an item that renders `''`, and `skipEmpty` acts on
+  an empty list only.
 - `FunctionParameter({ typeDefinition, destructure, required, skipEmpty })`
   — one object, four readings: `toString()` (declaration), `toInbound()`
   (call site), `toPropertyList()` (the variables), `hasProperty(name)`.
