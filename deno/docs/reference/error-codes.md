@@ -573,9 +573,10 @@ a list.
 ### `INVALID_DESCRIPTION` — warning
 
 **When:** The `summary` or the `description` of an object that is not
-a schema is present, but is not a string. Skmtc checks the operation,
-webhook, path item, parameter, header, request body, response, example,
-link, server, server variable, security scheme, tag and info objects.
+a schema is present, but is not a string. Skmtc checks these objects:
+operation, webhook, path item, parameter, header, request body,
+response, example, link, server, server variable, security scheme and
+tag. Skmtc also checks the `description` of the info object.
 Skmtc leaves out that field and keeps the object. Skmtc does not change
 the value to a string.
 

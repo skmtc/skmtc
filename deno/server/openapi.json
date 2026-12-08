@@ -2068,6 +2068,9 @@
                               "const": "INVALID_TAG"
                             },
                             {
+                              "const": "INVALID_DESCRIPTION"
+                            },
+                            {
                               "const": "INVALID_EXTERNAL_DOCS"
                             },
                             {
@@ -2244,6 +2247,9 @@
                               "const": "INVALID_TAG"
                             },
                             {
+                              "const": "INVALID_DESCRIPTION"
+                            },
+                            {
                               "const": "INVALID_EXTERNAL_DOCS"
                             },
                             {
@@ -2381,6 +2387,9 @@
                             },
                             {
                               "const": "INVALID_TAG"
+                            },
+                            {
+                              "const": "INVALID_DESCRIPTION"
                             },
                             {
                               "const": "INVALID_EXTERNAL_DOCS"
