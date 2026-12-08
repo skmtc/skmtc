@@ -114,7 +114,7 @@ export const PRIVATE_DESCRIPTION =
 
 /** The `--no-refetch` help of `api publish`. */
 export const NO_REFETCH_DESCRIPTION =
-  'With a URL: download it and upload what it holds now, with the URL as its origin. The hub does not follow it. A file is never refetched, so a file with --no-refetch is a usage error.'
+  'With a URL: download it and upload what it holds now, as a file is uploaded, with no origin URL. The hub does not follow it. A file is never refetched, so a file with --no-refetch is a usage error.'
 
 /** The flags of `deploy`, and of `publish`, its old name. */
 const DEPLOY_FLAGS: FlagDescriptor[] = [

@@ -205,7 +205,8 @@ export const runApiPublish = async ({
     return await runApiUpload({ input, api, visibility, originUrl, tokenFlag, envFlag })
   }
   if (refetch) return await runApiFollow({ url: input, api, visibility, tokenFlag, envFlag })
-  return await runApiUpload({ input, api, visibility, originUrl: input, tokenFlag, envFlag })
+  // No originUrl: the hub records an upload that has one as a URL source it refetches.
+  return await runApiUpload({ input, api, visibility, originUrl: undefined, tokenFlag, envFlag })
 }
 
 /**
@@ -437,7 +438,7 @@ const resolveApiPublishAuth = async ({
       type: 'failed',
       code: 'bad-request',
       message:
-        '--origin-url, or a URL with --no-refetch, needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
+        '--origin-url needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
       ...target
     }
   }
