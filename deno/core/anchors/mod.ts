@@ -24,10 +24,5 @@ export type { LandmarkLocation, NodeHandle, ParsedFile, ParserAdapter } from './
 // import it at all; `postPass` runs with `parser: undefined` and
 // falls back to Definition-identifier landmarks.
 export { type GeneratorMetaLookup, postPass, type PostPassArgs } from './postPass.ts'
-export {
-  reanchorSidecar,
-  type ReanchorSidecarArgs,
-  upgradeSidecar,
-  type UpgradeSidecarArgs
-} from './upgradeSidecar.ts'
+export { upgradeSidecar, type UpgradeSidecarArgs } from './upgradeSidecar.ts'
 export { writeSidecars, type WriteSidecarsArgs, type WriteSidecarsResult } from './writeSidecars.ts'

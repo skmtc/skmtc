@@ -28,8 +28,7 @@ irm https://skmtc.dev/install.ps1 | iex
 ```
 
 This bootstraps [Deno](https://deno.com) (the runtime) automatically if needed.
-On Windows, a project formatter and linked-repository detection still run
-through `sh`, which [Git for Windows](https://git-scm.com/download/win)
+On Windows, linked-repository detection still runs through `sh`, which [Git for Windows](https://git-scm.com/download/win)
 provides. Run `skmtc` from Git Bash, or add Git's `usr\bin` folder to `PATH`.
 `--typecheck` does not work on Windows yet, and can report a pass without
 checking anything ([#353](https://github.com/skmtc/skmtc/issues/353)). Run `tsc`

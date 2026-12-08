@@ -70,8 +70,8 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   line as the mark of generated code. The second line turns nullable
   reference types on for the file.
 - **No formatter runs.** A producer writes four spaces for each level. A
-  project can set `settings.formatter` to a command such as
-  `dotnet format`.
+  project can run a command such as `dotnet format` after
+  `skmtc generate`.
 
 ## Not in it yet
 

@@ -58,10 +58,6 @@ export const printGenerateResult = ({
           totalTimeMs: result.stats.totalTime
         },
         files: result.filePaths,
-        // Always empty: edit protection was removed, and `generate`
-        // overwrites every generated file. The key stays so the `--json`
-        // result keeps its shape for consumers.
-        protectedFiles: result.protectedPaths,
         // Artifact keys refused for resolving outside the app root. Always
         // present (empty when nothing was refused) so consumers can pin to it.
         escaped: result.escaped,

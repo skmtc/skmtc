@@ -227,8 +227,8 @@ its own lines from column 0. `CsBlock` and `CsIndented` are the only
 code that writes the spaces, so blocks nest to any depth. Do not write
 an indent in a template.
 
-No formatter runs in the engine. A project can set `settings.formatter`
-to a command such as `dotnet format`.
+No formatter runs in the engine. A project can run a command such as
+`dotnet format` after `skmtc generate`.
 
 ## 9. Producers
 

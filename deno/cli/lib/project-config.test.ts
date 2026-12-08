@@ -103,6 +103,23 @@ Deno.test('reportConfigDeprecations - one warning per old name per run, on stder
   })
 })
 
+Deno.test('reportConfigDeprecations - a config that sets formatter is told, once, that skmtc no longer runs it', async () => {
+  const config = { settings: { basePath: 'src', formatter: 'npx oxfmt' } }
+
+  await withConfigRoot({ pets: { 'skmtc.config.json': config } }, async ({ tempRoot }) => {
+    const projectPath = join(tempRoot, '.skmtc', 'pets')
+    const { stdout, stderr } = await captureConsole(() => {
+      reportConfigDeprecations({ projectPath, location: toConfigLocation(projectPath), config })
+      reportConfigDeprecations({ projectPath, location: toConfigLocation(projectPath), config })
+    })
+
+    const formatter = stderr.filter(line => line.includes('settings.formatter'))
+    assertEquals(formatter.length, 1)
+    assertStringIncludes(formatter[0], 'Run your formatter after skmtc generate')
+    assertEquals(stdout, [])
+  })
+})
+
 Deno.test('reportConfigDeprecations - with parse and system, says system is ignored and names the keys that differ', async () => {
   const config = { settings: { parse: { allOf: 'strict', not: 'unknown' }, system: { allOf: 'latestWins', not: 'unknown' } } }
 

@@ -19,7 +19,6 @@ const baseResult: GenerateLocalResult = {
     'src/types/Customer.generated.ts',
     'src/services/useCustomer.generated.ts'
   ],
-  protectedPaths: [],
   escaped: []
 }
 

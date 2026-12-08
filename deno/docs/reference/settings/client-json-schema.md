@@ -590,26 +590,6 @@ the generation engine ignores it. Declared in the schema so the CLI
 preserves it when reading `skmtc.config.json` and carries it through
 `skmtc push` to the hub.
 
-### `settings.formatter` (optional)
-
-Shell command the CLI runs over freshly written artifacts after each
-`generate`, for example `"npx prettier --write"` or `"deno fmt"`. The
-written file paths are appended (shell-quoted) and the command runs
-via `sh -c` from the app root, so project-local configs and binaries
-resolve normally.
-
-A host concern: the generation engine itself never formats — render
-output stays canonical. The hook exists so on-disk files match the
-consumer's own code style. The writer records the formatted content's
-hash in `generated.lock.json` so an unchanged render whose disk bytes
-still match can skip the rewrite (keeping mtimes stable for
-file-watchers); a formatter-config change alone doesn't trigger a
-mass rewrite — files converge to the new style when their render
-changes or after the repo is reformatted.
-
-Guard rails: a crashing or missing formatter is never destructive —
-files land unformatted and a warning goes to stderr.
-
 ### `settings.generatedSuffix` (optional)
 
 Filename suffix the engine injects into every projection export path,

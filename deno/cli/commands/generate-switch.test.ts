@@ -253,7 +253,6 @@ const toRecordingGenerateLocal = () => {
       parseIssues: [],
       enrichmentWarnings: [],
       filePaths: [],
-      protectedPaths: [],
       escaped: []
     }
   }
@@ -513,7 +512,6 @@ Deno.test('generateSwitch - in interactive mode, asks to migrate an old-name pro
         parseIssues: [],
         enrichmentWarnings: [],
         filePaths: [],
-        protectedPaths: [],
         escaped: []
       })
     }
@@ -685,7 +683,6 @@ Deno.test('generateSwitch - --save does not store the source of a run that had a
             ],
             enrichmentWarnings: [],
             filePaths: [],
-            protectedPaths: [],
             escaped: []
           })
 
