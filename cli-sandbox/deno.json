@@ -1,0 +1,21 @@
+{
+  "imports": {
+    "@/": "./src/",
+    "@clack/prompts": "npm:@clack/prompts@^1.8.1",
+    "ci-info": "npm:ci-info@^4.4.0",
+    "commander": "npm:commander@^14.0.0",
+    "typescript": "npm:typescript@5.9.3",
+    "zod": "npm:zod@^4.6.7"
+  },
+  "tasks": {
+    "generate": "skmtc generate cli --json",
+    "check": "deno check src/bin.ts",
+    "cli": "deno run --allow-read --allow-env --allow-net src/bin.ts"
+  },
+  "fmt": {
+    "semiColons": false,
+    "singleQuote": true,
+    "lineWidth": 120,
+    "exclude": [".skmtc", "src/**/*.generated.ts"]
+  }
+}

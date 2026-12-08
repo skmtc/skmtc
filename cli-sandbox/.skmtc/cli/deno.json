@@ -1,0 +1,24 @@
+{
+  "imports": {
+    "@skmtc/gen-cli": "./gen-cli/mod.ts",
+    "@skmtc/gen-sdk": "./gen-sdk/mod.ts",
+    "@skmtc/gen-zod": "./gen-zod/mod.ts",
+    "@skmtc/gen-typescript": "./gen-typescript/mod.ts",
+    "@skmtc/core": "jsr:@skmtc/core@0.69.0",
+    "@skmtc/lang-typescript": "jsr:@skmtc/lang-typescript@0.19.16",
+    "tiny-invariant": "npm:tiny-invariant@^1.3.3",
+    "ts-pattern": "npm:ts-pattern@^5.8.0",
+    "valibot": "npm:valibot@1.1.0"
+  },
+  "minimumDependencyAge": "0",
+  "workspace": [
+    "./gen-cli",
+    "./gen-sdk",
+    "./gen-zod",
+    "./gen-typescript"
+  ],
+  "links": [
+    "../../../deno/core",
+    "../../../deno/lang-typescript"
+  ]
+}

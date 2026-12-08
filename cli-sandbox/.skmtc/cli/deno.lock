@@ -10,6 +10,7 @@
     "jsr:@std/io@~0.225.2": "0.225.3",
     "jsr:@std/log@~0.224.6": "0.224.14",
     "jsr:@std/path@^1.0.9": "1.1.6",
+    "jsr:@std/path@^1.1.2": "1.1.6",
     "npm:openapi-types@^12.1.3": "12.1.3",
     "npm:tiny-invariant@1.3.3": "1.3.3",
     "npm:tiny-invariant@^1.3.3": "1.3.3",
@@ -72,12 +73,51 @@
     "dependencies": [
       "jsr:@skmtc/core@0.69.0",
       "jsr:@skmtc/lang-typescript@0.19.16",
-      "jsr:@std/assert@^1.0.10",
-      "npm:openapi-types@^12.1.3",
       "npm:tiny-invariant@^1.3.3",
       "npm:ts-pattern@^5.8.0",
       "npm:valibot@1.1.0"
     ],
+    "members": {
+      "gen-cli": {
+        "dependencies": [
+          "jsr:@skmtc/core@0.69.0",
+          "jsr:@skmtc/lang-typescript@0.19.16",
+          "jsr:@std/assert@^1.0.10",
+          "jsr:@std/path@^1.1.2",
+          "npm:openapi-types@^12.1.3",
+          "npm:tiny-invariant@^1.3.3",
+          "npm:ts-pattern@^5.8.0",
+          "npm:valibot@1.1.0"
+        ]
+      },
+      "gen-sdk": {
+        "dependencies": [
+          "jsr:@skmtc/core@0.69.0",
+          "jsr:@skmtc/lang-typescript@0.19.16",
+          "jsr:@std/assert@^1.0.10",
+          "npm:openapi-types@^12.1.3",
+          "npm:tiny-invariant@^1.3.3",
+          "npm:ts-pattern@^5.8.0",
+          "npm:valibot@1.1.0"
+        ]
+      },
+      "gen-typescript": {
+        "dependencies": [
+          "jsr:@skmtc/test-support@^0.0.0",
+          "jsr:@std/assert@1",
+          "jsr:@std/log@~0.224.6",
+          "npm:openapi-types@^12.1.3"
+        ]
+      },
+      "gen-zod": {
+        "dependencies": [
+          "jsr:@skmtc/test-support@^0.0.0",
+          "jsr:@std/assert@1",
+          "jsr:@std/log@~0.224.6",
+          "npm:openapi-types@^12.1.3"
+        ]
+      }
+    },
     "links": {
       "jsr:@skmtc/cli@0.19.2": {
         "dependencies": [
@@ -119,22 +159,6 @@
           "npm:openapi-types@^12.1.3",
           "npm:oxc-parser@0.41.0",
           "npm:valibot@1.5.0"
-        ]
-      },
-      "jsr:@skmtc/gen-typescript@0.2.12": {
-        "dependencies": [
-          "jsr:@skmtc/test-support@^0.0.0",
-          "jsr:@std/assert@1",
-          "jsr:@std/log@~0.224.6",
-          "npm:openapi-types@^12.1.3"
-        ]
-      },
-      "jsr:@skmtc/gen-zod@0.2.12": {
-        "dependencies": [
-          "jsr:@skmtc/test-support@^0.0.0",
-          "jsr:@std/assert@1",
-          "jsr:@std/log@~0.224.6",
-          "npm:openapi-types@^12.1.3"
         ]
       },
       "jsr:@skmtc/lang-csharp@0.8.8": {
