@@ -5,7 +5,7 @@ import type { TagFields } from '@/oas/tag/Tag.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
 import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
-import { isValidTag, toTagList } from '@/parse/descriptiveFields.ts'
+import { isValidTag, toTagList, toDescriptiveText } from '@/parse/descriptiveFields.ts'
 
 /** A 3.2 Tag Object: the 3.0 shape plus `summary`, `parent` and `kind`. */
 export type TagObjectV32 = OpenAPIV3.TagObject & {
@@ -138,8 +138,8 @@ export const toTagV3 = ({ tag, stackTrail, context }: ToTagV3Args): OasTag => {
 
   const fields: TagFields = {
     name,
-    description,
-    summary,
+    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    summary: toDescriptiveText({ key: 'summary', value: summary, stackTrail, context }),
     parent,
     kind,
     externalDocs: parsedExternalDocs,

@@ -1,3 +1,4 @@
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
@@ -18,7 +19,7 @@ export const toServerVariablesV3 = ({
   return Object.fromEntries(
     Object.entries(serverVariables).map(([key, serverVariable]) => [
       key,
-      toServerVariableV3({ serverVariable, stackTrail, context })
+      stackTrail.trace(key, st => toServerVariableV3({ serverVariable, stackTrail: st, context }))
     ])
   )
 }
@@ -63,7 +64,7 @@ export const toServerVariableV3 = ({
   })
 
   return new OasServerVariable({
-    description,
+    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
     default: defaultValue,
     enums,
     extensionFields
