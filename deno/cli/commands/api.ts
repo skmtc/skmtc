@@ -14,8 +14,7 @@ import {
   type ApiVisibility,
   downloadPublishUrl,
   isPublishUrl,
-  readPublishFile,
-  toApiNotFoundMessage
+  readPublishFile
 } from '@/lib/api-publish-headless.ts'
 import {
   exchangeLinkedRepositoryToken,
@@ -258,13 +257,52 @@ const runApiFollow = async ({
   if (!auth.token) return { type: 'missing', discover: toMissingTokenHint(auth.env) }
   const target = { origin: auth.origin, env: auth.env }
 
+  // With a visibility, read the API first: a missing API is imported, and an
+  // API with another visibility is a conflict, as on the upload route.
+  if (visibility !== undefined) {
+    const read = await apiSourceHeadless({ api, token: auth.token, ...target })
+    if (read.type === 'failed' && read.code === 'not-found') {
+      return await apiImportHeadless({ url, api, visibility, token: auth.token, ...target })
+    }
+    if (read.type === 'failed') return { ...read, ...target }
+    if (read.visibility !== visibility) {
+      return toVisibilityConflict({ api, visibility, existing: read.visibility, ...target })
+    }
+  }
+
   const set = await apiSourceSetHeadless({ api, url, token: auth.token, ...target })
   if (set.type === 'set') return { type: 'set', api, source: set.source, ...target }
-  if (set.code !== 'not-found') return { ...set, ...target }
-  if (visibility === undefined) return { ...set, message: toApiNotFoundMessage(api), ...target }
-
-  return await apiImportHeadless({ url, api, visibility, token: auth.token, ...target })
+  if (set.code === 'not-found') return { ...set, message: toFollowNotFoundMessage(api), ...target }
+  return { ...set, ...target }
 }
+
+/** A missing API, for `publish <url>` and its hidden `source <url>` forms. */
+const toFollowNotFoundMessage = (api: Scoped): string =>
+  `API @${api.account}/${api.slug} not found, or you cannot see it. Check the name, or create it ` +
+  `with \`skmtc api @${api.account}/${api.slug} publish <url> --visibility public|private\`.`
+
+/** `--visibility` that differs from the API's, or an answer that has none. */
+const toVisibilityConflict = ({
+  api,
+  visibility,
+  existing,
+  origin,
+  env
+}: {
+  api: Scoped
+  visibility: ApiVisibility
+  existing: ApiVisibility | null
+} & ApiPublishTarget): ApiPublishFailed => ({
+  type: 'failed',
+  code: 'conflict',
+  message:
+    existing === null
+      ? `The hub did not say the visibility of @${api.account}/${api.slug}, so --visibility ${visibility} cannot be checked. The source was not set.`
+      : `@${api.account}/${api.slug} is ${existing}, not ${visibility}. The source was not set. ` +
+        `Drop --visibility, or pass --visibility ${existing}.`,
+  origin,
+  env
+})
 
 type ApiPublishAuth =
   | {

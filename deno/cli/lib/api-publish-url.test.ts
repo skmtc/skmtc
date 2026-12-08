@@ -16,7 +16,8 @@ const json = (body: unknown, status = 200): Response =>
 const URL_INPUT = 'https://petstore.example.com/specs/openapi.json'
 const DOCUMENT = '{"openapi":"3.1.0"}'
 const HUB = 'https://api.skmtc.dev'
-const SOURCES_URL = `${HUB}/v1/apis/acme/pets/sources`
+const API_URL = `${HUB}/v1/apis/acme/pets`
+const SOURCES_URL = `${API_URL}/sources`
 const IMPORT_URL = `${HUB}/v1/apis/import`
 
 /** The hub's `ApiSource`, as the sources route answers it. */
@@ -31,6 +32,9 @@ const apiSource = {
   lastStatus: 'updated',
   createdAt: '2026-12-08T10:00:00.000Z'
 }
+
+/** The hub's `Api` for `@acme/pets`, with the fields the CLI reads. */
+const existingApi = (visibility: 'public' | 'private'): unknown => ({ sources: [], visibility })
 
 /** An `ImportApiResult` for `@acme/pets`. */
 const imported = ({ isNewApi }: { isNewApi: boolean }): unknown => ({
@@ -107,11 +111,12 @@ Deno.test('isPublishUrl - only an http: or https: argument is a URL', () => {
   assertEquals(isPublishUrl('ftp://x.test/openapi.yaml'), false)
 })
 
-Deno.test('toUrlFilename - the decoded last path segment, else openapi.json', () => {
+Deno.test('toUrlFilename - the decoded last path segment, else openapi with no extension', () => {
   assertEquals(toUrlFilename('https://x.test/specs/openapi.yaml?ref=main'), 'openapi.yaml')
   assertEquals(toUrlFilename('https://x.test/specs/my%20api.yaml'), 'my api.yaml')
-  assertEquals(toUrlFilename('https://x.test/specs/'), 'openapi.json')
-  assertEquals(toUrlFilename('https://x.test'), 'openapi.json')
+  // No extension: the hub reads the format from the bytes, so YAML works.
+  assertEquals(toUrlFilename('https://x.test/specs/'), 'openapi')
+  assertEquals(toUrlFilename('https://x.test'), 'openapi')
   assertEquals(toUrlFilename('https://x.test/bad%E0%A4%A.yaml'), 'bad%E0%A4%A.yaml')
 })
 
@@ -138,7 +143,7 @@ Deno.test('publish <url> - on an existing API sends the request source <url> sen
 Deno.test('publish <url> --visibility public - on a missing API imports it with owner, slug and visibility', async () => {
   const { run, calls } = await runCli(
     ['publish', URL_INPUT, '--visibility', 'public', '--token', 'pat-123'],
-    call => (call.url === SOURCES_URL ? notFound() : json(imported({ isNewApi: true }), 201))
+    call => (call.url === API_URL ? notFound() : json(imported({ isNewApi: true }), 201))
   )
 
   assertEquals(run.exitCode, 0)
@@ -147,7 +152,7 @@ Deno.test('publish <url> --visibility public - on a missing API imports it with 
   assertEquals(
     calls.map(call => [call.method, call.url]),
     [
-      ['POST', SOURCES_URL],
+      ['GET', API_URL],
       ['POST', IMPORT_URL]
     ]
   )
@@ -160,37 +165,76 @@ Deno.test('publish <url> --visibility public - on a missing API imports it with 
   })
 })
 
-Deno.test('publish <url> --visibility - an API that exists is followed, not imported', async () => {
+Deno.test('publish <url> --visibility - an API with that visibility is followed, not imported', async () => {
   const { run, calls } = await runCli(
     ['publish', URL_INPUT, '--visibility', 'private', '--token', 'pat-123'],
-    () => json(apiSource)
+    call => (call.url === API_URL ? json(existingApi('private')) : json(apiSource))
   )
 
   assertEquals(run.exitCode, 0)
+  assertStringIncludes(run.stdout, `@acme/pets now follows ${URL_INPUT}`)
   assertEquals(
-    calls.map(call => call.url),
-    [SOURCES_URL]
+    calls.map(call => [call.method, call.url]),
+    [
+      ['GET', API_URL],
+      ['POST', SOURCES_URL]
+    ]
   )
 })
 
-Deno.test('publish <url> - a missing API without --visibility fails with the publish not-found message and imports nothing', async () => {
-  const { run, calls } = await runCli(['publish', URL_INPUT, '--token', 'pat-123'], notFound)
+Deno.test('publish <url> --visibility - an API with another visibility is a conflict and sets no source', async () => {
+  const { run, calls } = await runCli(
+    ['publish', URL_INPUT, '--visibility', 'private', '--token', 'pat-123', '--json'],
+    call => (call.url === API_URL ? json(existingApi('public')) : json(apiSource))
+  )
 
   assertEquals(run.exitCode, 1)
-  assertStringIncludes(
-    run.stderr,
-    'API @acme/pets not found, or you cannot see it. Check the name, or pass --visibility public|private to create it.'
+  const result = JSON.parse(run.stdout)
+  assertEquals(result.code, 'conflict')
+  assertEquals(
+    result.message,
+    '@acme/pets is public, not private. The source was not set. Drop --visibility, or pass --visibility public.'
   )
   assertEquals(
-    calls.map(call => call.url),
-    [SOURCES_URL]
+    calls.map(call => [call.method, call.url]),
+    [['GET', API_URL]]
   )
 })
+
+Deno.test('publish <url> --visibility - an API answer with no visibility is a conflict and sets no source', async () => {
+  const { run, calls } = await runCli(
+    ['publish', URL_INPUT, '--visibility', 'private', '--token', 'pat-123', '--json'],
+    call => (call.url === API_URL ? json({ sources: [] }) : json(apiSource))
+  )
+
+  assertEquals(run.exitCode, 1)
+  assertEquals(JSON.parse(run.stdout).code, 'conflict')
+  assertEquals(
+    calls.map(call => call.url),
+    [API_URL]
+  )
+})
+
+for (const form of [['publish'], ['source'], ['source', 'set']]) {
+  Deno.test(`${form.join(' ')} <url> - a missing API without --visibility names the publish command that creates it`, async () => {
+    const { run, calls } = await runCli([...form, URL_INPUT, '--token', 'pat-123'], notFound)
+
+    assertEquals(run.exitCode, 1)
+    assertStringIncludes(
+      run.stderr,
+      'API @acme/pets not found, or you cannot see it. Check the name, or create it with `skmtc api @acme/pets publish <url> --visibility public|private`.'
+    )
+    assertEquals(
+      calls.map(call => call.url),
+      [SOURCES_URL]
+    )
+  })
+}
 
 Deno.test('publish <url> --visibility - an import the token may not make names write:catalog', async () => {
   const { run } = await runCli(
     ['publish', URL_INPUT, '--visibility', 'public', '--token', 'pat-123'],
-    call => (call.url === SOURCES_URL ? notFound() : json({ message: 'Forbidden' }, 403))
+    call => (call.url === API_URL ? notFound() : json({ message: 'Forbidden' }, 403))
   )
 
   assertEquals(run.exitCode, 1)

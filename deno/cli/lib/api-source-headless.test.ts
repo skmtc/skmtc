@@ -259,7 +259,8 @@ Deno.test('apiSourceHeadless - reads the API with the token and picks the live s
           lastCheckedAt: '2026-12-07T10:00:00.000Z',
           lastStatus: 'error',
           lastError: 'fetch failed: 500'
-        }
+        },
+        visibility: null
       })
     }
   )
@@ -275,7 +276,8 @@ Deno.test('apiSourceHeadless - without a token the request has no authorization'
     async () => {
       assertEquals(await apiSourceHeadless({ ...BASE, token: undefined }), {
         type: 'source',
-        source: null
+        source: null,
+        visibility: null
       })
       assertEquals(calls[0].authorization, undefined)
     }
@@ -295,7 +297,8 @@ for (const { label, source } of notLiveCases) {
       async () => {
         assertEquals(await apiSourceHeadless({ ...BASE, token: undefined }), {
           type: 'source',
-          source: null
+          source: null,
+          visibility: null
         })
       }
     )

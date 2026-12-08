@@ -383,15 +383,20 @@ URL the only live source of the API, so the command replaces an earlier
 live source. The revisions of the earlier source stay. There is no command
 to remove a source: an API follows one URL.
 
-When the API does not exist:
-
-- **Without `--visibility`**, the command fails with `not-found`, as
-  for a file.
-- **With `--visibility`**, the command makes the API from the URL with
-  `POST /v1/apis/import`. The body is
-  `{ "url": "<url>", "owner": "<account>", "slug": "<slug>", "visibility": "<v>" }`.
-  The output is then the output of a
-  [publish](#json-output): `"type": "published"` and `"created": true`.
+- **Without `--visibility`**, the command sets the source. When the API
+  does not exist, the command fails with `not-found`. The message names
+  the command that makes the API:
+  `skmtc api @account/slug publish <url> --visibility public|private`.
+- **With `--visibility`**, the command first reads the API with
+  `GET /v1/apis/{account}/{api}`:
+  - When the API does not exist, the command makes the API from the URL
+    with `POST /v1/apis/import`. The body is
+    `{ "url": "<url>", "owner": "<account>", "slug": "<slug>", "visibility": "<v>" }`.
+    The output is then the output of a
+    [publish](#json-output): `"type": "published"` and `"created": true`.
+  - When the API has a different visibility, the command fails with
+    `conflict`, as for a file. It does not set the source.
+  - When the API has the same visibility, the command sets the source.
 
 The command prints the live source from the hub's answer. The hub can
 store a normalized URL, which is different from `<url>`. When the
@@ -454,6 +459,7 @@ the `authz` detail names what the token does not have:
 | `unauthorized`  | 401: the hub refused the token. Run `skmtc login` again.                          |
 | `forbidden`     | 403: the token has no `write:catalog` scope or no writer access (`read:catalog` and reader to show the source). |
 | `not-found`     | 404: the API does not exist, or you cannot see it.                                |
+| `conflict`      | With `--visibility`: the API has a different visibility, or the hub's answer gave none. The command sets no source and sends no `status`. |
 | `unprocessable` | 422: the hub refused the URL. `message` gives the reason.                         |
 | `not-live`      | 200: the hub added the source, but the source in its answer is not the live source. A hub that does not replace an earlier live source gives this answer. Run `skmtc api @account/slug source` to see the live source. |
 | `network`       | The command cannot reach the hub, or the hub did not answer in time: 120 seconds to set a source, 20 seconds to show it. |

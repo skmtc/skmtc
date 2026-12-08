@@ -120,7 +120,8 @@ skmtc api @acme/pets source                        # the URL the hub fetches, or
 `write:catalog` scope. It replaces any earlier live source, and exits
 0 when the hub's first fetch fails: the source is set, and the output
 prints the error. With `--visibility`, it creates a missing API from
-the URL. `--no-refetch` with a file is a usage error.
+the URL, and fails with `conflict` on an API that has a different
+visibility. `--no-refetch` with a file is a usage error.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace

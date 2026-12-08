@@ -220,7 +220,7 @@ const toHint = (
 type PublishScope = 'publish:schemas' | 'write:catalog'
 
 /** A missing API, for a publish that may not create it. */
-export const toApiNotFoundMessage = (api: Scoped): string =>
+const toApiNotFoundMessage = (api: Scoped): string =>
   `API @${api.account}/${api.slug} not found, or you cannot see it. ` +
   'Check the name, or pass --visibility public|private to create it.'
 
@@ -357,15 +357,16 @@ export const isPublishUrl = (input: string): boolean => {
 }
 
 /**
- * The last segment of the path of `url`, decoded, or `openapi.json` as for
- * a file. The hub reads the extension to tell JSON from YAML.
+ * The last segment of the path of `url`, decoded. The hub reads a `.json`
+ * extension as JSON, so a URL with no segment gets `openapi`, with no
+ * extension: the hub then reads the format from the bytes.
  */
 export const toUrlFilename = (url: string): string => {
   const segment = new URL(url).pathname.split('/').pop() ?? ''
   try {
-    return decodeURIComponent(segment) || 'openapi.json'
+    return decodeURIComponent(segment) || 'openapi'
   } catch {
-    return segment || 'openapi.json'
+    return segment || 'openapi'
   }
 }
 

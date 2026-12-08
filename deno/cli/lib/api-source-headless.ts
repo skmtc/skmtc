@@ -11,7 +11,9 @@ import * as v from 'valibot'
 import { type HubEnv, toLoginCommand } from '@/lib/hub-env.ts'
 import { toScopedPath } from '@/lib/scoped-name.ts'
 import {
+  API_VISIBILITIES,
   type ApiErrorDetail,
+  type ApiVisibility,
   errorMessage,
   readApiError,
   rethrowTimeout,
@@ -135,7 +137,10 @@ const apiSourceSchema = v.object({
   lastError: optional(v.string())
 })
 
-const apiSchema = v.object({ sources: v.array(apiSourceSchema) })
+const apiSchema = v.object({
+  sources: v.array(apiSourceSchema),
+  visibility: optional(v.picklist(API_VISIBILITIES))
+})
 
 type ApiSource = v.InferOutput<typeof apiSourceSchema>
 
@@ -230,9 +235,12 @@ export const apiSourceSetHeadless = async ({
 
 // --- read -------------------------------------------------------------------
 
-/** `source` is `null` when the API has no live source. */
+/**
+ * `source` is `null` when the API has no live source. `visibility` is `null`
+ * when the hub's answer has none.
+ */
 export type ApiSourceHeadlessResult =
-  | { type: 'source'; source: LiveSource | null }
+  | { type: 'source'; source: LiveSource | null; visibility: ApiVisibility | null }
   | ApiSourceFailure
 
 type ApiSourceArgs = {
@@ -254,7 +262,11 @@ const toSource = (body: unknown, status: number): ApiSourceHeadlessResult => {
       message: `the hub answered, but the CLI could not read its answer (${toIssueText(parsed.issues)})`
     }
   }
-  return { type: 'source', source: findLiveSource(parsed.output.sources) }
+  return {
+    type: 'source',
+    source: findLiveSource(parsed.output.sources),
+    visibility: parsed.output.visibility
+  }
 }
 
 export const apiSourceHeadless = async ({
