@@ -1,9 +1,9 @@
 # skmtc api
 
-> Manage hub APIs: `publish` adds an OpenAPI document to an API as a
-> revision. `link` makes a link request, so that a GitHub workflow can
-> publish to the API. `source` shows the URL that the API follows, and
-> `source <url>` sets it.
+> Manage hub APIs: `publish <file>` adds an OpenAPI document to an API
+> as a revision, and `publish <url>` makes a URL the live source of the
+> API. `link` makes a link request, so that a GitHub workflow can
+> publish to the API. `source` shows the live source of the API.
 
 Each command names the API as `@account/slug` after `api`, before the
 command:
@@ -19,33 +19,48 @@ For example, `skmtc api @acme/pets publish openapi.yaml`.
 The command also accepts the API as the `--api <ref>` option, as in
 `skmtc api publish openapi.yaml --api @acme/pets`. The
 `skmtc/publish-action` GitHub Action and many CI workflows use this
-form. `skmtc api source set <url> --api @acme/pets` is the older form of
-`skmtc api @acme/pets source <url>`. The help does not show these forms.
+form. `skmtc api @acme/pets source <url>` and
+`skmtc api source set <url> --api @acme/pets` are older forms of
+`skmtc api @acme/pets publish <url>`. They accept only an `http:` or
+`https:` URL, and exit `2` for a file. The help does not show these
+forms.
 
 When you give the API after `api` and also with `--api`, the two values
 must be the same. Different values exit `2` with a message that names
 both.
 
-## `publish <file>`
+## `publish <file|url>`
 
-Publishes an OpenAPI document to skmtc-hub as a revision of the API
+Publishes an OpenAPI document to skmtc-hub for the API
 `@account/slug`. It needs no Skmtc workspace: no `.skmtc` folder, no
 `skmtc.config.json` and no `deno.json`. It runs in any CI.
 
 ```
-skmtc api <@account/slug> publish <file> [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>] [--json] [--no-input]
+skmtc api <@account/slug> publish <file|url> [--no-refetch] [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>] [--json] [--no-input]
 ```
+
+The input sets what the hub does:
+
+| Command                          | The hub                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| `publish openapi.yaml`           | Adds the file as a revision. It never fetches an upload again.               |
+| `publish https://…`              | Follows the URL: it fetches it now, and then checks it again for changes. See [Set the live source](#set-the-live-source). |
+| `publish https://… --no-refetch` | Adds what the URL holds now as a revision, as for a file. It does not follow the URL. |
+
+An argument that starts with `http:` or `https:` is a URL. Any other
+argument is a file.
 
 The hub stores revisions by content. When the API already has these
 bytes, the command adds no revision and reports `deduped`. A publish
 does not make a version.
 
-A publish uploads a revision. The hub never fetches an upload again,
-so the API does not change until the next publish. To make the hub
-fetch the API from a URL and refresh it, use
-[`skmtc api @account/slug source <url>`](#set-the-live-source).
+An uploaded revision does not change until the next publish. To make
+the hub fetch the API from a URL and refresh it, give the URL without
+`--no-refetch`.
 
 ### Create or add
+
+For a file, or a URL with `--no-refetch`:
 
 - **Without `--visibility`**, the API must exist. The command adds the
   revision with `POST /v1/apis/{account}/{api}/revisions`. When the API
@@ -57,19 +72,23 @@ fetch the API from a URL and refresh it, use
   it exists. When the API exists with a different visibility, the
   command fails with `conflict`.
 
+For a URL without `--no-refetch`, see
+[Set the live source](#set-the-live-source).
+
 ### Arguments
 
-|                    |                                                                     |
-| ------------------ | ------------------------------------------------------------------- |
-| `<@account/slug>`  | The hub API. Required.                                              |
-| `<file>`           | The OpenAPI document, JSON or YAML, relative to the current folder. |
+|                    |                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `<@account/slug>`  | The hub API. Required.                                                                   |
+| `<file\|url>`      | The OpenAPI document, JSON or YAML: a file relative to the current folder, or an `http:` or `https:` URL. |
 
 ### Options
 
 | Option                  | Meaning                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file, with the URL as `--origin-url`. The hub does not follow the URL. With a file, the command exits `2`: the hub never fetches an upload again. |
 | `--visibility <v>`      | `public` or `private`. Makes the API when it does not exist.                                                                                                                         |
-| `--origin-url <url>`    | The URL where these bytes are available. The command sends it on both routes. The revisions route records it as the revision source. The create route records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. |
+| `--origin-url <url>`    | For a file: the URL where these bytes are available. The command sends it on both routes. The revisions route records it as the revision source. The create route records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. With a URL, the command exits `2`: the URL is the origin. |
 | `--token <pat>`         | A personal access token. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`, then, in GitHub Actions, a linked repository token. See [Sign in from GitHub Actions](#sign-in-from-github-actions). |
 | `--env <env>`           | As for [`pull`](pull.md).                                                                                                                                                            |
 
@@ -85,12 +104,14 @@ The command names the API origin and the environment on each result.
 The text output has the line `hub: <origin> (<env>)`, and the JSON
 output has `origin` and `env`, also for a failure.
 
-The command exits `2` when you give no `<file>`, no API, or an API
-that is not `@account/slug`. Then it reads `<file>`: an
-unreadable file fails with `file-unreadable` before any sign-in
-request. Only then does it look for a token, and it exits `2` when
-there is none. In GitHub Actions, "no token" also means a job without
-`id-token: write`.
+The command exits `2` when you give no `<file|url>`, no API, or an API
+that is not `@account/slug`. It also exits `2` for `--no-refetch` with
+a file, and for `--origin-url` with a URL. Then it reads `<file>`, or downloads the
+URL with `--no-refetch`. An unreadable file fails with
+`file-unreadable`, and a URL that does not download fails with
+`url-unreadable`, before any sign-in request. Only then does it look
+for a token, and it exits `2` when there is none. In GitHub Actions,
+"no token" also means a job without `id-token: write`.
 
 ### Sign in from GitHub Actions
 
@@ -117,7 +138,10 @@ Before the first run:
   the first publish needs `skmtc login` or a PAT. A `--visibility` that
   is different from the API's visibility fails with `conflict`.
 - A linked repository token cannot add a source. With `--origin-url`,
-  the command fails with `bad-request` before it gets an OIDC token.
+  or a URL with `--no-refetch`, the command fails with `bad-request`
+  before it gets an OIDC token. A URL without `--no-refetch` needs
+  `skmtc login` or a PAT, and the command does not get an OIDC token
+  for it.
 - The job needs the `id-token: write` permission:
 
 ```yaml
@@ -167,6 +191,7 @@ The command never prints the OIDC token or the linked repository token.
 | `code`             | Cause                                                                     |
 | ------------------ | ------------------------------------------------------------------------- |
 | `file-unreadable`  | The command cannot read `<file>`.                                         |
+| `url-unreadable`   | With `--no-refetch`: the URL did not download. `status` is the status of the answer, when there was one. The message names the URL. |
 | `bad-request`      | 400: an empty or too-large document, or a slug that is not canonical. Also `--origin-url` with a linked repository token, with no `status`: the command refuses it before any request. |
 | `unauthorized`     | 401: the hub refused the token. Run `skmtc login` again.                 |
 | `forbidden`        | 403: the token has no `publish:schemas` scope or no write access.        |
@@ -276,27 +301,26 @@ the same shape as for `api publish`, but with no `origin` or `env`:
 | `network`      | The command cannot reach the hub, or the hub did not answer in 20 seconds.      |
 | `hub-error`    | Another answer from the hub.                                                    |
 
-## `source [url]`
+## `source`
 
-Without `<url>`, shows the live source of the API `@account/slug`. With
-`<url>`, makes `<url>` the live source.
+Shows the live source of the API `@account/slug`. To set the live
+source, use [`publish <url>`](#set-the-live-source).
 
 ```
-skmtc api <@account/slug> source [url] [--env <env>] [--token <pat>] [--json] [--no-input]
+skmtc api <@account/slug> source [--env <env>] [--token <pat>] [--json] [--no-input]
 ```
 
 ### Arguments
 
-|                   |                                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `<@account/slug>` | The hub API. Required.                                                                  |
-| `[url]`           | The URL of the OpenAPI document that the hub fetches. Without it, the command shows the live source. |
+|                   |                         |
+| ----------------- | ----------------------- |
+| `<@account/slug>` | The hub API. Required.  |
 
 ### Options
 
 | Option          | Meaning                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `--token <pat>` | A personal access token. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`. To show a source, the command then uses no token. To set a source, the token needs the `write:catalog` scope. |
+| `--token <pat>` | A personal access token. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`. Without these, the command uses no token. |
 | `--env <env>`   | As for [`pull`](pull.md).                                                                                    |
 
 ### Show the live source
@@ -311,7 +335,7 @@ command that sets one, and exits `0`:
 
 ```
 @acme/pets has no live source. Set one with:
-  skmtc api @acme/pets source <url>
+  skmtc api @acme/pets publish <url>
 ```
 
 The command reads `GET /v1/apis/{account}/{api}`. It sends a token
@@ -341,20 +365,38 @@ The command exits `2` when you give no API, or an API that is not
 `source` is `null` when the API has no live source. `lastStatus` is
 `updated`, `unchanged` or `error`, and `lastError` is the error of the
 last fetch. `lastCheckedAt`, `lastStatus` and `lastError` are `null`
-when the hub has no value. A failure exits `1`, with the shape of a
-failure to [set the live source](#set-the-live-source).
+when the hub has no value. A failure exits `1`, with the codes of a
+failure to [set the live source](#set-the-live-source), but with no
+`origin` or `env`.
 
-### Set the live source
+## Set the live source
 
-`skmtc api @acme/pets source <url>` makes `<url>` the live source of
+`skmtc api @acme/pets publish <url>` makes `<url>` the live source of
 the API. The hub fetches the URL before it answers, and then checks it
-again for changes.
+again for changes. The options are the options of
+[`publish`](#publish-fileurl). With `--no-refetch`, the command uploads
+the URL as a revision and does not set the live source.
 
 The command calls `POST /v1/apis/{account}/{api}/sources` with the
 body `{ "url": "<url>", "refetchEnabled": true }`. The hub makes the
 URL the only live source of the API, so the command replaces an earlier
 live source. The revisions of the earlier source stay. There is no command
 to remove a source: an API follows one URL.
+
+- **Without `--visibility`**, the command sets the source. When the API
+  does not exist, the command fails with `not-found`. The message names
+  the command that makes the API:
+  `skmtc api @account/slug publish <url> --visibility public|private`.
+- **With `--visibility`**, the command first reads the API with
+  `GET /v1/apis/{account}/{api}`:
+  - When the API does not exist, the command makes the API from the URL
+    with `POST /v1/apis/import`. The body is
+    `{ "url": "<url>", "owner": "<account>", "slug": "<slug>", "visibility": "<v>" }`.
+    The output is then the output of a
+    [publish](#json-output): `"type": "published"` and `"created": true`.
+  - When the API has a different visibility, the command fails with
+    `conflict`, as for a file. It does not set the source.
+  - When the API has the same visibility, the command sets the source.
 
 The command prints the live source from the hub's answer. The hub can
 store a normalized URL, which is different from `<url>`. When the
@@ -368,13 +410,13 @@ the live source, the command exits `1` with `not-live`.
 ```
 
 The token needs the `write:catalog` scope and writer access to the
-account. A linked repository token cannot set a source, so the command
-does not get an OIDC token in GitHub Actions.
+account. A linked repository token cannot set a source or make an API
+from a URL. Thus the command does not get an OIDC token for a URL.
 
 The command exits `2` when you give no API, an API that is not
 `@account/slug`, or when there is no token. It then sends no request.
 
-#### JSON output
+### JSON output of a live source
 
 ```jsonc
 {
@@ -386,7 +428,8 @@ The command exits `2` when you give no API, an API that is not
     "lastStatus": "error",
     "lastError": "…"
   },
-  "origin": "https://api.skmtc.dev"
+  "origin": "https://api.skmtc.dev",
+  "env": "production"
 }
 ```
 
@@ -400,7 +443,9 @@ The command exits `2` when you give no API, an API that is not
   "status": 403,
   "message": "Forbidden. The token needs the write:catalog scope and writer access to @acme.",
   "requestId": "…",
-  "details": [{ "field": "authz", "message": "scope:write:catalog" }]
+  "details": [{ "field": "authz", "message": "scope:write:catalog" }],
+  "origin": "https://api.skmtc.dev",
+  "env": "production"
 }
 ```
 
@@ -414,6 +459,7 @@ the `authz` detail names what the token does not have:
 | `unauthorized`  | 401: the hub refused the token. Run `skmtc login` again.                          |
 | `forbidden`     | 403: the token has no `write:catalog` scope or no writer access (`read:catalog` and reader to show the source). |
 | `not-found`     | 404: the API does not exist, or you cannot see it.                                |
+| `conflict`      | With `--visibility`: the API has a different visibility, or the hub's answer gave none. The command sets no source and sends no `status`. |
 | `unprocessable` | 422: the hub refused the URL. `message` gives the reason.                         |
 | `not-live`      | 200: the hub added the source, but the source in its answer is not the live source. A hub that does not replace an earlier live source gives this answer. Run `skmtc api @account/slug source` to see the live source. |
 | `network`       | The command cannot reach the hub, or the hub did not answer in time: 120 seconds to set a source, 20 seconds to show it. |

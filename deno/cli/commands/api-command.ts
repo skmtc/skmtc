@@ -1,13 +1,16 @@
 import { Command, EnumType } from '@cliffy/command'
 import { HUB_ENVS, type HubEnv } from '@/lib/hub-env.ts'
-import { API_VISIBILITIES, type ApiVisibility } from '@/lib/api-publish-headless.ts'
+import { API_VISIBILITIES, type ApiVisibility, isPublishUrl } from '@/lib/api-publish-headless.ts'
+import { failWithInvalidArg } from '@/lib/strict-mode.ts'
 import { API_REF_PLACEHOLDER } from '@/lib/api-ref-arguments.ts'
 import {
   API_OPTION_DESCRIPTION,
   ENV_DESCRIPTION,
   getCommandDescriptor,
   JSON_DESCRIPTION,
-  NO_INPUT_DESCRIPTION
+  NO_INPUT_DESCRIPTION,
+  NO_REFETCH_DESCRIPTION,
+  ORIGIN_URL_DESCRIPTION
 } from '@/lib/cli-schema.ts'
 
 type AgentFlags = { jsonFlag?: boolean; noInputFlag?: boolean }
@@ -21,9 +24,12 @@ type HubFlags = AgentFlags & {
 export type ApiActions = {
   publish: (
     args: HubFlags & {
-      file: string | undefined
+      /** A file, or an `http:` or `https:` URL. */
+      input: string | undefined
       visibility: ApiVisibility | undefined
       originUrl: string | undefined
+      /** `false` with `--no-refetch`. */
+      refetch: boolean
     }
   ) => Promise<void>
   link: (
@@ -36,7 +42,6 @@ export type ApiActions = {
     }
   ) => Promise<void>
   source: (args: HubFlags) => Promise<void>
-  sourceSet: (args: HubFlags & { url: string | undefined }) => Promise<void>
 }
 
 const renderApiActions: ApiActions = {
@@ -51,11 +56,31 @@ const renderApiActions: ApiActions = {
   source: async args => {
     const { renderApiSource } = await import('@/commands/api.ts')
     await renderApiSource(args)
-  },
-  sourceSet: async args => {
-    const { renderApiSourceSet } = await import('@/commands/api.ts')
-    await renderApiSourceSet(args)
   }
+}
+
+/**
+ * `source <url>` and `source set <url>`: `publish <url>`, which follows the
+ * URL. An argument that is not a URL fails: these forms never upload a file.
+ */
+const publishUrl = async (
+  publish: ApiActions['publish'],
+  { url, ...flags }: HubFlags & { url: string | undefined }
+): Promise<void> => {
+  if (url !== undefined && !isPublishUrl(url)) {
+    return failWithInvalidArg({
+      message: `"${url}" is not an http(s) URL. To upload a file, use publish <file>`,
+      usage: `skmtc api ${API_REF_PLACEHOLDER} publish <url>`,
+      example: 'skmtc api @acme/pets publish https://petstore.example.com/openapi.json'
+    })
+  }
+  await publish({
+    ...flags,
+    input: url,
+    visibility: undefined,
+    originUrl: undefined,
+    refetch: true
+  })
 }
 
 /**
@@ -82,7 +107,7 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
 
   const apiPublishCommand = new ApiRefCommand()
     .description(getCommandDescriptor('api publish').description)
-    .arguments('[file:string]')
+    .arguments('[file-or-url:string]')
     .option('--no-input', NO_INPUT_DESCRIPTION)
     .option('--json', JSON_DESCRIPTION)
     .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
@@ -91,22 +116,21 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
       '--visibility <visibility:visibility>',
       'public or private. Creates the API when it is missing; without it the API must exist.'
     )
-    .option(
-      '--origin-url <url:string>',
-      'Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it.'
-    )
+    .option('--origin-url <url:string>', ORIGIN_URL_DESCRIPTION)
+    .option('--no-refetch', NO_REFETCH_DESCRIPTION)
     .option(
       '--token <token:string>',
       'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`, then, in GitHub Actions with `id-token: write`, a linked repository token for the API.'
     )
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESCRIPTION)
-    .action(async ({ json, input, api, visibility, originUrl, token, env }, file) => {
+    .action(async ({ json, input, api, visibility, originUrl, refetch, token, env }, fileOrUrl) => {
       await actions.publish({
-        file,
+        input: fileOrUrl,
         api,
         visibility,
         originUrl,
+        refetch,
         token,
         env,
         jsonFlag: json,
@@ -155,10 +179,10 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
       })
     })
 
-  // The form before the API ref came first. Hidden, and kept for scripts
-  // that run `skmtc api source set <url> --api @account/slug`.
+  // An older form, hidden and kept for scripts that run
+  // `skmtc api source set <url> --api @account/slug`.
   const apiSourceSetCommand = new Command()
-    .description(`The same as \`skmtc api ${API_REF_PLACEHOLDER} source <url>\`.`)
+    .description(`The same as \`skmtc api ${API_REF_PLACEHOLDER} publish <url>\`.`)
     .hidden()
     .arguments('[url:string]')
     .option('--no-input', NO_INPUT_DESCRIPTION)
@@ -171,7 +195,7 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESCRIPTION)
     .action(async ({ json, input, api, token, env }, url) => {
-      await actions.sourceSet({
+      await publishUrl(actions.publish, {
         url,
         api,
         token,
@@ -181,21 +205,26 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
       })
     })
 
+  // `source <url>` is a hidden form of `publish <url>`: the usage line
+  // names no <url>, and the help no longer describes it.
   const apiSourceCommand = new ApiRefCommand()
     .description(getCommandDescriptor('api source').description)
     .arguments('[url:string]')
+    .usage('[options]')
     .option('--no-input', NO_INPUT_DESCRIPTION)
     .option('--json', JSON_DESCRIPTION)
     .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
     .option(
       '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none to show its source; setting it needs the write:catalog scope.'
+      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
     )
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESCRIPTION)
     .action(async ({ json, input, api, token, env }, url) => {
       const flags = { api, token, env, jsonFlag: json, noInputFlag: input === false }
-      await (url === undefined ? actions.source(flags) : actions.sourceSet({ ...flags, url }))
+      await (url === undefined
+        ? actions.source(flags)
+        : publishUrl(actions.publish, { ...flags, url }))
     })
     .command('set', apiSourceSetCommand)
 
@@ -206,9 +235,9 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
       console.error(`Usage: skmtc api ${API_REF_PLACEHOLDER} <command>`)
       console.error('Commands:')
       console.error('  publish <file>   Add a document as an API revision.')
+      console.error('  publish <url>    Make <url> the URL the API follows.')
       console.error('  link             Make a link request for a GitHub repository.')
       console.error('  source           Show the URL the API follows.')
-      console.error('  source <url>     Make <url> the URL the API follows.')
       console.error('Example: skmtc api @acme/pets publish openapi.yaml')
       Deno.exit(2)
     })

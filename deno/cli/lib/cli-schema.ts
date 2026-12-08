@@ -93,6 +93,14 @@ export const AGENT_MODE_FLAGS: FlagDescriptor[] = [
 export const API_OPTION_DESCRIPTION =
   'The hub API as @account/slug, for scripts that pass it as an option. Give it after `api` instead: `skmtc api @account/slug <command>`.'
 
+/** The `--origin-url` help of `api publish`. */
+export const ORIGIN_URL_DESCRIPTION =
+  'Where the bytes of <file> can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it. Not with a URL, which is its own origin.'
+
+/** The `--no-refetch` help of `api publish`. */
+export const NO_REFETCH_DESCRIPTION =
+  'With a URL: download it and upload what it holds now, with the URL as its origin. The hub does not follow it. A file is never refetched, so a file with --no-refetch is a usage error.'
+
 /** The flags of `deploy`, and of `publish`, its old name. */
 const DEPLOY_FLAGS: FlagDescriptor[] = [
   ...AGENT_MODE_FLAGS,
@@ -435,8 +443,8 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api publish',
     description:
-      'Publish an OpenAPI document to skmtc-hub as a revision of the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file>`. Needs no Skmtc workspace; <file> is relative to the current directory. Without --visibility the API must already exist; with --visibility it is created when missing. The hub never fetches an uploaded revision again: to keep an API current from a URL, use `skmtc api @account/slug source <url>`.',
-    args: ['[file]'],
+      'Publish an OpenAPI document to skmtc-hub for the API @account/slug, which comes after `api`: `skmtc api @account/slug publish <file|url>`. Needs no Skmtc workspace. A <file>, relative to the current directory, is uploaded as a revision; the hub never fetches it again. An http(s) <url> becomes the live source of the API: the hub fetches it now and checks it again for changes, and it replaces any earlier live source, which keeps its revisions. A failed first fetch of the URL exits 0, because the source is set, and prints the error. A URL needs `skmtc login` or a token with the write:catalog scope. With --no-refetch the CLI downloads the URL and uploads what it holds now, as for a file, and the hub does not follow it. Without --visibility the API must already exist; with --visibility it is created when missing, from the upload or from the URL, and an API with a different visibility is a conflict. `skmtc api @account/slug source` shows the URL the API follows.',
+    args: ['[file-or-url]'],
     flags: [
       ...AGENT_MODE_FLAGS,
       {
@@ -450,8 +458,11 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       },
       {
         flag: '--origin-url <url>',
-        description:
-          'Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it.'
+        description: ORIGIN_URL_DESCRIPTION
+      },
+      {
+        flag: '--no-refetch',
+        description: NO_REFETCH_DESCRIPTION
       },
       {
         flag: '--token <pat>',
@@ -509,8 +520,8 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api source',
     description:
-      'Show or set the live source of the API @account/slug on skmtc-hub, which comes after `api`: `skmtc api @account/slug source [url]`. With no <url> it shows the URL the hub fetches, when it last checked it and the result. That is read only and works without a token on a public API; an API with no live source exits 0 and prints the command that sets one. With <url> it makes <url> the live source: the hub fetches it now and checks it again for changes. It replaces any earlier live source; that source keeps its revisions. A failed first fetch exits 0, because the source is set, and prints the error. Setting needs a token with the write:catalog scope and writer access to the account. `api publish` uploads a revision and does not refresh; set a live source to keep an API current.',
-    args: ['[url]'],
+      'Show the live source of the API @account/slug on skmtc-hub, which comes after `api`: `skmtc api @account/slug source`. It shows the URL the hub fetches, when it last checked it and the result. It is read only and works without a token on a public API; an API with no live source exits 0 and prints the command that sets one, `skmtc api @account/slug publish <url>`.',
+    args: [],
     flags: [
       ...AGENT_MODE_FLAGS,
       {
@@ -520,7 +531,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       {
         flag: '--token <pat>',
         description:
-          'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none to show its source; setting it needs the write:catalog scope.'
+          'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
       },
       {
         flag: '--env <env>',

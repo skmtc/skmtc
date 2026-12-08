@@ -35,7 +35,7 @@ const toAsksForHelp = (args: string[]): boolean => {
 
 /**
  * The number of subcommand words at `start`: `publish`, `link` or `source`,
- * and `source set`, the older form of `source <url>`.
+ * and `source set`, an older form of `publish <url>`.
  */
 const toSubcommandLength = (args: string[], start: number): number => {
   const word = args[start]

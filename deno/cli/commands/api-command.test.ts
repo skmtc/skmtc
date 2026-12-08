@@ -18,8 +18,7 @@ const parseCalls = async (args: string[]): Promise<Call[]> => {
   await parseApiCli(args, {
     publish: record('publish'),
     link: record('link'),
-    source: record('source'),
-    sourceSet: record('sourceSet')
+    source: record('source')
   })
   return calls
 }
@@ -47,10 +46,11 @@ Deno.test('api command - api @x/y publish <file> is api publish <file> --api @x/
     {
       action: 'publish',
       args: {
-        file: 'openapi.yaml',
+        input: 'openapi.yaml',
         api: '@acme/pets',
         visibility: 'public',
         originUrl: 'https://x',
+        refetch: true,
         token: undefined,
         env: undefined,
         jsonFlag: true,
@@ -59,6 +59,30 @@ Deno.test('api command - api @x/y publish <file> is api publish <file> --api @x/
     }
   ])
   assertEquals(option, refFirst)
+})
+
+Deno.test('api command - --no-refetch passes refetch false to publish', async () => {
+  const calls = await parseCalls(['api', '@acme/pets', 'publish', 'https://x', '--no-refetch'])
+
+  assertEquals(
+    calls.map(({ action, args }) => [action, args]),
+    [
+      [
+        'publish',
+        {
+          input: 'https://x',
+          api: '@acme/pets',
+          visibility: undefined,
+          originUrl: undefined,
+          refetch: false,
+          token: undefined,
+          env: undefined,
+          jsonFlag: undefined,
+          noInputFlag: false
+        }
+      ]
+    ]
+  )
 })
 
 Deno.test('api command - api @x/y link is api link --api @x/y', async () => {
@@ -85,7 +109,7 @@ Deno.test('api command - api @x/y link is api link --api @x/y', async () => {
   assertEquals(option, refFirst)
 })
 
-Deno.test('api command - api @x/y source shows; with a url it sets', async () => {
+Deno.test('api command - api @x/y source shows; with a url it is publish <url>', async () => {
   assertEquals(await parseCalls(['api', '@acme/pets', 'source']), [
     {
       action: 'source',
@@ -98,12 +122,19 @@ Deno.test('api command - api @x/y source shows; with a url it sets', async () =>
       }
     }
   ])
+  assertEquals(
+    await parseCalls(['api', '@acme/pets', 'source', 'https://x', '--token', 'pat']),
+    await parseCalls(['api', '@acme/pets', 'publish', 'https://x', '--token', 'pat'])
+  )
   assertEquals(await parseCalls(['api', '@acme/pets', 'source', 'https://x', '--token', 'pat']), [
     {
-      action: 'sourceSet',
+      action: 'publish',
       args: {
-        url: 'https://x',
+        input: 'https://x',
         api: '@acme/pets',
+        visibility: undefined,
+        originUrl: undefined,
+        refetch: true,
         token: 'pat',
         env: undefined,
         jsonFlag: undefined,
@@ -113,7 +144,7 @@ Deno.test('api command - api @x/y source shows; with a url it sets', async () =>
   ])
 })
 
-Deno.test('api command - the old api source set <url> --api @x/y still sets the source', async () => {
+Deno.test('api command - the old api source set <url> --api @x/y is still publish <url>', async () => {
   assertEquals(
     await parseCalls([
       'api',
@@ -130,9 +161,15 @@ Deno.test('api command - the old api source set <url> --api @x/y still sets the 
 })
 
 Deno.test('api command - usage lines put the API ref before the command', async () => {
-  assertStringIncludes(await toHelp(['publish']), 'Usage: skmtc api <@account/slug> publish [file]')
+  assertStringIncludes(
+    await toHelp(['publish']),
+    'Usage: skmtc api <@account/slug> publish [file-or-url]'
+  )
   assertStringIncludes(await toHelp(['link']), 'Usage: skmtc api <@account/slug> link')
-  assertStringIncludes(await toHelp(['source']), 'Usage: skmtc api <@account/slug> source [url]')
+  assertStringIncludes(
+    await toHelp(['source']),
+    'Usage: skmtc api <@account/slug> source [options]'
+  )
   assertStringIncludes(await toHelp([]), 'Usage: skmtc api <@account/slug> <command>')
 })
 
@@ -145,6 +182,8 @@ Deno.test('api command - help shows neither --api nor source set', async () => {
   }
   const sourceHelp = await toHelp(['source'])
   assertEquals(/^\s+set\b/m.test(sourceHelp), false, 'set in the help of api source')
+  // `source <url>` is a hidden form of `publish <url>`.
+  assertEquals(sourceHelp.includes('url]'), false, '[url] in the help of api source')
 })
 
 Deno.test('api command - an option with no value at the end names that option, not the API', async () => {

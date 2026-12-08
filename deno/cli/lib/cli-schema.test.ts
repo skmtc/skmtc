@@ -108,18 +108,28 @@ Deno.test('cli-schema - promote names both scopes and has no --existing', () => 
   assert(getCommandDescriptor('deploy').description.includes('`skmtc promote`'))
 })
 
-Deno.test('cli-schema - api publish declares an optional <file> and its hub flags', () => {
-  // A CI run discovers the command through agent-context. The file is
+Deno.test('cli-schema - api publish declares an optional file or url and its hub flags', () => {
+  // A CI run discovers the command through agent-context. The argument is
   // optional in Cliffy so a missing one reaches the recipe; the schema
   // must say the same.
   const apiPublish = getCommandDescriptor('api publish')
 
-  assertEquals(apiPublish.args, ['[file]'])
+  assertEquals(apiPublish.args, ['[file-or-url]'])
   assertEquals(apiPublish.agentMode, 'full')
   assertEquals(
     apiPublish.flags.map(f => f.flag.split(' ')[0]),
-    ['--json', '--no-input', '--api', '--visibility', '--origin-url', '--token', '--env']
+    [
+      '--json',
+      '--no-input',
+      '--api',
+      '--visibility',
+      '--origin-url',
+      '--no-refetch',
+      '--token',
+      '--env'
+    ]
   )
+  assert(apiPublish.description.includes('write:catalog'))
 })
 
 Deno.test('cli-schema - whoami and feedback declare their hub flags', () => {
@@ -161,21 +171,20 @@ Deno.test('cli-schema - api link declares no arguments and its hub flags', () =>
   )
 })
 
-Deno.test('cli-schema - api source takes an optional url and declares its hub flags', () => {
+Deno.test('cli-schema - api source declares no url and names publish <url>', () => {
   const apiSource = getCommandDescriptor('api source')
 
-  // No url shows the live source; a url sets it.
-  assertEquals(apiSource.args, ['[url]'])
+  // `source <url>` is a hidden form of `publish <url>`.
+  assertEquals(apiSource.args, [])
   assertEquals(apiSource.agentMode, 'full')
   assertEquals(
     apiSource.flags.map(f => f.flag.split(' ')[0]),
     ['--json', '--no-input', '--api', '--token', '--env']
   )
-  assert(apiSource.description.includes('write:catalog'))
-  assert(
-    getCommandDescriptor('api publish').description.includes(
-      '`skmtc api @account/slug source <url>`'
-    )
+  assertStringIncludes(apiSource.description, '`skmtc api @account/slug publish <url>`')
+  assertStringIncludes(
+    getCommandDescriptor('api publish').description,
+    '`skmtc api @account/slug publish <file|url>`'
   )
 })
 

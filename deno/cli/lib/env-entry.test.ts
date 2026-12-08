@@ -378,7 +378,7 @@ Deno.test('mod.ts - an API given after api and as a different --api exits 2 nami
 Deno.test('mod.ts - the usage line of an api command names skmtc and puts the API first', async () => {
   const { code, stdout } = await runCli(['api', 'publish', '--help'], { NO_COLOR: '1' })
 
-  assertStringIncludes(stdout, 'Usage: skmtc api <@account/slug> publish [file]')
+  assertStringIncludes(stdout, 'Usage: skmtc api <@account/slug> publish [file-or-url]')
   assertEquals(code, 0)
 })
 

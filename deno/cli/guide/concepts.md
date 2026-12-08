@@ -105,18 +105,23 @@ and to go back, you promote the earlier version.
 The `api` commands take the API before the command:
 `skmtc api @acme/pets publish openapi.yaml`.
 
-A second trap: `skmtc api @acme/pets publish` uploads a revision, and
-the hub never fetches an upload again, so the API goes stale. To keep
-an API current from a URL, set its live source:
+A second trap: `skmtc api @acme/pets publish <file>` uploads a
+revision, and the hub never fetches an upload again, so the API goes
+stale. To keep an API current from a URL, publish the URL:
 
 ```bash
-skmtc api @acme/pets source              # the URL the hub fetches, or none
-skmtc api @acme/pets source <url>        # make <url> the only live source
+skmtc api @acme/pets publish openapi.yaml          # upload once
+skmtc api @acme/pets publish <url>                 # make <url> the only live source
+skmtc api @acme/pets publish <url> --no-refetch    # upload what <url> holds now; the hub does not follow it
+skmtc api @acme/pets source                        # the URL the hub fetches, or none
 ```
 
-`source <url>` needs a token with the `write:catalog` scope. It
-replaces any earlier live source, and exits 0 when the hub's first
-fetch fails: the source is set, and the output prints the error.
+`publish <url>` needs `skmtc login` or a token with the
+`write:catalog` scope. It replaces any earlier live source, and exits
+0 when the hub's first fetch fails: the source is set, and the output
+prints the error. With `--visibility`, it creates a missing API from
+the URL, and fails with `conflict` on an API that has a different
+visibility. `--no-refetch` with a file is a usage error.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace

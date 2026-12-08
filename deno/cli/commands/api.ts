@@ -5,12 +5,15 @@ import {
   resolveOutputFormat
 } from '@/lib/strict-mode.ts'
 import {
+  apiImportHeadless,
   type ApiPublishFailed,
   apiPublishHeadless,
   type ApiPublishResult,
   type ApiPublishTarget,
   type ApiPublishTokenSource,
   type ApiVisibility,
+  downloadPublishUrl,
+  isPublishUrl,
   readPublishFile
 } from '@/lib/api-publish-headless.ts'
 import {
@@ -40,32 +43,36 @@ import { printHubFailure } from '@/lib/print-hub-failure.ts'
 import { readEnv } from '@/lib/env.ts'
 
 export const description =
-  'Manage hub APIs: `publish` adds an OpenAPI document as a revision; `link` makes a link request for a GitHub repository; `source` shows or sets the URL the API follows.'
+  'Manage hub APIs: `publish` adds an OpenAPI document from a file, or makes a URL the source the hub follows; `link` makes a link request for a GitHub repository; `source` shows the URL the API follows.'
 
 // --- publish ----------------------------------------------------------------
 
 type RenderApiPublishArgs = {
-  file: string | undefined
+  /** A file, or an `http:` or `https:` URL. */
+  input: string | undefined
   api: string | undefined
   visibility: ApiVisibility | undefined
   originUrl: string | undefined
+  /** `false` with `--no-refetch`. Unset: `true`. */
+  refetch?: boolean
   token: string | undefined
   env: HubEnv | undefined
   jsonFlag?: boolean
   noInputFlag?: boolean
 }
 
-const PUBLISH_USAGE = `skmtc api ${API_REF_PLACEHOLDER} publish <file> [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>]`
+const PUBLISH_USAGE = `skmtc api ${API_REF_PLACEHOLDER} publish <file|url> [--no-refetch] [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>]`
 const PUBLISH_EXAMPLE = 'skmtc api @acme/pets publish openapi.yaml'
 
 /** What a missing or invalid API ref points to. */
 const API_DISCOVER = 'The hub API as @account/slug, e.g. @acme/pets.'
 
 export const renderApiPublish = async ({
-  file,
+  input,
   api,
   visibility,
   originUrl,
+  refetch = true,
   token,
   env,
   jsonFlag,
@@ -73,13 +80,30 @@ export const renderApiPublish = async ({
 }: RenderApiPublishArgs) => {
   resolveInputMode({ noInputFlag, jsonFlag })
 
-  if (file === undefined) {
+  if (input === undefined) {
     return failWithRecipe({
       command: 'api publish',
-      arg: '<file>',
+      arg: '<file|url>',
       usage: PUBLISH_USAGE,
       example: PUBLISH_EXAMPLE,
-      discover: 'The OpenAPI document to publish, relative to the current directory.'
+      discover:
+        'The OpenAPI document to publish: a file relative to the current directory, or an http(s) URL the hub follows.'
+    })
+  }
+
+  if (!isPublishUrl(input) && !refetch) {
+    return failWithInvalidArg({
+      message: `--no-refetch needs a URL: the hub never refetches an uploaded file ("${input}")`,
+      usage: PUBLISH_USAGE,
+      example: PUBLISH_EXAMPLE
+    })
+  }
+
+  if (isPublishUrl(input) && originUrl !== undefined) {
+    return failWithInvalidArg({
+      message: '--origin-url is for a file: a URL is its own origin',
+      usage: PUBLISH_USAGE,
+      example: PUBLISH_EXAMPLE
     })
   }
 
@@ -103,10 +127,11 @@ export const renderApiPublish = async ({
   }
 
   const result = await runApiPublish({
-    file,
+    input,
     api: scoped,
     visibility,
     originUrl,
+    refetch,
     tokenFlag: token,
     envFlag: env
   })
@@ -122,30 +147,72 @@ export const renderApiPublish = async ({
   }
 
   printApiPublishResult(result, { format: resolveOutputFormat({ jsonFlag }) })
+  // A followed URL whose first fetch failed still exits 0: the source is set.
   Deno.exit(result.type === 'failed' ? 1 : 0)
 }
 
+/** `publish <url>`: the hub follows the URL. */
+export type ApiPublishFollowed = {
+  type: 'set'
+  api: Scoped
+  source: LiveSource
+} & ApiPublishTarget
+
+/** A failure of the sources route, with the hub it targeted. */
+export type ApiPublishFollowFailed = ApiSourceFailure & ApiPublishTarget
+
+export type ApiPublishOutcome = ApiPublishResult | ApiPublishFollowed | ApiPublishFollowFailed
+
 /**
- * Read `<file>`, resolve the token, then publish. `missing` when there is no
- * token to send. The file comes first: an unreadable file spends no
- * single-use OIDC token and refreshes no stored login.
+ * Publish `input`. A URL becomes the source the hub follows, unless
+ * `refetch` is `false`: then it is downloaded and uploaded as a file is,
+ * with the URL as its origin. `missing` when there is no token to send.
  */
 export const runApiPublish = async ({
-  file,
+  input,
+  api,
+  visibility,
+  originUrl,
+  refetch = true,
+  tokenFlag,
+  envFlag
+}: {
+  input: string
+  api: Scoped
+  visibility: ApiVisibility | undefined
+  originUrl: string | undefined
+  refetch?: boolean
+  tokenFlag: string | undefined
+  envFlag: HubEnv | undefined
+}): Promise<ApiPublishOutcome | ApiPublishMissing> => {
+  if (!isPublishUrl(input)) {
+    return await runApiUpload({ input, api, visibility, originUrl, tokenFlag, envFlag })
+  }
+  if (refetch) return await runApiFollow({ url: input, api, visibility, tokenFlag, envFlag })
+  return await runApiUpload({ input, api, visibility, originUrl: input, tokenFlag, envFlag })
+}
+
+/**
+ * Read the file or download the URL, resolve the token, then upload. The
+ * document comes first: an unreadable one spends no single-use OIDC token
+ * and refreshes no stored login.
+ */
+const runApiUpload = async ({
+  input,
   api,
   visibility,
   originUrl,
   tokenFlag,
   envFlag
 }: {
-  file: string
-  api: { account: string; slug: string }
+  input: string
+  api: Scoped
   visibility: ApiVisibility | undefined
   originUrl: string | undefined
   tokenFlag: string | undefined
   envFlag: HubEnv | undefined
 }): Promise<ApiPublishResult | ApiPublishMissing> => {
-  const read = await readPublishFile(file)
+  const read = isPublishUrl(input) ? await downloadPublishUrl(input) : await readPublishFile(input)
   if (read.type === 'failed') {
     // Before any sign-in: name the hub the publish would target. No refresh, no request.
     const { origin, env } = resolveHubTarget({ tokenFlag, envFlag })
@@ -167,6 +234,85 @@ export const runApiPublish = async ({
     env: auth.env
   })
 }
+
+/**
+ * Resolve the token, then make `url` the live source of `api`. An API that
+ * is missing is created from the URL when `visibility` is set.
+ */
+const runApiFollow = async ({
+  url,
+  api,
+  visibility,
+  tokenFlag,
+  envFlag
+}: {
+  url: string
+  api: Scoped
+  visibility: ApiVisibility | undefined
+  tokenFlag: string | undefined
+  envFlag: HubEnv | undefined
+}): Promise<ApiPublishOutcome | ApiPublishMissing> => {
+  // A linked repository token can neither add a source nor import: no OIDC exchange.
+  const auth = await resolveHubAuth({ tokenFlag, envFlag })
+  if (!auth.token) {
+    const missingTokenHint = toMissingTokenHint(auth.env)
+    return {
+      type: 'missing',
+      discover:
+        readGithubOidcEnv() === undefined
+          ? missingTokenHint
+          : 'A URL that the hub follows needs `skmtc login` or a PAT: a linked repository token cannot set a live source. ' +
+            missingTokenHint
+    }
+  }
+  const target = { origin: auth.origin, env: auth.env }
+
+  // With a visibility, read the API first: a missing API is imported, and an
+  // API with another visibility is a conflict, as on the upload route.
+  if (visibility !== undefined) {
+    const read = await apiSourceHeadless({ api, token: auth.token, ...target })
+    if (read.type === 'failed' && read.code === 'not-found') {
+      return await apiImportHeadless({ url, api, visibility, token: auth.token, ...target })
+    }
+    if (read.type === 'failed') return { ...read, ...target }
+    if (read.visibility !== visibility) {
+      return toVisibilityConflict({ api, visibility, existing: read.visibility, ...target })
+    }
+  }
+
+  const set = await apiSourceSetHeadless({ api, url, token: auth.token, ...target })
+  if (set.type === 'set') return { type: 'set', api, source: set.source, ...target }
+  if (set.code === 'not-found') return { ...set, message: toFollowNotFoundMessage(api), ...target }
+  return { ...set, ...target }
+}
+
+/** A missing API, for `publish <url>` and its hidden `source <url>` forms. */
+const toFollowNotFoundMessage = (api: Scoped): string =>
+  `API @${api.account}/${api.slug} not found, or you cannot see it. Check the name, or create it ` +
+  `with \`skmtc api @${api.account}/${api.slug} publish <url> --visibility public|private\`.`
+
+/** `--visibility` that differs from the API's, or an answer that has none. */
+const toVisibilityConflict = ({
+  api,
+  visibility,
+  existing,
+  origin,
+  env
+}: {
+  api: Scoped
+  visibility: ApiVisibility
+  existing: ApiVisibility | null
+} & ApiPublishTarget): ApiPublishFailed => ({
+  type: 'failed',
+  code: 'conflict',
+  message:
+    existing === null
+      ? `The hub did not say the visibility of @${api.account}/${api.slug}, so --visibility ${visibility} cannot be checked. The source was not set.`
+      : `@${api.account}/${api.slug} is ${existing}, not ${visibility}. The source was not set. ` +
+        `Drop --visibility, or pass --visibility ${existing}.`,
+  origin,
+  env
+})
 
 type ApiPublishAuth =
   | {
@@ -233,7 +379,7 @@ const resolveApiPublishAuth = async ({
       type: 'failed',
       code: 'bad-request',
       message:
-        '--origin-url needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
+        '--origin-url, or a URL with --no-refetch, needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
       ...target
     }
   }
@@ -258,7 +404,7 @@ const resolveApiPublishAuth = async ({
 }
 
 export const printApiPublishResult = (
-  result: ApiPublishResult,
+  result: ApiPublishOutcome,
   { format }: { format: 'text' | 'json' }
 ): void => {
   if (format === 'json') {
@@ -275,6 +421,12 @@ export const printApiPublishResult = (
       )
       if (result.created) console.log('  created API')
       console.log(`  ${result.url}`)
+      console.log(`  hub: ${toTargetText(result)}`)
+      return
+    }
+    case 'set': {
+      console.log(`@${result.api.account}/${result.api.slug} now follows ${result.source.url}`)
+      printFetchResult('first fetch', result.source)
       console.log(`  hub: ${toTargetText(result)}`)
       return
     }
@@ -508,12 +660,10 @@ type Scoped = { account: string; slug: string }
 
 const SOURCE_USAGE = `skmtc api ${API_REF_PLACEHOLDER} source [--env <env>] [--token <pat>]`
 const SOURCE_EXAMPLE = 'skmtc api @acme/pets source'
-const SOURCE_SET_USAGE = `skmtc api ${API_REF_PLACEHOLDER} source <url> [--env <env>] [--token <pat>]`
-const SOURCE_SET_EXAMPLE = 'skmtc api @acme/pets source https://petstore.example.com/openapi.json'
 
 /** The command that sets the live source of `api`. */
 export const toSourceSetCommand = (api: Scoped): string =>
-  `skmtc api @${api.account}/${api.slug} source <url>`
+  `skmtc api @${api.account}/${api.slug} publish <url>`
 
 type RenderApiSourceArgs = {
   api: string | undefined
@@ -627,128 +777,4 @@ const printFetchResult = (label: string, source: LiveSource): void => {
     `  ${label}: ${source.lastCheckedAt ?? 'never'} (${source.lastStatus ?? 'no result'})`
   )
   if (source.lastError !== null) console.log(`  error: ${source.lastError}`)
-}
-
-// --- source set -------------------------------------------------------------
-
-type RenderApiSourceSetArgs = {
-  url: string | undefined
-  api: string | undefined
-  token: string | undefined
-  env: HubEnv | undefined
-  jsonFlag?: boolean
-  noInputFlag?: boolean
-}
-
-export const renderApiSourceSet = async ({
-  url,
-  api,
-  token,
-  env,
-  jsonFlag,
-  noInputFlag
-}: RenderApiSourceSetArgs) => {
-  resolveInputMode({ noInputFlag, jsonFlag })
-
-  if (url === undefined) {
-    return failWithRecipe({
-      command: 'api source',
-      arg: '<url>',
-      usage: SOURCE_SET_USAGE,
-      example: SOURCE_SET_EXAMPLE,
-      discover: 'The URL of the OpenAPI document that the hub fetches.'
-    })
-  }
-
-  if (api === undefined) {
-    return failWithRecipe({
-      command: 'api source',
-      arg: API_REF_PLACEHOLDER,
-      usage: SOURCE_SET_USAGE,
-      example: SOURCE_SET_EXAMPLE,
-      discover: API_DISCOVER
-    })
-  }
-
-  const scoped = parseScopedName(api)
-  if (!scoped) {
-    return failWithInvalidArg({
-      message: `invalid --api "${api}" — expected @account/slug`,
-      usage: SOURCE_SET_USAGE,
-      example: SOURCE_SET_EXAMPLE
-    })
-  }
-
-  const result = await runApiSourceSet({ url, api: scoped, tokenFlag: token, envFlag: env })
-
-  if (result.type === 'missing') {
-    return failWithRecipe({
-      command: 'api source',
-      arg: '--token',
-      usage: SOURCE_SET_USAGE,
-      example: SOURCE_SET_EXAMPLE,
-      discover: result.discover
-    })
-  }
-
-  printApiSourceSetResult(result, { format: resolveOutputFormat({ jsonFlag }) })
-  // A failed first fetch still exits 0: the source is set.
-  Deno.exit(result.type === 'failed' ? 1 : 0)
-}
-
-export type ApiSourceSetResult =
-  | { type: 'set'; api: Scoped; source: LiveSource; origin: string }
-  | ApiSourceFailure
-
-/** Resolve the token, then make `url` the live source of `api`. */
-export const runApiSourceSet = async ({
-  url,
-  api,
-  tokenFlag,
-  envFlag
-}: {
-  url: string
-  api: Scoped
-  tokenFlag: string | undefined
-  envFlag: HubEnv | undefined
-}): Promise<ApiSourceSetResult | ApiPublishMissing> => {
-  // A linked repository token cannot add a source: no OIDC exchange.
-  const auth = await resolveHubAuth({ tokenFlag, envFlag })
-  if (!auth.token) return { type: 'missing', discover: toMissingTokenHint(auth.env) }
-
-  const set = await apiSourceSetHeadless({
-    api,
-    url,
-    token: auth.token,
-    origin: auth.origin,
-    env: auth.env
-  })
-  if (set.type === 'failed') return set
-
-  return { type: 'set', api, source: set.source, origin: auth.origin }
-}
-
-export const printApiSourceSetResult = (
-  result: ApiSourceSetResult,
-  { format }: { format: 'text' | 'json' }
-): void => {
-  if (format === 'json') {
-    console.log(JSON.stringify(result, null, 2))
-    return
-  }
-  switch (result.type) {
-    case 'set': {
-      console.log(`@${result.api.account}/${result.api.slug} now follows ${result.source.url}`)
-      printFetchResult('first fetch', result.source)
-      return
-    }
-    case 'failed': {
-      printHubFailure('Source set failed', result)
-      return
-    }
-    default: {
-      const _exhaustive: never = result
-      throw new Error(`Unhandled api source set result: ${JSON.stringify(_exhaustive)}`)
-    }
-  }
 }
