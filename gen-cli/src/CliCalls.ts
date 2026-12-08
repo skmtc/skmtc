@@ -1,4 +1,4 @@
-import { type GenerateContextType, type Nothing, nothing } from '@skmtc/core'
+import { type GenerateContextType, type Maybe, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { CliFlags } from './CliFlags.ts'
 import { LIB_EXIT } from './paths.ts'
@@ -164,7 +164,7 @@ type CliTextOptionArgs = {
 /** `.option('--text', ...)` (spec R33a), as cf's on a command with binary output. */
 export class CliTextOption extends TsSnippet {
   /** The option, or `nothing` when the output is not binary. */
-  static from({ context, binaryOutput }: CliTextOptionArgs): CliTextOption | Nothing {
+  static from({ context, binaryOutput }: CliTextOptionArgs): Maybe<CliTextOption> {
     return binaryOutput ? new CliTextOption({ context }) : nothing
   }
 

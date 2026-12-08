@@ -1,4 +1,5 @@
 import type { Stringable } from '@/dsl/Stringable.ts'
+import { presentBrand } from '@/dsl/presentBrand.ts'
 
 /**
  * Marks a {@link Nothing}. `Symbol.for` gives every copy of `@skmtc/core` in a
@@ -6,9 +7,6 @@ import type { Stringable } from '@/dsl/Stringable.ts'
  * another copy made. `instanceof` would not.
  */
 const nothingBrand: unique symbol = Symbol.for('@skmtc/core/Nothing')
-
-/** Marks a {@link Present}, in the same way. */
-const presentBrand: unique symbol = Symbol.for('@skmtc/core/Present')
 
 /**
  * The value type of what {@link Present.map} builds. When the function gives
@@ -35,14 +33,16 @@ export type Flat<U> = U extends Present<infer V> ? V : U extends Nothing ? never
  * ```
  */
 export class Present<T> implements Stringable {
-  /** The mark that {@link Present.is} tests. */
-  readonly [presentBrand]: true = true
-
   /** The value. */
-  readonly value: T
+  readonly inner: T
 
-  constructor(value: T) {
-    this.value = value
+  constructor(inner: T) {
+    this.inner = inner
+  }
+
+  /** The mark that {@link Present.is} tests. It is on the class, so an object does not hold it. */
+  get [presentBrand](): true {
+    return true
   }
 
   /** True when `value` is a `Present`, from this copy of `@skmtc/core` or from another one. */
@@ -56,7 +56,7 @@ export class Present<T> implements Stringable {
    */
   map<U>(build: (value: T) => U): Maybe<Flat<U>>
   map(build: (value: T) => unknown): Maybe<unknown> {
-    const built = build(this.value)
+    const built = build(this.inner)
 
     return Nothing.is(built) || Present.is(built) ? built : new Present(built)
   }
@@ -68,22 +68,22 @@ export class Present<T> implements Stringable {
 
   /** The value. The fallback is for a `Nothing`. */
   valueOr<U>(_fallback: U): T | U {
-    return this.value
+    return this.inner
   }
 
   /** True when the value itself renders nothing: a `List` with no present item. */
   isNothing(): boolean {
-    return isNothing(this.value)
+    return isNothing(this.inner)
   }
 
   /** Renders the value. */
   toString(): string {
-    return `${this.value}`
+    return `${this.inner}`
   }
 
   /** The value, so `JSON.stringify` writes the value and not a wrapper. */
   toJSON(): T {
-    return this.value
+    return this.inner
   }
 }
 

@@ -196,8 +196,8 @@ class CliMergedChoices {
       .map(([, schema]) =>
         match(schema.resolve())
           .returnType<Scalar[] | undefined>()
-          .with({ type: 'string', enums: { value: P.array() } }, (string) =>
-            string.enums.value.flatMap((value) => value === null ? [] : [value]))
+          .with({ type: 'string', enums: { inner: P.array() } }, (string) =>
+            string.enums.inner.flatMap((value) => value === null ? [] : [value]))
           .otherwise(() =>
             undefined
           )
@@ -749,11 +749,11 @@ const FILE_PART_NAME = /^[_.]*[A-Za-z0-9][A-Za-z0-9._-]*$/
 const isFileSchema = (schema: OasSchema | OasRef<'schema'> | CustomValue | undefined): boolean =>
   match(schema?.resolve())
     .returnType<boolean>()
-    .with({ type: 'string', format: { value: 'binary' } }, () => true)
+    .with({ type: 'string', format: { inner: 'binary' } }, () => true)
     .with(
       { type: 'array' },
       ({ items }) =>
-        match(items.resolve()).returnType<boolean>().with({ type: 'string', format: { value: 'binary' } }, () => true)
+        match(items.resolve()).returnType<boolean>().with({ type: 'string', format: { inner: 'binary' } }, () => true)
           .otherwise(
             () => false,
           ),

@@ -364,7 +364,7 @@ const toLiteralValues = (schema: OasSchema | OasRef<'schema'> | CustomValue): st
     return undefined
   }
 
-  const enums: (string | null)[] = schema.enums.value
+  const enums: (string | null)[] = schema.enums.inner
   const strings = enums.filter((value): value is string => value !== null)
 
   return strings.length > 0 && strings.length === enums.length ? strings : undefined

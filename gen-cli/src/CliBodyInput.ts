@@ -1,4 +1,4 @@
-import { type GenerateContextType, List as Words, type Maybe, type Nothing, nothing } from '@skmtc/core'
+import { type GenerateContextType, List as Words, type Maybe, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match } from 'ts-pattern'
 import type { CliRequestBody } from './CliRequestBody.ts'
@@ -67,11 +67,11 @@ export class CliBodyOption extends TsSnippet {
   }
 
   /** The option, or `nothing` when the operation has no body that the CLI can build. */
-  static from({ context, requestBody, names }: CliBodyArgs): CliBodyOption | Nothing {
+  static from({ context, requestBody, names }: CliBodyArgs): Maybe<CliBodyOption> {
     const about = requestBody.description
 
     return match(requestBody.defaultMediaType?.kind)
-      .returnType<CliBodyOption | Nothing>()
+      .returnType<Maybe<CliBodyOption>>()
       .with(undefined, () => nothing)
       .with('raw', () => new CliBodyOption({ context, input: new RawBodyHelp({ requestBody, names }).text, about }))
       .otherwise(() => new CliBodyOption({ context, input: STRUCTURED_HELP, about }))
@@ -115,7 +115,7 @@ export class CliContentTypeOption extends TsSnippet {
   }
 
   /** The option, or `nothing` when the body has one media type or none. */
-  static from({ context, destinationPath, requestBody }: CliContentTypeChoiceArgs): CliContentTypeOption | Nothing {
+  static from({ context, destinationPath, requestBody }: CliContentTypeChoiceArgs): Maybe<CliContentTypeOption> {
     const { mediaTypes, defaultMediaType } = requestBody
 
     return mediaTypes.length < 2 || defaultMediaType === undefined ? nothing : new CliContentTypeOption({
@@ -144,8 +144,8 @@ type CliBodyInputArgs = CliBodyArgs & {
  * there is a choice of media type (spec R16, R20).
  */
 export class CliBodyInput extends TsSnippet {
-  body: CliBodyOption | Nothing
-  contentType: CliContentTypeOption | Nothing
+  body: Maybe<CliBodyOption>
+  contentType: Maybe<CliContentTypeOption>
 
   constructor({ context, destinationPath, requestBody, names }: CliBodyInputArgs) {
     super({ context })
