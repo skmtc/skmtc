@@ -795,7 +795,7 @@ security.valueOr([])                                             // fall back to
 
 | Package | Change | Check |
 | --- | --- | --- |
-| `core` (source) | 48 compiler findings. 37 are `ref?.x ?? this.x` in `clone()`, now `fromUndefined(ref?.x).or(this.x)` | `deno check mod.ts` passes |
+| `core` (source) | 48 compiler findings. 37 are `ref?.x ?? this.x` in `clone()`, now `Maybe.fromUndefined(ref?.x).or(this.x)` | `deno check mod.ts` passes |
 | `core` (tests) | Not changed | 1,454 type errors in 121 files. Without the type check, 302 of 3,665 tests fail |
 | `lang-typescript` | `withDescription` and 6 callers | 473 tests pass |
 | `gen-typescript` copy | 3 `toString()` | Types pass, through gen-cli |
@@ -852,6 +852,9 @@ raw-value design can have that structure too.
   about 137,000 `Present` objects (about 115,000 in the parse, 22,000 in
   gen-cli), and RSS goes from 570 MB to 576 MB. The measure script parses
   the document two times, so its count of 251,953 is too high.
+- `Maybe` stays a type. A constant with the same name holds the function
+  that makes a `Maybe`: `Maybe.fromUndefined(value)`. The free function
+  `fromUndefined` is removed (174 calls in 48 files changed).
 - A design is judged on three things: it is simple, most of all in a
   customer's generator; it is consistent and has no edge cases; it is fast
   and uses the least memory.
