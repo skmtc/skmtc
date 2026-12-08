@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.68",
+    "minor": "0.69",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "6922b41f66aabe95",
@@ -194,7 +194,7 @@
       "OasInteger": "b36bd0d8909fa20c",
       "OasIntegerData": "fe715ae76ee14321",
       "OasIntersection": "3edbf14cc0863c74",
-      "OasIssueType": "9a3d55078af7e7e7",
+      "OasIssueType": "e5370f8fe1b564d4",
       "OasLicense": "a2c7b47f701f3f83",
       "OasLicenseData": "10fce47c16c703e0",
       "OasLink": "1cbb066fc23229f0",
