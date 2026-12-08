@@ -1,13 +1,13 @@
 /**
  * What the command line changes in a request of the SDK, before it is built:
- * the parameters that print as `***` (spec R23), the media type that
+ * the parameters that print as `<redacted>` (spec R23), the media type that
  * `--content-type` names (R20), and the form that a raw body is a part of
  * (R19a). The SDK's request function gives the rest.
  */
 import { type ApiRequest, multipartBody, type RequestBody, secret } from '@/sdk/lib/request.ts'
 import { UsageError } from './exit.ts'
 
-/** The same request, where each query and header parameter with one of these names prints as `***`. */
+/** The same request, where each query and header parameter with one of these names prints as `<redacted>`. */
 export const withSecrets = (request: ApiRequest, names: string[]): ApiRequest => ({
   ...request,
   query: request.query?.map((sent) => names.includes(sent.name) ? secret(sent) : sent),

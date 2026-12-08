@@ -111,7 +111,7 @@ type SecretValuesArgs = {
   names: string[]
 }
 
-/** `withSecrets(<request>, ['cf-token'])`: the request, where the sensitive parameters print as `***` (spec R23). */
+/** `withSecrets(<request>, ['cf-token'])`: the request, where the sensitive parameters print as `<redacted>` (spec R23). */
 export class SecretValues extends TsSnippet {
   request: RequestExpression
   names: string[]

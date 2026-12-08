@@ -13,7 +13,7 @@
 import process from 'node:process'
 import { hasQuietFlag } from './args.ts'
 import { EXIT } from './exit.ts'
-import type { BuiltRequest } from '@/sdk/lib/request.ts'
+import { type BuiltRequest, REDACTED } from '@/sdk/lib/request.ts'
 
 /** A stream that output goes to. */
 type OutputStream = {
@@ -30,7 +30,7 @@ export const printJson = (value: unknown, stream: OutputStream = process.stdout)
 type PrintDryRunArgs = {
   request: BuiltRequest
   /**
-   * The path of each body property that prints as `***`, as a generated
+   * The path of each body property that prints as `<redacted>`, as a generated
    * command of cf names them: `[['token'], ['authenticate', 'password']]`.
    */
   sensitiveBodyPaths?: string[][]
@@ -42,7 +42,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * `value` with the property at `path` masked. In an array on the way, each
  * item is masked. Adapted from `redactDryRunBody` in cloudflare/cf
- * `packages/cli/src/lib/dry-run.ts`, which prints `<redacted>`.
+ * `packages/cli/src/lib/dry-run.ts`.
  */
 const maskAt = (value: unknown, path: string[]): unknown => {
   const [key, ...rest] = path
@@ -55,7 +55,7 @@ const maskAt = (value: unknown, path: string[]): unknown => {
     return value
   }
 
-  return { ...value, [key]: rest.length === 0 ? '***' : maskAt(value[key], rest) }
+  return { ...value, [key]: rest.length === 0 ? REDACTED : maskAt(value[key], rest) }
 }
 
 /** `--dry-run` (spec R23, R24): prints the request with secrets masked, sends nothing, and exits 0. */

@@ -126,7 +126,7 @@ are treated differently when a value has the wrong type:
 | Property overrides | `x-forge-params` (operation, an entry that names no parameter) | `properties` (by property path) | subject | Below the table |
 | Parameter name | `x-forge-parameter-name` (parameter) | `parameters.<wire>.name` | subject | Positional or option name |
 | Property name | `x-forge-property-name` (body property schema) | `properties.<property>.name` | subject | Body field option name |
-| Sensitive | `x-forge-sensitive` (parameter schema, property schema, or next to its `$ref`) | `parameters.<wire>.sensitive`, `properties.<property>.sensitive` | subject | `***` in `--dry-run` and error output |
+| Sensitive | `x-forge-sensitive` (parameter schema, property schema, or next to its `$ref`) | `parameters.<wire>.sensitive`, `properties.<property>.sensitive` | subject | `<redacted>` in `--dry-run` and error output |
 | Group help | `x-forge-commands`, `x-forge-group-info` (document root) | `groups` (by dotted group path, of `{ description, epilogue? }`) | generator | R37 |
 | Program name | none | `bin` | generator | R25 |
 | Program description | none (`info.description` is the default) | `description` | generator | R25 |
@@ -187,7 +187,7 @@ these optional keys. They follow `x-forge-params`:
 | `array` | boolean | Repeatable option |
 | `positional` | boolean | `true` turns a query parameter into a positional. `false` turns a path parameter into an option |
 | `fromFile` | `binary`, `base64` or `json` | The value is `@path`, read in that format |
-| `sensitive` | boolean | `***` in `--dry-run` and error output |
+| `sensitive` | boolean | `<redacted>` in `--dry-run` and error output |
 
 R0 applies key by key: `parameters.<wire>.name` wins over
 `x-forge-params.<name>.name`, which wins over `x-forge-parameter-name`.
@@ -519,7 +519,7 @@ commands are at the root.
   exits with code 4.
 - **R23** Each command has `--dry-run`. It prints the request as JSON
   (method, URL, headers, body), sends nothing, and exits with code 0.
-  Credentials and sensitive values (R10, R17) print as `***`.
+  Credentials and sensitive values (R10, R17) print as `<redacted>`, as in cf.
 - **R24** `--dry-run` does not ask for confirmation.
 
 ### 5.7 Program, base URL and auth
@@ -1327,7 +1327,7 @@ The tree uses only engine paths that stock generators already use:
 | M1 Tree and help (done) | 1 day | The settings (R0, §4), names (R3), positionals (R7, R8), query and header options (R10 to R15), group help (R37), command help (R38), `--schema` (R39, R40), hidden commands, availability labels, epilogues, and `--force` on commands that ask first. `--help` works at each level, in a generated CLI that type-checks (`deno task test:e2e`) |
 | M2 Requests (done) | 1 day | The `cf` base files for request, output, exit codes and the spinner (§6.2). `CliAction`, `CliRequestData`, `CliApi`, `CliExitOverride`. Base URL (R26), credentials (R28 to R30), `--dry-run` (R23), output and exit codes (R31 to R35), zod parameter checks (R36). End to end against a mock API |
 | M3 Bodies (done) | 1 day | The body base file (§6.2). `CliRequestBody`, `CliPropertyField`, `--body` (inline, `@file`, stdin), JSON, form, multipart and raw bodies, `--content-type`, and `fromFile` on body properties. End to end against a mock API |
-| M4 Safety (done) | half a day | The confirmation prompt and refusal (R22, exit code 4), `--force`, and no question on `--dry-run` (R24). Sensitive values print as `***` since M2 (parameters) and M3 (body). Hidden, availability, epilogue and the `--force` option came in M1 |
+| M4 Safety (done) | half a day | The confirmation prompt and refusal (R22, exit code 4), `--force`, and no question on `--dry-run` (R24). Sensitive values print as `<redacted>` since M2 (parameters) and M3 (body). Hidden, availability, epilogue and the `--force` option came in M1 |
 | M5 SDK (done) | not timed | The request is the SDK's. Each command inserts the operation's request function from `@skmtc/gen-sdk`, and its action is code that calls it. `CliRequestData` and `CliApi` of M2 are gone, with the `run` base file that read them. The settings `envPrefix`, `auth` and `security` are the SDK's. The end-to-end tests pass with no change to what they expect |
 
 ## 10. Tests

@@ -273,7 +273,7 @@ Deno.test({
     assertEquals(JSON.parse(dryRun.stdout), {
       method: 'GET',
       url: `${baseUrl}/accounts/acc/d1/database?page=2`,
-      headers: { accept: 'application/json', authorization: 'Bearer ***' },
+      headers: { accept: 'application/json', authorization: 'Bearer <redacted>' },
     })
     assertEquals(received, [])
   },
@@ -479,8 +479,8 @@ Deno.test({
     assertEquals(JSON.parse(dryRun.stdout), {
       method: 'POST',
       url: `${baseUrl}/accounts/acc/d1/database`,
-      headers: { accept: 'application/json', authorization: 'Bearer ***', 'content-type': 'application/json' },
-      body: { name: 'main', token: '***' },
+      headers: { accept: 'application/json', authorization: 'Bearer <redacted>', 'content-type': 'application/json' },
+      body: { name: 'main', token: '<redacted>' },
     })
     assertEquals(dryRun.stdout.includes('s3cret'), false)
     assertEquals(received, [])
@@ -653,7 +653,7 @@ Deno.test({
     assertEquals(JSON.parse(dryRun.stdout).body, {
       name: 'p1',
       location: { lat: 1 },
-      origin: { address: '10.0.0.1', key: '***' },
+      origin: { address: '10.0.0.1', key: '<redacted>' },
     })
     assertEquals(received, [])
   },

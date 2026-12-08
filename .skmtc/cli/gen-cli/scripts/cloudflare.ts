@@ -344,11 +344,14 @@ for (const [path, content] of Object.entries(artifacts)) {
   await Deno.writeTextFile(join(project, path), content)
 }
 
-await Deno.mkdir(join(project, 'src/cli/lib'), { recursive: true })
+// The base files of the CLI, and of the SDK that its commands call.
+for (const lib of ['src/cli/lib', 'src/sdk/lib']) {
+  await Deno.mkdir(join(project, lib), { recursive: true })
 
-for await (const entry of Deno.readDir(join(sandbox, 'src/cli/lib'))) {
-  if (entry.isFile) {
-    await Deno.copyFile(join(sandbox, 'src/cli/lib', entry.name), join(project, 'src/cli/lib', entry.name))
+  for await (const entry of Deno.readDir(join(sandbox, lib))) {
+    if (entry.isFile) {
+      await Deno.copyFile(join(sandbox, lib, entry.name), join(project, lib, entry.name))
+    }
   }
 }
 

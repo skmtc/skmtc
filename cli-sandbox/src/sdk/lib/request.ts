@@ -11,6 +11,9 @@
 import process from 'node:process'
 import { ApiError, NetworkError, RequestError } from './errors.ts'
 
+/** What a secret prints as, as in cloudflare/cf (`packages/cli/src/lib/dry-run.ts`). */
+export const REDACTED = '<redacted>'
+
 /** One way to authenticate, as `api.generated.ts` writes it. */
 export type AuthScheme =
   | { type: 'bearer'; env: string }
@@ -39,7 +42,7 @@ export type QueryValue = {
   value: unknown
   /** `a=1&a=2` when true, `a=1,2` when false (OpenAPI `form` style). */
   explode: boolean
-  /** Whether the value prints as `***`. */
+  /** Whether the value prints as `<redacted>`. */
   sensitive: boolean
 }
 
@@ -47,7 +50,7 @@ export type QueryValue = {
 export type HeaderValue = {
   name: string
   value: unknown
-  /** Whether the value prints as `***`. */
+  /** Whether the value prints as `<redacted>`. */
   sensitive: boolean
 }
 
@@ -99,7 +102,7 @@ export const joined = (name: string, value: unknown): QueryValue => ({ name, val
 /** A header parameter. */
 export const header = (name: string, value: unknown): HeaderValue => ({ name, value, sensitive: false })
 
-/** The same query or header parameter, with a value that prints as `***`. */
+/** The same query or header parameter, with a value that prints as `<redacted>`. */
 export const secret = <Sent extends QueryValue | HeaderValue>(sent: Sent): Sent => ({ ...sent, sensitive: true })
 
 /** A JSON body. An optional body that is not given (`undefined`) is no body. */
@@ -255,7 +258,7 @@ export const buildRequest = ({ api, baseUrl }: ApiClient, request: ApiRequest): 
   for (const sent of (request.query ?? []).filter(isGiven)) {
     for (const [key, text] of toQueryPairs(sent)) {
       query.append(key, text)
-      printableQuery.append(key, sent.sensitive ? '***' : text)
+      printableQuery.append(key, sent.sensitive ? REDACTED : text)
     }
   }
 
@@ -264,25 +267,25 @@ export const buildRequest = ({ api, baseUrl }: ApiClient, request: ApiRequest): 
 
   for (const { name, value, sensitive } of (request.headers ?? []).filter(isGiven)) {
     headers[name.toLowerCase()] = toText(value)
-    printableHeaders[name.toLowerCase()] = sensitive ? '***' : toText(value)
+    printableHeaders[name.toLowerCase()] = sensitive ? REDACTED : toText(value)
   }
 
   for (const scheme of toCredentials(request.security)) {
     if (scheme.type === 'bearer') {
       headers.authorization = `Bearer ${process.env[scheme.env]}`
-      printableHeaders.authorization = 'Bearer ***'
+      printableHeaders.authorization = `Bearer ${REDACTED}`
     } else if (scheme.type === 'basic') {
       headers.authorization = `Basic ${btoa(`${process.env[scheme.usernameEnv]}:${process.env[scheme.passwordEnv]}`)}`
-      printableHeaders.authorization = 'Basic ***'
+      printableHeaders.authorization = `Basic ${REDACTED}`
     } else if (scheme.in === 'query') {
       query.append(scheme.name, `${process.env[scheme.env]}`)
-      printableQuery.append(scheme.name, '***')
+      printableQuery.append(scheme.name, REDACTED)
     } else if (scheme.in === 'cookie') {
       headers.cookie = `${scheme.name}=${process.env[scheme.env]}`
-      printableHeaders.cookie = `${scheme.name}=***`
+      printableHeaders.cookie = `${scheme.name}=${REDACTED}`
     } else {
       headers[scheme.name.toLowerCase()] = `${process.env[scheme.env]}`
-      printableHeaders[scheme.name.toLowerCase()] = '***'
+      printableHeaders[scheme.name.toLowerCase()] = REDACTED
     }
   }
 
