@@ -9,13 +9,7 @@ import { OperationBody } from './OperationBody.ts'
  */
 const ignoredHeaders = ['accept', 'content-type', 'authorization']
 
-/** The parameters of one location, as an object with a property for each. */
-const toGroup = (parameters: OasParameter[]): OasObject =>
-  parameters.reduce<OasObject>(
-    (group, parameter) =>
-      group.addProperty({ name: parameter.name, schema: parameter.toSchema(), required: parameter.required }),
-    OasObject.empty(),
-  )
+const isIgnored = ({ name }: OasParameter): boolean => ignoredHeaders.includes(name.toLowerCase())
 
 /** Arguments for {@link OperationArgs}. */
 type OperationArgsArgs = {
@@ -41,15 +35,20 @@ export class OperationArgs {
   constructor({ operation }: OperationArgsArgs) {
     this.path = operation.toParams(['path'])
     this.query = operation.toParams(['query'])
-    this.headers = operation.toParams(['header']).filter(({ name }) => !ignoredHeaders.includes(name.toLowerCase()))
+    this.headers = operation.toParams(['header']).filter((header) => !isIgnored(header))
 
+    // Core's parameters object: a parameter is always sent, so no property of it is `readOnly`.
+    const headers = operation.toParams(['header']).filter(isIgnored).reduce<OasObject>(
+      (group, { name }) => group.removeProperty(name),
+      operation.toParametersObject(['header']),
+    )
     const groups = [
-      { name: PATH_ARGS, parameters: this.path },
-      { name: QUERY_ARGS, parameters: this.query },
-      { name: HEADER_ARGS, parameters: this.headers },
+      { name: PATH_ARGS, parameters: this.path, schema: operation.toParametersObject(['path']) },
+      { name: QUERY_ARGS, parameters: this.query, schema: operation.toParametersObject(['query']) },
+      { name: HEADER_ARGS, parameters: this.headers, schema: headers },
     ].filter(({ parameters }) => parameters.length > 0)
     const parameters = groups.reduce<OasObject>(
-      (schema, group) => schema.addProperty({ name: group.name, schema: toGroup(group.parameters), required: true }),
+      (schema, group) => schema.addProperty({ name: group.name, schema: group.schema, required: true }),
       OasObject.empty(),
     )
     this.body = new OperationBody({ operation })

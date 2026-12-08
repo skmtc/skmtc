@@ -310,3 +310,31 @@ Deno.test('the envPrefix setting replaces the prefix from the title', () => {
   assertStringIncludes(prefixed.artifacts['src/sdk/api.generated.ts'], `"env": "ACME_TOKEN"`)
   assertStringIncludes(prefixed.artifacts['src/sdk/api.generated.ts'], `"env": "ACME_KEY_A"`)
 })
+
+Deno.test('a parameter of a readOnly type is in the args: readOnly is for a property of a body, and a parameter is always sent', () => {
+  const receipts = run({
+    document: {
+      openapi: '3.0.3',
+      info: { title: 'Fixture API', version: '1.0.0' },
+      servers: [{ url: 'https://api.example.com' }],
+      // As in Cloudflare's document: the shared identifier type is readOnly, and a path parameter uses it.
+      components: { schemas: { Identifier: { type: 'string', maxLength: 32, readOnly: true } } },
+      paths: {
+        '/accounts/{account_id}/receipts': {
+          get: {
+            parameters: [
+              { name: 'account_id', in: 'path', required: true, schema: { $ref: '#/components/schemas/Identifier' } },
+              { name: 'doctype', in: 'query', schema: { type: 'string' } },
+            ],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    },
+  })
+
+  assertStringIncludes(
+    receipts.artifacts['src/sdk/getApiAccountsAccountIdReceipts.generated.ts'],
+    `export type GetApiAccountsAccountIdReceiptsRequestArgs = {path: {account_id: string}, query: {doctype?: string | undefined}};`,
+  )
+})

@@ -106,3 +106,36 @@ Deno.test('the program has a global --base-url, and every command and group over
     }
   }
 })
+
+Deno.test('a parameter of a readOnly type is checked and sent: readOnly is for a property of a body (spec R36)', () => {
+  const receipts = run({
+    document: {
+      openapi: '3.0.3',
+      info: { title: 'Fixture API', version: '1.0.0' },
+      servers: [{ url: 'https://api.example.com' }],
+      // As in Cloudflare's document: the shared identifier type is readOnly, and a path parameter uses it.
+      components: { schemas: { Identifier: { type: 'string', maxLength: 32, readOnly: true } } },
+      paths: {
+        '/accounts/{account_id}/receipts': {
+          get: {
+            parameters: [
+              { name: 'account_id', in: 'path', required: true, schema: { $ref: '#/components/schemas/Identifier' } },
+              { name: 'doctype', in: 'query', schema: { type: 'string' } },
+            ],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    },
+  })
+  const list = receipts.artifacts['src/cli/accounts/receipts/list.generated.ts']
+
+  assertStringIncludes(
+    list,
+    `export const AccountsReceiptsListCommandParams = z.object({account_id: z.string().max(32), doctype: z.string().optional()});`,
+  )
+  assertStringIncludes(
+    list,
+    `getApiAccountsAccountIdReceiptsRequest({path: {account_id: args.account_id}, query: {doctype: args.doctype}})`,
+  )
+})

@@ -596,7 +596,9 @@ each command, with the name in the message.
 
 - **R36** Before a request, the CLI checks the parameters with the gen-zod
   params schema. The path of each zod issue maps back to its option or
-  positional name. It also checks a JSON, form or multipart body, as it is
+  positional name. A parameter of a `readOnly` type is in the schema like
+  any other: `readOnly` is for a property of a body, and core's
+  `toParametersObject()` gives no `readOnly` property. It also checks a JSON, form or multipart body, as it is
   sent, with the gen-zod body schema: a `$ref` body is the peer's named
   model, and an inline one renders beside the command. A body issue maps
   back to its field option, else to `--body`. Each problem reads in cf's
