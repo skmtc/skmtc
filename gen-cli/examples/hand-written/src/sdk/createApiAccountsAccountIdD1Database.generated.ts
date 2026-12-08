@@ -7,7 +7,6 @@ import {
   buildRequest,
   jsonBody,
   readNothing,
-  secretProperties,
   segment,
   sendRequest,
 } from '@/sdk/lib/request.ts'
@@ -25,7 +24,7 @@ export const createApiAccountsAccountIdD1DatabaseRequest = (
   method: 'POST',
   path: `/accounts/${segment('account_id', account_id)}/d1/database`,
   security: [[api.auth.bearerAuth]],
-  body: secretProperties(jsonBody(body), ['token']),
+  body: jsonBody(body),
 })
 
 /** Sends the request. */

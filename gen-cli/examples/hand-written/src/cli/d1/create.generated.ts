@@ -73,7 +73,7 @@ export const d1CreateCommand = new Command('create')
       const request = buildRequest(client, createApiAccountsAccountIdD1DatabaseRequest({ ...args, body }))
 
       if (options.dryRun === true) {
-        printDryRun(request)
+        printDryRun({ request, sensitiveBodyPaths: [['token']] })
       }
 
       const response = await withProgress('POST /accounts/{account_id}/d1/database', () => sendRequest(request))

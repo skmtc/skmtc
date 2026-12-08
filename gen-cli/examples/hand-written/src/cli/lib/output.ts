@@ -26,9 +26,43 @@ export const printJson = (value: unknown, stream: OutputStream = process.stdout)
   stream.write(`${JSON.stringify(value, null, stream.isTTY ? 2 : undefined)}\n`)
 }
 
+/** Arguments for {@link printDryRun}. */
+type PrintDryRunArgs = {
+  request: BuiltRequest
+  /**
+   * The path of each body property that prints as `***`, as a generated
+   * command of cf names them: `[['token'], ['authenticate', 'password']]`.
+   */
+  sensitiveBodyPaths?: string[][]
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * `value` with the property at `path` masked. In an array on the way, each
+ * item is masked. Adapted from `redactDryRunBody` in cloudflare/cf
+ * `packages/cli/src/lib/dry-run.ts`, which prints `<redacted>`.
+ */
+const maskAt = (value: unknown, path: string[]): unknown => {
+  const [key, ...rest] = path
+
+  if (Array.isArray(value)) {
+    return value.map((item) => maskAt(item, path))
+  }
+
+  if (key === undefined || !isRecord(value) || value[key] === undefined) {
+    return value
+  }
+
+  return { ...value, [key]: rest.length === 0 ? '***' : maskAt(value[key], rest) }
+}
+
 /** `--dry-run` (spec R23, R24): prints the request with secrets masked, sends nothing, and exits 0. */
-export const printDryRun = (request: BuiltRequest): never => {
-  printJson(request.printable)
+export const printDryRun = ({ request, sensitiveBodyPaths = [] }: PrintDryRunArgs): never => {
+  const { body, ...rest } = request.printable
+
+  printJson(body === undefined ? rest : { ...rest, body: sensitiveBodyPaths.reduce(maskAt, body) })
 
   return process.exit(EXIT.ok)
 }

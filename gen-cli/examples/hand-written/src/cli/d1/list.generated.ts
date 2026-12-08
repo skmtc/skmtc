@@ -63,7 +63,7 @@ export const d1ListCommand = new Command('list')
       const request = buildRequest(client, getApiAccountsAccountIdD1DatabaseRequest(args))
 
       if (options.dryRun === true) {
-        printDryRun(request)
+        printDryRun({ request })
       }
 
       const response = await withProgress('GET /accounts/{account_id}/d1/database', () => sendRequest(request))

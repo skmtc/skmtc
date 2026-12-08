@@ -86,7 +86,7 @@ export const poolsPreviewCommand = new Command('preview')
       const request = buildRequest(client, createApiAccountsAccountIdPoolsPreviewRequest({ ...args, body }))
 
       if (options.dryRun === true) {
-        printDryRun(request)
+        printDryRun({ request })
       }
 
       const response = await withProgress('POST /accounts/{account_id}/pools/preview', () => sendRequest(request))

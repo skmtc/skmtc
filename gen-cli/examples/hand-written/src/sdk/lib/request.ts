@@ -51,7 +51,7 @@ export type HeaderValue = {
   sensitive: boolean
 }
 
-/** The body of a request, encoded, and the same body as a dry run prints it. */
+/** The body of a request, encoded, and the same body as a value, for a caller that prints the request. */
 export type RequestBody = {
   init: BodyInit
   contentType: string
@@ -105,29 +105,10 @@ export const secret = <Sent extends QueryValue | HeaderValue>(sent: Sent): Sent 
 export const jsonBody = (value: unknown, contentType = 'application/json'): RequestBody | undefined =>
   value === undefined ? undefined : { init: JSON.stringify(value), contentType, printable: value }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** `value` with each property in `secrets` masked. A nested one is named by its path: `location.secret`. */
-const mask = (value: unknown, secrets: string[], prefix: string[] = []): unknown => {
-  if (!isObject(value)) {
-    return value
-  }
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => {
-      const name = [...prefix, key].join('.')
-
-      return [key, secrets.includes(name) ? '***' : mask(item, secrets, [...prefix, key])]
-    }),
-  )
-}
-
-/** The same body, with these properties printed as `***`. */
-export const secretProperties = (body: RequestBody | undefined, secrets: string[]): RequestBody | undefined =>
-  body === undefined ? undefined : { ...body, printable: mask(body.printable, secrets) }
-
-/** A request with its secrets masked. */
+/**
+ * A request with its credentials and its secret parameters masked. Its body
+ * is not masked: the SDK does not know which body properties are secret.
+ */
 export type PrintableRequest = {
   method: string
   url: string
