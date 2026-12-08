@@ -69,7 +69,8 @@ directly).
 `api publish <file>` uploads a revision, and the hub never fetches an
 upload again. An API that must stay current gets a live source with
 `skmtc api @account/slug publish <url>`. With `--no-refetch`, the CLI
-uploads the URL once, as it uploads a file.
+uploads the URL once, as it uploads a file. The hub records the URL on
+the API, and does not refetch it.
 
 ## The division of labor
 

@@ -90,6 +90,8 @@ type ApiPublishArgs = {
   visibility?: ApiVisibility
   /** Where these bytes can be fetched. */
   originUrl?: string
+  /** `false`: the hub records `originUrl` with refetch off. Unset: the hub's default. */
+  originRefetch?: false
   token: string
   tokenSource: ApiPublishTokenSource
   origin: string
@@ -130,16 +132,20 @@ export const toApiPublishUrl = ({
   api,
   visibility,
   originUrl,
+  originRefetch,
   filename,
   origin
 }: {
   api: Scoped
   visibility?: ApiVisibility
   originUrl?: string
+  originRefetch?: false
   filename: string
   origin: string
 }): string => {
-  const optionalOriginUrl = originUrl ? [['originUrl', originUrl]] : []
+  const optionalOriginUrl = originUrl
+    ? [['originUrl', originUrl], ...(originRefetch === false ? [['originRefetch', 'false']] : [])]
+    : []
   if (visibility) {
     const query = new URLSearchParams([
       ['owner', api.account],
@@ -408,6 +414,7 @@ export const apiPublishHeadless = async ({
   api,
   visibility,
   originUrl,
+  originRefetch,
   token,
   tokenSource,
   origin,
@@ -415,7 +422,8 @@ export const apiPublishHeadless = async ({
   timeoutMs = PUBLISH_TIMEOUT_MS
 }: ApiPublishArgs): Promise<ApiPublishResult> => {
   try {
-    const res = await fetch(toApiPublishUrl({ api, visibility, originUrl, filename, origin }), {
+    const url = toApiPublishUrl({ api, visibility, originUrl, originRefetch, filename, origin })
+    const res = await fetch(url, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
       body: bytes,

@@ -45,7 +45,7 @@ The input sets what the hub does:
 | -------------------------------- | ----------------------------------------------------------------------------- |
 | `publish openapi.yaml`           | Adds the file as a revision. It never fetches an upload again.               |
 | `publish https://…`              | Follows the URL: it fetches it now, and then checks it again for changes. See [Set the live source](#set-the-live-source). |
-| `publish https://… --no-refetch` | Adds what the URL holds now as a revision, as for a file. It does not follow the URL. |
+| `publish https://… --no-refetch` | Adds what the URL holds now as a revision, as for a file. It records the URL on the API, and does not refetch it. |
 
 An argument that starts with `http:` or `https:` is a URL. Any other
 argument is a file.
@@ -109,7 +109,7 @@ For a URL without `--no-refetch`, see
 
 | Option                  | Meaning                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file, with the URL as `--origin-url`. The hub does not follow the URL. With a file, the command exits `2`: the hub never fetches an upload again. |
+| `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file, with the URL as `--origin-url` and `originRefetch=false`. The hub records the URL on the API, and does not refetch it. With a file, the command exits `2`: the hub never fetches an upload again. |
 | `--public`              | Makes a missing API public, or changes the API to public before the publish.                                                                                                         |
 | `--private`             | Makes a missing API private, or changes the API to private before the publish. Without a flag, a missing API is private too.                                                         |
 | `--origin-url <url>`    | For a file: the URL where these bytes are available. The command sends it on both routes. The revisions route records it as the revision source. The create route records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. With a URL, the command exits `2`: the URL is the origin. |
@@ -403,7 +403,8 @@ failure to [set the live source](#set-the-live-source), but with no
 the API. The hub fetches the URL before it answers, and then checks it
 again for changes. The options are the options of
 [`publish`](#publish-fileurl). With `--no-refetch`, the command uploads
-the URL as a revision and does not set the live source.
+the URL as a revision and does not set the live source. The hub records
+the URL on the API, and does not refetch it.
 
 The command calls `POST /v1/apis/{account}/{api}/sources` with the
 body `{ "url": "<url>", "refetchEnabled": true }`. The hub makes the
