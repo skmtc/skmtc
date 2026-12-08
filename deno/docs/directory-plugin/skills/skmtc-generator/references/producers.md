@@ -250,12 +250,41 @@ the large constructor of rule 1.
 (`new Constraint({ keyword: 'minLength', value })`), and
 `Constraint.toString()` writes the wording.
 
-Core gives a keyword that the schema leaves out as `nothing`. Test a
-value from core for absence with `Nothing.is`. A truthiness test
-(`x ? … : ''`, `x || undefined`) leaves out `minimum: 0` and
-`default: false`, which must render. A `title`, `description` or
-`summary` that is empty is `nothing`, and core removes the whitespace
-around a text.
+Core gives each keyword and text that the document can leave out as a
+`Maybe<T>`: a `Present` that holds the value, or `nothing`. A `title`,
+`description` or `summary` that is empty is `nothing`, and core removes
+the whitespace around a text.
+
+Do not test a `Maybe`. Call one of its three methods:
+
+| You want | Write |
+|---|---|
+| A part that exists only when the value does | `schema.minimum.map((value) => new Constraint({ context, name: 'gte', value }))` |
+| A second source when the first is absent | `operation.summary.or(operation.description)` |
+| A plain value in each case | `schema.enums.map((values) => values.length).valueOr(0)` |
+
+- `map` calls its function for a present value only. Thus the
+  constructor of the part runs, and registers its imports, only when
+  the part exists.
+- When the function gives `nothing`, `map` gives `nothing`. Put a
+  condition on the value inside the function:
+  `text.map((text) => (text.length > 80 ? nothing : new Label({ context, text })))`.
+- A snippet is a `Maybe` of its own class. A condition of your own
+  needs no wrapper: `this.force = confirm ? new ForceOption({ context }) : nothing`
+  is a `Maybe<ForceOption>`.
+- For a value of your own that can be `undefined`, such as an
+  enrichment, start with `Maybe.fromUndefined(value)`.
+- A `Maybe` renders in a template: `nothing` writes `''`. The `List` of
+  `@skmtc/core` leaves out an item that is `nothing`, with its separator.
+
+**Wrong.** A truthiness test (`x ? … : ''`, `x || undefined`), `??`,
+`=== undefined`, `typeof x` or `Array.isArray(x)` on a `Maybe`. A
+`Present` and `nothing` are objects, so each of these compiles and gives
+the wrong answer. A truthiness test on the plain value is wrong too: it
+leaves out `minimum: 0` and `default: false`, which must render.
+
+When a class must read the value itself, such as a ts-pattern arm on
+`enums`, the value is in `inner`: `{ enums: { inner: P.array() } }`.
 
 ## 9. One class reads the document for several producers
 

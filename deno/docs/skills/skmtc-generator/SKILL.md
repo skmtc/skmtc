@@ -294,10 +294,12 @@ If two names clash often, the fault is in the name. Change the name in
   fields.
 - **A value that the document leaves out is `nothing`.** Core gives each
   text, keyword, `default`, `example` and `enum` as `Maybe<T>`, and never
-  as `undefined`. Test it with `Nothing.is`, not with `=== undefined`, `??`
-  or a truthiness test. `0`, `false`, `''`, `null` and `[]` are values,
-  and they render. For a value of your own, such as an enrichment,
-  `undefined` is absent.
+  as `undefined`. Build from it with `map`, and give a fallback with `or`
+  or `valueOr` (`references/producers.md`, rule 8). Do not test it with
+  `=== undefined`, `??`, `Array.isArray` or a truthiness test. `0`,
+  `false`, `''`, `null` and `[]` are values, and they render. For a value
+  of your own, such as an enrichment, `undefined` is absent: make it a
+  `Maybe` with `Maybe.fromUndefined`.
 - **Name an operation from its method and path**, with core's
   `toEndpointName`. `operationId` is the document author's and changes
   without notice.

@@ -228,9 +228,12 @@ class OasString {
 }
 ```
 
-A constraint that the schema leaves out is `nothing`, never `undefined`.
-Test it with `Nothing.is`. A truthiness test is wrong for two reasons:
-`nothing` is an object, and `0` is a limit.
+A constraint that the schema leaves out is `nothing`, never `undefined`. A
+constraint that the schema gives is a `Present`, with the value in `inner`.
+Build from a constraint with `map`, and get a plain value with `valueOr`:
+`schema.minLength.map(value => new MinLength({ context, value }))`. A
+truthiness test is wrong for two reasons: a `Present` and `nothing` are
+objects, and `0` is a limit.
 
 `nullable` tells you if the value can be null. Do not look for `null` in
 `enums` to find out. A nullable schema is nullable whether its `enums`

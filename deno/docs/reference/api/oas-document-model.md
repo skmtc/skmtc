@@ -78,21 +78,25 @@ class stores the values it gets, and its constructor does not accept
 `undefined` for a `Maybe` input.
 
 To make an instance yourself, in a generator or in a test, give each `Maybe`
-input a value or `nothing`. Each class has a `filler` constant with all its
+input a `Present` or `nothing`. Each class has a `filler` constant with all its
 `Maybe` inputs as `nothing`. Put it first, then add the inputs that you set:
 
 ```ts
 new OasString(OasString.filler)
-new OasString({ ...OasString.filler, format: 'email' })
+new OasString({ ...OasString.filler, format: new Present('email') })
 ```
 
 You cannot change `filler`. The class stores a text as you give it, so trim
 the text first if it can have whitespace around it.
 
-`nothing` renders `''` in a template literal. Test for it with `Nothing.is`,
-not with a truthiness test: `nothing` is an object. `toJSON()` leaves the
-field out. An `OasRef` keeps these keywords as written, because
-`description: ''` next to a reference removes the target's description.
+A `Maybe` renders in a template literal: a `Present` writes its value, and
+`nothing` writes `''`. Do not test a `Maybe` with a truthiness test, `===` or
+`Array.isArray`: a `Present` and `nothing` are objects. Call `map`, `or` or
+`valueOr`, which
+[Stringable composition](../../concepts/stringable-composition.md) describes.
+`toJSON()` writes the value of a `Present` and leaves a `nothing` field out.
+An `OasRef` keeps these keywords as written, because `description: ''` next to
+a reference removes the target's description.
 
 #### `operations: OasOperation[]`
 

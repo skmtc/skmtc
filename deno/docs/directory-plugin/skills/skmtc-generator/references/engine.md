@@ -358,8 +358,10 @@ rules are in `typescript.md`.
 | Edits to the output are gone | Change the generator |
 | The router sends a custom value to the wrong class | `schema.type === 'custom'` is a real case of the router |
 | `null` passes a guard for an optional value | `!== undefined` lets `null` pass. Test both |
-| A test with `=== undefined` on a field from core never matches | Core gives a value that the document leaves out as `nothing`. Test it with `Nothing.is` |
-| `new OasString({ format: 'email' })` does not compile | The constructor needs each `Maybe` input. Spread the constant first: `{ ...OasString.filler, format: 'email' }` |
+| A test with `=== undefined` on a field from core never matches | Core gives a value that the document leaves out as `nothing`. Use `map`, `or` or `valueOr` on the field |
+| `Array.isArray(schema.enums)` or `typeof schema.format === 'string'` is always false, or a ts-pattern arm such as `{ format: 'binary' }` never matches | A value that is present is a `Present`. Use `map` or `valueOr`. In a pattern, match the value in `inner`: `{ format: { inner: 'binary' } }` |
+| `Property 'length' does not exist on type 'Present<…>'` | Read the value through `map` or `valueOr`: `schema.enums.map((values) => values.length)` |
+| `new OasString({ format: 'email' })` does not compile | The constructor needs each `Maybe` input, and a value as a `Present`. Spread the constant first: `{ ...OasString.filler, format: new Present('email') }` |
 | A `ref` built from a string of your own | Use the peer's two doors |
 | `DanglingRefError` from `insertModel`, `resolve()` or an accessor such as `toParams()` | A `$ref` names nothing, and `settings.parse.danglingRefs` (old name `settings.system`, deprecated) lists its kind. Catch it where you insert or resolve that kind (for parameters, resolve each entry of `operation.toEffectiveParameters()`), test it with `DanglingRefError.is(error)` (your bundle can have another copy of core, so `instanceof` can be false), throw any other error again, and render a fallback or fail the item. By default (`[]`) the parser removes what holds such a `$ref`, and you do not see it |
 | Your code reads fields of a peer's value other than its definition and name | Those fields are private to the peer and change without notice |
