@@ -251,19 +251,19 @@ const runApiUpload = async ({
       ...target
     })
 
+  // A linked repository token may only send the two upload routes: it can
+  // neither read nor change visibility, and never retries a 404 as a create.
+  // With a flag the create route publishes when the visibility matches, and
+  // answers 409 when it differs.
+  if (auth.tokenSource === 'oidc') return await publish(visibility)
+
   const step = await toVisibilityStep({ api, visibility, token: auth.token, ...target })
   if (step.type === 'failed') return { ...step, ...target }
-
-  // A linked repository token never creates an API: the revisions route
-  // answers its 404 with the first-publish hint.
-  const mayCreate = auth.tokenSource === 'explicit'
-  if (step.type === 'missing' && mayCreate) return await create(publish, visibility)
+  if (step.type === 'missing') return await create(publish, visibility)
 
   const published = await publish(undefined)
   // A 404 after a read that found the API is reported as it is, with any change made.
-  if (isNotFound(published) && step.type === 'skipped' && mayCreate) {
-    return await create(publish, visibility)
-  }
+  if (isNotFound(published) && step.type === 'skipped') return await create(publish, visibility)
   return withNote(published, step.type === 'exists' ? step.change : undefined)
 }
 

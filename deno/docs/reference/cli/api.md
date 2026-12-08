@@ -160,8 +160,10 @@ Before the first run:
   that run does not match.
 - The API must exist. A linked repository token never makes an API, so
   the first publish needs `skmtc login` or a PAT. A linked repository
-  token cannot change the visibility. When `--public` or `--private`
-  differs from the API, the command fails with `forbidden`.
+  token cannot read or change the visibility. With `--public` or
+  `--private`, the command sends the document to `POST /v1/apis/publish`.
+  A flag that matches the API publishes. A flag that differs fails with
+  `conflict`, from the hub's `409`.
 - A linked repository token cannot add a source. With `--origin-url`,
   or a URL with `--no-refetch`, the command fails with `bad-request`
   before it gets an OIDC token. A URL without `--no-refetch` needs
