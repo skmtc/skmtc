@@ -1,4 +1,4 @@
-import { fromUndefined, type Maybe, nothing, type OasParameter, type OasSchema } from '@skmtc/core'
+import { Maybe, nothing, type OasParameter, type OasSchema } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
@@ -256,7 +256,7 @@ export class CliParameterField extends CliField {
       name: name.words,
       named: name.named,
       short: override.short,
-      description: fromUndefined(override.description).or(document.description),
+      description: Maybe.fromUndefined(override.description).or(document.description),
       required,
       mandatory: required,
       deprecated: document.deprecated,
@@ -352,7 +352,7 @@ export class CliPropertyField extends CliField {
       name: name.words,
       named: name.named,
       short: override.short,
-      description: fromUndefined(override.description).or(document.description),
+      description: Maybe.fromUndefined(override.description).or(document.description),
       required: override.required ?? required,
       mandatory: false,
       deprecated: document.deprecated,

@@ -1,4 +1,4 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from '@/oas/array/Array.ts'
@@ -191,7 +191,7 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
           title: toProse(title),
           description: toProse(description),
           nullable,
-          defaultValue: fromUndefined(defaultValue),
+          defaultValue: Maybe.fromUndefined(defaultValue),
           items: stackTrail.trace('items', st => {
             // An array schema with no `items` is invalid OAS but must not
             // kill the run (fail open): log the issue and treat the items
@@ -212,11 +212,11 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
             return toSchemaV3({ schema: items, stackTrail: st, context })
           }),
           extensionFields,
-          example: fromUndefined(example),
+          example: Maybe.fromUndefined(example),
           uniqueItems,
-          maxItems: fromUndefined(maxItems),
-          minItems: fromUndefined(minItems),
-          enums: fromUndefined(enums),
+          maxItems: Maybe.fromUndefined(maxItems),
+          minItems: Maybe.fromUndefined(minItems),
+          enums: Maybe.fromUndefined(enums),
           readOnly,
           writeOnly,
           deprecated

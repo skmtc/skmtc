@@ -1,6 +1,5 @@
-import { fromUndefined, nothing, Present } from '@/dsl/Nothing.ts'
+import { nothing, Present, Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
@@ -200,16 +199,16 @@ export class OasInteger<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(this.example),
       nullable,
       format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,
-      enums: fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),
-      multipleOf: fromUndefined(ref?.multipleOf).or(this.multipleOf),
-      maximum: fromUndefined(ref?.maximum).or(this.maximum),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),
+      multipleOf: Maybe.fromUndefined(ref?.multipleOf).or(this.multipleOf),
+      maximum: Maybe.fromUndefined(ref?.maximum).or(this.maximum),
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
-      minimum: fromUndefined(ref?.minimum).or(this.minimum),
+      minimum: Maybe.fromUndefined(ref?.minimum).or(this.minimum),
       exclusiveMinimum: ref?.exclusiveMinimum ?? this.exclusiveMinimum,
-      default: fromUndefined(toSiblingValue(ref?.default, isIntegerValue, nullable)).or(this.default),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isIntegerValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,

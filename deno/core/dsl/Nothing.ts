@@ -162,12 +162,17 @@ export const nothing: Nothing = new Nothing()
 /** A {@link Present} value of type `T`, or {@link Nothing} when it is absent. */
 export type Maybe<T> = Present<T> | Nothing
 
-/**
- * `nothing` for `undefined`, else a {@link Present} of the value (Effect's
- * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values.
- */
-export const fromUndefined = <T>(value: T | undefined): Maybe<T> => {
-  return value === undefined ? nothing : new Present(value)
+/** The functions that make a {@link Maybe} from a value that is not one. */
+export const Maybe: {
+  /**
+   * `nothing` for `undefined`, else a {@link Present} of the value (Effect's
+   * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values.
+   */
+  fromUndefined: <T>(value: T | undefined) => Maybe<T>
+} = {
+  fromUndefined: <T>(value: T | undefined): Maybe<T> => {
+    return value === undefined ? nothing : new Present(value)
+  }
 }
 
 /**

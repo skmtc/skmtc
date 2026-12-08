@@ -1,6 +1,5 @@
-import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue } from '@/oas/schema/siblings.ts'
@@ -181,14 +180,14 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasString<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isStringValue, nullable)).or(this.example),
-      format: fromUndefined(ref?.format).or(this.format),
-      enums: fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isStringValue, nullable)).or(this.example),
+      format: Maybe.fromUndefined(ref?.format).or(this.format),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
       nullable,
-      maxLength: fromUndefined(ref?.maxLength).or(this.maxLength),
-      minLength: fromUndefined(ref?.minLength).or(this.minLength),
-      pattern: fromUndefined(ref?.pattern).or(this.pattern),
-      default: fromUndefined(toSiblingValue(ref?.default, isStringValue, nullable)).or(this.default),
+      maxLength: Maybe.fromUndefined(ref?.maxLength).or(this.maxLength),
+      minLength: Maybe.fromUndefined(ref?.minLength).or(this.minLength),
+      pattern: Maybe.fromUndefined(ref?.pattern).or(this.pattern),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isStringValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,

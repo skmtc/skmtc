@@ -1,6 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
@@ -465,19 +464,19 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasObject<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(this.example),
       externalDocs: this.externalDocs,
       properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
       required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
       additionalProperties: ref?.additionalProperties ?? this.additionalProperties,
       nullable,
-      default: fromUndefined(toSiblingValue(ref?.default, isObjectValue, nullable)).or(this.default),
-      maxProperties: fromUndefined(ref?.maxProperties).or(this.maxProperties),
-      minProperties: fromUndefined(ref?.minProperties).or(this.minProperties),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isObjectValue, nullable)).or(this.default),
+      maxProperties: Maybe.fromUndefined(ref?.maxProperties).or(this.maxProperties),
+      minProperties: Maybe.fromUndefined(ref?.minProperties).or(this.minProperties),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
-      enums: fromUndefined(toSiblingEnums(ref?.enums, isObjectValue, nullable)).or(this.enums),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isObjectValue, nullable)).or(this.enums),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

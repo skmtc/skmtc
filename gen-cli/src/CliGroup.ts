@@ -1,4 +1,4 @@
-import { fromUndefined, type GenerateContextType, type Maybe } from '@skmtc/core'
+import { type GenerateContextType, Maybe } from '@skmtc/core'
 import { List } from '@skmtc/lang-typescript'
 import { CliDescription, CliExitOverride, CliHelpAfter, CliNewCommand, CliSortHelp } from './CliCalls.ts'
 import { addChild } from './CliChildRef.ts'
@@ -34,13 +34,13 @@ export class CliGroup extends CliParent {
     const slot = new CliSlot({ context, parentPath: path.toParent(), cliName: path.name.kebab })
     // The group's help from the catalog. A group with none has no texts.
     const help: Partial<GroupHelp> = slot.parent.catalog.byKey.get(path.key) ?? {}
-    const description = fromUndefined(help.description)
+    const description = Maybe.fromUndefined(help.description)
 
     super({ context, catalog: slot.parent.catalog, children: new List([], { separator: '\n  ' }) })
 
     this.newCommand = new CliNewCommand({ context, cliName: path.name.kebab })
     this.description = description.map((text) => new CliDescription({ context, text }))
-    this.epilogue = fromUndefined(help.epilogue).map((text) => new CliHelpAfter({ context, text }))
+    this.epilogue = Maybe.fromUndefined(help.epilogue).map((text) => new CliHelpAfter({ context, text }))
     this.sortHelp = new CliSortHelp({ context })
     this.exitOverride = new CliExitOverride({ context, destinationPath: path.indexFile })
 

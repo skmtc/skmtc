@@ -1,6 +1,6 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
-import { fromUndefined, type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
@@ -259,12 +259,12 @@ export class OasUnion extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,
       members: this.members,
-      default: fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

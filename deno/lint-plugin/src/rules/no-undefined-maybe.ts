@@ -21,7 +21,7 @@ import { toInlineText, unwrapChain } from '../shared/nodes.ts'
  * The output changes with no error. The correct test is
  * `Nothing.is(schema.description)`. Where a field can also be `undefined`
  * (the keywords next to a `$ref`, `Modifiers.description`), read it through
- * `fromUndefined` first.
+ * `Maybe.fromUndefined` first.
  *
  * Deno lint has no type information, so the rule matches the field NAME.
  *
@@ -71,7 +71,7 @@ const HINT =
   'A Maybe field is `nothing` when the document leaves it out, never `undefined`, and `nothing` is ' +
   'an object, so this test gives the wrong answer with no type error. Test it with ' +
   '`Nothing.is(field)`. Where the field can also be undefined (a keyword next to a $ref, ' +
-  'Modifiers.description), read it through `fromUndefined(field)` first.'
+  'Modifiers.description), read it through `Maybe.fromUndefined(field)` first.'
 
 /** The field name when `node` reads a Maybe field by name (`a.description`, `a?.description`). */
 const toMaybeField = (node: Deno.lint.Node): string | undefined => {

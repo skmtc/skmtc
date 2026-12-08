@@ -1,6 +1,5 @@
-import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
@@ -200,14 +199,14 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isArrayValue, nullable)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isArrayValue, nullable)).or(this.example),
       items: this.items,
       nullable,
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
-      maxItems: fromUndefined(ref?.maxItems).or(this.maxItems),
-      minItems: fromUndefined(ref?.minItems).or(this.minItems),
-      enums: fromUndefined(toSiblingEnums(ref?.enums, isArrayValue, nullable)).or(this.enums),
-      defaultValue: fromUndefined(toSiblingValue(ref?.default, isArrayValue, nullable)).or(this.defaultValue),
+      maxItems: Maybe.fromUndefined(ref?.maxItems).or(this.maxItems),
+      minItems: Maybe.fromUndefined(ref?.minItems).or(this.minItems),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isArrayValue, nullable)).or(this.enums),
+      defaultValue: Maybe.fromUndefined(toSiblingValue(ref?.default, isArrayValue, nullable)).or(this.defaultValue),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,

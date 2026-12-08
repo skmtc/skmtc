@@ -1,6 +1,5 @@
 import { emptyRecord } from '@/helpers/empty.ts'
-import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -196,14 +195,14 @@ export class OasIntersection extends OasBase {
   clone(ref?: OasRef<'schema'>): OasIntersection {
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
       members: ref !== undefined && toChangedObjectKeywords(this, ref).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
-      default: fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default)
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default)
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -235,8 +234,8 @@ const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
     properties: ref.properties,
     required: ref.required,
     additionalProperties: ref.additionalProperties,
-    minProperties: fromUndefined(ref.minProperties),
-    maxProperties: fromUndefined(ref.maxProperties)
+    minProperties: Maybe.fromUndefined(ref.minProperties),
+    maxProperties: Maybe.fromUndefined(ref.maxProperties)
   })
   member.stackTrail = ref.stackTrail
 

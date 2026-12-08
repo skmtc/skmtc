@@ -1,6 +1,5 @@
-import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isBooleanValue } from '@/oas/schema/siblings.ts'
@@ -162,10 +161,10 @@ export class OasBoolean<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasBoolean<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isBooleanValue, nullable)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isBooleanValue, nullable)).or(this.example),
       nullable,
-      enums: fromUndefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable)).or(this.enums),
-      default: fromUndefined(toSiblingValue(ref?.default, isBooleanValue, nullable)).or(this.default),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable)).or(this.enums),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isBooleanValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,

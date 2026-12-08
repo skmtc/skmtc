@@ -1,4 +1,4 @@
-import { fromUndefined, type GenerateContextType, type Maybe, type OasOperation } from '@skmtc/core'
+import { type GenerateContextType, Maybe, type OasOperation } from '@skmtc/core'
 import { List, TsSnippet } from '@skmtc/lang-typescript'
 import { CliHelpAfter } from './CliCalls.ts'
 import type { ProgramSettings } from './ProgramSettings.ts'
@@ -34,7 +34,7 @@ export class CliHelpText extends TsSnippet {
   constructor({ context, operation, program, epilogue, placeholders, command }: CliHelpTextArgs) {
     super({ context })
 
-    this.epilogue = fromUndefined(epilogue).map((text) => new CliHelpAfter({ context, text }))
+    this.epilogue = Maybe.fromUndefined(epilogue).map((text) => new CliHelpAfter({ context, text }))
     this.scopes = new List(
       program.scopesOf(placeholders).map(([, { scopes }]) =>
         new CliHelpAfter({

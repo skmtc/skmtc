@@ -1,7 +1,6 @@
-import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
@@ -101,7 +100,7 @@ export class OasUnknown extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
-      example: fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       nullable,
     })
     copy.stackTrail = this.stackTrail

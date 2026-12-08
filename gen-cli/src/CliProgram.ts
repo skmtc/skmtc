@@ -1,4 +1,4 @@
-import { fromUndefined, type GenerateContextType, List as Words, type Maybe } from '@skmtc/core'
+import { type GenerateContextType, List as Words, Maybe } from '@skmtc/core'
 import { createVariable, defineAndRegister, List } from '@skmtc/lang-typescript'
 import { CliApi } from './CliApi.ts'
 import {
@@ -74,7 +74,7 @@ export class CliProgram extends CliParent {
           context,
           cliName: option,
           short,
-          description: `${new Words([fromUndefined(description), `(else ${env})`], ' ')}`,
+          description: `${new Words([Maybe.fromUndefined(description), `(else ${env})`], ' ')}`,
         })
       ),
       { separator: '\n  ' },

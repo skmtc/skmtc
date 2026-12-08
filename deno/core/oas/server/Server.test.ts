@@ -1,5 +1,5 @@
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
-import { nothing, fromUndefined } from '@/dsl/Nothing.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServer } from './Server.ts'
 import { OasServerVariable } from '../serverVariable/ServerVariable.ts'
@@ -9,7 +9,7 @@ const createServerVariable = (defaultValue: string, enums?: string[]): OasServer
   return new OasServerVariable({
     ...OasServerVariable.filler,
     default: defaultValue,
-    enums: fromUndefined(enums)
+    enums: Maybe.fromUndefined(enums)
   })
 }
 

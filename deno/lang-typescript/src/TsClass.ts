@@ -1,4 +1,4 @@
-import { fromUndefined, type Stringable } from '@skmtc/core'
+import { type Stringable, Maybe } from '@skmtc/core'
 import { withDescription } from './withDescription.ts'
 import { List } from './List.ts'
 import type { TsHeritage } from './TsHeritage.ts'
@@ -78,7 +78,7 @@ export class TsProperty {
     const initializer = this.value === undefined ? '' : ` = ${this.value}`
 
     return withDescription(`${prefix}${this.name}${optional}${annotation}${initializer};`, {
-      description: fromUndefined(this.description)
+      description: Maybe.fromUndefined(this.description)
     })
   }
 }
@@ -136,7 +136,7 @@ export class TsMethod {
 
     return withDescription(
       `${prefix}${this.name}${List.toParams(this.parameters)}${annotation}${toBodyBlock(this.body)}`,
-      { description: fromUndefined(this.description) }
+      { description: Maybe.fromUndefined(this.description) }
     )
   }
 }
@@ -175,7 +175,7 @@ export class TsConstructor {
     return withDescription(
       `${prefix}constructor${List.toParams(this.parameters)}${toBodyBlock(this.body)}`,
       {
-        description: fromUndefined(this.description)
+        description: Maybe.fromUndefined(this.description)
       }
     )
   }

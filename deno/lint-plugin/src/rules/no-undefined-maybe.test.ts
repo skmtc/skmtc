@@ -55,7 +55,7 @@ Deno.test('no-undefined-maybe: silent on the correct tests', () => {
   const source = `const a = Nothing.is(schema.description)
     const b = Array.isArray(schema.enums)
     const c = schema.default === null
-    const d = fromUndefined(ref.description)
+    const d = Maybe.fromUndefined(ref.description)
     const e = schema?.description
     const f = \`\${schema.description}\``
   assertEquals(lint(RULE, source), [])

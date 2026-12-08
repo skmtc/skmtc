@@ -1,4 +1,4 @@
-import { fromUndefined } from '@/dsl/Nothing.ts'
+import { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -135,15 +135,15 @@ export const toParsedInteger = <Nullable extends boolean | undefined>({
           title: toProse(title),
           description: toProse(description),
           nullable,
-          format: fromUndefined(format),
-          enums: fromUndefined(enums),
-          example: fromUndefined(example),
-          multipleOf: fromUndefined(multipleOf),
-          maximum: fromUndefined(maximum),
+          format: Maybe.fromUndefined(format),
+          enums: Maybe.fromUndefined(enums),
+          example: Maybe.fromUndefined(example),
+          multipleOf: Maybe.fromUndefined(multipleOf),
+          maximum: Maybe.fromUndefined(maximum),
           exclusiveMaximum,
-          minimum: fromUndefined(minimum),
+          minimum: Maybe.fromUndefined(minimum),
           exclusiveMinimum,
-          default: fromUndefined(defaultValue),
+          default: Maybe.fromUndefined(defaultValue),
           readOnly,
           writeOnly,
           extensionFields,
