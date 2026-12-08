@@ -122,7 +122,9 @@ skmtc api @acme/pets source                        # the URL the hub fetches, or
 prints the error. A missing API is created, from the file or the URL,
 private unless you pass `--public`. Without a flag, an existing API
 keeps its visibility; `--public` or `--private` changes it before the
-publish. `--no-refetch` with a file is a usage error.
+publish. `--no-refetch` with a file is a usage error. A URL that
+another API already has creates nothing: the command exits 1 with
+`conflict` and names that API.
 
 <!-- topic start: The two commands to run first in a workspace -->
 ## First steps in a workspace

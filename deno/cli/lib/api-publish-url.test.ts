@@ -381,6 +381,87 @@ Deno.test('publish <url> --public - an import the token may not make names write
   assertStringIncludes(run.stderr, 'The token needs the write:catalog scope')
 })
 
+/** An `ImportApiResult` for the API `slug` of `acme`. */
+const importedAs = (
+  slug: string,
+  { isNewApi, deduped }: { isNewApi: boolean; deduped: boolean }
+): unknown => ({
+  api: { owner: { handle: 'acme' }, slug },
+  revision: {
+    contentRef: '1a2b3c4d5e6f',
+    htmlUrl: `https://skmtc.dev/acme/apis/${slug}/revisions/1a2b3c4d5e6f`
+  },
+  deduped,
+  isNewApi,
+  diffsPending: false
+})
+
+/** `@acme/pets` is missing, and the import answers `answer`. */
+const importAnswers =
+  (answer: unknown) =>
+  (call: Call): Response =>
+    call.url === IMPORT_URL ? json(answer, 201) : notFound()
+
+for (const args of [
+  ['publish', URL_INPUT],
+  ['publish', URL_INPUT, '--public'],
+  ['source', URL_INPUT]
+]) {
+  const name = args.join(' ').replace(URL_INPUT, '<url>')
+
+  Deno.test(`${name} - an import that answers for another API fails and says nothing was created`, async () => {
+    const { run } = await runCli(
+      [...args, '--token', 'pat-123'],
+      importAnswers(importedAs('petstore', { isNewApi: false, deduped: true }))
+    )
+
+    assertEquals(run.exitCode, 1)
+    assertStringIncludes(
+      run.stderr,
+      `Publish failed (conflict): ${URL_INPUT} already belongs to @acme/petstore: @acme/pets was not created.\n`
+    )
+    assertEquals(run.stderr.includes('new revision'), false)
+    assertEquals(run.stdout, '')
+  })
+}
+
+Deno.test('publish <url> --json - a new revision of another API is reported with the conflict', async () => {
+  const { run } = await runCli(
+    ['publish', URL_INPUT, '--json', '--token', 'pat-123'],
+    importAnswers(importedAs('petstore', { isNewApi: false, deduped: false }))
+  )
+
+  assertEquals(run.exitCode, 1)
+  assertEquals(JSON.parse(run.stdout), {
+    type: 'failed',
+    code: 'conflict',
+    message: `${URL_INPUT} already belongs to @acme/petstore: @acme/pets was not created. The hub added a new revision to @acme/petstore.`,
+    origin: HUB,
+    env: 'production'
+  })
+})
+
+Deno.test('publish <url> - an import answer that differs only in case is the same API', async () => {
+  const { run } = await runCli(
+    ['publish', URL_INPUT, '--token', 'pat-123'],
+    importAnswers(importedAs('Pets', { isNewApi: false, deduped: true }))
+  )
+
+  assertEquals(run.exitCode, 0)
+  assertStringIncludes(run.stdout, 'Published @acme/Pets revision 1a2b3c4d5e6f')
+})
+
+Deno.test('publish <url> - a new API under the hub spelling of the slug is a success', async () => {
+  // The hub slugifies the requested slug: `@acme/Pet_Store` is made as `pet-store`.
+  const { run } = await runCli(
+    ['publish', URL_INPUT, '--token', 'pat-123'],
+    importAnswers(importedAs('pet-store', { isNewApi: true, deduped: false }))
+  )
+
+  assertEquals(run.exitCode, 0)
+  assertStringIncludes(run.stdout, 'created API @acme/pet-store (private)')
+})
+
 Deno.test('publish <url> - with no token exits 2 and sends no request', async () => {
   const { run, calls } = await runCli(['publish', URL_INPUT], () => json(apiSource))
 

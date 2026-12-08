@@ -439,6 +439,29 @@ export const apiPublishHeadless = async ({
 const IMPORT_TIMEOUT_MS = 120_000
 
 /**
+ * For a URL that another API already has, the import answers with that API
+ * and creates nothing. A new API is not checked: the hub may respell its slug.
+ */
+const toImportOfRequested = (
+  result: ApiPublishResult,
+  url: string,
+  api: Scoped
+): ApiPublishResult => {
+  if (result.type !== 'published' || result.created) return result
+  const requested = `@${api.account}/${api.slug}`
+  const answered = `@${result.api.account}/${result.api.slug}`
+  if (requested.toLowerCase() === answered.toLowerCase()) return result
+  const added = result.deduped ? '' : ` The hub added a new revision to ${answered}.`
+  return {
+    type: 'failed',
+    code: 'conflict',
+    message: `${url} already belongs to ${answered}: ${requested} was not created.${added}`,
+    origin: result.origin,
+    env: result.env
+  }
+}
+
+/**
  * Create the API `api` from `url` with `POST /v1/apis/import`; the hub
  * fetches the URL before it answers. Needs a token with write:catalog.
  */
@@ -478,7 +501,7 @@ export const apiImportHeadless = async ({
       })
     }
     const body: unknown = await res.json().catch(rethrowTimeout)
-    return toPublished(body, res.status, { origin, env })
+    return toImportOfRequested(toPublished(body, res.status, { origin, env }), url, api)
   } catch (err) {
     return {
       type: 'failed',
