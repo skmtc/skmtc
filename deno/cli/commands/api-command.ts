@@ -1,6 +1,7 @@
 import { Command, EnumType } from '@cliffy/command'
 import { HUB_ENVS, type HubEnv } from '@/lib/hub-env.ts'
-import { API_VISIBILITIES, type ApiVisibility } from '@/lib/api-publish-headless.ts'
+import { API_VISIBILITIES, type ApiVisibility, isPublishUrl } from '@/lib/api-publish-headless.ts'
+import { failWithInvalidArg } from '@/lib/strict-mode.ts'
 import { API_REF_PLACEHOLDER } from '@/lib/api-ref-arguments.ts'
 import {
   API_OPTION_DESCRIPTION,
@@ -58,17 +59,29 @@ const renderApiActions: ApiActions = {
   }
 }
 
-/** `source <url>` and `source set <url>`: `publish <url>`, which follows the URL. */
-const toPublishUrlArgs = ({
-  url,
-  ...flags
-}: HubFlags & { url: string | undefined }): Parameters<ApiActions['publish']>[0] => ({
-  ...flags,
-  input: url,
-  visibility: undefined,
-  originUrl: undefined,
-  refetch: true
-})
+/**
+ * `source <url>` and `source set <url>`: `publish <url>`, which follows the
+ * URL. An argument that is not a URL fails: these forms never upload a file.
+ */
+const publishUrl = async (
+  publish: ApiActions['publish'],
+  { url, ...flags }: HubFlags & { url: string | undefined }
+): Promise<void> => {
+  if (url !== undefined && !isPublishUrl(url)) {
+    return failWithInvalidArg({
+      message: `"${url}" is not an http(s) URL. To upload a file, use publish <file>`,
+      usage: `skmtc api ${API_REF_PLACEHOLDER} publish <url>`,
+      example: 'skmtc api @acme/pets publish https://petstore.example.com/openapi.json'
+    })
+  }
+  await publish({
+    ...flags,
+    input: url,
+    visibility: undefined,
+    originUrl: undefined,
+    refetch: true
+  })
+}
 
 /**
  * A subcommand of `api`. Its help shows the API ref before the command
@@ -182,9 +195,14 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESCRIPTION)
     .action(async ({ json, input, api, token, env }, url) => {
-      await actions.publish(
-        toPublishUrlArgs({ url, api, token, env, jsonFlag: json, noInputFlag: input === false })
-      )
+      await publishUrl(actions.publish, {
+        url,
+        api,
+        token,
+        env,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
     })
 
   // `source <url>` is a hidden form of `publish <url>`: the usage line
@@ -206,7 +224,7 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
       const flags = { api, token, env, jsonFlag: json, noInputFlag: input === false }
       await (url === undefined
         ? actions.source(flags)
-        : actions.publish(toPublishUrlArgs({ ...flags, url })))
+        : publishUrl(actions.publish, { ...flags, url }))
     })
     .command('set', apiSourceSetCommand)
 

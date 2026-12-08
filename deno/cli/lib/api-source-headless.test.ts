@@ -448,7 +448,7 @@ Deno.test('renderApiPublish <url> - success exits 0 and prints the live source f
   )
 })
 
-Deno.test('renderApiPublish <url> - afailed first fetch exits 0 and prints lastError', async () => {
+Deno.test('renderApiPublish <url> - a failed first fetch exits 0 and prints lastError', async () => {
   await withTerminal(() =>
     withFetch(
       () => json(apiSource({ lastStatus: 'error', lastError: 'fetch failed: 404 Not Found' })),
@@ -462,7 +462,7 @@ Deno.test('renderApiPublish <url> - afailed first fetch exits 0 and prints lastE
   )
 })
 
-Deno.test('renderApiPublish <url> - asource the hub did not make live exits 1 and does not say now follows', async () => {
+Deno.test('renderApiPublish <url> - a source the hub did not make live exits 1 and does not say now follows', async () => {
   await withTerminal(() =>
     withFetch(
       () => json(apiSource({ isPrimary: false })),
@@ -479,7 +479,7 @@ Deno.test('renderApiPublish <url> - asource the hub did not make live exits 1 an
   )
 })
 
-Deno.test('renderApiPublish <url> - a403 exits 1 and prints the hint and the authz detail', async () => {
+Deno.test('renderApiPublish <url> - a 403 exits 1 and prints the hint and the authz detail', async () => {
   await withTerminal(() =>
     withFetch(
       () =>
@@ -500,7 +500,7 @@ Deno.test('renderApiPublish <url> - a403 exits 1 and prints the hint and the aut
   )
 })
 
-Deno.test('renderApiPublish <url> - a422 exits 1 and prints the hub message', async () => {
+Deno.test('renderApiPublish <url> - a 422 exits 1 and prints the hub message', async () => {
   await withTerminal(() =>
     withFetch(
       () => json({ message: 'this URL is already a source of the API' }, 422),
@@ -513,7 +513,7 @@ Deno.test('renderApiPublish <url> - a422 exits 1 and prints the hub message', as
   )
 })
 
-Deno.test('renderApiPublish <url> - ahub that never answers exits 1 as network', async () => {
+Deno.test('renderApiPublish <url> - a hub that never answers exits 1 as network', async () => {
   await withTerminal(() =>
     withNeverAnsweringFetch(async () => {
       // The real timeout is 120 s: stub it so the request ends at once.

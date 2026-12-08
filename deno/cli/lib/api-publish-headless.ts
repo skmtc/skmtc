@@ -357,6 +357,19 @@ export const isPublishUrl = (input: string): boolean => {
 }
 
 /**
+ * The last segment of the path of `url`, decoded, or `openapi.json` as for
+ * a file. The hub reads the extension to tell JSON from YAML.
+ */
+export const toUrlFilename = (url: string): string => {
+  const segment = new URL(url).pathname.split('/').pop() ?? ''
+  try {
+    return decodeURIComponent(segment) || 'openapi.json'
+  } catch {
+    return segment || 'openapi.json'
+  }
+}
+
+/**
  * Download `url` and take its file name, for `publish <url> --no-refetch`.
  * The caller downloads it before any sign-in, as it reads a file.
  */
@@ -378,9 +391,7 @@ export const downloadPublishUrl = async (
       }
     }
     const bytes = new Uint8Array(await res.arrayBuffer())
-    // The hub reads the extension to tell JSON from YAML.
-    const filename = new URL(url).pathname.split('/').pop() || 'openapi.json'
-    return { type: 'read', bytes, filename }
+    return { type: 'read', bytes, filename: toUrlFilename(url) }
   } catch (err) {
     return {
       type: 'failed',

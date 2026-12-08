@@ -1,6 +1,6 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { join } from '@std/path/join'
-import { isPublishUrl } from '@/lib/api-publish-headless.ts'
+import { isPublishUrl, toUrlFilename } from '@/lib/api-publish-headless.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 import { withCapturedExit } from '@/tests/mocks/exit.mock.ts'
 import { parseApiCli } from '@/tests/mocks/api-cli.mock.ts'
@@ -105,6 +105,14 @@ Deno.test('isPublishUrl - only an http: or https: argument is a URL', () => {
   assertEquals(isPublishUrl('C:\\schemas\\openapi.yaml'), false)
   assertEquals(isPublishUrl('file:///tmp/openapi.yaml'), false)
   assertEquals(isPublishUrl('ftp://x.test/openapi.yaml'), false)
+})
+
+Deno.test('toUrlFilename - the decoded last path segment, else openapi.json', () => {
+  assertEquals(toUrlFilename('https://x.test/specs/openapi.yaml?ref=main'), 'openapi.yaml')
+  assertEquals(toUrlFilename('https://x.test/specs/my%20api.yaml'), 'my api.yaml')
+  assertEquals(toUrlFilename('https://x.test/specs/'), 'openapi.json')
+  assertEquals(toUrlFilename('https://x.test'), 'openapi.json')
+  assertEquals(toUrlFilename('https://x.test/bad%E0%A4%A.yaml'), 'bad%E0%A4%A.yaml')
 })
 
 // --- publish <url>: the hub follows the URL ---------------------------------------
@@ -279,6 +287,21 @@ Deno.test('publish <file> --no-refetch - is a usage error, exit 2, and sends no 
   assertStringIncludes(run.stderr, '--no-refetch needs a URL')
   assertEquals(calls, [])
 })
+
+for (const form of [
+  ['source', 'openapi.json'],
+  ['source', 'set', 'openapi.json']
+]) {
+  Deno.test(`${form.join(' ')} - the hidden alias refuses a file, exit 2, and sends no request`, async () => {
+    const { run, calls } = await runCli([...form, '--token', 'pat-123'], () =>
+      json(imported({ isNewApi: false }))
+    )
+
+    assertEquals(run.exitCode, 2)
+    assertStringIncludes(run.stderr, '"openapi.json" is not an http(s) URL')
+    assertEquals(calls, [])
+  })
+}
 
 Deno.test('publish <url> --origin-url - is a usage error, exit 2, and sends no request', async () => {
   const { run, calls } = await runCli(

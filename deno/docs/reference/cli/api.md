@@ -21,7 +21,8 @@ The command also accepts the API as the `--api <ref>` option, as in
 `skmtc/publish-action` GitHub Action and many CI workflows use this
 form. `skmtc api @acme/pets source <url>` and
 `skmtc api source set <url> --api @acme/pets` are older forms of
-`skmtc api @acme/pets publish <url>`. The help does not show these
+`skmtc api @acme/pets publish <url>`. They accept only an `http:` or
+`https:` URL, and exit `2` for a file. The help does not show these
 forms.
 
 When you give the API after `api` and also with `--api`, the two values
