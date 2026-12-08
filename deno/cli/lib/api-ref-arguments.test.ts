@@ -79,6 +79,21 @@ Deno.test('toApiRefArguments - a different ref given with --api is a conflict th
   }
 })
 
+Deno.test('toApiRefArguments - with -h or --help the ref is dropped, as help stands alone', () => {
+  assertEquals(
+    toApiRefArguments(['api', '@acme/pets', 'publish', '--help']),
+    parsed(['api', 'publish', '--help'])
+  )
+  assertEquals(
+    toApiRefArguments(['api', '@acme/pets', 'link', '-h']),
+    parsed(['api', 'link', '-h'])
+  )
+  assertEquals(
+    toApiRefArguments(['api', '@acme/pets', 'source', '--', '--help']),
+    parsed(['api', 'source', '--api', '@acme/pets', '--', '--help'])
+  )
+})
+
 Deno.test('toApiRefArguments - reads no --api after a --', () => {
   assertEquals(
     toApiRefArguments(['api', '@acme/pets', 'source', '--', '--api', '@acme/birds']),

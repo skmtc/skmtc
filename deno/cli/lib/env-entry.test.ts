@@ -381,3 +381,15 @@ Deno.test('mod.ts - the usage line of an api command names skmtc and puts the AP
   assertStringIncludes(stdout, 'Usage: skmtc api <@account/slug> publish [file]')
   assertEquals(code, 0)
 })
+
+Deno.test('mod.ts - --help after an API ref prints the help and exits 0', async () => {
+  for (const command of ['publish', 'link', 'source']) {
+    const { code, stdout, stderr } = await runCli(['api', '@acme/pets', command, '--help'], {
+      NO_COLOR: '1'
+    })
+
+    assertStringIncludes(stdout, `Usage: skmtc api <@account/slug> ${command}`)
+    assertEquals(stderr, '')
+    assertEquals(code, 0)
+  }
+})

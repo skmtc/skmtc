@@ -26,6 +26,13 @@ const toApiOptionValues = (args: string[]): string[] => {
   })
 }
 
+/** Whether `args` has `-h` or `--help` before any `--`. */
+const toAsksForHelp = (args: string[]): boolean => {
+  const end = args.indexOf('--')
+  const options = end === -1 ? args : args.slice(0, end)
+  return options.includes('-h') || options.includes('--help')
+}
+
 /**
  * The number of subcommand words at `start`: `publish`, `link` or `source`,
  * and `source set`, the older form of `source <url>`.
@@ -40,7 +47,8 @@ const toSubcommandLength = (args: string[], start: number): number => {
  * Move the word after `api` to `--api <word>` right after the subcommand
  * when the word starts with `@`, so that no option before it reads it as
  * its value. Any other word, such as `publish`, stays where it is. With no
- * subcommand the ref is dropped, and `api` prints its usage. A ref given
+ * subcommand the ref is dropped, and `api` prints its usage; with `--help`
+ * it is dropped too, as help needs no API. A ref given
  * again with `--api` and the same value is given once; with a different
  * value it is a conflict.
  */
@@ -65,7 +73,8 @@ export const toApiRefArguments = (args: string[]): ApiRefArguments => {
 
   const subcommandLength = toSubcommandLength(rest, commandIndex + 1)
 
-  if (flagged.length > 0 || subcommandLength === 0) {
+  // Cliffy's help option stands alone, so an added --api would make it fail.
+  if (flagged.length > 0 || subcommandLength === 0 || toAsksForHelp(rest)) {
     return { type: 'parsed', args: rest }
   }
 
