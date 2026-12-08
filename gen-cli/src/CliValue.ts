@@ -1,4 +1,4 @@
-import { type GenerateContextType, type Maybe, nothing, type OasSchema, type OasUnion } from '@skmtc/core'
+import { type GenerateContextType, type Nothing, nothing, type OasSchema, type OasUnion } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
 import type { CliField } from './CliField.ts'
@@ -67,7 +67,7 @@ type CliValueArgs = {
   /** The allowed values of an enum, as commander checks them; `undefined` for any other kind. */
   choices: string[] | undefined
   /** The call that reads or limits the value, or `nothing` when commander needs none. */
-  call: Maybe<CliChoices | CliArgParser>
+  call: CliChoices | CliArgParser | Nothing
 }
 
 /**
@@ -79,7 +79,7 @@ export class CliValue {
   kind: CliValueKind
   takesValue: boolean
   choices: string[] | undefined
-  call: Maybe<CliChoices | CliArgParser>
+  call: CliChoices | CliArgParser | Nothing
 
   constructor({ kind, takesValue, choices, call }: CliValueArgs) {
     this.kind = kind
@@ -194,13 +194,13 @@ export class CliValueChoice {
       .with({ choices: P.array() }, ({ choices }) => new CliEnumValue({ context, values: choices }))
       .with({ array: true }, () => new CliParsedValue({ ...at, kind: 'list', parser: 'collectStrings' }))
       .with(
-        { schema: { type: 'string', enums: P.array() } },
-        ({ schema }) => new CliEnumValue({ context, values: schema.enums }),
+        { schema: { type: 'string', enums: { value: P.array() } } },
+        ({ schema }) => new CliEnumValue({ context, values: schema.enums.value }),
       )
       // Spec R19: a `format: binary` body property takes `@path`. The body base
       // file reads it, so `--dry-run` can show the path without reading.
       .with(
-        { location: 'body', schema: { type: 'string', format: 'binary' } },
+        { location: 'body', schema: { type: 'string', format: { value: 'binary' } } },
         () => new CliParsedValue({ ...at, kind: 'file', parser: 'parseFilePath' }),
       )
       .with({ schema: { type: 'string' } }, () => STRING_VALUE)
@@ -251,7 +251,7 @@ class CliUnionValue {
       members.length > 0 && members.every(({ type }) => types.includes(type))
     const enums = members.map((member) =>
       match(member)
-        .with({ type: 'string', enums: P.array() }, ({ enums: values }) => values)
+        .with({ type: 'string', enums: { value: P.array() } }, ({ enums }) => enums.value)
         .otherwise(() => undefined)
     )
 

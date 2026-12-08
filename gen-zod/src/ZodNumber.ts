@@ -1,5 +1,5 @@
-import { type GenerateContextType, type GeneratorKey, type Maybe, type Modifiers, Nothing, type OasNumber } from '@skmtc/core'
-import { TsSnippet, List } from '@skmtc/lang-typescript'
+import { type GenerateContextType, type GeneratorKey, List, type Maybe, type Modifiers, type OasNumber } from '@skmtc/core'
+import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from "./applyModifiers.ts";
 import { ZodConstraint } from "./ZodConstraints.ts";
 
@@ -15,7 +15,7 @@ export class ZodNumber extends TsSnippet {
   type = "number" as const;
   modifiers: Modifiers;
   enums: Maybe<number[] | (number | null)[]>;
-  constraints: List<ZodConstraint[]>;
+  constraints: List<ZodConstraint>;
   constructor(
     { context, modifiers, schema, destinationPath, generatorKey }:
       ZodNumberArgs,
@@ -24,61 +24,28 @@ export class ZodNumber extends TsSnippet {
 
     this.modifiers = modifiers;
     this.enums = schema.enums;
-    this.constraints = new List<ZodConstraint[]>([], {
-      skipEmpty: true,
-      separator: "",
-    });
+    const minimum = schema.minimum.map((value) =>
+      new ZodConstraint({ context, name: schema.exclusiveMinimum ? "gt" : "gte", value })
+    );
+    const maximum = schema.maximum.map((value) =>
+      new ZodConstraint({ context, name: schema.exclusiveMaximum ? "lt" : "lte", value })
+    );
+    const multipleOf = schema.multipleOf.map((value) =>
+      new ZodConstraint({ context, name: "multipleOf", value })
+    );
 
-    if (!Nothing.is(schema.minimum)) {
-      if (schema.exclusiveMinimum) {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "gt", value: schema.minimum }),
-        );
-      } else {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "gte", value: schema.minimum }),
-        );
-      }
-    }
-
-    if (!Nothing.is(schema.maximum)) {
-      if (schema.exclusiveMaximum) {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "lt", value: schema.maximum }),
-        );
-      } else {
-        this.constraints.values.push(
-          new ZodConstraint({ context, name: "lte", value: schema.maximum }),
-        );
-      }
-    }
-
-    if (!Nothing.is(schema.multipleOf)) {
-      this.constraints.values.push(
-        new ZodConstraint({
-          context,
-          name: "multipleOf",
-          value: schema.multipleOf,
-        }),
-      );
-    }
+    this.constraints = new List([minimum, maximum, multipleOf], "");
 
     this.register({ imports: { zod: ["z"] }, destinationPath });
   }
 
   override toString(): string {
-    const { enums } = this;
-
-    let content: string;
-
-    if (enums && Array.isArray(enums)) {
-      content = enums.length === 1
+    const literals = this.enums.map((enums) =>
+      enums.length === 1
         ? `z.literal(${enums[0]})`
-        : `z.union([${enums.map((e) => `z.literal(${e})`).join(", ")}])`;
-      return applyModifiers(content, this.modifiers);
-    } else {
-      content = `z.number()`;
-      return applyModifiers(`${content}${this.constraints}`, this.modifiers);
-    }
+        : `z.union([${enums.map((e) => `z.literal(${e})`).join(", ")}])`
+    );
+
+    return applyModifiers(literals.valueOr(`z.number()${this.constraints}`), this.modifiers);
   }
 }

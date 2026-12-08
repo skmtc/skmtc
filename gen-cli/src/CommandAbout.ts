@@ -1,4 +1,4 @@
-import { List, type Maybe, Nothing, nothing, type OasOperation } from '@skmtc/core'
+import { List, type Maybe, type Nothing, nothing, type OasOperation, Present } from '@skmtc/core'
 import { match } from 'ts-pattern'
 import type { Availability } from './enrichments.ts'
 
@@ -28,15 +28,15 @@ export class CommandAbout {
   constructor({ operation, availability }: CommandAboutArgs) {
     const { summary, description } = operation
     const label = match(availability)
-      .returnType<Maybe<string>>()
+      .returnType<string | Nothing>()
       .with('alpha', 'beta', 'preview', 'deprecated', 'legacy', (value) => `[${value}]`)
       .otherwise(() => operation.deprecated ? '[deprecated]' : nothing)
-    const firstLine = Nothing.is(description) ? nothing : description.split('\n')[0]
-    const line = Nothing.is(summary) ? firstLine : summary
+    const firstLine = description.map((text) => text.split('\n')[0])
+    const line = summary.or(firstLine)
 
-    this.description = Nothing.is(description) ? summary : description
+    this.description = description.or(summary)
     // The label and the line, with a space between the two that are present.
     this.listed = `${new List([label, line], ' ')}`
-    this.summary = this.listed === `${this.description}` ? nothing : this.listed
+    this.summary = this.listed === `${this.description}` ? nothing : new Present(this.listed)
   }
 }

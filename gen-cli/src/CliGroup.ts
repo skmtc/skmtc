@@ -39,8 +39,8 @@ export class CliGroup extends CliParent {
     super({ context, catalog: slot.parent.catalog, children: new List([], { separator: '\n  ' }) })
 
     this.newCommand = new CliNewCommand({ context, cliName: path.name.kebab })
-    this.description = CliDescription.from({ context, text: description })
-    this.epilogue = CliHelpAfter.from({ context, text: fromUndefined(help.epilogue) })
+    this.description = description.map((text) => new CliDescription({ context, text }))
+    this.epilogue = fromUndefined(help.epilogue).map((text) => new CliHelpAfter({ context, text }))
     this.sortHelp = new CliSortHelp({ context })
     this.exitOverride = new CliExitOverride({ context, destinationPath: path.indexFile })
 

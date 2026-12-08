@@ -3,12 +3,12 @@ import { SnippetBase, type GenerateContextType } from '@skmtc/core'
 type ZodConstraintArgs = {
   context: GenerateContextType;
   name: string;
-  value: number | undefined;
+  value: number;
 };
 
 export class ZodConstraint extends SnippetBase {
   name: string;
-  value: number | undefined;
+  value: number;
   constructor({ context, name, value }: ZodConstraintArgs) {
     super({ context });
 
@@ -17,8 +17,6 @@ export class ZodConstraint extends SnippetBase {
   }
 
   override toString(): string {
-    return typeof this.value === "undefined"
-      ? ""
-      : `.${this.name}(${this.value})`;
+    return `.${this.name}(${this.value})`;
   }
 }

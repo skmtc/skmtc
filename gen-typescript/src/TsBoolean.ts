@@ -1,4 +1,4 @@
-import type { GeneratorKey, Maybe, Modifiers, GenerateContextType, OasBoolean } from '@skmtc/core'
+import { type GeneratorKey, type Maybe, type Modifiers, type GenerateContextType, nothing, type OasBoolean } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { applyModifiers } from './applyModifiers.ts'
 
@@ -29,17 +29,13 @@ export class TsBoolean extends TsSnippet {
   }
 
   override toString(): string {
-    const { enums } = this
-
     // `enum: [true]` → TS literal type `true`; `enum: [true, false]`
     // carries no extra info vs an unconstrained boolean. Multi-value
     // boolean enums fall through to plain `boolean` rather than
     // emitting `true | false` (functionally identical, but the wider
     // form reads cleaner).
-    if (Array.isArray(enums) && enums.length === 1) {
-      return applyModifiers(`${enums[0]}`, this.modifiers)
-    }
+    const literal = this.enums.map(enums => (enums.length === 1 ? `${enums[0]}` : nothing))
 
-    return applyModifiers(`boolean`, this.modifiers)
+    return applyModifiers(literal.valueOr('boolean'), this.modifiers)
   }
 }

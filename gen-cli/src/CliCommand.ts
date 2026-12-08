@@ -91,8 +91,8 @@ export class CliCommand extends CliCommandBase {
     })
 
     this.newCommand = new CliNewCommand({ context, cliName: commandPath.name.kebab })
-    this.summary = CliSummary.from({ context, text: about.summary })
-    this.description = CliDescription.from({ context, text: about.description })
+    this.summary = about.summary.map((text) => new CliSummary({ context, text }))
+    this.description = about.description.map((text) => new CliDescription({ context, text }))
     this.exitOverride = new CliExitOverride({ context, destinationPath })
     this.positionals = new List(inputs.positionals, { separator: '\n  ' })
     this.fieldOptions = new List(inputs.options.flatMap((option) => [option, option.negation]), { separator: '\n  ' })

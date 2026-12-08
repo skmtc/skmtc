@@ -1,4 +1,4 @@
-import { type GenerateContextType, type Maybe, toGeneratorEnrichment } from '@skmtc/core'
+import { fromUndefined, type GenerateContextType, type Maybe, toGeneratorEnrichment } from '@skmtc/core'
 import invariant from 'tiny-invariant'
 import denoJson from '../deno.json' with { type: 'json' }
 import { CliWords } from './CliWords.ts'
@@ -90,7 +90,7 @@ export class ProgramSettings {
     this.envPrefix = enrichment.envPrefix ?? new CliWords({ text: document.name }).constant
     this.version = document.version
     // A document's `info.description` is often written for a docs site, so the consumer can replace it.
-    this.description = enrichment.description ?? document.description
+    this.description = fromUndefined(enrichment.description).or(document.description)
     this.contextParameters = enrichment.contextParameters ?? {}
     this.scopeParameters = enrichment.scopeParameters ?? {}
 

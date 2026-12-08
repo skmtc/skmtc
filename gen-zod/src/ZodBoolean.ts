@@ -1,5 +1,5 @@
 import { applyModifiers } from "./applyModifiers.ts";
-import type { GenerateContextType, GeneratorKey, Maybe, Modifiers, OasBoolean } from '@skmtc/core'
+import { type GenerateContextType, type GeneratorKey, type Maybe, type Modifiers, nothing, type OasBoolean } from '@skmtc/core'
 import { TsSnippet } from "@skmtc/lang-typescript";
 
 type ZodBooleanArgs = {
@@ -36,20 +36,15 @@ export class ZodBoolean extends TsSnippet {
   }
 
   override toString(): string {
-    const { enums } = this;
+    // Matches the same `length === 1` → `z.literal(...)` shape used
+    // by `ZodNumber`, `ZodInteger`, and `ZodString`. Multi-value
+    // enums on a boolean (`enum: [true, false]`) carry no extra
+    // information vs an unconstrained boolean — fall through to
+    // `z.boolean()`.
+    const literal = this.enums.map((enums) =>
+      enums.length === 1 ? `z.literal(${enums[0]})` : nothing
+    );
 
-    if (enums && Array.isArray(enums)) {
-      // Matches the same `length === 1` → `z.literal(...)` shape used
-      // by `ZodNumber`, `ZodInteger`, and `ZodString`. Multi-value
-      // enums on a boolean (`enum: [true, false]`) carry no extra
-      // information vs an unconstrained boolean — fall through to
-      // `z.boolean()`.
-      const content = enums.length === 1
-        ? `z.literal(${enums[0]})`
-        : `z.boolean()`;
-      return applyModifiers(content, this.modifiers);
-    }
-
-    return applyModifiers(`z.boolean()`, this.modifiers);
+    return applyModifiers(literal.valueOr("z.boolean()"), this.modifiers);
   }
 }

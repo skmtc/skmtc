@@ -1,5 +1,4 @@
 import { TsSnippet } from '@skmtc/lang-typescript'
-import { match, P } from 'ts-pattern'
 import { applyModifiers } from './applyModifiers.ts'
 import { getCustomScalar } from './scalars.ts'
 import type { Maybe, Modifiers, GeneratorKey, GenerateContextType, OasString } from '@skmtc/core'
@@ -25,24 +24,15 @@ export class TsString extends TsSnippet {
   }
 
   override toString(): string {
-    const { enums, format } = this
+    // Enums always win over scalar format mapping — a string with an
+    // explicit enum list has a more specific type than its format.
+    const literals = this.enums.map(enums => enums.map(value => `'${value}'`).join(' | '))
 
-    const content = match({ enums, format })
-      .with({ enums: P.array() }, matched => {
-        // Enums always win over scalar format mapping — a string with an
-        // explicit enum list has a more specific type than its format.
-        return matched.enums.length === 1
-          ? `'${matched.enums[0]}'`
-          : `${matched.enums.map(str => `'${str}'`).join(' | ')}`
-      })
-      .with({ format: P.string }, matched => {
-        // Look up the scalar map for the given format. Built-in OpenAPI
-        // formats default to `string`; unknown formats (custom GraphQL
-        // scalars) default to `unknown` so the user notices and configures.
-        return getCustomScalar(matched.format) ?? 'string'
-      })
-      .otherwise(() => `string`)
+    // Look up the scalar map for the given format. Built-in OpenAPI
+    // formats default to `string`; unknown formats (custom GraphQL
+    // scalars) default to `unknown` so the user notices and configures.
+    const scalar = this.format.map(format => getCustomScalar(format) ?? 'string')
 
-    return applyModifiers(content, this.modifiers)
+    return applyModifiers(literals.or(scalar).valueOr('string'), this.modifiers)
   }
 }

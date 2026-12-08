@@ -1,4 +1,4 @@
-import { type GenerateContextType, type Maybe, Nothing, nothing } from '@skmtc/core'
+import { type GenerateContextType, type Nothing, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { CliFlags } from './CliFlags.ts'
 import { LIB_EXIT } from './paths.ts'
@@ -39,13 +39,6 @@ export class CliNewCommand extends TsSnippet {
   }
 }
 
-/** Arguments for {@link CliTextCall.from}. */
-type CliMaybeTextArgs = {
-  context: GenerateContextType
-  /** The text, or `nothing` when there is none. */
-  text: Maybe<string>
-}
-
 /** A call that takes one text. A command with no text for it does not have the call. */
 abstract class CliTextCall extends TsSnippet {
   text: string
@@ -54,14 +47,6 @@ abstract class CliTextCall extends TsSnippet {
     super({ context })
 
     this.text = text
-  }
-
-  /** The call, or `nothing` when there is no text. */
-  static from<Call extends CliTextCall>(
-    this: new (args: CliTextArgs) => Call,
-    { context, text }: CliMaybeTextArgs,
-  ): Maybe<Call> {
-    return Nothing.is(text) ? nothing : new this({ context, text })
   }
 }
 
@@ -179,7 +164,7 @@ type CliTextOptionArgs = {
 /** `.option('--text', ...)` (spec R33a), as cf's on a command with binary output. */
 export class CliTextOption extends TsSnippet {
   /** The option, or `nothing` when the output is not binary. */
-  static from({ context, binaryOutput }: CliTextOptionArgs): Maybe<CliTextOption> {
+  static from({ context, binaryOutput }: CliTextOptionArgs): CliTextOption | Nothing {
     return binaryOutput ? new CliTextOption({ context }) : nothing
   }
 
@@ -188,20 +173,8 @@ export class CliTextOption extends TsSnippet {
   }
 }
 
-/** Arguments for {@link CliForceOption}. */
-type CliForceOptionArgs = {
-  context: GenerateContextType
-  /** The confirmation sentence, or `nothing` when the command does not ask. */
-  confirm: Maybe<string>
-}
-
 /** `.option('-f, --force', ...)` (spec R22): skips the confirmation question. */
 export class CliForceOption extends TsSnippet {
-  /** The option, or `nothing` when the command does not ask. */
-  static from({ context, confirm }: CliForceOptionArgs): Maybe<CliForceOption> {
-    return Nothing.is(confirm) ? nothing : new CliForceOption({ context })
-  }
-
   override toString(): string {
     return `.option('-f, --force', 'Skip the confirmation question.')`
   }

@@ -1,4 +1,4 @@
-import { type GenerateContextType, List as Words, Nothing, nothing } from '@skmtc/core'
+import { type GenerateContextType, List as Words, nothing } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import type { CliField } from './CliField.ts'
 import { CliFlags } from './CliFlags.ts'
@@ -123,7 +123,7 @@ export class CliNegation extends TsSnippet {
     super({ context })
 
     this.cliName = cliName
-    this.negatable = value.kind === 'boolean' && field.shownDefault === true
+    this.negatable = value.kind === 'boolean' && field.shownDefault.valueOr(false) === true
   }
 
   override toString(): string {
@@ -146,14 +146,16 @@ class CliOptionHelp {
   text: string
 
   constructor({ field }: CliOptionHelpArgs) {
-    const showsDefault = !Nothing.is(field.shownDefault) && field.sentDefault === undefined
+    const shownDefault = field.shownDefault.map((value) =>
+      field.sentDefault === undefined ? `(default: ${JSON.stringify(value)})` : nothing
+    )
 
     // The parts that apply, with a space between them.
     this.text = `${new Words([
       field.description,
       field.location === 'body' && field.required ? '(required in the body)' : nothing,
       field.deprecated ? '(deprecated)' : nothing,
-      showsDefault ? `(default: ${JSON.stringify(field.shownDefault)})` : nothing,
+      shownDefault,
     ], ' ')}`
   }
 }

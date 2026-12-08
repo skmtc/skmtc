@@ -1,4 +1,4 @@
-import { type Maybe, Nothing, nothing, type OasParameter, type OasSchema } from '@skmtc/core'
+import { fromUndefined, type Maybe, nothing, type OasParameter, type OasSchema } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
@@ -26,7 +26,7 @@ type CliFieldValues = {
   positional: boolean
   explode: boolean
   sentDefault: Scalar | null | undefined
-  shownDefault: unknown
+  shownDefault: Maybe<unknown>
   choices: Scalar[] | undefined
   array: boolean
   fromFile: FromFile | undefined
@@ -73,7 +73,7 @@ export class CliField {
   /** Sent when the option is not given (spec R12). */
   sentDefault: Scalar | null | undefined
   /** Shown in help only (spec R12). */
-  shownDefault: unknown
+  shownDefault: Maybe<unknown>
   choices: Scalar[] | undefined
   array: boolean
   fromFile: FromFile | undefined
@@ -160,7 +160,7 @@ class SchemaDocument {
   /** `x-forge-sensitive`. */
   sensitive: boolean
   /** Shown in help only (spec R12). `nothing` when the schema has none. */
-  shownDefault: unknown
+  shownDefault: Maybe<unknown>
   problems: string[]
 
   constructor({ schema }: SchemaDocumentArgs) {
@@ -199,7 +199,7 @@ class ParameterDocument {
   sensitive: boolean
   /** OpenAPI's default is true. */
   explode: boolean
-  shownDefault: unknown
+  shownDefault: Maybe<unknown>
   problems: string[]
 
   constructor({ parameter }: ParameterDocumentArgs) {
@@ -216,7 +216,7 @@ class ParameterDocument {
       .otherwise(() => 'query')
     this.rename = forgeParameter.name
     this.required = parameter.required ?? parameter.location === 'path'
-    this.description = Nothing.is(parameter.description) ? schemaDocument.description : parameter.description
+    this.description = parameter.description.or(schemaDocument.description)
     this.deprecated = parameter.deprecated ?? false
     this.sensitive = schemaDocument.sensitive
     this.explode = parameter.explode ?? true
@@ -256,7 +256,7 @@ export class CliParameterField extends CliField {
       name: name.words,
       named: name.named,
       short: override.short,
-      description: override.description ?? document.description,
+      description: fromUndefined(override.description).or(document.description),
       required,
       mandatory: required,
       deprecated: document.deprecated,
@@ -352,7 +352,7 @@ export class CliPropertyField extends CliField {
       name: name.words,
       named: name.named,
       short: override.short,
-      description: override.description ?? document.description,
+      description: fromUndefined(override.description).or(document.description),
       required: override.required ?? required,
       mandatory: false,
       deprecated: document.deprecated,

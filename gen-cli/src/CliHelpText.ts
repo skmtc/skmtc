@@ -34,7 +34,7 @@ export class CliHelpText extends TsSnippet {
   constructor({ context, operation, program, epilogue, placeholders, command }: CliHelpTextArgs) {
     super({ context })
 
-    this.epilogue = CliHelpAfter.from({ context, text: fromUndefined(epilogue) })
+    this.epilogue = fromUndefined(epilogue).map((text) => new CliHelpAfter({ context, text }))
     this.scopes = new List(
       program.scopesOf(placeholders).map(([, { scopes }]) =>
         new CliHelpAfter({
