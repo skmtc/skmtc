@@ -224,7 +224,7 @@ The command never prints the OIDC token or the linked repository token.
 | `forbidden`        | 403: the token has no `publish:schemas` scope or no write access. With `--public` or `--private`, also a change of visibility by a token that is not the owner's. |
 | `unprocessable`    | 422 to the `PATCH`: the hub refused the change of visibility. A translation has the visibility of its API. |
 | `not-found`        | 404: the API does not exist, or you cannot see it.                       |
-| `conflict`         | 409 to the upload: another API has these bytes, or another request made the API with a different visibility after the command found it missing. |
+| `conflict`         | 409 to the upload: another API has these bytes, or another request made the API with a different visibility after the command found it missing. Also, with no `status`: the URL of a missing API already belongs to another API. The message names that API, and says when the hub added a revision to it. |
 | `invalid-document` | 422: the document is not a valid OpenAPI document.                       |
 | `network`          | The command cannot reach the hub.                                         |
 | `hub-error`        | Another answer from the hub.                                              |
@@ -429,6 +429,10 @@ The output is then the output of a [publish](#json-output):
 `"type": "published"` and `"created": true`. The hidden forms
 `source <url>` and `source set <url>` obey the same rules without a
 flag.
+
+When the URL already belongs to another API, the hub does not make the
+API that you named. It answers for the other API, and can add a revision
+to it. The command then exits `1` with `conflict` and names that API.
 
 The command prints the live source from the hub's answer. The hub can
 store a normalized URL, which is different from `<url>`. When the
