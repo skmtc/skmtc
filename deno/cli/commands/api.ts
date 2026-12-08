@@ -254,7 +254,17 @@ const runApiFollow = async ({
 }): Promise<ApiPublishOutcome | ApiPublishMissing> => {
   // A linked repository token can neither add a source nor import: no OIDC exchange.
   const auth = await resolveHubAuth({ tokenFlag, envFlag })
-  if (!auth.token) return { type: 'missing', discover: toMissingTokenHint(auth.env) }
+  if (!auth.token) {
+    const missingTokenHint = toMissingTokenHint(auth.env)
+    return {
+      type: 'missing',
+      discover:
+        readGithubOidcEnv() === undefined
+          ? missingTokenHint
+          : 'A URL that the hub follows needs `skmtc login` or a PAT: a linked repository token cannot set a live source. ' +
+            missingTokenHint
+    }
+  }
   const target = { origin: auth.origin, env: auth.env }
 
   // With a visibility, read the API first: a missing API is imported, and an

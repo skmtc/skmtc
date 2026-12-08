@@ -63,7 +63,8 @@ const toBody = (body: BodyInit | null | undefined): string | undefined => {
  */
 const runCli = async (
   args: string[],
-  route: (call: Call) => Response
+  route: (call: Call) => Response,
+  env: Record<string, string> = {}
 ): Promise<{ run: Awaited<ReturnType<typeof withCapturedExit>>; calls: Call[] }> => {
   const root = await Deno.realPath(await Deno.makeTempDir())
   await Deno.writeTextFile(join(root, 'openapi.json'), DOCUMENT)
@@ -76,7 +77,8 @@ const runCli = async (
         SKMTC_HUB_TOKEN: undefined,
         SKMTC_ENV: undefined,
         SKMTC_API_ORIGIN: undefined,
-        GITHUB_ACTIONS: undefined
+        GITHUB_ACTIONS: undefined,
+        ...env
       },
       async () => {
         Deno.chdir(root)
@@ -246,6 +248,16 @@ Deno.test('publish <url> - with no token exits 2 and sends no request', async ()
 
   assertEquals(run.exitCode, 2)
   assertStringIncludes(run.stderr, '`skmtc login`')
+  assertEquals(calls, [])
+})
+
+Deno.test('publish <url> - in GitHub Actions with no token says a linked repository token cannot set a live source', async () => {
+  const { run, calls } = await runCli(['publish', URL_INPUT], () => json(apiSource), {
+    GITHUB_ACTIONS: 'true'
+  })
+
+  assertEquals(run.exitCode, 2)
+  assertStringIncludes(run.stderr, 'a linked repository token cannot set a live source')
   assertEquals(calls, [])
 })
 
