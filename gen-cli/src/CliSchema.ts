@@ -41,13 +41,6 @@ export type SchemaBodySource = {
   required: boolean
 }
 
-/** `.option('--schema', ...)`. `CliSchemaHandler` prints. */
-export class CliSchemaOption extends TsSnippet {
-  override toString(): string {
-    return `.option('--schema', 'Print the request this command sends, and exit.')`
-  }
-}
-
 /** Arguments for {@link CliSchemaHandler}. */
 type CliSchemaHandlerArgs = {
   context: GenerateContextType

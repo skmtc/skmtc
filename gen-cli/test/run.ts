@@ -54,14 +54,14 @@ type DefaultsArgs = {
   document: OpenAPIV3.Document
   /**
    * `skmtc.config.json` settings, as `skmtc describe` reads them. Their `parse`
-   * decides which operations parse, so the seed must use the run's.
+   * decides which operations parse, so the enrichment defaults must use the run's.
    */
   settings?: ClientSettings
 }
 
 /**
- * This generator's enrichment seed for `document`, as `skmtc describe` reports
- * it: `path → method → 'main' → subject enrichment` (spec §4.1).
+ * This generator's enrichment defaults for `document`, as `skmtc describe` reports
+ * them: `path → method → 'main' → subject enrichment` (spec §4.1).
  */
 export const defaults = (
   { document, settings }: DefaultsArgs,

@@ -6,9 +6,8 @@ import { CliGroup } from './CliGroup.ts'
 import type { CliParent } from './CliParent.ts'
 import { CliProgram } from './CliProgram.ts'
 import { CliWords } from './CliWords.ts'
-import { type CommandSettings, CommandSettingsChoice } from './CommandSettings.ts'
-import type { EnrichmentSchema } from './enrichments.ts'
-import { GroupKey } from './GroupCatalog.ts'
+import type { CommandSources } from './CommandSettings.ts'
+import { toGroupKey } from './GroupCatalog.ts'
 import { CLI_ROOT } from './paths.ts'
 
 /** Arguments for {@link GroupPath}. */
@@ -41,7 +40,7 @@ export class GroupPath {
 
     this.levels = levels
     this.name = name
-    this.key = new GroupKey({ names: levels.map((level) => level.kebab) }).key
+    this.key = toGroupKey(levels.map((level) => level.kebab))
     this.identifier = sanitizeIdentifier(
       `${new CliWords({ text: levels.flatMap((level) => level.words).join(' ') }).camel}Group`,
     )
@@ -83,8 +82,8 @@ type PathNamingArgs = {
 }
 
 /**
- * The group path and the name that method and path give a command (spec
- * §5.2), for the settings that do not set them. The group path is the
+ * The groups and the name that method and path give a command (spec §5.2),
+ * when no other source names them. The groups are the
  * path's static segments, and the name comes from the HTTP method: `get` for
  * one item, `list` for many. An action, a POST whose last segment is static
  * and follows a parameter (`/databases/{id}/query`), is named by that
@@ -111,49 +110,44 @@ class PathNaming {
   }
 }
 
-/** Arguments for {@link CommandPath}. */
-type CommandPathArgs = {
+/** Arguments for {@link CommandPlace}. */
+type CommandPlaceArgs = CommandSources & {
   /** The operation the command calls. */
   operation: OasOperation
-  /** The enrichments for this operation, as the identity statics receive them. */
-  enrichments: EnrichmentSchema
-  /** An index into the operation's aliases (spec R3a), or `undefined` for its own command. */
-  alias?: number
 }
 
 /**
- * The command's place in the tree (spec R3). The group path and the name come
- * from the settings when they are set (spec §4), else from method and path
- * (spec §5.2, {@link PathNaming}).
+ * Where a command sits in the tree (spec R3): the groups it is in, and its
+ * own name. `workflows instances pause` is in the groups `workflows` and
+ * `instances`, and its name is `pause`.
  *
- * Pure, so the base's identity statics can build it before the command is
- * constructed.
+ * The entry builds one for each command and passes it in the options of the
+ * insert. The base writes the command's identifier and file from it, and the
+ * command finds its parent with it.
  */
-export class CommandPath {
-  settings: CommandSettings
-  /** The group the command is added to, or the program for a root command. */
-  parent: ParentPath
-  /** Every name from the top level down, the command's own last: `databases tables list`. */
-  fullName: CliWords[]
+export class CommandPlace {
+  /** The command's own name: `pause`. */
   name: CliWords
-  /** `databasesTablesListCommand`: the command's identifier in its own file. */
-  identifier: string
-  /** `@/cli/databases/tables/list.generated.ts`. */
-  file: string
+  /** The names of its groups, top level first, then its own: `workflows instances pause`. */
+  fullName: CliWords[]
+  /** The group the command is added to, or the program when it is in no group. */
+  parent: ParentPath
 
-  constructor({ operation, enrichments, alias }: CommandPathArgs) {
-    const naming = new PathNaming({ operation })
+  constructor({ operation, enrichment, document }: CommandPlaceArgs) {
+    const path = new PathNaming({ operation })
+    // `workflows.instances`, as the enrichment writes groups. No groups means not set.
+    const written = enrichment?.group?.split('.').filter((name) => name !== '') ?? []
 
-    this.settings = new CommandSettingsChoice({ operation, enrichment: enrichments.subject, alias }).settings
+    // The first source that names the groups wins: the enrichment, the
+    // document's keys, then the path (spec R0, §5.2). An alias always has
+    // groups and a name, so its command takes neither from the path.
+    const groups = written.length > 0 ? written : document?.group ?? path.group
+    const name = enrichment?.name ?? document?.name ?? path.name
 
-    const levels = (this.settings.group ?? naming.group).map((text) => new CliWords({ text }))
+    const levels = groups.map((text) => new CliWords({ text }))
 
-    this.parent = levels.length === 0 ? new ProgramPath() : new GroupPath({ levels })
-    this.name = new CliWords({ text: this.settings.name ?? naming.name })
+    this.name = new CliWords({ text: name })
     this.fullName = [...levels, this.name]
-    this.identifier = sanitizeIdentifier(
-      `${new CliWords({ text: this.fullName.flatMap((name) => name.words).join(' ') }).camel}Command`,
-    )
-    this.file = `${CLI_ROOT}/${this.fullName.map((name) => name.kebab).join('/')}.generated.ts`
+    this.parent = levels.length === 0 ? new ProgramPath() : new GroupPath({ levels })
   }
 }

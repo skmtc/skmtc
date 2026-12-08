@@ -2,8 +2,7 @@ import { Maybe, nothing, type OasParameter, type OasSchema } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { FromFile, ParameterOverride, PropertyOverride, Scalar } from './enrichments.ts'
-import { type ExtensionFieldsArgs, ForgeParameterExtensions, ForgeSchemaExtensions } from './ForgeExtensions.ts'
-import { SchemaKeys } from './VendorExtensions.ts'
+import { ParameterKeys, SchemaKeys } from './VendorExtensions.ts'
 
 /** Where a field's value is sent. */
 export type CliLocation = 'path' | 'query' | 'header' | 'body'
@@ -157,20 +156,20 @@ type SchemaDocumentArgs = {
 class SchemaDocument {
   description: Maybe<string>
   deprecated: boolean
-  /** `x-forge-sensitive`. */
+  /** `x-forge-sensitive`, else `x-sensitive`. */
   sensitive: boolean
   /** Shown in help only (spec R12). `nothing` when the schema has none. */
   shownDefault: Maybe<unknown>
   problems: string[]
 
   constructor({ schema }: SchemaDocumentArgs) {
-    const forgeSchema = new ForgeSchemaExtensions({ extensionFields: schema.extensionFields })
+    const keys = new SchemaKeys({ extensionFields: schema.extensionFields })
 
     this.description = schema.description
     this.deprecated = 'deprecated' in schema && schema.deprecated === true
-    this.sensitive = forgeSchema.sensitive ?? false
+    this.sensitive = keys.sensitive ?? false
     this.shownDefault = 'default' in schema ? schema.default : nothing
-    this.problems = forgeSchema.problems
+    this.problems = keys.problems
   }
 }
 
@@ -181,21 +180,21 @@ type ParameterDocumentArgs = {
 
 /**
  * What the document says about one parameter: the parameter, its schema, and
- * the `x-forge-*` extensions on both. An override wins over each of these.
+ * the `x-forge-*` and vendor keys on both. An override wins over each of these.
  */
 class ParameterDocument {
   /** The parameter's schema, resolved. */
   schema: OasSchema
   /** A cookie parameter is sent in the query. */
   location: CliLocation
-  /** `x-forge-parameter-name` on the parameter, or `undefined`. */
+  /** `x-forge-parameter-name` on the parameter, else `x-fern-parameter-name`, or `undefined`. */
   rename: string | undefined
   /** A path parameter is required when the document does not say. */
   required: boolean
   /** The parameter's description, else its schema's. */
   description: Maybe<string>
   deprecated: boolean
-  /** `x-forge-sensitive` on the schema. */
+  /** `x-forge-sensitive` on the schema, else `x-sensitive`. */
   sensitive: boolean
   /** OpenAPI's default is true. */
   explode: boolean
@@ -203,7 +202,7 @@ class ParameterDocument {
   problems: string[]
 
   constructor({ parameter }: ParameterDocumentArgs) {
-    const forgeParameter = new ForgeParameterExtensions({ extensionFields: parameter.extensionFields })
+    const keys = new ParameterKeys({ extensionFields: parameter.extensionFields })
 
     this.schema = parameter.toSchema().resolve()
 
@@ -214,14 +213,14 @@ class ParameterDocument {
       .with('path', () => 'path')
       .with('header', () => 'header')
       .otherwise(() => 'query')
-    this.rename = forgeParameter.name
+    this.rename = keys.name
     this.required = parameter.required ?? parameter.location === 'path'
     this.description = parameter.description.or(schemaDocument.description)
     this.deprecated = parameter.deprecated ?? false
     this.sensitive = schemaDocument.sensitive
     this.explode = parameter.explode ?? true
     this.shownDefault = schemaDocument.shownDefault
-    this.problems = [...forgeParameter.problems, ...schemaDocument.problems]
+    this.problems = [...keys.problems, ...schemaDocument.problems]
   }
 }
 
@@ -279,27 +278,17 @@ export class CliParameterField extends CliField {
   }
 }
 
-/** Arguments for {@link CliPositionalKind}. */
-type CliPositionalKindArgs = {
-  schema: OasSchema
-}
-
 /** Whether a body property's kind can be a positional (spec R17d): a string, a number, or a list of them, as in cf. */
-class CliPositionalKind {
-  fits: boolean
-
-  constructor({ schema }: CliPositionalKindArgs) {
-    this.fits = match(schema)
-      .returnType<boolean>()
-      .with({ type: P.union('string', 'number', 'integer') }, () => true)
-      .with({ type: 'array' }, ({ items }) =>
-        match(items.resolve())
-          .returnType<boolean>()
-          .with({ type: P.union('string', 'number', 'integer') }, () => true)
-          .otherwise(() => false))
-      .otherwise(() => false)
-  }
-}
+const fitsPositional = (schema: OasSchema): boolean =>
+  match(schema)
+    .returnType<boolean>()
+    .with({ type: P.union('string', 'number', 'integer') }, () => true)
+    .with({ type: 'array' }, ({ items }) =>
+      match(items.resolve())
+        .returnType<boolean>()
+        .with({ type: P.union('string', 'number', 'integer') }, () => true)
+        .otherwise(() => false))
+    .otherwise(() => false)
 
 /** Arguments for {@link CliPropertyField}. */
 type CliPropertyFieldArgs = {
@@ -313,8 +302,10 @@ type CliPropertyFieldArgs = {
   schema: OasSchema
   /** Whether the body schema lists the property in `required`. */
   required: boolean
-  /** The override from the `properties` enrichment (spec §4), if any. */
+  /** The property's override (spec §4), if any. */
   override: PropertyOverride | undefined
+  /** Whether help leaves the option out: the override says so, or that of an object the property is inside. */
+  hidden: boolean
   /** The properties this one cannot be given with, in a union (spec R17). */
   conflicts: string[]
   /** The properties a union member with this one requires (spec R17b). */
@@ -328,21 +319,23 @@ type CliPropertyFieldArgs = {
  * inside a nested object, whose flag adds its words to the object's
  * (`--location-lat`). The override from the `properties` enrichment wins,
  * then `x-forge-property-name` and `x-forge-sensitive` on the property's
- * schema. The name falls back to Fern's `x-fern-property-name` (see
- * {@link CliPropertyRename}).
+ * schema. The name falls back to Fern's `x-fern-property-name`. The
+ * enrichment defaults show the name for top-level properties only. This
+ * class reads it from the schema, so it reaches a property inside a
+ * flattened object too.
  */
 export class CliPropertyField extends CliField {
   constructor(
-    { name: wire, path, prefix, schema, required, override = {}, conflicts, implies, choices }: CliPropertyFieldArgs,
+    { name: wire, path, prefix, schema, required, override = {}, hidden, conflicts, implies, choices }: CliPropertyFieldArgs,
   ) {
     const document = new SchemaDocument({ schema })
     const name = new CliFieldName({
       wire,
-      rename: new CliPropertyRename({ override, extensionFields: schema.extensionFields }).name,
+      rename: override.name ?? new SchemaKeys({ extensionFields: schema.extensionFields }).name,
       prefix,
     })
     // Spec R17d, as cf: only a top-level string, number or list of them can be a positional.
-    const positional = override.positional === true && path.length === 1 && new CliPositionalKind({ schema }).fits
+    const positional = override.positional === true && path.length === 1 && fitsPositional(schema)
 
     super({
       wireName: path.join('.'),
@@ -356,13 +349,13 @@ export class CliPropertyField extends CliField {
       required: override.required ?? required,
       mandatory: false,
       deprecated: document.deprecated,
-      hidden: override.hidden ?? false,
+      hidden,
       sensitive: override.sensitive ?? document.sensitive,
       positional,
       explode: true,
-      sentDefault: undefined,
+      sentDefault: override.default,
       shownDefault: document.shownDefault,
-      choices,
+      choices: override.choices ?? choices,
       array: false,
       fromFile: override.fromFile,
       conflicts,
@@ -370,26 +363,5 @@ export class CliPropertyField extends CliField {
       schema,
       problems: document.problems,
     })
-  }
-}
-
-/** Arguments for {@link CliPropertyRename}. */
-type CliPropertyRenameArgs = ExtensionFieldsArgs & {
-  override: PropertyOverride | undefined
-}
-
-/**
- * The name a body property is renamed to, or `undefined` when it keeps its
- * own: the override from the `properties` enrichment, else
- * `x-forge-property-name`, else Fern's `x-fern-property-name` on the
- * property's schema. The seed also copies the Fern name into the
- * enrichment, for top-level properties only; reading it here reaches a
- * property inside a flattened object too (spec R17).
- */
-export class CliPropertyRename {
-  name: string | undefined
-
-  constructor({ override = {}, extensionFields }: CliPropertyRenameArgs) {
-    this.name = override.name ?? new SchemaKeys({ extensionFields }).name
   }
 }

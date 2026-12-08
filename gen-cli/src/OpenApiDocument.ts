@@ -1,8 +1,8 @@
 import type { GenerateContextType, OasDocument } from '@skmtc/core'
 import invariant from 'tiny-invariant'
 
-/** Arguments for {@link OpenApiDocument}. */
-type OpenApiDocumentArgs = {
+/** Arguments for {@link toOpenApiDocument}. */
+type ToOpenApiDocumentArgs = {
   context: GenerateContextType
 }
 
@@ -11,14 +11,10 @@ type OpenApiDocumentArgs = {
  * entry, so the document is always OpenAPI: a GraphQL document never reaches
  * it.
  */
-export class OpenApiDocument {
-  value: OasDocument
+export const toOpenApiDocument = ({ context }: ToOpenApiDocumentArgs): OasDocument => {
+  const { document } = context
 
-  constructor({ context }: OpenApiDocumentArgs) {
-    const { document } = context
+  invariant(document.type === 'oas', 'gen-cli reads an OpenAPI document only')
 
-    invariant(document.type === 'oas', 'gen-cli reads an OpenAPI document only')
-
-    this.value = document.value
-  }
+  return document.value
 }

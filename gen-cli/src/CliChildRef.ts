@@ -1,5 +1,5 @@
 import type { GenerateContextType } from '@skmtc/core'
-import { List, TsSnippet } from '@skmtc/lang-typescript'
+import { TsSnippet } from '@skmtc/lang-typescript'
 import { match } from 'ts-pattern'
 import { CliLazyChild } from './CliLazyChild.ts'
 import type { CliSlot } from './CliSlot.ts'
@@ -17,30 +17,23 @@ type CliChildRefArgs = {
   hidden: boolean
 }
 
-/** `{ hidden: true }`: the options argument of `.addCommand` for a hidden child. */
-class CliHiddenFlag extends TsSnippet {
-  override toString(): string {
-    return '{ hidden: true }'
-  }
-}
-
 /**
  * A child's `.addCommand(...)` in its parent. The constructor adds the child
  * to the parent and registers the import that the child's name needs.
  */
 export class CliChildRef extends TsSnippet {
   cliName: string
-  /** The call's arguments: the child, then `{ hidden: true }` for a hidden child. */
-  args: List<(string | CliHiddenFlag)[], ', ', 'none'>
+  /** The child's identifier in its own file. */
+  identifier: string
+  /** Whether the parent's help leaves the child out. */
+  hidden: boolean
 
   constructor({ context, slot, identifier, exportPath, hidden }: CliChildRefArgs) {
     super({ context })
 
     this.cliName = slot.cliName
-    this.args = new List([identifier, hidden ? new CliHiddenFlag({ context }) : undefined], {
-      separator: ', ',
-      bookends: 'none',
-    })
+    this.identifier = identifier
+    this.hidden = hidden
 
     slot.parent.add(this)
 
@@ -48,7 +41,7 @@ export class CliChildRef extends TsSnippet {
   }
 
   override toString(): string {
-    return `.addCommand(${this.args})`
+    return `.addCommand(${this.identifier}${this.hidden ? ', { hidden: true }' : ''})`
   }
 }
 
@@ -59,9 +52,9 @@ type AddChildArgs = CliChildRefArgs & {
 }
 
 /**
- * Add a child to its parent, in the parent's form: a top-level child is a
- * lazy entry that loads on demand (spec R42), any other child an
- * `.addCommand(...)` with a header import.
+ * Add a child to its parent: a top-level child is an `.addLazyChild({...})`
+ * that loads on demand (spec R42), any other child an `.addCommand(...)`
+ * with a header import.
  */
 export const addChild = ({ summary, ...args }: AddChildArgs): CliChildRef | CliLazyChild =>
   match(args.slot.parentPath)

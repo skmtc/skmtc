@@ -50,13 +50,19 @@ export const parameterOverrideSchema: v.GenericSchema<ParameterOverride> = v.obj
   sensitive: v.optional(v.boolean()),
 })
 
-/** One top-level body property's overrides, by property name (spec §4). */
+/**
+ * One body property's overrides, by the property's path (spec §4). An
+ * `x-forge-params` entry that names a body property has the same keys.
+ */
 export type PropertyOverride = {
   name?: string
   short?: string
   description?: string
+  default?: Scalar | null
+  /** On an object that is flattened, each option inside it is hidden. */
   hidden?: boolean
   required?: boolean
+  choices?: Scalar[]
   fromFile?: FromFile
   sensitive?: boolean
   /**
@@ -76,8 +82,10 @@ const propertyOverrideSchema: v.GenericSchema<PropertyOverride> = v.object({
   name: v.optional(v.string()),
   short: v.optional(v.pipe(v.string(), v.length(1))),
   description: v.optional(v.string()),
+  default: v.optional(v.nullable(scalarSchema)),
   hidden: v.optional(v.boolean()),
   required: v.optional(v.boolean()),
+  choices: v.optional(v.array(scalarSchema)),
   fromFile: v.optional(v.picklist(['binary', 'base64', 'json'])),
   sensitive: v.optional(v.boolean()),
   positional: v.optional(v.boolean()),
@@ -87,7 +95,7 @@ const propertyOverrideSchema: v.GenericSchema<PropertyOverride> = v.object({
 /**
  * One command of an operation with aliases (spec R3a), as Forge reads an
  * `x-forge-aliases` entry. It takes nothing from the operation's own
- * settings, except the body property overrides.
+ * settings.
  */
 export type CommandAlias = {
   /** Dotted group path, as `workflows.instances`. */
@@ -98,6 +106,7 @@ export type CommandAlias = {
   confirm?: string
   epilogue?: string
   parameters?: Record<string, ParameterOverride>
+  properties?: Record<string, PropertyOverride>
 }
 
 const commandAliasSchema: v.GenericSchema<CommandAlias> = v.object({
@@ -108,6 +117,7 @@ const commandAliasSchema: v.GenericSchema<CommandAlias> = v.object({
   confirm: v.optional(v.string()),
   epilogue: v.optional(v.string()),
   parameters: v.optional(v.record(v.string(), parameterOverrideSchema)),
+  properties: v.optional(v.record(v.string(), propertyOverrideSchema)),
 })
 
 /** The subject-scope settings of one command, at `[path][method]` (spec §4). */
@@ -141,12 +151,6 @@ const commandEnrichmentSchema: v.GenericSchema<CommandEnrichment> = v.optional(
     aliases: v.optional(v.array(commandAliasSchema)),
   }),
 )
-
-/** The caller options of the command projection: which alias it builds (spec R3a). */
-export type CommandOptions = {
-  /** An index into the operation's aliases. */
-  alias?: number
-} | undefined
 
 /** A group's help text (spec §4, `groups`). */
 export type GroupHelp = {

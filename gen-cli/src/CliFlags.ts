@@ -1,56 +1,5 @@
 import type { GenerateContextType } from '@skmtc/core'
-import { List, TsSnippet } from '@skmtc/lang-typescript'
-
-/** Arguments for {@link CliShortFlag}. */
-type CliShortFlagArgs = {
-  context: GenerateContextType
-  /** One letter. */
-  letter: string
-}
-
-/** `-z`: the short form of an option. */
-class CliShortFlag extends TsSnippet {
-  letter: string
-
-  constructor({ context, letter }: CliShortFlagArgs) {
-    super({ context })
-
-    this.letter = letter
-  }
-
-  override toString(): string {
-    return `-${this.letter}`
-  }
-}
-
-/** Arguments for {@link CliLongFlag}. */
-type CliLongFlagArgs = {
-  context: GenerateContextType
-  /** The long name, in kebab-case. */
-  cliName: string
-}
-
-/** `--zone`: the long form of an option. */
-class CliLongFlag extends TsSnippet {
-  cliName: string
-
-  constructor({ context, cliName }: CliLongFlagArgs) {
-    super({ context })
-
-    this.cliName = cliName
-  }
-
-  override toString(): string {
-    return `--${this.cliName}`
-  }
-}
-
-/** `<value>`: the option takes a value. */
-class CliPlaceholder extends TsSnippet {
-  override toString(): string {
-    return '<value>'
-  }
-}
+import { TsSnippet } from '@skmtc/lang-typescript'
 
 /** Arguments for {@link CliFlags}. */
 type CliFlagsArgs = {
@@ -65,23 +14,22 @@ type CliFlagsArgs = {
 
 /** `-z, --zone <value>`: the flags string of a commander option, without its quotes. */
 export class CliFlags extends TsSnippet {
-  flags: List<(List<(CliShortFlag | CliLongFlag)[], ', ', 'none'> | CliPlaceholder)[], ' ', 'none'>
+  cliName: string
+  short: string | undefined
+  takesValue: boolean
 
   constructor({ context, cliName, short, takesValue }: CliFlagsArgs) {
     super({ context })
 
-    const names = new List([
-      short === undefined ? undefined : new CliShortFlag({ context, letter: short }),
-      new CliLongFlag({ context, cliName }),
-    ], { separator: ', ', bookends: 'none' })
-
-    this.flags = new List([names, takesValue ? new CliPlaceholder({ context }) : undefined], {
-      separator: ' ',
-      bookends: 'none',
-    })
+    this.cliName = cliName
+    this.short = short
+    this.takesValue = takesValue
   }
 
   override toString(): string {
-    return `${this.flags}`
+    const short = this.short === undefined ? '' : `-${this.short}, `
+    const placeholder = this.takesValue ? ' <value>' : ''
+
+    return `${short}--${this.cliName}${placeholder}`
   }
 }

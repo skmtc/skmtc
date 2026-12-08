@@ -83,18 +83,25 @@ from `cf`.
 
 ## 4. Settings: `x-forge-*` extensions and enrichments
 
-Each command setting has two sources:
+Each command setting has three sources:
 
 1. An enrichment in `skmtc.config.json`. A valibot umbrella in
    `src/enrichments.ts`, with the `generator` and `subject` scopes. The
    `stack` scope is not declared. The subject key is `[path][method]`.
+   Enrichments are the preferred source.
 2. An `x-forge-*` extension in the document, with the meaning that Forge
    gives it (`forge/src/lib.rs`, `forge/packages/fern-forge/README.md`).
+3. A vendor key in the document that Forge maps to an `x-forge-*` key:
+   Fern's `x-fern-*` and Cloudflare's `x-sensitive` (§4.1).
+
+The generator reads the extensions and the vendor keys for compatibility
+with Cloudflare's CLI generator.
 
 **R0** For each setting, the first source that is present wins: the
-enrichment, then the extension, then the default. A source wins setting by
-setting, not as a whole. Example: an enrichment `name` with no enrichment
-`group` keeps the group from `x-forge-group-name`.
+enrichment, then the `x-forge-*` extension, then the vendor key, then the
+default. A source wins setting by setting, not as a whole. Example: an
+enrichment `name` with no enrichment `group` keeps the group from
+`x-forge-group-name`, or else from `x-fern-sdk-group-name`.
 
 One valibot schema for each setting checks both sources. The two sources
 are treated differently when a value has the wrong type:
@@ -116,6 +123,7 @@ are treated differently when a value has the wrong type:
 | Confirmation | `x-forge-require-confirmation` (operation) | `confirm` (sentence) | subject | Prompt; `--force` skips it (R21) |
 | Epilogue | `x-forge-epilogue` (operation) | `epilogue` | subject | Text after the command help |
 | Parameter overrides | `x-forge-params` (operation, by parameter name) | `parameters` (by wire name) | subject | Table below |
+| Property overrides | `x-forge-params` (operation, an entry that names no parameter) | `properties` (by property path) | subject | Below the table |
 | Parameter name | `x-forge-parameter-name` (parameter) | `parameters.<wire>.name` | subject | Positional or option name |
 | Property name | `x-forge-property-name` (body property schema) | `properties.<property>.name` | subject | Body field option name |
 | Sensitive | `x-forge-sensitive` (parameter schema, property schema, or next to its `$ref`) | `parameters.<wire>.sensitive`, `properties.<property>.sensitive` | subject | `***` in `--dry-run` and error output |
@@ -133,16 +141,21 @@ difference: the only purpose of these extensions is to name and shape SDK and
 CLI members, and the Cloudflare spec (3,500 operations) uses them. A consumer
 who disagrees with a value overrides it with an enrichment.
 
-### 4.1 The seed: the document's settings as enrichments
+### 4.1 Vendor keys, and the enrichment defaults
 
-The seed is the port of `forge normalize`. It does not change the document.
+The generator reads the vendor keys as `forge normalize` maps them. It does
+not change the document. Generation reads them directly, so a document with
+vendor keys gives the same CLI with or without enrichments.
+
 The generator's `toEnrichmentDefaults` gives each supported operation its
-subject enrichment: the settings of the table above, from the native
-`x-forge-*` key, else from the vendor key that Forge maps to it.
+enrichment defaults: the settings of the table above as a subject
+enrichment, from the native `x-forge-*` key, else from the vendor key.
+`skmtc describe` reports them. They show the consumer what the document
+gives. The consumer changes a setting with an enrichment in
+`skmtc.config.json`, which wins (R0).
 
-`skmtc describe` reports the seed. Generation does not read it: the consumer
-folds it into `skmtc.config.json` enrichments (the hub does this). What
-`skmtc.config.json` already sets wins.
+One class reads the keys of an operation for both: `CommandDocument`. So
+generation and the enrichment defaults cannot disagree.
 
 | Vendor key | Object | Native key it maps to |
 | --- | --- | --- |
@@ -156,11 +169,8 @@ folds it into `skmtc.config.json` enrichments (the hub does this). What
 When both keys are set, the native key wins, as in Forge. Forge also maps
 `x-fern-ignore` to `x-forge-skip`, and `x-fern-type-name` and
 `x-stainless-skip` on schemas. This generator reads none of those native
-keys, so the seed does not map them. There is no document-level skip: the
+keys, so it does not map them. There is no document-level skip: the
 consumer chooses the operations with `skmtc.config.json` `include` or `skip`.
-
-Generation reads `x-forge-*` keys and enrichments only. A document with
-vendor keys and no folded seed gives names from method and path.
 
 A parameter override (`parameters.<wire>` or `x-forge-params.<name>`) has
 these optional keys. They follow `x-forge-params`:
@@ -170,7 +180,7 @@ these optional keys. They follow `x-forge-params`:
 | `name` | string | Positional or option name |
 | `short` | one letter | Short option, as `-z` |
 | `description` | string | Help text |
-| `default` | scalar or `null` | Sent when the option is not given. A schema default is not sent (R12) |
+| `default` | scalar or `null` | Sent when the option is not given. A schema default is not sent (R12). `null` is no default, as `cf` reads it: none is sent, and help shows none |
 | `hidden` | boolean | Not listed in help |
 | `required` | boolean | Required even when the document says optional |
 | `choices` | scalar array | Allowed values |
@@ -183,15 +193,18 @@ R0 applies key by key: `parameters.<wire>.name` wins over
 `x-forge-params.<name>.name`, which wins over `x-forge-parameter-name`.
 
 A body property override (`properties.<property>`) has `name`, `short`,
-`description`, `hidden`, `required`, `fromFile` and `sensitive`. The key is
+`description`, `default`, `hidden`, `required`, `choices`, `fromFile` and
+`sensitive`. Each key has the effect it has on a parameter. The key is
 the property's path in the body, joined with `.`: `location.lat` for a
-property inside `location` (R17). On an object that is flattened, only `name`
-applies: it renames the object's words in each flag inside it. On the
-extension side, `x-forge-property-name` and `x-forge-sensitive` on the
-property schema give `name` and `sensitive`. When neither the override nor
-`x-forge-property-name` names a property, Fern's `x-fern-property-name` on
-its schema does. The seed (§4.1) also copies it into the enrichment, for
-top-level properties only; generation reads it for nested ones too.
+property inside `location` (R17). On an object that is flattened, `name`
+and `hidden` apply: `name` renames the object's words in each flag inside
+it, and `hidden` hides each option inside it. On the extension side, an
+`x-forge-params` entry that names no parameter is the override of the body
+property with that name. `x-forge-property-name` and `x-forge-sensitive` on the
+property schema give `name` and `sensitive`, or else the vendor keys
+`x-fern-property-name` and `x-sensitive` (§4.1). The enrichment defaults
+show these two for top-level properties only. Generation reads them for
+nested properties too.
 
 Other ideas from Forge:
 
@@ -219,14 +232,16 @@ name. This generator makes both from method and path (G4).
   dotted string or an array, as in Forge.
 - **R3a** Aliases. When an operation has aliases, it is one command for
   each alias, and its own command is not made. The aliases are the subject
-  enrichment's `aliases`, else the document's `x-forge-aliases`. The seed
-  (§4.1) lists them. As in Forge, each alias has its own group, name,
-  availability, `hidden`, confirmation, epilogue and parameter overrides.
-  It takes none of the operation's. The body property overrides are the
-  operation's. An entry without a group or a name, or that is not an
-  object, is no command. `[]` makes no command. All the alias commands
-  send the same request. Example: `PATCH .../instances/{id}/status` is
-  `workflows instances pause`, `resume`, `terminate` and `restart`.
+  enrichment's `aliases`, else the document's `x-forge-aliases`. The
+  enrichment defaults (§4.1) list them. As in Forge, each alias has its own group, name,
+  availability, `hidden`, confirmation, epilogue, parameter overrides and
+  body property overrides. It takes none of the operation's. An entry
+  without a group or a name, or that is not an object, is no command. `[]`
+  makes no command. All the alias commands send the same request. Example:
+  `PATCH .../instances/{id}/status` is `workflows instances pause`,
+  `resume`, `terminate` and `restart`. Each one has `status` as a hidden
+  option with its own default, so `pause` sends `status: pause`. `cf` does
+  not read these overrides on an alias: its `pause` asks for the status.
 - **R4** Never read `operationId`.
 - **R5** When two operations give the same command path, the second one is an
   error, so the run fails (§7.5). The manifest records which command failed.
@@ -633,30 +648,65 @@ A scheme name in `auth` or `security` that is not in
 
 ### 5.10 Handwritten commands
 
-- **R41** The generated program exports `cli`, the root `Command`, and
-  `lazyChildren` (R42). A handwritten `bin.ts` imports them, adds its own
-  commands, adds the lazy children, and calls `parseAsync`. No generated file
-  imports `bin.ts`.
+- **R41** The generated program exports `cli`, the root command. A
+  handwritten `bin.ts` imports it, adds its own commands, calls
+  `cli.loadCalled` (R42), and calls `parseAsync`. No generated file imports
+  `bin.ts`.
 - **R42** The program's children load on demand, as in `cf`. The root index
-  does not import them; `lazyChildren` lists each one: its name, its line in
-  the root's help, whether it is hidden, and a loader that imports its file
-  (`TsDynamicImport`). The base file `lazy.ts` (`addLazyChildren`) parses
-  the root's own options, loads the child the arguments call (`help <name>`
-  loads `<name>`), and adds each other child by its name and help line only.
-  So `cf --help` loads no child, and `cf d1 list` loads only `d1`. Levels
-  below the program stay static. On Cloudflare's document, `cf --help` went
-  from about 1.55 s to 0.60 s warm, with the same help text.
+  does not import them. The program is a `LazyProgram`, a commander `Command`
+  from the base file `lazy.ts`, and each child is one `.addLazyChild({...})`
+  call in its chain: the child's name, its line in the root's help, whether
+  it is hidden, and a loader that imports its file (`TsDynamicImport`).
+  `loadCalled` parses the root's own options, loads the child the arguments
+  call (`help <name>` loads `<name>`), and adds each other child by its name
+  and help line only. So `cf --help` loads no child, and `cf d1 list` loads
+  only `d1`. Levels below the program stay static. On Cloudflare's document,
+  `cf --help` went from about 1.55 s to 0.60 s warm, with the same help text.
 
 ```ts fragment
 // bin.ts: yours, not generated
 import process from 'node:process'
-import { cli, lazyChildren } from '@/cli/index.generated.ts'
-import { addLazyChildren } from '@/cli/lib/lazy.ts'
+import { cli } from '@/cli/index.generated.ts'
 
 cli.command('login').description('Save a token').action(login)
 
-await addLazyChildren(cli, lazyChildren, process.argv.slice(2))
+await cli.loadCalled(process.argv.slice(2))
 await cli.parseAsync()
+```
+
+```ts fragment
+// src/cli/lib/lazy.ts: a base file, not generated
+import { Command } from 'commander'
+
+export type LazyChild = {
+  name: string
+  summary: string
+  hidden: boolean
+  load: () => Promise<Command>
+}
+
+export class LazyProgram extends Command {
+  #children: LazyChild[] = []
+
+  addLazyChild(child: LazyChild): this {
+    this.#children.push(child)
+
+    return this
+  }
+
+  async loadCalled(args: string[]): Promise<void> {
+    const [first, second] = this.parseOptions(args).operands
+    const called = first === 'help' ? second : first
+
+    for (const child of this.#children) {
+      if (child.name === called) {
+        this.addCommand(await child.load(), { hidden: child.hidden })
+      } else {
+        this.command(child.name, { hidden: child.hidden }).description(child.summary)
+      }
+    }
+  }
+}
 ```
 
 ## 6. Output layout
@@ -783,14 +833,19 @@ spinner) and `ci-info`.
 - All logic is in producer constructors. `toString()` only reads fields that
   the constructor set. It interpolates them, and it can choose on one of them,
   for example `''` for an absent call.
-- No helper functions. Each step is a class. Use a value class (pure, no
-  context) when an identity static needs the result, or when more than one
-  producer reads a fact. Use a snippet for all other steps.
+- A value class (pure, no context) holds several facts about one thing: what
+  the document says about a command, the settings of the program. A
+  calculation that describes no thing is a function, named `to…` or `is…`.
+  No function returns target code.
+- A snippet is a part that can be absent, that repeats, that has kinds, or
+  that registers an import. A call that is always there is a line in the
+  template of its owner. A call that depends on one yes or no is a ternary
+  there.
 - A producer is one unit of the output that a reader can name: a command's
   summary, its options, its action. Each field is a thing in the output's
   domain, not a store of all the parts (`chain`).
-- A variation is a subclass. One class selects it once, with `ts-pattern`
-  (`CliValueChoice`, `CommandSettingsChoice`, `BodyContentChoice`). Use
+- A variation is a subclass. One router function selects it once, with
+  `ts-pattern` (`toCliValue`, `toBodyContent`, `toPropertyFields`). Use
   subclasses only when the kinds have different fields or behavior. When the
   only difference is one fact (`<name>` or `[name]`), use a field.
 - Each call renders only itself, with no separator: `.description("...")`,
@@ -837,16 +892,20 @@ Each command adds itself to its group. Each new group adds itself to its
 parent. Nothing reads the document's operation list or the file list:
 
 ```
-insertOperation(CliCommand)
+transform
+  CommandDocument                           one for each operation: what the document's keys say about its command, and about each alias (§4, R3a)
+  CommandPlace                              one for each command: where it sits, its groups and its name (R3, R3a, §4, §5.2)
+  CommandSettings                           one for each command: how it behaves (R0, R3a)
+insertOperation(CliCommand, options: { place, settings })
   CliCommand constructor
-    CommandPath                             settings (R0, CommandSettingsChoice); group and command words (R3, §5.2, PathNaming)
+    options.place, options.settings         the parent, the names and the settings that the transform made
     CliSlot                                 first: finds or creates the group, claims the name (R6)
     CommandAbout                            summary, description, and the line in the parent's help
     CliRequestBody                          media types (R19); what the default media type gives: a schema and its field options (R17, R18), or a raw body
     CommandInputs                           parameters less context parameters; option names (R15); positionals (R7) and options (R10 to R13, R17)
     CliCheckSchemas                         insertNormalizedModel(ZodProjection): params and body schemas (R36); only the names are kept
     CliRequestData                          the request description, with its body and confirm
-    CliNewCommand, CliSummary, CliDescription, CliExitOverride
+    CliSummary, CliDescription, CliExitOverride
     CliBodyInput                            --body (R16); --content-type for two or more media types (R20)
     CliBuiltInOptions                       --dry-run; --text for binary output; -f, --force when confirmation is needed; --schema and its handler
     CliHelpText                             epilogue, scope lines (R8a), "Runs: METHOD /path", the --schema hint
@@ -861,7 +920,7 @@ insertOperation(CliCommand)
     M2: gets or creates CliApi (base URL, auth schemes)
   CliChildRef or CliLazyChild constructor
     adds the child to its parent's children: `.addCommand(...)` with a named import in a group,
-    an entry with a loader in the program's lazyChildren (R42)
+    `.addLazyChild({...})` with a loader in the program (R42)
 ```
 
 A child claims its name first and adds itself last. So a name clash fails
@@ -870,10 +929,11 @@ added: no file is left behind, and no parent imports a missing name.
 
 A command knows its own name and file before its constructor ends. Both come
 from its subject (`settings.identifier.name`, `settings.exportPath`). The
-names and files of its group and of each parent group come from
-`CommandPath`, which is a pure function of the operation and the enrichments.
-So a command can find or create its group by name and path, and a group can do
-the same for its parent.
+base writes them from the full name in `CommandPlace`. The transform makes one
+`CommandPlace` for each command and gives it to the command in the options of
+the insert. The names and files of the command's group and of each parent
+group come from that `CommandPlace` too. So a command can find or create its
+group by name and path, and a group can do the same for its parent.
 
 ### 7.3 Producers
 
@@ -882,31 +942,32 @@ Built in M0 and M1:
 | Class | Kind | The constructor | `toString` renders |
 | --- | --- | --- | --- |
 | `CliWords` | value class | Splits text into lower-case words (R2). Sets `kebab`, `camel`, `pascal` | not rendered |
-| `OpenApiDocument` | value class | Says one time that the document is OpenAPI: the entry is an OpenAPI operation entry | not rendered |
+| `toOpenApiDocument` | function | Says one time that the document is OpenAPI: the entry is an OpenAPI operation entry | not rendered |
 | `ForgeExtensions` | value class | Checks the operation's `x-forge-*` keys, each on its own (`checkExtensions`). A value of the wrong type is left out and named in `problems`, which the command logs as warnings | not rendered |
-| `CommandSettings` | abstract value class | The `x-forge-*` extensions, their problems, and the body property overrides. `OperationSettings` applies R0 setting by setting: the subject enrichment over the extensions. `AliasSettings` holds an alias's own settings (R3a). `CommandSettingsChoice` selects one | not rendered |
-| `CommandPath` | value class | Keeps the settings as `settings`. Takes `group` and `name` from them, else from `PathNaming` (§5.2). Sets the parent path, the full name, the identifier and the file | not rendered |
-| `PathNaming` | value class | The group path and the name that method and path give (§5.2). The method names are a table, `METHOD_NAMES` | not rendered |
+| `CommandDocument` | value class | What the document says about one command: the keys of an Operation Object, or of one `x-forge-aliases` entry. For each setting the `x-forge-*` key wins over the vendor key (§4.1). It splits `x-forge-params` into the parameter overrides and the body property overrides. It holds one `CommandDocument` for each alias, and the problems of the `x-forge-*` keys. It is the one reader of these keys: the transform makes one for each operation, and `CommandDefaults` writes the enrichment defaults from it | not rendered |
+| `CommandSettings` | value class | How a command behaves: `hidden`, availability, confirmation, epilogue and the overrides. It does not hold the group or the name. One constructor applies R0, setting by setting: the enrichment over the `CommandDocument`. A command of an alias has one of the two: the alias is in the enrichment or in the document (R3a). The transform makes one for each command | not rendered |
+| `CommandPlace` | value class | Where a command sits: its groups and its name. One constructor applies R0 to each of the two: the enrichment, the `CommandDocument`, then `PathNaming` (§5.2). Sets the name, the full name and the parent path. The transform makes it and passes it in the options of the insert. The base writes the identifier and the file from its full name | not rendered |
+| `PathNaming` | value class | The groups and the name that method and path give (§5.2). The method names are a table, `METHOD_NAMES` | not rendered |
 | `GroupPath`, `ProgramPath` | value classes | A group's or the program's name, identifier, index file, catalog key and parent. `toProducer` builds a new `CliGroup` or `CliProgram` | not rendered |
 | `ProgramSettings` | value class | Applies the generator enrichment over `ProgramDocument`: the `info`, the names of the security schemes and the root extensions | not rendered |
-| `GroupCatalog`, `GroupKey` | value classes | Every group's help: the `groups` enrichment, then `x-forge-group-info`, then `x-forge-commands` (R37). Built once, by the program | not rendered |
+| `GroupCatalog`, `toGroupKey` | value class, function | Every group's help: the `groups` enrichment, then `x-forge-group-info`, then `x-forge-commands` (R37). Built once, by the program | not rendered |
 | `CommandAbout`, `GroupAbout` | value classes | The summary, the description and the line in the parent's help of a command; the description and epilogue of a group. Each text is `''` when there is none | not rendered |
 | `CliField` | value class | One field with its overrides (R0): `CliParameterField` over `ParameterDocument`, or `CliPropertyField`. `SchemaDocument` reads the field's schema, and `CliFieldName` its option name | not rendered |
 | `CommandInputs` | value class | The command's parameters, less the ones that the program fills (R8, R8a); the option names (`OptionNames`, R15); the positionals (R7) and the options (R10 to R13, R17) | not rendered |
 | `OptionNames` | value class | Applies the R15 clash rules | not rendered |
-| `CliValueChoice` | value class | Selects the value kind once (R11) | not rendered |
+| `toCliValue` | router function | Selects the value kind once (R11) | not rendered |
 | `CliValue` subclasses | snippets | Kind, and whether the option takes a value. `CliParsedValue` registers its base-file parser | `.choices([...])`, `.argParser(parseInteger)`, or `''` for a string or a flag |
 | `CliSlot` | plain class | Finds or creates the parent, then claims the child's name (R6) | not rendered |
 | `CliParent` | accumulator base | Holds the `children` `List`, the catalog and the claimed names. `claim` and `add` | through the subclass |
-| `CliGroup`, `CliProgram` | accumulators | Hold their own calls as fields. A group then adds itself to its parent | a template literal of the calls; a group's children follow. The program's children are `lazyChildren` (R42) |
+| `CliGroup`, `CliProgram` | accumulators | Hold their own calls as fields. A group then adds itself to its parent | a template literal of the calls; the children follow, one call each: `.addCommand(...)` in a group, `.addLazyChild({...})` in the program (R42) |
 | `CliChildRef` | snippet | Adds the child to its parent and registers its named import | `.addCommand(d1QueryCommand)`, or `.addCommand(d1GetCommand, { hidden: true })` |
 | `CliCommand` | projection | Builds the parts in §7.2 as fields | a template literal of the fields, one call on each line |
 | `CliArgument` | snippet | `CliUsage`, description and value | `.addArgument(new Argument('<database-id>', "..."))` |
-| `CliOption` | snippet | `CliFlags`, the help text (`CliOptionHelp`), the value, and one field for each call on `new Option(...)`: `.makeOptionMandatory()`, `.default()`, `.hideHelp()`, `.conflicts()`. Each gives `''` when the field does not need it. Holds a `CliNegation`, which gives `''` unless the option is a boolean whose default is `true` | `.addOption(new Option('--page <value>', "...").argParser(parseInteger))` |
-| `CliFlags` | snippet | Short and long forms, then the placeholder, joined by `List` | `-z, --zone <value>` |
-| `CliCalls` snippets | snippets | `CliNewCommand`, `CliSummary`, `CliDescription`, `CliHelpAfter`, `CliVersion`, `CliSortHelp`, `CliGlobalOption`, `CliDryRunOption`, `CliTextOption`, `CliForceOption` | one call each, or `''` when the command does not have it |
+| `CliOption` | snippet | `CliFlags`, the help text (`CliOptionHelp`), the value, and the calls on `new Option(...)`. `.default()` and `.conflicts()` are snippets that the option has or does not have. `.makeOptionMandatory()` and `.hideHelp()` each depend on one yes or no of the field, so they are ternaries in the template. Holds a `CliNegation`, which gives `''` unless the option is a boolean whose default is `true` | `.addOption(new Option('--page <value>', "...").argParser(parseInteger))` |
+| `CliFlags` | snippet | The long name, the short letter if there is one, and whether the option takes a value | `-z, --zone <value>` |
+| `CliCalls` snippets | snippets | `CliSummary`, `CliDescription`, `CliHelpAfter`, `CliExitOverride`, `CliGlobalOption`. The calls that are always there (`new Command(...)`, `.version(...)`, `.configureHelp(...)`, `--dry-run`, `--schema`) are lines in the template of their owner, and `--text` and `--force` are ternaries there | one call each |
 | `CliBuiltInOptions` | snippet | `--dry-run` (R23), `--text` (R33a), `-f, --force` (R22) and `--schema` (R39) | a template literal of the calls |
-| `CliSchemaOption`, `CliSchemaHandler` | snippets | The handler builds the `--schema` data from the `CliArgument` and `CliOption` producers and registers `printSchema` | `.option('--schema', ...)`, `.on('option:schema', () => printSchema({...}))` |
+| `CliSchemaHandler` | snippet | The handler builds the `--schema` data from the `CliArgument` and `CliOption` producers and registers `printSchema` | `.on('option:schema', () => printSchema({...}))` |
 | `CliHelpText` | snippet | The epilogue, one line for each scope parameter (R8a), the request line and the `--schema` hint (R38) | a template literal of `.addHelpText('after', ...)` calls |
 
 Built in M2:
@@ -916,15 +977,16 @@ Built in M2:
 | `CliRequestData` | value class | The request description: method, path, positionals and options by wire and CLI name (with commander's attribute name), query parameters with `explode`, headers, security alternatives (the operation's, else the document's) and sensitive names. Built from the same `CliArgument` and `CliOption` producers that render the command | not rendered |
 | `CliCheckSchemas` | snippet | Inserts the gen-zod params and body schemas (R36). Only their names are kept | `{params: Params, body: Body}`, or `{}` for a command with neither |
 | `CliAction` | snippet | Holds the request description and the `CliCheckSchemas`. Registers `run` and `api` | `.action(function () { return run(this, api, {...}, {params: Params}) })` |
-| `CliApi` | singleton, `api` in `@/cli/api.generated.ts` | The base URL (`ServerUrl`: `servers[0]` with its variable defaults), `<PREFIX>`, one entry for each security scheme with its environment variables, the context parameters | `{...} satisfies CliApi` |
+| `CliApi` | singleton, `api` in `@/cli/api.generated.ts` | The base URL (`servers[0]` with its variable defaults), `<PREFIX>`, one entry for each security scheme with its environment variables, the context parameters | `{...} satisfies CliApi` |
 | `CliExitOverride` | snippet | Registers `exitOnCommanderError` | `.exitOverride(exitOnCommanderError)`, on every command, group and the program |
 
 Built in M3:
 
 | Class | Kind | The constructor | `toString` renders |
 | --- | --- | --- | --- |
-| `CliRequestBody` | value class | The body of the operation: `BodyMediaTypes` (each media type with its kind, R19, and the default type, the first JSON type, R20), `required`, and what `BodyContentChoice` selects for the default type. `SchemaBodyContent` gives the schema and its field options (`BodyFieldOptions`). `RawBodyContent` gives a raw body, and the parts of its `RawForm` as field options (R19a). `NoBodyContent` gives nothing. A property with a parameter's name gives no field option, and a body that is not an object gives none (R18). A media type of no known kind makes the operation unsupported | not rendered |
-| `CliPropertyFields` | value class | The field options of one property, by its kind: `NoPropertyFields`, `SinglePropertyField`, `ObjectPropertyFields` (`FlattenedObjectFields`, to four levels, R17), or `UnionPropertyFields` (`FlattenedUnionFields`, R17b). `PropertyOptionSchema` decides if a property can have options: not `readOnly`, a name that can be a flag segment, and no `option: false` (R17e) | not rendered |
+| `CliBodyMediaTypes` | value class | The media types of the body that the CLI can build, each with its kind (R19), and the default type, the first JSON type (R20). `supported` is `false` when the operation has a body and the CLI can build none of its media types. It reads no schema, so `isSupported` of the entry asks it | not rendered |
+| `CliRequestBody` | value class | The body of the operation: `CliBodyMediaTypes`, `required`, and what the router `toBodyContent` selects for the default type. `SchemaBodyContent` gives the schema and its field options (`toBodyFields`). `RawBodyContent` gives a raw body, and the parts of its `RawForm` as field options (R19a). `NoBodyContent` gives nothing. A property with a parameter's name gives no field option, and a body that is not an object gives none (R18). A media type of no known kind makes the operation unsupported | not rendered |
+| `toPropertyFields` | router function | The field options of one property, by its kind: `NoPropertyFields`, `SinglePropertyField`, `FlattenedObjectFields` (to four levels, R17), or `FlattenedUnionFields` (R17b). `toObjectFields` and `toUnionFields` select between one option and the flattened form. `toOptionSchema` decides if a property can have options: not `readOnly`, a name that can be a flag segment, and no `option: false` (R17e) | not rendered |
 | `CliPropertyField` | value class | One property as a field, with its path in the body (`wirePath`). The `properties` override (R0) wins over `x-forge-property-name` and `x-forge-sensitive`. A field option is never mandatory, because `--body` can carry its value | not rendered |
 | `CliBodyInput` | snippet | Holds `CliBodyOption`, with the `--body` help for the body kind, and `CliContentTypeOption`, with the media types and the default. Each gives `''` when the operation has no body that the CLI can build, or one media type only | `.option('--body <value>', ...)`, `.addOption(new Option('--content-type <value>', ...).choices([...]).default(...))` |
 
@@ -1092,21 +1154,21 @@ type CliChildRefArgs = {
 export class CliChildRef extends TsSnippet {
   cliName: string
   identifier: string
-  /** `, { hidden: true }`, or `''`. */
-  hidden: CliHiddenFlag
+  /** Whether the parent's help leaves the child out. */
+  hidden: boolean
 
   constructor({ context, cliName, identifier, exportPath, destinationPath, hidden }: CliChildRefArgs) {
     super({ context })
 
     this.cliName = cliName
     this.identifier = identifier
-    this.hidden = new CliHiddenFlag({ context, hidden })
+    this.hidden = hidden
 
     this.register({ imports: { [exportPath]: [identifier] }, destinationPath })
   }
 
   override toString(): string {
-    return `.addCommand(${this.identifier}${this.hidden})`
+    return `.addCommand(${this.identifier}${this.hidden ? ', { hidden: true }' : ''})`
   }
 }
 ```
@@ -1227,8 +1289,11 @@ The tree uses only engine paths that stock generators already use:
    definition for each subject: Forge makes one command for each alias, in
    place of the operation's own. Not through variants, which the consumer
    declares: the transform inserts the command projection once for each
-   alias, with the alias's index in the insert's options, folded into the
-   projection's name and path. Done (R3a). On the harness release 44 operations have one
+   alias. The options of each insert hold a `CommandPlace` and the settings,
+   both made from the alias, and the base writes the projection's name and
+   path from the `CommandPlace`. An alias is written in the enrichment, or
+   else in the document, where it is a `CommandDocument` of its own. A command of an operation without aliases
+   gets its `CommandPlace` and its settings the same way. Done (R3a). On the harness release 44 operations have one
    alias and one has four (`workflows instances pause`, `resume`,
    `terminate`, `restart`, each with its own `status`).
 4. **Variants.** CLI names come from words, not from identifiers. So a second

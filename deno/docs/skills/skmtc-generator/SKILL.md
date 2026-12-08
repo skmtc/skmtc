@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.17.6
+version: 0.18.0
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -249,9 +249,15 @@ An edge case shows that a decision has no place yet. Give it its place:
 6. **None of these fits.** The engine lacks something. Stop, and report
    the case and what you need from the engine.
 
-Three signs that you have left this path: a function that takes a schema
+Four signs that you have left this path: a function that takes a schema
 and returns a schema or a yes or no about it; the same condition in two
-places; a second function written to correct the first.
+places; a second function written to correct the first; a class that is
+not a part of the output and not a fact.
+
+The last sign shows a fault that is not in the class. When a default of
+this skill pushes you to add such a class, do not add it. Find the two
+things that are the same and that your design treats as different, and
+make them the same. The class then has no use.
 
 ## Jobs that are not the generator's
 
@@ -281,17 +287,16 @@ If two names clash often, the fault is in the name. Change the name in
 
 ## Rules for every path
 
-- **Two methods.** A producer has a constructor and `toString()`. The
-  one exception is the method that adds to an accumulator
-  (`references/engine.md`).
-- **A field is a part or a fact.** `summary`, `options` and `action`
-  are parts. `chain`, `parts` and `lines` hold everything and name
-  nothing.
-- **Target code is written in `toString()`**, as one template over the
-  fields, in the shape of the output.
-- **`List` is for a real list**: items of one kind, in a number the
-  document sets. A fixed set of different parts is a template over named
-  fields.
+Each rule has the same goal: a person who clones the generator finds
+the line to change, and the code reads like the output.
+
+### Rules that the output needs
+
+Without these rules the output is wrong, or another generator cannot
+use it. They have no exceptions.
+
+- **Each job in "What Skmtc already does" has one owner.** Register an
+  import, insert a schema, and keep each name in `base.ts`.
 - **A value that the document leaves out is `nothing`.** Core gives each
   text, keyword, `default`, `example` and `enum` as `Maybe<T>`, and never
   as `undefined`. Build from it with `map`, and give a fallback with `or`
@@ -306,15 +311,68 @@ If two names clash often, the fault is in the name. Change the name in
 - **Read the document through its methods**: `isRef()`, `resolve()`,
   `toParams()`, `toRequestBody()`. Do the same thing the same way as
   the code around you.
-- **A function outside a class needs a reason a class cannot give**:
-  the router, the config of the entry and of the base, an identity
-  function in `base.ts`, a type guard on raw input.
-- **Complexity of 10 or less for each function.** The router is exempt.
-  A constructor above 10 holds two concepts.
-- **Generate only what the document changes.** Code that is the same
-  for every document is a hand-written file in the project.
 - **Render does not run Prettier or Biome.** No formatter runs in the
   engine. Read the raw output, and format after generation.
+
+### Defaults
+
+A default is the usual shape of good generator code. Each default
+protects something, and each one can go too far. A score or a lint
+finding shows you where to look. It does not tell you what to write.
+When a default makes the code worse for the goal above, do not follow
+it there, and give the reason in your report.
+
+- **A class is a part or a fact, and it holds several things.** A
+  producer is a part of the output that a reader can name. A plain
+  class is a fact that the document or the consumer's settings give,
+  such as what the document says about a parameter.
+  - It protects: a reader goes from a line of output, or from a key of
+    the document, to one class.
+  - Too far: a class that holds one value and renders nothing. That
+    value is a field of the thing it describes. When several of these
+    describe the same thing, that thing is the class that is missing
+    (`references/producers.md`, rule 11).
+- **A part gets a producer when it is made from a value that can be
+  absent, when it repeats, when it has kinds, or when it registers an
+  import.**
+  - It protects: each case of the output has one place.
+  - Too far: a producer for text that is the same in each file, or for
+    two brackets around a list. Write that text in the template of the
+    producer that owns the part, and keep the fact as a field. A call
+    that depends on one yes or no is a ternary in that template.
+- **A field is a part or a fact.** `summary`, `options` and `action`
+  are parts. `chain`, `parts` and `lines` hold everything and name
+  nothing.
+- **Two methods.** A producer has a constructor and `toString()`. The
+  constructor says what the part is made of, and `toString()` says how
+  it is written. The one exception is the method that adds to an
+  accumulator (`references/engine.md`).
+- **Target code is written in `toString()`**, as one template over the
+  fields, in the shape of the output.
+  - It protects: code has one place, and it comes with its imports.
+  - Too far: a class that you write only to have a `toString()`. Ask
+    which producer owns the code, and write it in that template.
+- **`List` is for a real list**: items of one kind, in a number the
+  document sets. A fixed set of different parts is a template over named
+  fields.
+- **A function does not return target code, and it does not inspect or
+  change a schema.** Those are the jobs of a producer and of the parser.
+  The config of the entry and of the base, the router, a name in
+  `base.ts` and a type guard on raw input are functions.
+  - It protects: no text without imports, and no second reader of the
+    document.
+  - Too far: `new MergedOverrides({ lower, upper }).byName`, a class
+    made to hold one result. A calculation that describes no thing,
+    such as a merge of two maps, is a function.
+- **A complexity near 10 tells you to look.** A constructor above 10
+  often holds two things. Look for a thing that has no class yet and
+  has several facts of its own. If you find one, make it. If you find
+  none, keep the function as it is and say so in your report. The
+  router is exempt.
+  - It protects: one class holds one thing.
+  - Too far: a class that holds one value, made to lower the score.
+- **Generate only what the document changes.** Code that is the same
+  for every document is a hand-written file in the project.
 
 ## When you're done
 
@@ -322,11 +380,15 @@ If two names clash often, the fault is in the name. Change the name in
    manifest: the definitions you expect, at the paths you expect, with
    no errors.
 2. **Lint.** `deno lint`, with `jsr:@skmtc/lint-plugin` in the
-   generator's `deno.json`. No findings. From plugin 0.1.3 the rule
+   generator's `deno.json`. Correct each finding, or keep it and give
+   its reason in your report. From plugin 0.1.3 the rule
    `skmtc/complexity` reports a function over the limit.
 3. **Measure.**
-   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`
-   exits 0.
+   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`.
+   Read the two ends together: the functions over the limit, and the
+   classes that render nothing and hold one value or none. A change
+   that lowers the first and raises the second moved code and did not
+   make it simpler.
 4. **Test.** Run the generator's tests and type-check the generated
    output in the target project.
 5. **Do the finish pass** in

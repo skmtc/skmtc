@@ -65,23 +65,21 @@ export const databasesTablesGroup = new Command('tables')
 
 Deno.test('the program loads its top-level groups on demand, and imports none of them (spec R42)', async () => {
   // The trap: a header import of a top-level group loads its whole subtree
-  // when the CLI starts, even for `--help`. The group is a lazyChildren entry
-  // whose loader imports it when it is called.
+  // when the CLI starts, even for `--help`. The group is an `.addLazyChild`
+  // call whose loader imports it when it is called.
   assertEquals(
     await toFormatted(tree.artifacts['src/cli/index.generated.ts']),
     await toFormatted(`import {exitOnCommanderError} from '@/cli/lib/exit.ts'
-import {Command} from 'commander'
-import type {LazyChild} from '@/cli/lib/lazy.ts'
+import {LazyProgram} from '@/cli/lib/lazy.ts'
 
-export const lazyChildren: LazyChild[] = [{name: "databases", summary: "", hidden: false, load: () => import('@/cli/databases/index.generated.ts').then(({ databasesGroup }) => databasesGroup)}];
-
-export const cli = new Command('fixture-api')
+export const cli = new LazyProgram('fixture-api')
   .version("1.2.3")
   .description("A fixture for the command tree.")
   .addHelpText('after', "To see the request a command sends, without sending it, run the command with --schema.")
   .configureHelp({ sortSubcommands: true })
   .exitOverride(exitOnCommanderError)
-  .option('--base-url <value>', "The API's base URL (else FIXTURE_API_BASE_URL, else the document's first server)");
+  .option('--base-url <value>', "The API's base URL (else FIXTURE_API_BASE_URL, else the document's first server)")
+  .addLazyChild({ name: "databases", summary: "", hidden: false, load: async () => (await import('@/cli/databases/index.generated.ts')).databasesGroup });
 `),
   )
 })

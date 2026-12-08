@@ -1,7 +1,7 @@
 import type { GenerateContextType } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import type { CliField } from './CliField.ts'
-import { type CliValue, CliValueChoice } from './CliValue.ts'
+import { type CliValue, toCliValue } from './CliValue.ts'
 
 /** Arguments for {@link CliUsage}. */
 type CliUsageArgs = {
@@ -57,7 +57,7 @@ export class CliArgument extends TsSnippet {
     super({ context })
 
     this.field = field
-    this.value = new CliValueChoice({ context, destinationPath, field }).value
+    this.value = toCliValue({ context, destinationPath, field })
 
     // A list positional takes the rest of the arguments, as cf's `<domains...>`.
     const variadic = this.value.kind === 'list'

@@ -1,15 +1,7 @@
-import { type GenerateContextType, List as Words, Maybe } from '@skmtc/core'
-import { createVariable, defineAndRegister, List } from '@skmtc/lang-typescript'
+import { type GenerateContextType, List, Maybe } from '@skmtc/core'
+import { createVariable, defineAndRegister } from '@skmtc/lang-typescript'
 import { CliApi } from './CliApi.ts'
-import {
-  CliDescription,
-  CliExitOverride,
-  CliGlobalOption,
-  CliHelpAfter,
-  CliNewCommand,
-  CliSortHelp,
-  CliVersion,
-} from './CliCalls.ts'
+import { CliDescription, CliExitOverride, CliGlobalOption } from './CliCalls.ts'
 import { CliParent } from './CliParent.ts'
 import { GroupCatalog } from './GroupCatalog.ts'
 import { API_FILE, CLI_ROOT, LIB_LAZY } from './paths.ts'
@@ -25,23 +17,22 @@ type CliProgramArgs = {
  * group or root command creates it. It builds the `GroupCatalog` that every
  * group reads its help from, and `api`, which every command imports.
  *
- * Spec R42: the children are not in the chain. They load on demand, so they
- * are exported as `lazyChildren`, one entry per line, and `bin.ts` adds them
- * with `addLazyChildren`, which loads only the one the arguments call.
+ * Spec R42: the program is a `LazyProgram`, a commander `Command` from the
+ * base file `lazy.ts`. Each child is one `.addLazyChild({...})` call in the
+ * chain, as a group's child is one `.addCommand(...)`. `bin.ts` calls
+ * `cli.loadCalled(args)`, which loads only the child that the arguments call.
  */
 export class CliProgram extends CliParent {
-  newCommand: CliNewCommand
-  version: CliVersion
+  /** The name of the program's binary. */
+  cliName: string
+  version: string
   /** The `description` setting, else the document's `info.description`. `nothing` when there is none. */
   description: Maybe<CliDescription>
-  /** Spec R40: tell agents how to see a request. */
-  schemaHelp: CliHelpAfter
-  sortHelp: CliSortHelp
   exitOverride: CliExitOverride
   /** Spec R26: the base URL, before its environment variable and `servers[0]`. */
   baseUrl: CliGlobalOption
   /** Spec R8: one global option for each context parameter. */
-  contextOptions: List<CliGlobalOption[], '\n  ', 'none'>
+  contextOptions: List<CliGlobalOption>
 
   constructor({ context }: CliProgramArgs) {
     const settings = new ProgramSettings({ context })
@@ -51,16 +42,11 @@ export class CliProgram extends CliParent {
     // A document value of the wrong type was left out: a warning, as on a command.
     catalog.problems.forEach((problem) => context.logger.warn(problem))
 
-    super({ context, catalog, children: new List([], { separator: ',\n  ', bookends: '[]' }) })
+    super({ context, catalog })
 
-    this.newCommand = new CliNewCommand({ context, cliName: settings.bin })
-    this.version = new CliVersion({ context, text: settings.version })
+    this.cliName = settings.bin
+    this.version = settings.version
     this.description = settings.description.map((text) => new CliDescription({ context, text }))
-    this.schemaHelp = new CliHelpAfter({
-      context,
-      text: 'To see the request a command sends, without sending it, run the command with --schema.',
-    })
-    this.sortHelp = new CliSortHelp({ context })
     this.exitOverride = new CliExitOverride({ context, destinationPath })
     this.baseUrl = new CliGlobalOption({
       context,
@@ -74,20 +60,13 @@ export class CliProgram extends CliParent {
           context,
           cliName: option,
           short,
-          description: `${new Words([Maybe.fromUndefined(description), `(else ${env})`], ' ')}`,
+          description: `${new List([Maybe.fromUndefined(description), `(else ${env})`], ' ')}`,
         })
       ),
-      { separator: '\n  ' },
+      '\n  ',
     )
 
-    this.register({ imports: { commander: ['Command'] }, destinationPath })
-
-    defineAndRegister(context, {
-      identifier: createVariable('lazyChildren', { typeName: 'LazyChild[]' }),
-      value: this.children,
-      destinationPath,
-    })
-    this.register({ imports: { [LIB_LAZY]: [{ name: 'LazyChild', type: 'type' }] }, destinationPath })
+    this.register({ imports: { [LIB_LAZY]: ['LazyProgram'] }, destinationPath })
 
     const found = context.findDefinition({ name: 'api', exportPath: API_FILE })
 
@@ -101,13 +80,16 @@ export class CliProgram extends CliParent {
   }
 
   override toString(): string {
-    return `${this.newCommand}
-  ${this.version}
+    // Spec R40: the help text tells agents how to see a request. Spec R37:
+    // help lists the children by name.
+    return `new LazyProgram('${this.cliName}')
+  .version(${JSON.stringify(this.version)})
   ${this.description}
-  ${this.schemaHelp}
-  ${this.sortHelp}
+  .addHelpText('after', "To see the request a command sends, without sending it, run the command with --schema.")
+  .configureHelp({ sortSubcommands: true })
   ${this.exitOverride}
   ${this.baseUrl}
-  ${this.contextOptions}`
+  ${this.contextOptions}
+  ${this.children}`
   }
 }

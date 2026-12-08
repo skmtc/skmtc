@@ -81,24 +81,6 @@ type BodyShape = {
   parts: CliRawParts | null
 }
 
-/** The request one command sends. Mirrors `CliRequest` in the request base file. */
-export type CliRequestShape = {
-  command: string
-  method: string
-  path: string
-  positionals: PositionalShape[]
-  options: OptionShape[]
-  query: QueryShape[]
-  headers: string[]
-  security: string[][]
-  sensitive: string[]
-  body: BodyShape | null
-  /** The confirmation sentence (spec R21): `''` when the command asks with no sentence, `null` when it does not ask. */
-  confirm: string | null
-  /** Whether the command has `--text`: its output is binary (spec R33a). */
-  text: boolean
-}
-
 /** Arguments for {@link CliRequestData}. */
 type CliRequestDataArgs = {
   operation: OasOperation
@@ -114,37 +96,35 @@ type CliRequestDataArgs = {
   binaryOutput: boolean
 }
 
-/** Arguments for {@link CliOptionShape}. */
-type CliOptionShapeArgs = {
+/** Arguments for {@link toOptionShape}. */
+type ToOptionShapeArgs = {
   option: CliOption
   /** The wire names of the body options: an implied property with no option of its own, an object, is left out. */
   bodyWires: Set<string>
 }
 
 /** The option shape of one `CliOption`, with commander's attribute name for its value. */
-class CliOptionShape {
-  shape: OptionShape
+const toOptionShape = ({ option, bodyWires }: ToOptionShapeArgs): OptionShape => {
+  const implies = option.field.implies.filter((wire) => bodyWires.has(wire))
 
-  constructor({ option, bodyWires }: CliOptionShapeArgs) {
-    const implies = option.field.implies.filter((wire) => bodyWires.has(wire))
-
-    this.shape = {
-      attribute: new CliWords({ text: option.cliName }).camel,
-      wire: option.field.wireName,
-      path: option.field.wirePath,
-      cli: option.cliName,
-      group: option.field.group,
-      // Only a body option: a missing object names the options it requires.
-      required: (option.field.location === 'body' && option.field.required) || undefined,
-      prompt: toPromptShape(option),
-      implies: implies.length > 0 ? implies : undefined,
-    }
+  return {
+    attribute: new CliWords({ text: option.cliName }).camel,
+    wire: option.field.wireName,
+    path: option.field.wirePath,
+    cli: option.cliName,
+    group: option.field.group,
+    // Only a body option: a missing object names the options it requires.
+    required: (option.field.location === 'body' && option.field.required) || undefined,
+    prompt: toPromptShape(option),
+    implies: implies.length > 0 ? implies : undefined,
   }
 }
 
 /**
- * The request description the command's action passes to `run`, built from
- * the same `CliArgument` and `CliOption` producers that render the command.
+ * The request one command sends: the description that the command's action
+ * passes to `run`, built from the same `CliArgument` and `CliOption`
+ * producers that render the command. It mirrors `CliRequest` in the request
+ * base file, and is written as JSON, so its fields are in that type's order.
  *
  * Security is the `security` enrichment, else the operation's, else the
  * document's (spec R28): each requirement is one alternative, a list of
@@ -152,7 +132,20 @@ class CliOptionShape {
  * credentials, unless the enrichment replaces it.
  */
 export class CliRequestData {
-  data: CliRequestShape
+  command: string
+  method: string
+  path: string
+  positionals: PositionalShape[]
+  options: OptionShape[]
+  query: QueryShape[]
+  headers: string[]
+  security: string[][]
+  sensitive: string[]
+  body: BodyShape | null
+  /** The confirmation sentence (spec R21): `''` when the command asks with no sentence, `null` when it does not ask. */
+  confirm: string | null
+  /** Whether the command has `--text`: its output is binary (spec R33a). */
+  text: boolean
 
   constructor(
     {
@@ -171,47 +164,45 @@ export class CliRequestData {
     const bodyOptions = inputs.options.filter(({ field }) => field.location === 'body')
     const bodyWires = new Set(bodyOptions.map(({ field }) => field.wireName))
 
-    this.data = {
-      command,
-      method: operation.method.toUpperCase(),
-      path: operation.path,
-      // A body positional is not a parameter: its value goes in the body, at its place among the positionals.
-      positionals: positionals
-        .filter(({ field }) => field.location !== 'body')
-        .map(({ field }) => ({ wire: field.wireName, cli: field.name.kebab })),
-      options: options.map((option) => new CliOptionShape({ option, bodyWires }).shape),
-      query: fields.filter((field) => field.location === 'query').map((field) => ({
-        name: field.wireName,
-        explode: field.explode,
-      })),
-      headers: fields.filter((field) => field.location === 'header').map((field) => field.wireName),
-      security: security ?? requirements.map(({ requirement }) => Object.keys(requirement)),
-      sensitive: [...fields, ...bodyOptions.map(({ field }) => field)]
-        .filter((field) => field.sensitive)
-        .map((field) => field.wireName),
-      body: requestBody.defaultMediaType === undefined ? null : {
-        mediaTypes: requestBody.mediaTypes,
-        defaultMediaType: requestBody.defaultMediaType.mediaType,
-        required: requestBody.required,
-        fields: [
-          ...bodyOptions.map((option) => new CliOptionShape({ option, bodyWires }).shape),
-          ...positionals.flatMap(({ field }, index): OptionShape[] =>
-            field.location === 'body'
-              ? [{
-                attribute: new CliWords({ text: field.name.kebab }).camel,
-                wire: field.wireName,
-                path: field.wirePath,
-                cli: field.name.kebab,
-                positional: index,
-              }]
-              : []
-          ),
-        ],
-        files: bodyOptions.filter(({ value }) => value.kind === 'file').map(({ field }) => field.wireName),
-        parts: requestBody.parts ?? null,
-      },
-      confirm: confirm ?? null,
-      text: binaryOutput,
+    this.command = command
+    this.method = operation.method.toUpperCase()
+    this.path = operation.path
+    // A body positional is not a parameter: its value goes in the body, at its place among the positionals.
+    this.positionals = positionals
+      .filter(({ field }) => field.location !== 'body')
+      .map(({ field }) => ({ wire: field.wireName, cli: field.name.kebab }))
+    this.options = options.map((option) => toOptionShape({ option, bodyWires }))
+    this.query = fields.filter((field) => field.location === 'query').map((field) => ({
+      name: field.wireName,
+      explode: field.explode,
+    }))
+    this.headers = fields.filter((field) => field.location === 'header').map((field) => field.wireName)
+    this.security = security ?? requirements.map(({ requirement }) => Object.keys(requirement))
+    this.sensitive = [...fields, ...bodyOptions.map(({ field }) => field)]
+      .filter((field) => field.sensitive)
+      .map((field) => field.wireName)
+    this.body = requestBody.defaultMediaType === undefined ? null : {
+      mediaTypes: requestBody.mediaTypes,
+      defaultMediaType: requestBody.defaultMediaType.mediaType,
+      required: requestBody.required,
+      fields: [
+        ...bodyOptions.map((option) => toOptionShape({ option, bodyWires })),
+        ...positionals.flatMap(({ field }, index): OptionShape[] =>
+          field.location === 'body'
+            ? [{
+              attribute: new CliWords({ text: field.name.kebab }).camel,
+              wire: field.wireName,
+              path: field.wirePath,
+              cli: field.name.kebab,
+              positional: index,
+            }]
+            : []
+        ),
+      ],
+      files: bodyOptions.filter(({ value }) => value.kind === 'file').map(({ field }) => field.wireName),
+      parts: requestBody.parts ?? null,
     }
+    this.confirm = confirm ?? null
+    this.text = binaryOutput
   }
 }

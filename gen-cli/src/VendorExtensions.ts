@@ -1,10 +1,10 @@
 /**
  * The keys of other tools that `forge normalize` maps to `x-forge-*` keys:
- * Fern's `x-fern-*` and Cloudflare's `x-sensitive` (spec §4.1). The seed
- * (`toEnrichmentDefaults`) reads them, and a native `x-forge-*` key wins over
- * its vendor key, as in Forge. Generation reads only `x-fern-property-name`,
- * as the last fallback for a property's name (`CliPropertyRename`). Only the
- * vendor keys whose native key this generator reads are here.
+ * Fern's `x-fern-*` and Cloudflare's `x-sensitive` (spec §4.1). They are
+ * read for compatibility with Cloudflare's CLI generator. A native
+ * `x-forge-*` key wins over its vendor key, as in Forge, and an enrichment
+ * wins over both (spec R0). Only the vendor keys whose native key this
+ * generator reads are here.
  *
  * Ported from cloudflare/forge `src/bin/forge/normalize/vendor/fern.rs` and
  * `cloudflare.rs`, at commit 0d18774. Copyright Cloudflare, Inc. Licensed
@@ -14,7 +14,12 @@
 import * as v from 'valibot'
 import { checkExtensions } from './checkExtensions.ts'
 import { type Availability, availabilitySchema } from './enrichments.ts'
-import { type ExtensionFieldsArgs, ForgeSchemaExtensions, groupNameSchema } from './ForgeExtensions.ts'
+import {
+  type ExtensionFieldsArgs,
+  ForgeParameterExtensions,
+  ForgeSchemaExtensions,
+  groupNameSchema,
+} from './ForgeExtensions.ts'
 
 /** The vendor keys of an Operation Object, by the native key each maps to. */
 const operationVendorSchema = v.object({
@@ -28,8 +33,8 @@ const operationVendorSchema = v.object({
 
 /**
  * The vendor keys of an Operation Object, checked. A value of the wrong type
- * is left out: the seed gives no default for it. `x-fern-ignore` is not
- * read, as its native key `x-forge-skip` is not.
+ * is left out. `x-fern-ignore` is not read, as its native key `x-forge-skip`
+ * is not.
  */
 export class OperationVendorExtensions {
   group: string[] | undefined
@@ -48,12 +53,20 @@ export class OperationVendorExtensions {
 /** The vendor keys of a Parameter Object: `x-fern-parameter-name` maps to `x-forge-parameter-name`. */
 const parameterVendorSchema = v.object({ 'x-fern-parameter-name': v.optional(v.string()) })
 
-/** The vendor keys of a Parameter Object, checked. */
-export class ParameterVendorExtensions {
+/** What the keys of a Parameter Object give: the native `x-forge-*` key, else the vendor key that Forge maps to it. */
+export class ParameterKeys {
+  /** `x-forge-parameter-name`, else `x-fern-parameter-name`. */
   name: string | undefined
+  /** A sentence for each `x-forge-*` value left out. */
+  problems: string[]
 
   constructor({ extensionFields }: ExtensionFieldsArgs) {
-    this.name = checkExtensions(parameterVendorSchema, extensionFields).values['x-fern-parameter-name']
+    const forge = new ForgeParameterExtensions({ extensionFields })
+
+    const vendor = checkExtensions(parameterVendorSchema, extensionFields).values
+
+    this.name = forge.name ?? vendor['x-fern-parameter-name']
+    this.problems = forge.problems
   }
 }
 
@@ -66,7 +79,7 @@ const schemaVendorSchema = v.object({
 })
 
 /** The vendor keys of a parameter's or a property's schema, checked. */
-export class SchemaVendorExtensions {
+class SchemaVendorExtensions {
   name: string | undefined
   sensitive: boolean | undefined
 
@@ -87,6 +100,8 @@ export class SchemaKeys {
   name: string | undefined
   /** `x-forge-sensitive`, else `x-sensitive`. */
   sensitive: boolean | undefined
+  /** A sentence for each `x-forge-*` value left out. */
+  problems: string[]
 
   constructor({ extensionFields }: ExtensionFieldsArgs) {
     const forge = new ForgeSchemaExtensions({ extensionFields })
@@ -94,5 +109,6 @@ export class SchemaKeys {
 
     this.name = forge.name ?? vendor.name
     this.sensitive = forge.sensitive ?? vendor.sensitive
+    this.problems = forge.problems
   }
 }

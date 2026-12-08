@@ -2,7 +2,7 @@ import { type GenerateContextType, Maybe, toGeneratorEnrichment } from '@skmtc/c
 import invariant from 'tiny-invariant'
 import denoJson from '../deno.json' with { type: 'json' }
 import { CliWords } from './CliWords.ts'
-import { OpenApiDocument } from './OpenApiDocument.ts'
+import { toOpenApiDocument } from './OpenApiDocument.ts'
 import {
   type AuthOverride,
   type ContextParameter,
@@ -32,7 +32,7 @@ class ProgramDocument {
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor({ context }: ProgramSettingsArgs) {
-    const document = new OpenApiDocument({ context }).value
+    const document = toOpenApiDocument({ context })
 
     this.name = document.info.title
     this.version = document.info.version

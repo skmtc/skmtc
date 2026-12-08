@@ -16,8 +16,8 @@ type CliBodyArgs = {
   names: OptionNames
 }
 
-/** Arguments for {@link RawBodyHelp}. */
-type RawBodyHelpArgs = {
+/** Arguments for {@link toRawBodyHelp}. */
+type ToRawBodyHelpArgs = {
   requestBody: CliRequestBody
   names: OptionNames
 }
@@ -27,21 +27,17 @@ type RawBodyHelpArgs = {
  * Spec R19a: with a part option, a raw body is one part of a multipart form,
  * and the help names the part options.
  */
-class RawBodyHelp {
-  text: string
+const toRawBodyHelp = ({ requestBody, names }: ToRawBodyHelpArgs): string => {
+  const { parts } = requestBody
+  const partOptions = parts === undefined ? [] : requestBody.fields
+    .filter((field) => field.wireName !== parts.payload)
+    .map((field) => `--${names.byField.get(field) ?? field.name.kebab}`)
 
-  constructor({ requestBody, names }: RawBodyHelpArgs) {
-    const { parts } = requestBody
-    const partOptions = parts === undefined ? [] : requestBody.fields
-      .filter((field) => field.wireName !== parts.payload)
-      .map((field) => `--${names.byField.get(field) ?? field.name.kebab}`)
-
-    this.text = partOptions.length === 0
-      ? 'The body: @file, or - for stdin.'
-      : `The body: @file, or - for stdin. With ${
-        partOptions.join(' or ')
-      }, it is the ${parts?.payload} part of a multipart form.`
-  }
+  return partOptions.length === 0
+    ? 'The body: @file, or - for stdin.'
+    : `The body: @file, or - for stdin. With ${
+      partOptions.join(' or ')
+    }, it is the ${parts?.payload} part of a multipart form.`
 }
 
 /** Arguments for {@link CliBodyOption}. */
@@ -73,7 +69,7 @@ export class CliBodyOption extends TsSnippet {
     return match(requestBody.defaultMediaType?.kind)
       .returnType<Maybe<CliBodyOption>>()
       .with(undefined, () => nothing)
-      .with('raw', () => new CliBodyOption({ context, input: new RawBodyHelp({ requestBody, names }).text, about }))
+      .with('raw', () => new CliBodyOption({ context, input: toRawBodyHelp({ requestBody, names }), about }))
       .otherwise(() => new CliBodyOption({ context, input: STRUCTURED_HELP, about }))
   }
 

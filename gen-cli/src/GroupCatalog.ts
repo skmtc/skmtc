@@ -38,51 +38,36 @@ const forgeRootSchema = v.object({
   ),
 })
 
-/** Arguments for {@link GroupKey}. */
-type GroupKeyArgs = {
-  /** Group names, top level first. A name may itself be dotted. */
-  names: string[]
-}
-
 /**
- * A group path as a lookup key. Forge matches group names as names, so
- * `time_travel` and `time-travel` are the same group: each level is spelled
- * in kebab-case, joined with dots.
+ * A group path as a lookup key, from its names, top level first. A name may
+ * itself be dotted. Forge matches group names as names, so `time_travel` and
+ * `time-travel` are the same group: each level is spelled in kebab-case,
+ * joined with dots.
  */
-export class GroupKey {
-  key: string
+export const toGroupKey = (names: string[]): string =>
+  names
+    .flatMap((name) => name.split('.'))
+    .filter((name) => name !== '')
+    .map((name) => new CliWords({ text: name }).kebab)
+    .join('.')
 
-  constructor({ names }: GroupKeyArgs) {
-    this.key = names
-      .flatMap((name) => name.split('.'))
-      .filter((name) => name !== '')
-      .map((name) => new CliWords({ text: name }).kebab)
-      .join('.')
-  }
-}
-
-/** Arguments for {@link ForgeCommandEntries}. */
-type ForgeCommandEntriesArgs = {
+/** Arguments for {@link toCommandEntries}. */
+type ToCommandEntriesArgs = {
   /** The group names above these nodes. */
   prefix: string[]
   nodes: Record<string, ForgeCommandNode>
 }
 
 /** Every group's help in an `x-forge-commands` tree, flattened by key. */
-class ForgeCommandEntries {
-  entries: [string, GroupHelp][]
+const toCommandEntries = ({ prefix, nodes }: ToCommandEntriesArgs): [string, GroupHelp][] =>
+  Object.entries(nodes).flatMap(([name, node]) => {
+    const names = [...prefix, name]
+    const own: [string, GroupHelp][] = node.description === undefined
+      ? []
+      : [[toGroupKey(names), { description: node.description, epilogue: node['x-forge-epilogue'] }]]
 
-  constructor({ prefix, nodes }: ForgeCommandEntriesArgs) {
-    this.entries = Object.entries(nodes).flatMap(([name, node]) => {
-      const names = [...prefix, name]
-      const own: [string, GroupHelp][] = node.description === undefined
-        ? []
-        : [[new GroupKey({ names }).key, { description: node.description, epilogue: node['x-forge-epilogue'] }]]
-
-      return [...own, ...new ForgeCommandEntries({ prefix: names, nodes: node.groups }).entries]
-    })
-  }
-}
+    return [...own, ...toCommandEntries({ prefix: names, nodes: node.groups })]
+  })
 
 /** Arguments for {@link GroupCatalog}. */
 type GroupCatalogArgs = {
@@ -107,13 +92,13 @@ export class GroupCatalog {
 
     this.problems = problems
 
-    const fromCommands = new ForgeCommandEntries({ prefix: [], nodes: forge['x-forge-commands'] }).entries
+    const fromCommands = toCommandEntries({ prefix: [], nodes: forge['x-forge-commands'] })
 
     const fromGroupInfo: [string, GroupHelp][] = Object.entries(forge['x-forge-group-info']).flatMap(
       ([top, paths]) =>
         Object.entries(paths).flatMap(([path, info]: [string, ForgeGroupInfo]): [string, GroupHelp][] =>
           info.description === undefined ? [] : [[
-            new GroupKey({ names: [top, path] }).key,
+            toGroupKey([top, path]),
             { description: info.description, epilogue: info['x-forge-epilogue'] },
           ]]
         ),
@@ -121,7 +106,7 @@ export class GroupCatalog {
 
     const fromEnrichment: [string, GroupHelp][] = Object.entries(groups ?? {}).map((
       [path, help],
-    ) => [new GroupKey({ names: [path] }).key, help])
+    ) => [toGroupKey([path]), help])
 
     // Later entries win in a Map, so the sources go in lowest first.
     this.byKey = new Map([...fromCommands, ...fromGroupInfo, ...fromEnrichment])

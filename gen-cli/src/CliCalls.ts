@@ -1,42 +1,18 @@
-import { type GenerateContextType, type Maybe, nothing } from '@skmtc/core'
+import type { GenerateContextType } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { CliFlags } from './CliFlags.ts'
 import { LIB_EXIT } from './paths.ts'
 
 /**
- * The commander calls a command chain is made of. Each one renders its own
- * call only. The owner puts them in order.
- *
- * A call that a command can be without has a static `from`, which gives the
- * call, or `nothing` when the command does not have it. `nothing` renders `''`.
+ * The commander calls of a chain that need a producer: a call that a command
+ * can be without, a call that repeats, and the call that registers an import.
+ * A call that is always there is a line in its owner's template.
  */
-
-/** Arguments for the snippets that hold one name. */
-type CliNameArgs = {
-  context: GenerateContextType
-  /** A name in kebab-case. */
-  cliName: string
-}
 
 /** Arguments for the snippets that hold one text. */
 type CliTextArgs = {
   context: GenerateContextType
   text: string
-}
-
-/** `new Command('databases')`: the head of every chain. */
-export class CliNewCommand extends TsSnippet {
-  cliName: string
-
-  constructor({ context, cliName }: CliNameArgs) {
-    super({ context })
-
-    this.cliName = cliName
-  }
-
-  override toString(): string {
-    return `new Command('${this.cliName}')`
-  }
 }
 
 /** A call that takes one text. A command with no text for it does not have the call. */
@@ -71,21 +47,6 @@ export class CliHelpAfter extends CliTextCall {
   }
 }
 
-/** `.version("...")`, on the program. */
-export class CliVersion extends TsSnippet {
-  text: string
-
-  constructor({ context, text }: CliTextArgs) {
-    super({ context })
-
-    this.text = text
-  }
-
-  override toString(): string {
-    return `.version(${JSON.stringify(this.text)})`
-  }
-}
-
 /** Arguments for {@link CliExitOverride}. */
 type CliExitOverrideArgs = {
   context: GenerateContextType
@@ -107,13 +68,6 @@ export class CliExitOverride extends TsSnippet {
 
   override toString(): string {
     return '.exitOverride(exitOnCommanderError)'
-  }
-}
-
-/** `.configureHelp({ sortSubcommands: true })`: help lists children by name (spec R37). */
-export class CliSortHelp extends TsSnippet {
-  override toString(): string {
-    return '.configureHelp({ sortSubcommands: true })'
   }
 }
 
@@ -144,38 +98,5 @@ export class CliGlobalOption extends TsSnippet {
 
   override toString(): string {
     return `.option('${this.flags}', ${JSON.stringify(this.description)})`
-  }
-}
-
-/** `.option('--dry-run', ...)` (spec R23). */
-export class CliDryRunOption extends TsSnippet {
-  override toString(): string {
-    return `.option('--dry-run', 'Print the request and send nothing.')`
-  }
-}
-
-/** Arguments for {@link CliTextOption}. */
-type CliTextOptionArgs = {
-  context: GenerateContextType
-  /** Whether the success response is binary. */
-  binaryOutput: boolean
-}
-
-/** `.option('--text', ...)` (spec R33a), as cf's on a command with binary output. */
-export class CliTextOption extends TsSnippet {
-  /** The option, or `nothing` when the output is not binary. */
-  static from({ context, binaryOutput }: CliTextOptionArgs): Maybe<CliTextOption> {
-    return binaryOutput ? new CliTextOption({ context }) : nothing
-  }
-
-  override toString(): string {
-    return `.option('--text', 'Write the response as UTF-8 text, also to a terminal.')`
-  }
-}
-
-/** `.option('-f, --force', ...)` (spec R22): skips the confirmation question. */
-export class CliForceOption extends TsSnippet {
-  override toString(): string {
-    return `.option('-f, --force', 'Skip the confirmation question.')`
   }
 }

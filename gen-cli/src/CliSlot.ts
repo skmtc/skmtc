@@ -1,7 +1,7 @@
 import type { GenerateContextType } from '@skmtc/core'
 import { createVariable, defineAndRegister } from '@skmtc/lang-typescript'
 import { CliParent } from './CliParent.ts'
-import type { ParentPath } from './CommandPath.ts'
+import type { ParentPath } from './CommandPlace.ts'
 
 /** Arguments for {@link CliSlot}. */
 type CliSlotArgs = {

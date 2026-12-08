@@ -1,10 +1,9 @@
-import type { GenerateContextType } from '@skmtc/core'
+import { type GenerateContextType, List } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
-import type { List } from '@skmtc/lang-typescript'
 import invariant from 'tiny-invariant'
 import type { GroupCatalog } from './GroupCatalog.ts'
 
-/** One child's `.addCommand(...)` or lazy entry: what `add` needs from a child. */
+/** One child's `.addCommand(...)` or `.addLazyChild(...)`: what `add` needs from a child. */
 export type CliChild = {
   /** The child's name on the command line. */
   cliName: string
@@ -16,8 +15,6 @@ type CliParentArgs = {
   context: GenerateContextType
   /** Every group's help text, built once by the program and handed down. */
   catalog: GroupCatalog
-  /** An empty list, in the parent's form, that the children add themselves to. */
-  children: List<CliChild[]>
 }
 
 /**
@@ -31,15 +28,18 @@ type CliParentArgs = {
 export abstract class CliParent extends TsSnippet {
   catalog: GroupCatalog
   claimedNames: Set<string>
-  /** The children, in the order they were added. */
-  children: List<CliChild[]>
+  /** The children, in the order they were added. `add` puts each one in. */
+  added: CliChild[]
+  /** The children, one call on each line. It reads `added` when the file is written. */
+  children: List<CliChild>
 
-  constructor({ context, catalog, children }: CliParentArgs) {
+  constructor({ context, catalog }: CliParentArgs) {
     super({ context })
 
     this.catalog = catalog
     this.claimedNames = new Set()
-    this.children = children
+    this.added = []
+    this.children = new List(this.added, '\n  ')
   }
 
   /**
@@ -61,6 +61,6 @@ export abstract class CliParent extends TsSnippet {
   add(child: CliChild): void {
     invariant(this.claimedNames.has(child.cliName), `'${child.cliName}' was not claimed before it was added`)
 
-    this.children.values.push(child)
+    this.added.push(child)
   }
 }

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { checkExtensions } from './checkExtensions.ts'
-import { type Availability, availabilitySchema, type ParameterOverride, type PropertyOverride } from './enrichments.ts'
+import { type Availability, availabilitySchema, type ParameterOverride } from './enrichments.ts'
 
 /** An `x-forge-params` entry, as Forge writes it: `fromFile` is `false` or `{ format }`. */
 const forgeParameterSchema: v.GenericSchema<unknown, ParameterOverride> = v.pipe(
@@ -43,28 +43,6 @@ const forgeOperationSchema = v.object({
   ),
 })
 
-/**
- * The `x-forge-params` entries that name a body property, not a parameter,
- * as property overrides (spec R17d). As cf, only `positional` and the
- * positional's description are read.
- */
-export const toForgePropertyOverrides = (
-  { parameters, parameterNames }: ForgePropertyOverridesArgs,
-): Record<string, PropertyOverride> =>
-  Object.fromEntries(
-    Object.entries(parameters).flatMap(([name, { positional, description }]) =>
-      parameterNames.includes(name) || positional !== true ? [] : [[name, { positional, description }]]
-    ),
-  )
-
-/** Arguments for {@link toForgePropertyOverrides}. */
-type ForgePropertyOverridesArgs = {
-  /** `x-forge-params`, by name. */
-  parameters: Record<string, ParameterOverride>
-  /** The names of the operation's parameters. */
-  parameterNames: string[]
-}
-
 /** Whether an `x-forge-aliases` element is an object of keys, as an Operation Object's extensions are. */
 const isExtensionRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -90,7 +68,7 @@ export class ForgeExtensions {
   availability: Availability | undefined
   confirm: string | undefined
   epilogue: string | undefined
-  /** By parameter name. */
+  /** `x-forge-params`, by name: a parameter's, or a body property's. */
   parameters: Record<string, ParameterOverride>
   /** `x-forge-aliases`: the keys of each alias (spec R3a). */
   aliases: Record<string, unknown>[] | undefined

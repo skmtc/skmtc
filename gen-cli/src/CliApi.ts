@@ -1,8 +1,8 @@
-import type { GenerateContextType, OasSecurityScheme, OasServer } from '@skmtc/core'
+import type { GenerateContextType, OasSecurityScheme } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
-import { OpenApiDocument } from './OpenApiDocument.ts'
+import { toOpenApiDocument } from './OpenApiDocument.ts'
 import type { AuthOverride, Scope } from './enrichments.ts'
 import { API_FILE, LIB_REQUEST } from './paths.ts'
 import type { ProgramSettings } from './ProgramSettings.ts'
@@ -37,8 +37,8 @@ type CliScopeShape = {
   scopes: Scope[]
 }
 
-/** Arguments for {@link CliAuthEntry}. */
-type CliAuthEntryArgs = {
+/** Arguments for {@link toAuth}. */
+type ToAuthArgs = {
   /** The scheme's name under `components.securitySchemes`. */
   name: string
   scheme: OasSecurityScheme
@@ -54,56 +54,33 @@ type CliAuthEntryArgs = {
  * token, OAuth 2 and OpenID Connect read `<PREFIX>_TOKEN`. Basic reads
  * `<PREFIX>_USERNAME` and `<PREFIX>_PASSWORD`. An API key reads
  * `<PREFIX>_API_KEY`, or `<PREFIX>_<SCHEME>` when there are several. The
- * `auth` enrichment names a variable in place of its default.
+ * `auth` enrichment names a variable in place of its default. `undefined`
+ * for a scheme that has no way in from the environment.
  */
-class CliAuthEntry {
-  auth: CliAuthShape | undefined
+const toAuth = ({ name, scheme, envPrefix, manyApiKeys, override = {} }: ToAuthArgs): CliAuthShape | undefined => {
+  const token = override.env ?? `${envPrefix}_TOKEN`
 
-  constructor({ name, scheme, envPrefix, manyApiKeys, override = {} }: CliAuthEntryArgs) {
-    const token = override.env ?? `${envPrefix}_TOKEN`
-
-    this.auth = match(scheme)
-      .returnType<CliAuthShape | undefined>()
-      .with({ type: 'http', scheme: P.when((value) => value.toLowerCase() === 'bearer') }, () => ({
-        type: 'bearer',
-        env: token,
-      }))
-      .with({ type: 'http', scheme: P.when((value) => value.toLowerCase() === 'basic') }, () => ({
-        type: 'basic',
-        usernameEnv: override.usernameEnv ?? `${envPrefix}_USERNAME`,
-        passwordEnv: override.passwordEnv ?? `${envPrefix}_PASSWORD`,
-      }))
-      .with({ type: P.union('oauth2', 'openIdConnect') }, () => ({ type: 'bearer', env: token }))
-      .with({ type: 'apiKey' }, ({ name: keyName, location }) => ({
-        type: 'apiKey',
-        in: location,
-        name: keyName,
-        env: override.env ??
-          (manyApiKeys ? `${envPrefix}_${new CliWords({ text: name }).constant}` : `${envPrefix}_API_KEY`),
-      }))
-      // Other HTTP schemes, such as digest, have no way in from the environment.
-      .otherwise(() => undefined)
-  }
-}
-
-/** Arguments for {@link ServerUrl}. */
-type ServerUrlArgs = {
-  /** The document's servers. */
-  servers: readonly OasServer[]
-}
-
-/** The base URL (spec R26): the first server's URL, with the default of each of its variables. `''` with no server. */
-class ServerUrl {
-  url: string
-
-  constructor({ servers }: ServerUrlArgs) {
-    this.url = servers.slice(0, 1).map((server) =>
-      Object.entries(server.variables).reduce(
-        (url, [name, variable]) => url.replaceAll(`{${name}}`, variable.default),
-        server.url,
-      )
-    ).join('')
-  }
+  return match(scheme)
+    .returnType<CliAuthShape | undefined>()
+    .with({ type: 'http', scheme: P.when((value) => value.toLowerCase() === 'bearer') }, () => ({
+      type: 'bearer',
+      env: token,
+    }))
+    .with({ type: 'http', scheme: P.when((value) => value.toLowerCase() === 'basic') }, () => ({
+      type: 'basic',
+      usernameEnv: override.usernameEnv ?? `${envPrefix}_USERNAME`,
+      passwordEnv: override.passwordEnv ?? `${envPrefix}_PASSWORD`,
+    }))
+    .with({ type: P.union('oauth2', 'openIdConnect') }, () => ({ type: 'bearer', env: token }))
+    .with({ type: 'apiKey' }, ({ name: keyName, location }) => ({
+      type: 'apiKey',
+      in: location,
+      name: keyName,
+      env: override.env ??
+        (manyApiKeys ? `${envPrefix}_${new CliWords({ text: name }).constant}` : `${envPrefix}_API_KEY`),
+    }))
+    // Other HTTP schemes, such as digest, have no way in from the environment.
+    .otherwise(() => undefined)
 }
 
 /** Arguments for {@link CliApi}. */
@@ -124,23 +101,25 @@ export class CliApi extends TsSnippet {
   constructor({ context, settings }: CliApiArgs) {
     super({ context })
 
-    const document = new OpenApiDocument({ context }).value
+    const document = toOpenApiDocument({ context })
     const schemes = Object.entries(document.components.securitySchemes).map((
       [name, scheme],
     ) => [name, scheme.resolve()] as const)
     const manyApiKeys = schemes.filter(([, scheme]) => scheme.type === 'apiKey').length > 1
 
+    // Spec R26: the first server's URL, with the default of each of its variables. `''` with no server.
+    const baseUrl = document.servers.slice(0, 1).map((server) =>
+      Object.entries(server.variables).reduce(
+        (url, [name, variable]) => url.replaceAll(`{${name}}`, variable.default),
+        server.url,
+      )
+    ).join('')
+
     this.data = {
-      baseUrl: new ServerUrl({ servers: document.servers }).url,
+      baseUrl,
       envPrefix: settings.envPrefix,
       auth: Object.fromEntries(schemes.flatMap(([name, scheme]) => {
-        const auth = new CliAuthEntry({
-          name,
-          scheme,
-          envPrefix: settings.envPrefix,
-          manyApiKeys,
-          override: settings.auth[name],
-        }).auth
+        const auth = toAuth({ name, scheme, envPrefix: settings.envPrefix, manyApiKeys, override: settings.auth[name] })
 
         return auth === undefined ? [] : [[name, auth]]
       })),

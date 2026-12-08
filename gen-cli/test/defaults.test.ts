@@ -1,8 +1,8 @@
 /**
- * The enrichment seed (spec §4.1): `toEnrichmentDefaults` gives the settings
- * a document gives, with Fern's `x-fern-*` and Cloudflare's `x-sensitive`
- * keys mapped as `forge normalize` maps them. `skmtc describe` reports it,
- * and the consumer folds it into `skmtc.config.json`.
+ * The enrichment defaults (spec §4.1): `toEnrichmentDefaults` gives the
+ * settings a document gives, with Fern's `x-fern-*` and Cloudflare's
+ * `x-sensitive` keys mapped as `forge normalize` maps them. `skmtc describe`
+ * reports them. Generation reads the same keys itself.
  */
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { defaults, run } from './run.ts'
@@ -80,38 +80,38 @@ const fernDocument = toDocumentObject({
   },
 }, 'fernDocument')
 
-/** The seed as JSON carries it: settings with no value are gone. */
-const seed = JSON.parse(JSON.stringify(defaults({ document: fernDocument })))
+/** The enrichment defaults as JSON carries them: settings with no value are gone. */
+const enrichmentDefaults = JSON.parse(JSON.stringify(defaults({ document: fernDocument })))
 
 Deno.test('a vendor key fills a setting, and the native x-forge-* key wins over it, as in forge normalize', () => {
-  assertEquals(seed[buckets].get.main, { group: 'r2.buckets', name: 'list', availability: 'beta' })
-  assertEquals(seed[buckets].post.main, {
+  assertEquals(enrichmentDefaults[buckets].get.main, { group: 'r2.buckets', name: 'list', availability: 'beta' })
+  assertEquals(enrichmentDefaults[buckets].post.main, {
     group: 'r2.buckets',
     // The trap: x-fern-sdk-method-name says `create`, but the native key is present.
     name: 'make',
     properties: { jurisdiction: { name: 'region' }, secret: { sensitive: true } },
   })
-  assertEquals(seed[bucket].delete.main, {
+  assertEquals(enrichmentDefaults[bucket].delete.main, {
     group: 'r2.buckets',
     name: 'delete',
     parameters: { bucket_name: { name: 'bucket' }, 'cf-token': { sensitive: true } },
   })
-  // An operation the document gives no settings has no seed.
-  assertEquals(seed['/plain'], undefined)
+  // An operation the document gives no settings has no enrichment defaults.
+  assertEquals(enrichmentDefaults['/plain'], undefined)
 })
 
-Deno.test('x-fern-ignore is not read: the operation keeps its seed and its command', () => {
+Deno.test('x-fern-ignore is not read: the operation keeps its enrichment defaults and its command', () => {
   // The trap: Forge maps x-fern-ignore to x-forge-skip, but there is no
   // document-level skip. The consumer chooses with skmtc.config.json include or skip.
-  assertEquals(seed[bucket].get.main, { group: 'r2.buckets', name: 'get' })
+  assertEquals(enrichmentDefaults[bucket].get.main, { group: 'r2.buckets', name: 'get' })
   assertEquals(
-    run({ document: fernDocument, enrichments: seed }).artifacts['src/cli/r2/buckets/get.generated.ts'] !== undefined,
+    run({ document: fernDocument, enrichments: enrichmentDefaults }).artifacts['src/cli/r2/buckets/get.generated.ts'] !== undefined,
     true,
   )
 })
 
-Deno.test('the seed, folded into skmtc.config.json, drives generation', () => {
-  const generated = run({ document: fernDocument, enrichments: seed })
+Deno.test('the enrichment defaults, written into skmtc.config.json, give the commands the document names', () => {
+  const generated = run({ document: fernDocument, enrichments: enrichmentDefaults })
 
   assertEquals(
     Object.keys(generated.artifacts).filter((path) => path.startsWith('src/cli/r2/')).toSorted(),
@@ -128,14 +128,30 @@ Deno.test('the seed, folded into skmtc.config.json, drives generation', () => {
   assertStringIncludes(generated.artifacts['src/cli/r2/buckets/delete.generated.ts'], `'<bucket>'`)
   assertStringIncludes(generated.artifacts['src/cli/r2/buckets/make.generated.ts'], `'--region <value>'`)
 
-  // Without the fold, generation reads x-forge-* keys only: the vendor names do not apply.
-  assertEquals(
-    Object.keys(run({ document: fernDocument }).artifacts).some((path) => path.startsWith('src/cli/r2/')),
-    false,
-  )
 })
 
-Deno.test('the seed is keyed as skmtc.config.json enrichments are: path, method, then the main variant', () => {
-  assertEquals(Object.keys(seed).toSorted(), [buckets, bucket].toSorted())
-  assertEquals(Object.keys(seed[bucket]).toSorted(), ['delete', 'get'])
+Deno.test('generation reads the vendor keys itself: the CLI is the same with and without the enrichment defaults', () => {
+  assertEquals(run({ document: fernDocument }).artifacts, run({ document: fernDocument, enrichments: enrichmentDefaults }).artifacts)
+})
+
+Deno.test('an enrichment wins over a vendor key, setting by setting (spec R0)', () => {
+  const { artifacts } = run({
+    document: fernDocument,
+    enrichments: {
+      [buckets]: { get: { main: { name: 'all' } } },
+      [bucket]: { delete: { main: { parameters: { bucket_name: { name: 'target' } } } } },
+    },
+  })
+
+  // The name is the enrichment's. The group is still Fern's.
+  assertStringIncludes(artifacts['src/cli/r2/buckets/all.generated.ts'], '[beta]')
+  assertEquals(artifacts['src/cli/r2/buckets/list.generated.ts'], undefined)
+  assertStringIncludes(artifacts['src/cli/r2/buckets/delete.generated.ts'], `'<target>'`)
+  // What the enrichment does not set stays the document's.
+  assertStringIncludes(artifacts['src/cli/r2/buckets/delete.generated.ts'], `"sensitive":["cf-token"]`)
+})
+
+Deno.test('the enrichment defaults are keyed as skmtc.config.json enrichments are: path, method, then the main variant', () => {
+  assertEquals(Object.keys(enrichmentDefaults).toSorted(), [buckets, bucket].toSorted())
+  assertEquals(Object.keys(enrichmentDefaults[bucket]).toSorted(), ['delete', 'get'])
 })

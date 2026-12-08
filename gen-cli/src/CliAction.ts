@@ -1,28 +1,33 @@
-import { capitalize, type GenerateContextType, type OasOperation } from '@skmtc/core'
+import { capitalize, type GenerateContextType, List, nothing, type OasOperation } from '@skmtc/core'
 import { ZodProjection } from '@skmtc/gen-zod'
-import { List, TsSnippet } from '@skmtc/lang-typescript'
+import { TsSnippet } from '@skmtc/lang-typescript'
 import type { CliRequestBody } from './CliRequestBody.ts'
-import type { CliRequestShape } from './CliRequestData.ts'
+import type { CliRequestData } from './CliRequestData.ts'
 import { API_FILE, LIB_RUN } from './paths.ts'
 
-/** Arguments for {@link CliRequestLiteral}. */
-type CliRequestLiteralArgs = {
+/** Arguments for {@link CliCheckSchema}. */
+type CliCheckSchemaArgs = {
   context: GenerateContextType
-  data: CliRequestShape
+  /** What the schema checks. */
+  key: 'params' | 'body'
+  /** The gen-zod schema's name. */
+  name: string
 }
 
-/** The request description, as an object literal. */
-class CliRequestLiteral extends TsSnippet {
-  data: CliRequestShape
+/** `params: Params`: one schema of {@link CliCheckSchemas}, under its key. */
+class CliCheckSchema extends TsSnippet {
+  key: 'params' | 'body'
+  name: string
 
-  constructor({ context, data }: CliRequestLiteralArgs) {
+  constructor({ context, key, name }: CliCheckSchemaArgs) {
     super({ context })
 
-    this.data = data
+    this.key = key
+    this.name = name
   }
 
   override toString(): string {
-    return JSON.stringify(this.data)
+    return `${this.key}: ${this.name}`
   }
 }
 
@@ -46,31 +51,41 @@ type CliCheckSchemasArgs = {
  * to check.
  */
 export class CliCheckSchemas extends TsSnippet {
-  /** The gen-zod params schema of the command, or `undefined` when it has no parameters. */
-  params: string | undefined
-  /** The gen-zod body schema of the command, or `undefined` when it has no body or a raw one. */
-  body: string | undefined
+  /**
+   * The gen-zod params schema of the command, then its body schema. The
+   * first is absent when the command has no parameters, the second when it
+   * has no body or a raw one.
+   */
+  schemas: List<CliCheckSchema>
 
   constructor({ context, destinationPath, operation, requestBody, identifier }: CliCheckSchemasArgs) {
     super({ context })
 
-    this.params = operation.toParams(['path', 'query', 'header']).length === 0
-      ? undefined
-      : context.insertNormalizedModel(ZodProjection, {
+    const params = operation.toParams(['path', 'query', 'header']).length === 0 ? nothing : new CliCheckSchema({
+      context,
+      key: 'params',
+      name: context.insertNormalizedModel(ZodProjection, {
         schema: operation.toParametersObject(),
         fallbackName: `${capitalize(identifier)}Params`,
         destinationPath,
-      }).identifier.name
+      }).identifier.name,
+    })
 
-    this.body = requestBody.schema === undefined ? undefined : context.insertNormalizedModel(ZodProjection, {
-      schema: requestBody.schema,
-      fallbackName: `${capitalize(identifier)}Body`,
-      destinationPath,
-    }).identifier.name
+    const body = requestBody.schema === undefined ? nothing : new CliCheckSchema({
+      context,
+      key: 'body',
+      name: context.insertNormalizedModel(ZodProjection, {
+        schema: requestBody.schema,
+        fallbackName: `${capitalize(identifier)}Body`,
+        destinationPath,
+      }).identifier.name,
+    })
+
+    this.schemas = new List([params, body])
   }
 
   override toString(): string {
-    return `${List.toFilteredRecord({ params: this.params, body: this.body })}`
+    return `{${this.schemas}}`
   }
 }
 
@@ -79,7 +94,7 @@ type CliActionArgs = {
   context: GenerateContextType
   /** The command file, which imports `run` and `api`. */
   destinationPath: string
-  data: CliRequestShape
+  request: CliRequestData
   schemas: CliCheckSchemas
 }
 
@@ -90,19 +105,20 @@ type CliActionArgs = {
  * R26 to R36).
  */
 export class CliAction extends TsSnippet {
-  request: CliRequestLiteral
+  /** The request description. It is written as an object literal. */
+  request: CliRequestData
   schemas: CliCheckSchemas
 
-  constructor({ context, destinationPath, data, schemas }: CliActionArgs) {
+  constructor({ context, destinationPath, request, schemas }: CliActionArgs) {
     super({ context })
 
-    this.request = new CliRequestLiteral({ context, data })
+    this.request = request
     this.schemas = schemas
 
     this.register({ imports: { [LIB_RUN]: ['run'], [API_FILE]: ['api'] }, destinationPath })
   }
 
   override toString(): string {
-    return `.action(function () { return run(this, api, ${this.request}, ${this.schemas}) })`
+    return `.action(function () { return run(this, api, ${JSON.stringify(this.request)}, ${this.schemas}) })`
   }
 }

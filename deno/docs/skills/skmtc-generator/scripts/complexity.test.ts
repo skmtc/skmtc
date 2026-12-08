@@ -1,5 +1,12 @@
 import { assertEquals } from '@std/assert'
-import { isSwitch, scoreSource, toLimitedScore, toOptions } from './complexity.ts'
+import {
+  isSwitch,
+  listClasses,
+  scoreSource,
+  toLimitedScore,
+  toOneValueClasses,
+  toOptions
+} from './complexity.ts'
 
 const toScores = (text: string): Record<string, number> =>
   Object.fromEntries(scoreSource({ file: 'x.ts', text }).map(unit => [unit.name, unit.score]))
@@ -172,4 +179,40 @@ Deno.test('an argument the script does not know gives no options', () => {
   assertEquals(toOptions(['src', '--max=0']), undefined)
   assertEquals(toOptions(['src', 'other']), undefined)
   assertEquals(toOptions([]), undefined)
+})
+
+const toOneValueNames = (text: string): string[] =>
+  toOneValueClasses(listClasses({ file: 'x.ts', text })).map(shape => shape.name)
+
+// The trap: a calculation moved into a class lowers the score of the
+// constructor it came from, and no other number shows the cost.
+Deno.test('a class that renders nothing and holds one value or none is listed', () => {
+  const text = `
+    class GroupKey { key: string; constructor(name: string) { this.key = name.toLowerCase() } }
+    class NoFields { constructor() {} }
+    class ParameterDocument { required: boolean = false; description: string = '' }`
+
+  assertEquals(toOneValueNames(text), ['GroupKey', 'NoFields'])
+})
+
+// The trap: a producer for one part often has one field, or none, and is right.
+Deno.test('a producer is not listed, with its own toString or with a base that has one', () => {
+  const text = `
+    class Entry extends SnippetBase { name: string = ''; override toString() { return this.name } }
+    class Call extends SnippetBase { text: string = '' }
+    class Summary extends Call {}
+    abstract class Kind { static count = 0; label: string = ''; toString() { return this.label } }
+    class Narrow extends Kind {}`
+
+  assertEquals(toOneValueNames(text), [])
+})
+
+Deno.test('a class has the fields of the class that it extends in the same sources', () => {
+  const text = `
+    class Field { name: string = ''; required: boolean = false }
+    class ParameterField extends Field {}
+    class Holder { value: string = '' }
+    class Narrow extends Holder {}`
+
+  assertEquals(toOneValueNames(text), ['Holder', 'Narrow'])
 })

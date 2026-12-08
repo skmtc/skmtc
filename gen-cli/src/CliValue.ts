@@ -2,7 +2,7 @@ import { type GenerateContextType, type Maybe, nothing, type OasSchema, type Oas
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { match, P } from 'ts-pattern'
 import type { CliField } from './CliField.ts'
-import { CliUnionMembers } from './CliRequestBody.ts'
+import { toUnionMembers } from './CliRequestBody.ts'
 import type { FromFile, Scalar } from './enrichments.ts'
 import { LIB_PARSE } from './paths.ts'
 
@@ -128,28 +128,17 @@ class CliParsedValue extends CliValue {
   }
 }
 
-/** Arguments for {@link CliListParser}. */
-type CliListParserArgs = {
-  /** The array's `items` schema, resolved. */
-  items: OasSchema
-}
-
 /**
  * The parser that collects a repeatable option, by the type of the array's
- * items, or `undefined` when the items are not scalars (spec R11).
+ * resolved `items`, or `undefined` when the items are not scalars (spec R11).
  */
-class CliListParser {
-  parser: string | undefined
-
-  constructor({ items }: CliListParserArgs) {
-    this.parser = match(items)
-      .returnType<string | undefined>()
-      .with({ type: 'integer' }, () => 'collectIntegers')
-      .with({ type: 'number' }, () => 'collectNumbers')
-      .with({ type: P.union('string', 'boolean') }, () => 'collectStrings')
-      .otherwise(() => undefined)
-  }
-}
+const toListParser = (items: OasSchema): string | undefined =>
+  match(items)
+    .returnType<string | undefined>()
+    .with({ type: 'integer' }, () => 'collectIntegers')
+    .with({ type: 'number' }, () => 'collectNumbers')
+    .with({ type: P.union('string', 'boolean') }, () => 'collectStrings')
+    .otherwise(() => undefined)
 
 /** The kind of a parsed value, and its parser's name in the base file `parse.ts`. */
 type ParsedKind = {
@@ -170,8 +159,8 @@ const NUMBERS: Readonly<Record<'integer' | 'number', ParsedKind>> = {
   number: { kind: 'number', parser: 'parseNumber' },
 }
 
-/** Arguments for {@link CliValueChoice}. */
-type CliValueChoiceArgs = {
+/** Arguments for {@link toCliValue}. */
+type ToCliValueArgs = {
   context: GenerateContextType
   /** The command file. */
   destinationPath: string
@@ -179,56 +168,53 @@ type CliValueChoiceArgs = {
 }
 
 /**
- * Selects the value kind of one field, once (spec R11). The overrides
- * `fromFile`, `choices` and `array` come first, then the resolved schema.
+ * The router of value kinds: how one field takes its value (spec R11). The
+ * overrides `fromFile`, `choices` and `array` come first, then the resolved
+ * schema.
  */
-export class CliValueChoice {
-  value: CliValue
+export const toCliValue = ({ context, destinationPath, field }: ToCliValueArgs): CliValue => {
+  const at = { context, destinationPath }
 
-  constructor({ context, destinationPath, field }: CliValueChoiceArgs) {
-    const at = { context, destinationPath }
+  return match(field)
+    .returnType<CliValue>()
+    .with({ fromFile: P.nonNullable }, ({ fromFile }) => new CliParsedValue({ ...at, ...FROM_FILE[fromFile] }))
+    .with({ choices: P.array() }, ({ choices }) => new CliEnumValue({ context, values: choices }))
+    .with({ array: true }, () => new CliParsedValue({ ...at, kind: 'list', parser: 'collectStrings' }))
+    .with(
+      { schema: { type: 'string', enums: { inner: P.array() } } },
+      ({ schema }) => new CliEnumValue({ context, values: schema.enums.inner }),
+    )
+    // Spec R19: a `format: binary` body property takes `@path`. The body base
+    // file reads it, so `--dry-run` can show the path without reading.
+    .with(
+      { location: 'body', schema: { type: 'string', format: { inner: 'binary' } } },
+      () => new CliParsedValue({ ...at, kind: 'file', parser: 'parseFilePath' }),
+    )
+    .with({ schema: { type: 'string' } }, () => STRING_VALUE)
+    .with(
+      { schema: { type: P.union('integer', 'number') } },
+      ({ schema }) => new CliParsedValue({ ...at, ...NUMBERS[schema.type] }),
+    )
+    .with({ schema: { type: 'boolean' } }, () => BOOLEAN_VALUE)
+    .with({ schema: { type: 'array' } }, ({ schema }) => {
+      const parser = toListParser(schema.items.resolve())
 
-    this.value = match(field)
-      .returnType<CliValue>()
-      .with({ fromFile: P.nonNullable }, ({ fromFile }) => new CliParsedValue({ ...at, ...FROM_FILE[fromFile] }))
-      .with({ choices: P.array() }, ({ choices }) => new CliEnumValue({ context, values: choices }))
-      .with({ array: true }, () => new CliParsedValue({ ...at, kind: 'list', parser: 'collectStrings' }))
-      .with(
-        { schema: { type: 'string', enums: { inner: P.array() } } },
-        ({ schema }) => new CliEnumValue({ context, values: schema.enums.inner }),
-      )
-      // Spec R19: a `format: binary` body property takes `@path`. The body base
-      // file reads it, so `--dry-run` can show the path without reading.
-      .with(
-        { location: 'body', schema: { type: 'string', format: { inner: 'binary' } } },
-        () => new CliParsedValue({ ...at, kind: 'file', parser: 'parseFilePath' }),
-      )
-      .with({ schema: { type: 'string' } }, () => STRING_VALUE)
-      .with(
-        { schema: { type: P.union('integer', 'number') } },
-        ({ schema }) => new CliParsedValue({ ...at, ...NUMBERS[schema.type] }),
-      )
-      .with({ schema: { type: 'boolean' } }, () => BOOLEAN_VALUE)
-      .with({ schema: { type: 'array' } }, ({ schema }) => {
-        const parser = new CliListParser({ items: schema.items.resolve() }).parser
-
-        // Spec R11: an array of objects, of arrays or of unions takes JSON text, as an object does.
-        return parser === undefined
-          ? new CliParsedValue({ ...at, kind: 'json', parser: 'parseJson' })
-          : new CliParsedValue({ ...at, kind: 'list', parser })
-      })
-      // Spec R11: a value with no type can be a string, so text that is not JSON is the string.
-      .with(
-        { schema: { type: 'unknown' } },
-        () => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJsonOrText' }),
-      )
-      .with({ schema: { type: 'union' } }, ({ schema }) => new CliUnionValue({ ...at, union: schema }).value)
-      .otherwise(() => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJson' }))
-  }
+      // Spec R11: an array of objects, of arrays or of unions takes JSON text, as an object does.
+      return parser === undefined
+        ? new CliParsedValue({ ...at, kind: 'json', parser: 'parseJson' })
+        : new CliParsedValue({ ...at, kind: 'list', parser })
+    })
+    // Spec R11: a value with no type can be a string, so text that is not JSON is the string.
+    .with(
+      { schema: { type: 'unknown' } },
+      () => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJsonOrText' }),
+    )
+    .with({ schema: { type: 'union' } }, ({ schema }) => toUnionValue({ ...at, union: schema }))
+    .otherwise(() => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJson' }))
 }
 
-/** Arguments for {@link CliUnionValue}. */
-type CliUnionValueArgs = {
+/** Arguments for {@link toUnionValue}. */
+type ToUnionValueArgs = {
   context: GenerateContextType
   destinationPath: string
   union: OasUnion
@@ -241,39 +227,35 @@ type CliUnionValueArgs = {
  * other types takes JSON; with a string member, text that is not JSON is the
  * string, so `--mode auto` works without quotes.
  */
-class CliUnionValue {
-  value: CliValue
+const toUnionValue = ({ context, destinationPath, union }: ToUnionValueArgs): CliValue => {
+  const at = { context, destinationPath }
+  const members = toUnionMembers({ union, depth: 0 })
+  const every = (types: readonly string[]): boolean =>
+    members.length > 0 && members.every(({ type }) => types.includes(type))
+  const enums = members.map((member) =>
+    match(member)
+      .with({ type: 'string', enums: { inner: P.array() } }, ({ enums }) => enums.inner)
+      .otherwise(() => undefined)
+  )
 
-  constructor({ context, destinationPath, union }: CliUnionValueArgs) {
-    const at = { context, destinationPath }
-    const members = new CliUnionMembers({ union, depth: 0 }).members
-    const every = (types: readonly string[]): boolean =>
-      members.length > 0 && members.every(({ type }) => types.includes(type))
-    const enums = members.map((member) =>
-      match(member)
-        .with({ type: 'string', enums: { inner: P.array() } }, ({ enums }) => enums.inner)
-        .otherwise(() => undefined)
+  return match(members)
+    .returnType<CliValue>()
+    .when(
+      () => every(['string']),
+      () =>
+        enums.every((values) => values !== undefined)
+          ? new CliEnumValue({ context, values: [...new Set(enums.flatMap((values) => values ?? []))] })
+          : STRING_VALUE,
     )
-
-    this.value = match(members)
-      .returnType<CliValue>()
-      .when(
-        () => every(['string']),
-        () =>
-          enums.every((values) => values !== undefined)
-            ? new CliEnumValue({ context, values: [...new Set(enums.flatMap((values) => values ?? []))] })
-            : STRING_VALUE,
-      )
-      .when(() => every(['integer']), () => new CliParsedValue({ ...at, kind: 'integer', parser: 'parseInteger' }))
-      .when(
-        () => every(['number', 'integer']),
-        () => new CliParsedValue({ ...at, kind: 'number', parser: 'parseNumber' }),
-      )
-      .when(() => every(['boolean']), () => BOOLEAN_VALUE)
-      .when(
-        () => members.some(({ type }) => type === 'string'),
-        () => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJsonOrText' }),
-      )
-      .otherwise(() => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJson' }))
-  }
+    .when(() => every(['integer']), () => new CliParsedValue({ ...at, kind: 'integer', parser: 'parseInteger' }))
+    .when(
+      () => every(['number', 'integer']),
+      () => new CliParsedValue({ ...at, kind: 'number', parser: 'parseNumber' }),
+    )
+    .when(() => every(['boolean']), () => BOOLEAN_VALUE)
+    .when(
+      () => members.some(({ type }) => type === 'string'),
+      () => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJsonOrText' }),
+    )
+    .otherwise(() => new CliParsedValue({ ...at, kind: 'json', parser: 'parseJson' }))
 }

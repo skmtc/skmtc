@@ -10,8 +10,8 @@ const BINARY: readonly string[] = [
   'multipart/form-data',
 ]
 
-/** Arguments for {@link CliOutputKind}. */
-type CliOutputKindArgs = {
+/** Arguments for {@link isBinaryOutput}. */
+type IsBinaryOutputArgs = {
   operation: OasOperation
 }
 
@@ -20,16 +20,12 @@ type CliOutputKindArgs = {
  * decides it: one of its media types is in cf's list, or is an image or
  * audio type. Such a command gets `--text`.
  */
-export class CliOutputKind {
-  binary: boolean
+export const isBinaryOutput = ({ operation }: IsBinaryOutputArgs): boolean => {
+  const content = operation.toSuccessResponse()?.resolve().content ?? {}
 
-  constructor({ operation }: CliOutputKindArgs) {
-    const content = operation.toSuccessResponse()?.resolve().content ?? {}
+  return Object.keys(content).some((mediaType) => {
+    const type = mediaType.split(';')[0].trim().toLowerCase()
 
-    this.binary = Object.keys(content).some((mediaType) => {
-      const type = mediaType.split(';')[0].trim().toLowerCase()
-
-      return BINARY.includes(type) || type.startsWith('image/') || type.startsWith('audio/')
-    })
-  }
+    return BINARY.includes(type) || type.startsWith('image/') || type.startsWith('audio/')
+  })
 }

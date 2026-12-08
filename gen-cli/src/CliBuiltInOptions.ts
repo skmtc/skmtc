@@ -1,7 +1,6 @@
-import { type GenerateContextType, Maybe } from '@skmtc/core'
+import type { GenerateContextType } from '@skmtc/core'
 import { TsSnippet } from '@skmtc/lang-typescript'
-import { CliDryRunOption, CliForceOption, CliTextOption } from './CliCalls.ts'
-import { CliSchemaHandler, CliSchemaOption, type SchemaBodySource } from './CliSchema.ts'
+import { CliSchemaHandler, type SchemaBodySource } from './CliSchema.ts'
 import type { CommandInputs } from './CommandInputs.ts'
 
 /** Arguments for {@link CliBuiltInOptions}. */
@@ -29,10 +28,10 @@ type CliBuiltInOptionsArgs = {
  * names are in `BUILT_IN_OPTIONS`, so no field option takes one.
  */
 export class CliBuiltInOptions extends TsSnippet {
-  dryRun: CliDryRunOption
-  text: Maybe<CliTextOption>
-  force: Maybe<CliForceOption>
-  schema: CliSchemaOption
+  /** Whether the success response is binary: the command then has `--text`, as cf's. */
+  binaryOutput: boolean
+  /** Whether the command asks before it runs: it then has `--force`. */
+  asks: boolean
   /** Prints the request when `--schema` is given. */
   schemaHandler: CliSchemaHandler
 
@@ -42,10 +41,8 @@ export class CliBuiltInOptions extends TsSnippet {
   ) {
     super({ context })
 
-    this.dryRun = new CliDryRunOption({ context })
-    this.text = CliTextOption.from({ context, binaryOutput })
-    this.force = Maybe.fromUndefined(confirm).map(() => new CliForceOption({ context }))
-    this.schema = new CliSchemaOption({ context })
+    this.binaryOutput = binaryOutput
+    this.asks = confirm !== undefined
     this.schemaHandler = new CliSchemaHandler({
       context,
       destinationPath,
@@ -61,10 +58,10 @@ export class CliBuiltInOptions extends TsSnippet {
   }
 
   override toString(): string {
-    return `${this.dryRun}
-  ${this.text}
-  ${this.force}
-  ${this.schema}
+    return `.option('--dry-run', 'Print the request and send nothing.')
+  ${this.binaryOutput ? `.option('--text', 'Write the response as UTF-8 text, also to a terminal.')` : ''}
+  ${this.asks ? `.option('-f, --force', 'Skip the confirmation question.')` : ''}
+  .option('--schema', 'Print the request this command sends, and exit.')
   ${this.schemaHandler}`
   }
 }

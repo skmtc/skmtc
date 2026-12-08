@@ -1,10 +1,9 @@
 import { type GenerateContextType, Maybe } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
-import { CliDescription, CliExitOverride, CliHelpAfter, CliNewCommand, CliSortHelp } from './CliCalls.ts'
+import { CliDescription, CliExitOverride, CliHelpAfter } from './CliCalls.ts'
 import { addChild } from './CliChildRef.ts'
 import { CliParent } from './CliParent.ts'
 import { CliSlot } from './CliSlot.ts'
-import type { GroupPath } from './CommandPath.ts'
+import type { GroupPath } from './CommandPlace.ts'
 import type { GroupHelp } from './enrichments.ts'
 
 /** Arguments for {@link CliGroup}. */
@@ -21,11 +20,11 @@ type CliGroupArgs = {
  * the program exists.
  */
 export class CliGroup extends CliParent {
-  newCommand: CliNewCommand
+  /** The group's name on the command line. */
+  cliName: string
   /** The group's help, from the `GroupCatalog`. `nothing` when it has none. */
   description: Maybe<CliDescription>
   epilogue: Maybe<CliHelpAfter>
-  sortHelp: CliSortHelp
   exitOverride: CliExitOverride
 
   constructor({ context, path }: CliGroupArgs) {
@@ -36,12 +35,11 @@ export class CliGroup extends CliParent {
     const help: Partial<GroupHelp> = slot.parent.catalog.byKey.get(path.key) ?? {}
     const description = Maybe.fromUndefined(help.description)
 
-    super({ context, catalog: slot.parent.catalog, children: new List([], { separator: '\n  ' }) })
+    super({ context, catalog: slot.parent.catalog })
 
-    this.newCommand = new CliNewCommand({ context, cliName: path.name.kebab })
+    this.cliName = path.name.kebab
     this.description = description.map((text) => new CliDescription({ context, text }))
     this.epilogue = Maybe.fromUndefined(help.epilogue).map((text) => new CliHelpAfter({ context, text }))
-    this.sortHelp = new CliSortHelp({ context })
     this.exitOverride = new CliExitOverride({ context, destinationPath: path.indexFile })
 
     this.register({ imports: { commander: ['Command'] }, destinationPath: path.indexFile })
@@ -57,10 +55,11 @@ export class CliGroup extends CliParent {
   }
 
   override toString(): string {
-    return `${this.newCommand}
+    // Spec R37: help lists the children by name.
+    return `new Command('${this.cliName}')
   ${this.description}
   ${this.epilogue}
-  ${this.sortHelp}
+  .configureHelp({ sortSubcommands: true })
   ${this.exitOverride}
   ${this.children}`
   }

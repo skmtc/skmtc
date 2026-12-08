@@ -1,8 +1,8 @@
-import { type GenerateContextType, Maybe, type OasOperation } from '@skmtc/core'
-import { List, TsSnippet } from '@skmtc/lang-typescript'
+import { type GenerateContextType, List, Maybe, type OasOperation } from '@skmtc/core'
+import { TsSnippet } from '@skmtc/lang-typescript'
 import { CliHelpAfter } from './CliCalls.ts'
 import type { ProgramSettings } from './ProgramSettings.ts'
-import { ScopeHelp } from './ScopeHelp.ts'
+import { toScopeHelp } from './ScopeHelp.ts'
 
 /** Arguments for {@link CliHelpText}. */
 type CliHelpTextArgs = {
@@ -25,7 +25,7 @@ export class CliHelpText extends TsSnippet {
   /** The `epilogue` setting. `nothing` when there is none. */
   epilogue: Maybe<CliHelpAfter>
   /** One line for each scope parameter of the path (spec R8a). */
-  scopes: List<CliHelpAfter[], '\n  ', 'none'>
+  scopes: List<CliHelpAfter>
   /** `Runs: GET /accounts/{account_id}/d1/database`. */
   request: CliHelpAfter
   /** `To see the request, run: cf d1 list --schema`. */
@@ -37,12 +37,9 @@ export class CliHelpText extends TsSnippet {
     this.epilogue = Maybe.fromUndefined(epilogue).map((text) => new CliHelpAfter({ context, text }))
     this.scopes = new List(
       program.scopesOf(placeholders).map(([, { scopes }]) =>
-        new CliHelpAfter({
-          context,
-          text: new ScopeHelp({ scopes, contextParameters: program.contextParameters }).text,
-        })
+        new CliHelpAfter({ context, text: toScopeHelp({ scopes, contextParameters: program.contextParameters }) })
       ),
-      { separator: '\n  ' },
+      '\n  ',
     )
     this.request = new CliHelpAfter({ context, text: `Runs: ${operation.method.toUpperCase()} ${operation.path}` })
     this.schemaHint = new CliHelpAfter({ context, text: `To see the request, run: ${program.bin} ${command} --schema` })

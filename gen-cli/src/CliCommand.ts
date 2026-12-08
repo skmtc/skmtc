@@ -1,22 +1,20 @@
-import type { Maybe, OasOperationProjectionConstructorArgs } from '@skmtc/core'
-import { List } from '@skmtc/lang-typescript'
+import { List, type Maybe, type OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import { CliAction, CliCheckSchemas } from './CliAction.ts'
 import type { CliArgument } from './CliArgument.ts'
 import { CliBodyInput } from './CliBodyInput.ts'
 import { CliBuiltInOptions } from './CliBuiltInOptions.ts'
-import { CliDescription, CliExitOverride, CliNewCommand, CliSummary } from './CliCalls.ts'
+import { CliDescription, CliExitOverride, CliSummary } from './CliCalls.ts'
 import { addChild } from './CliChildRef.ts'
 import { CliHelpText } from './CliHelpText.ts'
 import type { CliNegation, CliOption } from './CliOption.ts'
-import { CliOutputKind } from './CliOutputKind.ts'
+import { isBinaryOutput } from './CliOutputKind.ts'
 import { CliRequestBody } from './CliRequestBody.ts'
 import { CliRequestData } from './CliRequestData.ts'
 import { CliSlot } from './CliSlot.ts'
 import { CommandAbout } from './CommandAbout.ts'
 import { CommandInputs } from './CommandInputs.ts'
-import { CommandPath } from './CommandPath.ts'
-import { CliCommandBase } from './base.ts'
-import type { CommandOptions, EnrichmentSchema } from './enrichments.ts'
+import { CliCommandBase, type CommandOptions } from './base.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 import { ProgramSettings } from './ProgramSettings.ts'
 
 /**
@@ -24,13 +22,14 @@ import { ProgramSettings } from './ProgramSettings.ts'
  * calls, one per line, ending in the action that sends the request.
  */
 export class CliCommand extends CliCommandBase {
-  newCommand: CliNewCommand
+  /** The command's name on the command line. */
+  cliName: string
   summary: Maybe<CliSummary>
   description: Maybe<CliDescription>
   exitOverride: CliExitOverride
-  positionals: List<CliArgument[], '\n  ', 'none'>
+  positionals: List<CliArgument>
   /** The options of the parameters and body fields: each option, then its `--no-<name>` when it has one (spec R11). */
-  fieldOptions: List<(CliOption | CliNegation)[], '\n  ', 'none'>
+  fieldOptions: List<CliOption | CliNegation>
   body: CliBodyInput
   builtIns: CliBuiltInOptions
   help: CliHelpText
@@ -41,13 +40,12 @@ export class CliCommand extends CliCommandBase {
   ) {
     super({ context, operation, settings, options })
 
-    const commandPath = new CommandPath({ operation, enrichments: settings.enrichments, alias: options?.alias })
-    const commandSettings = commandPath.settings
+    const { place, settings: commandSettings } = options
     const program = new ProgramSettings({ context })
     const destinationPath = settings.exportPath
 
     // First: a name clash fails before this command registers anything.
-    const slot = new CliSlot({ context, parentPath: commandPath.parent, cliName: commandPath.name.kebab })
+    const slot = new CliSlot({ context, parentPath: place.parent, cliName: place.name.kebab })
 
     // The document's extension values are external data: a value of the
     // wrong type was left out, and is a warning on this command, not an
@@ -55,9 +53,9 @@ export class CliCommand extends CliCommandBase {
     commandSettings.problems.forEach((problem) => context.logger.warn(problem))
 
     const about = new CommandAbout({ operation, availability: commandSettings.availability })
-    const command = commandPath.fullName.map((name) => name.kebab).join(' ')
+    const command = place.fullName.map((name) => name.kebab).join(' ')
     const requestBody = new CliRequestBody({ operation, overrides: commandSettings.properties })
-    const binaryOutput = new CliOutputKind({ operation }).binary
+    const binaryOutput = isBinaryOutput({ operation })
     // Spec R21: a sentence, even `''`, or the method DELETE. `undefined` when the command does not ask.
     const confirm = commandSettings.confirm ?? (operation.method === 'delete' ? '' : undefined)
 
@@ -67,7 +65,7 @@ export class CliCommand extends CliCommandBase {
       settings: commandSettings,
       program,
       requestBody,
-      cliName: commandPath.name.kebab,
+      cliName: place.name.kebab,
       binaryOutput,
       destinationPath,
     })
@@ -90,12 +88,12 @@ export class CliCommand extends CliCommandBase {
       binaryOutput,
     })
 
-    this.newCommand = new CliNewCommand({ context, cliName: commandPath.name.kebab })
+    this.cliName = place.name.kebab
     this.summary = about.summary.map((text) => new CliSummary({ context, text }))
     this.description = about.description.map((text) => new CliDescription({ context, text }))
     this.exitOverride = new CliExitOverride({ context, destinationPath })
-    this.positionals = new List(inputs.positionals, { separator: '\n  ' })
-    this.fieldOptions = new List(inputs.options.flatMap((option) => [option, option.negation]), { separator: '\n  ' })
+    this.positionals = new List(inputs.positionals, '\n  ')
+    this.fieldOptions = new List(inputs.options.flatMap((option) => [option, option.negation]), '\n  ')
     // Spec R16 and R20: the whole body, and its media type when there is a choice.
     this.body = new CliBodyInput({ context, destinationPath, requestBody, names: inputs.names })
     this.builtIns = new CliBuiltInOptions({
@@ -108,7 +106,7 @@ export class CliCommand extends CliCommandBase {
       confirm,
       availability: commandSettings.availability,
       binaryOutput,
-      body: request.data.body,
+      body: request.body,
     })
     this.help = new CliHelpText({
       context,
@@ -118,7 +116,7 @@ export class CliCommand extends CliCommandBase {
       placeholders: inputs.placeholders,
       command,
     })
-    this.action = new CliAction({ context, destinationPath, data: request.data, schemas })
+    this.action = new CliAction({ context, destinationPath, request, schemas })
 
     this.register({ imports: { commander: ['Command'] } })
 
@@ -134,7 +132,7 @@ export class CliCommand extends CliCommandBase {
   }
 
   override toString(): string {
-    return `${this.newCommand}
+    return `new Command('${this.cliName}')
   ${this.summary}
   ${this.description}
   ${this.exitOverride}

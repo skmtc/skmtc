@@ -149,7 +149,7 @@ Deno.test('an enrichment wins over the extension, setting by setting', () => {
 
   // The `groups` enrichment wins over x-forge-commands.
   assertStringIncludes(enriched.artifacts['src/cli/d1/index.generated.ts'], '.description("D1 from skmtc.config.json.")')
-  assertStringIncludes(enriched.artifacts['src/cli/index.generated.ts'], "new Command('cf')")
+  assertStringIncludes(enriched.artifacts['src/cli/index.generated.ts'], "new LazyProgram('cf')")
 })
 
 Deno.test('a context parameter is no positional on any command (spec R8)', () => {
