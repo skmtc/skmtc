@@ -167,7 +167,7 @@ Deno.test('--content-type imports Option itself, on a command with no field opti
             requestBody: {
               content: {
                 'application/json': { schema: { type: 'array', items: { type: 'string' } } },
-                'application/merge-patch+json': { schema: { type: 'array', items: { type: 'string' } } },
+                'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
               },
             },
             responses: { '200': { description: 'OK' } },
@@ -180,6 +180,44 @@ Deno.test('--content-type imports Option itself, on a command with no field opti
 
   assertStringIncludes(create, `new Option('--content-type <value>'`)
   assertStringIncludes(create, `import {Option, Command} from 'commander'`)
+})
+
+Deno.test('a raw media type next to the default one is a choice: --body is then a file, sent as it is (spec R20)', () => {
+  // Cloudflare's Workers script upload: a form, or the script as text.
+  const scripts = run({
+    document: toDocumentObject({
+      openapi: '3.0.3',
+      info: { title: 'scripts', version: '1' },
+      paths: {
+        '/scripts/{name}': {
+          put: {
+            parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+            requestBody: {
+              required: true,
+              content: {
+                'multipart/form-data': { schema: { type: 'object', properties: { metadata: { type: 'string' } } } },
+                'text/javascript': { schema: { type: 'string' } },
+              },
+            },
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    }, 'scripts'),
+  })
+  const upload = scripts.artifacts['src/cli/scripts/update.generated.ts']
+
+  assertStringIncludes(upload, `.choices(["multipart/form-data","text/javascript"]).default("multipart/form-data")`)
+  assertStringIncludes(
+    upload,
+    `With --content-type text/javascript, the body is sent as it is: @file, or - for stdin.`,
+  )
+  assertStringIncludes(
+    upload,
+    `const body = options.contentType === 'text/javascript' ? await readRawBody({source: options.body, mediaType: 'text/javascript'}) : await readBody({source: options.body, fields: {metadata: bodyOption('metadata', options.metadata)}, schema:`,
+  )
+  // The SDK's request function takes either, so the request is not changed for the raw type.
+  assertEquals(upload.includes('encodedAs'), false)
 })
 
 Deno.test('a union body gets the properties of every member, and members with different properties conflict', () => {

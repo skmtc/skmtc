@@ -39,6 +39,22 @@ const partsDocument = toDocumentObject({
         responses: { '200': { description: 'OK' } },
       },
     },
+    // As Cloudflare's Workers script upload: a form, or the script as text (spec R20).
+    '/scripts/{script_name}': {
+      put: {
+        'x-forge-group-name': 'scripts',
+        'x-forge-method-name': 'put',
+        parameters: [{ name: 'script_name', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': { schema: { type: 'object', properties: { metadata: { type: 'string' } } } },
+            'text/javascript': { schema: { type: 'string' } },
+          },
+        },
+        responses: { '200': { description: 'OK' } },
+      },
+    },
   },
   components: { schemas: { Value: { type: 'string', format: 'binary' } } },
 }, 'partsDocument')
@@ -81,4 +97,20 @@ Deno.test('--body alone sends the raw bytes; with a part option it sends the for
   assertEquals(form.code, 0, form.stderr)
   assertEquals(JSON.parse(form.stdout).body, { value: '@value.txt', metadata: { a: 1 } })
   assertEquals(JSON.parse(form.stdout).headers['content-type'], undefined)
+})
+
+Deno.test('a raw media type next to the default one: --content-type sends --body as it is (spec R20)', async () => {
+  const form = await cli(['scripts', 'put', 's1', '--metadata', 'm', '--dry-run'])
+
+  assertEquals(form.code, 0, form.stderr)
+  assertEquals(JSON.parse(form.stdout).body, { metadata: 'm' })
+
+  const raw = await cli(
+    ['scripts', 'put', 's1', '--content-type', 'text/javascript', '--body', '@value.txt', '--dry-run'],
+  )
+
+  assertEquals(raw.code, 0, raw.stderr)
+  assertEquals(JSON.parse(raw.stdout).headers['content-type'], 'text/javascript')
+  // The trap: read as JSON, `hello` is not valid, and the command would stop.
+  assertEquals(JSON.parse(raw.stdout).body, '<5 bytes>')
 })

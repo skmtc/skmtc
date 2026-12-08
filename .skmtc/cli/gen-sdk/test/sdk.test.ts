@@ -94,6 +94,42 @@ Deno.test('an application/octet-stream body is bytes, also when the document say
   )
 })
 
+Deno.test('a body with a raw media type next to another takes bytes too, and sends them as the raw type', async () => {
+  // Cloudflare's Workers script upload: a form, or the script as text.
+  const either = run({
+    document: {
+      ...sdkDocument,
+      paths: {
+        '/scripts/{name}': {
+          put: {
+            parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+            requestBody: {
+              required: true,
+              content: {
+                'multipart/form-data': {
+                  schema: { type: 'object', properties: { metadata: { type: 'string' } } },
+                },
+                'text/javascript': { schema: { type: 'string' } },
+              },
+            },
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    },
+  })
+  const script = await toFormatted(either.artifacts['src/sdk/updateApiScriptsName.generated.ts'])
+
+  assertStringIncludes(
+    script,
+    `export type UpdateApiScriptsNameRequestArgs = { path: { name: string }; body: { metadata?: string | undefined } | Blob }`,
+  )
+  assertStringIncludes(
+    script,
+    `body: args.body instanceof Blob ? rawBody(args.body, 'text/javascript') : multipartBody(args.body),`,
+  )
+})
+
 Deno.test('a form body is URL-encoded, and a JSON body of another media type names it', async () => {
   assertStringIncludes(await toFile('createApiTokens'), `body: formBody(args.body),`)
   assertStringIncludes(

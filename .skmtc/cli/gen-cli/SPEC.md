@@ -498,10 +498,12 @@ commands are at the root.
   the raw schema. Example: `kv keys put k --body @value.txt --metadata
   '{"a":1}'` sends `value` and `metadata` as two parts.
 - **R20** When the body has more than one media type, `--content-type`
-  selects one. The default is the first JSON type. The choices are the default
-  type and each other type that takes the same input. A raw type takes a file.
-  Any other type takes JSON or the body options. So a raw type next to a JSON
-  type is not a choice.
+  selects one. The default is the first JSON type. A raw type takes a file,
+  and any other type takes JSON or the body options. With a raw type next to
+  a default type that is not raw, `--body` is a file that is sent as it is,
+  and the body options are not read. The SDK's request function takes the
+  value or the bytes (`body: NewScript | Blob`), and sends bytes as the raw
+  type. Only the first raw type is a choice.
 
 ### 5.6 Safety
 
@@ -999,8 +1001,8 @@ Built in M3:
 
 | Class | Kind | The constructor | `toString` renders |
 | --- | --- | --- | --- |
-| `CliBodyMediaTypes` | value class | The media types of the body that the CLI can build, each with its kind (R19), and the default type, the first JSON type (R20). `supported` is `false` when the operation has a body and the CLI can build none of its media types. It reads no schema, so `isSupported` of the entry asks it | not rendered |
-| `CliRequestBody` | value class | The body of the operation: `CliBodyMediaTypes`, `required`, and what the router `toBodyContent` selects for the default type. `SchemaBodyContent` gives the schema and its field options (`toBodyFields`). `RawBodyContent` gives a raw body, and the parts of its `RawForm` as field options (R19a). `NoBodyContent` gives nothing. A property with a parameter's name gives no field option, and a body that is not an object gives none (R18). A media type of no known kind makes the operation unsupported | not rendered |
+| `BodyMediaTypes`, of `@skmtc/gen-sdk` | value class | The media types of the body that the SDK can encode, each with its kind (R19), the default type, the first JSON type (R20), and the raw type next to it, if any. `supported` is `false` when the operation has a body and the SDK can encode none of its media types. It reads no schema, so `isSupported` of the entry asks it | not rendered |
+| `CliRequestBody` | value class | The body of the operation: the SDK's `BodyMediaTypes`, `required`, and what the router `toBodyContent` selects for the default type. `SchemaBodyContent` gives the schema and its field options (`toBodyFields`). `RawBodyContent` gives a raw body, and the parts of its `RawForm` as field options (R19a). `NoBodyContent` gives nothing. A property with a parameter's name gives no field option, and a body that is not an object gives none (R18). A media type of no known kind makes the operation unsupported | not rendered |
 | `toPropertyFields` | router function | The field options of one property, by its kind: `NoPropertyFields`, `SinglePropertyField`, `FlattenedObjectFields` (to four levels, R17), or `FlattenedUnionFields` (R17b). `toObjectFields` and `toUnionFields` select between one option and the flattened form. `toOptionSchema` decides if a property can have options: not `readOnly`, a name that can be a flag segment, and no `option: false` (R17e) | not rendered |
 | `CliPropertyField` | value class | One property as a field, with its path in the body (`wirePath`). The `properties` override (R0) wins over `x-forge-property-name` and `x-forge-sensitive`. A field option is never mandatory, because `--body` can carry its value | not rendered |
 | `CliBodyInput` | snippet | Holds `CliBodyOption`, with the `--body` help for the body kind, and `CliContentTypeOption`, with the media types and the default. Each gives `''` when the operation has no body that the CLI can build, or one media type only | `.option('--body <value>', ...)`, `.addOption(new Option('--content-type <value>', ...).choices([...]).default(...))` |

@@ -5,7 +5,7 @@ import { CliCommand } from './CliCommand.ts'
 import { CommandDocument } from './CommandDocument.ts'
 import { CommandPlace } from './CommandPlace.ts'
 import { CommandSettings, type CommandSources } from './CommandSettings.ts'
-import { CliBodyMediaTypes } from './CliRequestBody.ts'
+import { BodyMediaTypes } from '@skmtc/gen-sdk'
 import { type EnrichmentSchema, toEnrichmentSchema } from './enrichments.ts'
 
 /** The methods a command can be named for (spec §5.2). */
@@ -26,7 +26,7 @@ export const commanderEntry: OasOperationEntry<EnrichmentSchema> =
       // Spec R19: an operation whose body has no media type the CLI can build has no command.
       return (
         commandMethods.includes(operation.method) &&
-        new CliBodyMediaTypes({ operation }).supported
+        new BodyMediaTypes({ operation }).supported
       )
     },
     toEnrichmentDefaults: CliCommandBase.toEnrichmentDefaults,

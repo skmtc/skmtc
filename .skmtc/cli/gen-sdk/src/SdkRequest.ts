@@ -49,9 +49,9 @@ export class SdkRequest extends SdkRequestBase {
       ? nothing
       : Maybe.fromUndefined(new HeaderValues({ context, destinationPath, parameters: headers }))
     this.security = new RequestSecurity({ context, destinationPath, operation })
-    this.body = body === undefined
+    this.body = body.media === undefined
       ? nothing
-      : Maybe.fromUndefined(new RequestBody({ context, destinationPath, media: body }))
+      : Maybe.fromUndefined(new RequestBody({ context, destinationPath, media: body.media, raw: body.raw }))
 
     this.register({ imports: { [LIB_REQUEST]: [{ name: 'ApiRequest', type: 'type' }] } })
   }

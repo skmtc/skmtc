@@ -10,42 +10,12 @@ import {
   type OasSchema,
   type OasUnion
 } from '@skmtc/core'
+import { type BodyMedia, BodyMediaTypes } from '@skmtc/gen-sdk'
 import { match, P } from 'ts-pattern'
 import { CliFieldName, CliPropertyField } from './CliField.ts'
 import type { CliWords } from './CliWords.ts'
 import type { PropertyOverride, Scalar } from './enrichments.ts'
 import { SchemaKeys } from './VendorExtensions.ts'
-
-/** How the CLI builds a body of one media type (spec R19). */
-export type CliBodyKind = 'json' | 'form' | 'multipart' | 'raw'
-
-/** One media type the operation takes, and how the CLI builds it. */
-export type CliBodyMedia = {
-  mediaType: string
-  kind: CliBodyKind
-}
-
-/** Arguments for {@link toBodyKind}. */
-type CliBodyMediaKindArgs = {
-  mediaType: string
-}
-
-/** The kind of one media type (spec R19), or `undefined` when the CLI cannot build it. */
-const toBodyKind = ({ mediaType }: CliBodyMediaKindArgs): CliBodyKind | undefined => {
-  const lower = mediaType.toLowerCase()
-
-  return match(lower)
-    .returnType<CliBodyKind | undefined>()
-    .with(
-      P.when(type => /^application\/(.+\+)?json$/.test(type)),
-      () => 'json'
-    )
-    .with('application/x-www-form-urlencoded', () => 'form')
-    .with('multipart/form-data', () => 'multipart')
-    .with('application/octet-stream', () => 'raw')
-    .with(P.string.startsWith('text/'), () => 'raw')
-    .otherwise(() => undefined)
-}
 
 /** One property of a body schema: its name and its schema. */
 type BodyProperty = [string, OasSchema | OasRef<'schema'> | CustomValue]
@@ -459,8 +429,8 @@ type BodyContent = {
 type BodyContentArgs = {
   requestBody: OasRequestBody
   /** The default media type. */
-  media: CliBodyMedia
-  mediaTypes: CliBodyMedia[]
+  media: BodyMedia
+  mediaTypes: BodyMedia[]
   /** The names of the operation's parameters: a property with one of them has no option (R18). */
   parameterNames: Set<string>
   overrides: Record<string, PropertyOverride>
@@ -643,7 +613,7 @@ class RawBodyContent implements BodyContent {
 type BodyContentChoiceArgs = Omit<BodyContentArgs, 'requestBody' | 'media'> & {
   requestBody: OasRequestBody | undefined
   /** The default media type, or `undefined` when the CLI can build none. */
-  media: CliBodyMedia | undefined
+  media: BodyMedia | undefined
 }
 
 /** Selects what the CLI builds from the default media type, once: a schema, a raw body, or nothing. */
@@ -661,43 +631,8 @@ const toBodyContent = ({ requestBody, media, ...rest }: BodyContentChoiceArgs): 
     .otherwise(() => new NoBodyContent())
 }
 
-/** Arguments for {@link CliBodyMediaTypes}. */
-type CliBodyMediaTypesArgs = {
-  operation: OasOperation
-}
-
 /** What an operation with no body says about it. */
-const NO_BODY = { content: {}, required: false, description: nothing }
-
-/**
- * The media types of an operation's body that the CLI can build, in declared
- * order, and the default: the first JSON type, else the first (spec R19,
- * R20). It reads the names of the media types and no schema, so the entry
- * asks it which operations a command can be built for.
- */
-export class CliBodyMediaTypes {
-  /** `undefined` when the operation has no body. */
-  requestBody: OasRequestBody | undefined
-  mediaTypes: CliBodyMedia[]
-  defaultMediaType: CliBodyMedia | undefined
-  /** Whether the CLI can build the body. An operation without a body is supported. */
-  supported: boolean
-
-  constructor({ operation }: CliBodyMediaTypesArgs) {
-    this.requestBody = operation.requestBody?.resolve()
-
-    const { content } = this.requestBody ?? NO_BODY
-
-    this.mediaTypes = Object.keys(content).flatMap(mediaType => {
-      const kind = toBodyKind({ mediaType })
-
-      return kind === undefined ? [] : [{ mediaType, kind }]
-    })
-    this.defaultMediaType =
-      this.mediaTypes.find(({ kind }) => kind === 'json') ?? this.mediaTypes[0]
-    this.supported = this.requestBody === undefined || this.mediaTypes.length > 0
-  }
-}
+const NO_BODY = { required: false, description: nothing }
 
 /** Arguments for {@link CliRequestBody}. */
 type CliRequestBodyArgs = {
@@ -708,7 +643,9 @@ type CliRequestBodyArgs = {
 
 /**
  * The request body of an operation, as the CLI takes it (spec R16 to R20).
- * The default media type decides what the CLI builds ({@link toBodyContent}).
+ * The media types are the SDK's (`BodyMediaTypes` of `@skmtc/gen-sdk`): the
+ * SDK encodes the body. The default one is the first JSON type, else the
+ * first, and it decides what the CLI builds ({@link toBodyContent}).
  * Field options come from its schema when it is an object with properties,
  * without `readOnly` ones (R17). Pure.
  */
@@ -716,12 +653,17 @@ export class CliRequestBody {
   /** Whether the operation has a body at all. */
   present: boolean
   /**
-   * The media types the command can send: the default one, and each other
-   * that is built from the same input (spec R20). A raw body is a file, and
-   * any other is JSON or the body options, so the two do not mix.
+   * The media types the command can send (spec R20): the default one, each
+   * other that is built from the same input, and `raw`.
    */
-  mediaTypes: CliBodyMedia[]
-  defaultMediaType: CliBodyMedia | undefined
+  mediaTypes: BodyMedia[]
+  defaultMediaType: BodyMedia | undefined
+  /**
+   * The raw media type next to a default one that is not raw: with it in
+   * `--content-type`, `--body` is a file, sent as it is. `undefined` when the
+   * body has none, or when the default type is raw itself.
+   */
+  raw: BodyMedia | undefined
   required: boolean
   description: Maybe<string>
   fields: CliPropertyField[]
@@ -731,11 +673,11 @@ export class CliRequestBody {
   schema: OasSchema | OasRef<'schema'> | undefined
 
   constructor({ operation, overrides }: CliRequestBodyArgs) {
-    const media = new CliBodyMediaTypes({ operation })
+    const media = new BodyMediaTypes({ operation })
     const { required, description } = media.requestBody ?? NO_BODY
     const content = toBodyContent({
       requestBody: media.requestBody,
-      media: media.defaultMediaType,
+      media: media.sent,
       mediaTypes: media.mediaTypes,
       parameterNames: new Set(
         operation.toParams(['path', 'query', 'header']).map(({ name }) => name)
@@ -744,10 +686,13 @@ export class CliRequestBody {
     })
 
     this.present = media.requestBody !== undefined
+    const rawDefault = media.sent?.kind === 'raw'
+
+    this.raw = media.raw
     this.mediaTypes = media.mediaTypes.filter(
-      ({ kind }) => (kind === 'raw') === (media.defaultMediaType?.kind === 'raw')
+      type => type === media.raw || (type.kind === 'raw') === rawDefault
     )
-    this.defaultMediaType = media.defaultMediaType
+    this.defaultMediaType = media.sent
     this.required = required ?? false
     this.description = description
     this.schema = content.schema

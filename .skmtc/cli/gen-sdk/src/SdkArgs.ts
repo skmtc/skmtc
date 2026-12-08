@@ -2,7 +2,7 @@ import { type GenerateContextType, OasObject, type OasOperation, type OasParamet
 import { TsProjection } from '@skmtc/gen-typescript'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { ARGS, BODY_ARG, HEADER_ARGS, PATH_ARGS, QUERY_ARGS } from './base.ts'
-import { type BodyMedia, OperationBody } from './OperationBody.ts'
+import { OperationBody } from './OperationBody.ts'
 
 /**
  * OpenAPI: the definition of a header parameter with one of these names is
@@ -34,8 +34,8 @@ export class OperationArgs {
   path: OasParameter[]
   query: OasParameter[]
   headers: OasParameter[]
-  /** The media type of the body in `args`. `undefined` when `args` has no body. */
-  body: BodyMedia | undefined
+  /** The body in `args`. Its `media` is `undefined` when `args` has no body. */
+  body: OperationBody
   schema: OasObject
   /** Whether the operation takes nothing: no parameter and no body. */
   isEmpty: boolean
@@ -54,11 +54,13 @@ export class OperationArgs {
       (schema, group) => schema.addProperty({ name: group.name, schema: toGroup(group.parameters), required: true }),
       OasObject.empty(),
     )
-    const body = new OperationBody({ operation })
-
-    this.body = body.media
-    this.schema = parameters.addProperty({ name: BODY_ARG, schema: body.schema, required: body.required })
-    this.isEmpty = this.body === undefined && groups.length === 0
+    this.body = new OperationBody({ operation })
+    this.schema = parameters.addProperty({
+      name: BODY_ARG,
+      schema: this.body.accepted,
+      required: this.body.required,
+    })
+    this.isEmpty = this.body.media === undefined && groups.length === 0
   }
 }
 

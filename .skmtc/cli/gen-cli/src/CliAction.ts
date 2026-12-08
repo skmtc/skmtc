@@ -1,9 +1,9 @@
 import { type GenerateContextType, type Maybe, nothing, type OasOperation } from '@skmtc/core'
-import { API_FILE, LIB_REQUEST as SDK_REQUEST, OperationArgs, OperationBody } from '@skmtc/gen-sdk'
+import { API_FILE, LIB_REQUEST as SDK_REQUEST, OperationArgs } from '@skmtc/gen-sdk'
 import { List, type ListLines, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
 import invariant from 'tiny-invariant'
 import { match } from 'ts-pattern'
-import { RawBodyRead, SchemaBodyRead } from './ActionBody.ts'
+import { type BodyRead, BodyReadChoice, RawBodyRead, SchemaBodyRead } from './ActionBody.ts'
 import { ContentTypeChoice, RawParts, type RequestExpression, SdkRequestCall, SecretValues } from './ActionRequest.ts'
 import { ArgsCheck, CommandValues, type ScopeChoice } from './ActionValues.ts'
 import { type CliRequestBody, isFileSchema } from './CliRequestBody.ts'
@@ -110,7 +110,7 @@ export class CliAction extends TsSnippet {
   /** `nothing` when the operation has no parameters. */
   args: Maybe<ArgsCheck>
   /** `nothing` when the operation has no body. */
-  body: Maybe<SchemaBodyRead | RawBodyRead>
+  body: Maybe<BodyRead>
   /** The SDK's request, with what the command line changes in it. */
   request: RequestExpression
   dryRun: DryRunPrint
@@ -139,35 +139,40 @@ export class CliAction extends TsSnippet {
 
     const at = { context, destinationPath }
     const sdkArgs = new OperationArgs({ operation })
-    const sdkBody = new OperationBody({ operation })
+    const sdkBody = sdkArgs.body
     const values = new CommandValues({ ...at, inputs, program })
     const bodyOptions = inputs.options.filter(({ field }) => field.location === 'body')
     const sensitive = inputs.sent.filter((field) => field.sensitive).map((field) => field.wireName)
-    // `--content-type` names one of these, or the one that the SDK's request function sends.
-    const others = requestBody.mediaTypes.filter(({ mediaType }) => mediaType !== sdkArgs.body?.mediaType)
+    // `--content-type` names one of these, or one that the SDK's request function sends itself.
+    const sent = [sdkBody.media?.mediaType, sdkBody.raw?.mediaType]
+    const others = requestBody.mediaTypes.filter(({ mediaType }) => !sent.includes(mediaType))
 
     this.scopes = List.toLines(values.scopes)
     this.args = operation.toParams(['path', 'query', 'header']).length === 0
       ? nothing
       : new ArgsCheck({ ...at, operation, identifier, given: values.given })
-    this.body = match(sdkArgs.body)
+    this.body = match(sdkBody)
       .returnType<CliAction['body']>()
-      .with(undefined, () => nothing)
-      .with({ kind: 'raw' }, ({ mediaType }) => new RawBodyRead({ ...at, mediaType, required: sdkBody.required }))
-      .otherwise(() => {
-        invariant(sdkBody.schema !== undefined, `no schema for the body of ${operation.method} ${operation.path}`)
+      .with({ media: undefined }, () => nothing)
+      .with({ media: { kind: 'raw' } }, ({ media, required }) => new RawBodyRead({ ...at, ...media, required }))
+      .otherwise(({ schema, required, raw }) => {
+        invariant(schema !== undefined, `no schema for the body of ${operation.method} ${operation.path}`)
 
-        return new SchemaBodyRead({ ...at, inputs, schema: sdkBody.schema, required: sdkBody.required, identifier })
+        const other = new SchemaBodyRead({ ...at, inputs, schema, required, identifier })
+
+        return raw === undefined
+          ? other
+          : new BodyReadChoice({ context, raw: new RawBodyRead({ ...at, ...raw, required }), other })
       })
 
     const call = new SdkRequestCall({
       context,
       functionName: requestFunction,
       sdkArgs,
-      body: sdkArgs.body === undefined ? undefined : {
+      body: sdkBody.media === undefined ? undefined : {
         context,
         // The SDK takes a raw body as bytes when its schema is a file, else as text.
-        text: sdkArgs.body.kind === 'raw' && !isFileSchema(sdkBody.schema),
+        text: sdkBody.media.kind === 'raw' && !isFileSchema(sdkBody.schema),
         required: sdkBody.required,
       },
     })
@@ -206,7 +211,7 @@ export class CliAction extends TsSnippet {
       const client = {api, baseUrl: globals.baseUrl}
       ${this.scopes}
       ${this.args}
-      ${this.body}
+      ${this.body.map((read) => `const body = ${read}`)}
       const request = buildRequest(client, ${this.request})
 
       ${this.dryRun}

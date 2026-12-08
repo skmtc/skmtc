@@ -1,7 +1,7 @@
 import { type Method, type OasOperationEntry, toOasOperationEntry } from '@skmtc/core'
 import denoJson from '../deno.json' with { type: 'json' }
 import { type EnrichmentSchema, toEnrichmentSchema } from './enrichments.ts'
-import { OperationBody } from './OperationBody.ts'
+import { BodyMediaTypes } from './OperationBody.ts'
 import { SdkCall } from './SdkCall.ts'
 
 /** The methods an SDK function can send. */
@@ -17,7 +17,7 @@ export const sdkEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry
   toEnrichmentSchema,
   // Structure only: a body, when the operation has one, must have a media type that the SDK can encode.
   isSupported({ operation }) {
-    return sdkMethods.includes(operation.method) && new OperationBody({ operation }).supported
+    return sdkMethods.includes(operation.method) && new BodyMediaTypes({ operation }).supported
   },
   transform({ context, operation, variant }) {
     context.insertOperation({ projection: SdkCall, operation, variant })

@@ -40,6 +40,20 @@ const toRawBodyHelp = ({ requestBody, names }: ToRawBodyHelpArgs): string => {
     }, it is the ${parts?.payload} part of a multipart form.`
 }
 
+/** Arguments for {@link toStructuredHelp}. */
+type ToStructuredHelpArgs = {
+  requestBody: CliRequestBody
+}
+
+/**
+ * The help of `--body` for a JSON, form or multipart body. Where the body
+ * has a raw media type as well, the help says how `--body` is read with it.
+ */
+const toStructuredHelp = ({ requestBody: { raw } }: ToStructuredHelpArgs): string =>
+  raw === undefined
+    ? STRUCTURED_HELP
+    : `${STRUCTURED_HELP} With --content-type ${raw.mediaType}, the body is sent as it is: @file, or - for stdin.`
+
 /** Arguments for {@link CliBodyOption}. */
 type CliBodyOptionArgs = {
   context: GenerateContextType
@@ -70,7 +84,7 @@ export class CliBodyOption extends TsSnippet {
       .returnType<Maybe<CliBodyOption>>()
       .with(undefined, () => nothing)
       .with('raw', () => new CliBodyOption({ context, input: toRawBodyHelp({ requestBody, names }), about }))
-      .otherwise(() => new CliBodyOption({ context, input: STRUCTURED_HELP, about }))
+      .otherwise(() => new CliBodyOption({ context, input: toStructuredHelp({ requestBody }), about }))
   }
 
   override toString(): string {

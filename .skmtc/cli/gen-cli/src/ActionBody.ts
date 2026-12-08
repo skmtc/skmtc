@@ -255,7 +255,7 @@ type SchemaBodyReadArgs = {
 }
 
 /**
- * `const body = await readBody({source: options.body, fields: {...}, schema: newDatabase, dryRun: ...})`:
+ * `await readBody({source: options.body, fields: {...}, schema: newDatabase, dryRun: ...})`:
  * a JSON, form or multipart body, from `--body` or the body options, checked
  * with its gen-zod schema (spec R16, R17, R36). The schema is gen-zod's: an
  * inline one renders beside the command, a `$ref` body is the peer's named
@@ -324,7 +324,7 @@ export class SchemaBodyRead extends TsSnippet {
   }
 
   override toString(): string {
-    return `const body = await ${this.reader}({source: options.body, fields: ${this.fields}, schema: ${this.schemaName}, dryRun: options.dryRun === true})`
+    return `await ${this.reader}({source: options.body, fields: ${this.fields}, schema: ${this.schemaName}, dryRun: options.dryRun === true})`
   }
 }
 
@@ -338,7 +338,7 @@ type RawBodyReadArgs = {
 }
 
 /**
- * `const body = await readRawBody({source: options.body, mediaType: 'application/octet-stream'})`:
+ * `await readRawBody({source: options.body, mediaType: 'application/octet-stream'})`:
  * a raw body, from a file or stdin, as bytes (spec R19). There is no schema
  * to check.
  */
@@ -357,6 +357,38 @@ export class RawBodyRead extends TsSnippet {
   }
 
   override toString(): string {
-    return `const body = await ${this.reader}({source: options.body, mediaType: ${toStringLiteral(this.mediaType)}})`
+    return `await ${this.reader}({source: options.body, mediaType: ${toStringLiteral(this.mediaType)}})`
   }
 }
+
+/** Arguments for {@link BodyReadChoice}. */
+type BodyReadChoiceArgs = {
+  context: GenerateContextType
+  raw: RawBodyRead
+  other: SchemaBodyRead
+}
+
+/**
+ * `options.contentType === 'text/javascript' ? await readRawBody({...}) : await readBody({...})`:
+ * a body with a raw media type next to its default one (spec R20). With the
+ * raw type in `--content-type`, `--body` is a file that is sent as it is.
+ * The SDK's request function takes either, and sends bytes as the raw type.
+ */
+export class BodyReadChoice extends TsSnippet {
+  raw: RawBodyRead
+  other: SchemaBodyRead
+
+  constructor({ context, raw, other }: BodyReadChoiceArgs) {
+    super({ context })
+
+    this.raw = raw
+    this.other = other
+  }
+
+  override toString(): string {
+    return `options.contentType === ${toStringLiteral(this.raw.mediaType)} ? ${this.raw} : ${this.other}`
+  }
+}
+
+/** How a command reads its body. */
+export type BodyRead = SchemaBodyRead | RawBodyRead | BodyReadChoice
