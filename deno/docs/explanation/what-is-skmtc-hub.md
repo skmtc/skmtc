@@ -61,14 +61,14 @@ directly).
 | [`push`](../reference/cli/push.md) | project config | local `skmtc.config.json` → hub project |
 | [`pull`](../reference/cli/pull.md) | project config | hub project → local `skmtc.config.json` |
 | [`project`](../reference/cli/project.md) | project | create / remove a hub project from the local setup |
-| [`api publish`](../reference/cli/api.md) | API revision | OpenAPI document → new revision of a hub API |
-| [`api link`](../reference/cli/api.md#skmtc-api-link) | link request | GitHub repository + workflow → request page for an API admin |
-| [`api source`](../reference/cli/api.md#skmtc-api-source) | API source | hub API → the URL it fetches, last check and result (read only) |
-| [`api source set`](../reference/cli/api.md#skmtc-api-source-set-url) | API source | URL → the only live source of a hub API, which the hub fetches again for changes |
+| [`api <@account/slug> publish`](../reference/cli/api.md#publish-file) | API revision | OpenAPI document → new revision of a hub API |
+| [`api <@account/slug> link`](../reference/cli/api.md#link) | link request | GitHub repository + workflow → request page for an API admin |
+| [`api <@account/slug> source`](../reference/cli/api.md#show-the-live-source) | API source | hub API → the URL it fetches, last check and result (read only) |
+| [`api <@account/slug> source <url>`](../reference/cli/api.md#set-the-live-source) | API source | URL → the only live source of a hub API, which the hub fetches again for changes |
 
 `api publish` uploads a revision, and the hub never fetches an upload
 again. An API that must stay current gets a live source with
-`api source set`.
+`skmtc api @account/slug source <url>`.
 
 ## The division of labor
 

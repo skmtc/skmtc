@@ -9,6 +9,7 @@ import {
 } from '@/commands/api.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 import { withCapturedExit } from '@/tests/mocks/exit.mock.ts'
+import { parseApiCli } from '@/tests/mocks/api-cli.mock.ts'
 import {
   withNeverAnsweringFetch,
   withStallingBodyFetch
@@ -523,7 +524,7 @@ Deno.test('renderApiSourceSet - a hub that never answers exits 1 as network', as
 
 for (const [label, args, flag] of [
   ['no <url>', { ...SET_RENDER, url: undefined }, '<url>'],
-  ['no --api', { ...SET_RENDER, api: undefined }, '--api'],
+  ['no API', { ...SET_RENDER, api: undefined }, '<@account/slug>'],
   ['a bad --api', { ...SET_RENDER, api: 'acme' }, '--api']
 ] as const) {
   Deno.test(`renderApiSourceSet - ${label} exits 2 and sends no request`, async () => {
@@ -555,7 +556,7 @@ Deno.test('renderApiSource - no live source exits 0 and prints the set command',
         const run = await withCapturedExit(() => renderApiSource(SOURCE_RENDER))
         assertEquals(run.exitCode, 0)
         assertStringIncludes(run.stdout, '@acme/pets has no live source')
-        assertStringIncludes(run.stdout, 'skmtc api source set <url> --api @acme/pets')
+        assertStringIncludes(run.stdout, 'skmtc api @acme/pets source <url>')
       }
     )
   )
@@ -643,4 +644,111 @@ Deno.test('printApiSourceSetResult - text of a failure prints each detail and th
   })
   assertStringIncludes(run.stderr, 'authz: scope:write:catalog')
   assertStringIncludes(run.stderr, 'request id: rq-1')
+})
+
+// --- the command line: skmtc api <@account/slug> source [url] ----------------------
+
+Deno.test('skmtc api @acme/pets source - prints the live source, read only', async () => {
+  const calls: Call[] = []
+  await withTerminal(() =>
+    withFetch(
+      call => {
+        calls.push(call)
+        return json({ sources: [uploadSource, apiSource()] })
+      },
+      async () => {
+        const run = await withCapturedExit(() => parseApiCli(['api', '@acme/pets', 'source']))
+        assertEquals(run.exitCode, 0)
+        assertStringIncludes(run.stdout, `@acme/pets follows ${URL_INPUT}`)
+      }
+    )
+  )
+  assertEquals(
+    calls.map(call => [call.method ?? 'GET', call.url]),
+    [['GET', 'https://api.skmtc.dev/v1/apis/acme/pets']]
+  )
+})
+
+Deno.test('skmtc api @acme/pets source <url> - makes <url> the live source', async () => {
+  const calls: Call[] = []
+  await withTerminal(() =>
+    withFetch(
+      call => {
+        calls.push(call)
+        return json(apiSource())
+      },
+      async () => {
+        const run = await withCapturedExit(() =>
+          parseApiCli(['api', '@acme/pets', 'source', URL_INPUT, '--token', 'pat-123'])
+        )
+        assertEquals(run.exitCode, 0)
+        assertStringIncludes(run.stdout, `@acme/pets now follows ${URL_INPUT}`)
+      }
+    )
+  )
+  assertEquals(
+    calls.map(call => [call.method, call.url, call.authorization, call.body]),
+    [
+      [
+        'POST',
+        'https://api.skmtc.dev/v1/apis/acme/pets/sources',
+        'Bearer pat-123',
+        { url: URL_INPUT, refetchEnabled: true }
+      ]
+    ]
+  )
+})
+
+Deno.test('skmtc api source set <url> --api @acme/pets - the old form still sets the live source', async () => {
+  const calls: Call[] = []
+  await withTerminal(() =>
+    withFetch(
+      call => {
+        calls.push(call)
+        return json(apiSource())
+      },
+      async () => {
+        const run = await withCapturedExit(() =>
+          parseApiCli([
+            'api',
+            'source',
+            'set',
+            URL_INPUT,
+            '--api',
+            '@acme/pets',
+            '--token',
+            'pat-123'
+          ])
+        )
+        assertEquals(run.exitCode, 0)
+        assertStringIncludes(run.stdout, `@acme/pets now follows ${URL_INPUT}`)
+      }
+    )
+  )
+  assertEquals(
+    calls.map(call => [call.method, call.url]),
+    [['POST', 'https://api.skmtc.dev/v1/apis/acme/pets/sources']]
+  )
+})
+
+Deno.test('skmtc api @acme source - an API that is not @account/slug gets the --api error and sends no request', async () => {
+  const calls: Call[] = []
+  await withTerminal(() =>
+    withFetch(
+      call => {
+        calls.push(call)
+        return json(apiSource())
+      },
+      async () => {
+        const viaRef = await withCapturedExit(() => parseApiCli(['api', '@acme', 'source']))
+        const viaOption = await withCapturedExit(() =>
+          parseApiCli(['api', 'source', '--api', '@acme'])
+        )
+        assertEquals(viaRef.exitCode, 2)
+        assertStringIncludes(viaRef.stderr, 'invalid --api "@acme" — expected @account/slug')
+        assertEquals(viaRef, viaOption)
+      }
+    )
+  )
+  assertEquals(calls, [])
 })

@@ -1,7 +1,6 @@
 import { Command, EnumType } from '@cliffy/command'
 import { EnvVariableError } from '@/lib/env.ts'
 import { HUB_ENVS } from '@/lib/hub-env.ts'
-import { API_VISIBILITIES } from '@/lib/api-publish-headless.ts'
 import { FEEDBACK_KINDS } from '@/lib/feedback-headless.ts'
 import { assertJsrReachable, JsrRegistryUnreachableError } from '@/lib/jsr-registry.ts'
 import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
@@ -15,6 +14,9 @@ import {
   NO_INPUT_DESCRIPTION
 } from '@/lib/cli-schema.ts'
 import { toInstallCommand } from '@/commands/install-command.ts'
+import { toApiCommand } from '@/commands/api-command.ts'
+import { API_REF_PLACEHOLDER, toApiRefArguments } from '@/lib/api-ref-arguments.ts'
+import { failWithInvalidArg } from '@/lib/strict-mode.ts'
 import denoJson from './deno.json' with { type: 'json' }
 
 // Sentry.init({
@@ -30,11 +32,25 @@ const FORCE_DESC =
   'Replace a generator that is already cloned: delete its folder and its edits, and clone the published version again.'
 
 const run = async () => {
+  // `skmtc api @account/slug publish …` names the API before the command;
+  // Cliffy reads it as `--api` (`lib/api-ref-arguments.ts`).
+  const apiRefArguments = toApiRefArguments(Deno.args)
+
+  if (apiRefArguments.type === 'conflict') {
+    return failWithInvalidArg({
+      message: apiRefArguments.message,
+      usage: `skmtc api ${API_REF_PLACEHOLDER} <command>`,
+      example: 'skmtc api @acme/pets publish openapi.yaml'
+    })
+  }
+
+  const args = apiRefArguments.args
+
   // In interactive mode, a command that reads a project on a deprecated
   // config name offers to migrate it (`lib/config-migration-offer.ts`).
-  enableConfigMigrationOffer(toRunOffersConfigMigration(Deno.args))
+  enableConfigMigrationOffer(toRunOffersConfigMigration(args))
 
-  if (!shouldSkipRegistryCheck(Deno.args)) {
+  if (!shouldSkipRegistryCheck(args)) {
     try {
       await assertJsrReachable()
     } catch (error) {
@@ -48,7 +64,6 @@ const run = async () => {
 
   const generatorType = new EnumType(['operation', 'model'])
   const hubEnv = new EnumType(HUB_ENVS)
-  const apiVisibility = new EnumType(API_VISIBILITIES)
   const feedbackKind = new EnumType(FEEDBACK_KINDS)
   const generatorLanguage = new EnumType(['typescript', 'kotlin'])
 
@@ -735,146 +750,7 @@ const run = async () => {
     .command('create', projectCreateCommand)
     .command('rm', projectRmCommand)
 
-  const apiPublishCommand = new Command()
-    .description(getCommandDescriptor('api publish').description)
-    .arguments('[file:string]')
-    .option('--no-input', NO_INPUT_DESC)
-    .option('--json', JSON_DESC)
-    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
-    .type('visibility', apiVisibility)
-    .option(
-      '--visibility <visibility:visibility>',
-      'public or private. Creates the API when it is missing; without it the API must exist.'
-    )
-    .option(
-      '--origin-url <url:string>',
-      'Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it.'
-    )
-    .option(
-      '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`, then, in GitHub Actions with `id-token: write`, a linked repository token for the API.'
-    )
-    .type('hubEnv', hubEnv)
-    .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, input, api, visibility, originUrl, token, env }, file) => {
-      const { renderApiPublish } = await import('@/commands/api.ts')
-      await renderApiPublish({
-        file,
-        api,
-        visibility,
-        originUrl,
-        token,
-        env,
-        jsonFlag: json,
-        noInputFlag: input === false
-      })
-    })
-
-  const apiLinkCommand = new Command()
-    .description(getCommandDescriptor('api link').description)
-    .option('--no-input', NO_INPUT_DESC)
-    .option('--json', JSON_DESC)
-    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
-    .option(
-      '--repo <repo:string>',
-      'The GitHub repository as <owner>/<repo>. Defaults to the origin remote.'
-    )
-    .option(
-      '--workflow <path:string>',
-      'The workflow file, e.g. .github/workflows/publish.yml. Defaults to the only workflow that publishes.'
-    )
-    .option(
-      '--environment <name:string>',
-      'The GitHub environment the workflow job runs in. Unset: any environment.'
-    )
-    .option(
-      '--no-open',
-      'Print the page and do not open the browser. --json alone still opens it; an agent passes --no-open.'
-    )
-    .option(
-      '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
-    )
-    .type('hubEnv', hubEnv)
-    .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, input, api, repo, workflow, environment, open, token, env }) => {
-      const { renderApiLink } = await import('@/commands/api.ts')
-      await renderApiLink({
-        api,
-        repo,
-        workflow,
-        environment,
-        open,
-        token,
-        env,
-        jsonFlag: json,
-        noInputFlag: input === false
-      })
-    })
-
-  const apiSourceSetCommand = new Command()
-    .description(getCommandDescriptor('api source set').description)
-    .arguments('[url:string]')
-    .option('--no-input', NO_INPUT_DESC)
-    .option('--json', JSON_DESC)
-    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
-    .option(
-      '--token <token:string>',
-      'Personal access token with the write:catalog scope. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
-    )
-    .type('hubEnv', hubEnv)
-    .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, input, api, token, env }, url) => {
-      const { renderApiSourceSet } = await import('@/commands/api.ts')
-      await renderApiSourceSet({
-        url,
-        api,
-        token,
-        env,
-        jsonFlag: json,
-        noInputFlag: input === false
-      })
-    })
-
-  const apiSourceCommand = new Command()
-    .description(getCommandDescriptor('api source').description)
-    .option('--no-input', NO_INPUT_DESC)
-    .option('--json', JSON_DESC)
-    .option('--api <ref:string>', 'The hub API as @account/slug. Required.')
-    .option(
-      '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
-    )
-    .type('hubEnv', hubEnv)
-    .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, input, api, token, env }) => {
-      const { renderApiSource } = await import('@/commands/api.ts')
-      await renderApiSource({
-        api,
-        token,
-        env,
-        jsonFlag: json,
-        noInputFlag: input === false
-      })
-    })
-    .command('set', apiSourceSetCommand)
-
-  const apiCommand = new Command()
-    .description('Manage hub APIs (publish, link, source).')
-    .action(() => {
-      console.error('Usage: skmtc api <subcommand>')
-      console.error('Subcommands:')
-      console.error('  publish <file> --api @account/slug      Add a document as an API revision.')
-      console.error(
-        '  link --api @account/slug                Make a link request for a GitHub repository.'
-      )
-      console.error('  source --api @account/slug              Show the URL the API follows.')
-      console.error('  source set <url> --api @account/slug    Make <url> the URL the API follows.')
-      Deno.exit(2)
-    })
-    .command('publish', apiPublishCommand)
-    .command('link', apiLinkCommand)
-    .command('source', apiSourceCommand)
+  const apiCommand = toApiCommand()
 
   const migrateConfigCommand = new Command()
     .description(getCommandDescriptor('migrate config').description)
@@ -909,6 +785,7 @@ const run = async () => {
     .command('config', migrateConfigCommand)
 
   await new Command()
+    .name('skmtc')
     .description('Generate code from an OpenAPI schema')
     // Root-local (not global) so it never clashes with `deploy
     // --version <v>`. `standalone` means it can't be combined with a
@@ -951,7 +828,7 @@ const run = async () => {
     .command('agent-context', agentContextCommand)
     .command('guide', guideCommand)
     .command('migrate', migrateCommand)
-    .parse(Deno.args)
+    .parse(args)
 }
 
 // A malformed environment variable, or a stored sign-in that cannot be

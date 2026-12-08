@@ -100,15 +100,21 @@ export const parseOutputSections = (body: string): Map<string, string> => {
   )
 }
 
+/** The API ref after `skmtc api`, as in `skmtc api @acme/pets publish`. */
+const API_REF = /(skmtc\s+api)\s+(?:@[^\s`]+|<@[^\s`>]+>)/g
+
 /**
  * Whether a topic names the command in code: `skmtc generate`, or
- * `skmtc api publish` for a command of two words.
+ * `skmtc api publish` for a command of two words. An API ref after
+ * `skmtc api` does not count: `skmtc api @acme/pets publish` names
+ * `api publish`.
  */
 export const namesCommand = ({ topic, name }: NamesCommandArgs): boolean => {
   const words = name.split(' ')
   const prefix = ['skmtc', ...words.slice(0, -1)].join(' ')
+  const text = topic.body.replace(API_REF, '$1')
 
-  return findCodeUses({ text: topic.body, prefix }).includes(words[words.length - 1])
+  return findCodeUses({ text, prefix }).includes(words[words.length - 1])
 }
 
 /**

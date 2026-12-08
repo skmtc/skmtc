@@ -6,6 +6,10 @@ export const PUBLISH_ACTION_WORKFLOW =
 
 /** A workflow that publishes with the CLI. */
 export const PUBLISH_CLI_WORKFLOW =
+  'jobs:\n  publish:\n    steps:\n      - run: skmtc api @acme/pets publish openapi.yaml\n'
+
+/** A workflow that publishes with the CLI and the `--api` option. */
+export const PUBLISH_CLI_OPTION_WORKFLOW =
   'jobs:\n  publish:\n    steps:\n      - run: skmtc api publish openapi.yaml --api @acme/pets\n'
 
 /** A workflow that does not publish. */

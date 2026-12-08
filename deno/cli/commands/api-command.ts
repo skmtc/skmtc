@@ -1,0 +1,219 @@
+import { Command, EnumType } from '@cliffy/command'
+import { HUB_ENVS, type HubEnv } from '@/lib/hub-env.ts'
+import { API_VISIBILITIES, type ApiVisibility } from '@/lib/api-publish-headless.ts'
+import { API_REF_PLACEHOLDER } from '@/lib/api-ref-arguments.ts'
+import {
+  API_OPTION_DESCRIPTION,
+  ENV_DESCRIPTION,
+  getCommandDescriptor,
+  JSON_DESCRIPTION,
+  NO_INPUT_DESCRIPTION
+} from '@/lib/cli-schema.ts'
+
+type AgentFlags = { jsonFlag?: boolean; noInputFlag?: boolean }
+
+type HubFlags = AgentFlags & {
+  api: string | undefined
+  token: string | undefined
+  env: HubEnv | undefined
+}
+
+export type ApiActions = {
+  publish: (
+    args: HubFlags & {
+      file: string | undefined
+      visibility: ApiVisibility | undefined
+      originUrl: string | undefined
+    }
+  ) => Promise<void>
+  link: (
+    args: HubFlags & {
+      repo: string | undefined
+      workflow: string | undefined
+      environment: string | undefined
+      /** `false` with `--no-open`. */
+      open: boolean
+    }
+  ) => Promise<void>
+  source: (args: HubFlags) => Promise<void>
+  sourceSet: (args: HubFlags & { url: string | undefined }) => Promise<void>
+}
+
+const renderApiActions: ApiActions = {
+  publish: async args => {
+    const { renderApiPublish } = await import('@/commands/api.ts')
+    await renderApiPublish(args)
+  },
+  link: async args => {
+    const { renderApiLink } = await import('@/commands/api.ts')
+    await renderApiLink(args)
+  },
+  source: async args => {
+    const { renderApiSource } = await import('@/commands/api.ts')
+    await renderApiSource(args)
+  },
+  sourceSet: async args => {
+    const { renderApiSourceSet } = await import('@/commands/api.ts')
+    await renderApiSourceSet(args)
+  }
+}
+
+/**
+ * A subcommand of `api`. Its help shows the API ref before the command
+ * name, `skmtc api <@account/slug> publish`, where `toApiRefArguments`
+ * reads it.
+ */
+class ApiRefCommand extends Command {
+  override getPath(name?: string): string {
+    const path = super.getPath(name)
+    const end = path.lastIndexOf(' ')
+
+    return `${path.slice(0, end)} ${API_REF_PLACEHOLDER}${path.slice(end)}`
+  }
+}
+
+/**
+ * The `skmtc api` Cliffy command. `mod.ts` moves a ref given after `api` to
+ * `--api` before it parses. Tests pass their own `actions`.
+ */
+export const toApiCommand = (actions: ApiActions = renderApiActions) => {
+  const hubEnv = new EnumType(HUB_ENVS)
+  const apiVisibility = new EnumType(API_VISIBILITIES)
+
+  const apiPublishCommand = new ApiRefCommand()
+    .description(getCommandDescriptor('api publish').description)
+    .arguments('[file:string]')
+    .option('--no-input', NO_INPUT_DESCRIPTION)
+    .option('--json', JSON_DESCRIPTION)
+    .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
+    .type('visibility', apiVisibility)
+    .option(
+      '--visibility <visibility:visibility>',
+      'public or private. Creates the API when it is missing; without it the API must exist.'
+    )
+    .option(
+      '--origin-url <url:string>',
+      'Where these bytes can be fetched. The revisions route records it as the revision source; the create route (--visibility) records it once the hub accepts it.'
+    )
+    .option(
+      '--token <token:string>',
+      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`, then, in GitHub Actions with `id-token: write`, a linked repository token for the API.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESCRIPTION)
+    .action(async ({ json, input, api, visibility, originUrl, token, env }, file) => {
+      await actions.publish({
+        file,
+        api,
+        visibility,
+        originUrl,
+        token,
+        env,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
+    })
+
+  const apiLinkCommand = new ApiRefCommand()
+    .description(getCommandDescriptor('api link').description)
+    .option('--no-input', NO_INPUT_DESCRIPTION)
+    .option('--json', JSON_DESCRIPTION)
+    .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
+    .option(
+      '--repo <repo:string>',
+      'The GitHub repository as <owner>/<repo>. Defaults to the origin remote.'
+    )
+    .option(
+      '--workflow <path:string>',
+      'The workflow file, e.g. .github/workflows/publish.yml. Defaults to the only workflow that publishes.'
+    )
+    .option(
+      '--environment <name:string>',
+      'The GitHub environment the workflow job runs in. Unset: any environment.'
+    )
+    .option(
+      '--no-open',
+      'Print the page and do not open the browser. --json alone still opens it; an agent passes --no-open.'
+    )
+    .option(
+      '--token <token:string>',
+      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESCRIPTION)
+    .action(async ({ json, input, api, repo, workflow, environment, open, token, env }) => {
+      await actions.link({
+        api,
+        repo,
+        workflow,
+        environment,
+        open,
+        token,
+        env,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
+    })
+
+  // The form before the API ref came first. Hidden, and kept for scripts
+  // that run `skmtc api source set <url> --api @account/slug`.
+  const apiSourceSetCommand = new Command()
+    .description(`The same as \`skmtc api ${API_REF_PLACEHOLDER} source <url>\`.`)
+    .hidden()
+    .arguments('[url:string]')
+    .option('--no-input', NO_INPUT_DESCRIPTION)
+    .option('--json', JSON_DESCRIPTION)
+    .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
+    .option(
+      '--token <token:string>',
+      'Personal access token with the write:catalog scope. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESCRIPTION)
+    .action(async ({ json, input, api, token, env }, url) => {
+      await actions.sourceSet({
+        url,
+        api,
+        token,
+        env,
+        jsonFlag: json,
+        noInputFlag: input === false
+      })
+    })
+
+  const apiSourceCommand = new ApiRefCommand()
+    .description(getCommandDescriptor('api source').description)
+    .arguments('[url:string]')
+    .option('--no-input', NO_INPUT_DESCRIPTION)
+    .option('--json', JSON_DESCRIPTION)
+    .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
+    .option(
+      '--token <token:string>',
+      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none to show its source; setting it needs the write:catalog scope.'
+    )
+    .type('hubEnv', hubEnv)
+    .option('--env <env:hubEnv>', ENV_DESCRIPTION)
+    .action(async ({ json, input, api, token, env }, url) => {
+      const flags = { api, token, env, jsonFlag: json, noInputFlag: input === false }
+      await (url === undefined ? actions.source(flags) : actions.sourceSet({ ...flags, url }))
+    })
+    .command('set', apiSourceSetCommand)
+
+  return new Command()
+    .description('Manage hub APIs (publish, link, source).')
+    .usage(`${API_REF_PLACEHOLDER} <command>`)
+    .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
+    .action(() => {
+      console.error(`Usage: skmtc api ${API_REF_PLACEHOLDER} <command>`)
+      console.error('Commands:')
+      console.error('  publish <file>   Add a document as an API revision.')
+      console.error('  link             Make a link request for a GitHub repository.')
+      console.error('  source           Show the URL the API follows.')
+      console.error('  source <url>     Make <url> the URL the API follows.')
+      console.error('Example: skmtc api @acme/pets publish openapi.yaml')
+      Deno.exit(2)
+    })
+    .command('publish', apiPublishCommand)
+    .command('link', apiLinkCommand)
+    .command('source', apiSourceCommand)
+}
