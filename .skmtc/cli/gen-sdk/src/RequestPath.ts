@@ -1,31 +1,7 @@
-import type { GenerateContextType } from '@skmtc/core'
-import { handlePropertyName, toPathTemplate, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
-import { ARGS, LIB_REQUEST, PATH_ARGS } from './base.ts'
-
-/** Arguments for {@link PathValue}. */
-type PathValueArgs = {
-  context: GenerateContextType
-  destinationPath: string
-  /** The path parameter's name. */
-  name: string
-}
-
-/** `segment('account_id', args.account_id)`: one path value, encoded. */
-export class PathValue extends TsSnippet {
-  name: string
-
-  constructor({ context, destinationPath, name }: PathValueArgs) {
-    super({ context })
-
-    this.name = name
-
-    this.register({ imports: { [LIB_REQUEST]: ['segment'] }, destinationPath })
-  }
-
-  override toString(): string {
-    return `segment(${toStringLiteral(this.name)}, ${handlePropertyName(this.name, `${ARGS}.${PATH_ARGS}`)})`
-  }
-}
+import type { GenerateContextType, OasParameter } from '@skmtc/core'
+import { handlePropertyName, toPathTemplate, TsSnippet } from '@skmtc/lang-typescript'
+import { ARGS, PATH_ARGS } from './base.ts'
+import { RequestValue } from './RequestValue.ts'
 
 /** Arguments for {@link RequestPath}. */
 type RequestPathArgs = {
@@ -33,20 +9,20 @@ type RequestPathArgs = {
   destinationPath: string
   /** The operation's path, as the document writes it: `/accounts/{account_id}/d1/database`. */
   path: string
-  /** The names of the operation's path parameters. */
-  names: string[]
+  /** The operation's path parameters. */
+  parameters: OasParameter[]
 }
 
-/** `` `/accounts/${segment('account_id', args.account_id)}/d1/database` ``: the path, with each value encoded. */
+/** `` `/accounts/${segment('account_id', args.path.account_id)}/d1/database` ``: the path, with each value encoded. */
 export class RequestPath extends TsSnippet {
   path: string
-  values: PathValue[]
+  values: RequestValue[]
 
-  constructor({ context, destinationPath, path, names }: RequestPathArgs) {
+  constructor({ context, destinationPath, path, parameters }: RequestPathArgs) {
     super({ context })
 
     this.path = path
-    this.values = names.map((name) => new PathValue({ context, destinationPath, name }))
+    this.values = parameters.map((parameter) => new RequestValue({ context, destinationPath, parameter }))
   }
 
   override toString(): string {

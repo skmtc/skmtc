@@ -133,7 +133,8 @@ export class CliAction extends TsSnippet {
     this.register({
       imports: {
         [LIB_OUTPUT]: ['printDryRun', 'printResponse'],
-        [LIB_PROMPT]: confirm === undefined ? [] : ['confirmRequest'],
+        // An empty list would write an import of nothing.
+        ...(confirm === undefined ? {} : { [LIB_PROMPT]: ['confirmRequest'] }),
         'node:process': [{ default: 'process' }],
         [LIB_RUN]: ['runAction'],
         [LIB_PROGRESS]: ['withProgress'],

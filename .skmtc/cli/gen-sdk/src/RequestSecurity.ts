@@ -10,31 +10,6 @@ import {
 import { API_FILE, API_NAME } from './base.ts'
 import { ApiDocument, SdkApi } from './SdkApi.ts'
 
-/** Arguments for {@link SchemeRef}. */
-type SchemeRefArgs = {
-  context: GenerateContextType
-  destinationPath: string
-  /** The scheme's name under `components.securitySchemes`. */
-  name: string
-}
-
-/** `api.auth.bearerAuth`: one security scheme, read from `api`, so a scheme the API does not have is a type error. */
-export class SchemeRef extends TsSnippet {
-  name: string
-
-  constructor({ context, destinationPath, name }: SchemeRefArgs) {
-    super({ context })
-
-    this.name = name
-
-    this.register({ imports: { [API_FILE]: [API_NAME] }, destinationPath })
-  }
-
-  override toString(): string {
-    return handlePropertyName(this.name, `${API_NAME}.auth`)
-  }
-}
-
 /** Arguments for {@link RequestSecurity}. */
 type RequestSecurityArgs = {
   context: GenerateContextType
@@ -46,10 +21,11 @@ type RequestSecurityArgs = {
  * `security: [[api.auth.bearerAuth]],`: the `security` setting, else the
  * operation's security requirements, else the document's. Each is one
  * alternative: the schemes sent together. An empty alternative, and `[]` as
- * a whole, send no credentials.
+ * a whole, send no credentials. A scheme is read from `api`, so one that the
+ * API does not have is a type error.
  */
 export class RequestSecurity extends TsSnippet {
-  alternatives: ListArray<ListArray<SchemeRef>>
+  alternatives: ListArray<ListArray<string>>
 
   constructor({ context, destinationPath, operation }: RequestSecurityArgs) {
     super({ context })
@@ -59,12 +35,15 @@ export class RequestSecurity extends TsSnippet {
     const alternatives = document.securitySetting ??
       operation.toEffectiveSecurity().map(({ requirement }) => Object.keys(requirement))
 
+    // An alternative with a scheme that `api` does not have cannot be met, so it is left out.
+    const met = alternatives.filter((names) => names.every((name) => document.auth[name] !== undefined))
+
     this.alternatives = List.toArray(
-      alternatives
-        // An alternative with a scheme that `api` does not have cannot be met, so it is left out.
-        .filter((names) => names.every((name) => document.auth[name] !== undefined))
-        .map((names) => List.toArray(names.map((name) => new SchemeRef({ context, destinationPath, name })))),
+      met.map((names) => List.toArray(names.map((name) => handlePropertyName(name, `${API_NAME}.auth`)))),
     )
+
+    // An empty list would write an import of nothing.
+    this.register({ imports: met.flat().length === 0 ? {} : { [API_FILE]: [API_NAME] }, destinationPath })
 
     // `api` is one definition for the document. The first request that is built writes it.
     if (context.findDefinition({ name: API_NAME, exportPath: API_FILE }) === undefined) {

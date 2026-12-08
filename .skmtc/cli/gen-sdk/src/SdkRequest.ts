@@ -1,11 +1,13 @@
 import { Maybe, nothing, type OasOperationProjectionConstructorArgs } from '@skmtc/core'
-import { LIB_REQUEST, SdkRequestBase, toArgsName } from './base.ts'
+import { TsProjection } from '@skmtc/gen-typescript'
+import { List, type ListArray } from '@skmtc/lang-typescript'
+import { ARGS, LIB_REQUEST, SdkRequestBase, toArgsName } from './base.ts'
 import type { EnrichmentSchema } from './enrichments.ts'
+import { RequestBody } from './RequestBody.ts'
 import { RequestPath } from './RequestPath.ts'
 import { RequestSecurity } from './RequestSecurity.ts'
-import { RequestBody } from './RequestBody.ts'
-import { HeaderValues, QueryValues } from './RequestValues.ts'
-import { ArgsParameter, OperationArgs } from './SdkArgs.ts'
+import { RequestValue } from './RequestValue.ts'
+import { OperationArgs } from './SdkArgs.ts'
 
 /**
  * The function that returns one operation's request, not sent: the method,
@@ -18,11 +20,18 @@ import { ArgsParameter, OperationArgs } from './SdkArgs.ts'
  * body, no `args`; no query parameter, no `query`.
  */
 export class SdkRequest extends SdkRequestBase {
-  args: Maybe<ArgsParameter>
+  /**
+   * The gen-typescript type of `args`, the function's one argument:
+   * `CreateApiAccountsAccountIdD1DatabaseRequestArgs`. It is written into
+   * the function's file.
+   */
+  argsType: Maybe<string>
   method: string
   path: RequestPath
-  query: Maybe<QueryValues>
-  headers: Maybe<HeaderValues>
+  /** `[exploded('name', args.query.name), exploded('page', args.query.page)]`, in the document's order. */
+  query: Maybe<ListArray<RequestValue>>
+  /** `[header('If-Match', args.headers['If-Match'])]`. */
+  headers: Maybe<ListArray<RequestValue>>
   security: RequestSecurity
   body: Maybe<RequestBody>
 
@@ -31,23 +40,22 @@ export class SdkRequest extends SdkRequestBase {
 
     const destinationPath = settings.exportPath
     const { path, query, headers, body, schema, isEmpty } = new OperationArgs({ operation })
+    const toValues = (parameters: typeof query): Maybe<ListArray<RequestValue>> =>
+      parameters.length === 0 ? nothing : Maybe.fromUndefined(
+        List.toArray(parameters.map((parameter) => new RequestValue({ context, destinationPath, parameter }))),
+      )
 
-    this.args = isEmpty ? nothing : Maybe.fromUndefined(
-      new ArgsParameter({ context, destinationPath, schema, typeName: toArgsName(settings.identifier.name) }),
+    this.argsType = isEmpty ? nothing : Maybe.fromUndefined(
+      context.insertNormalizedModel(TsProjection, {
+        schema,
+        fallbackName: toArgsName(settings.identifier.name),
+        destinationPath,
+      }).identifier.name,
     )
     this.method = operation.method.toUpperCase()
-    this.path = new RequestPath({
-      context,
-      destinationPath,
-      path: operation.path,
-      names: path.map(({ name }) => name),
-    })
-    this.query = query.length === 0
-      ? nothing
-      : Maybe.fromUndefined(new QueryValues({ context, destinationPath, parameters: query }))
-    this.headers = headers.length === 0
-      ? nothing
-      : Maybe.fromUndefined(new HeaderValues({ context, destinationPath, parameters: headers }))
+    this.path = new RequestPath({ context, destinationPath, path: operation.path, parameters: path })
+    this.query = toValues(query)
+    this.headers = toValues(headers)
     this.security = new RequestSecurity({ context, destinationPath, operation })
     this.body = body.media === undefined
       ? nothing
@@ -57,11 +65,11 @@ export class SdkRequest extends SdkRequestBase {
   }
 
   override toString(): string {
-    return `(${this.args}): ApiRequest => ({
+    return `(${this.argsType.map((type) => `${ARGS}: ${type}`)}): ApiRequest => ({
   method: '${this.method}',
   path: ${this.path},
-  ${this.query}
-  ${this.headers}
+  ${this.query.map((values) => `query: ${values},`)}
+  ${this.headers.map((values) => `headers: ${values},`)}
   ${this.security}
   ${this.body}
 })`

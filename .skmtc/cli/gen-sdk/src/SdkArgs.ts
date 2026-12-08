@@ -1,7 +1,5 @@
-import { type GenerateContextType, OasObject, type OasOperation, type OasParameter } from '@skmtc/core'
-import { TsProjection } from '@skmtc/gen-typescript'
-import { TsSnippet } from '@skmtc/lang-typescript'
-import { ARGS, BODY_ARG, HEADER_ARGS, PATH_ARGS, QUERY_ARGS } from './base.ts'
+import { OasObject, type OasOperation, type OasParameter } from '@skmtc/core'
+import { BODY_ARG, HEADER_ARGS, PATH_ARGS, QUERY_ARGS } from './base.ts'
 import { OperationBody } from './OperationBody.ts'
 
 /**
@@ -61,35 +59,5 @@ export class OperationArgs {
       required: this.body.required,
     })
     this.isEmpty = this.body.media === undefined && groups.length === 0
-  }
-}
-
-/** Arguments for {@link ArgsParameter}. */
-type ArgsParameterArgs = {
-  context: GenerateContextType
-  /** The file of the function that takes the argument. The type is written into it. */
-  destinationPath: string
-  schema: OasObject
-  /** The name of the type. */
-  typeName: string
-}
-
-/** `args: CreateApiAccountsAccountIdD1DatabaseRequestArgs`: the one argument of a request function. */
-export class ArgsParameter extends TsSnippet {
-  /** The gen-typescript type of the argument. */
-  typeName: string
-
-  constructor({ context, destinationPath, schema, typeName }: ArgsParameterArgs) {
-    super({ context })
-
-    this.typeName = context.insertNormalizedModel(TsProjection, {
-      schema,
-      fallbackName: typeName,
-      destinationPath,
-    }).identifier.name
-  }
-
-  override toString(): string {
-    return `${ARGS}: ${this.typeName}`
   }
 }
