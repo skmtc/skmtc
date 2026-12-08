@@ -1,0 +1,158 @@
+import { assertEquals, assertStringIncludes } from '@std/assert'
+import { sdkDocument } from './fixtures.ts'
+import { run } from './run.ts'
+
+/**
+ * `text` after `deno fmt`, so that a test compares the code and not its
+ * layout. The generator leaves a blank line for each part an operation does
+ * not have; the consumer formats the output.
+ */
+const toFormatted = async (text: string): Promise<string> => {
+  const child = new Deno.Command('deno', {
+    args: ['fmt', '--ext=ts', '--no-semicolons', '--single-quote', '--line-width=120', '-'],
+    stdin: 'piped',
+    stdout: 'piped',
+    stderr: 'piped',
+  }).spawn()
+  const writer = child.stdin.getWriter()
+
+  await writer.write(new TextEncoder().encode(text))
+  await writer.close()
+
+  const { code, stdout, stderr } = await child.output()
+
+  if (code !== 0) {
+    throw new Error(`deno fmt failed: ${new TextDecoder().decode(stderr)}`)
+  }
+
+  return new TextDecoder().decode(stdout)
+}
+
+const { artifacts, manifest } = run({ document: sdkDocument })
+
+const toFile = (name: string): Promise<string> => toFormatted(artifacts[`src/sdk/${name}.generated.ts`])
+
+Deno.test('every operation with no body or a JSON body has a file, and no subject fails', () => {
+  assertEquals(Object.keys(artifacts).toSorted(), [
+    'src/sdk/api.generated.ts',
+    'src/sdk/createApiDatabases.generated.ts',
+    'src/sdk/getApiDatabases.generated.ts',
+    'src/sdk/getApiDatabasesDatabaseId.generated.ts',
+    'src/sdk/getApiHealth.generated.ts',
+    'src/sdk/updateApiDatabasesDatabaseIdLabels.generated.ts',
+    'src/types/Database.generated.ts',
+    'src/types/NewDatabase.generated.ts',
+  ])
+  assertEquals(JSON.stringify(manifest.results).includes('"error"'), false)
+})
+
+Deno.test('a response the document names is read with the model of that name', async () => {
+  assertEquals(
+    await toFile('getApiDatabasesDatabaseId'),
+    `import { type ApiClient, type ApiRequest, buildRequest, readJson, segment, sendRequest } from '@/sdk/lib/request.ts'
+import { api } from '@/sdk/api.generated.ts'
+import { database } from '@/types/Database.generated.ts'
+
+export type GetApiDatabasesDatabaseIdRequestArgs = { database_id: string }
+
+export const getApiDatabasesDatabaseIdRequest = (args: GetApiDatabasesDatabaseIdRequestArgs): ApiRequest => ({
+  method: 'GET',
+  path: \`/databases/\${segment('database_id', args.database_id)}\`,
+
+  security: [[api.auth.bearerAuth]],
+})
+
+export const getApiDatabasesDatabaseId = async (client: ApiClient, args: GetApiDatabasesDatabaseIdRequestArgs) => {
+  const response = await sendRequest(buildRequest(client, getApiDatabasesDatabaseIdRequest(args)))
+
+  return database.parse(await readJson(response))
+}
+`,
+  )
+})
+
+Deno.test('query and header parameters keep their style, and an inline response has a schema beside the function', async () => {
+  const file = await toFile('getApiDatabases')
+
+  assertStringIncludes(file, `query: [joined('tag', args.tag), exploded('page', args.page)],`)
+  assertStringIncludes(file, `headers: [header('X-Trace-Id', args['X-Trace-Id'])],`)
+  assertStringIncludes(file, `export const getApiDatabasesResponse = z.object({ result: z.array(database) })`)
+  assertStringIncludes(file, `return getApiDatabasesResponse.parse(await readJson(response))`)
+})
+
+Deno.test('security lists each alternative that the API can meet, in order', async () => {
+  // `digest` has no way in from the environment, so its alternative is left out. The empty one sends no credentials.
+  assertStringIncludes(await toFile('getApiDatabases'), `security: [[api.auth.keyA, api.auth.keyB], []],`)
+  assertStringIncludes(await toFile('getApiDatabasesDatabaseId'), `security: [[api.auth.bearerAuth]],`)
+  assertStringIncludes(await toFile('getApiHealth'), `security: [],`)
+})
+
+Deno.test('a required body and an optional body are both the property body of args', async () => {
+  const create = await toFile('createApiDatabases')
+  const labels = await toFile('updateApiDatabasesDatabaseIdLabels')
+
+  assertStringIncludes(create, `export type CreateApiDatabasesRequestArgs = { body: NewDatabase }`)
+  assertStringIncludes(create, `body: jsonBody(args.body),`)
+  assertStringIncludes(create, `await readNothing(response)`)
+  assertStringIncludes(labels, `body?: ({ color?: string | undefined }) | undefined`)
+  assertStringIncludes(labels, `body: jsonBody(args.body),`)
+})
+
+Deno.test('an operation with no parameter and no body takes no args', async () => {
+  assertEquals(
+    await toFile('getApiHealth'),
+    `import { type ApiClient, type ApiRequest, buildRequest, readNothing, sendRequest } from '@/sdk/lib/request.ts'
+
+export const getApiHealthRequest = (): ApiRequest => ({
+  method: 'GET',
+  path: \`/health\`,
+
+  security: [],
+})
+
+export const getApiHealth = async (client: ApiClient) => {
+  const response = await sendRequest(buildRequest(client, getApiHealthRequest()))
+
+  await readNothing(response)
+}
+`,
+  )
+})
+
+Deno.test('api holds the base URL with its server variables filled in, and each scheme the environment can give', async () => {
+  assertEquals(
+    await toFormatted(artifacts['src/sdk/api.generated.ts']),
+    `import type { Api } from '@/sdk/lib/request.ts'
+
+export const api = {
+  'baseUrl': 'https://api.example.com/v1',
+  'envPrefix': 'FIXTURE_API',
+  'auth': {
+    'bearerAuth': {
+      'type': 'bearer',
+      'env': 'FIXTURE_API_TOKEN',
+    },
+    'keyA': {
+      'type': 'apiKey',
+      'in': 'header',
+      'name': 'X-Key-A',
+      'env': 'FIXTURE_API_KEY_A',
+    },
+    'keyB': {
+      'type': 'apiKey',
+      'in': 'query',
+      'name': 'key_b',
+      'env': 'FIXTURE_API_KEY_B',
+    },
+  },
+} satisfies Api
+`,
+  )
+})
+
+Deno.test('the envPrefix setting replaces the prefix from the title', () => {
+  const prefixed = run({ document: sdkDocument, enrichments: { _generator: { envPrefix: 'ACME' } } })
+
+  assertStringIncludes(prefixed.artifacts['src/sdk/api.generated.ts'], `"env": "ACME_TOKEN"`)
+  assertStringIncludes(prefixed.artifacts['src/sdk/api.generated.ts'], `"env": "ACME_KEY_A"`)
+})
