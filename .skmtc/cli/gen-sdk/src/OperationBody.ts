@@ -1,4 +1,4 @@
-import { Maybe, type OasOperation, type OasRef, type OasSchema, OasString } from '@skmtc/core'
+import { Maybe, OasObject, type OasOperation, type OasRef, type OasSchema, OasString, OasUnknown } from '@skmtc/core'
 import { match, P } from 'ts-pattern'
 
 /** How the SDK encodes a body of one media type. */
@@ -38,9 +38,10 @@ export class OperationBody {
   media: BodyMedia | undefined
   required: boolean
   /**
-   * The schema of that media type. An `application/octet-stream` body is
-   * bytes, whatever the document says, and so is a text body that the
-   * document gives no schema.
+   * The schema of that media type. `undefined` only when the operation has
+   * no body. An `application/octet-stream` body is bytes, whatever the
+   * document says. Where the document gives no schema, a text body is
+   * bytes, a JSON body is any value, and a form is an object of any values.
    */
   schema: OasSchema | OasRef<'schema'> | undefined
 
@@ -56,11 +57,16 @@ export class OperationBody {
     this.supported = requestBody === undefined || this.media !== undefined
     this.required = requestBody?.required === true
     const bytes = new OasString({ ...OasString.filler, format: Maybe.fromUndefined('binary') })
+    const given = this.media === undefined ? undefined : requestBody?.toSchema(this.media.mediaType)
 
     this.schema = match(this.media)
       .with(undefined, () => undefined)
-      .with({ kind: 'raw', mediaType: P.when((type) => type.toLowerCase() === 'application/octet-stream') }, () => bytes)
-      .with({ kind: 'raw' }, ({ mediaType }) => requestBody?.toSchema(mediaType) ?? bytes)
-      .otherwise(({ mediaType }) => requestBody?.toSchema(mediaType))
+      .with(
+        { kind: 'raw', mediaType: P.when((type) => type.toLowerCase() === 'application/octet-stream') },
+        () => bytes,
+      )
+      .with({ kind: 'raw' }, () => given ?? bytes)
+      .with({ kind: 'json' }, () => given ?? new OasUnknown(OasUnknown.filler))
+      .otherwise(() => given ?? new OasObject({ ...OasObject.filler, additionalProperties: true }))
   }
 }

@@ -102,14 +102,31 @@ Deno.test('a form body is URL-encoded, and a JSON body of another media type nam
   )
 })
 
-Deno.test('a body that the document gives no schema is not in args, and is not sent', async () => {
+Deno.test('a body that the document gives no schema is sent: any value as JSON, an object of any values as a form', async () => {
   const ping = await toFile('createApiDatabasesDatabaseIdPing')
+  const loose = run({
+    document: {
+      ...sdkDocument,
+      paths: {
+        '/poke': {
+          post: {
+            requestBody: { required: true, content: { 'application/x-www-form-urlencoded': {} } },
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    },
+  })
 
   assertStringIncludes(
     ping,
-    `export type CreateApiDatabasesDatabaseIdPingRequestArgs = { path: { database_id: string } }`,
+    `export type CreateApiDatabasesDatabaseIdPingRequestArgs = { path: { database_id: string }; body: unknown }`,
   )
-  assertEquals(ping.includes('body'), false)
+  assertStringIncludes(ping, `body: jsonBody(args.body),`)
+  assertStringIncludes(
+    await toFormatted(loose.artifacts['src/sdk/createApiPoke.generated.ts']),
+    `export type CreateApiPokeRequestArgs = { body: Record<string, unknown> }`,
+  )
 })
 
 Deno.test('with several media types the JSON one is sent, also when it is not the first', async () => {

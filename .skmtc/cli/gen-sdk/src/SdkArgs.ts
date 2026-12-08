@@ -56,8 +56,7 @@ export class OperationArgs {
     )
     const body = new OperationBody({ operation })
 
-    // A body with no schema has no type to give `args`, so it is not sent.
-    this.body = body.schema === undefined ? undefined : body.media
+    this.body = body.media
     this.schema = parameters.addProperty({ name: BODY_ARG, schema: body.schema, required: body.required })
     this.isEmpty = this.body === undefined && groups.length === 0
   }
