@@ -22,7 +22,11 @@ const heapMb = () => {
   return Math.round(Deno.memoryUsage().heapUsed / 1024 / 1024)
 }
 const startMb = heapMb()
-const value = JSON.parse(await Deno.readTextFile(documentPath))
+// Read inside a function. A text that is read with `await` at module level
+// stays for the whole run, and the smallest heap is then too large by the
+// size of the text.
+const toDocument = () => JSON.parse(Deno.readTextFileSync(documentPath))
+const value = toDocument()
 const documentMb = heapMb() - startMb
 const sink = { files: 0, characters: 0 }
 const start = performance.now()

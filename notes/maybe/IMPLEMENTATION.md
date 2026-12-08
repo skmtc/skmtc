@@ -852,25 +852,72 @@ document (27.5 MB), nine runs of each tree in turn, median.
 - Memory. The 50 MB drop was not traced to a cause.
 - The 758 MB is the RSS of the Deno process with an 8 GB heap limit. The
   figure to compare with other runs is the smallest V8 old space the run
-  completes in (`scripts/heap.ts`): 504 MB before and 456 MB after. With
-  `onArtifact` it is 488 MB and 440 MB.
-- Where the heap is, just before render (387 MB used): the document as
-  parsed JSON 79 MB, core's parsed model about 47 MB, gen-md-types snippets
-  145 MB, core `dsl` 43 MB, gen-md-docs snippets 20 MB. The output is 26 MB
-  of text.
+  completes in (`scripts/heap.ts`): 400 MB after the port, and 384 MB with
+  `onArtifact`.
+- A fault in the first version of `scripts/heap.ts`: it read the document
+  with `await` at module level, and the source text then stayed for the
+  whole run (52 MB for Cloudflare). Each figure from that version is too
+  large by that text: 456 MB and 440 MB after the port, 504 MB and 488 MB
+  before it (not measured again), and 3,944 MB and 3,888 MB for Microsoft
+  Graph. The parsed Cloudflare document is 27 MB, not 79 MB.
+- Where the heap is, just before render: the parsed document 27 MB, core's
+  parsed model about 47 MB, gen-md-types snippets 145 MB, core `dsl` 43 MB,
+  gen-md-docs snippets 20 MB. The output is 26 MB of text.
 - Why `onArtifact` saves only 16 MB. `OperationDocBase.toExportPath` is
   `({ options }) => options.documentPath`, and only `transform` gives that
   option. The file plan calls the static with no options, gets an error,
   and has no file for any of the 3,572 documents. It gives the 552 index
   pages early and every document at the end. `FilePlan.unanswered` counts
-  these (10,649 here), and no code reads the count. A trial with
-  `options?.documentPath ?? toDocsExportPath(operation)` lets each document
-  go after its operation: the smallest old space goes from 440 MB to
-  224 MB, and 82 tests pass. The trial is not committed: it is wrong for
-  two operations with the same path (`-2.md`).
-- Microsoft Graph with these two generators: 874 MB of text in 18,629
-  files, and a smallest old space of 3,944 MB (3,888 MB with `onArtifact`).
-  Each document writes every type it refers to again.
+  these (10,649 here), and no code reads the count.
+- Each document writes every type it refers to again. Microsoft Graph is
+  874 MB of text in 18,629 files.
+
+#### Three trials for memory, not committed (2026-12-08)
+
+Each trial is a run with `onArtifact`. The figure is the smallest V8 old
+space the run completes in. "Lazy" is the host side of `skmtc-rs`: the Rust
+scan, the document read on demand, and the source kept compressed. It ran
+on this core with no change. The scan's closures were not used, because
+this core does not take them.
+
+| | Cloudflare, JSON | Cloudflare, lazy | Graph, JSON | Graph, lazy |
+|---|---|---|---|---|
+| The generators as they are | 384 MB | 376 MB | about 3,800 MB | not run |
+| Trial 1: an export path that the plan can ask for | 176 MB | 160 MB | 304 MB | 280 MB |
+| Trial 1 and trial 2: type rows not kept | 120 MB | 104 MB | 272 MB | 248 MB |
+
+Each run of a document gave the same files, byte for byte.
+
+- **Trial 1.** `toExportPath` in `gen-md-docs/src/base.ts` as
+  `options?.documentPath ?? toDocsExportPath(operation)`. Each document is
+  then released after its operation. It is wrong for two operations with
+  the same path (`-2.md`): the plan and the insert then give two paths. The
+  82 tests pass.
+- **Trial 2.** `toTypeRows` in `gen-md-types/src/snippets/TypeDefinition.ts`
+  keeps the rows of each type for the whole run: 41 MB at the last file of
+  Cloudflare. The trial builds the rows for each document.
+- **Time, Cloudflare,** median of 5 runs, JSON and lazy: as they are 3.34 s
+  and 4.26 s; trial 1, 3.19 s and 4.12 s; trials 1 and 2, 3.42 s and 4.23 s.
+- **Time, Microsoft Graph,** one run each, JSON and lazy: as they are
+  40.3 s and 40.1 s; trial 1, 36.9 s and 38.4 s; trials 1 and 2, 51.7 s and
+  54.1 s.
+- The lazy document saves 8 to 24 MB. It costs about 0.9 s on Cloudflare
+  and 0 to 2.4 s on Microsoft Graph. During the scan the Wasm instance has
+  30 MB (Cloudflare) and 45 MB (Graph) outside the V8 heap.
+- **What holds the heap on Microsoft Graph after both trials.** The live
+  heap is flat from the first file to the last: about 150 MB more than
+  before the parse. Core has almost all of it: built schemas and refs
+  (`parse` 30 MB, `oas` 33 MB), the run's tables (`context` 27 MB) and
+  about 40 MB of maps and arrays. The two generators have about 12 MB. The
+  models run first, and a built schema stays until the last operation that
+  can read it.
+- **The hub** does not run a large document whole. `deep-parts.ts` cuts it
+  into parts of at most 8 MB of planned Markdown. Since 2026-12-06 a part
+  under 2 MB tries a Dynamic Worker first, and the Container takes the
+  others (skmtc-hub#4083). The hub measured that a loaded Worker stops at
+  about 276 MiB of heap (skmtc-hub#4026). No trial was run on a part.
+- The scripts are in the session's scratch folder and are not in the
+  repository, because `lazyheap.ts` loads code of `skmtc-rs`.
 - `?.trim()` went from 7 places. The parser gives each title, summary and
   description through `toProse`.
 - `OperationDoc` reads `toEffectiveSecurity()` and `toEffectiveServers()`.
