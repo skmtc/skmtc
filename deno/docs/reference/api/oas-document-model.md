@@ -348,6 +348,16 @@ const argsZod = generate(argsObject)
 The required-ness from each parameter's `required` flag is
 propagated into the object's `required` array.
 
+No property of the object is `readOnly`. OpenAPI gives `readOnly` a
+meaning only on a property of a body, and a request always sends its
+parameters.
+A document can mark a shared type `readOnly` and use it for a path
+parameter. The property for such a parameter is a copy of the schema
+that the parameter reaches, without the keyword. The property for any
+other parameter is the parameter's schema as it is, so a `$ref` stays
+a `$ref`. A model generator that leaves `readOnly` properties out of a
+request type thus keeps every parameter.
+
 ### Examples
 
 #### Generating a typed fetch wrapper

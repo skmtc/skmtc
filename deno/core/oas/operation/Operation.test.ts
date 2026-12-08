@@ -13,6 +13,12 @@ import { OasObject } from '../object/Object.ts'
 import { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import { OasServer } from '../server/Server.ts'
 import { OasPathItem } from '../pathItem/PathItem.ts'
+import { OasRef } from '../ref/Ref.ts'
+import { OasDocument } from '../document/Document.ts'
+import { OasInfo } from '../info/Info.ts'
+import { OasComponents } from '../components/Components.ts'
+import { toRefParseContextStub } from '@/test/mockParseContext.ts'
+import type { RefName } from '@/types/RefName.ts'
 
 // Helper to create basic ToJsonSchemaOptions
 const createMockOptions = (): ToJsonSchemaOptions => ({
@@ -850,6 +856,65 @@ Deno.test('OasOperation', async t => {
       const paramsObject = operation.toParametersObject()
       assertEquals(paramsObject.required?.includes('id'), true)
       assertEquals(paramsObject.required?.includes('optional'), false)
+    })
+
+    // Cloudflare's document: `account_id` in the path refers to a shared
+    // identifier type that is `readOnly`. A parameter is always sent.
+    await t.step('no property is readOnly, since a parameter is always sent', () => {
+      const document = new OasDocument({
+        openapi: '3.0.0',
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        operations: []
+      })
+      const context = toRefParseContextStub({ type: 'oas', value: document })
+
+      document.fields = {
+        ...document.fields!,
+        components: new OasComponents({
+          schemas: {
+            [('Identifier' as RefName)]: new OasString({ ...OasString.filler, maxLength: new Present(32), readOnly: true }),
+            [('Name' as RefName)]: new OasString(OasString.filler)
+          }
+        })
+      }
+
+      const name = new OasRef({ refType: 'schema', $ref: '#/components/schemas/Name' }, context)
+      const toParameter = (parameterName: string, schema: OasString | OasRef<'schema'>) =>
+        new OasParameter({
+          ...OasParameter.filler,
+          name: parameterName,
+          location: 'path',
+          required: true,
+          schema,
+          style: 'simple',
+          explode: false
+        })
+
+      const operation = new OasOperation({
+        ...OasOperation.filler,
+        path: '/accounts/{account_id}/zones/{zone_id}/records/{name}',
+        method: 'get',
+        pathItem: undefined,
+        parameters: [
+          toParameter('account_id', new OasRef({ refType: 'schema', $ref: '#/components/schemas/Identifier' }, context)),
+          toParameter('zone_id', new OasString({ ...OasString.filler, readOnly: true })),
+          toParameter('name', name)
+        ],
+        responses: {}
+      })
+
+      const { properties, required } = operation.toParametersObject()
+      const accountId = properties?.account_id
+
+      assertEquals(required, ['account_id', 'zone_id', 'name'])
+      assertEquals(properties?.account_id?.isReadOnly(), false)
+      assertEquals(properties?.zone_id?.isReadOnly(), false)
+      // The copy keeps what the shared type says about the value.
+      assertEquals(accountId instanceof OasString && accountId.maxLength.valueOr(undefined), 32)
+      // A reference to a type that is not readOnly stays the reference.
+      assertEquals(properties?.name === name, true)
+      // The shared type does not change.
+      assertEquals(document.components?.schemas?.[('Identifier' as RefName)]?.isReadOnly(), true)
     })
 
     await t.step('should filter parameters by location', () => {

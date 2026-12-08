@@ -84,6 +84,32 @@ export type ToRequestBodyMapArgs = {
 }
 
 /**
+ * The schema of a parameter, as a property of the parameters object.
+ *
+ * OpenAPI gives `readOnly` a meaning on a property of a body only, and a
+ * parameter is always sent. A document can still mark a shared type
+ * `readOnly` and use it for a path parameter, as Cloudflare's does with its
+ * identifiers. Such a parameter gets a copy of the schema it reaches, without
+ * the keyword. Any other schema is given as it is, so a reference stays a
+ * reference.
+ *
+ * An intersection that is `readOnly` through one of its members stays so.
+ */
+const toSentSchema = (schema: OasSchema | OasRef<'schema'>): OasSchema | OasRef<'schema'> => {
+  if (!schema.isReadOnly()) {
+    return schema
+  }
+
+  const copy = schema.resolve().clone()
+
+  if ('readOnly' in copy) {
+    copy.readOnly = undefined
+  }
+
+  return copy
+}
+
+/**
  * An operation of the document: one method on one path, with its parameters,
  * request body and responses. It is the subject of an operation generator.
  *
@@ -328,6 +354,9 @@ export class OasOperation extends OasBase {
   /**
    * Creates an OAS object representation of operation parameters.
    *
+   * No property of it is `readOnly`: a parameter is always sent
+   * ({@link toSentSchema}).
+   *
    * @param filter - Optional array of parameter locations to include
    * @returns OAS object with parameter properties
    */
@@ -337,7 +366,7 @@ export class OasOperation extends OasBase {
     return parameters.reduce<OasObject>((acc, parameter) => {
       return acc.addProperty({
         name: parameter.name,
-        schema: parameter.toSchema(),
+        schema: toSentSchema(parameter.toSchema()),
         required: parameter.required
       })
     }, OasObject.empty())
