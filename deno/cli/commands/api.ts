@@ -31,6 +31,7 @@ import {
   type ApiSourceFailure,
   apiSourceHeadless,
   apiSourceSetHeadless,
+  apiVisibilitySetHeadless,
   type LiveSource
 } from '@/lib/api-source-headless.ts'
 import {
@@ -61,7 +62,7 @@ type RenderApiPublishArgs = {
   noInputFlag?: boolean
 }
 
-const PUBLISH_USAGE = `skmtc api ${API_REF_PLACEHOLDER} publish <file|url> [--no-refetch] [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>]`
+const PUBLISH_USAGE = `skmtc api ${API_REF_PLACEHOLDER} publish <file|url> [--no-refetch] [--public|--private] [--origin-url <url>] [--env <env>] [--token <pat>]`
 const PUBLISH_EXAMPLE = 'skmtc api @acme/pets publish openapi.yaml'
 
 /** What a missing or invalid API ref points to. */
@@ -161,12 +162,27 @@ export type ApiPublishFollowed = {
 /** A failure of the sources route, with the hub it targeted. */
 export type ApiPublishFollowFailed = ApiSourceFailure & ApiPublishTarget
 
-export type ApiPublishOutcome = ApiPublishResult | ApiPublishFollowed | ApiPublishFollowFailed
+/**
+ * What the command did to the API's visibility. `created`: it created the
+ * API with `to`. `changed`: it sent the PATCH; `from` is `null` when the hub
+ * did not say the visibility before.
+ */
+export type VisibilityNote =
+  | { type: 'created'; to: ApiVisibility }
+  | { type: 'changed'; from: ApiVisibility | null; to: ApiVisibility }
+
+export type ApiPublishOutcome = (ApiPublishResult | ApiPublishFollowed | ApiPublishFollowFailed) & {
+  visibility?: VisibilityNote
+}
 
 /**
  * Publish `input`. A URL becomes the source the hub follows, unless
  * `refetch` is `false`: then it is downloaded and uploaded as a file is,
  * with the URL as its origin. `missing` when there is no token to send.
+ *
+ * `visibility` unset leaves an existing API as it is; a missing API is
+ * created private. Set, it is the visibility of a new API, and an existing
+ * API with another one is changed before anything is published.
  */
 export const runApiPublish = async ({
   input,
@@ -211,7 +227,7 @@ const runApiUpload = async ({
   originUrl: string | undefined
   tokenFlag: string | undefined
   envFlag: HubEnv | undefined
-}): Promise<ApiPublishResult | ApiPublishMissing> => {
+}): Promise<ApiPublishOutcome | ApiPublishMissing> => {
   const read = isPublishUrl(input) ? await downloadPublishUrl(input) : await readPublishFile(input)
   if (read.type === 'failed') {
     // Before any sign-in: name the hub the publish would target. No refresh, no request.
@@ -221,23 +237,95 @@ const runApiUpload = async ({
 
   const auth = await resolveApiPublishAuth({ tokenFlag, envFlag, api, originUrl })
   if (auth.type !== 'token') return auth
+  const target = { origin: auth.origin, env: auth.env }
 
-  return await apiPublishHeadless({
-    bytes: read.bytes,
-    filename: read.filename,
-    api,
-    visibility,
-    originUrl,
-    token: auth.token,
-    tokenSource: auth.tokenSource,
-    origin: auth.origin,
-    env: auth.env
-  })
+  const publish = (createWith: ApiVisibility | undefined) =>
+    apiPublishHeadless({
+      bytes: read.bytes,
+      filename: read.filename,
+      api,
+      visibility: createWith,
+      originUrl,
+      token: auth.token,
+      tokenSource: auth.tokenSource,
+      ...target
+    })
+
+  // A linked repository token may only send the two upload routes: it can
+  // neither read nor change visibility, and never retries a 404 as a create.
+  // With a flag the create route publishes when the visibility matches, and
+  // answers 409 when it differs.
+  if (auth.tokenSource === 'oidc') return await publish(visibility)
+
+  const step = await toVisibilityStep({ api, visibility, token: auth.token, ...target })
+  if (step.type === 'failed') return { ...step, ...target }
+  if (step.type === 'missing') return await create(publish, visibility)
+
+  const published = await publish(undefined)
+  // A 404 after a read that found the API is reported as it is, with any change made.
+  if (isNotFound(published) && step.type === 'skipped') return await create(publish, visibility)
+  return withNote(published, step.type === 'exists' ? step.change : undefined)
+}
+
+/** Create the API through `send`, private unless `visibility` says otherwise. */
+const create = async <Result extends ApiPublishResult>(
+  send: (visibility: ApiVisibility) => Promise<Result>,
+  visibility: ApiVisibility | undefined
+): Promise<ApiPublishOutcome> => {
+  const to = visibility ?? 'private'
+  const result = await send(to)
+  return result.type === 'published' && result.created
+    ? { ...result, visibility: { type: 'created', to } }
+    : result
+}
+
+const withNote = <Result extends ApiPublishOutcome>(
+  result: Result,
+  note: VisibilityNote | undefined
+): ApiPublishOutcome => (note ? { ...result, visibility: note } : result)
+
+type VisibilityStep =
+  /** No visibility asked for: nothing was read. */
+  | { type: 'skipped' }
+  | { type: 'missing' }
+  /** `change`: the PATCH this step sent. */
+  | { type: 'exists'; change: VisibilityNote | undefined }
+  | ApiSourceFailure
+
+/**
+ * With `visibility` set, read the API, and change its visibility when it
+ * differs, before anything is published. A PATCH that fails stops here.
+ */
+const toVisibilityStep = async ({
+  api,
+  visibility,
+  token,
+  origin,
+  env
+}: {
+  api: Scoped
+  visibility: ApiVisibility | undefined
+  token: string
+} & ApiPublishTarget): Promise<VisibilityStep> => {
+  if (visibility === undefined) return { type: 'skipped' }
+
+  const read = await apiSourceHeadless({ api, token, origin, env })
+  if (read.type === 'failed') return read.code === 'not-found' ? { type: 'missing' } : read
+  if (read.visibility === visibility) return { type: 'exists', change: undefined }
+
+  const updated = await apiVisibilitySetHeadless({ api, visibility, token, origin, env })
+  if (updated.type === 'failed') {
+    return {
+      ...updated,
+      message: `@${api.account}/${api.slug} was not made ${visibility}, and nothing was published. ${updated.message}`
+    }
+  }
+  return { type: 'exists', change: { type: 'changed', from: read.visibility, to: visibility } }
 }
 
 /**
- * Resolve the token, then make `url` the live source of `api`. An API that
- * is missing is created from the URL when `visibility` is set.
+ * Resolve the token, then make `url` the live source of `api`. A missing API
+ * is created from the URL, private unless `visibility` says otherwise.
  */
 const runApiFollow = async ({
   url,
@@ -266,53 +354,23 @@ const runApiFollow = async ({
     }
   }
   const target = { origin: auth.origin, env: auth.env }
+  const token = auth.token
+  const importFrom = (to: ApiVisibility) =>
+    apiImportHeadless({ url, api, visibility: to, token, ...target })
 
-  // With a visibility, read the API first: a missing API is imported, and an
-  // API with another visibility is a conflict, as on the upload route.
-  if (visibility !== undefined) {
-    const read = await apiSourceHeadless({ api, token: auth.token, ...target })
-    if (read.type === 'failed' && read.code === 'not-found') {
-      return await apiImportHeadless({ url, api, visibility, token: auth.token, ...target })
-    }
-    if (read.type === 'failed') return { ...read, ...target }
-    if (read.visibility !== visibility) {
-      return toVisibilityConflict({ api, visibility, existing: read.visibility, ...target })
-    }
-  }
+  const step = await toVisibilityStep({ api, visibility, token, ...target })
+  if (step.type === 'failed') return { ...step, ...target }
+  if (step.type === 'missing') return await create(importFrom, visibility)
+  const change = step.type === 'exists' ? step.change : undefined
 
-  const set = await apiSourceSetHeadless({ api, url, token: auth.token, ...target })
-  if (set.type === 'set') return { type: 'set', api, source: set.source, ...target }
-  if (set.code === 'not-found') return { ...set, message: toFollowNotFoundMessage(api), ...target }
-  return { ...set, ...target }
+  const set = await apiSourceSetHeadless({ api, url, token, ...target })
+  if (set.type === 'set') return withNote({ type: 'set', api, source: set.source, ...target }, change)
+  if (isNotFound(set) && step.type === 'skipped') return await create(importFrom, visibility)
+  return withNote({ ...set, ...target }, change)
 }
 
-/** A missing API, for `publish <url>` and its hidden `source <url>` forms. */
-const toFollowNotFoundMessage = (api: Scoped): string =>
-  `API @${api.account}/${api.slug} not found, or you cannot see it. Check the name, or create it ` +
-  `with \`skmtc api @${api.account}/${api.slug} publish <url> --visibility public|private\`.`
-
-/** `--visibility` that differs from the API's, or an answer that has none. */
-const toVisibilityConflict = ({
-  api,
-  visibility,
-  existing,
-  origin,
-  env
-}: {
-  api: Scoped
-  visibility: ApiVisibility
-  existing: ApiVisibility | null
-} & ApiPublishTarget): ApiPublishFailed => ({
-  type: 'failed',
-  code: 'conflict',
-  message:
-    existing === null
-      ? `The hub did not say the visibility of @${api.account}/${api.slug}, so --visibility ${visibility} cannot be checked. The source was not set.`
-      : `@${api.account}/${api.slug} is ${existing}, not ${visibility}. The source was not set. ` +
-        `Drop --visibility, or pass --visibility ${existing}.`,
-  origin,
-  env
-})
+const isNotFound = (result: { type: string; code?: string }): boolean =>
+  result.type === 'failed' && result.code === 'not-found'
 
 type ApiPublishAuth =
   | {
@@ -419,19 +477,23 @@ export const printApiPublishResult = (
           ? `Published ${name} revision ${result.revision}, unchanged (deduped)`
           : `Published ${name} revision ${result.revision}`
       )
-      if (result.created) console.log('  created API')
+      if (result.visibility) console.log(`  ${toVisibilityText(result.api, result.visibility)}`)
+      else if (result.created) console.log('  created API')
       console.log(`  ${result.url}`)
       console.log(`  hub: ${toTargetText(result)}`)
       return
     }
     case 'set': {
       console.log(`@${result.api.account}/${result.api.slug} now follows ${result.source.url}`)
+      if (result.visibility) console.log(`  ${toVisibilityText(result.api, result.visibility)}`)
       printFetchResult('first fetch', result.source)
       console.log(`  hub: ${toTargetText(result)}`)
       return
     }
     case 'failed': {
       printHubFailure('Publish failed', result)
+      // The PATCH went in before the publish failed: say so.
+      if (result.visibility) console.error(`  ${toVisibilityText(null, result.visibility)}`)
       console.error(`  hub: ${toTargetText(result)}`)
       return
     }
@@ -441,6 +503,15 @@ export const printApiPublishResult = (
     }
   }
 }
+
+/**
+ * `created API @acme/pets (private)`, or `made private (was public)`. A
+ * created API is named, so that a typo in the ref shows.
+ */
+const toVisibilityText = (api: Scoped | null, note: VisibilityNote): string =>
+  note.type === 'created'
+    ? `created API${api ? ` @${api.account}/${api.slug}` : ''} (${note.to})`
+    : `made ${note.to} (was ${note.from ?? 'not given by the hub'})`
 
 /** The hub a publish targeted, e.g. `https://api.skmtc.dev (production)`. */
 const toTargetText = ({ origin, env }: ApiPublishTarget): string => `${origin} (${env})`

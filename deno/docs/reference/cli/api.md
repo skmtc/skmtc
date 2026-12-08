@@ -36,7 +36,7 @@ Publishes an OpenAPI document to skmtc-hub for the API
 `skmtc.config.json` and no `deno.json`. It runs in any CI.
 
 ```
-skmtc api <@account/slug> publish <file|url> [--no-refetch] [--visibility public|private] [--origin-url <url>] [--env <env>] [--token <pat>] [--json] [--no-input]
+skmtc api <@account/slug> publish <file|url> [--no-refetch] [--public|--private] [--origin-url <url>] [--env <env>] [--token <pat>] [--json] [--no-input]
 ```
 
 The input sets what the hub does:
@@ -62,15 +62,38 @@ the hub fetch the API from a URL and refresh it, give the URL without
 
 For a file, or a URL with `--no-refetch`:
 
-- **Without `--visibility`**, the API must exist. The command adds the
-  revision with `POST /v1/apis/{account}/{api}/revisions`. When the API
-  does not exist, the command fails with `not-found`. The hub gives the
-  same answer when you cannot see the API. A typo in the slug thus never
-  makes a new API.
-- **With `--visibility`**, the command calls `POST /v1/apis/publish`.
-  It makes the API when the API does not exist, or adds a revision when
-  it exists. When the API exists with a different visibility, the
-  command fails with `conflict`.
+- **Without a flag**, the command adds the revision with
+  `POST /v1/apis/{account}/{api}/revisions`. The visibility of the API
+  does not change. When the hub answers `404`, the command makes the API
+  private with `POST /v1/apis/publish`. The hub also answers `404` when
+  you cannot see the API.
+- **With `--public` or `--private`**, the command first reads the API
+  with `GET /v1/apis/{account}/{api}`:
+  - When the API does not exist, the command makes it with
+    `POST /v1/apis/publish` and that visibility.
+  - When the API has a different visibility, the command changes it
+    with `PATCH /v1/apis/{account}/{api}`, then adds the revision. The
+    hub lets only the owner of the API change it. When the hub refuses
+    the change, the command stops before the publish and prints the
+    status. When the hub's answer gives no visibility, the command
+    sends the `PATCH`.
+  - When the API has the same visibility, the command adds the revision.
+
+The output names an API that the command made, and its visibility, so
+a typo in the slug shows:
+
+```
+Published @acme/pets revision 1a2b3c4d5e6f
+  created API @acme/pets (private)
+```
+
+A change of visibility prints `made private (was public)`. The JSON
+output has it in `visibility`: `{ "type": "created", "to": "private" }`
+or `{ "type": "changed", "from": "public", "to": "private" }`.
+
+`--visibility public|private` is a hidden older form of `--public` and
+`--private`, for `skmtc/publish-action` and older scripts. Two flags
+that name different visibilities exit `2`.
 
 For a URL without `--no-refetch`, see
 [Set the live source](#set-the-live-source).
@@ -87,7 +110,8 @@ For a URL without `--no-refetch`, see
 | Option                  | Meaning                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file, with the URL as `--origin-url`. The hub does not follow the URL. With a file, the command exits `2`: the hub never fetches an upload again. |
-| `--visibility <v>`      | `public` or `private`. Makes the API when it does not exist.                                                                                                                         |
+| `--public`              | Makes a missing API public, or changes the API to public before the publish.                                                                                                         |
+| `--private`             | Makes a missing API private, or changes the API to private before the publish. Without a flag, a missing API is private too.                                                         |
 | `--origin-url <url>`    | For a file: the URL where these bytes are available. The command sends it on both routes. The revisions route records it as the revision source. The create route records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. With a URL, the command exits `2`: the URL is the origin. |
 | `--token <pat>`         | A personal access token. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`, then, in GitHub Actions, a linked repository token. See [Sign in from GitHub Actions](#sign-in-from-github-actions). |
 | `--env <env>`           | As for [`pull`](pull.md).                                                                                                                                                            |
@@ -135,8 +159,11 @@ Before the first run:
   the workflow confirms the link. A repository that you rename before
   that run does not match.
 - The API must exist. A linked repository token never makes an API, so
-  the first publish needs `skmtc login` or a PAT. A `--visibility` that
-  is different from the API's visibility fails with `conflict`.
+  the first publish needs `skmtc login` or a PAT. A linked repository
+  token cannot read or change the visibility. With `--public` or
+  `--private`, the command sends the document to `POST /v1/apis/publish`.
+  A flag that matches the API publishes. A flag that differs fails with
+  `conflict`, from the hub's `409`.
 - A linked repository token cannot add a source. With `--origin-url`,
   or a URL with `--no-refetch`, the command fails with `bad-request`
   before it gets an OIDC token. A URL without `--no-refetch` needs
@@ -194,9 +221,10 @@ The command never prints the OIDC token or the linked repository token.
 | `url-unreadable`   | With `--no-refetch`: the URL did not download. `status` is the status of the answer, when there was one. The message names the URL. |
 | `bad-request`      | 400: an empty or too-large document, or a slug that is not canonical. Also `--origin-url` with a linked repository token, with no `status`: the command refuses it before any request. |
 | `unauthorized`     | 401: the hub refused the token. Run `skmtc login` again.                 |
-| `forbidden`        | 403: the token has no `publish:schemas` scope or no write access.        |
+| `forbidden`        | 403: the token has no `publish:schemas` scope or no write access. With `--public` or `--private`, also a change of visibility by a token that is not the owner's. |
+| `unprocessable`    | 422 to the `PATCH`: the hub refused the change of visibility. A translation has the visibility of its API. |
 | `not-found`        | 404: the API does not exist, or you cannot see it.                       |
-| `conflict`         | 409: the visibility is different, or another API has these bytes.        |
+| `conflict`         | 409 to the upload: another API has these bytes, or another request made the API with a different visibility after the command found it missing. |
 | `invalid-document` | 422: the document is not a valid OpenAPI document.                       |
 | `network`          | The command cannot reach the hub.                                         |
 | `hub-error`        | Another answer from the hub.                                              |
@@ -383,20 +411,24 @@ URL the only live source of the API, so the command replaces an earlier
 live source. The revisions of the earlier source stay. There is no command
 to remove a source: an API follows one URL.
 
-- **Without `--visibility`**, the command sets the source. When the API
-  does not exist, the command fails with `not-found`. The message names
-  the command that makes the API:
-  `skmtc api @account/slug publish <url> --visibility public|private`.
-- **With `--visibility`**, the command first reads the API with
-  `GET /v1/apis/{account}/{api}`:
+- **Without a flag**, the command sets the source, and the visibility of
+  the API does not change. When the hub answers `404`, the command makes
+  the API private from the URL.
+- **With `--public` or `--private`**, the command first reads the API
+  with `GET /v1/apis/{account}/{api}`:
   - When the API does not exist, the command makes the API from the URL
-    with `POST /v1/apis/import`. The body is
-    `{ "url": "<url>", "owner": "<account>", "slug": "<slug>", "visibility": "<v>" }`.
-    The output is then the output of a
-    [publish](#json-output): `"type": "published"` and `"created": true`.
-  - When the API has a different visibility, the command fails with
-    `conflict`, as for a file. It does not set the source.
+    with that visibility.
+  - When the API has a different visibility, the command changes it
+    with `PATCH /v1/apis/{account}/{api}`, then sets the source. When
+    the hub refuses the change, the command sets no source.
   - When the API has the same visibility, the command sets the source.
+
+To make the API, the command calls `POST /v1/apis/import` with the body
+`{ "url": "<url>", "owner": "<account>", "slug": "<slug>", "visibility": "<v>" }`.
+The output is then the output of a [publish](#json-output):
+`"type": "published"` and `"created": true`. The hidden forms
+`source <url>` and `source set <url>` obey the same rules without a
+flag.
 
 The command prints the live source from the hub's answer. The hub can
 store a normalized URL, which is different from `<url>`. When the
@@ -459,7 +491,6 @@ the `authz` detail names what the token does not have:
 | `unauthorized`  | 401: the hub refused the token. Run `skmtc login` again.                          |
 | `forbidden`     | 403: the token has no `write:catalog` scope or no writer access (`read:catalog` and reader to show the source). |
 | `not-found`     | 404: the API does not exist, or you cannot see it.                                |
-| `conflict`      | With `--visibility`: the API has a different visibility, or the hub's answer gave none. The command sets no source and sends no `status`. |
 | `unprocessable` | 422: the hub refused the URL. `message` gives the reason.                         |
 | `not-live`      | 200: the hub added the source, but the source in its answer is not the live source. A hub that does not replace an earlier live source gives this answer. Run `skmtc api @account/slug source` to see the live source. |
 | `network`       | The command cannot reach the hub, or the hub did not answer in time: 120 seconds to set a source, 20 seconds to show it. |

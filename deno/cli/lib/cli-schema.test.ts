@@ -122,6 +122,8 @@ Deno.test('cli-schema - api publish declares an optional file or url and its hub
       '--json',
       '--no-input',
       '--api',
+      '--public',
+      '--private',
       '--visibility',
       '--origin-url',
       '--no-refetch',

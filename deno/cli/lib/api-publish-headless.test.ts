@@ -198,7 +198,7 @@ Deno.test('apiPublishHeadless - encodes account and slug on both routes', async 
   )
 })
 
-Deno.test('apiPublishHeadless - a 404 on /revisions names --visibility and "cannot see it"', async () => {
+Deno.test('apiPublishHeadless - a 404 on /revisions says "cannot see it"', async () => {
   const root = await makeFolder()
 
   await withFolder(
@@ -212,8 +212,7 @@ Deno.test('apiPublishHeadless - a 404 on /revisions names --visibility and "cann
       assertEquals(result.code, 'not-found')
       assertEquals(result.status, 404)
       assertEquals(result.requestId, 'req-1')
-      assertStringIncludes(result.message, '@acme/pets not found, or you cannot see it')
-      assertStringIncludes(result.message, '--visibility')
+      assertEquals(result.message, 'API @acme/pets not found, or you cannot see it. Check the name.')
     }
   )
 })
@@ -997,6 +996,44 @@ Deno.test('runApiPublish - under OIDC a publish 404 gives only the first-publish
       }
     )
   }
+})
+
+/** The hub calls of a run: no GitHub token request, no exchange. */
+const toHubCalls = (calls: OidcCall[]): Array<[string | undefined, string]> =>
+  calls
+    .filter(call => !isGithubCall(call.url) && call.url !== EXCHANGE_URL)
+    .map(call => {
+      const url = new URL(call.url)
+      return [call.method, `${url.pathname}${url.search}`]
+    })
+
+Deno.test('runApiPublish - under OIDC a flag goes to the create route: no GET, no PATCH', async () => {
+  for (const visibility of ['private', 'public'] as const) {
+    await withOidcRun({}, async calls => {
+      const result = await runApiPublish({ ...RUN, visibility })
+
+      assertEquals(result.type, 'published')
+      const query = new URLSearchParams([
+        ['owner', 'acme'],
+        ['slug', 'pets'],
+        ['visibility', visibility],
+        ['filename', 'openapi.yaml']
+      ])
+      assertEquals(toHubCalls(calls), [['POST', `/v1/apis/publish?${query}`]])
+    })
+  }
+})
+
+Deno.test('runApiPublish - under OIDC a missing API is never retried as a create', async () => {
+  await withOidcRun(
+    { routes: { publish: () => json({ message: 'API not found' }, 404) } },
+    async calls => {
+      const result = await runApiPublish(RUN)
+
+      if (result.type !== 'failed') throw new Error('expected a failed result')
+      assertEquals(toHubCalls(calls), [['POST', '/v1/apis/acme/pets/revisions?filename=openapi.yaml']])
+    }
+  )
 })
 
 Deno.test('runApiPublish - no failure prints either token, as text or JSON', async () => {
