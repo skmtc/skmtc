@@ -66,7 +66,7 @@ version and exits.
 | `push`    | Push a project's `skmtc.config.json` (config + enrichments) to its hub project                          | [push](push.md)       |
 | `pull`    | Pull a project's config (enrichments, filters and parse settings) from its hub project into the local `skmtc.config.json` | [pull](pull.md)       |
 | `project` | Manage a hub project built from the local setup: `create` a new project, `rm` it                  | [project](project.md) |
-| `api`     | `api publish`: add an OpenAPI document to a hub API as a revision (no workspace needed); `api link`: make a link request for a GitHub repository; `api source`: show the URL the hub fetches for an API, or set it with `api source <url>`. Each names the API first: `skmtc api @account/slug publish <file>` | [api](api.md)         |
+| `api`     | `api publish <file>`: add an OpenAPI document to a hub API as a revision (no workspace needed); `api publish <url>`: make the URL the source the hub fetches for an API (`--no-refetch` uploads it once instead); `api link`: make a link request for a GitHub repository; `api source`: show the URL the hub fetches for an API. Each names the API first: `skmtc api @account/slug publish <file>` | [api](api.md)         |
 | `login`   | Validate + store a hub PAT (paste-a-PAT; becomes deploy's default credential)                     | [login](login.md)     |
 | `logout`  | Delete the stored hub credential (idempotent)                                                     | [logout](logout.md)   |
 | `whoami`  | Show the hub account, environment and origin that hub commands use, and the token's source        | [whoami](whoami.md)   |

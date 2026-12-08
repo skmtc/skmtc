@@ -625,7 +625,7 @@ Deno.test('runApiPublish - every failure carries the origin and env it targeted'
     routes: OidcRoutes
     code: string
   }> = [
-    { run: { file: 'missing.yaml' }, routes: {}, code: 'file-unreadable' },
+    { run: { input: 'missing.yaml' }, routes: {}, code: 'file-unreadable' },
     { run: {}, routes: { github: () => json({}) }, code: 'oidc-token' },
     { run: { tokenFlag: 'pat-1' }, routes: { publish: () => json({}, 500) }, code: 'hub-error' }
   ]
@@ -756,7 +756,7 @@ const withOidcRun = async (
 }
 
 const RUN = {
-  file: 'schemas/openapi.yaml',
+  input: 'schemas/openapi.yaml',
   api: { account: 'acme', slug: 'pets' },
   visibility: undefined,
   originUrl: undefined,
@@ -887,7 +887,7 @@ Deno.test('runApiPublish - --origin-url under OIDC is refused before any call', 
       type: 'failed',
       code: 'bad-request',
       message:
-        '--origin-url needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
+        '--origin-url, or a URL with --no-refetch, needs `skmtc login` or a PAT: a linked repository token cannot add a source.',
       origin: 'https://api.skmtc.dev',
       env: 'production'
     })
@@ -911,7 +911,7 @@ Deno.test('runApiPublish - --origin-url with an explicit token is still sent', a
 
 Deno.test('runApiPublish - a missing file under GitHub Actions makes no call', async () => {
   await withOidcRun({}, async calls => {
-    const result = await runApiPublish({ ...RUN, file: 'missing.yaml' })
+    const result = await runApiPublish({ ...RUN, input: 'missing.yaml' })
 
     if (result.type !== 'failed') throw new Error('expected a failed result')
     assertEquals(result.code, 'file-unreadable')
@@ -924,7 +924,7 @@ Deno.test('runApiPublish - a missing file with an expired stored login makes no 
   await withOidcRun(
     { storedToken: 'stored-token', storedRefreshToken: 'stored-refresh' },
     async calls => {
-      const result = await runApiPublish({ ...RUN, file: 'missing.yaml' })
+      const result = await runApiPublish({ ...RUN, input: 'missing.yaml' })
 
       if (result.type !== 'failed') throw new Error('expected a failed result')
       assertEquals(result.code, 'file-unreadable')

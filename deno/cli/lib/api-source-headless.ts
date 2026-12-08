@@ -1,7 +1,7 @@
 /**
  * Headless `api source` — the URL a hub API follows.
  *
- * `api source <url>` calls `POST /v1/apis/{account}/{api}/sources`. The hub
+ * `api publish <url>` calls `POST /v1/apis/{account}/{api}/sources`. The hub
  * fetches the URL before it answers and makes it the API's only live source.
  * `api source` with no URL reads `GET /v1/apis/{account}/{api}` and picks the
  * live source from its `sources`.

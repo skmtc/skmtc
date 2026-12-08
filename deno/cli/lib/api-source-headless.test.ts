@@ -1,11 +1,11 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { apiSourceHeadless, apiSourceSetHeadless } from '@/lib/api-source-headless.ts'
 import {
-  printApiSourceSetResult,
+  printApiPublishResult,
+  renderApiPublish,
   renderApiSource,
-  renderApiSourceSet,
-  runApiSource,
-  runApiSourceSet
+  runApiPublish,
+  runApiSource
 } from '@/commands/api.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 import { withCapturedExit } from '@/tests/mocks/exit.mock.ts'
@@ -359,7 +359,7 @@ Deno.test('apiSourceHeadless - a 200 whose body stalls is network', async () => 
 
 // --- the commands ---------------------------------------------------------------
 
-Deno.test('runApiSourceSet - no token is missing, names skmtc login and sends no request', async () => {
+Deno.test('runApiPublish <url> - no token is missing, names skmtc login and sends no request', async () => {
   const calls: Call[] = []
   await withTerminal(() =>
     withFetch(
@@ -368,9 +368,11 @@ Deno.test('runApiSourceSet - no token is missing, names skmtc login and sends no
         return json(apiSource())
       },
       async () => {
-        const result = await runApiSourceSet({
-          url: URL_INPUT,
+        const result = await runApiPublish({
+          input: URL_INPUT,
           api: BASE.api,
+          visibility: 'public',
+          originUrl: undefined,
           tokenFlag: undefined,
           envFlag: undefined
         })
@@ -406,20 +408,27 @@ Deno.test('runApiSource - no token reads the API without one', async () => {
   )
 })
 
-const SET_RENDER = { url: URL_INPUT, api: '@acme/pets', token: 'pat-123', env: undefined }
+const SET_RENDER = {
+  input: URL_INPUT,
+  api: '@acme/pets',
+  visibility: undefined,
+  originUrl: undefined,
+  token: 'pat-123',
+  env: undefined
+}
 
-Deno.test('renderApiSourceSet - success exits 0 and prints the live source from the response', async () => {
+Deno.test('renderApiPublish <url> - success exits 0 and prints the live source from the response', async () => {
   await withTerminal(() =>
     withFetch(
       () => json(apiSource()),
       async () => {
-        const text = await withCapturedExit(() => renderApiSourceSet(SET_RENDER))
+        const text = await withCapturedExit(() => renderApiPublish(SET_RENDER))
         assertEquals(text.exitCode, 0)
         assertStringIncludes(text.stdout, `@acme/pets now follows ${URL_INPUT}`)
         assertStringIncludes(text.stdout, 'first fetch: 2026-12-07T10:00:00.000Z (updated)')
 
         const asJson = await withCapturedExit(() =>
-          renderApiSourceSet({ ...SET_RENDER, jsonFlag: true })
+          renderApiPublish({ ...SET_RENDER, jsonFlag: true })
         )
         assertEquals(asJson.exitCode, 0)
         assertEquals(JSON.parse(asJson.stdout), {
@@ -431,19 +440,20 @@ Deno.test('renderApiSourceSet - success exits 0 and prints the live source from 
             lastStatus: 'updated',
             lastError: null
           },
-          origin: 'https://api.skmtc.dev'
+          origin: 'https://api.skmtc.dev',
+          env: 'production'
         })
       }
     )
   )
 })
 
-Deno.test('renderApiSourceSet - a failed first fetch exits 0 and prints lastError', async () => {
+Deno.test('renderApiPublish <url> - afailed first fetch exits 0 and prints lastError', async () => {
   await withTerminal(() =>
     withFetch(
       () => json(apiSource({ lastStatus: 'error', lastError: 'fetch failed: 404 Not Found' })),
       async () => {
-        const run = await withCapturedExit(() => renderApiSourceSet(SET_RENDER))
+        const run = await withCapturedExit(() => renderApiPublish(SET_RENDER))
         assertEquals(run.exitCode, 0)
         assertStringIncludes(run.stdout, '(error)')
         assertStringIncludes(run.stdout, 'error: fetch failed: 404 Not Found')
@@ -452,24 +462,24 @@ Deno.test('renderApiSourceSet - a failed first fetch exits 0 and prints lastErro
   )
 })
 
-Deno.test('renderApiSourceSet - a source the hub did not make live exits 1 and does not say now follows', async () => {
+Deno.test('renderApiPublish <url> - asource the hub did not make live exits 1 and does not say now follows', async () => {
   await withTerminal(() =>
     withFetch(
       () => json(apiSource({ isPrimary: false })),
       async () => {
-        const run = await withCapturedExit(() => renderApiSourceSet(SET_RENDER))
+        const run = await withCapturedExit(() => renderApiPublish(SET_RENDER))
         assertEquals(run.exitCode, 1)
         assertEquals(run.stdout.includes('now follows'), false)
         assertStringIncludes(
           run.stderr,
-          'Source set failed (not-live, 200): The hub added the source to @acme/pets, but did not make it the live source.'
+          'Publish failed (not-live, 200): The hub added the source to @acme/pets, but did not make it the live source.'
         )
       }
     )
   )
 })
 
-Deno.test('renderApiSourceSet - a 403 exits 1 and prints the hint and the authz detail', async () => {
+Deno.test('renderApiPublish <url> - a403 exits 1 and prints the hint and the authz detail', async () => {
   await withTerminal(() =>
     withFetch(
       () =>
@@ -478,11 +488,11 @@ Deno.test('renderApiSourceSet - a 403 exits 1 and prints the hint and the authz 
           403
         ),
       async () => {
-        const run = await withCapturedExit(() => renderApiSourceSet(SET_RENDER))
+        const run = await withCapturedExit(() => renderApiPublish(SET_RENDER))
         assertEquals(run.exitCode, 1)
         assertStringIncludes(
           run.stderr,
-          'Source set failed (forbidden, 403): Forbidden. The token needs the write:catalog scope and writer access to @acme.'
+          'Publish failed (forbidden, 403): Forbidden. The token needs the write:catalog scope and writer access to @acme.'
         )
         assertStringIncludes(run.stderr, '  authz: relation:writer')
       }
@@ -490,12 +500,12 @@ Deno.test('renderApiSourceSet - a 403 exits 1 and prints the hint and the authz 
   )
 })
 
-Deno.test('renderApiSourceSet - a 422 exits 1 and prints the hub message', async () => {
+Deno.test('renderApiPublish <url> - a422 exits 1 and prints the hub message', async () => {
   await withTerminal(() =>
     withFetch(
       () => json({ message: 'this URL is already a source of the API' }, 422),
       async () => {
-        const run = await withCapturedExit(() => renderApiSourceSet(SET_RENDER))
+        const run = await withCapturedExit(() => renderApiPublish(SET_RENDER))
         assertEquals(run.exitCode, 1)
         assertStringIncludes(run.stderr, 'this URL is already a source of the API')
       }
@@ -503,7 +513,7 @@ Deno.test('renderApiSourceSet - a 422 exits 1 and prints the hub message', async
   )
 })
 
-Deno.test('renderApiSourceSet - a hub that never answers exits 1 as network', async () => {
+Deno.test('renderApiPublish <url> - ahub that never answers exits 1 as network', async () => {
   await withTerminal(() =>
     withNeverAnsweringFetch(async () => {
       // The real timeout is 120 s: stub it so the request ends at once.
@@ -511,7 +521,7 @@ Deno.test('renderApiSourceSet - a hub that never answers exits 1 as network', as
       AbortSignal.timeout = () => originalTimeout.call(AbortSignal, 10)
       try {
         const run = await withCapturedExit(() =>
-          renderApiSourceSet({ ...SET_RENDER, jsonFlag: true })
+          renderApiPublish({ ...SET_RENDER, jsonFlag: true })
         )
         assertEquals(run.exitCode, 1)
         assertEquals(JSON.parse(run.stdout).code, 'network')
@@ -523,11 +533,11 @@ Deno.test('renderApiSourceSet - a hub that never answers exits 1 as network', as
 })
 
 for (const [label, args, flag] of [
-  ['no <url>', { ...SET_RENDER, url: undefined }, '<url>'],
+  ['no <url>', { ...SET_RENDER, input: undefined }, '<file|url>'],
   ['no API', { ...SET_RENDER, api: undefined }, '<@account/slug>'],
   ['a bad --api', { ...SET_RENDER, api: 'acme' }, '--api']
 ] as const) {
-  Deno.test(`renderApiSourceSet - ${label} exits 2 and sends no request`, async () => {
+  Deno.test(`renderApiPublish <url> - ${label} exits 2 and sends no request`, async () => {
     const calls: Call[] = []
     await withTerminal(() =>
       withFetch(
@@ -536,7 +546,7 @@ for (const [label, args, flag] of [
           return json(apiSource())
         },
         async () => {
-          const run = await withCapturedExit(() => renderApiSourceSet(args))
+          const run = await withCapturedExit(() => renderApiPublish(args))
           assertEquals(run.exitCode, 2)
           assertStringIncludes(run.stderr, flag)
         }
@@ -556,7 +566,7 @@ Deno.test('renderApiSource - no live source exits 0 and prints the set command',
         const run = await withCapturedExit(() => renderApiSource(SOURCE_RENDER))
         assertEquals(run.exitCode, 0)
         assertStringIncludes(run.stdout, '@acme/pets has no live source')
-        assertStringIncludes(run.stdout, 'skmtc api @acme/pets source <url>')
+        assertStringIncludes(run.stdout, 'skmtc api @acme/pets publish <url>')
       }
     )
   )
@@ -627,16 +637,18 @@ Deno.test('renderApiSource - a hub that never answers exits 1 as network', async
   )
 })
 
-Deno.test('printApiSourceSetResult - text of a failure prints each detail and the request id', async () => {
+Deno.test('printApiPublishResult - text of a source failure prints each detail and the request id', async () => {
   const run = await withCapturedExit(() => {
-    printApiSourceSetResult(
+    printApiPublishResult(
       {
         type: 'failed',
-        code: 'forbidden',
-        status: 403,
+        code: 'not-live',
+        status: 200,
         message: 'm',
         requestId: 'rq-1',
-        details: [{ field: 'authz', message: 'scope:write:catalog' }]
+        details: [{ field: 'authz', message: 'scope:write:catalog' }],
+        origin: BASE.origin,
+        env: BASE.env
       },
       { format: 'text' }
     )
@@ -646,7 +658,7 @@ Deno.test('printApiSourceSetResult - text of a failure prints each detail and th
   assertStringIncludes(run.stderr, 'request id: rq-1')
 })
 
-// --- the command line: skmtc api <@account/slug> source [url] ----------------------
+// --- the command line: skmtc api <@account/slug> source, and its hidden source <url> -----
 
 Deno.test('skmtc api @acme/pets source - prints the live source, read only', async () => {
   const calls: Call[] = []

@@ -1,10 +1,11 @@
 /**
  * Headless `api publish` — add an OpenAPI document to a hub API as a revision.
  *
- * Standalone: it reads `<file>` against the current directory and needs no
- * Skmtc workspace. With a visibility it calls `POST /v1/apis/publish`, which
- * creates the API when it is missing. Without one it calls
- * `POST /v1/apis/{account}/{api}/revisions`, which never creates an API.
+ * Standalone: it reads `<file>` against the current directory, or downloads
+ * a URL, and needs no Skmtc workspace. With a visibility it calls
+ * `POST /v1/apis/publish`, which creates the API when it is missing. Without
+ * one it calls `POST /v1/apis/{account}/{api}/revisions`, which never creates
+ * an API. `apiImportHeadless` creates an API from a URL the hub follows.
  */
 
 import { resolve } from '@std/path/resolve'
@@ -20,6 +21,7 @@ export type ApiVisibility = (typeof API_VISIBILITIES)[number]
 
 export type ApiPublishFailureCode =
   | 'file-unreadable'
+  | 'url-unreadable'
   | 'bad-request'
   | 'unauthorized'
   | 'forbidden'
@@ -73,6 +75,9 @@ export type ApiPublishResult =
  * hub parses it, so it gets longer than the sign-in requests.
  */
 const PUBLISH_TIMEOUT_MS = 120_000
+
+/** The download of a URL for `publish <url> --no-refetch`. */
+const DOWNLOAD_TIMEOUT_MS = 120_000
 
 type ApiPublishArgs = {
   /** The document, from `readPublishFile`. */
@@ -190,7 +195,12 @@ export const toSentence = (text: string): string => (/[.!?]$/.test(text) ? text 
  */
 const toHint = (
   code: ApiPublishFailureCode,
-  { api, env, tokenSource }: { api: Scoped; env: HubEnv; tokenSource: ApiPublishTokenSource }
+  {
+    api,
+    env,
+    tokenSource,
+    scope
+  }: { api: Scoped; env: HubEnv; tokenSource: ApiPublishTokenSource; scope: PublishScope }
 ): string | undefined => {
   if (tokenSource === 'oidc') return undefined
   switch (code) {
@@ -198,13 +208,21 @@ const toHint = (
       return `Sign in again with \`${toLoginCommand(env)}\`, or pass a valid --token.`
     case 'forbidden':
       return (
-        `The token needs the publish:schemas scope and write access to @${api.account}. ` +
+        `The token needs the ${scope} scope and write access to @${api.account}. ` +
         `Run \`${toLoginCommand(env)}\`, or pass a token that has them.`
       )
     default:
       return undefined
   }
 }
+
+/** The scope a route needs: the upload routes and the import route differ. */
+type PublishScope = 'publish:schemas' | 'write:catalog'
+
+/** A missing API, for a publish that may not create it. */
+export const toApiNotFoundMessage = (api: Scoped): string =>
+  `API @${api.account}/${api.slug} not found, or you cannot see it. ` +
+  'Check the name, or pass --visibility public|private to create it.'
 
 /** The lead sentence the CLI writes itself, in place of the hub's message. */
 const toOwnLead = (
@@ -225,10 +243,7 @@ const toOwnLead = (
         return undefined
     }
   }
-  return code === 'not-found' && !visibility
-    ? `API @${api.account}/${api.slug} not found, or you cannot see it. ` +
-        'Check the name, or pass --visibility public|private to create it.'
-    : undefined
+  return code === 'not-found' && !visibility ? toApiNotFoundMessage(api) : undefined
 }
 
 const toFailure = async (
@@ -238,13 +253,15 @@ const toFailure = async (
     visibility,
     env,
     tokenSource,
-    origin
+    origin,
+    scope = 'publish:schemas'
   }: {
     api: Scoped
     visibility?: ApiVisibility
     env: HubEnv
     tokenSource: ApiPublishTokenSource
     origin: string
+    scope?: PublishScope
   }
 ): Promise<ApiPublishFailed> => {
   const code = STATUS_CODES[res.status] ?? 'hub-error'
@@ -253,7 +270,7 @@ const toFailure = async (
     toOwnLead(code, { api, visibility, tokenSource }) ??
     apiError.message ??
     `the hub answered ${res.status}`
-  const hint = toHint(code, { api, env, tokenSource })
+  const hint = toHint(code, { api, env, tokenSource, scope })
   return {
     type: 'failed',
     code,
@@ -332,6 +349,47 @@ export const readPublishFile = async (
   return { type: 'read', bytes: read.bytes, filename }
 }
 
+/** An `http:` or `https:` argument: `publish` follows it, or downloads it. */
+export const isPublishUrl = (input: string): boolean => {
+  if (!URL.canParse(input)) return false
+  const { protocol } = new URL(input)
+  return protocol === 'http:' || protocol === 'https:'
+}
+
+/**
+ * Download `url` and take its file name, for `publish <url> --no-refetch`.
+ * The caller downloads it before any sign-in, as it reads a file.
+ */
+export const downloadPublishUrl = async (
+  url: string,
+  { timeoutMs = DOWNLOAD_TIMEOUT_MS }: { timeoutMs?: number } = {}
+): Promise<
+  { type: 'read'; bytes: Uint8Array<ArrayBuffer>; filename: string } | ApiPublishFailure
+> => {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+    if (!res.ok) {
+      await res.body?.cancel()
+      return {
+        type: 'failed',
+        code: 'url-unreadable',
+        status: res.status,
+        message: `cannot download "${url}": the server answered ${res.status}`
+      }
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    // The hub reads the extension to tell JSON from YAML.
+    const filename = new URL(url).pathname.split('/').pop() || 'openapi.json'
+    return { type: 'read', bytes, filename }
+  } catch (err) {
+    return {
+      type: 'failed',
+      code: 'url-unreadable',
+      message: `cannot download "${url}": ${errorMessage(err)}`
+    }
+  }
+}
+
 export const apiPublishHeadless = async ({
   bytes,
   filename,
@@ -352,6 +410,61 @@ export const apiPublishHeadless = async ({
       signal: AbortSignal.timeout(timeoutMs)
     })
     if (!res.ok) return await toFailure(res, { api, visibility, env, tokenSource, origin })
+    const body: unknown = await res.json().catch(rethrowTimeout)
+    return toPublished(body, res.status, { origin, env })
+  } catch (err) {
+    return {
+      type: 'failed',
+      code: 'network',
+      message: `cannot reach the hub at ${origin}: ${errorMessage(err)}`,
+      origin,
+      env
+    }
+  }
+}
+
+/** The import waits for the hub to fetch the URL, so it gets the time of a publish. */
+const IMPORT_TIMEOUT_MS = 120_000
+
+/**
+ * Create the API `api` from `url` with `POST /v1/apis/import`; the hub
+ * fetches the URL before it answers. Needs a token with write:catalog.
+ */
+export const apiImportHeadless = async ({
+  url,
+  api,
+  visibility,
+  token,
+  origin,
+  env,
+  timeoutMs = IMPORT_TIMEOUT_MS
+}: {
+  url: string
+  api: Scoped
+  visibility: ApiVisibility
+  token: string
+  origin: string
+  env: HubEnv
+  timeoutMs?: number
+}): Promise<ApiPublishResult> => {
+  try {
+    const res = await fetch(`${origin}/v1/apis/import`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      // The hub's `ImportApiRequest`.
+      body: JSON.stringify({ url, owner: api.account, slug: api.slug, visibility }),
+      signal: AbortSignal.timeout(timeoutMs)
+    })
+    if (!res.ok) {
+      return await toFailure(res, {
+        api,
+        visibility,
+        env,
+        tokenSource: 'explicit',
+        origin,
+        scope: 'write:catalog'
+      })
+    }
     const body: unknown = await res.json().catch(rethrowTimeout)
     return toPublished(body, res.status, { origin, env })
   } catch (err) {

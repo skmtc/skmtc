@@ -61,14 +61,15 @@ directly).
 | [`push`](../reference/cli/push.md) | project config | local `skmtc.config.json` → hub project |
 | [`pull`](../reference/cli/pull.md) | project config | hub project → local `skmtc.config.json` |
 | [`project`](../reference/cli/project.md) | project | create / remove a hub project from the local setup |
-| [`api <@account/slug> publish`](../reference/cli/api.md#publish-file) | API revision | OpenAPI document → new revision of a hub API |
+| [`api <@account/slug> publish <file>`](../reference/cli/api.md#publish-fileurl) | API revision | OpenAPI document → new revision of a hub API |
+| [`api <@account/slug> publish <url>`](../reference/cli/api.md#set-the-live-source) | API source | URL → the only live source of a hub API, which the hub fetches again for changes |
 | [`api <@account/slug> link`](../reference/cli/api.md#link) | link request | GitHub repository + workflow → request page for an API admin |
 | [`api <@account/slug> source`](../reference/cli/api.md#show-the-live-source) | API source | hub API → the URL it fetches, last check and result (read only) |
-| [`api <@account/slug> source <url>`](../reference/cli/api.md#set-the-live-source) | API source | URL → the only live source of a hub API, which the hub fetches again for changes |
 
-`api publish` uploads a revision, and the hub never fetches an upload
-again. An API that must stay current gets a live source with
-`skmtc api @account/slug source <url>`.
+`api publish <file>` uploads a revision, and the hub never fetches an
+upload again. An API that must stay current gets a live source with
+`skmtc api @account/slug publish <url>`. With `--no-refetch`, the CLI
+uploads the URL once, as it uploads a file.
 
 ## The division of labor
 
