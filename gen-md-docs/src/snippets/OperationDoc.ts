@@ -38,7 +38,6 @@ type OperationBlock =
 export class OperationDoc extends OperationDocBase {
   blocks: List<OperationBlock>
 
-  // deno-lint-ignore skmtc/complexity -- predates the rule (lint-plugin 0.1.3); split it in its own change
   constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema, OperationDocOptions>) {
     super(args)
 
@@ -46,9 +45,8 @@ export class OperationDoc extends OperationDocBase {
     const destinationPath = settings.exportPath
     const document = context.document.type === 'oas' ? context.document.value : undefined
     const { summary, description } = operation
-    const security = operation.security.valueOr(document?.security ?? [])
-    // OpenAPI: an operation's servers replace its path item's, which replace the document's.
-    const servers = operation.servers.or(operation.pathItem?.servers ?? nothing).valueOr(document?.servers ?? [])
+    const security = operation.toEffectiveSecurity()
+    const servers = operation.toEffectiveServers()
     const parameters = new OperationParameters({ context, operation, destinationPath })
 
     this.blocks = new List<OperationBlock>(
