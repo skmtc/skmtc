@@ -1,7 +1,7 @@
 import type { GenerateContextType } from '../context/generateTypes.ts'
 import type { GeneratorKey } from './GeneratorKeys.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { type Flat, type Maybe, Nothing, Present } from '@/dsl/Nothing.ts'
+import { type Built, type Maybe, Nothing, Present } from '@/dsl/Nothing.ts'
 import { presentBrand } from '@/dsl/presentBrand.ts'
 
 /**
@@ -148,7 +148,7 @@ export class SnippetBase {
   }
 
   /** A `Maybe` of what `build` gives for this snippet. See `Present.map`. */
-  map<U>(build: (snippet: this) => U): Maybe<Flat<U>>
+  map<U>(build: (snippet: this) => U): Built<U> | Nothing
   map(build: (snippet: this) => unknown): Maybe<unknown> {
     const built = build(this)
 

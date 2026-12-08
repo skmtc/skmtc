@@ -96,7 +96,8 @@ A `Maybe` renders in a template literal: a `Present` writes its value, and
 [Stringable composition](../../concepts/stringable-composition.md) describes.
 `toJSON()` writes the value of a `Present` and leaves a `nothing` field out.
 An `OasRef` keeps these keywords as written, because `description: ''` next to
-a reference removes the target's description.
+a reference removes the target's description. To read one as a `Maybe`, call
+`toProse(ref.description)`, from `@skmtc/core/toProse`.
 
 #### `operations: OasOperation[]`
 

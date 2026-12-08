@@ -210,6 +210,7 @@ release removes it. Import them from `@skmtc/core`, or from the subpaths
 | `Present<T>` | A value that is present. Its `inner` field holds the value. It renders the value. |
 | `Maybe<T>` | `Present<T> \| Nothing`. Core gives each value that the document can leave out as a `Maybe`. |
 | `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. |
+| `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. The parser applies it to each title, summary and description, so you need it only for a keyword next to a `$ref`. |
 | `Nothing.is(value)` | True when `value` is a `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
 | `List` | `new List(items, separator = ', ')`. Joins the present items. Drops each absent item with its separator. Has no bookends. |
 | `List.from(values, toItem, separator = ', ')` | A `List` made from a `Maybe` of an array. Each value becomes an item through `toItem`. `nothing` gives an empty list. |
@@ -243,6 +244,17 @@ import { type Maybe, nothing, Present } from '@skmtc/core'
 
 const maxLength: Maybe<number> = new Present(0)
 const limit = maxLength.map(value => (value > 0 ? `max ${value}` : nothing))   // nothing
+```
+
+When `build` gives a snippet, `map` gives that snippet or `nothing`, because
+a snippet is present by itself. A `List` takes each result as an item, and
+its item type is the type of the snippets:
+
+```ts fragment
+const row = new List(
+  [new Name({ context, name }), description.map(text => new DescriptionClause({ context, description: text }))],
+  ' '
+)   // List<Name | DescriptionClause>
 ```
 
 To read the value of a `Present`, use `valueOr`, or narrow with `Nothing.is`

@@ -41,6 +41,7 @@
     "./isEmpty": "./helpers/isEmpty.ts",
     "./List": "./dsl/List.ts",
     "./Nothing": "./dsl/Nothing.ts",
+    "./toProse": "./helpers/toProse.ts",
     "./toResolvedArtifactPath": "./helpers/toResolvedArtifactPath.ts",
     "./normalizeWorkspacePath": "./helpers/normalizeWorkspacePath.ts",
     "./toWorkspacePath": "./helpers/toWorkspacePath.ts",

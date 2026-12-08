@@ -9,10 +9,11 @@ import { presentBrand } from '@/dsl/presentBrand.ts'
 const nothingBrand: unique symbol = Symbol.for('@skmtc/core/Nothing')
 
 /**
- * The value type of what {@link Present.map} builds. When the function gives
- * a `Maybe`, `map` returns it as it is, so a `Maybe` never holds a `Maybe`.
+ * What {@link Present.map} gives for what its function builds. A `Maybe` and a
+ * snippet are the result as they are, so a `Maybe` never holds a `Maybe`. Any
+ * other value is the result in a `Present`.
  */
-export type Flat<U> = U extends Present<infer V> ? V : U extends Nothing ? never : U
+export type Built<U> = U extends Nothing ? Nothing : U extends Present<unknown> ? U : Present<U>
 
 /**
  * A value that is present. It renders the value, so a template literal needs
@@ -54,7 +55,7 @@ export class Present<T> implements Stringable {
    * A `Maybe` of what `build` gives for the value. When `build` gives a
    * `Maybe`, that `Maybe` is the result.
    */
-  map<U>(build: (value: T) => U): Maybe<Flat<U>>
+  map<U>(build: (value: T) => U): Built<U> | Nothing
   map(build: (value: T) => unknown): Maybe<unknown> {
     const built = build(this.inner)
 
