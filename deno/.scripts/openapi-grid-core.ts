@@ -49,7 +49,7 @@ export type CoreDocument = {
 type Schema = OasSchema | OasRef<'schema'>
 
 /** `undefined` for `nothing`: JSON would write `nothing` as `{}`. */
-const omitNothing = <T>(value: Maybe<T>): T | undefined => (Nothing.is(value) ? undefined : value)
+const omitNothing = <T>(value: Maybe<T>): T | undefined => value.valueOr(undefined)
 
 const toProperties = (properties: Record<string, Schema>): Record<string, unknown> =>
   Object.fromEntries(

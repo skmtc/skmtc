@@ -16,7 +16,7 @@ import {
   decapitalize,
   emptyEnrichmentSchema,
   isEmpty,
-  Nothing,
+  Maybe,
   OasVoid,
   StackTrail,
   toArtifacts,
@@ -34,7 +34,6 @@ import type {
   EmptyEnrichments,
   GenerateContextType,
   GeneratorKey,
-  Maybe,
   Modifiers,
   OasArray,
   OasBoolean,
@@ -95,9 +94,9 @@ class WorkString extends TsSnippet {
   }
 
   override toString(): string {
-    const type = Nothing.is(this.enums)
-      ? 'string'
-      : `(${this.enums.map(value => JSON.stringify(value)).join(' | ')})`
+    const type = this.enums
+      .map(values => `(${values.map(value => JSON.stringify(value)).join(' | ')})`)
+      .valueOr('string')
 
     return applyModifiers(type, this.modifiers)
   }
@@ -402,7 +401,12 @@ const toWorkValue: SchemaToValueFn = args => {
   const modifiers: Modifiers = {
     required,
     nullable: 'nullable' in schema ? schema.nullable : undefined,
-    description: 'description' in schema ? schema.description : undefined
+    description:
+      schema.type === 'ref'
+        ? Maybe.fromUndefined(schema.description)
+        : 'description' in schema
+          ? schema.description
+          : undefined
   }
   const shared = { context, destinationPath, generatorKey, modifiers }
 
