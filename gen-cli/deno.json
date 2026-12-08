@@ -45,6 +45,7 @@
     "exclude": [
       "**/*.test.ts",
       "test/",
+      "examples/",
       "deno.lock",
       "**/CLAUDE.md",
       "coverage/",
