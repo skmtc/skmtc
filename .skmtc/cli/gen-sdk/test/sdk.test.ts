@@ -72,6 +72,28 @@ Deno.test('a raw body is sent as it is, with its media type: bytes with no schem
   assertStringIncludes(note, `body: rawBody(args.body, 'text/plain'),`)
 })
 
+Deno.test('an application/octet-stream body is bytes, also when the document says it is a string', async () => {
+  // The trap: text is sent as UTF-8, which changes bytes that are not text.
+  const loose = run({
+    document: {
+      ...sdkDocument,
+      paths: {
+        '/blob': {
+          put: {
+            requestBody: { required: true, content: { 'application/octet-stream': { schema: { type: 'string' } } } },
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    },
+  })
+
+  assertStringIncludes(
+    await toFormatted(loose.artifacts['src/sdk/updateApiBlob.generated.ts']),
+    `export type UpdateApiBlobRequestArgs = { body: Blob }`,
+  )
+})
+
 Deno.test('a form body is URL-encoded, and a JSON body of another media type names it', async () => {
   assertStringIncludes(await toFile('createApiTokens'), `body: formBody(args.body),`)
   assertStringIncludes(

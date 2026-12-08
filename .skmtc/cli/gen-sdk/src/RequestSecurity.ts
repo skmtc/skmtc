@@ -43,10 +43,10 @@ type RequestSecurityArgs = {
 }
 
 /**
- * `security: [[api.auth.bearerAuth]],`: the operation's security
- * requirements, else the document's. Each is one alternative: the schemes
- * sent together. An empty alternative, and `[]` as a whole, send no
- * credentials.
+ * `security: [[api.auth.bearerAuth]],`: the `security` setting, else the
+ * operation's security requirements, else the document's. Each is one
+ * alternative: the schemes sent together. An empty alternative, and `[]` as
+ * a whole, send no credentials.
  */
 export class RequestSecurity extends TsSnippet {
   alternatives: ListArray<ListArray<SchemeRef>>
@@ -56,9 +56,11 @@ export class RequestSecurity extends TsSnippet {
 
     const document = new ApiDocument({ context })
 
+    const alternatives = document.securitySetting ??
+      operation.toEffectiveSecurity().map(({ requirement }) => Object.keys(requirement))
+
     this.alternatives = List.toArray(
-      operation.toEffectiveSecurity()
-        .map(({ requirement }) => Object.keys(requirement))
+      alternatives
         // An alternative with a scheme that `api` does not have cannot be met, so it is left out.
         .filter((names) => names.every((name) => document.auth[name] !== undefined))
         .map((names) => List.toArray(names.map((name) => new SchemeRef({ context, destinationPath, name })))),

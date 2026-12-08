@@ -37,7 +37,11 @@ export class OperationBody {
   /** The media type the SDK sends. `undefined` when the operation has no body. */
   media: BodyMedia | undefined
   required: boolean
-  /** The schema of that media type. A raw body that the document gives no schema is bytes. */
+  /**
+   * The schema of that media type. An `application/octet-stream` body is
+   * bytes, whatever the document says, and so is a text body that the
+   * document gives no schema.
+   */
   schema: OasSchema | OasRef<'schema'> | undefined
 
   constructor({ operation }: OperationBodyArgs) {
@@ -51,11 +55,12 @@ export class OperationBody {
     this.media = known.find(({ kind }) => kind === 'json') ?? known.at(0)
     this.supported = requestBody === undefined || this.media !== undefined
     this.required = requestBody?.required === true
+    const bytes = new OasString({ ...OasString.filler, format: Maybe.fromUndefined('binary') })
+
     this.schema = match(this.media)
       .with(undefined, () => undefined)
-      .with({ kind: 'raw' }, ({ mediaType }) =>
-        requestBody?.toSchema(mediaType) ??
-          new OasString({ ...OasString.filler, format: Maybe.fromUndefined('binary') }))
+      .with({ kind: 'raw', mediaType: P.when((type) => type.toLowerCase() === 'application/octet-stream') }, () => bytes)
+      .with({ kind: 'raw' }, ({ mediaType }) => requestBody?.toSchema(mediaType) ?? bytes)
       .otherwise(({ mediaType }) => requestBody?.toSchema(mediaType))
   }
 }

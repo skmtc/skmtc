@@ -1,4 +1,6 @@
 export { sdkEntry, sdkEntry as default } from './src/mod.ts'
 export { type BodyKind, type BodyMedia, OperationBody } from './src/OperationBody.ts'
+export { ApiDocument } from './src/SdkApi.ts'
+export { OperationArgs } from './src/SdkArgs.ts'
 export { SdkCall } from './src/SdkCall.ts'
 export { SdkRequest } from './src/SdkRequest.ts'

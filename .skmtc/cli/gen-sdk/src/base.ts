@@ -81,6 +81,8 @@ export const SdkRequestBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
 export const toConstantName = (text: string): string =>
   text
     .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
+    // A run of capitals before a word: `XMLDocument` gives `XML_DOCUMENT`.
+    .replaceAll(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .split(/[^A-Za-z0-9]+/)
     .filter((word) => word !== '')
     .join('_')
