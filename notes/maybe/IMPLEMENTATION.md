@@ -12,8 +12,9 @@ Sources:
 - [`README.md`](README.md): the design of the classes.
 - [`prototype/mod.ts`](prototype/mod.ts): the prototype of `Nothing`,
   `Maybe`, `Loop`, `Wrap` and `Group`.
-- [`gen-cli/`](gen-cli/): a copy of the generator, from
-  `cli-sandbox/cloudflare/.skmtc/cli/gen-cli`.
+- The trial ran on copies of gen-cli, gen-zod and gen-typescript. This folder
+  does not hold them. The generators are on the branch `exp/maybe-present` of
+  skmtc-generators.
 
 ## 1. `Nothing` and `Maybe`
 
