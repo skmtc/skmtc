@@ -5,58 +5,60 @@ import {
   handlePropertyName,
   List,
   type ListArray,
+  type ListKeyValue,
   type ListObject,
   toStringLiteral,
   TsSnippet,
 } from '@skmtc/lang-typescript'
+import { match } from 'ts-pattern'
 import { CliWords } from './CliWords.ts'
 import type { CommandInputs } from './CommandInputs.ts'
 import type { ContextParameter, Scope } from './enrichments.ts'
 import { LIB_VALUES } from './paths.ts'
 import type { ProgramSettings } from './ProgramSettings.ts'
 
-/** Arguments for {@link PositionalValue}. */
-type PositionalValueArgs = {
+/** Where a command line gives one value. */
+type Source =
+  /** A positional, by its place among the command's positionals. */
+  | { from: 'positional'; index: number }
+  /** An option, by its long name: `force-query`. */
+  | { from: 'option'; cliName: string }
+  /** A scope (spec R8a), by the constant of its {@link ScopeChoice}: the scope's own value (`accounts`), or its id. */
+  | { from: 'scope'; name: string; part: 'value' | 'id' }
+
+/** Arguments for {@link ValueSource}. */
+type ValueSourceArgs = {
   context: GenerateContextType
-  /** The positional's place among the command's positionals. */
-  index: number
+  source: Source
 }
 
-/** `this.processedArgs[0]`: what one positional was given, as commander parsed it. */
-export class PositionalValue extends TsSnippet {
-  index: number
+/**
+ * What a command line gave for one value: `this.processedArgs[0]` for a
+ * positional, `options.forceQuery` for an option, `scope.value` or `scope.id`
+ * for a scope.
+ */
+export class ValueSource extends TsSnippet {
+  /** The object the value is on. */
+  parent: string
+  /** The value's place on it: the index of a positional, commander's attribute name of an option. */
+  key: string | number
 
-  constructor({ context, index }: PositionalValueArgs) {
+  constructor({ context, source }: ValueSourceArgs) {
     super({ context })
 
-    this.index = index
+    const [parent, key] = match(source)
+      .returnType<[string, string | number]>()
+      .with({ from: 'positional' }, ({ index }) => ['this.processedArgs', index])
+      .with({ from: 'option' }, ({ cliName }) => ['options', new CliWords({ text: cliName }).camel])
+      .with({ from: 'scope' }, ({ name, part }) => [name, part])
+      .exhaustive()
+
+    this.parent = parent
+    this.key = key
   }
 
   override toString(): string {
-    return `this.processedArgs[${this.index}]`
-  }
-}
-
-/** Arguments for {@link OptionValue}. */
-type OptionValueArgs = {
-  context: GenerateContextType
-  /** The option's long name: `force-query`. */
-  cliName: string
-}
-
-/** `options.forceQuery`: what one option was given, under commander's name for it. */
-export class OptionValue extends TsSnippet {
-  /** Commander's attribute name of the option: `forceQuery` for `--force-query`. */
-  attribute: string
-
-  constructor({ context, cliName }: OptionValueArgs) {
-    super({ context })
-
-    this.attribute = new CliWords({ text: cliName }).camel
-  }
-
-  override toString(): string {
-    return handlePropertyName(this.attribute, 'options')
+    return typeof this.key === 'number' ? `${this.parent}[${this.key}]` : handlePropertyName(this.key, this.parent)
   }
 }
 
@@ -166,90 +168,10 @@ export class ScopeChoice extends TsSnippet {
   }
 }
 
-/** Arguments for {@link ScopeValue}. */
-type ScopeValueArgs = {
-  context: GenerateContextType
-  /** The constant of the scope's {@link ScopeChoice}. */
-  name: string
-  /** The scope's own value (`accounts`), or the id that its context parameter gives. */
-  part: 'value' | 'id'
-}
-
-/** `scope.value` or `scope.id`: one of the two path values that a scope fills. */
-export class ScopeValue extends TsSnippet {
-  name: string
-  part: 'value' | 'id'
-
-  constructor({ context, name, part }: ScopeValueArgs) {
-    super({ context })
-
-    this.name = name
-    this.part = part
-  }
-
-  override toString(): string {
-    return `${this.name}.${this.part}`
-  }
-}
-
-/** Where a command gets one value from. */
-export type ValueSource = PositionalValue | OptionValue | ContextValue | ScopeValue
-
-/** Arguments for {@link GivenValue}. */
-type GivenValueArgs = {
-  context: GenerateContextType
-  /** The parameter's name in the document. */
-  wire: string
-  source: ValueSource
-}
-
-/** `account_id: options.accountId`: one parameter with the value the command has for it. */
-class GivenValue extends TsSnippet {
-  wire: string
-  source: ValueSource
-
-  constructor({ context, wire, source }: GivenValueArgs) {
-    super({ context })
-
-    this.wire = wire
-    this.source = source
-  }
-
-  override toString(): string {
-    return `${handleKey(this.wire)}: ${this.source}`
-  }
-}
-
-/** Arguments for {@link GivenName}. */
-type GivenNameArgs = {
-  context: GenerateContextType
-  /** The parameter's name in the document. */
-  wire: string
-  /** The value's name on the command line: `<database-id>`, `--page` or `--account`. */
-  name: string
-}
-
-/** `account_id: '--account-id'`: the name a problem with one parameter is reported by. */
-class GivenName extends TsSnippet {
-  wire: string
-  name: string
-
-  constructor({ context, wire, name }: GivenNameArgs) {
-    super({ context })
-
-    this.wire = wire
-    this.name = name
-  }
-
-  override toString(): string {
-    return `${handleKey(this.wire)}: ${toStringLiteral(this.name)}`
-  }
-}
-
 /** One parameter of a command: its name in the document, where its value comes from, and its name on the command line. */
 type Given = {
   wire: string
-  source: ValueSource
+  source: ValueSource | ContextValue
   /** `undefined` for a scope's own value, which no option gives. */
   name: string | undefined
 }
@@ -290,10 +212,10 @@ export class CommandValues {
       const option = contextParameters[scopes[0].context]?.option
 
       return [
-        { wire, source: new ScopeValue({ context, name, part: 'value' }), name: undefined },
+        { wire, source: new ValueSource({ context, source: { from: 'scope', name, part: 'value' } }), name: undefined },
         {
           wire: id,
-          source: new ScopeValue({ context, name, part: 'id' }),
+          source: new ValueSource({ context, source: { from: 'scope', name, part: 'id' } }),
           name: option === undefined ? undefined : `--${option}`,
         },
       ]
@@ -313,14 +235,14 @@ export class CommandValues {
     const fromPositionals = inputs.positionals.flatMap(({ field }, index): Given[] =>
       field.location === 'body' ? [] : [{
         wire: field.wireName,
-        source: new PositionalValue({ context, index }),
+        source: new ValueSource({ context, source: { from: 'positional', index } }),
         name: `<${field.name.kebab}>`,
       }]
     )
     const fromOptions = inputs.options.flatMap(({ field, cliName }): Given[] =>
       field.location === 'body' ? [] : [{
         wire: field.wireName,
-        source: new OptionValue({ context, cliName }),
+        source: new ValueSource({ context, source: { from: 'option', cliName } }),
         name: `--${cliName}`,
       }]
     )
@@ -349,9 +271,10 @@ type ArgsCheckArgs = {
 export class ArgsCheck extends TsSnippet {
   /** The gen-zod schema of the operation's path, query and header parameters. */
   schemaName: string
-  values: ListObject<GivenValue>
-  /** The name of each value on the command line, for the message of a problem with it. */
-  names: ListObject<GivenName>
+  /** `account_id: options.accountId`: each parameter with the value the command has for it. */
+  values: ListObject<ListKeyValue<string, ValueSource | ContextValue>>
+  /** `account_id: '--account-id'`: the name of each value on the command line, for the message of a problem with it. */
+  names: ListObject<ListKeyValue<string, string>>
 
   constructor({ context, destinationPath, operation, identifier, given }: ArgsCheckArgs) {
     super({ context })
@@ -361,9 +284,11 @@ export class ArgsCheck extends TsSnippet {
       fallbackName: `${capitalize(identifier)}Params`,
       destinationPath,
     }).identifier.name
-    this.values = List.toObject(given.map(({ wire, source }) => new GivenValue({ context, wire, source })))
+    this.values = List.toObject(given.map(({ wire, source }) => List.toKeyValue(handleKey(wire), source)))
     this.names = List.toObject(
-      given.flatMap(({ wire, name }) => name === undefined ? [] : [new GivenName({ context, wire, name })]),
+      given.flatMap(({ wire, name }) =>
+        name === undefined ? [] : [List.toKeyValue(handleKey(wire), toStringLiteral(name))]
+      ),
     )
 
     this.register({ imports: { [LIB_VALUES]: ['checkArgs'] }, destinationPath })

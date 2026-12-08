@@ -4,29 +4,36 @@ import { match } from 'ts-pattern'
 import { ARGS, BODY_ARG, LIB_REQUEST } from './base.ts'
 import type { BodyMedia } from './OperationBody.ts'
 
-/** Arguments for {@link BodyEncoding}. */
-type BodyEncodingArgs = {
+/** Arguments for {@link RequestBody}. */
+type RequestBodyArgs = {
   context: GenerateContextType
   destinationPath: string
   media: BodyMedia
+  /** The raw media type that bytes are sent as, when the body has one next to `media`. */
+  raw: BodyMedia | undefined
 }
 
 /**
- * `jsonBody(args.body)`: the body, encoded by the base file's function for
- * its kind. The media type is written when that function does not know it:
- * for a raw body, and for a JSON body that is not `application/json`.
+ * `body: jsonBody(args.body),`: the body, encoded by the base file's
+ * function for its kind. The media type is written when that function does
+ * not know it: for a raw body, and for a JSON body that is not
+ * `application/json`. When the body has a raw media type as well, bytes are
+ * sent as that type:
+ * `body: args.body instanceof Blob ? rawBody(args.body, 'text/javascript') : jsonBody(args.body),`.
  */
-class BodyEncoding extends TsSnippet {
+export class RequestBody extends TsSnippet {
   /** The base file's function for the body's kind. */
   encoder: 'jsonBody' | 'formBody' | 'multipartBody' | 'rawBody'
   /** The media type, when the function takes it. */
   mediaType: Maybe<string>
+  /** The raw media type that bytes are sent as. `nothing` when the body has one way to be given. */
+  raw: Maybe<string>
 
-  constructor({ context, destinationPath, media }: BodyEncodingArgs) {
+  constructor({ context, destinationPath, media, raw }: RequestBodyArgs) {
     super({ context })
 
     this.encoder = match(media.kind)
-      .returnType<BodyEncoding['encoder']>()
+      .returnType<RequestBody['encoder']>()
       .with('json', () => 'jsonBody')
       .with('form', () => 'formBody')
       .with('multipart', () => 'multipartBody')
@@ -37,41 +44,18 @@ class BodyEncoding extends TsSnippet {
       .with({ kind: 'json', mediaType: 'application/json' }, () => nothing)
       .with({ kind: 'json' }, { kind: 'raw' }, ({ mediaType }) => Maybe.fromUndefined(mediaType))
       .otherwise(() => nothing)
+    this.raw = Maybe.fromUndefined(raw?.mediaType)
 
-    this.register({ imports: { [LIB_REQUEST]: [this.encoder] }, destinationPath })
+    this.register({
+      imports: { [LIB_REQUEST]: raw === undefined ? [this.encoder] : [this.encoder, 'rawBody'] },
+      destinationPath,
+    })
   }
 
   override toString(): string {
-    return `${this.encoder}(${ARGS}.${BODY_ARG}${this.mediaType.map((type) => `, ${toStringLiteral(type)}`)})`
-  }
-}
+    const value = `${ARGS}.${BODY_ARG}`
+    const bytes = this.raw.map((type) => `${value} instanceof Blob ? rawBody(${value}, ${toStringLiteral(type)}) : `)
 
-/** Arguments for {@link RequestBody}. */
-type RequestBodyArgs = BodyEncodingArgs & {
-  /** The raw media type that bytes are sent as, when the body has one next to `media`. */
-  raw: BodyMedia | undefined
-}
-
-/**
- * `body: jsonBody(args.body),`: the body of the request. When the body has a
- * raw media type as well, bytes are sent as that type:
- * `body: args.body instanceof Blob ? rawBody(args.body, 'text/javascript') : jsonBody(args.body),`.
- */
-export class RequestBody extends TsSnippet {
-  encoding: BodyEncoding
-  /** `nothing` when the body has one way to be given. */
-  raw: Maybe<BodyEncoding>
-
-  constructor({ context, destinationPath, media, raw }: RequestBodyArgs) {
-    super({ context })
-
-    this.encoding = new BodyEncoding({ context, destinationPath, media })
-    this.raw = raw === undefined
-      ? nothing
-      : Maybe.fromUndefined(new BodyEncoding({ context, destinationPath, media: raw }))
-  }
-
-  override toString(): string {
-    return `body: ${this.raw.map((raw) => `${ARGS}.${BODY_ARG} instanceof Blob ? ${raw} : `)}${this.encoding},`
+    return `body: ${bytes}${this.encoder}(${value}${this.mediaType.map((type) => `, ${toStringLiteral(type)}`)}),`
   }
 }

@@ -925,7 +925,7 @@ insertOperation(CliCommand, options: { place, settings })
       CommandValues, ArgsCheck              where each value comes from (R8, R8a); insertNormalizedModel(ZodProjection): the params schema (R36)
       SchemaBodyRead or RawBodyRead         the body, with its field options; insertNormalizedModel(ZodProjection): the body schema (R36)
       SdkRequestCall                        the call of the SDK's request function, in SecretValues, ContentTypeChoice or RawParts when the command line changes the request
-      DryRunPrint, Confirmation             --dry-run (R23); the question (R21, R22)
+      (lines of its own template)           --dry-run (R23); the question (R21, R22)
     addChild                                last: adds the command to its group
   CliGroup constructor (once for each group)
     CliSlot                                 finds or creates the parent group, or CliProgram
@@ -989,12 +989,11 @@ Built in M2:
 
 | Class | Kind | The constructor | `toString` renders |
 | --- | --- | --- | --- |
-| `CliAction` | snippet | Holds the parts of the action: the scopes, the `ArgsCheck`, the body read, the request, the `DryRunPrint` and the `Confirmation`. Selects the body read by the kind of the body that the SDK sends. Registers `runAction`, `withProgress`, `printResponse`, and the SDK's `api`, `buildRequest` and `sendRequest` | `.action(function () { return runAction(async () => { ... }) })` |
-| `CommandValues` | value class | Where the command gets the value of each parameter: a positional (`PositionalValue`), an option (`OptionValue`), a context parameter (`ContextValue`, R8) or a scope (`ScopeChoice`, `ScopeValue`, R8a) | not rendered |
+| `CliAction` | snippet | Holds the parts of the action: the scopes, the `ArgsCheck`, the body read, the request, the paths of the sensitive body properties (R23) and the confirmation sentence (R21). Selects the body read by the kind of the body that the SDK sends. Registers `runAction`, `withProgress`, `printDryRun`, `printResponse`, `confirmRequest` when the command asks, and the SDK's `api`, `buildRequest` and `sendRequest` | `.action(function () { return runAction(async () => { ... }) })` |
+| `CommandValues` | value class | Where the command gets the value of each parameter: a positional, an option or a scope's value (`ValueSource`; `ScopeChoice`, R8a), or a context parameter (`ContextValue`, R8) | not rendered |
 | `ArgsCheck` | snippet | Inserts the gen-zod params schema (R36). Holds the values and the name of each on the command line | `const args = checkArgs({schema: Params, values: {...}, names: {...}})` |
 | `SdkRequestCall` | snippet | The checked values by location, as the SDK's `OperationArgs` gives them, and the body | `getApiDatabasesRequest({path: {...}, query: {...}, body})` |
 | `SecretValues`, `ContentTypeChoice`, `RawParts` | snippets | Each holds a request and what the command line changes in it: the sensitive parameters (R23), the other media types of `--content-type` (R20), the part options of a raw body (R19a) | `withSecrets(<request>, [...])`, `encodedAs(<request>, options.contentType, {...})`, `withParts(<request>, {...})` |
-| `DryRunPrint`, `Confirmation` | snippets | The paths of the sensitive body properties (R23). The confirmation sentence (R21) | `if (options.dryRun === true) { printDryRun({...}) }`, `await confirmRequest({...})` |
 | `CliExitOverride` | snippet | Registers `exitOnCommanderError` | `.exitOverride(exitOnCommanderError)`, on every command, group and the program |
 
 Built in M3:
@@ -1008,8 +1007,8 @@ Built in M3:
 | `CliBodyInput` | snippet | Holds `CliBodyOption`, with the `--body` help for the body kind, and `CliContentTypeOption`, with the media types and the default. Each gives `''` when the operation has no body that the CLI can build, or one media type only | `.option('--body <value>', ...)`, `.addOption(new Option('--content-type <value>', ...).choices([...]).default(...))` |
 
 `SchemaBodyRead` writes how the action reads a JSON, form or multipart body:
-`readBody` with the field options in the shape of the body (`BodyFieldTree`,
-`BodyFieldGroup`, `BodyFieldOption`) and the gen-zod schema of the body. The
+`readBody` with the field options in the shape of the body (`BodyFieldGroup`,
+`BodyFieldOption`) and the gen-zod schema of the body. The
 schema is the one of the SDK's `OperationBody`, so the checked body has the
 type that the request function takes. `RawBodyRead` writes `readRawBody` for a
 raw body. `CliSchemaHandler` adds the media types and `required` to

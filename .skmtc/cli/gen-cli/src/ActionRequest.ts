@@ -1,64 +1,18 @@
-import type { GenerateContextType, OasParameter } from '@skmtc/core'
+import type { GenerateContextType } from '@skmtc/core'
 import { type BodyMedia, LIB_REQUEST as SDK_REQUEST, type OperationArgs } from '@skmtc/gen-sdk'
 import {
   handleKey,
   handlePropertyName,
   List,
+  type ListKeyValue,
   type ListObject,
   toStringLiteral,
   TsSnippet,
 } from '@skmtc/lang-typescript'
 import { match } from 'ts-pattern'
-import { OptionValue } from './ActionValues.ts'
+import { ValueSource } from './ActionValues.ts'
 import type { CliOption } from './CliOption.ts'
 import { LIB_REQUEST } from './paths.ts'
-
-/** Arguments for {@link CheckedValue}. */
-type CheckedValueArgs = {
-  context: GenerateContextType
-  /** The parameter's name in the document. */
-  name: string
-}
-
-/** `account_id: args.account_id`: one parameter of the SDK's request function, with its checked value. */
-class CheckedValue extends TsSnippet {
-  name: string
-
-  constructor({ context, name }: CheckedValueArgs) {
-    super({ context })
-
-    this.name = name
-  }
-
-  override toString(): string {
-    return `${handleKey(this.name)}: ${handlePropertyName(this.name, 'args')}`
-  }
-}
-
-/** Arguments for {@link ValueGroup}. */
-type ValueGroupArgs = {
-  context: GenerateContextType
-  /** The property of the SDK function's argument: `path`, `query` or `headers`. */
-  name: string
-  parameters: OasParameter[]
-}
-
-/** `path: {account_id: args.account_id}`: the parameters of one location, as the SDK's request function takes them. */
-class ValueGroup extends TsSnippet {
-  name: string
-  values: ListObject<CheckedValue>
-
-  constructor({ context, name, parameters }: ValueGroupArgs) {
-    super({ context })
-
-    this.name = name
-    this.values = List.toObject(parameters.map((parameter) => new CheckedValue({ context, name: parameter.name })))
-  }
-
-  override toString(): string {
-    return `${this.name}: ${this.values}`
-  }
-}
 
 /** Arguments for {@link BodyValue}. */
 type BodyValueArgs = {
@@ -110,7 +64,8 @@ export class SdkRequestCall extends TsSnippet {
   functionName: string
   /** Whether the operation takes no parameter and no body: the function then takes no argument. */
   isEmpty: boolean
-  values: ListObject<ValueGroup | BodyValue>
+  /** `path: {account_id: args.account_id}`: the checked parameters of each location, then the body. */
+  values: ListObject<ListKeyValue<string, ListObject<ListKeyValue<string, string>>> | BodyValue>
 
   constructor({ context, functionName, sdkArgs, body }: SdkRequestCallArgs) {
     super({ context })
@@ -124,7 +79,16 @@ export class SdkRequestCall extends TsSnippet {
     this.functionName = functionName
     this.isEmpty = sdkArgs.isEmpty
     this.values = List.toObject([
-      ...groups.map((group) => new ValueGroup({ context, ...group })),
+      ...groups.map(({ name, parameters }) =>
+        List.toKeyValue(
+          name,
+          List.toObject(
+            parameters.map((parameter) =>
+              List.toKeyValue(handleKey(parameter.name), handlePropertyName(parameter.name, 'args'))
+            ),
+          ),
+        )
+      ),
       body === undefined ? undefined : new BodyValue(body),
     ])
   }
@@ -237,30 +201,6 @@ export class ContentTypeChoice extends TsSnippet {
   }
 }
 
-/** Arguments for {@link PartValue}. */
-type PartValueArgs = {
-  context: GenerateContextType
-  option: CliOption
-}
-
-/** `metadata: options.metadata`: one part of a form, with what its option gave. */
-class PartValue extends TsSnippet {
-  /** The part's name in the form. */
-  name: string
-  source: OptionValue
-
-  constructor({ context, option }: PartValueArgs) {
-    super({ context })
-
-    this.name = option.field.wireName
-    this.source = new OptionValue({ context, cliName: option.cliName })
-  }
-
-  override toString(): string {
-    return `${handleKey(this.name)}: ${this.source}`
-  }
-}
-
 /** Arguments for {@link RawParts}. */
 type RawPartsArgs = {
   context: GenerateContextType
@@ -281,14 +221,19 @@ type RawPartsArgs = {
 export class RawParts extends TsSnippet {
   request: RequestExpression
   payload: string
-  parts: ListObject<PartValue>
+  /** `metadata: options.metadata`: each other part of the form, with what its option gave. */
+  parts: ListObject<ListKeyValue<string, ValueSource>>
 
   constructor({ context, destinationPath, request, payload, options }: RawPartsArgs) {
     super({ context })
 
     this.request = request
     this.payload = payload
-    this.parts = List.toObject(options.map((option) => new PartValue({ context, option })))
+    this.parts = List.toObject(
+      options.map(({ field, cliName }) =>
+        List.toKeyValue(handleKey(field.wireName), new ValueSource({ context, source: { from: 'option', cliName } }))
+      ),
+    )
 
     this.register({ imports: { [LIB_REQUEST]: ['withParts'] }, destinationPath })
   }

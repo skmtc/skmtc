@@ -1,8 +1,8 @@
 import { capitalize, type GenerateContextType, type OasRef, type OasSchema } from '@skmtc/core'
 import { ZodProjection } from '@skmtc/gen-zod'
-import { handleKey, List, type ListObject, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
+import { handleKey, List, type ListKeyValue, type ListObject, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
 import { match } from 'ts-pattern'
-import { OptionValue, PositionalValue, type ValueSource } from './ActionValues.ts'
+import { ValueSource } from './ActionValues.ts'
 import type { CliOption } from './CliOption.ts'
 import { isFileSchema } from './CliRequestBody.ts'
 import type { CommandInputs } from './CommandInputs.ts'
@@ -146,29 +146,32 @@ type PlacedOption = {
   option: BodyFieldOption
 }
 
-/** Arguments for {@link BodyFieldGroup}. */
+/** Arguments for {@link BodyFieldGroup} and {@link toBodyFields}. */
 type BodyFieldGroupArgs = {
   context: GenerateContextType
   /** The command file. */
   destinationPath: string
   /** The options inside the object. */
   placed: PlacedOption[]
-  /** How many objects deep the object is. */
+  /** How many objects deep the object is. `0` for the body itself. */
   depth: number
 }
+
+/** `name: bodyOption('name', options.name)`: each property, with its option or its object of options. */
+type BodyFields = ListObject<ListKeyValue<string, BodyFieldOption | BodyFieldGroup>>
 
 /** `bodyGroup('location', {lat: ..., long: ...})`: an object in the body whose properties have options. */
 class BodyFieldGroup extends TsSnippet {
   /** The words that its options share, for cf's message when one is missing: `location`. */
   name: string
-  fields: BodyFieldTree
+  fields: BodyFields
 
   constructor({ context, destinationPath, placed, depth }: BodyFieldGroupArgs) {
     super({ context })
 
     // The options directly in the object name it. With none, no message needs the name.
     this.name = placed.find(({ path }) => path.length === depth + 1)?.group ?? ''
-    this.fields = new BodyFieldTree({ context, destinationPath, placed, depth })
+    this.fields = toBodyFields({ context, destinationPath, placed, depth })
 
     this.register({ imports: { [LIB_BODY]: ['bodyGroup'] }, destinationPath })
   }
@@ -178,68 +181,22 @@ class BodyFieldGroup extends TsSnippet {
   }
 }
 
-/** Arguments for {@link BodyFieldEntry}. */
-type BodyFieldEntryArgs = {
-  context: GenerateContextType
-  property: string
-  value: BodyFieldOption | BodyFieldGroup
-}
-
-/** `name: bodyOption('name', options.name)`: one property of the body, with its option or its object of options. */
-class BodyFieldEntry extends TsSnippet {
-  property: string
-  value: BodyFieldOption | BodyFieldGroup
-
-  constructor({ context, property, value }: BodyFieldEntryArgs) {
-    super({ context })
-
-    this.property = property
-    this.value = value
-  }
-
-  override toString(): string {
-    return `${handleKey(this.property)}: ${this.value}`
-  }
-}
-
-/** Arguments for {@link BodyFieldTree}. */
-type BodyFieldTreeArgs = {
-  context: GenerateContextType
-  /** The command file. */
-  destinationPath: string
-  placed: PlacedOption[]
-  /** How many objects deep the properties are. `0` at the top of the body. */
-  depth: number
-}
-
 /**
  * `{name: bodyOption(...), location: bodyGroup('location', {...})}`: the
- * options of a body, in the body's own shape (spec R17).
+ * options of a body, in the body's own shape (spec R17). Each property at
+ * `depth` has its option, or its object of options.
  */
-class BodyFieldTree extends TsSnippet {
-  entries: ListObject<BodyFieldEntry>
+const toBodyFields = ({ context, destinationPath, placed, depth }: BodyFieldGroupArgs): BodyFields =>
+  List.toObject([...new Set(placed.map(({ path }) => path[depth]))].map((property) => {
+    const inside = placed.filter(({ path }) => path[depth] === property)
+    const [first] = inside
+    // An object with options has no option of its own, so one option at this depth is the property's.
+    const value = inside.length === 1 && first.path.length === depth + 1
+      ? first.option
+      : new BodyFieldGroup({ context, destinationPath, placed: inside, depth: depth + 1 })
 
-  constructor({ context, destinationPath, placed, depth }: BodyFieldTreeArgs) {
-    super({ context })
-
-    const properties = [...new Set(placed.map(({ path }) => path[depth]))]
-
-    this.entries = List.toObject(properties.map((property) => {
-      const inside = placed.filter(({ path }) => path[depth] === property)
-      const [first] = inside
-      // An object with options has no option of its own, so one option at this depth is the property's.
-      const value = inside.length === 1 && first.path.length === depth + 1
-        ? first.option
-        : new BodyFieldGroup({ context, destinationPath, placed: inside, depth: depth + 1 })
-
-      return new BodyFieldEntry({ context, property, value })
-    }))
-  }
-
-  override toString(): string {
-    return `${this.entries}`
-  }
-}
+    return List.toKeyValue(handleKey(property), value)
+  }))
 
 /** Arguments for {@link SchemaBodyRead}. */
 type SchemaBodyReadArgs = {
@@ -264,7 +221,7 @@ type SchemaBodyReadArgs = {
 export class SchemaBodyRead extends TsSnippet {
   /** `readOptionalBody` for a body the operation can go without: with no input, none is sent. */
   reader: 'readBody' | 'readOptionalBody'
-  fields: BodyFieldTree
+  fields: BodyFields
   /** The gen-zod schema of the body. */
   schemaName: string
 
@@ -281,7 +238,7 @@ export class SchemaBodyRead extends TsSnippet {
         context,
         destinationPath,
         cliName: option.cliName,
-        source: new OptionValue({ context, cliName: option.cliName }),
+        source: new ValueSource({ context, source: { from: 'option', cliName: option.cliName } }),
         required: option.field.required,
         prompt: FieldPrompt.from({ context, destinationPath, option }),
         implies: option.field.implies.filter((wire) => wires.has(wire)),
@@ -298,7 +255,7 @@ export class SchemaBodyRead extends TsSnippet {
           context,
           destinationPath,
           cliName: field.name.kebab,
-          source: new PositionalValue({ context, index }),
+          source: new ValueSource({ context, source: { from: 'positional', index } }),
           required: false,
           prompt: undefined,
           implies: [],
@@ -308,12 +265,7 @@ export class SchemaBodyRead extends TsSnippet {
     )
 
     this.reader = required ? 'readBody' : 'readOptionalBody'
-    this.fields = new BodyFieldTree({
-      context,
-      destinationPath,
-      placed: [...fromOptions, ...fromPositionals],
-      depth: 0,
-    })
+    this.fields = toBodyFields({ context, destinationPath, placed: [...fromOptions, ...fromPositionals], depth: 0 })
     this.schemaName = context.insertNormalizedModel(ZodProjection, {
       schema,
       fallbackName: `${capitalize(identifier)}Body`,
@@ -360,35 +312,3 @@ export class RawBodyRead extends TsSnippet {
     return `await ${this.reader}({source: options.body, mediaType: ${toStringLiteral(this.mediaType)}})`
   }
 }
-
-/** Arguments for {@link BodyReadChoice}. */
-type BodyReadChoiceArgs = {
-  context: GenerateContextType
-  raw: RawBodyRead
-  other: SchemaBodyRead
-}
-
-/**
- * `options.contentType === 'text/javascript' ? await readRawBody({...}) : await readBody({...})`:
- * a body with a raw media type next to its default one (spec R20). With the
- * raw type in `--content-type`, `--body` is a file that is sent as it is.
- * The SDK's request function takes either, and sends bytes as the raw type.
- */
-export class BodyReadChoice extends TsSnippet {
-  raw: RawBodyRead
-  other: SchemaBodyRead
-
-  constructor({ context, raw, other }: BodyReadChoiceArgs) {
-    super({ context })
-
-    this.raw = raw
-    this.other = other
-  }
-
-  override toString(): string {
-    return `options.contentType === ${toStringLiteral(this.raw.mediaType)} ? ${this.raw} : ${this.other}`
-  }
-}
-
-/** How a command reads its body. */
-export type BodyRead = SchemaBodyRead | RawBodyRead | BodyReadChoice
