@@ -570,6 +570,27 @@ of the entry.
 **Remediation:** Give each tag a string `name`, and write `tags` as
 a list.
 
+### `INVALID_DESCRIPTION` — warning
+
+**When:** The `summary` or the `description` of an object that is not
+a schema is present, but is not a string. Skmtc checks these objects:
+operation, webhook, path item, parameter, header, request body,
+response, example, link, server, server variable, security scheme and
+tag. Skmtc also checks the `description` of the info object.
+Skmtc leaves out that field and keeps the object. Skmtc does not change
+the value to a string.
+
+**Typical messages:**
+
+- `"description" is not a string; left out`
+- `"summary" is not a string; left out`
+
+**Example location:** `paths:/token-price:get:description`
+
+**Remediation:** Write `summary` and `description` as strings. Move
+other content, such as a list of parameters, to the fields that the
+OpenAPI specification defines for it.
+
 ### `INVALID_EXTERNAL_DOCS` — warning
 
 **When:** An `externalDocs` value is not an object, has no string

@@ -1,3 +1,4 @@
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toRecordForKeys } from '@/helpers/toSparseRecord.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toHeadersV3 } from '../header/toHeadersV3.ts'
@@ -129,8 +130,13 @@ export const toResponseV3 = ({
     () =>
       new OasResponse(
         {
-          summary,
-          description,
+          summary: toDescriptiveText({ key: 'summary', value: summary, stackTrail, context }),
+          description: toDescriptiveText({
+            key: 'description',
+            value: description,
+            stackTrail,
+            context
+          }),
           headers: parsedHeaders,
           links: parsedLinks,
           content: parsedContent,

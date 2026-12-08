@@ -1,3 +1,4 @@
+import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toExamplesV3 } from '../example/toExamplesV3.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
 import { toOptionalSchemaV3 } from '../schema/toSchemasV3.ts'
@@ -101,7 +102,7 @@ const toHeaderV3 = ({
   })
 
   const fields: HeaderFields = {
-    description,
+    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
     required,
     deprecated,
     schema: stackTrail.trace('schema', st =>

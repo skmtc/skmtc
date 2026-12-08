@@ -8,7 +8,9 @@ import { StackTrail } from '@/context/StackTrail.ts'
 // tag entry is left out with an INVALID_TAG warning, and an operation
 // `tags` that is a string is read as one tag with the same warning; an invalid
 // `externalDocs` is left out with an INVALID_EXTERNAL_DOCS warning and its
-// parent (document, tag, operation, webhook, schema) is kept.
+// parent (document, tag, operation, webhook, schema) is kept. A `summary` or
+// `description` that is not a string is left out with an INVALID_DESCRIPTION
+// warning, and its object is kept.
 
 type Logged = { type: string; level: string; message: string; location: string }
 
@@ -25,6 +27,13 @@ const invalidTag = (location: string): Logged => ({
   type: 'INVALID_TAG',
   level: 'warning',
   message: 'Tag is not an object with a string name; left out',
+  location
+})
+
+const invalidDescription = (location: string, key: 'summary' | 'description'): Logged => ({
+  type: 'INVALID_DESCRIPTION',
+  level: 'warning',
+  message: `"${key}" is not a string; left out`,
   location
 })
 
@@ -296,6 +305,174 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       assertEquals(document.externalDocs, undefined)
     })
   }
+
+  Deno.test(`${openapi} an operation description that is an object is left out`, () => {
+    const { document, logged } = parse(
+      toDocument(openapi, {
+        paths: {
+          '/a': {
+            get: {
+              ...operationWith(undefined),
+              description: { address: { type: 'string', required: true } }
+            }
+          }
+        }
+      })
+    )
+
+    assertEquals(logged, [invalidDescription('TEST:paths:/a:get:description', 'description')])
+    assertEquals(
+      document.operations.map(({ path, method, description }) => ({ path, method, description })),
+      [{ path: '/a', method: 'get', description: undefined }]
+    )
+  })
+
+  Deno.test(`${openapi} a path item summary that is a number is left out`, () => {
+    const { document, logged } = parse(
+      toDocument(openapi, {
+        paths: { '/a': { summary: 5, description: 'kept', get: operationWith(undefined) } }
+      })
+    )
+
+    assertEquals(logged, [invalidDescription('TEST:paths:/a:summary', 'summary')])
+    assertEquals(document.operations.length, 1)
+    assertEquals(document.operations[0].pathItem?.summary, undefined)
+    assertEquals(document.operations[0].pathItem?.description, 'kept')
+  })
+
+  Deno.test(`${openapi} a parameter description that is an array is left out`, () => {
+    const { document, logged } = parse(
+      toDocument(openapi, {
+        paths: {
+          '/a': {
+            get: {
+              ...operationWith(undefined),
+              parameters: [
+                { name: 'q', in: 'query', description: ['a', 'b'], schema: { type: 'string' } }
+              ]
+            }
+          }
+        }
+      })
+    )
+
+    assertEquals(logged, [
+      invalidDescription('TEST:paths:/a:get:parameters:0:description', 'description')
+    ])
+    const [parameter] = document.operations[0].parameters ?? []
+    assert(parameter !== undefined && !parameter.isRef())
+    assertEquals(
+      { name: parameter.name, description: parameter.description },
+      {
+        name: 'q',
+        description: undefined
+      }
+    )
+  })
+
+  Deno.test(`${openapi} a string description logs nothing`, () => {
+    const { document, logged } = parse(
+      toDocument(openapi, {
+        paths: {
+          '/a': {
+            summary: 'Path',
+            get: { ...operationWith(undefined), summary: 'Get', description: 'Gets a' }
+          }
+        }
+      })
+    )
+
+    assertEquals(logged, [])
+    assertEquals(document.operations[0].summary, 'Get')
+    assertEquals(document.operations[0].description, 'Gets a')
+    assertEquals(document.operations[0].pathItem?.summary, 'Path')
+  })
+
+  Deno.test(`${openapi} every object that is not a schema checks its descriptive fields`, () => {
+    const is32 = openapi === '3.2.0'
+    const { document, logged } = parse(
+      toDocument(openapi, {
+        info: { title: 't', version: '0', description: 1 },
+        servers: [{ url: '/', description: 2, variables: { v: { default: 'a', description: 3 } } }],
+        tags: [{ name: 't', description: 4, ...(is32 ? { summary: 5 } : {}) }],
+        paths: {
+          '/a': {
+            summary: 6,
+            description: 7,
+            get: {
+              operationId: 'getA',
+              summary: 8,
+              description: 9,
+              parameters: [{ name: 'q', in: 'query', description: 10, schema: { type: 'string' } }],
+              requestBody: {
+                description: 11,
+                content: { 'application/json': { schema: { type: 'string' } } }
+              },
+              responses: {
+                '200': {
+                  description: 12,
+                  ...(is32 ? { summary: 13 } : {}),
+                  headers: { 'X-A': { description: 14, schema: { type: 'string' } } },
+                  links: { self: { operationId: 'getA', description: 15 } },
+                  content: {
+                    'application/json': {
+                      schema: { type: 'string' },
+                      examples: { one: { summary: 16, description: 17, value: 'a' } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        webhooks: {
+          newPet: { post: { ...operationWith(undefined), summary: 18, description: 19 } }
+        },
+        components: {
+          securitySchemes: { key: { type: 'apiKey', name: 'k', in: 'header', description: 20 } }
+        }
+      })
+    )
+
+    const response = 'TEST:paths:/a:get:responses:200'
+
+    assertEquals(
+      logged.map(({ location }) => location).sort(),
+      [
+        'TEST:info:description',
+        'TEST:servers:0:description',
+        'TEST:servers:0:variables:v:description',
+        'TEST:tags:0:description',
+        ...(is32 ? ['TEST:tags:0:summary'] : []),
+        'TEST:paths:/a:summary',
+        'TEST:paths:/a:description',
+        'TEST:paths:/a:get:summary',
+        'TEST:paths:/a:get:description',
+        'TEST:paths:/a:get:parameters:0:description',
+        'TEST:paths:/a:get:requestBody:description',
+        `${response}:description`,
+        ...(is32 ? [`${response}:summary`] : []),
+        `${response}:headers:X-A:description`,
+        `${response}:links:self:description`,
+        `${response}:content:application/json:examples:one:summary`,
+        `${response}:content:application/json:examples:one:description`,
+        'TEST:webhooks:newPet:post:summary',
+        'TEST:webhooks:newPet:post:description',
+        'TEST:components:securitySchemes:key:description'
+      ].sort()
+    )
+    assert(logged.every(({ type, level }) => type === 'INVALID_DESCRIPTION' && level === 'warning'))
+    // Each object is kept without the field.
+    assertEquals(document.operations.length, 1)
+    assertEquals(document.webhooks.length, 1)
+    assertEquals(
+      document.tags?.map(({ name }) => name),
+      ['t']
+    )
+    const key = document.components?.securitySchemes?.key
+    assert(key !== undefined && !key.isRef())
+    assertEquals(key.description, undefined)
+  })
 }
 
 Deno.test('3.2.0 a malformed tag entry is left out before parents are checked', () => {
