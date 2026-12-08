@@ -850,11 +850,27 @@ document (27.5 MB), nine runs of each tree in turn, median.
   drops `undefined` items one time, in its constructor. The core `List`
   cannot: an accumulator adds items to the array later.
 - Memory. The 50 MB drop was not traced to a cause.
-- Where the 758 MB is: 60 MB when the process starts, 235 MB after the
-  document is read and parsed as JSON, 758 MB after the run. A collection
-  then leaves 150 MB of heap: the document and 60 MB of results. Thus about
-  470 MB is objects that V8 had not collected yet. With a 512 MB heap limit
-  the run uses 679 MB and takes 2,992 ms.
+- The 758 MB is the RSS of the Deno process with an 8 GB heap limit. The
+  figure to compare with other runs is the smallest V8 old space the run
+  completes in (`scripts/heap.ts`): 504 MB before and 456 MB after. With
+  `onArtifact` it is 488 MB and 440 MB.
+- Where the heap is, just before render (387 MB used): the document as
+  parsed JSON 79 MB, core's parsed model about 47 MB, gen-md-types snippets
+  145 MB, core `dsl` 43 MB, gen-md-docs snippets 20 MB. The output is 26 MB
+  of text.
+- Why `onArtifact` saves only 16 MB. `OperationDocBase.toExportPath` is
+  `({ options }) => options.documentPath`, and only `transform` gives that
+  option. The file plan calls the static with no options, gets an error,
+  and has no file for any of the 3,572 documents. It gives the 552 index
+  pages early and every document at the end. `FilePlan.unanswered` counts
+  these (10,649 here), and no code reads the count. A trial with
+  `options?.documentPath ?? toDocsExportPath(operation)` lets each document
+  go after its operation: the smallest old space goes from 440 MB to
+  224 MB, and 82 tests pass. The trial is not committed: it is wrong for
+  two operations with the same path (`-2.md`).
+- Microsoft Graph with these two generators: 874 MB of text in 18,629
+  files, and a smallest old space of 3,944 MB (3,888 MB with `onArtifact`).
+  Each document writes every type it refers to again.
 - `?.trim()` went from 7 places. The parser gives each title, summary and
   description through `toProse`.
 - `OperationDoc` reads `toEffectiveSecurity()` and `toEffectiveServers()`.
