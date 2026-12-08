@@ -1,6 +1,6 @@
 import type { GenerateContextType, OasParameter } from '@skmtc/core'
 import { handlePropertyName, List, type ListArray, toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
-import { ARGS, BODY_ARG, HEADER_ARGS, LIB_REQUEST, QUERY_ARGS } from './base.ts'
+import { ARGS, HEADER_ARGS, LIB_REQUEST, QUERY_ARGS } from './base.ts'
 
 /** Arguments for {@link QueryValue}. */
 type QueryValueArgs = {
@@ -88,24 +88,5 @@ export class HeaderValues extends TsSnippet {
 
   override toString(): string {
     return `headers: ${this.values},`
-  }
-}
-
-/** Arguments for {@link JsonBody}. */
-type JsonBodyArgs = {
-  context: GenerateContextType
-  destinationPath: string
-}
-
-/** `body: jsonBody(args.body),`: the JSON body. */
-export class JsonBody extends TsSnippet {
-  constructor({ context, destinationPath }: JsonBodyArgs) {
-    super({ context })
-
-    this.register({ imports: { [LIB_REQUEST]: ['jsonBody'] }, destinationPath })
-  }
-
-  override toString(): string {
-    return `body: jsonBody(${ARGS}.${BODY_ARG}),`
   }
 }

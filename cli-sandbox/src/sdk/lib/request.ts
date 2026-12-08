@@ -54,7 +54,8 @@ export type HeaderValue = {
 /** The body of a request, encoded, and the same body as a value, for a caller that prints the request. */
 export type RequestBody = {
   init: BodyInit
-  contentType: string
+  /** `undefined` for a multipart body: `fetch` writes the type with its boundary. */
+  contentType: string | undefined
   printable: unknown
 }
 
@@ -104,6 +105,75 @@ export const secret = <Sent extends QueryValue | HeaderValue>(sent: Sent): Sent 
 /** A JSON body. An optional body that is not given (`undefined`) is no body. */
 export const jsonBody = (value: unknown, contentType = 'application/json'): RequestBody | undefined =>
   value === undefined ? undefined : { init: JSON.stringify(value), contentType, printable: value }
+
+/** One value of a form as text. As in cf's client, an object or an array is written as JSON. */
+const toFormText = (value: unknown): string =>
+  typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)
+
+/** The properties of a form that have a value. */
+const toFormEntries = (value: object): [string, unknown][] =>
+  Object.entries(value).filter(([, item]) => item !== undefined && item !== null)
+
+/**
+ * An `application/x-www-form-urlencoded` body. An array is sent as one pair
+ * for each item.
+ */
+export const formBody = (value: object | undefined): RequestBody | undefined => {
+  if (value === undefined) {
+    return undefined
+  }
+
+  const form = new URLSearchParams()
+
+  for (const [key, item] of toFormEntries(value)) {
+    for (const one of Array.isArray(item) ? item : [item]) {
+      form.append(key, toFormText(one))
+    }
+  }
+
+  return { init: form.toString(), contentType: 'application/x-www-form-urlencoded', printable: value }
+}
+
+/** A file part as a caller prints it: `@name` for a `File`, else its size. */
+const toPrintablePart = (value: unknown): unknown => {
+  if (value instanceof File) {
+    return `@${value.name}`
+  }
+
+  return value instanceof Blob ? `<${value.size} bytes>` : value
+}
+
+/**
+ * A `multipart/form-data` body. A `Blob` is a file part, and a `File` keeps
+ * its name. Any other value is a text part.
+ */
+export const multipartBody = (value: object | undefined): RequestBody | undefined => {
+  if (value === undefined) {
+    return undefined
+  }
+
+  const form = new FormData()
+
+  for (const [key, item] of toFormEntries(value)) {
+    if (item instanceof Blob) {
+      form.append(key, item)
+    } else {
+      form.append(key, toFormText(item))
+    }
+  }
+
+  return {
+    init: form,
+    contentType: undefined,
+    printable: Object.fromEntries(toFormEntries(value).map(([key, item]) => [key, toPrintablePart(item)])),
+  }
+}
+
+/** A body sent as it is: text, or the bytes of a `Blob`. */
+export const rawBody = (value: string | Blob | undefined, contentType: string): RequestBody | undefined =>
+  value === undefined
+    ? undefined
+    : { init: value, contentType, printable: typeof value === 'string' ? value : `<${value.size} bytes>` }
 
 /**
  * A request with its credentials and its secret parameters masked. Its body
@@ -225,12 +295,14 @@ export const buildRequest = ({ api, baseUrl }: ApiClient, request: ApiRequest): 
   }
 
   const { init, contentType, printable } = request.body
+  // With no content type, `fetch` writes it: a multipart type carries the boundary of the form.
+  const typed: Record<string, string> = contentType === undefined ? {} : { 'content-type': contentType }
 
   return {
     ...built,
-    headers: { ...headers, 'content-type': contentType },
+    headers: { ...headers, ...typed },
     body: init,
-    printable: { ...built.printable, headers: { ...printableHeaders, 'content-type': contentType }, body: printable },
+    printable: { ...built.printable, headers: { ...printableHeaders, ...typed }, body: printable },
   }
 }
 

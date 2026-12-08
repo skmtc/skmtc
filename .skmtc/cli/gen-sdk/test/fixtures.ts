@@ -123,10 +123,90 @@ export const sdkDocument: OpenAPIV3.Document = {
           required: true,
           content: {
             'multipart/form-data': {
-              schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: { file: { type: 'string', format: 'binary' }, label: { type: 'string' } },
+              },
             },
           },
         },
+        responses: ok,
+      },
+    },
+    // A raw body with no schema, and a raw body of text.
+    '/databases/{database_id}/dump': {
+      put: {
+        parameters: [databaseId],
+        requestBody: { required: true, content: { 'application/octet-stream': {} } },
+        responses: ok,
+      },
+    },
+    '/databases/{database_id}/note': {
+      put: {
+        parameters: [databaseId],
+        requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } },
+        responses: ok,
+      },
+    },
+    // A JSON body whose media type is not `application/json`.
+    '/databases/{database_id}/name': {
+      patch: {
+        parameters: [databaseId],
+        requestBody: {
+          required: true,
+          content: {
+            'application/merge-patch+json': { schema: { type: 'object', properties: { name: { type: 'string' } } } },
+          },
+        },
+        responses: ok,
+      },
+    },
+    '/tokens': {
+      post: {
+        requestBody: {
+          required: true,
+          content: {
+            'application/x-www-form-urlencoded': {
+              schema: {
+                type: 'object',
+                required: ['grant_type'],
+                properties: { grant_type: { type: 'string' }, scope: { type: 'array', items: { type: 'string' } } },
+              },
+            },
+          },
+        },
+        responses: ok,
+      },
+    },
+    // Two media types: the JSON one is sent, also when it is not the first.
+    '/tokens/refresh': {
+      post: {
+        requestBody: {
+          required: true,
+          content: {
+            'application/x-www-form-urlencoded': {
+              schema: { type: 'object', properties: { form_token: { type: 'string' } } },
+            },
+            'application/json': { schema: { type: 'object', properties: { json_token: { type: 'string' } } } },
+          },
+        },
+        responses: ok,
+      },
+    },
+    // A JSON body that the document gives no schema: there is no type for it, so `args` has no body.
+    '/databases/{database_id}/ping': {
+      post: {
+        parameters: [databaseId],
+        requestBody: { content: { 'application/json': {} } },
+        responses: ok,
+      },
+    },
+    // A body that the SDK cannot encode: the operation gets no function.
+    '/databases/{database_id}/feed': {
+      post: {
+        parameters: [databaseId],
+        requestBody: { required: true, content: { 'application/xml': { schema: { type: 'string' } } } },
         responses: ok,
       },
     },

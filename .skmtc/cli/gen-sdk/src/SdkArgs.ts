@@ -2,6 +2,7 @@ import { type GenerateContextType, OasObject, type OasOperation, type OasParamet
 import { TsProjection } from '@skmtc/gen-typescript'
 import { TsSnippet } from '@skmtc/lang-typescript'
 import { ARGS, BODY_ARG, HEADER_ARGS, PATH_ARGS, QUERY_ARGS } from './base.ts'
+import { type BodyMedia, OperationBody } from './OperationBody.ts'
 
 /**
  * OpenAPI: the definition of a header parameter with one of these names is
@@ -25,7 +26,7 @@ type OperationArgsArgs = {
 
 /**
  * What the document says a caller gives an operation: its path parameters,
- * its query parameters, its header parameters and its JSON body. Each is a
+ * its query parameters, its header parameters and its body. Each is a
  * property of one object, and a kind that the operation does not have is
  * left out.
  */
@@ -33,7 +34,8 @@ export class OperationArgs {
   path: OasParameter[]
   query: OasParameter[]
   headers: OasParameter[]
-  hasBody: boolean
+  /** The media type of the body in `args`. `undefined` when `args` has no body. */
+  body: BodyMedia | undefined
   schema: OasObject
   /** Whether the operation takes nothing: no parameter and no body. */
   isEmpty: boolean
@@ -52,13 +54,12 @@ export class OperationArgs {
       (schema, group) => schema.addProperty({ name: group.name, schema: toGroup(group.parameters), required: true }),
       OasObject.empty(),
     )
-    const withBody = operation.toRequestBody(({ schema, requestBody }) =>
-      parameters.addProperty({ name: BODY_ARG, schema, required: requestBody.required === true })
-    )
+    const body = new OperationBody({ operation })
 
-    this.hasBody = withBody !== undefined
-    this.schema = withBody ?? parameters
-    this.isEmpty = withBody === undefined && groups.length === 0
+    // A body with no schema has no type to give `args`, so it is not sent.
+    this.body = body.schema === undefined ? undefined : body.media
+    this.schema = parameters.addProperty({ name: BODY_ARG, schema: body.schema, required: body.required })
+    this.isEmpty = this.body === undefined && groups.length === 0
   }
 }
 

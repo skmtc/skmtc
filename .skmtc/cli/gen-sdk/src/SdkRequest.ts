@@ -3,13 +3,14 @@ import { LIB_REQUEST, SdkRequestBase, toArgsName } from './base.ts'
 import type { EnrichmentSchema } from './enrichments.ts'
 import { RequestPath } from './RequestPath.ts'
 import { RequestSecurity } from './RequestSecurity.ts'
-import { HeaderValues, JsonBody, QueryValues } from './RequestValues.ts'
+import { RequestBody } from './RequestBody.ts'
+import { HeaderValues, QueryValues } from './RequestValues.ts'
 import { ArgsParameter, OperationArgs } from './SdkArgs.ts'
 
 /**
  * The function that returns one operation's request, not sent: the method,
  * the path with its values, the query and header parameters, the security
- * requirements and the JSON body. It adds no base URL and no credentials,
+ * requirements and the body. It adds no base URL and no credentials,
  * and it sends nothing, so a caller can print the request, or send it its
  * own way.
  *
@@ -23,13 +24,13 @@ export class SdkRequest extends SdkRequestBase {
   query: Maybe<QueryValues>
   headers: Maybe<HeaderValues>
   security: RequestSecurity
-  body: Maybe<JsonBody>
+  body: Maybe<RequestBody>
 
   constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
     super({ context, operation, settings })
 
     const destinationPath = settings.exportPath
-    const { path, query, headers, schema, hasBody, isEmpty } = new OperationArgs({ operation })
+    const { path, query, headers, body, schema, isEmpty } = new OperationArgs({ operation })
 
     this.args = isEmpty ? nothing : Maybe.fromUndefined(
       new ArgsParameter({ context, destinationPath, schema, typeName: toArgsName(settings.identifier.name) }),
@@ -48,7 +49,9 @@ export class SdkRequest extends SdkRequestBase {
       ? nothing
       : Maybe.fromUndefined(new HeaderValues({ context, destinationPath, parameters: headers }))
     this.security = new RequestSecurity({ context, destinationPath, operation })
-    this.body = hasBody ? Maybe.fromUndefined(new JsonBody({ context, destinationPath })) : nothing
+    this.body = body === undefined
+      ? nothing
+      : Maybe.fromUndefined(new RequestBody({ context, destinationPath, media: body }))
 
     this.register({ imports: { [LIB_REQUEST]: [{ name: 'ApiRequest', type: 'type' }] } })
   }

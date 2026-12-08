@@ -31,7 +31,8 @@ const defaults: Record<string, string> = {
   'hostname': 'string',
   'ipv4': 'string',
   'ipv6': 'string',
-  'binary': 'string',
+  // The content of a file: bytes, not text. `File` is a `Blob`, so a caller can give either.
+  'binary': 'Blob',
   'byte': 'string',
   'password': 'string',
   // SKMTC GraphQL parser uses these for built-in scalars that map to

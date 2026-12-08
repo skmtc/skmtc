@@ -32,19 +32,69 @@ const { artifacts, manifest } = run({ document: sdkDocument })
 
 const toFile = (name: string): Promise<string> => toFormatted(artifacts[`src/sdk/${name}.generated.ts`])
 
-Deno.test('every operation with no body or a JSON body has a file, and no subject fails', () => {
+Deno.test('every operation with no body, or a body the SDK can encode, has a file, and no subject fails', () => {
+  // `POST /databases/{database_id}/feed` takes XML only, so it has no file.
   assertEquals(Object.keys(artifacts).toSorted(), [
     'src/sdk/api.generated.ts',
     'src/sdk/createApiDatabases.generated.ts',
+    'src/sdk/createApiDatabasesDatabaseIdImport.generated.ts',
+    'src/sdk/createApiDatabasesDatabaseIdPing.generated.ts',
     'src/sdk/createApiDatabasesDatabaseIdRows.generated.ts',
+    'src/sdk/createApiTokens.generated.ts',
+    'src/sdk/createApiTokensRefresh.generated.ts',
     'src/sdk/getApiDatabases.generated.ts',
     'src/sdk/getApiDatabasesDatabaseId.generated.ts',
     'src/sdk/getApiHealth.generated.ts',
+    'src/sdk/patchApiDatabasesDatabaseIdName.generated.ts',
+    'src/sdk/updateApiDatabasesDatabaseIdDump.generated.ts',
     'src/sdk/updateApiDatabasesDatabaseIdLabels.generated.ts',
+    'src/sdk/updateApiDatabasesDatabaseIdNote.generated.ts',
     'src/types/Database.generated.ts',
     'src/types/NewDatabase.generated.ts',
   ])
   assertEquals(JSON.stringify(manifest.results).includes('"error"'), false)
+})
+
+Deno.test('a multipart body is a form, and a binary property of it is a Blob', async () => {
+  const upload = await toFile('createApiDatabasesDatabaseIdImport')
+
+  assertStringIncludes(upload, `body: { file: Blob; label?: string | undefined }`)
+  assertStringIncludes(upload, `body: multipartBody(args.body),`)
+})
+
+Deno.test('a raw body is sent as it is, with its media type: bytes with no schema, text for a string', async () => {
+  const dump = await toFile('updateApiDatabasesDatabaseIdDump')
+  const note = await toFile('updateApiDatabasesDatabaseIdNote')
+
+  assertStringIncludes(dump, `body: Blob`)
+  assertStringIncludes(dump, `body: rawBody(args.body, 'application/octet-stream'),`)
+  assertStringIncludes(note, `body?: string | undefined`)
+  assertStringIncludes(note, `body: rawBody(args.body, 'text/plain'),`)
+})
+
+Deno.test('a form body is URL-encoded, and a JSON body of another media type names it', async () => {
+  assertStringIncludes(await toFile('createApiTokens'), `body: formBody(args.body),`)
+  assertStringIncludes(
+    await toFile('patchApiDatabasesDatabaseIdName'),
+    `body: jsonBody(args.body, 'application/merge-patch+json'),`,
+  )
+})
+
+Deno.test('a body that the document gives no schema is not in args, and is not sent', async () => {
+  const ping = await toFile('createApiDatabasesDatabaseIdPing')
+
+  assertStringIncludes(
+    ping,
+    `export type CreateApiDatabasesDatabaseIdPingRequestArgs = { path: { database_id: string } }`,
+  )
+  assertEquals(ping.includes('body'), false)
+})
+
+Deno.test('with several media types the JSON one is sent, also when it is not the first', async () => {
+  const refresh = await toFile('createApiTokensRefresh')
+
+  assertStringIncludes(refresh, `body: { json_token?: string | undefined }`)
+  assertStringIncludes(refresh, `body: jsonBody(args.body),`)
 })
 
 Deno.test('a response the document names is read with the model of that name', async () => {
