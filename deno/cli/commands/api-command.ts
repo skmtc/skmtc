@@ -202,7 +202,6 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
   return new Command()
     .description('Manage hub APIs (publish, link, source).')
     .usage(`${API_REF_PLACEHOLDER} <command>`)
-    .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
     .action(() => {
       console.error(`Usage: skmtc api ${API_REF_PLACEHOLDER} <command>`)
       console.error('Commands:')

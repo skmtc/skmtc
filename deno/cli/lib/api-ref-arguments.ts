@@ -1,7 +1,8 @@
 /**
  * `skmtc api @account/slug <command> …` names the API before the command.
  * Cliffy cannot parse a value before a subcommand, so before it parses, the
- * ref moves to the end as `--api <ref>`, the form scripts already use.
+ * ref moves after the subcommand as `--api <ref>`, the form scripts already
+ * use.
  */
 
 /** How the help and the printed commands show the API ref. */
@@ -26,10 +27,22 @@ const toApiOptionValues = (args: string[]): string[] => {
 }
 
 /**
- * Move the word after `api` to the end of `args` as `--api <word>` when it
- * starts with `@`. Any other word, such as `publish`, stays where it is.
- * A ref given again with `--api` and the same value is given once; with a
- * different value it is a conflict.
+ * The number of subcommand words at `start`: `publish`, `link` or `source`,
+ * and `source set`, the older form of `source <url>`.
+ */
+const toSubcommandLength = (args: string[], start: number): number => {
+  const word = args[start]
+  if (word === undefined || word.startsWith('-')) return 0
+  return word === 'source' && args[start + 1] === 'set' ? 2 : 1
+}
+
+/**
+ * Move the word after `api` to `--api <word>` right after the subcommand
+ * when the word starts with `@`, so that no option before it reads it as
+ * its value. Any other word, such as `publish`, stays where it is. With no
+ * subcommand the ref is dropped, and `api` prints its usage. A ref given
+ * again with `--api` and the same value is given once; with a different
+ * value it is a conflict.
  */
 export const toApiRefArguments = (args: string[]): ApiRefArguments => {
   const commandIndex = args.findIndex(arg => !arg.startsWith('-'))
@@ -50,14 +63,14 @@ export const toApiRefArguments = (args: string[]): ApiRefArguments => {
     }
   }
 
-  if (flagged.length > 0) {
+  const subcommandLength = toSubcommandLength(rest, commandIndex + 1)
+
+  if (flagged.length > 0 || subcommandLength === 0) {
     return { type: 'parsed', args: rest }
   }
 
-  const end = rest.indexOf('--')
-
   return {
     type: 'parsed',
-    args: end === -1 ? [...rest, '--api', ref] : rest.toSpliced(end, 0, '--api', ref)
+    args: rest.toSpliced(commandIndex + 1 + subcommandLength, 0, '--api', ref)
   }
 }

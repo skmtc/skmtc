@@ -3,15 +3,31 @@ import { type ApiRefArguments, toApiRefArguments } from '@/lib/api-ref-arguments
 
 const parsed = (args: string[]): ApiRefArguments => ({ type: 'parsed', args })
 
-Deno.test('toApiRefArguments - moves a ref after api to the end as --api', () => {
+Deno.test('toApiRefArguments - moves a ref after api to --api right after the subcommand', () => {
   assertEquals(
     toApiRefArguments(['api', '@acme/pets', 'publish', 'openapi.yaml', '--json']),
-    parsed(['api', 'publish', 'openapi.yaml', '--json', '--api', '@acme/pets'])
+    parsed(['api', 'publish', '--api', '@acme/pets', 'openapi.yaml', '--json'])
   )
   assertEquals(
     toApiRefArguments(['api', '@acme/pets', 'source']),
     parsed(['api', 'source', '--api', '@acme/pets'])
   )
+  assertEquals(
+    toApiRefArguments(['api', '@acme/pets', 'source', 'set', 'https://x']),
+    parsed(['api', 'source', 'set', '--api', '@acme/pets', 'https://x'])
+  )
+})
+
+Deno.test('toApiRefArguments - a last option with no value does not take the ref', () => {
+  assertEquals(
+    toApiRefArguments(['api', '@acme/pets', 'source', '--token']),
+    parsed(['api', 'source', '--api', '@acme/pets', '--token'])
+  )
+})
+
+Deno.test('toApiRefArguments - a ref with no subcommand is dropped, so api prints its usage', () => {
+  assertEquals(toApiRefArguments(['api', '@acme/pets']), parsed(['api']))
+  assertEquals(toApiRefArguments(['api', '@acme/pets', '--help']), parsed(['api', '--help']))
 })
 
 Deno.test('toApiRefArguments - leaves a subcommand name after api where it is', () => {
@@ -63,7 +79,7 @@ Deno.test('toApiRefArguments - a different ref given with --api is a conflict th
   }
 })
 
-Deno.test('toApiRefArguments - puts --api before a --, and reads no --api after it', () => {
+Deno.test('toApiRefArguments - reads no --api after a --', () => {
   assertEquals(
     toApiRefArguments(['api', '@acme/pets', 'source', '--', '--api', '@acme/birds']),
     parsed(['api', 'source', '--api', '@acme/pets', '--', '--api', '@acme/birds'])

@@ -112,6 +112,9 @@ Deno.test('findPublishWorkflows - finds the workflows that use the action or run
         'test.yml': TEST_WORKFLOW,
         'publish.yaml': PUBLISH_CLI_WORKFLOW,
         'option.yml': PUBLISH_CLI_OPTION_WORKFLOW,
+        'variable.yml':
+          'jobs:\n  p:\n    steps:\n      - run: skmtc  api "$API" publish openapi.yaml\n',
+        'publisher.yml': 'jobs:\n  p:\n    steps:\n      - run: skmtc api @acme/pets publisher\n',
         'action.yml': PUBLISH_ACTION_WORKFLOW,
         'notes.txt': PUBLISH_CLI_WORKFLOW
       }
@@ -120,7 +123,8 @@ Deno.test('findPublishWorkflows - finds the workflows that use the action or run
       assertEquals(await findPublishWorkflows(root), [
         '.github/workflows/action.yml',
         '.github/workflows/option.yml',
-        '.github/workflows/publish.yaml'
+        '.github/workflows/publish.yaml',
+        '.github/workflows/variable.yml'
       ])
     }
   )

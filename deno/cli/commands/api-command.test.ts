@@ -1,4 +1,4 @@
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { stripAnsiCode } from '@std/fmt/colors'
 import type { ApiActions } from '@/commands/api-command.ts'
 import { parseApiCli } from '@/tests/mocks/api-cli.mock.ts'
@@ -145,4 +145,26 @@ Deno.test('api command - help shows neither --api nor source set', async () => {
   }
   const sourceHelp = await toHelp(['source'])
   assertEquals(/^\s+set\b/m.test(sourceHelp), false, 'set in the help of api source')
+})
+
+Deno.test('api command - an option with no value at the end names that option, not the API', async () => {
+  const error = await assertRejects(() => parseCalls(['api', '@acme/pets', 'source', '--token']))
+
+  assertStringIncludes(String(error), '--token')
+  assertEquals(String(error).includes('@acme/pets'), false)
+})
+
+Deno.test('api command - api @x/y with no command prints the usage and exits 2', async () => {
+  const run = await withCapturedExit(() => parseCalls(['api', '@acme/pets']))
+
+  assertEquals(run.exitCode, 2)
+  assertStringIncludes(run.stderr, 'Usage: skmtc api <@account/slug> <command>')
+})
+
+Deno.test('api command - --api before the command is an unknown option of api', async () => {
+  const error = await assertRejects(() =>
+    parseCalls(['api', '--api', '@acme/pets', 'publish', 'openapi.yaml'])
+  )
+
+  assertStringIncludes(String(error), 'Unknown option "--api"')
 })

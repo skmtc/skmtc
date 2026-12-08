@@ -17,8 +17,9 @@ const WORKFLOW_PATH_PATTERN = /^\.github\/workflows\/[^/]+\.ya?ml$/
 /**
  * A workflow publishes when its text uses the action or runs
  * `skmtc api @account/slug publish`, or `skmtc api publish` with `--api`.
+ * The ref can be any one word, such as `"$API"`.
  */
-const PUBLISH_MARKER = /skmtc\/publish-action|skmtc api (?:@\S+ )?publish/
+const PUBLISH_MARKER = /skmtc\/publish-action|skmtc\s+api\s+(?:\S+\s+)?publish\b/
 
 const WORKFLOWS_FOLDER = '.github/workflows'
 
