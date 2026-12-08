@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.17.6
+version: 0.17.7
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -249,9 +249,15 @@ An edge case shows that a decision has no place yet. Give it its place:
 6. **None of these fits.** The engine lacks something. Stop, and report
    the case and what you need from the engine.
 
-Three signs that you have left this path: a function that takes a schema
+Four signs that you have left this path: a function that takes a schema
 and returns a schema or a yes or no about it; the same condition in two
-places; a second function written to correct the first.
+places; a second function written to correct the first; a class that is
+not a part of the output and not a fact.
+
+The last sign shows a fault that is not in the class. When a rule of
+this skill pushes you to add such a class, do not add it. Find the two
+things that are the same and that your design treats as different, and
+make them the same. The class then has no use.
 
 ## Jobs that are not the generator's
 
@@ -287,6 +293,13 @@ If two names clash often, the fault is in the name. Change the name in
 - **A field is a part or a fact.** `summary`, `options` and `action`
   are parts. `chain`, `parts` and `lines` hold everything and name
   nothing.
+- **A class is a part or a fact too.** A producer is a part of the
+  output that a reader can name. A plain class is a fact that the
+  document or the consumer's settings give. A class that you can
+  describe only by what it does for the code (it wraps, it selects, it
+  merges) is neither. Target code that needs a `toString()` goes in the
+  template of the producer that owns the part. It does not get a class
+  of its own (`references/producers.md`, rule 11).
 - **Target code is written in `toString()`**, as one template over the
   fields, in the shape of the output.
 - **`List` is for a real list**: items of one kind, in a number the

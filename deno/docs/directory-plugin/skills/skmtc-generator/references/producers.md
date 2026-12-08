@@ -281,6 +281,52 @@ does":
 - A class that renders text for a schema in an operation generator.
   That is a model generator's job, reached through an insert.
 
+## 11. A class is a part or a fact
+
+Ask of each class: "What is this a class of?"
+
+- A producer is a part of the output that a reader can name:
+  `CliOption` is one `.addOption(…)` call.
+- A plain class is a fact that the document or the consumer's settings
+  give: `ParameterDocument` holds what the document says about a
+  parameter.
+
+If the only answer is what the class does for the code (it wraps a
+list, it selects one of two, it merges two), the class is a function
+with a class around it. A rule made you write it. The output did not.
+
+**Wrong.** A command has settings from its operation, and an alias of
+the command has settings of its own. The generator has
+`OperationSettings`, `AliasSettings`, and `CommandSettingsChoice`, which
+selects one of the two. Each class is small, and lint is clean. No
+reader can point at a "settings choice" in the output or in the
+document.
+
+**Right.** The two settings classes are one thing: how a command
+behaves, from two sources. One `CommandSettings` takes the two sources,
+and each setting is one statement
+(`enrichment.hidden ?? document.hidden`). Three classes became one, and
+the output did not change.
+
+"Target code is written in `toString()`" does not mean "write a class".
+The code goes in the template of the producer that owns the part. A
+list of children needs two brackets: they go in the template of the
+producer that holds the list. A class whose `toString()` is
+`[${this.entries}]` is a sign that no producer owns the list.
+
+When a rule pushes you to add a class that is not a part and not a
+fact, do not add it. Find the two things that are the same and that
+the design treats as different, and make them the same:
+
+- Two classes for one concept, and a third that selects one of them:
+  one class, with the difference as an input.
+- Two readers of the same keys of the document: one class reads the
+  keys, and each user takes that class. While there are two readers, a
+  fault can be in the difference between them.
+- Two parents that write their children in different ways, with a
+  class that holds the brackets for one of them: one shape for the
+  two, with the children in each parent's own template.
+
 ## What to expect in numbers
 
 Complexity of each function and method in the stock generators, from

@@ -64,6 +64,8 @@ Each pattern, with what replaces it.
 | One field that holds every part (`chain`, `parts`, `lines`) | One field for each part, and a template over them |
 | A `toString()` that builds parts and joins them | A class for each part |
 | The same condition in two places | One class, or one choice in the producer that holds the part |
+| A class that you can describe only by what it does for the code: it wraps, it selects, it merges | The part of the output or the fact that it stands for. If there is none, make the two things that it keeps apart the same (`references/producers.md`, rule 11) |
+| A class whose `toString()` only adds brackets or a separator around one field | The brackets in the template of the producer that owns the field |
 | `schema.type` tested outside the router | A router case that passes the narrowed schema to its class |
 | `x.isRef() ? x.resolve() : x` | `x.resolve()` |
 | A name or a path built outside `base.ts` | A function in `base.ts` |
