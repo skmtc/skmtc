@@ -113,17 +113,15 @@ to change in them: a package, a namespace or a module.
 
 ## Set `generatedSuffix` and `formatter`
 
-Two settings of `skmtc.config.json` depend on the language.
+One setting of `skmtc.config.json` depends on the language.
+`settings.generatedSuffix` is `".generated"` when you do not set it.
+The engine puts it in the name of each generated file:
+`Order.generated.java`. In some languages, the name of a file must be
+the name of its type or of its module. For those languages, set it
+to `""`. The page of each language says if this is necessary.
 
-- `settings.generatedSuffix` is `".generated"` when you do not set it.
-  The engine puts it in the name of each generated file:
-  `Order.generated.java`. In some languages, the name of a file must be
-  the name of its type or of its module. For those languages, set it
-  to `""`. The page of each language says if this is necessary.
-- `settings.formatter` is a command that the CLI runs on each file that
-  it writes. The generators do not wrap long lines. If the command
-  fails, the CLI writes the files without a format, and shows a
-  warning.
+The generators do not wrap long lines. To format the files, run the
+formatter of your language after `skmtc generate`.
 
 ## Generate the SDK
 

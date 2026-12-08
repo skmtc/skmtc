@@ -228,8 +228,8 @@ lines from column 0. `RsBlock` and `RsIndented` are the only code that
 writes the spaces, so blocks nest to any depth. Do not write an indent
 in a template for a part that is a producer.
 
-A producer does not wrap a long line. A project sets
-`settings.formatter` to `"rustfmt --edition 2021"`.
+A producer does not wrap a long line. A project runs `cargo fmt` after
+`skmtc generate`.
 
 ## 9. Producers
 

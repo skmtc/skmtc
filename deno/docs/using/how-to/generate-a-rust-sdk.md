@@ -56,8 +56,7 @@ Edit `.skmtc/petstore/.settings/skmtc.config.json`:
 {
   "settings": {
     "basePath": "./src/api",
-    "generatedSuffix": "",
-    "formatter": "rustfmt --edition 2021"
+    "generatedSuffix": ""
   }
 }
 ```
@@ -66,15 +65,11 @@ Edit `.skmtc/petstore/.settings/skmtc.config.json`:
 - `generatedSuffix` is `""` because Rust looks for the module `order` in
   `order.rs`. With the default suffix the crate compiles too, and each
   `mod.rs` line has a `#[path]` attribute.
-- `formatter` runs `rustfmt`, because the generators do not wrap long
-  lines.
 
 ## Add the client file
 
 `client.rs` holds `Client`, `Error`, `Result` and the request that each
-method builds. Put it into `src/api` first. If the file is
-not there, `rustfmt` cannot find the module `client`, and the CLI writes
-the files without a format.
+method builds. Put it into `src/api` first.
 
 ```bash
 curl -fsSL https://jsr.io/@skmtc/gen-rust-reqwest/0.1.0/base-files/client.rs -o src/api/client.rs
@@ -95,6 +90,9 @@ skmtc generate petstore ./openapi.json --save --json
 - `mod.rs`, which declares `client`, `operations` and `types`;
 - `operations.rs`, with the methods of `Client`;
 - `types/mod.rs`, and one file for each model, such as `types/pet.rs`.
+
+The generators do not wrap long lines. To format the files, run
+`cargo fmt`.
 
 ## Compile the crate
 

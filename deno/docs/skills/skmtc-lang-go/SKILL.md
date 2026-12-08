@@ -175,8 +175,8 @@ out a `nil` pointer, a `nil` slice or map and a zero `time.Time`.
 from column 0. `GoBlock` and `GoIndented` are the only code that writes
 a tab, so blocks nest to any depth. Do not write a tab in a template.
 
-A producer does not align the columns of a struct. A project sets
-`settings.formatter` to `"gofmt -w"`.
+A producer does not align the columns of a struct. A project runs
+`gofmt -w` after `skmtc generate`.
 
 ## 9. Producers
 

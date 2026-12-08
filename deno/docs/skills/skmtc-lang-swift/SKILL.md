@@ -183,8 +183,8 @@ A producer renders its own lines from column 0. `SwiftBlock` and
 `SwiftIndented` write the four spaces of each level, so blocks nest to
 any depth. Fixed lines of a template have their own spaces.
 
-No formatter runs. A project sets `settings.formatter` to its formatter,
-such as `swift-format format --in-place`.
+No formatter runs. A project runs its formatter, such as
+`swift-format format --in-place`, after `skmtc generate`.
 
 ## 8. Producers
 

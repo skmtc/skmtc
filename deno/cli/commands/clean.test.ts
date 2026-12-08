@@ -23,7 +23,6 @@ const baseResult: CleanHeadlessResult = {
   deleted: ['src/gen/User.ts', 'src/gen/api.ts'],
   missing: [],
   skipped: [],
-  modified: [],
   removedDirs: [],
   manifestRemoved: true,
   noManifest: false
@@ -80,7 +79,6 @@ Deno.test('printCleanResult - noManifest prints a no-op message', () => {
     deleted: [],
     missing: [],
     skipped: [],
-    modified: [],
     removedDirs: [],
     manifestRemoved: false,
     noManifest: true

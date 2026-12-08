@@ -908,9 +908,6 @@
                   "type": "string"
                 }
               },
-              "formatter": {
-                "type": "string"
-              },
               "generatedSuffix": {
                 "type": "string"
               }
@@ -1333,9 +1330,6 @@
                   "type": "string"
                 }
               },
-              "formatter": {
-                "type": "string"
-              },
               "generatedSuffix": {
                 "type": "string"
               }
@@ -1737,9 +1731,6 @@
                 "items": {
                   "type": "string"
                 }
-              },
-              "formatter": {
-                "type": "string"
               },
               "generatedSuffix": {
                 "type": "string"

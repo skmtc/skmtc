@@ -242,8 +242,8 @@ lines from column 0. `RubyBody`, `RubyArguments`, `RubyHash`,
 `RubyArray` and `RubyIndented` are the only code that writes the spaces,
 so bodies nest to any depth. Do not write an indent in a template.
 
-A producer does not wrap a long line. A project sets
-`settings.formatter` to a formatter such as `"rubocop -A"`.
+A producer does not wrap a long line. A project runs a formatter such
+as `rubocop -A` after `skmtc generate`.
 
 ## 9. Producers
 

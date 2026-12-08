@@ -52,8 +52,8 @@ const DEFAULT_IGNORE = [
   '/server.js',
   '/bundle.js',
   '/worker.ts',
-  // Derived per-run output: gen-maps sidecars and the edit-detection
-  // baseline cache. Both are rebuilt by `skmtc generate`.
+  // Derived per-run output: gen-maps sidecars, rebuilt by `skmtc generate`,
+  // and the baseline cache of older CLI versions.
   '.maps/',
   '.baselines/',
   // The run's record and structured log lines: rewritten each run, and

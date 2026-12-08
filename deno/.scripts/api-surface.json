@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.68",
+    "minor": "0.69",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "6922b41f66aabe95",
@@ -15,7 +15,7 @@
       "BooleanFields": "1f67950e50f0485c",
       "BuildModelSettingsArgs": "ebb4cc40c0750ec7",
       "ClaimInlineNameArgs": "f339f8d2d141377f",
-      "ClientSettings": "dd8c88da239ed3e4",
+      "ClientSettings": "efaac1b688b9855b",
       "CodeFileBase": "5954bc6fbae164b1",
       "ComponentsEntry": "022dfb3462dc1cc1",
       "ComponentsFields": "440227ef7a11d900",

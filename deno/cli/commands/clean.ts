@@ -58,10 +58,7 @@ export const renderClean = async ({
   const result = await cleanHeadless({
     projectName,
     dryRun: dryRunFlag ?? false,
-    clientSettings: project.clientJson.contents?.settings,
-    schemaSourceString: project.clientJson.contents?.source,
-    overlays: project.clientJson.overlays,
-    stackUrl: project.clientJson.contents?.serverUrl
+    clientSettings: project.clientJson.contents?.settings
   })
 
   printCleanResult(result, {
@@ -124,16 +121,6 @@ export const printCleanResult = (
 
       if (result.skipped.length > 0) {
         console.log(`  (${result.skipped.length} refused — resolved outside the app root)`)
-      }
-
-      if (result.modified.length > 0) {
-        const verb = result.dryRun ? 'would be deleted' : 'were deleted'
-        console.log(
-          `  Warning: ${result.modified.length} file(s) carried manual edits and ${verb}:`
-        )
-        for (const path of result.modified) {
-          console.log(`    M ${path}`)
-        }
       }
 
       if (result.dryRun) {
