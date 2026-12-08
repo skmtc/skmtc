@@ -262,6 +262,7 @@ export class CliParameterField extends CliField {
       hidden: override.hidden ?? false,
       sensitive: override.sensitive ?? document.sensitive,
       // As cf: a default fills its path segment without a positional, so a parameter with one is an option.
+      // deno-lint-ignore skmtc/no-undefined-maybe -- an enrichment's own optional value, not a core Maybe field
       positional: override.default === undefined && (override.positional ?? subject),
       explode: document.explode,
       sentDefault: override.default,

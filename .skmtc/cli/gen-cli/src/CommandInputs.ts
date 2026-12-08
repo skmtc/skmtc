@@ -53,6 +53,9 @@ export class CommandInputs {
   /** The long name of each option field, after the clash rules (spec R15). */
   names: OptionNames
 
+  // One sequence: which parameters are sent, which of them are positionals and
+  // which are options, then the name of each. Its parts read each other's lists.
+  // deno-lint-ignore skmtc/complexity
   constructor(
     { context, operation, settings, program, requestBody, cliName, binaryOutput, destinationPath }: CommandInputsArgs,
   ) {

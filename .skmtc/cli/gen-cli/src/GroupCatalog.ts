@@ -62,6 +62,7 @@ type ToCommandEntriesArgs = {
 const toCommandEntries = ({ prefix, nodes }: ToCommandEntriesArgs): [string, GroupHelp][] =>
   Object.entries(nodes).flatMap(([name, node]) => {
     const names = [...prefix, name]
+    // deno-lint-ignore skmtc/no-undefined-maybe -- a vendor extension's own optional text, not a core Maybe field
     const own: [string, GroupHelp][] = node.description === undefined
       ? []
       : [[toGroupKey(names), { description: node.description, epilogue: node['x-forge-epilogue'] }]]
@@ -97,6 +98,7 @@ export class GroupCatalog {
     const fromGroupInfo: [string, GroupHelp][] = Object.entries(forge['x-forge-group-info']).flatMap(
       ([top, paths]) =>
         Object.entries(paths).flatMap(([path, info]: [string, ForgeGroupInfo]): [string, GroupHelp][] =>
+          // deno-lint-ignore skmtc/no-undefined-maybe -- a vendor extension's own optional text, not a core Maybe field
           info.description === undefined ? [] : [[
             toGroupKey([top, path]),
             { description: info.description, epilogue: info['x-forge-epilogue'] },
