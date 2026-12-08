@@ -61,6 +61,13 @@ Deno.test('no-undefined-maybe: silent on the correct tests', () => {
   assertEquals(lint(RULE, source), [])
 })
 
+Deno.test('no-undefined-maybe: silent on ?? after an optional chain, where the object can be absent', () => {
+  const source = `const a = document?.info.description ?? nothing
+    const b = document?.servers ?? []
+    const c = operation.pathItem?.servers ?? nothing`
+  assertEquals(lint(RULE, source), [])
+})
+
 Deno.test('no-undefined-maybe: silent on a field the rule does not list, and on computed access', () => {
   const source = `const a = schema.items === undefined
     const b = schema['description'] === undefined

@@ -36,6 +36,10 @@ import { toInlineText, unwrapChain } from '../shared/nodes.ts'
  * - A destructured or aliased field: `const { description } = schema`.
  * - Computed access: `schema['description']`.
  * - A negated or compound test, other than `!field` and `field && …`.
+ * - `??` after an optional chain: `document?.info.description ?? fallback`.
+ *   The chain gives `undefined` when `document` is absent, so the fallback is
+ *   correct for that case. The rule cannot tell that case from a `Maybe`
+ *   field that is `nothing`.
  */
 
 /** The `@skmtc/core` fields that are `Maybe<T>`: `nothing` when the document leaves them out. */
@@ -123,7 +127,9 @@ export const noUndefinedMaybe: Deno.lint.Rule = {
       },
       LogicalExpression(node) {
         if (node.operator === '??') {
-          if (toMaybeField(node.left) !== undefined) {
+          // `document?.servers ?? []`: the chain gives `undefined` when its
+          // object is absent, so `??` does take the fallback there.
+          if (node.left.type !== 'ChainExpression' && toMaybeField(node.left) !== undefined) {
             report(node, node.left, 'nothing is not nullish, so ?? never takes the fallback')
           }
           return
