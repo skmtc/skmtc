@@ -803,7 +803,9 @@ security.valueOr([])                                             // fall back to
 | --- | --- | --- |
 | `core` (source) | 48 compiler findings. 37 are `ref?.x ?? this.x` in `clone()`, now `Maybe.fromUndefined(ref?.x).or(this.x)` | `deno check mod.ts` passes |
 | `core` (tests) | 97 files: 1,518 `new Present(...)` and 5 `.inner`. 10 new tests for `Present`, `map`, `or`, `valueOr`, `Maybe.fromUndefined` and a snippet as a `Maybe` | 3,675 tests pass with the type check. Before the port: 1,445 type errors |
-| `core` (`List`) | An item is any value that renders (`readonly T[]`), so `new List(['a', nothing, 'b'])` needs no type argument | In the run above |
+| `core` (`List`) | An item is `T \| Maybe<NoInfer<T>>`. The compiler reads the item type from the plain items only, so a list of different parts needs no type argument. A first form, `readonly T[]`, made a generator write `List<Maybe<Part>>` and was reverted | 3,675 core tests pass |
+| `core` (`map`) | `Built<U>`: when the function builds a snippet, `map` has the type of that snippet or `Nothing`, not `Present<snippet>` | In the run above |
+| `core` (`toProse`) | Now an export. `OasRef` keeps `title` and `description` as written, so a generator calls `toProse(ref.description)` | In the run above |
 | `.scripts` | 3 places in `work-run.ts` and `openapi-grid-core.ts` | `deno task test:rest`: 5,247 tests pass |
 | Docs | `concepts/stringable-composition.md`, 2 reference pages, 4 pages of the generator skill, the lint-plugin README | `deno task verify-docs`: only the 3 version checks fail (see "Open") |
 | `lang-typescript` | `withDescription` and 6 callers | 473 tests pass |
@@ -811,8 +813,60 @@ security.valueOr([])                                             // fall back to
 | `gen-zod` copy | 4 classes | Types pass, through gen-cli |
 | `gen-cli` copy | 13 files | Types pass, 93 tests pass, output `214f9d5b68f6` (6,598 files) unchanged |
 
-The gen-md-docs copy cannot check this trial. It did not compile against
-this core before the change (19 errors that are not about `Maybe`).
+### gen-md-docs and gen-md-types on the trial
+
+`gen-md-docs/` and `gen-md-types/` at the worktree root. Commit `e3c154d61`
+is the stock pair, unchanged: gen-md-docs 0.4.6 and gen-md-types 0.1.6 from
+skmtc-generators `0d69914c`. Commits `b32d09e66` and `f7e4072d6` are the
+port. The older copy (0.2.2, core 0.45) is in git at `78487f8b0`.
+
+The "before" column is the stock pair on core 0.68.1, the core that this
+branch started from. The run is `scripts/measure.ts` on the Cloudflare
+document (27.5 MB), nine runs of each tree in turn, median.
+
+| | Before | After |
+| --- | --- | --- |
+| Generation time | 2,247 ms | 2,353 ms (+4.7%) |
+| Memory after the run (RSS) | 758 MB | 706 MB |
+| Peak memory (RSS) | 803 MB | 752 MB |
+| Heap that stays after a collection | 60 MB | 60 MB |
+| gen-md-types: functions, mean, largest, branches | 105, 2.20, 15, 126 | 104, 2.01, 11, 105 |
+| gen-md-docs: functions, mean, largest, branches | 170, 1.89, 13, 151 | 170, 1.78, 12, 132 |
+| gen-md-docs functions over 10 | 3 | 2 |
+| Files that import `@skmtc/lang-typescript` | 16 | 0 |
+| Tests | 38 and 82 pass | 36 and 82 pass |
+
+- Output: 4,125 files. 5 files differ, in 13 lines. Each is a summary with
+  a space or a line break at its end (`"Get override codes
+  (deprecated)\n"`), which this core trims in the parser. The stock output
+  has a broken link line there.
+- Time. The first reading was 2,342 ms and 2,517 ms (+7.5%). A CPU profile
+  showed the cause in core's `List.toString()`, which asks each item
+  `isNothing()` when it writes. Two changes in core took about 70 ms off: a
+  property read in place of `'isNothing' in value`, and one loop in place
+  of `filter` and `join`. What is left, from the profile: about 60 ms more
+  in `List` than in the lang-typescript `List`, about 30 ms more in the
+  parser and about 40 ms more in gen-md-types. The lang-typescript `List`
+  drops `undefined` items one time, in its constructor. The core `List`
+  cannot: an accumulator adds items to the array later.
+- Memory. The 50 MB drop was not traced to a cause.
+- Where the 758 MB is: 60 MB when the process starts, 235 MB after the
+  document is read and parsed as JSON, 758 MB after the run. A collection
+  then leaves 150 MB of heap: the document and 60 MB of results. Thus about
+  470 MB is objects that V8 had not collected yet. With a 512 MB heap limit
+  the run uses 679 MB and takes 2,992 ms.
+- `?.trim()` went from 7 places. The parser gives each title, summary and
+  description through `toProse`.
+- `OperationDoc` reads `toEffectiveSecurity()` and `toEffectiveServers()`.
+  Its constructor went from 13 to 8.
+- `Enums` went. `TypeFacets` builds the enum group with `List.from` and
+  `Group.from`.
+- The lint rule `skmtc/no-undefined-maybe` gave 9 findings, all wrong: 6
+  are a field with the name of a `Maybe` field on another class
+  (`document.servers`, `info.title`), 3 are `??` after `?.` with `nothing`
+  as the fallback. The rule is now silent on `??` after an optional chain.
+- `cond ? new Part() : nothing` stays in 44 places in gen-md-docs. `map`
+  replaces only a test of a `Maybe`.
 
 ### Results
 
@@ -889,8 +943,12 @@ raw-value design can have that structure too.
   release: `deno task bump core --minor`, `deno task bump lang-typescript
   --minor` and `deno task bump-plugin` are not run. A bump belongs to the
   release, which the owner has not decided.
-- The stock generators, the skeleton (cost 6) and the gen-md-docs copy are
-  not ported.
+- The other stock generators and the skeleton (cost 6) are not ported.
+- `OasRef` gives `title` and `description` as `string | undefined`, and each
+  other class gives a `Maybe<string>`. A `Maybe<string>` on `OasRef` too
+  would remove `toProse` from generators.
+- The time that `List.toString()` takes for `isNothing()` (see "gen-md-docs
+  and gen-md-types on the trial").
 - A lint rule for cost 2. `Array.isArray`, `typeof` and a ts-pattern arm on a
   `Maybe` are always wrong.
 - `or` and `valueOr` compute the fallback before the call. No case in the
