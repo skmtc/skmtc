@@ -9,11 +9,13 @@
  * Inc. Licensed under MIT or Apache-2.0.
  */
 import process from 'node:process'
-import { CancelledError, ConfirmationError, EXIT, NetworkError, UsageError } from './exit.ts'
+import { NetworkError, RequestError } from '@/sdk/lib/errors.ts'
+import { CancelledError, ConfirmationError, EXIT, UsageError } from './exit.ts'
 
-/** The exit code of each error an action throws, with its message on stderr. */
+/** The exit code of each error an action throws, with its message on stderr. Two are the SDK's. */
 const EXIT_CODES = [
   [UsageError, EXIT.usage],
+  [RequestError, EXIT.usage],
   [NetworkError, EXIT.network],
   [ConfirmationError, EXIT.confirmation],
   [CancelledError, EXIT.cancelled],

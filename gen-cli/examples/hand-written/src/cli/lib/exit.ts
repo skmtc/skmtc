@@ -26,11 +26,6 @@ export class UsageError extends Error {
   override name = 'UsageError'
 }
 
-/** The request got no response: exit code 3. */
-export class NetworkError extends Error {
-  override name = 'NetworkError'
-}
-
 /** The request was not confirmed, so nothing was sent: exit code 4. */
 export class ConfirmationError extends Error {
   override name = 'ConfirmationError'

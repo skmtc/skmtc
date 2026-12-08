@@ -1,37 +1,36 @@
 /**
- * The request of one operation (spec R43): what a generated request function
- * returns, how it is built with the base URL and the credentials (R26 to
- * R30), and how it is sent. A built request keeps a copy with secrets masked
- * for `--dry-run` (R23).
+ * The request of one operation: what a generated request function returns,
+ * how it is built with the base URL and the credentials, how it is sent, and
+ * how its response is read. A built request keeps a copy with secrets
+ * masked, for a log or a dry run.
  *
  * Adapted from cloudflare/cf `packages/cli/src/api/client.ts`, `fetch.ts` and
  * `path.ts`. Copyright (c) 2020 Cloudflare, Inc. Licensed under MIT or
  * Apache-2.0. Not taken: the Cloudflare response envelope, retries, timeouts.
  */
 import process from 'node:process'
-import type { BuiltBody } from './body.ts'
-import { NetworkError, UsageError } from './exit.ts'
+import { ApiError, NetworkError, RequestError } from './errors.ts'
 
-/** One way to authenticate (spec R28), as `api.generated.ts` writes it. */
-export type CliAuthScheme =
+/** One way to authenticate, as `api.generated.ts` writes it. */
+export type AuthScheme =
   | { type: 'bearer'; env: string }
   | { type: 'basic'; usernameEnv: string; passwordEnv: string }
   | { type: 'apiKey'; in: 'header' | 'query' | 'cookie'; name: string; env: string }
 
-/** What the program knows about the API, from `api.generated.ts`. */
-export type CliApi = {
+/** What the SDK knows about the API, from `api.generated.ts`. */
+export type Api = {
   /** `servers[0].url`, with the defaults of its variables. */
   baseUrl: string
-  /** `<PREFIX>` of every environment variable (spec R27). */
+  /** `<PREFIX>` of every environment variable. */
   envPrefix: string
   /** By scheme name. */
-  auth: Record<string, CliAuthScheme>
+  auth: Record<string, AuthScheme>
 }
 
-/** Where a request is sent: the API from `api.generated.ts`, and `--base-url` when it was given. */
+/** Where a request is sent: the API from `api.generated.ts`, and a base URL in place of its own. */
 export type ApiClient = {
-  api: CliApi
-  baseUrl: string | undefined
+  api: Api
+  baseUrl?: string
 }
 
 /** One query parameter with its value, in the order it is sent. */
@@ -52,10 +51,17 @@ export type HeaderValue = {
   sensitive: boolean
 }
 
+/** The body of a request, encoded, and the same body as a dry run prints it. */
+export type RequestBody = {
+  init: BodyInit
+  contentType: string
+  printable: unknown
+}
+
 /**
  * One request of one operation, as its generated request function returns
- * it (spec R43): the path is filled, and each query and header parameter has
- * its value. It has no base URL and no credentials: `buildRequest` adds them.
+ * it: the path is filled, and each query and header parameter has its value.
+ * It has no base URL and no credentials: `buildRequest` adds them.
  */
 export type ApiRequest = {
   method: string
@@ -69,13 +75,15 @@ export type ApiRequest = {
    * Alternatives, each a list of schemes from `api.auth`, so a scheme the
    * API does not have is a type error. `[]` sends no credentials.
    */
-  security: CliAuthScheme[][]
+  security: AuthScheme[][]
+  /** Left out when the operation has no body. `undefined` when an optional body is not given. */
+  body?: RequestBody
 }
 
-/** One path value, encoded. A value that is missing or empty is a usage error (spec R9). */
+/** One path value, encoded. A value that is missing or empty is a `RequestError`. */
 export const segment = (name: string, value: unknown): string => {
   if (value === undefined || value === null || `${value}` === '') {
-    throw new UsageError(`The path parameter ${name} is empty.`)
+    throw new RequestError(`The path parameter ${name} is empty.`)
   }
 
   return encodeURIComponent(`${value}`)
@@ -93,7 +101,33 @@ export const header = (name: string, value: unknown): HeaderValue => ({ name, va
 /** The same query or header parameter, with a value that prints as `***`. */
 export const secret = <Sent extends QueryValue | HeaderValue>(sent: Sent): Sent => ({ ...sent, sensitive: true })
 
-/** A request as `--dry-run` prints it. */
+/** A JSON body. An optional body that is not given (`undefined`) is no body. */
+export const jsonBody = (value: unknown, contentType = 'application/json'): RequestBody | undefined =>
+  value === undefined ? undefined : { init: JSON.stringify(value), contentType, printable: value }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** `value` with each property in `secrets` masked. A nested one is named by its path: `location.secret`. */
+const mask = (value: unknown, secrets: string[], prefix: string[] = []): unknown => {
+  if (!isObject(value)) {
+    return value
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => {
+      const name = [...prefix, key].join('.')
+
+      return [key, secrets.includes(name) ? '***' : mask(item, secrets, [...prefix, key])]
+    }),
+  )
+}
+
+/** The same body, with these properties printed as `***`. */
+export const secretProperties = (body: RequestBody | undefined, secrets: string[]): RequestBody | undefined =>
+  body === undefined ? undefined : { ...body, printable: mask(body.printable, secrets) }
+
+/** A request with its secrets masked. */
 export type PrintableRequest = {
   method: string
   url: string
@@ -108,26 +142,6 @@ export type BuiltRequest = {
   headers: Record<string, string>
   body?: BodyInit
   printable: PrintableRequest
-}
-
-/** Adds a built body to a built request, with its `content-type` (spec R19, R20). */
-export const withBody = (request: BuiltRequest, body: BuiltBody | undefined): BuiltRequest => {
-  if (body === undefined) {
-    return request
-  }
-
-  const contentType: Record<string, string> = body.contentType === undefined ? {} : { 'content-type': body.contentType }
-
-  return {
-    ...request,
-    headers: { ...request.headers, ...contentType },
-    body: body.init,
-    printable: {
-      ...request.printable,
-      headers: { ...request.printable.headers, ...contentType },
-      body: body.printable,
-    },
-  }
 }
 
 /** One header or query value as text: arrays joined with commas, as OpenAPI `simple` style writes them. */
@@ -150,9 +164,9 @@ const toQueryPairs = ({ name, value, explode }: QueryValue): [string, string][] 
   return [[name, `${value}`]]
 }
 
-/** The first alternative whose credentials are all set, or none (spec R30: a missing credential does not stop the request). */
-const toCredentials = (security: CliAuthScheme[][]): CliAuthScheme[] => {
-  const isSet = (scheme: CliAuthScheme): boolean =>
+/** The first alternative whose credentials are all set, or none: a missing credential does not stop the request. */
+const toCredentials = (security: AuthScheme[][]): AuthScheme[] => {
+  const isSet = (scheme: AuthScheme): boolean =>
     scheme.type === 'basic'
       ? process.env[scheme.usernameEnv] !== undefined && process.env[scheme.passwordEnv] !== undefined
       : process.env[scheme.env] !== undefined
@@ -163,14 +177,14 @@ const toCredentials = (security: CliAuthScheme[][]): CliAuthScheme[] => {
 const isGiven = ({ value }: QueryValue | HeaderValue): boolean => value !== undefined && value !== null
 
 /**
- * A request ready to send: the base URL, the query string, the headers, and
- * the credentials from the environment (spec R26 to R30).
+ * A request ready to send: the base URL, the query string, the headers, the
+ * credentials from the environment, and the body.
  */
 export const buildRequest = ({ api, baseUrl }: ApiClient, request: ApiRequest): BuiltRequest => {
   const base = baseUrl ?? process.env[`${api.envPrefix}_BASE_URL`] ?? api.baseUrl
 
   if (!/^https?:\/\//.test(base)) {
-    throw new UsageError(`No absolute base URL. Set --base-url, or ${api.envPrefix}_BASE_URL.`)
+    throw new RequestError(`No absolute base URL. Set baseUrl, or ${api.envPrefix}_BASE_URL.`)
   }
 
   const query = new URLSearchParams()
@@ -214,7 +228,7 @@ export const buildRequest = ({ api, baseUrl }: ApiClient, request: ApiRequest): 
   const search = query.toString()
   const printableSearch = printableQuery.toString()
 
-  return {
+  const built: BuiltRequest = {
     method: request.method,
     url: search === '' ? url : `${url}?${search}`,
     headers,
@@ -224,13 +238,47 @@ export const buildRequest = ({ api, baseUrl }: ApiClient, request: ApiRequest): 
       headers: printableHeaders,
     },
   }
+
+  if (request.body === undefined) {
+    return built
+  }
+
+  const { init, contentType, printable } = request.body
+
+  return {
+    ...built,
+    headers: { ...headers, 'content-type': contentType },
+    body: init,
+    printable: { ...built.printable, headers: { ...printableHeaders, 'content-type': contentType }, body: printable },
+  }
 }
 
-/** Sends a built request. No response at all is a `NetworkError` (exit code 3). */
+/** Sends a built request. No response at all is a `NetworkError`. */
 export const sendRequest = async ({ method, url, headers, body }: BuiltRequest): Promise<Response> => {
   try {
     return await fetch(url, { method, headers, body })
   } catch (error) {
     throw new NetworkError(`No response from ${method} ${url}: ${error instanceof Error ? error.message : `${error}`}`)
   }
+}
+
+/** The response, when its status is 2xx. Any other status is an `ApiError` with the body the API sent. */
+const toSuccess = async (response: Response): Promise<Response> => {
+  if (response.ok) {
+    return response
+  }
+
+  throw new ApiError({
+    message: `${response.status} ${response.statusText} from ${response.url}`,
+    status: response.status,
+    body: await response.text(),
+  })
+}
+
+/** The JSON of a response with a 2xx status, for the operation's response schema to parse. */
+export const readJson = async (response: Response): Promise<unknown> => (await toSuccess(response)).json()
+
+/** For an operation whose response has no schema: checks the status, and reads nothing. */
+export const readNothing = async (response: Response): Promise<void> => {
+  await (await toSuccess(response)).body?.cancel()
 }

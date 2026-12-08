@@ -1,17 +1,19 @@
-// Written by hand: what `d1 create` is to be when the generator writes the action as code.
-// An object body. Today's output for the same operation is in `examples/today`.
+// Written by hand: what `d1 create` is to be when the generator writes the action as code,
+// and the request comes from the SDK. An object body.
+// Today's output for the same operation is in `examples/today`.
 import { Argument, Command, Option } from 'commander'
 import process from 'node:process'
 import { z } from 'zod'
-import { api } from '@/cli/api.generated.ts'
-import { askedField, askText, bodyOption, buildBody, requiredField, sensitiveField } from '@/cli/lib/body.ts'
+import { askedField, askText, bodyOption, readBody, requiredField } from '@/cli/lib/body.ts'
 import { exitOnCommanderError } from '@/cli/lib/exit.ts'
 import { printDryRun, printResponse } from '@/cli/lib/output.ts'
 import { withProgress } from '@/cli/lib/progress.ts'
-import { buildRequest, segment, sendRequest, withBody } from '@/cli/lib/request.ts'
 import { runAction } from '@/cli/lib/run.ts'
 import { printSchema } from '@/cli/lib/schema.ts'
 import { checkArgs } from '@/cli/lib/values.ts'
+import { api } from '@/sdk/api.generated.ts'
+import { createApiAccountsAccountIdD1DatabaseRequest } from '@/sdk/createApiAccountsAccountIdD1Database.generated.ts'
+import { buildRequest, sendRequest } from '@/sdk/lib/request.ts'
 import { newDatabase } from '@/types/NewDatabase.generated.ts'
 
 export const D1CreateCommandParams = z.object({ account_id: z.string() })
@@ -57,28 +59,18 @@ export const d1CreateCommand = new Command('create')
         values: { account_id: accountId },
         names: { account_id: '<account-id>' },
       })
-      const body = await buildBody({
-        mediaTypes: [{ mediaType: 'application/json', kind: 'json' }],
-        defaultMediaType: 'application/json',
-        required: true,
+      const body = await readBody({
         source: options.body,
         fields: {
           name: askedField(requiredField(bodyOption('name', options.name)), askText('The name.')),
           primary_location_hint: bodyOption('primary-location-hint', options.primaryLocationHint),
-          token: sensitiveField(bodyOption('token', options.token)),
+          token: bodyOption('token', options.token),
           force: bodyOption('force-body', options.forceBody),
         },
         schema: newDatabase,
         dryRun: options.dryRun === true,
       })
-      const request = withBody(
-        buildRequest(client, {
-          method: 'POST',
-          path: `/accounts/${segment('account_id', args.account_id)}/d1/database`,
-          security: [[api.auth.bearerAuth]],
-        }),
-        body,
-      )
+      const request = buildRequest(client, createApiAccountsAccountIdD1DatabaseRequest({ ...args, body }))
 
       if (options.dryRun === true) {
         printDryRun(request)

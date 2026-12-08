@@ -1,4 +1,4 @@
-import type { CliApi } from '@/cli/lib/request.ts'
+import type { Api } from '@/sdk/lib/request.ts'
 
 export const api = {
   'baseUrl': 'https://api.example.com/client/v4',
@@ -9,4 +9,4 @@ export const api = {
       'env': 'FIXTURE_API_TOKEN',
     },
   },
-} satisfies CliApi
+} satisfies Api

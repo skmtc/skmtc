@@ -1,17 +1,19 @@
-// Written by hand: what `d1 list` is to be when the generator writes the action as code.
-// No body. Today's output for the same operation is in `examples/today`.
+// Written by hand: what `d1 list` is to be when the generator writes the action as code,
+// and the request comes from the SDK. No body.
+// Today's output for the same operation is in `examples/today`.
 import { Command, Option } from 'commander'
 import process from 'node:process'
 import { z } from 'zod'
-import { api } from '@/cli/api.generated.ts'
 import { exitOnCommanderError } from '@/cli/lib/exit.ts'
 import { printDryRun, printResponse } from '@/cli/lib/output.ts'
 import { parseInteger } from '@/cli/lib/parse.ts'
 import { withProgress } from '@/cli/lib/progress.ts'
-import { buildRequest, exploded, segment, sendRequest } from '@/cli/lib/request.ts'
 import { runAction } from '@/cli/lib/run.ts'
 import { printSchema } from '@/cli/lib/schema.ts'
 import { checkArgs } from '@/cli/lib/values.ts'
+import { api } from '@/sdk/api.generated.ts'
+import { getApiAccountsAccountIdD1DatabaseRequest } from '@/sdk/getApiAccountsAccountIdD1Database.generated.ts'
+import { buildRequest, sendRequest } from '@/sdk/lib/request.ts'
 
 export const D1ListCommandParams = z.object({
   account_id: z.string(),
@@ -58,12 +60,7 @@ export const d1ListCommand = new Command('list')
         values: { account_id: options.accountId, name: options.name, page: options.page, order: options.order },
         names: { account_id: '--account-id', name: '--name', page: '--page', order: '--order' },
       })
-      const request = buildRequest(client, {
-        method: 'GET',
-        path: `/accounts/${segment('account_id', args.account_id)}/d1/database`,
-        query: [exploded('name', args.name), exploded('page', args.page), exploded('order', args.order)],
-        security: [[api.auth.bearerAuth]],
-      })
+      const request = buildRequest(client, getApiAccountsAccountIdD1DatabaseRequest(args))
 
       if (options.dryRun === true) {
         printDryRun(request)

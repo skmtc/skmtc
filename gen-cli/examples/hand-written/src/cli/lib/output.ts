@@ -13,7 +13,7 @@
 import process from 'node:process'
 import { hasQuietFlag } from './args.ts'
 import { EXIT } from './exit.ts'
-import type { BuiltRequest } from './request.ts'
+import type { BuiltRequest } from '@/sdk/lib/request.ts'
 
 /** A stream that output goes to. */
 type OutputStream = {
