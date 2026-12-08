@@ -68,6 +68,14 @@ export class List<T extends Stringable = Stringable> {
 
   /** The present items, joined by the separator. */
   toString(): string {
-    return this.items.filter(item => !isNothing(item)).join(this.separator)
+    const texts: string[] = []
+
+    for (const item of this.items) {
+      if (!isNothing(item)) {
+        texts.push(`${item}`)
+      }
+    }
+
+    return texts.join(this.separator)
   }
 }

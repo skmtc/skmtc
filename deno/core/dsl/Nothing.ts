@@ -194,5 +194,13 @@ export const isNothing = (value: unknown): boolean => {
 }
 
 const canBeNothing = (value: unknown): value is CanBeNothing => {
-  return typeof value === 'object' && value !== null && 'isNothing' in value && typeof value.isNothing === 'function'
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  // A property read, not `in`: V8 runs `in` slowly when it meets many classes
+  // at one place, and a list reads this for each item it writes.
+  const candidate: { isNothing?: unknown } = value
+
+  return typeof candidate.isNothing === 'function'
 }
