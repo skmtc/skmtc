@@ -761,3 +761,95 @@ go with a change to core:
   and `required` on a parameter or a body).
 
 So gen-cli ends near 290 (−27% from 397), not 260.
+
+## Trial: a present value is a `Present` (2026-12-08)
+
+Branch `exp/maybe-present`, made from `feat/maybe-nothing-list`. It is local
+only. The branch `feat/maybe-nothing-list` keeps the design above.
+
+The question: can a value have `map`, so that a generator needs no
+`Nothing.is(x) ? nothing : new Part(x)`? With `Maybe<T> = T | Nothing` it
+cannot, because a present value is a plain string. In this trial a present
+value is an object of a core class.
+
+```ts
+type Maybe<T> = Present<T> | Nothing
+
+description.map((text) => new CliDescription({ context, text })) // build a part
+description.map((text) => text.split('\n')[0])                   // change a value
+summary.or(firstLine)                                            // fall back to a Maybe
+security.valueOr([])                                             // fall back to a value
+```
+
+- `Present` renders its value, so `${description}` is the same as before.
+  `JSON.stringify` writes the value, and leaves out a `Nothing`.
+- `map` returns a `Maybe`. When the function gives a `Maybe`, `map` returns
+  it as it is, so a `Maybe` never holds a `Maybe`.
+  `minLength.map((n) => n > 0 ? new Min(n) : nothing)` is a filter.
+- `Nothing` has the same three methods. No method is a free function.
+- `Present.value` reads the value as data, after `Nothing.is` has ruled out a
+  `Nothing`.
+- The types need no `as`.
+
+### What was changed
+
+| Package | Change | Check |
+| --- | --- | --- |
+| `core` (source) | 48 compiler findings. 37 are `ref?.x ?? this.x` in `clone()`, now `fromUndefined(ref?.x).or(this.x)` | `deno check mod.ts` passes |
+| `core` (tests) | Not changed | 1,454 type errors in 121 files. Without the type check, 302 of 3,665 tests fail |
+| `lang-typescript` | `withDescription` and 6 callers | 473 tests pass |
+| `gen-typescript` copy | 3 `toString()` | Types pass, through gen-cli |
+| `gen-zod` copy | 4 classes | Types pass, through gen-cli |
+| `gen-cli` copy | 13 files | Types pass, 93 tests pass, output `214f9d5b68f6` (6,598 files) unchanged |
+
+The gen-md-docs copy cannot check this trial. It did not compile against
+this core before the change (19 errors that are not about `Maybe`).
+
+### Results
+
+| | Before | After |
+| --- | --- | --- |
+| gen-cli decision points | 307 | 297 |
+| gen-zod decision points | 106 | 89 |
+| gen-typescript decision points | 65 | 60 |
+| `Nothing.is` in the three copies and `lang-typescript` | 16 | 0 |
+| `from` methods in gen-cli | 5 | 3 |
+| gen-cli generation of the Cloudflare document, median of 3 | 2,041 ms | 2,031 ms |
+| Memory (RSS) of that run | 570 MB | 576 MB |
+
+Part of the gen-zod drop comes from the new structure of its constraint
+code (a `List` of three `map` results in place of `if` and `push`), and the
+raw-value design can have that structure too.
+
+### Costs that the trial found
+
+1. **Core's tests.** They give plain values to the OAS classes and compare
+   fields with plain values. Each such place needs `new Present(...)` or
+   `.value`. This is the largest cost, and it is not paid.
+2. **Checks that compile and stop matching.** The compiler did not report
+   these 9 places. A search found them.
+   - `Array.isArray(enums)`: 5 (gen-zod 4, gen-typescript 1).
+   - A ts-pattern arm `format: 'binary'`: 3 (gen-cli).
+   - A field of type `unknown` that holds a `Maybe`, compared with
+     `=== true`: 1 (gen-cli).
+3. **Two types for a part that can be absent.** `map` gives `Maybe<Part>`. A
+   condition that is not a `Maybe` (`binaryOutput ? new Part() : nothing`)
+   gives `Part | Nothing`. gen-cli has 4 fields of the second type. A `List`
+   and a template take the two.
+4. **A read as data needs `.value`.** gen-cli has 3 reads and 6 ts-pattern
+   arms with `{ value: ... }`. Generators also use `value` as a field name
+   for other things (`this.value`, `definition.value`).
+5. **`new Present(x)` where code makes a `Maybe` by hand.** 5 places in core
+   source, 1 in gen-cli.
+
+### Open
+
+- The input of an OAS class. It is `Maybe<T>`, so a test writes
+  `new Present('text')`. If the constructor took `T | Maybe<T>` and made the
+  `Present` itself, most of cost 1 goes, but each OAS class then converts
+  its inputs.
+- One type or two for a part that can be absent (cost 3).
+- A lint rule for cost 2. `Array.isArray`, `typeof` and a ts-pattern arm on a
+  `Maybe` are always wrong.
+- `or` and `valueOr` compute the fallback before the call. No case in the
+  three copies needed a fallback that is computed late.

@@ -95,7 +95,7 @@ export class Present<T> implements Stringable {
  *
  * @example A part that exists only when its input is present
  * ```ts
- * import { Nothing, nothing, type Maybe } from '@skmtc/core'
+ * import type { Maybe } from '@skmtc/core'
  *
  * class BodyOption {
  *   description: string
@@ -104,14 +104,13 @@ export class Present<T> implements Stringable {
  *     this.description = description
  *   }
  *
- *   static from({ description }: { description: Maybe<string> }): BodyOption | Nothing {
- *     return Nothing.is(description) ? nothing : new BodyOption({ description })
- *   }
- *
  *   toString(): string {
  *     return `.option('--body <value>', ${JSON.stringify(this.description)})`
  *   }
  * }
+ *
+ * const toBodyOption = (about: Maybe<string>): Maybe<BodyOption> =>
+ *   about.map(description => new BodyOption({ description }))
  * ```
  */
 export class Nothing implements Stringable {
@@ -164,7 +163,7 @@ export const nothing: Nothing = new Nothing()
 export type Maybe<T> = Present<T> | Nothing
 
 /**
- * `nothing` for `undefined`, else the value itself (Effect's
+ * `nothing` for `undefined`, else a {@link Present} of the value (Effect's
  * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values.
  */
 export const fromUndefined = <T>(value: T | undefined): Maybe<T> => {
