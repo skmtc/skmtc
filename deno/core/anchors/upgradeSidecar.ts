@@ -11,8 +11,7 @@
  * Pure function over its inputs — no I/O; the CLI wires it between
  * the worker result and `writeSidecars`.
  *
- * Guard-rail stance (same as the consumer-formatter runner): an
- * upgrade must never make a sidecar worse. Any condition that
+ * Guard-rail stance: an upgrade must never make a sidecar worse. Any condition that
  * prevents a faithful upgrade — parse failure, empty anchor table,
  * non-ASCII source (see below) — returns the sidecar unchanged, and
  * per-anchor resolution failures keep that anchor's worker-side

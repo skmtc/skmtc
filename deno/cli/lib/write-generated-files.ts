@@ -186,10 +186,10 @@ export const writeGeneratedFiles = ({
     const content = String(artifactContent)
     const absolutePath = join(skmtcRootPath, '..', artifactPath)
 
-    // Render output is deterministic, so skipping byte-identical
-    // rewrites keeps mtimes stable for file-watch consumers (Vite
-    // HMR, `skmtc generate --watch`). Any other disk state is
-    // overwritten: generated files are engine-owned.
+    // Generated files are engine-owned: any file that differs from the
+    // render is written again, hand edits and formatting included. A
+    // byte-identical file is left alone, so an unformatted project's
+    // mtimes stay stable for file watchers (Vite HMR, `--watch`).
     if (existsSync(absolutePath) && Deno.readTextFileSync(absolutePath) === content) {
       continue
     }

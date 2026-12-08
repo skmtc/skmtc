@@ -219,7 +219,22 @@ export const reportConfigDeprecations = ({
     reported.keys.add(bothKey)
     console.error(toBothParseKeysWarning(projectName, toMovedSettings(settings).conflicts))
   }
+
+  // `settings.formatter` was removed in #669. The settings schema drops it on
+  // read, so without this warning a project's files would stop being
+  // formatted and the key would vanish on the next save, with no message.
+  const formatterKey = `formatter:${projectPath}`
+
+  if (settings && 'formatter' in settings && !reported.keys.has(formatterKey)) {
+    reported.keys.add(formatterKey)
+    console.error(toFormatterWarning(projectName))
+  }
 }
+
+const toFormatterWarning = (projectName: string): string =>
+  `Warning: ${projectName} sets settings.formatter, which skmtc no longer runs. ` +
+  `Run your formatter after skmtc generate, and remove settings.formatter from ` +
+  `.skmtc/${projectName}/.settings/${CONFIG_FILE_NAME}.`
 
 const toBothParseKeysWarning = (projectName: string, conflicts: string[]): string =>
   `Warning: ${projectName} sets settings.parse and settings.system: settings.parse is used and settings.system is ignored.` +
