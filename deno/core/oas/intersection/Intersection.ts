@@ -5,7 +5,7 @@ import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
-import { toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue, firstDefined } from '@/oas/schema/siblings.ts'
+import { toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
@@ -196,14 +196,14 @@ export class OasIntersection extends OasBase {
   clone(ref?: OasRef<'schema'>): OasIntersection {
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isJsonValue), this.example),
+      example: fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
       members: ref !== undefined && toChangedObjectKeywords(this, ref).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
-      default: firstDefined(toSiblingValue(ref?.default, isJsonValue), this.default)
+      default: fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default)
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

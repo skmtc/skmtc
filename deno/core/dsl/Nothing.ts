@@ -7,6 +7,86 @@ import type { Stringable } from '@/dsl/Stringable.ts'
  */
 const nothingBrand: unique symbol = Symbol.for('@skmtc/core/Nothing')
 
+/** Marks a {@link Present}, in the same way. */
+const presentBrand: unique symbol = Symbol.for('@skmtc/core/Present')
+
+/**
+ * The value type of what {@link Present.map} builds. When the function gives
+ * a `Maybe`, `map` returns it as it is, so a `Maybe` never holds a `Maybe`.
+ */
+export type Flat<U> = U extends Present<infer V> ? V : U extends Nothing ? never : U
+
+/**
+ * A value that is present. It renders the value, so a template literal needs
+ * no extra step: `${description}`.
+ *
+ * Read the value as data with {@link Present.value}, after `Nothing.is` has
+ * ruled out a `Nothing`. Most code does not read it: it uses `map`, `or` and
+ * `valueOr`, which work on a `Present` and on a `Nothing`.
+ *
+ * @example Build a part, change a value, fall back
+ * ```ts
+ * import { type Maybe, Present } from '@skmtc/core'
+ *
+ * const description: Maybe<string> = new Present('A user\nMore text')
+ *
+ * const firstLine = description.map(text => text.split('\n')[0])
+ * const shown = firstLine.valueOr('No description')
+ * ```
+ */
+export class Present<T> implements Stringable {
+  /** The mark that {@link Present.is} tests. */
+  readonly [presentBrand]: true = true
+
+  /** The value. */
+  readonly value: T
+
+  constructor(value: T) {
+    this.value = value
+  }
+
+  /** True when `value` is a `Present`, from this copy of `@skmtc/core` or from another one. */
+  static is(value: unknown): value is Present<unknown> {
+    return typeof value === 'object' && value !== null && presentBrand in value
+  }
+
+  /**
+   * A `Maybe` of what `build` gives for the value. When `build` gives a
+   * `Maybe`, that `Maybe` is the result.
+   */
+  map<U>(build: (value: T) => U): Maybe<Flat<U>>
+  map(build: (value: T) => unknown): Maybe<unknown> {
+    const built = build(this.value)
+
+    return Nothing.is(built) || Present.is(built) ? built : new Present(built)
+  }
+
+  /** This `Present`. The fallback is for a `Nothing`. */
+  or<U>(_fallback: Maybe<U>): Maybe<T | U> {
+    return this
+  }
+
+  /** The value. The fallback is for a `Nothing`. */
+  valueOr<U>(_fallback: U): T | U {
+    return this.value
+  }
+
+  /** True when the value itself renders nothing: a `List` with no present item. */
+  isNothing(): boolean {
+    return isNothing(this.value)
+  }
+
+  /** Renders the value. */
+  toString(): string {
+    return `${this.value}`
+  }
+
+  /** The value, so `JSON.stringify` writes the value and not a wrapper. */
+  toJSON(): T {
+    return this.value
+  }
+}
+
 /**
  * A value that is absent. It renders `''`.
  *
@@ -46,6 +126,21 @@ export class Nothing implements Stringable {
     return typeof value === 'object' && value !== null && nothingBrand in value
   }
 
+  /** This `Nothing`. There is no value to give to the function. */
+  map(_build: (value: never) => unknown): Nothing {
+    return this
+  }
+
+  /** The fallback. */
+  or<U>(fallback: Maybe<U>): Maybe<U> {
+    return fallback
+  }
+
+  /** The fallback. */
+  valueOr<U>(fallback: U): U {
+    return fallback
+  }
+
   /** Always true: a `Nothing` renders nothing. */
   isNothing(): true {
     return true
@@ -55,20 +150,25 @@ export class Nothing implements Stringable {
   toString(): string {
     return ''
   }
+
+  /** `undefined`, so `JSON.stringify` leaves the key out. */
+  toJSON(): undefined {
+    return undefined
+  }
 }
 
 /** The shared {@link Nothing}. */
 export const nothing: Nothing = new Nothing()
 
-/** A value of type `T`, or {@link Nothing} when it is absent. */
-export type Maybe<T> = T | Nothing
+/** A {@link Present} value of type `T`, or {@link Nothing} when it is absent. */
+export type Maybe<T> = Present<T> | Nothing
 
 /**
  * `nothing` for `undefined`, else the value itself (Effect's
  * `Option.fromUndefinedOr`). `null`, `''`, `0` and `false` are values.
  */
-export const fromUndefined = <T>(value: Maybe<T> | undefined): Maybe<T> => {
-  return value === undefined ? nothing : value
+export const fromUndefined = <T>(value: T | undefined): Maybe<T> => {
+  return value === undefined ? nothing : new Present(value)
 }
 
 /**
@@ -84,10 +184,10 @@ export type CanBeNothing = Stringable & {
  * `isNothing()` returns true (a `List` with no present item). A string, and
  * any other value, is present.
  */
-export const isNothing = (value: Stringable): boolean => {
+export const isNothing = (value: unknown): boolean => {
   return canBeNothing(value) && value.isNothing()
 }
 
-const canBeNothing = (value: Stringable): value is CanBeNothing => {
-  return typeof value === 'object' && 'isNothing' in value && typeof value.isNothing === 'function'
+const canBeNothing = (value: unknown): value is CanBeNothing => {
+  return typeof value === 'object' && value !== null && 'isNothing' in value && typeof value.isNothing === 'function'
 }

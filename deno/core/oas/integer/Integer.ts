@@ -1,9 +1,9 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing, Present } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -200,16 +200,16 @@ export class OasInteger<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isIntegerValue, nullable), this.example),
+      example: fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(this.example),
       nullable,
-      format: toSiblingValue(ref?.format, isIntegerFormat) ?? this.format,
-      enums: firstDefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable), this.enums),
-      multipleOf: ref?.multipleOf ?? this.multipleOf,
-      maximum: ref?.maximum ?? this.maximum,
+      format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,
+      enums: fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),
+      multipleOf: fromUndefined(ref?.multipleOf).or(this.multipleOf),
+      maximum: fromUndefined(ref?.maximum).or(this.maximum),
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
-      minimum: ref?.minimum ?? this.minimum,
+      minimum: fromUndefined(ref?.minimum).or(this.minimum),
       exclusiveMinimum: ref?.exclusiveMinimum ?? this.exclusiveMinimum,
-      default: firstDefined(toSiblingValue(ref?.default, isIntegerValue, nullable), this.default),
+      default: fromUndefined(toSiblingValue(ref?.default, isIntegerValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,

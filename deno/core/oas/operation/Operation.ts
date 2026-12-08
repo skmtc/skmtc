@@ -1,5 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -296,7 +296,7 @@ export class OasOperation extends OasBase {
    * @returns the requirements that apply; any one of them is enough
    */
   toEffectiveSecurity(): OasSecurityRequirement[] {
-    return Nothing.is(this.security) ? (this.#document?.security ?? []) : this.security
+    return this.security.valueOr(this.#document?.security ?? [])
   }
 
   /**
@@ -308,11 +308,7 @@ export class OasOperation extends OasBase {
    * @returns the servers that apply
    */
   toEffectiveServers(): OasServer[] {
-    const own = [this.servers, this.pathItem?.servers ?? nothing].find(
-      (servers): servers is OasServer[] => !Nothing.is(servers)
-    )
-
-    return own ?? this.#document?.servers ?? []
+    return this.servers.or(this.pathItem?.servers ?? nothing).valueOr(this.#document?.servers ?? [])
   }
 
   /**

@@ -1,6 +1,6 @@
 import type { Stringable } from '@/dsl/Stringable.ts'
 import type { List } from '@/dsl/List.ts'
-import { nothing, type Nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 
 /**
  * A {@link List} between two bookends: `(a, b)`, `[a, b]`, `_a, b_`.
@@ -38,8 +38,8 @@ export class Group<T extends Stringable = Stringable> {
    * @param open What comes before the items, such as `'('`.
    * @param close What comes after the items, such as `')'`.
    */
-  static from<T extends Stringable>(items: List<T>, open: string, close: string): Group<T> | Nothing {
-    return items.isNothing() ? nothing : new Group(items, open, close)
+  static from<T extends Stringable>(items: List<T>, open: string, close: string): Maybe<Group<T>> {
+    return items.isNothing() ? nothing : new Present(new Group(items, open, close))
   }
 
   /** The bookends around the present items. */

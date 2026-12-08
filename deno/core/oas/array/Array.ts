@@ -1,9 +1,9 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isArrayValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -200,14 +200,14 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isArrayValue, nullable), this.example),
+      example: fromUndefined(toSiblingValue(ref?.example, isArrayValue, nullable)).or(this.example),
       items: this.items,
       nullable,
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
-      maxItems: ref?.maxItems ?? this.maxItems,
-      minItems: ref?.minItems ?? this.minItems,
-      enums: firstDefined(toSiblingEnums(ref?.enums, isArrayValue, nullable), this.enums),
-      defaultValue: firstDefined(toSiblingValue(ref?.default, isArrayValue, nullable), this.defaultValue),
+      maxItems: fromUndefined(ref?.maxItems).or(this.maxItems),
+      minItems: fromUndefined(ref?.minItems).or(this.minItems),
+      enums: fromUndefined(toSiblingEnums(ref?.enums, isArrayValue, nullable)).or(this.enums),
+      defaultValue: fromUndefined(toSiblingValue(ref?.default, isArrayValue, nullable)).or(this.defaultValue),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,

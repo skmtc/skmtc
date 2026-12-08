@@ -1,9 +1,9 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
-import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { fromUndefined, type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingValue, firstDefined } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -259,12 +259,12 @@ export class OasUnion extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isJsonValue), this.example),
+      example: fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,
       members: this.members,
-      default: firstDefined(toSiblingValue(ref?.default, isJsonValue), this.default),
+      default: fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -364,7 +364,7 @@ const toLiteralValues = (schema: OasSchema | OasRef<'schema'> | CustomValue): st
     return undefined
   }
 
-  const enums: (string | null)[] = schema.enums
+  const enums: (string | null)[] = schema.enums.value
   const strings = enums.filter((value): value is string => value !== null)
 
   return strings.length > 0 && strings.length === enums.length ? strings : undefined

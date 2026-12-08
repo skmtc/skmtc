@@ -1,9 +1,9 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing, Present } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isNumberValue, isNumberFormat } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isNumberValue, isNumberFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -199,15 +199,15 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasNumber<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isNumberValue, nullable), this.example),
+      example: fromUndefined(toSiblingValue(ref?.example, isNumberValue, nullable)).or(this.example),
       nullable,
-      default: firstDefined(toSiblingValue(ref?.default, isNumberValue, nullable), this.default),
-      enums: firstDefined(toSiblingEnums(ref?.enums, isNumberValue, nullable), this.enums),
-      format: toSiblingValue(ref?.format, isNumberFormat) ?? this.format,
-      multipleOf: ref?.multipleOf ?? this.multipleOf,
-      maximum: ref?.maximum ?? this.maximum,
+      default: fromUndefined(toSiblingValue(ref?.default, isNumberValue, nullable)).or(this.default),
+      enums: fromUndefined(toSiblingEnums(ref?.enums, isNumberValue, nullable)).or(this.enums),
+      format: isNumberFormat(ref?.format) ? new Present(ref.format) : this.format,
+      multipleOf: fromUndefined(ref?.multipleOf).or(this.multipleOf),
+      maximum: fromUndefined(ref?.maximum).or(this.maximum),
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
-      minimum: ref?.minimum ?? this.minimum,
+      minimum: fromUndefined(ref?.minimum).or(this.minimum),
       exclusiveMinimum: ref?.exclusiveMinimum ?? this.exclusiveMinimum,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,

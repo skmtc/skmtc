@@ -1,5 +1,5 @@
 import type { Stringable } from '@/dsl/Stringable.ts'
-import { isNothing, Nothing, type Maybe } from '@/dsl/Nothing.ts'
+import { isNothing, type Maybe } from '@/dsl/Nothing.ts'
 
 /**
  * Items joined by a separator.
@@ -23,7 +23,7 @@ import { isNothing, Nothing, type Maybe } from '@/dsl/Nothing.ts'
  */
 export class List<T extends Stringable = Stringable> {
   /** The items, present or absent. */
-  readonly items: readonly Maybe<T>[]
+  readonly items: readonly (T | Maybe<T>)[]
   /** What goes between two present items. */
   readonly separator: string
 
@@ -31,7 +31,7 @@ export class List<T extends Stringable = Stringable> {
    * @param items The items, present or absent.
    * @param separator What goes between two present items. Defaults to `', '`.
    */
-  constructor(items: readonly Maybe<T>[], separator: string = ', ') {
+  constructor(items: readonly (T | Maybe<T>)[], separator: string = ', ') {
     this.items = items
     this.separator = separator
   }
@@ -55,10 +55,10 @@ export class List<T extends Stringable = Stringable> {
    */
   static from<Value, T extends Stringable>(
     values: Maybe<readonly Value[]>,
-    toItem: (value: Value) => Maybe<T>,
+    toItem: (value: Value) => T | Maybe<T>,
     separator: string = ', '
   ): List<T> {
-    return new List(Nothing.is(values) ? [] : values.map(toItem), separator)
+    return new List(values.map(present => present.map(toItem)).valueOr([]), separator)
   }
 
   /** True when no item is present. */

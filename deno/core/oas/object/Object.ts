@@ -1,9 +1,9 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isObjectValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -465,19 +465,19 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasObject<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isObjectValue, nullable), this.example),
+      example: fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(this.example),
       externalDocs: this.externalDocs,
       properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
       required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
       additionalProperties: ref?.additionalProperties ?? this.additionalProperties,
       nullable,
-      default: firstDefined(toSiblingValue(ref?.default, isObjectValue, nullable), this.default),
-      maxProperties: ref?.maxProperties ?? this.maxProperties,
-      minProperties: ref?.minProperties ?? this.minProperties,
+      default: fromUndefined(toSiblingValue(ref?.default, isObjectValue, nullable)).or(this.default),
+      maxProperties: fromUndefined(ref?.maxProperties).or(this.maxProperties),
+      minProperties: fromUndefined(ref?.minProperties).or(this.minProperties),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
-      enums: firstDefined(toSiblingEnums(ref?.enums, isObjectValue, nullable), this.enums),
+      enums: fromUndefined(toSiblingEnums(ref?.enums, isObjectValue, nullable)).or(this.enums),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

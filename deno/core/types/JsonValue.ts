@@ -1,4 +1,4 @@
-import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 
 /** A value that JSON can hold. `null` is a value. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -34,5 +34,5 @@ export const isJsonValue = (value: unknown): value is JsonValue => {
  */
 export const toJsonValue = (value: unknown): Maybe<JsonValue> => {
   // `nothing` is a class instance, not JSON: test it first.
-  return value === undefined || Nothing.is(value) || !isJsonValue(value) ? nothing : value
+  return value === undefined || Nothing.is(value) || !isJsonValue(value) ? nothing : new Present(value)
 }

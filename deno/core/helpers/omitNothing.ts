@@ -1,4 +1,4 @@
-import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 
 /**
  * `undefined` for `nothing`, else the value itself.
@@ -8,5 +8,5 @@ import { type Maybe, Nothing } from '@/dsl/Nothing.ts'
  * write `nothing` as `{}`.
  */
 export const omitNothing = <T>(value: Maybe<T> | undefined): T | undefined => {
-  return Nothing.is(value) ? undefined : value
+  return value?.valueOr(undefined)
 }

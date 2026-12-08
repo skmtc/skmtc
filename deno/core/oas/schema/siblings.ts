@@ -307,8 +307,8 @@ export const toSkippedSiblings = (
  */
 export const toChangedObjectKeywords = (target: OasIntersection, siblings: SiblingKeywords): SiblingKeyword[] => {
   const objects = target.toTargetParts().filter(part => part.type === 'object')
-  const isSame = (keyword: 'additionalProperties' | 'minProperties' | 'maxProperties'): boolean =>
-    objects.some(object => isDeepEqual(object[keyword], siblings[keyword]))
+  const isSameCount = (keyword: 'minProperties' | 'maxProperties'): boolean =>
+    objects.some(object => object[keyword].valueOr(undefined) === siblings[keyword])
 
   const isUnchanged = (keyword: SiblingKeyword): boolean => {
     switch (keyword) {
@@ -319,9 +319,10 @@ export const toChangedObjectKeywords = (target: OasIntersection, siblings: Sibli
           objects.some(object => isDeepEqual(object.properties[name], siblings.properties?.[name]))
         )
       case 'additionalProperties':
+        return objects.some(object => isDeepEqual(object.additionalProperties, siblings.additionalProperties))
       case 'minProperties':
       case 'maxProperties':
-        return isSame(keyword)
+        return isSameCount(keyword)
       default:
         return true
     }

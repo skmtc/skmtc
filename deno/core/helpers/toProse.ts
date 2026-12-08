@@ -1,4 +1,4 @@
-import { type Maybe, nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 
 /**
  * A `title`, `description` or `summary` of the document as an OAS class holds
@@ -15,5 +15,5 @@ import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 export const toProse = (value: string | undefined): Maybe<string> => {
   const text = (value ?? '').trim()
 
-  return text === '' ? nothing : text
+  return text === '' ? nothing : new Present(text)
 }

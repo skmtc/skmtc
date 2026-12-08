@@ -1,9 +1,9 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { fromUndefined, nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, firstDefined, isStringValue } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -181,14 +181,14 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasString<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: firstDefined(toSiblingValue(ref?.example, isStringValue, nullable), this.example),
-      format: ref?.format ?? this.format,
-      enums: firstDefined(toSiblingEnums(ref?.enums, isStringValue, nullable), this.enums),
+      example: fromUndefined(toSiblingValue(ref?.example, isStringValue, nullable)).or(this.example),
+      format: fromUndefined(ref?.format).or(this.format),
+      enums: fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
       nullable,
-      maxLength: ref?.maxLength ?? this.maxLength,
-      minLength: ref?.minLength ?? this.minLength,
-      pattern: ref?.pattern ?? this.pattern,
-      default: firstDefined(toSiblingValue(ref?.default, isStringValue, nullable), this.default),
+      maxLength: fromUndefined(ref?.maxLength).or(this.maxLength),
+      minLength: fromUndefined(ref?.minLength).or(this.minLength),
+      pattern: fromUndefined(ref?.pattern).or(this.pattern),
+      default: fromUndefined(toSiblingValue(ref?.default, isStringValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
