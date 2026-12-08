@@ -425,7 +425,7 @@ type BodyContent = {
   parts: CliRawParts | undefined
 }
 
-/** Arguments for the {@link BodyContent} classes. */
+/** Arguments for {@link toSchemaBodyContent} and {@link toRawBodyContent}. */
 type BodyContentArgs = {
   requestBody: OasRequestBody
   /** The default media type. */
@@ -434,13 +434,6 @@ type BodyContentArgs = {
   /** The names of the operation's parameters: a property with one of them has no option (R18). */
   parameterNames: Set<string>
   overrides: Record<string, PropertyOverride>
-}
-
-/** An operation with no body, or none the CLI can build. */
-class NoBodyContent implements BodyContent {
-  schema = undefined
-  fields: CliPropertyField[] = []
-  parts = undefined
 }
 
 /** Arguments for {@link toBodyFields}. */
@@ -502,21 +495,22 @@ const toBodyFields = ({
 }
 
 /** A JSON, form or multipart body: its schema, and the field options of its properties. */
-class SchemaBodyContent implements BodyContent {
-  schema: OasSchema | OasRef<'schema'> | undefined
-  fields: CliPropertyField[]
-  parts = undefined
+const toSchemaBodyContent = ({
+  requestBody,
+  media,
+  parameterNames,
+  overrides
+}: BodyContentArgs): BodyContent => {
+  const schema = requestBody.toSchema(media.mediaType)
+  const fields = toBodyFields({
+    schema: schema?.resolve(),
+    parameterNames,
+    overrides,
+    // Spec R19, as cf: a multipart part is not flattened.
+    flatten: media.kind !== 'multipart'
+  })
 
-  constructor({ requestBody, media, parameterNames, overrides }: BodyContentArgs) {
-    this.schema = requestBody.toSchema(media.mediaType)
-    this.fields = toBodyFields({
-      schema: this.schema?.resolve(),
-      parameterNames,
-      overrides,
-      // Spec R19, as cf: a multipart part is not flattened.
-      flatten: media.kind !== 'multipart'
-    })
-  }
+  return { schema, fields, parts: undefined }
 }
 
 /** The multipart form a raw body can also be sent as (spec R19a). */
@@ -568,45 +562,45 @@ class RawForm {
  * The other parts of its {@link RawForm} are field options. Given with one of
  * them, `--body` is the payload part, and the CLI sends the form (spec R19a).
  */
-class RawBodyContent implements BodyContent {
-  schema = undefined
-  fields: CliPropertyField[]
-  parts: CliRawParts | undefined
+const toRawBodyContent = ({
+  requestBody,
+  media,
+  mediaTypes,
+  parameterNames,
+  overrides
+}: BodyContentArgs): BodyContent => {
+  const form = new RawForm({ requestBody, media, mediaTypes })
+  const fields = form.others.flatMap(([name, schema]) => {
+    const option = parameterNames.has(name)
+      ? undefined
+      : toOptionSchema({
+          name,
+          schema,
+          override: overrides[name],
+          multipartPart: false
+        })
 
-  constructor({ requestBody, media, mediaTypes, parameterNames, overrides }: BodyContentArgs) {
-    const form = new RawForm({ requestBody, media, mediaTypes })
+    // A part is text, so any value goes: JSON or text, as cf's `resolveFileToken` reads it.
+    return match(option)
+      .returnType<CliPropertyField[]>()
+      .with(P.union(undefined, { type: 'custom' }), () => [])
+      .otherwise(resolved => [
+        new CliPropertyField({
+          name,
+          path: [name],
+          prefix: undefined,
+          schema: resolved,
+          required: false,
+          override: overrides[name],
+          hidden: overrides[name]?.hidden === true,
+          conflicts: [],
+          implies: [],
+          choices: undefined
+        })
+      ])
+  })
 
-    this.parts = form.parts
-    this.fields = form.others.flatMap(([name, schema]) => {
-      const option = parameterNames.has(name)
-        ? undefined
-        : toOptionSchema({
-            name,
-            schema,
-            override: overrides[name],
-            multipartPart: false
-          })
-
-      // A part is text, so any value goes: JSON or text, as cf's `resolveFileToken` reads it.
-      return match(option)
-        .returnType<CliPropertyField[]>()
-        .with(P.union(undefined, { type: 'custom' }), () => [])
-        .otherwise(resolved => [
-          new CliPropertyField({
-            name,
-            path: [name],
-            prefix: undefined,
-            schema: resolved,
-            required: false,
-            override: overrides[name],
-            hidden: overrides[name]?.hidden === true,
-            conflicts: [],
-            implies: [],
-            choices: undefined
-          })
-        ])
-    })
-  }
+  return { schema: undefined, fields, parts: form.parts }
 }
 
 /** Arguments for {@link toBodyContent}. */
@@ -622,13 +616,14 @@ const toBodyContent = ({ requestBody, media, ...rest }: BodyContentChoiceArgs): 
     .returnType<BodyContent>()
     .with(
       { requestBody: P.nonNullable, media: { kind: 'raw' } },
-      known => new RawBodyContent({ ...rest, ...known })
+      known => toRawBodyContent({ ...rest, ...known })
     )
     .with(
       { requestBody: P.nonNullable, media: P.nonNullable },
-      known => new SchemaBodyContent({ ...rest, ...known })
+      known => toSchemaBodyContent({ ...rest, ...known })
     )
-    .otherwise(() => new NoBodyContent())
+    // An operation with no body, or none the CLI can build.
+    .otherwise(() => ({ schema: undefined, fields: [], parts: undefined }))
 }
 
 /** What an operation with no body says about it. */
@@ -836,13 +831,7 @@ const toOptionSchema = ({
   return open ? schema.resolve() : undefined
 }
 
-/** A property with no option: it is set with `--body`. */
-class NoPropertyFields implements FieldsPart {
-  fields: CliPropertyField[] = []
-  leaves: CliLeaf[] = []
-}
-
-/** Arguments for {@link SinglePropertyField}. */
+/** Arguments for {@link toSingleField}. */
 type SinglePropertyFieldArgs = CliPropertyFieldsArgs & {
   /** The property's schema, resolved. */
   schema: OasSchema
@@ -854,44 +843,41 @@ type SinglePropertyFieldArgs = CliPropertyFieldsArgs & {
  * conflicts and implies are its top-level property's, then what the members
  * of a union body give it.
  */
-class SinglePropertyField implements FieldsPart {
-  fields: CliPropertyField[]
-  leaves: CliLeaf[]
+const toSingleField = ({
+  name,
+  path,
+  prefix,
+  versions,
+  required,
+  overrides,
+  conflicts,
+  implies,
+  choices,
+  constraints,
+  schema
+}: SinglePropertyFieldArgs): FieldsPart => {
+  const wire = path.join('.')
+  const extra = constraints[wire] ?? { conflicts: [], implies: [] }
+  // A hidden object hides each option inside it: `from` hides `--from-count`.
+  const hidden = path.some((_, index) => overrides[path.slice(0, index + 1).join('.')]?.hidden === true)
 
-  constructor({
-    name,
-    path,
-    prefix,
-    versions,
-    required,
-    overrides,
-    conflicts,
-    implies,
-    choices,
-    constraints,
-    schema
-  }: SinglePropertyFieldArgs) {
-    const wire = path.join('.')
-    const extra = constraints[wire] ?? { conflicts: [], implies: [] }
-    // A hidden object hides each option inside it: `from` hides `--from-count`.
-    const hidden = path.some((_, index) => overrides[path.slice(0, index + 1).join('.')]?.hidden === true)
+  const fields = [
+    new CliPropertyField({
+      name,
+      path,
+      prefix,
+      schema,
+      required,
+      override: overrides[wire],
+      hidden,
+      conflicts: [...conflicts, ...extra.conflicts.filter(other => !isCovered(conflicts, other))],
+      implies: [...implies, ...extra.implies.filter(other => !implies.includes(other))],
+      choices
+    })
+  ]
+  const leaves = [{ wire, path, required, versions }]
 
-    this.fields = [
-      new CliPropertyField({
-        name,
-        path,
-        prefix,
-        schema,
-        required,
-        override: overrides[wire],
-        hidden,
-        conflicts: [...conflicts, ...extra.conflicts.filter(other => !isCovered(conflicts, other))],
-        implies: [...implies, ...extra.implies.filter(other => !implies.includes(other))],
-        choices
-      })
-    ]
-    this.leaves = [{ wire, path, required, versions }]
-  }
+  return { fields, leaves }
 }
 
 /** Arguments for {@link toObjectFields}. */
@@ -901,7 +887,7 @@ type ObjectPropertyFieldsArgs = CliPropertyFieldsArgs & {
 }
 
 /**
- * An object property (spec R17): flattened ({@link FlattenedObjectFields}),
+ * An object property (spec R17): flattened ({@link toFlattenedObjectFields}),
  * or, with no properties, at the depth limit, or in a multipart body, one
  * option that takes JSON.
  *
@@ -927,13 +913,13 @@ const toObjectFields = ({ object, ...args }: ObjectPropertyFieldsArgs): FieldsPa
   ]
   const part =
     !flatten || names.length === 0 || path.length > MAX_NESTING
-      ? new SinglePropertyField({ ...args, schema: object })
-      : new FlattenedObjectFields({ ...args, object, objects, names })
+      ? toSingleField({ ...args, schema: object })
+      : toFlattenedObjectFields({ ...args, object, objects, names })
 
   return part
 }
 
-/** Arguments for {@link FlattenedObjectFields}. */
+/** Arguments for {@link toFlattenedObjectFields}. */
 type FlattenedObjectFieldsArgs = ObjectPropertyFieldsArgs & {
   /** The object of each version, the first member's first. */
   objects: ObjectVersion[]
@@ -946,65 +932,58 @@ type FlattenedObjectFieldsArgs = ObjectPropertyFieldsArgs & {
  * field option named after both (`--location-lat`), down to
  * {@link MAX_NESTING} objects deep.
  */
-class FlattenedObjectFields implements FieldsPart {
-  fields: CliPropertyField[]
-  leaves: CliLeaf[]
-
-  constructor({
+const toFlattenedObjectFields = ({
+  name,
+  path,
+  prefix,
+  required,
+  overrides,
+  conflicts,
+  implies,
+  constraints,
+  flatten,
+  object,
+  objects,
+  names
+}: FlattenedObjectFieldsArgs): FieldsPart => {
+  const words = toNestedWords({
     name,
-    path,
     prefix,
-    required,
-    overrides,
-    conflicts,
-    implies,
-    constraints,
-    flatten,
-    object,
-    objects,
-    names
-  }: FlattenedObjectFieldsArgs) {
-    const words = toNestedWords({
-      name,
-      prefix,
-      override: overrides[path.join('.')],
-      extensionFields: object.extensionFields
-    })
-    const members = objects.map(({ object: member }) => new CliObjectMember({ schema: member }))
-    const part = toFieldsPart(
-      names.map(
-        childName =>
-          toPropertyFields({
-            name: childName,
-            path: [...path, childName],
-            prefix: words,
-            versions: objects.flatMap(({ version, object: member }) =>
-              Object.entries(member.properties)
-                .filter(([property]) => property === childName)
-                .map(([, child]) => ({
-                  member: version.member,
-                  schema: child,
-                  steps: [...version.steps, member.required.includes(childName)],
-                  alternatives: [child]
-                }))
-            ),
-            required:
-              required &&
-              objects.every(({ object: member }) => member.required.includes(childName)),
-            overrides,
-            conflicts,
-            implies,
-            // As at the top level: the enum values that each version gives the property, together.
-            choices: toMergedChoices({ name: childName, members }),
-            constraints,
-            flatten
-          })
-      )
-    )
+    override: overrides[path.join('.')],
+    extensionFields: object.extensionFields
+  })
+  const members = objects.map(({ object: member }) => new CliObjectMember({ schema: member }))
 
-    this.fields = part.fields
-    this.leaves = part.leaves
-  }
+  return toFieldsPart(
+    names.map(
+      childName =>
+        toPropertyFields({
+          name: childName,
+          path: [...path, childName],
+          prefix: words,
+          versions: objects.flatMap(({ version, object: member }) =>
+            Object.entries(member.properties)
+              .filter(([property]) => property === childName)
+              .map(([, child]) => ({
+                member: version.member,
+                schema: child,
+                steps: [...version.steps, member.required.includes(childName)],
+                alternatives: [child]
+              }))
+          ),
+          required:
+            required &&
+            objects.every(({ object: member }) => member.required.includes(childName)),
+          overrides,
+          conflicts,
+          implies,
+          // As at the top level: the enum values that each version gives the property, together.
+          choices: toMergedChoices({ name: childName, members }),
+          constraints,
+          flatten
+        })
+    )
+  )
 }
 
 /** Arguments for {@link toUnionFields}. */
@@ -1015,7 +994,7 @@ type UnionPropertyFieldsArgs = CliPropertyFieldsArgs & {
 
 /**
  * A union property (R17b): flattened when it has an object member
- * ({@link FlattenedUnionFields}), or, with none, at the depth limit, or in a
+ * ({@link toFlattenedUnionFields}), or, with none, at the depth limit, or in a
  * multipart body, one option that takes JSON. An `anyOf` is flattened as a
  * `oneOf` is; cf flattens a `oneOf` only.
  */
@@ -1030,13 +1009,13 @@ const toUnionFields = ({ union, ...args }: UnionPropertyFieldsArgs): FieldsPart 
   )
   const part =
     !flatten || objects.length === 0 || path.length > MAX_NESTING
-      ? new SinglePropertyField({ ...args, schema: union })
-      : new FlattenedUnionFields({ ...args, union, members })
+      ? toSingleField({ ...args, schema: union })
+      : toFlattenedUnionFields({ ...args, union, members })
 
   return part
 }
 
-/** Arguments for {@link FlattenedUnionFields}. */
+/** Arguments for {@link toFlattenedUnionFields}. */
 type FlattenedUnionFieldsArgs = UnionPropertyFieldsArgs & {
   /** The union's members, nested unions flattened. */
   members: OasSchema[]
@@ -1047,75 +1026,68 @@ type FlattenedUnionFieldsArgs = UnionPropertyFieldsArgs & {
  * its object members are options named after the union (`--value-pool-id`).
  * A member that is not an object with properties gets no option.
  */
-class FlattenedUnionFields implements FieldsPart {
-  fields: CliPropertyField[]
-  leaves: CliLeaf[]
-
-  constructor({
+const toFlattenedUnionFields = ({
+  name,
+  path,
+  prefix,
+  versions,
+  required,
+  overrides,
+  conflicts,
+  constraints,
+  flatten,
+  union,
+  members
+}: FlattenedUnionFieldsArgs): FieldsPart => {
+  const shape = toUnionProperties({
+    members: members.map(schema => new CliObjectMember({ schema }))
+  })
+  const words = toNestedWords({
     name,
-    path,
     prefix,
-    versions,
-    required,
-    overrides,
-    conflicts,
+    override: overrides[path.join('.')],
+    extensionFields: union.extensionFields
+  })
+  const toWires = (names: string[]): string[] => names.map(other => [...path, other].join('.'))
+  const withInner = mergeConstraints(
     constraints,
-    flatten,
-    union,
-    members
-  }: FlattenedUnionFieldsArgs) {
-    const shape = toUnionProperties({
-      members: members.map(schema => new CliObjectMember({ schema }))
-    })
-    const words = toNestedWords({
-      name,
-      prefix,
-      override: overrides[path.join('.')],
-      extensionFields: union.extensionFields
-    })
-    const toWires = (names: string[]): string[] => names.map(other => [...path, other].join('.'))
-    const withInner = mergeConstraints(
-      constraints,
-      toUnionInnerConstraints({ path, words, shape, overrides, flatten })
-    )
-    const part = toFieldsPart(
-      shape.properties.map(
-        child =>
-          toPropertyFields({
-            name: child.name,
-            path: [...path, child.name],
-            prefix: words,
-            // This union's own members conflict and imply by `shape`. For the body's members, each option
-            // inside it belongs to the members whose version is a union too: in `hyperdrive create` the
-            // other member's `origin` is an empty object. It is required there when each of its members
-            // requires it. The schema of each of this union's members goes with it, for an object child.
-            versions: versions
-              .filter(version =>
-                match(version.schema.resolve())
-                  .returnType<boolean>()
-                  .with({ type: 'union' }, () => true)
-                  .otherwise(() => false)
-              )
-              .map(version => ({
-                member: version.member,
-                schema: child.schema,
-                steps: [...version.steps, child.required],
-                alternatives: child.versions.map(({ schema }) => schema)
-              })),
-            required: required && child.required,
-            overrides,
-            conflicts: [...conflicts, ...toWires(child.conflicts)],
-            implies: toWires(child.implies),
-            choices: child.choices,
-            constraints: withInner,
-            flatten
-          })
-      )
-    )
+    toUnionInnerConstraints({ path, words, shape, overrides, flatten })
+  )
 
-    this.fields = part.fields
-    this.leaves = part.leaves
-  }
+  return toFieldsPart(
+    shape.properties.map(
+      child =>
+        toPropertyFields({
+          name: child.name,
+          path: [...path, child.name],
+          prefix: words,
+          // This union's own members conflict and imply by `shape`. For the body's members, each option
+          // inside it belongs to the members whose version is a union too: in `hyperdrive create` the
+          // other member's `origin` is an empty object. It is required there when each of its members
+          // requires it. The schema of each of this union's members goes with it, for an object child.
+          versions: versions
+            .filter(version =>
+              match(version.schema.resolve())
+                .returnType<boolean>()
+                .with({ type: 'union' }, () => true)
+                .otherwise(() => false)
+            )
+            .map(version => ({
+              member: version.member,
+              schema: child.schema,
+              steps: [...version.steps, child.required],
+              alternatives: child.versions.map(({ schema }) => schema)
+            })),
+          required: required && child.required,
+          overrides,
+          conflicts: [...conflicts, ...toWires(child.conflicts)],
+          implies: toWires(child.implies),
+          choices: child.choices,
+          constraints: withInner,
+          flatten
+        })
+    )
+  )
 }
 
 /** Arguments for {@link toUnionInnerConstraints}. */
@@ -1176,7 +1148,7 @@ const toUnionInnerConstraints = ({
  * The field options of one body property (spec R17), by its kind: none
  * ({@link toOptionSchema}, a custom value, or a property with no type,
  * which cf sets with `--body` too), one option, a flattened object, or a
- * flattened union.
+ * flattened union. A property with no option is set with `--body`.
  */
 const toPropertyFields = (args: CliPropertyFieldsArgs): FieldsPart => {
   const { name, path, versions, overrides, flatten } = args
@@ -1191,11 +1163,11 @@ const toPropertyFields = (args: CliPropertyFieldsArgs): FieldsPart => {
     // Under `system.anyOf: unknown`, an `anyOf` property is a property with no type.
     .with(
       P.union(undefined, { type: 'custom' }, { type: 'unknown' }),
-      () => new NoPropertyFields()
+      () => ({ fields: [], leaves: [] })
     )
     .with({ type: 'object' }, object => toObjectFields({ ...args, object }))
     .with({ type: 'union' }, union => toUnionFields({ ...args, union }))
-    .otherwise(schema => new SinglePropertyField({ ...args, schema }))
+    .otherwise(schema => toSingleField({ ...args, schema }))
 
   return part
 }
