@@ -122,3 +122,15 @@ export type OasSchema =
   | OasUnknown
   | OasUnion
   | OasIntersection
+
+/**
+ * A schema that can be at a position below another schema, or in a media
+ * type, a parameter or a header: a scalar, an array, or a schema with no
+ * type. The parser makes an object, a union and an intersection a component
+ * schema, and the position has a ref to it.
+ *
+ * The parser does the same for a string or a number with an `enum` of two
+ * values or more. The type does not show that, because an enum is an
+ * `OasString` or a number with `enums`.
+ */
+export type OasFlatSchema = Exclude<OasSchema, OasObject | OasUnion | OasIntersection>

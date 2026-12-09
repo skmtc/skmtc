@@ -280,8 +280,7 @@ in `super(…)`. It then needs no `toString()` of its own:
 - Lower case letters after digits stay in the word of the digits:
   `2nd line` gives `_2ndLine`, and not `_2NdLine`.
 - `.with(text)` adds words to a name: `new PhpName('Order').with('ship_to')`
-  is the name of `OrderShipTo`. A part of a declaration that needs a name
-  takes the name of its parent first (section 11).
+  is the name of `OrderShipTo`.
 - Each form is a valid PHP name for any text. A text with no letter and
   no digit gets a name from its characters: `Empty`, `U43` for `+`.
 - `new PhpVariableNames(reserved).claim(key)` gives each key of one list
@@ -340,27 +339,9 @@ the schema reads them:
 - **Read a list with `array_values(array_map(…))`.** PHPStan reads
   `array_map` as `array<T>`, and `array_values` makes it `list<T>`. A map
   keeps `array_map` alone, because it needs its keys.
-- **An inline object declares a class in a file of its own**, and
-  renders the name of that class. The class takes the name of its parent
-  first. The router gets an `inlineName` (a `PhpName`). Each producer
-  that goes one level down asks `base.ts` for the next name:
-  `toPropertyClassName`, `toItemClassName`, `toValueClassName`,
-  `toMemberClassName`.
-- The first name comes from the caller. A model gives its own name
-  (`OrderShipTo`). A component with no declaration gives the name of the
-  component (`LinesItem`). An operation generator gives the name of its
-  method (`CreateApiPetsBody`).
-- Look for that class with `findInlineType`, not with
-  `context.findDefinition`:
-
-  ```ts fragment
-  findInlineType(context, { name, stackTrail: schema.stackTrail, destinationPath }) ??
-    this.defineAndRegister({ identifier: createClass(name), value, destinationPath })
-  ```
-
-  A second walk of one schema gets the class of the first. A name that
-  is the class of another schema fails the run. Make the value of the
-  class with `stackTrail: schema.stackTrail`.
+- **A type position never has an object, an enum or a union.** From core
+  0.72 the parser makes each of them a component, and the position has a
+  `$ref`. Render the name of that model, as for each `$ref`.
 
 ## 12. Pitfalls
 
@@ -379,7 +360,6 @@ the schema reads them:
 | `Undefined array key` | The code reads a key that can be absent with no `PhpOrNull` and no `PhpWhenSet` |
 | `cannot be a PHP file: PSR-4 reads each folder as a part of the namespace` | A folder of the export path is not a PHP name. Change it in `toExportPath` |
 | Composer does not find a generated class | The file is `Order.generated.php`. Set `settings.generatedSuffix` to `""`, or load the folder with a class map |
-| `has two schemas for the class 'OrderShipTo'` | Two inline schemas give one class name, or an inline schema has the name of a component (section 11). Move the inline one to `components.schemas` under its own name, or change the name in a clone of the generator |
 | A JSON array `[]` where the API wants `{}` | `json_encode` writes an empty PHP array as `[]`. Give it an object: `PhpObjectCast` |
 | PHPStan: `expects list<Pet>, array<Pet> given` | The read of a list has no `array_values` around `array_map` |
 | `skmtc/single-dispatch` reports a test of `schema.type` | The test is outside a router. Read the fact from the producer that the router made, or from `toPhpDtoDeclarationValue` |

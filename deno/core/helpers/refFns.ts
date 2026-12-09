@@ -3,7 +3,7 @@ import type { OpenAPIV3 } from 'openapi-types'
 import type { ReferenceObject } from '../parse/v3-0/_merge-all-of/types.ts'
 import { DanglingRefError } from '../oas/ref/DanglingRefError.ts'
 import type { OasRefData } from '@/oas/ref/ref-types.ts'
-import { toJsonPointer, unescapeSegment, type JsonPointer } from '@/types/JsonPointer.ts'
+import { escapeSegment, toJsonPointer, unescapeSegment, type JsonPointer } from '@/types/JsonPointer.ts'
 import { componentsKeys } from '@/oas/components/Components.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { camelCase, capitalize } from '@/helpers/strings.ts'
@@ -178,6 +178,15 @@ export const toSchemaComponentRef = (refName: RefName): RefParts => ({
 })
 
 /**
+ * The `$ref` to write for the schema component with the key `key`. A `~` and a
+ * `/` in the key are escaped (RFC 6901), and so is a `%`: a `$ref` is a URI
+ * fragment, so {@link toRefParts} decodes it. `errors/NotFound` gives
+ * `#/components/schemas/errors~1NotFound`.
+ */
+export const toWrittenSchemaRef = (key: string): string =>
+  `#/components/${toComponentsBucket('schema')}/${escapeSegment(key).replaceAll('%', '%25')}`
+
+/**
  * The key a model is known by in the engine: its generator key, its
  * enrichments (`[id][key][variant]`) and its manifest entry. A component
  * (`refPath` `#/components/schemas`) is keyed by its `refName`, as it always
@@ -212,7 +221,7 @@ export const toModelName = (
 }
 
 /** A 32-bit FNV-1a hash, in base 36. */
-const toShortHash = (value: string): string =>
+export const toShortHash = (value: string): string =>
   [...value]
     .reduce((hash, char) => Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0, 0x811c9dc5)
     .toString(36)

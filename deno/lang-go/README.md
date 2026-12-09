@@ -17,7 +17,7 @@ Renders: `'.go'`. Generated code targets Go 1.24 or later.
 | Projection bases | `toGoModelProjectionBase`, `toGoOasOperationProjectionBase`, `toGoOasOperationIndexBase` |
 | Identifier kinds | `createType`, `createAlias`, `createFunction`, `createMethod` |
 | Producers | `GoStruct`, `GoField`, `GoTag`, `GoOmitTag`, `GoTags`, `GoFunctionValue`, `GoParameter`, `GoResults`, `GoBlock`, `GoIf`, `GoIndented`, `GoList`, `GoPointer`, `GoConstBlock`, `GoConstant`, `GoMethodSet`, `GoPathFormat`, `GoComment` |
-| Names and literals | `GoName`, `GoNameScope`, `toInlineTypeName`, `findInlineType`, `toStringLiteral`, `isJsonTagName`, `toPackageName` |
+| Names and literals | `GoName`, `GoNameScope`, `toStringLiteral`, `isJsonTagName`, `toPackageName` |
 
 ## What Go changes
 

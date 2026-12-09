@@ -124,8 +124,7 @@ export type RsDefineAndRegisterArgs<Value extends GeneratedValue> = {
  *
  * It does not look for a definition of the same name first. Call
  * `context.findDefinition` before it where one definition must serve many
- * callers. For the type of an inline schema, call
- * {@link import('@/src/defineInlineType.ts').defineInlineType}.
+ * callers.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,

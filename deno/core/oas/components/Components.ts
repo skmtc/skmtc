@@ -254,6 +254,8 @@ export class OasComponents {
   oasType = 'components' as const
   /** @internal */
   #fields: Required<ComponentsFields>
+  /** The schemas that `removeEntry` took out, and that `#fields.schemas` still has: see {@link #toSchemas}. */
+  #removedSchemas: Set<RefName> = new Set()
 
   /**
    * Creates a new OasComponents instance.
@@ -318,11 +320,37 @@ export class OasComponents {
    * ```
    */
   toSchemasRefNames(): RefName[] {
-    return Object.keys(this.#fields.schemas) as RefName[]
+    return Object.keys(this.#toSchemas()) as RefName[]
   }
 
   /** Record holding re-usable {@link OasSchema} objects or Refs  */
   get schemas(): Record<RefName, OasSchema | OasRef<'schema'>> {
+    return this.#toSchemas()
+  }
+
+  /** Adds `schemas`, after the schemas the components have. */
+  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
+    this.#fields.schemas = { ...this.#toSchemas(), ...schemas }
+  }
+
+  /**
+   * The schemas, without those that `removeEntry` took out. One copy of the
+   * record leaves out each schema removed since the last read. A copy for
+   * each removal costs the size of the record every time, and the parser
+   * removes some hundred schemas from a record of some thousand.
+   */
+  #toSchemas(): Record<RefName, OasSchema | OasRef<'schema'>> {
+    if (this.#removedSchemas.size > 0) {
+      const rest = { ...this.#fields.schemas }
+
+      this.#removedSchemas.forEach(refName => {
+        delete rest[refName]
+      })
+
+      this.#fields.schemas = rest
+      this.#removedSchemas = new Set()
+    }
+
     return this.#fields.schemas
   }
 
@@ -363,7 +391,7 @@ export class OasComponents {
    * ```
    */
   removeSchema(refName: RefName): OasSchema | OasRef<'schema'> {
-    const { [refName]: removed, ...rest } = this.#fields.schemas
+    const { [refName]: removed, ...rest } = this.#toSchemas()
 
     this.#fields.schemas = rest
 
@@ -382,9 +410,14 @@ export class OasComponents {
 
     switch (bucket) {
       case 'schemas': {
-        const { removed, rest } = withoutEntry(fields.schemas, refName)
-        fields.schemas = rest
-        return removed
+        if (!Object.hasOwn(fields.schemas, refName) || this.#removedSchemas.has(refName)) {
+          return undefined
+        }
+
+        // The next read of the schemas leaves it out (`#toSchemas`).
+        this.#removedSchemas.add(refName)
+
+        return fields.schemas[refName]
       }
       case 'responses': {
         const { removed, rest } = withoutEntry(fields.responses, refName)

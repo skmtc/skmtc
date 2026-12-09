@@ -15,7 +15,7 @@ export type JavaRecordArgs = {
   components: JavaListItem<Stringable>[]
   /** The interfaces that the record implements: the sealed interface of a union. */
   interfaces?: JavaListItem<Stringable>[]
-  /** What the body of the record declares: a constructor, the nested types of its file. */
+  /** What the body of the record declares: a constructor, a type. */
   members?: JavaBlockItem[]
 }
 

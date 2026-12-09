@@ -3,6 +3,7 @@ import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { Method } from '../../types/Method.ts'
 import type { OasPathItem } from '../pathItem/PathItem.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
@@ -160,7 +161,7 @@ export class OasWebhook extends OasBase {
    * `mediaType`, the media type `OasRequestBody.toJsonContent` picks.
    * `undefined` when there is no body or no schema for that media type.
    */
-  toPayloadSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined {
+  toPayloadSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined {
     return this.toPayload()?.toSchema(mediaType)
   }
 

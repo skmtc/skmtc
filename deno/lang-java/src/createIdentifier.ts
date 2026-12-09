@@ -5,7 +5,7 @@ import { JavaIdentifier } from '@/src/JavaIdentifier.ts'
  * derives from it, so the type and the {@link isJavaEntityType} guard
  * cannot differ.
  */
-const javaEntityTypes = ['type', 'nestedType', 'method'] as const
+const javaEntityTypes = ['type', 'method'] as const
 
 /**
  * The kinds of declaration that Java output has:
@@ -13,8 +13,6 @@ const javaEntityTypes = ['type', 'nestedType', 'method'] as const
  * - `'type'`: a record, an enum, a class or an interface at the top of a
  *   file: `public record Order(String id) {}` in `Order.java`. Java has
  *   one namespace for the four, so they are one kind.
- * - `'nestedType'`: a type that is declared inside the type of its file:
- *   `Order.ShipTo`.
  * - `'method'`: `public Pet getPet(Long petId) { … }`, a member of a
  *   class.
  *
@@ -45,10 +43,6 @@ export const toJavaEntityType = (type: string): JavaEntityType => {
 /** The identifier of a type at the top of a file: `Order` in `Order.java`. */
 export const createType = (name: string): JavaIdentifier =>
   new JavaIdentifier({ name, type: 'type' })
-
-/** The identifier of a type inside the type of its file: `Order.ShipTo`. */
-export const createNestedType = (name: string): JavaIdentifier =>
-  new JavaIdentifier({ name, type: 'nestedType' })
 
 /** The identifier of a method of a class. */
 export const createMethod = (name: string): JavaIdentifier =>

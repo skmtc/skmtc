@@ -21,7 +21,7 @@ Renders: `'.rb'`. Generated code targets Ruby 3.2 or later.
 | Constants | `RubyTopConstant`, `RubyConstantRef`, `RubyNestedConstant`, `RubyRequire`, `RubyAutoload` |
 | YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable`, `RubyYardUnion` |
 | Lists | `RubyList`, `RubyLateList`, `RubyIndented` |
-| Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toInlineConstantName`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
+| Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
 
 Each module has an export path of its own, beside the package root:
 

@@ -18,9 +18,13 @@ import type { OasRef } from '../ref/Ref.ts'
  */
 export const toPrimaryResponseCode = (
   responses: Record<string, OasResponse | OasRef<'response'>>
-): string | undefined => {
-  const keys = Object.keys(responses)
+): string | undefined => toPrimaryResponseCodeOf(Object.keys(responses))
 
+/**
+ * {@link toPrimaryResponseCode} for the keys of a `responses` map, for code
+ * that reads a document before it is parsed.
+ */
+export const toPrimaryResponseCodeOf = (keys: string[]): string | undefined => {
   const [lowest2xx] = keys
     .map(code => parseInt(code))
     .filter(code => code >= 200 && code < 300)
@@ -34,7 +38,7 @@ export const toPrimaryResponseCode = (
     return range2xx
   }
 
-  if (responses.default) {
+  if (keys.includes('default')) {
     return 'default'
   }
 

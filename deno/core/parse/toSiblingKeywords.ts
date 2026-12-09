@@ -1,7 +1,7 @@
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { SiblingKeywords } from '@/oas/schema/siblings.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
@@ -40,9 +40,9 @@ type ToSiblingKeywordsArgs = {
   /** The keywords next to the one member, without `allOf` and the use-site flags. */
   keywords: OpenAPIV3.SchemaObject
   /** `keywords.properties`, parsed by the caller's version of the parser. */
-  properties: Record<string, OasSchema | OasRef<'schema'>> | undefined
+  properties: Record<string, OasFlatSchema | OasRef<'schema'>> | undefined
   /** `keywords.additionalProperties`, parsed the same way. */
-  additionalProperties: boolean | OasSchema | OasRef<'schema'> | undefined
+  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
   /** The trail of the schema that holds the `allOf`. */
   stackTrail: StackTrail
   context: ParseContextType

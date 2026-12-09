@@ -210,7 +210,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(at(schemas.Other, 'properties', 'p', 'properties', 'x', 'type'), 'string')
   })
 
-  Deno.test(`${openapi} a deep target parses to the same intersections as inside its schema`, async () => {
+  Deno.test(`${openapi} a deep target is a $ref inside its schema, and parses to intersections`, async () => {
     const pointer = '#/components/schemas/A/properties/p'
     const { schemas } = await parseBounded({
       openapi,
@@ -220,11 +220,12 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       targets: [pointer]
     })
 
-    const inside = at(schemas.A, 'properties', 'p')
+    const target = schemas[pointer]
 
-    assertEquals(schemas[pointer], inside)
-    assertEquals(toAllOf(at(inside, 'properties', 'q')), [pointer, { description: 'q' }])
-    assertEquals(toAllOf(at(inside, 'properties', 'a')), ['#/components/schemas/A', { description: 'a' }])
+    // The place has the `$ref` that points at it, so the schema is parsed one time, as the target.
+    assertEquals(at(schemas.A, 'properties', 'p'), { $ref: pointer })
+    assertEquals(toAllOf(at(target, 'properties', 'q')), [pointer, { description: 'q' }])
+    assertEquals(toAllOf(at(target, 'properties', 'a')), ['#/components/schemas/A', { description: 'a' }])
   })
 
   Deno.test(`${openapi} refs to a target outside the components, from an operation only`, async () => {

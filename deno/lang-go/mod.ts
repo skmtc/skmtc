@@ -17,7 +17,6 @@
  *   {@link GoPathFormat} and {@link GoComment}. Each is a class that stores its parts and renders
  *   them in `toString()`.
  * - Names and literals: {@link GoName}, {@link GoNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType},
  *   {@link toStringLiteral}, {@link isJsonTagName},
  *   {@link toPackageName}.
  *
@@ -110,8 +109,6 @@ export { GoPathFormat } from '@/src/GoPathFormat.ts'
 
 export { GoName } from '@/src/GoName.ts'
 export { GoNameScope } from '@/src/GoNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { DEFAULT_PACKAGE, toPackageFolder, toPackageName } from '@/src/toPackageName.ts'
 export { goBuildTargets, goInitialisms, goKeywords, goPredeclared } from '@/src/keywords.ts'

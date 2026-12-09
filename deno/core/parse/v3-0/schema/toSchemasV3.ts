@@ -4,7 +4,7 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import type { OpenAPIV3 } from 'openapi-types'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { toArray } from '@/parse/v3-0/array/toArray.ts'
@@ -59,8 +59,8 @@ export const toSchemasV3 = ({
   schemas,
   stackTrail,
   context
-}: ToSchemasV3Args): Record<string, OasSchema | OasRef<'schema'>> => {
-  const output: Record<string, OasSchema | OasRef<'schema'>> = {}
+}: ToSchemasV3Args): Record<string, OasFlatSchema | OasRef<'schema'>> => {
+  const output: Record<string, OasFlatSchema | OasRef<'schema'>> = {}
   const entries = Object.entries(schemas)
 
   for (const [key, schema] of entries) {
@@ -70,7 +70,8 @@ export const toSchemasV3 = ({
       context,
       type: 'INVALID_SCHEMA',
       parent: schema,
-      fn: st => toSchemaV3({ schema, stackTrail: st, context })
+      fn: st =>
+        context.extractSchema({ value: toSchemaV3({ schema: schema, stackTrail: st, context }), schema: schema, stackTrail: st })
     })
     if (value !== undefined) {
       output[key] = value
@@ -90,7 +91,7 @@ export const toOptionalSchemasV3 = ({
   schemas,
   stackTrail,
   context
-}: ToOptionalSchemasV3Args): Record<string, OasSchema | OasRef<'schema'>> | undefined => {
+}: ToOptionalSchemasV3Args): Record<string, OasFlatSchema | OasRef<'schema'>> | undefined => {
   if (!schemas) {
     return undefined
   }
@@ -588,10 +589,10 @@ export const toOptionalSchemaV3 = ({
   schema,
   stackTrail,
   context
-}: ToOptionalSchemaV3Args): OasSchema | OasRef<'schema'> | undefined => {
+}: ToOptionalSchemaV3Args): OasFlatSchema | OasRef<'schema'> | undefined => {
   if (!schema) {
     return undefined
   }
 
-  return toSchemaV3({ schema, stackTrail, context })
+  return context.extractSchema({ value: toSchemaV3({ schema: schema, stackTrail, context }), schema: schema, stackTrail: stackTrail })
 }

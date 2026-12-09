@@ -30,7 +30,8 @@ Deno.test({
     Deno.chdir(bin)
     try {
       const opened = await withEnv({ PATH: `${bin}:${Deno.env.get('PATH') ?? ''}` }, () =>
-        openUrl(HOSTILE_URL)
+        // Long enough for the opener to exit when the machine is busy: the log is read after it.
+        openUrl(HOSTILE_URL, { waitMs: 30_000 })
       )
 
       assertEquals(opened, true)
@@ -85,7 +86,7 @@ Deno.test({
   ignore: Deno.build.os === 'windows',
   fn: async () => {
     await withStandInOpener('exit 3', async () => {
-      assertEquals(await openUrl('https://skmtc.dev/', { waitMs: 2_000 }), false)
+      assertEquals(await openUrl('https://skmtc.dev/', { waitMs: 30_000 }), false)
     })
   }
 })

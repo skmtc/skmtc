@@ -96,6 +96,17 @@ export const fromJsonPointer = (pointer: string): string[] | undefined => {
 }
 
 /**
+ * Each pointer above `pointer`, the nearest first: `#/a/b/c` gives `#/a/b`
+ * and `#/a`. The root of the document is left out.
+ */
+export const toPointersAbove = (pointer: string): string[] => {
+  const cut = pointer.lastIndexOf('/')
+  const above = pointer.slice(0, cut)
+
+  return cut <= 1 ? [] : [above, ...toPointersAbove(above)]
+}
+
+/**
  * Append one or more segments to an existing JSON Pointer.
  *
  * @example

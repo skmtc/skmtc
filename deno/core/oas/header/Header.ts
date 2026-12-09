@@ -1,6 +1,7 @@
 import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -18,7 +19,7 @@ export type HeaderFields = {
   /** Whether the header is deprecated */
   deprecated?: boolean
   /** Schema defining the header's data type */
-  schema?: OasSchema | OasRef<'schema'>
+  schema?: OasFlatSchema | OasRef<'schema'>
   /** Example values for the header */
   examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Content definitions for complex header values */
@@ -78,7 +79,7 @@ export class OasHeader {
   /** Indicates if header is deprecated and should no longer be used. Default value is false */
   deprecated: boolean | undefined
   /** Schema for the header */
-  schema: OasSchema | OasRef<'schema'> | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | undefined
   /** Examples of the header */
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Content of the header */
@@ -127,7 +128,7 @@ export class OasHeader {
    *
    * @param mediaType - Optional media type to get schema for, an exact lookup. Omitted: the JSON media type (`application/json`, else the first JSON-like type, else `*\/*`).
    */
-  toSchema(mediaType?: string): OasSchema | OasRef<'schema'> {
+  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> {
     if (this.schema) {
       return this.schema
     }

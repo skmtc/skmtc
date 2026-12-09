@@ -1,4 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -12,9 +13,9 @@ export type MediaTypeFields = {
   /** The media type string (e.g., 'application/json', 'text/xml') */
   mediaType: string
   /** The schema defining the structure of the content */
-  schema?: OasSchema | OasRef<'schema'> | undefined
+  schema?: OasFlatSchema | OasRef<'schema'> | undefined
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
-  itemSchema?: OasSchema | OasRef<'schema'> | undefined
+  itemSchema?: OasFlatSchema | OasRef<'schema'> | undefined
   /** Example values for the media type */
   examples?: Readonly<Record<string, OasExample | OasRef<'example'>>> | undefined
   /** Custom extension fields (x-* properties) */
@@ -115,9 +116,9 @@ export class OasMediaType extends OasBase {
   /** The media type identifier (e.g., 'application/json', 'text/xml') */
   mediaType: string
   /** The schema defining the structure and validation rules for the content */
-  schema: OasSchema | OasRef<'schema'> | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | undefined
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
-  itemSchema: OasSchema | OasRef<'schema'> | undefined
+  itemSchema: OasFlatSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating the media type content */
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Custom extension fields (x-* properties) defined for this media type */

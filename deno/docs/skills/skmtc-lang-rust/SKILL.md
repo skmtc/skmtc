@@ -298,16 +298,9 @@ the position. `gen-rust-serde` solves this as follows:
 
 - `toRsSerdeDeclaration` is the router for the value of a declaration.
   `toRsSerdeType` is the router for a type position.
-- In a type position, an inline object, enum or union declares a type
-  beside the definition that uses it. It renders the name of that type.
-  Call
-  `defineInlineType(context, { stackTrail, destinationPath,
-  createIdentifier, value })` and read `identifier.name` from the
-  result. The name is `toInlineTypeName` of the schema's `stackTrail`:
-  `OrderShipTo`.
-- A second walk of one schema gets the definition of the first. Two
-  schemas whose places give one name get two types, and the second one
-  has a number (`MessageType2`). The file keeps the name of each place.
+- A type position never has an object, an enum or a union. From core
+  0.72 the parser makes each of them a component, and the position has a
+  `$ref`. Render the name of that model, as for each `$ref`.
 - Another generator can need the type of a schema in a type position (a
   parameter of a method, a response). It calls the exported
   `toRsSerdeType`.

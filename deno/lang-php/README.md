@@ -18,7 +18,7 @@ Renders: `'.php'`. Generated code needs PHP 8.2 or later.
 | Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait`, `createMethod`, `finalReadonlyClass` |
 | Producers of declarations | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpFunctionValue`, `PhpMethodSet`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpDocBlock`, `PhpDocLines`, `PhpDocText`, `PhpDocTag`, `PhpDocParam`, `PhpDocList`, `PhpDocMap` |
 | Producers of code | `PhpCall`, `PhpNew`, `PhpStaticCall`, `PhpMethodCall`, `PhpNamedArgument`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpReturn`, `PhpVariable`, `PhpPropertyAccess`, `PhpArrayAccess`, `PhpString`, `PhpOrNull`, `PhpWhenSet`, `PhpIsNotNull`, `PhpObjectCast`, `PhpMatch`, `PhpMatchArm`, `PhpThrow`, `PhpArrowFunction`, `PhpPathFormat`, `PhpPathLiteral` |
-| Names and literals | `PhpName`, `PhpClassName`, `PhpNameScope`, `PhpVariableNames`, `PhpCaseNames`, `findInlineType`, `toGeneratedPath`, `toNamespace` |
+| Names and literals | `PhpName`, `PhpClassName`, `PhpNameScope`, `PhpVariableNames`, `PhpCaseNames`, `toGeneratedPath`, `toNamespace` |
 
 Each module has an export path of its own. Import a module by that path:
 

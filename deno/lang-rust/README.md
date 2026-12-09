@@ -19,7 +19,7 @@ later.
 | Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsOasOperationIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction`, `createImpl` |
 | Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsDerive`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsOption`, `RsVec`, `RsBox`, `RsUnit`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsReceiver`, `RsChain`, `RsAwait`, `RsTraitImpl`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment`, `RsStringLiteral` |
-| Names and literals | `RsName`, `RsNameScope`, `toInlineTypeName`, `defineInlineType`, `toModuleName`, `toModuleFilePath`, `rustKeywords`, `rustReservedTypeNames` |
+| Names and literals | `RsName`, `RsNameScope`, `toModuleName`, `toModuleFilePath`, `rustKeywords`, `rustReservedTypeNames` |
 
 Each module has an export path of its own. Import from that path, and
 not from the root of the package:
@@ -78,10 +78,6 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
   description has JSON, a shell command or Rust for another crate in its
   blocks. So `RsDocComment` gives each of these blocks the language
   `text`.
-- **An inline schema needs a declaration with a name.**
-  `defineInlineType` declares it beside the definition that uses it,
-  named from its place in the document (`OrderShipTo`). The second
-  schema of a name in a file gets a number.
 - **An alias and a constant end with a semicolon.** The definition
   writes it, so the value of an alias is only its type.
 - **A generated file says so.** Each file starts with

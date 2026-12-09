@@ -12,6 +12,7 @@ import { OasInfo } from '../info/Info.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 
 // Helper to create basic ToJsonSchemaOptions
 const createMockOptions = (): ToJsonSchemaOptions => ({
@@ -38,17 +39,14 @@ Deno.test('OasRequestBody - Constructor', async t => {
   })
 
   await t.step('should create request body with all fields', () => {
+    const { ref } = toSchemaRefs(() => ({ User: new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) } }) }))
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('User creation request'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              name: new OasString(OasString.filler)
-            }
-          })
+          schema: ref('User')
         })
       },
       required: true,
@@ -65,7 +63,9 @@ Deno.test('OasRequestBody - Constructor', async t => {
   })
 
   await t.step('should create request body with multiple content types', () => {
+    const { ref } = toSchemaRefs(() => ({ Form: new OasObject({ ...OasObject.filler, properties: { field: new OasString(OasString.filler) } }) }))
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Multi-format request'),
       content: {
         'application/json': new OasMediaType({
@@ -78,12 +78,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
         }),
         'application/x-www-form-urlencoded': new OasMediaType({
           mediaType: 'application/x-www-form-urlencoded',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              field: new OasString(OasString.filler)
-            }
-          })
+          schema: ref('Form')
         })
       },
       required: true
@@ -97,6 +92,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
 
   await t.step('should create request body with required flag set to false', () => {
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Optional request'),
       content: {
         'application/json': new OasMediaType({
@@ -186,7 +182,7 @@ Deno.test('OasRequestBody - toSchema()', async t => {
 
   await t.step('should extract schema for custom media type', () => {
     const jsonSchema = new OasString({ ...OasString.filler, description: new Present('JSON schema') })
-    const xmlSchema = new OasObject({ ...OasObject.filler, description: new Present('XML schema') })
+    const xmlSchema = new OasString({ ...OasString.filler, description: new Present('XML schema') })
     const requestBody = new OasRequestBody({
       ...OasRequestBody.filler,
       content: {
@@ -259,13 +255,16 @@ Deno.test('OasRequestBody - toSchema()', async t => {
   })
 
   await t.step('should extract schema for multipart/form-data', () => {
-    const formSchema = new OasObject({
-      ...OasObject.filler,
-      properties: {
-        file: new OasString({ ...OasString.filler, format: new Present('binary') }),
-        filename: new OasString(OasString.filler)
-      }
-    })
+    const { ref } = toSchemaRefs(() => ({
+      Upload: new OasObject({
+        ...OasObject.filler,
+        properties: {
+          file: new OasString({ ...OasString.filler, format: new Present('binary') }),
+          filename: new OasString(OasString.filler)
+        }
+      })
+    }))
+    const formSchema = ref('Upload')
     const requestBody = new OasRequestBody({
       ...OasRequestBody.filler,
       content: {
@@ -285,6 +284,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
 
   await t.step('should convert request body with all fields to JSON', () => {
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('User creation'),
       content: {
         'application/json': new OasMediaType({
@@ -322,6 +322,7 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
 
   await t.step('should convert multiple content types properly', () => {
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Multi-format'),
       content: {
         'application/json': new OasMediaType({
@@ -414,21 +415,25 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
   const options = createMockOptions()
 
   await t.step('should handle file upload with multipart/form-data', () => {
+    const { ref, schemas } = toSchemaRefs(() => ({
+      Upload: new OasObject({
+        ...OasObject.filler,
+        properties: {
+          file: new OasString({ ...OasString.filler, format: new Present('binary') }),
+          filename: new OasString(OasString.filler),
+          description: new OasString(OasString.filler)
+        },
+        required: ['file', 'filename']
+      })
+    }))
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('File upload'),
       required: true,
       content: {
         'multipart/form-data': new OasMediaType({
           mediaType: 'multipart/form-data',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              file: new OasString({ ...OasString.filler, format: new Present('binary') }),
-              filename: new OasString(OasString.filler),
-              description: new OasString(OasString.filler)
-            },
-            required: ['file', 'filename']
-          })
+          schema: ref('Upload')
         }),
         'application/octet-stream': new OasMediaType({
           mediaType: 'application/octet-stream',
@@ -444,7 +449,8 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
     const schema = requestBody.toSchema('multipart/form-data')
     assertExists(schema)
-    assertEquals(schema.oasType, 'schema')
+    assertEquals(schema.oasType, 'ref')
+    assertEquals(schema.resolve(), schemas.Upload)
   })
 
   await t.step('should handle request body with OasRef schema', () => {
@@ -461,6 +467,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
     )
 
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Create user'),
       required: true,
       content: {
@@ -478,6 +485,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle request body with extension fields', () => {
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Extended request'),
       content: {
         'application/json': new OasMediaType({
@@ -499,64 +507,61 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
   })
 
   await t.step('should handle form-urlencoded request body', () => {
+    const { ref, schemas } = toSchemaRefs(() => ({
+      Login: new OasObject({
+        ...OasObject.filler,
+        properties: {
+          username: new OasString(OasString.filler),
+          password: new OasString(OasString.filler),
+          rememberMe: new OasString(OasString.filler)
+        },
+        required: ['username', 'password']
+      })
+    }))
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Form submission'),
       required: true,
       content: {
         'application/x-www-form-urlencoded': new OasMediaType({
           mediaType: 'application/x-www-form-urlencoded',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              username: new OasString(OasString.filler),
-              password: new OasString(OasString.filler),
-              rememberMe: new OasString(OasString.filler)
-            },
-            required: ['username', 'password']
-          })
+          schema: ref('Login')
         })
       }
     })
 
     const schema = requestBody.toSchema('application/x-www-form-urlencoded')
     assertExists(schema)
-    assertEquals(schema.oasType, 'schema')
+    assertEquals(schema.oasType, 'ref')
+    assertEquals(schema.resolve(), schemas.Login)
   })
 
   await t.step('should handle complex nested request body schema', () => {
+    const { ref, schemas } = toSchemaRefs(ref => ({
+      Customer: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler), email: new OasString(OasString.filler) } }),
+      Item: new OasObject({ ...OasObject.filler, properties: { productId: new OasString(OasString.filler), quantity: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) }) } }),
+      Order: new OasObject({
+        ...OasObject.filler,
+        properties: { customer: ref('Customer'), items: ref('Item') },
+        required: ['customer', 'items']
+      })
+    }))
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Order creation'),
       required: true,
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              customer: new OasObject({
-                ...OasObject.filler,
-                properties: {
-                  id: new OasString(OasString.filler),
-                  email: new OasString(OasString.filler)
-                }
-              }),
-              items: new OasObject({
-                ...OasObject.filler,
-                properties: {
-                  productId: new OasString(OasString.filler),
-                  quantity: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) })
-                }
-              })
-            },
-            required: ['customer', 'items']
-          })
+          schema: ref('Order')
         })
       }
     })
 
     const schema = requestBody.toSchema()
     assertExists(schema)
-    assertEquals(schema.oasType, 'schema')
+    assertEquals(schema.oasType, 'ref')
+    assertEquals(schema.resolve(), schemas.Order)
 
     const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, true)
@@ -564,19 +569,17 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
   })
 
   await t.step('should handle optional request body for PATCH operations', () => {
+    const { ref } = toSchemaRefs(() => ({
+      UserPatch: new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler), email: new OasString(OasString.filler) } })
+    }))
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Partial update'),
       required: false,
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              name: new OasString(OasString.filler),
-              email: new OasString(OasString.filler)
-            }
-          })
+          schema: ref('UserPatch')
         })
       }
     })
@@ -609,6 +612,7 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
 
   await t.step('should handle binary content types', () => {
     const requestBody = new OasRequestBody({
+      ...OasRequestBody.filler,
       description: new Present('Binary data upload'),
       required: true,
       content: {

@@ -75,8 +75,8 @@ own package with no import.
   `GoName.toFileName()` gives a name with no such rule:
   `MaintenanceWindows` is `maintenance_windows_file`.
 - **Two files of the package can declare one name, and the engine does
-  not see it.** A file knows its own definitions only. An inline type
-  named `BasketItem` beside a component `BasketItem` compiles to
+  not see it.** A file knows its own definitions only. A type that a
+  generator names `BasketItem` beside a component `BasketItem` compiles to
   `BasketItem redeclared in this block`. `go build` reports it.
 
 ## 3. Register
@@ -229,20 +229,9 @@ the position. `gen-go-json` solves this as follows:
 
 - `toGoJsonDeclaration(typeName)` returns the router for the declaration
   of a type. `toGoJsonType` is the router for a type position.
-- In a type position, an inline object declares a struct beside the
-  definition that uses it and renders its name. The name comes from the
-  schema's `stackTrail`: `toInlineTypeName` of this package gives it.
-- Look for that struct with `findInlineType`, not with
-  `context.findDefinition`, which compares the name and the file only:
-
-  ```ts fragment
-  findInlineType(context, { name, stackTrail: objectSchema.stackTrail, destinationPath }) ??
-    this.defineAndRegister({ identifier: createType(name), value: struct, destinationPath })
-  ```
-
-  A second walk of one schema gets the struct of the first. A name that
-  is the struct of another schema fails the run. Make the value of the
-  struct with `stackTrail: objectSchema.stackTrail`.
+- A type position never has an object, an enum or a union. From core 0.72
+  the parser makes each of them a component, and the position has a
+  `$ref`. Render the name of that model, as for each `$ref`.
 - `toIdentifierType` gives the kind of the definition: `type` or
   `alias`. The lint rule `skmtc/single-dispatch` allows a test of
   `schema.type` there.
@@ -264,4 +253,3 @@ the position. `gen-go-json` solves this as follows:
 | `The method '…' has no receiver` | Return `typeName` with `type: 'method'` from `toIdentifierType` |
 | A type renders with no methods | `GoMethodSet` got a copy of `definitions`. Give it the array itself |
 | A zero (`0`, `""`) is not sent | The field is a value with `omitzero`. A value that can be absent is a pointer |
-| `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name (section 11). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |

@@ -206,10 +206,10 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
                 type: 'INVALID_SCHEMA'
               })
 
-              return toSchemaV3({ schema: {}, stackTrail: st, context })
+              return context.extractSchema({ value: toSchemaV3({ schema: {}, stackTrail: st, context }), schema: {}, stackTrail: st })
             }
 
-            return toSchemaV3({ schema: items, stackTrail: st, context })
+            return context.extractSchema({ value: toSchemaV3({ schema: items, stackTrail: st, context }), schema: items, stackTrail: st })
           }),
           extensionFields,
           example: Maybe.fromUndefined(example),

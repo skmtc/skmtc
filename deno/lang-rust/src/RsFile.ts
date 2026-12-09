@@ -13,7 +13,6 @@ import {
 import { RsImport } from '@/src/RsImport.ts'
 import { RsIdentifier } from '@/src/RsIdentifier.ts'
 import { RsModule } from '@/src/RsModule.ts'
-import { RsNameScope } from '@/src/RsNameScope.ts'
 
 /** Constructor arguments for {@link RsFile}: the `Lang.createFile` shape. */
 export type RsFileArgs = {
@@ -75,13 +74,6 @@ export class RsFile extends CodeFileBase {
 
   /** The modules that the file declares, by {@link RsModule.mergeKey}. */
   modules: Map<string, RsModule> = new Map()
-
-  /**
-   * The names of the types that the file declares for inline schemas, by
-   * the place of each schema: see
-   * {@link import('@/src/defineInlineType.ts').defineInlineType}.
-   */
-  inlineNames: RsNameScope = new RsNameScope()
 
   notice: RsGeneratedNotice = new RsGeneratedNotice()
   standardUses: RsUseGroup = new RsUseGroup({ imports: this.imports, group: 'standard' })

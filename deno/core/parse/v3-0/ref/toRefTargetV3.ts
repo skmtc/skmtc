@@ -3,7 +3,7 @@ import type { StackTrail } from '@/context/StackTrail.ts'
 import type { ComponentsEntry } from '@/oas/components/Components.ts'
 import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
-import { toOptionalSchemasV3 } from '@/parse/v3-0/schema/toSchemasV3.ts'
+import { type toOptionalSchemasV3, toSchemaV3 } from '@/parse/v3-0/schema/toSchemasV3.ts'
 import { toOptionalParametersV3 } from '@/parse/v3-0/parameter/toParameterV3.ts'
 import { toOptionalResponsesV3 } from '@/parse/v3-0/response/toResponseV3.ts'
 import { toRequestBodiesV3 } from '@/parse/v3-0/requestBody/toRequestBodiesV3.ts'
@@ -54,7 +54,15 @@ export const toRefTargetV3 = ({ refType, name, value, stackTrail, context }: ToR
   switch (refType) {
     case 'schema':
       return isRawEntry<SchemaEntry>(value)
-        ? toOptionalSchemasV3({ schemas: { [name]: value }, stackTrail, context })?.[name]
+        ? // The target is a schema of its own, as a component schema is: it does not become one.
+          tryParseAt({
+            stackTrail,
+            key: name,
+            context,
+            type: 'INVALID_SCHEMA',
+            parent: value,
+            fn: schemaTrail => toSchemaV3({ schema: value, stackTrail: schemaTrail, context })
+          })
         : undefined
     case 'parameter':
       return isRawEntry<ParameterEntry>(value)

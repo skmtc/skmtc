@@ -102,6 +102,12 @@ const response = this.insertNormalizedModel(PeerProjection, {
 this.responseName = response.identifier.name   // the NAME is yours; the definition is theirs
 ```
 
+From core 0.72 the parser makes each inline object, enum, union and
+intersection a component. The body of `POST /users` is then a `$ref` to
+`CreateApiUsersBody`, and `insertNormalizedModel` passes it on as a model
+with that name. `fallbackName` names what stays inline: an array, a scalar,
+and the object that `toParametersObject()` builds.
+
 A snippet inserts through `context`, with the path of the file it
 renders into:
 `context.insertNormalizedModel(PeerProjection, { schema, fallbackName, destinationPath })`.

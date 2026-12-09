@@ -183,10 +183,13 @@ const parse = (openapi: string) => {
 
 /** The single property name of a marked schema: the media type it came from. */
 const markOf = (schema: OasSchema | OasRef<'schema'> | undefined): string | undefined => {
-  if (!schema || schema.isRef() || schema.type !== 'object') {
+  // The parser extracts an inline object, so the position has a ref to it.
+  const resolved = schema?.isRef() ? schema.resolve() : schema
+
+  if (!resolved || resolved.type !== 'object') {
     return undefined
   }
-  return Object.keys(schema.properties ?? {})[0]
+  return Object.keys(resolved.properties ?? {})[0]
 }
 
 const toOperation = (document: OasDocument, method: string, path: string): OasOperation => {

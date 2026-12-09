@@ -294,7 +294,7 @@ Deno.test('toOperationV3 - operation with requestBody', () => {
       required: true,
       content: {
         'application/json': {
-          schema: { type: 'object' }
+          schema: { type: 'string' }
         }
       }
     },
@@ -486,7 +486,7 @@ Deno.test('toOperationsV3 - operation with all optional fields', () => {
     requestBody: {
       content: {
         'application/json': {
-          schema: { type: 'object' }
+          schema: { type: 'string' }
         }
       }
     },
@@ -572,7 +572,7 @@ Deno.test('toOperationsV3 - real-world example with nested paths', () => {
         requestBody: {
           content: {
             'application/json': {
-              schema: { type: 'object' }
+              schema: { type: 'string' }
             }
           }
         },

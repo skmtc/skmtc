@@ -89,8 +89,6 @@ export { PySubscript, type PySubscriptArgs } from '@/src/PySubscript.ts'
 
 export { snakeCase } from '@/src/snakeCase.ts'
 export { PyNameScope } from '@/src/PyNameScope.ts'
-export { toInlineClassName } from '@/src/toInlineClassName.ts'
-export { findInlineClass, type FindInlineClassArgs } from '@/src/findInlineClass.ts'
 export { sanitizeIdentifier } from '@/src/sanitizeIdentifier.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { toModuleName, type ToModuleNameArgs } from '@/src/toModuleName.ts'

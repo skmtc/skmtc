@@ -13,7 +13,7 @@ export type JavaSealedInterfaceArgs = {
   annotations?: JavaListItem<Stringable>[]
   /** Each type that implements the interface. A sealed interface has one or more. */
   permits: JavaListItem<Stringable>[]
-  /** What the interface declares: a nested type, the nested types of its file. */
+  /** What the interface declares: a type. */
   members?: JavaBlockItem[]
 }
 

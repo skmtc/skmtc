@@ -42,9 +42,12 @@ const toDocument = ({ paths = {}, schemas = {} }: DocumentParts) =>
     'names document'
   )
 
-const post = (properties: Record<string, unknown> = {}) => ({
+/** A schema that stays inline: the parser extracts an inline object, and leaves an array of strings where it is. */
+const inlineList = { type: 'array', items: { type: 'string' } }
+
+const post = () => ({
   post: {
-    requestBody: { content: { 'application/json': { schema: { type: 'object', properties } } } },
+    requestBody: { content: { 'application/json': { schema: inlineList } } },
     responses: { '204': { description: 'Done' } }
   }
 })
@@ -136,7 +139,7 @@ const toModel = ({ base, toName = name => name, toPath, inline }: ModelNaming) =
       const properties = value.isRef() || value.type !== 'object' ? {} : (value.properties ?? {})
 
       this.inlines = Object.entries(properties).flatMap(([key, property]) => {
-        if (inline === undefined || property.isRef() || property.type !== 'object') {
+        if (inline === undefined || property.isRef() || property.type !== 'array') {
           return []
         }
 
@@ -576,9 +579,9 @@ Deno.test('Lang.oneDeclarationPerFile - none: no counter, and the two files are 
 // schema before it gets to the component.
 const inlineClash = toDocument({
   schemas: {
-    Transfer: { type: 'object', properties: { amount: { type: 'object', properties: {} } } },
+    Transfer: { type: 'object', properties: { amount: inlineList } },
     TransferAmount: { type: 'string' },
-    Account: { type: 'object', properties: { owner: { type: 'object', properties: {} } } }
+    Account: { type: 'object', properties: { owner: inlineList } }
   }
 })
 
@@ -707,10 +710,23 @@ Deno.test('generate.deduplicate - a document with no clash gives the bytes of co
     operation: toUniqueOperation((_operation, name) => `@/operations/${encodeURIComponent(name)}.txt`)
   })
 
+  // The parser extracts each inline schema, and each is one more model with a
+  // file of its own. The files of 0.64.3 are the others.
+  const components = new Set(Object.keys(input.components?.schemas ?? {}))
+  const ofMain = (artifacts: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(artifacts).filter(([path]) => {
+        const [, model] = /^src\/models\/(.+)\.generated\.txt$/.exec(path) ?? []
+
+        return model === undefined || components.has(model)
+      })
+    )
+
   assertEquals(toIssues(fromSubject, 'DUPLICATE_NAME'), [])
   assert(Object.keys(fromSubject.artifacts).length > 100)
-  assertEquals(await toSha256(fromSubject.artifacts), REMOTE_COM_ON_MAIN)
-  assertEquals(await toSha256(fromName.artifacts), REMOTE_COM_ON_MAIN)
+  assert(Object.keys(fromSubject.artifacts).length > Object.keys(ofMain(fromSubject.artifacts)).length)
+  assertEquals(await toSha256(ofMain(fromSubject.artifacts)), REMOTE_COM_ON_MAIN)
+  assertEquals(await toSha256(ofMain(fromName.artifacts)), REMOTE_COM_ON_MAIN)
 })
 
 /**
@@ -849,7 +865,7 @@ Deno.test('generate.deduplicate - an inline definition and an operation in one s
   const result = runBothWays({
     input: toDocument({
       paths: { '/orders': post() },
-      schemas: { Holder: { type: 'object', properties: { orders: { type: 'object', properties: {} } } } }
+      schemas: { Holder: { type: 'object', properties: { orders: inlineList } } }
     }),
     model: toModel({ base: FolderSnippet, toName: () => 'post', toPath: () => '@/api/models.txt', inline: 'claimInlineName' }),
     operation: toOperationProjection({

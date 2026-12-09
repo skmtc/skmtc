@@ -348,7 +348,7 @@ Deno.test('OasRef', async t => {
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
-            schema: new OasObject(OasObject.filler)
+            schema: new OasString(OasString.filler)
           })
         }
       })

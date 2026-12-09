@@ -207,7 +207,7 @@ generation.
 | `ScalaMethod({ parameters, result, body })` | `( … ): Result =` and the body |
 | `ScalaChain({ receiver, calls })` | A value, and a call on each line below it |
 | `ScalaGeneric({ name, arguments })` | `List[Pet]`, `Map[String, Json]` |
-| `ScalaQualified({ qualifier, name })` | `Order.ShipTo` |
+| `ScalaQualified({ qualifier, name })` | `Pet.Cat` |
 | `ScalaOption({ type, optional })` | `Option[String]`, or `String` |
 | `ScalaDoc({ description?, params? })` | A comment with `@param` lines, or nothing |
 
@@ -242,41 +242,19 @@ An item that is `undefined` or `null` is absent. `ScalaClass`,
 An object with properties is a case class in its declaration, and only a
 name in a type position. A string with values is an enum in its
 declaration, and only a name in a type position. A union with a
-discriminator is an enum of the same two forms. The router contract has
-no argument for the position. `gen-scala-circe` solves this as follows:
+discriminator is an enum of the same two forms. These rules apply:
 
-- `toScalaCirceValue(place)` returns the router for one place. A
-  `ScalaCircePlace` has three fields. `scope` declares a type that the
-  schema needs. `name` is the name of that type. `declares` is the kind
-  of the declaration that has the schema as its value. In a type
-  position, `declares` is absent.
-- In a type position, an inline object or an inline enum declares its
-  type in the scope. It renders the name that the scope gives.
+- A type position never has an object, an enum or a union. From core
+  0.72 the parser makes each of them a component, and the position has a
+  `$ref`. Render the name of that model, as for each `$ref`.
+- Thus only the schema of a model is a declaration. The router of the
+  model renders it as a case class, an enum or a type alias.
 - A case of a union has the name of its model (`Pet.Cat`). Inside the
   enum that name is the case. Thus the type of its value has the package
   before it: `case Cat(value: orders.Cat)`. `toPackageName` gives the
   package of the file of the model.
-- **The scope of a property is the companion of its class**
-  (`CompanionScope`). The type of the inline property `ship_to` of
-  `Order` is `Order.ShipTo`. No component can have that name, so an
-  inline type never clashes with a component. Two classes can each have
-  a `ShipTo`. The companion declares the type after its codecs. The type
-  of an inline property of `ShipTo` is in the companion of `ShipTo`.
-- **The scope of a schema that no class holds is its file**
-  (`FileScope`). Such a schema is the items of a type alias. The body,
-  the response and a parameter of an operation are too. The name comes from
-  the definition that uses the type: `BatchesItem`,
-  `CreateApiOrdersBody`.
-- An array passes the place on with `Item` after the name, and a map
-  with `Value`.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
-- A generator can write types of its own (the parameters of a method).
-  It calls `toScalaCirceValue` with a `FileScope` of its own file.
-
-A model projection of this shape declares no `schemaToValueFn` and no
-`createIdentifier`: an inline schema needs a scope, which
-`insertNormalizedModel` does not pass.
 
 ## 12. Pitfalls
 
@@ -287,7 +265,6 @@ A model projection of this shape declares no `schemaToValueFn` and no
 | `Generated class X differs only in case from Y` | Two components give names that differ only in case (`imagedata` and `ImageData`). Give one of them another name in the document or with an overlay, or change `toIdentifierName` in a clone |
 | `… does not take type parameters`, in every file | A model has the name of a type that the files read with no package (`Either`, `Option`). Add the name to `reservedNames` |
 | `value values is not a member of …` | A case of an enum has the name of the enum, and hides it in the companion. Put the name of the enum in the `ScalaNameScope` of its cases |
-| A type in a companion is read in place of a model | An inline type of a class has the name of a model that the same class refers to (`Order.Address` and `Address`). Move the inline schema to `components.schemas`, or change `toPropertyTypeName` in a clone |
 | `type Cat is not a member of <root>` | The files are in no package, and a case of a union cannot name its model there. Add a folder below `scala` to `basePath` |
 | A class renders with no methods | `ScalaClass` got a copy of `definitions`. Give it the array itself |
 | A body is one level too shallow, and the compiler reads it as another block | The template wrote the indentation. Wrap the nested producer in `ScalaIndented` |

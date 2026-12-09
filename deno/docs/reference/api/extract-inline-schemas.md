@@ -1,0 +1,249 @@
+# extractInlineSchemas
+
+> A step for before generation. It moves each inline schema that needs a
+> name into `components.schemas`, and puts a `$ref` to the schema in its
+> place.
+
+A generator gets a component as a model with a `ref`. It gets an inline
+schema as a value with no name, and each generator must then make a name
+for it. After this step, an inline object, enum, union or intersection is a
+component, and each generator gets it with the same `ref`.
+
+No host calls this step yet. `skmtc generate` and the server do not use it.
+
+## The parser extracts, and the step writes the result
+
+The parser extracts these schemas in each run, when it reads a document.
+Thus a generator gets an object, enum, union or intersection as a model,
+with or without this step. The parser changes only the parsed document, and
+not the document that you gave.
+
+This step has no rules of its own. It runs the parser, and reads which
+positions the parser gave a `$ref` and with which key. It then writes the
+same change into a copy of the document, and as an Overlay. Call it when you
+need the changed document or the Overlay.
+
+The parser extracts some schemas that the step cannot write, because they
+have no position in the document:
+
+- **A schema of a merged `allOf`.** The parser merges the members of an
+  `allOf` into one schema. An inline property of that schema is in a
+  member, or in the target of a `$ref` member. The schema itself does not
+  have it.
+- **A schema below a wrapper with one member.** The parser reads `anyOf`
+  with an object and `{ type: 'null' }` as that object. Its position for a
+  property of the object has no member index.
+- **A schema in `unevaluatedProperties`.** The parser reads the keyword as
+  `additionalProperties`.
+- **A member of a union whose index the parser changes.** The parser takes
+  `{ type: 'null' }` out of a union, and reads a union in a union as one
+  union. The index of a member in the parsed union is then not its index in
+  the document.
+
+The parser makes each of these a component in each run, with the same key.
+The document and the Overlay of the step do not have them.
+
+The step also leaves these schemas in place:
+
+- **A schema with a parse error at or below it.** The step then does not
+  change the position of the issue. The parser removes the same operations
+  and components with and without the step.
+- **An `enum` that is the schema of `*/*`.** A string or a number under
+  `*/*` is not a JSON body. The parser makes the `enum` a component, and
+  still reads the body as that string or number. In the document, a `$ref`
+  under `*/*` is a JSON body. Thus the step does not write one there.
+
+An issue in an extracted schema is at the position where the author wrote
+the schema.
+
+The parser can remove an operation, a webhook, a parameter of a path item
+or a component. It then also removes the schemas that it extracted from
+it. If another place has a `$ref` to one of those schemas, the parser
+removes that place too.
+
+A union with `type` or `properties` next to its `oneOf` or `anyOf` has one
+more difference. The parser merges those keywords into each member, and
+reads the result. After the step, each member is a `$ref`, and the parser
+makes a second component from the merged member. Its key has a counter:
+`Pet_oneOf_02` next to `Pet_oneOf_0`.
+
+## Source
+
+`skmtc/deno/core/extract/extractInlineSchemas.ts`
+
+## Signature
+
+Import it from `@skmtc/core/extractInlineSchemas`.
+
+```ts fragment
+export const extractInlineSchemas: (args: {
+  document: OpenAPIV3.Document
+}) => {
+  document: OpenAPIV3.Document
+  overlay: ExtractionOverlay | undefined
+  extracted: { key: string; pointer: string }[]
+}
+```
+
+## Parameters
+
+### `document`
+
+An OpenAPI 3.0, 3.1 or 3.2 document, as plain JSON. The step does not change
+it. Convert a Swagger 2 document first.
+
+The step reads the document as a file has it. One object at two places
+moves from each place. A document that has an object inside itself stops
+the step with an error. Write such a cycle as a `$ref`.
+
+## Result
+
+### `document`
+
+A copy of the document, with each schema that the step moved as a component.
+
+### `overlay`
+
+An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.1.0.html) of
+version 1.1 that makes the same change to the document that you gave. It is
+`undefined` when the step moved nothing. Each schema has four actions:
+
+1. `update` adds an empty component with the key.
+2. `copy` copies the schema into the component.
+3. `remove` removes each member of the schema in its old place.
+4. `update` puts the `$ref` in the old place.
+
+A `$ref` can point to a place below a schema that moves. The step gives it
+the place that its target moves to:
+`#/components/schemas/GetApiUsersResponse/properties/address`. The step
+reads a `$ref` with percent escapes (`%7Bid%7D`) as the pointer that it
+names. The Overlay has one `update` for each such `$ref`, before the actions
+of the schemas.
+
+The actions hold no schema. An edit to a schema in the source document does
+not make the Overlay wrong. A schema that the source document adds or
+removes does.
+
+The Overlay applies to the document that you gave to the step. If you
+converted a Swagger 2 document first, the Overlay does not apply to the
+Swagger 2 file.
+
+### `extracted`
+
+One entry for each schema that the step moved, in the order of the parse: a
+schema comes after the schemas below it. `key` is its key in
+`components.schemas`. `pointer` is the JSON pointer of its old place. A
+schema that the parser removed has no entry.
+
+## Which schemas the parser reads
+
+The parser reads each position of the document that holds a schema. These
+are the parameters, request bodies, responses and headers of `paths` and
+of webhooks. The entries of `components` and the schemas below all of
+those are positions too. A
+parameter, a request body, a response or a header that is a `$ref` stays as
+it is. A `$ref` with keywords next to it stays a `$ref` too.
+
+## Which schemas move
+
+| Schema | Moves |
+| --- | --- |
+| An object. A map and an object with no properties are objects too. | Yes |
+| An `enum` with two values or more | Yes |
+| A union: `oneOf` or `anyOf` with two members or more, not counting `{ type: 'null' }` | Yes |
+| An intersection | Yes |
+| A scalar | No |
+| An array. The parser reads its `items`. | No |
+| A schema with no type and no `properties` | No |
+| An `enum` with one value, and an `enum` of booleans | No |
+| A `$ref`, with or without keywords next to it | No |
+| A schema in `components.schemas` itself | No |
+| A schema that a `$ref` of the document points at | No |
+
+A `$ref` can point at an inline schema:
+`#/components/schemas/Pet/properties/owner`. That schema is already a model,
+the target of the `$ref`. It does not become a component. The parser puts
+the same `$ref` in its place, so `Pet` and each other schema with that
+`$ref` use one model. A schema below it moves, with a key from its pointer:
+`Pet_properties_owner_properties_home`.
+
+A parse error in that schema has the effect of an error in a component. The
+parser removes the schema and each place that uses it. The operation or
+component that has the schema is one of those places. Without the `$ref`,
+the schema of a response is inline, and the parser removes only the
+property that has the error. With a `$ref` to it from a second operation,
+the parser removes the two operations.
+
+The parser parses the schema first, and decides from the result. Thus the
+rule is about what the schema is, and not about how its author wrote it:
+
+- `anyOf` with an object and `{ type: 'null' }` is an object that can be
+  null, and moves. So does `oneOf` or `allOf` with one object.
+- `anyOf` with a `$ref` and `{ type: 'null' }` is a `$ref`, and stays.
+- An `allOf` that the parser merges into an object is an object, and moves.
+  One that it merges into a string stays.
+- A key of `settings.parse` can make the parser read a schema as another
+  kind. The rule then applies to that kind.
+
+## Keys
+
+| Place | Key |
+| --- | --- |
+| The request body of `POST /users` | `CreateApiUsersBody` |
+| The response of the primary success code | `CreateApiUsersResponse` |
+| Another response | `CreateApiUsers404Response`, `CreateApiUsersDefaultResponse` |
+| A second media type of one body | `CreateApiUsersBodyMultipartFormData` |
+| A parameter of an operation | `ListApiUsersStatusParam` |
+| A parameter of a path item | `ApiUsersIdStatusParam` |
+| A header of a response | `ListApiUsersResponseXRateLimitHeader` |
+| `components.parameters.Filter` | `FilterParam` |
+| `components.headers.RateLimit` | `RateLimitHeader` |
+| `components.requestBodies.User` | `UserBody` |
+| `components.responses.NotFound` | `NotFoundResponse` |
+| A schema below another | `CreateApiUsersBody_properties_address` |
+| The items of an array that is a response | `GetApiUsersResponse_items` |
+
+- The name of the operation is that of `toEndpointNameOf`, with a capital
+  first letter.
+- The primary success code is the one that `toSuccessResponseCode` gives.
+- When a body has two media types or more, one keeps the plain key. The
+  step looks for `application/json`, then for a media type that is JSON,
+  then for `*/*`. If the body has none of them, its first media type keeps
+  the plain key.
+- A media type that does not keep the plain key adds its name. `*/*` has
+  no letters, so it adds `Any`: `CreateApiUsersBodyAny`.
+- The `itemSchema` of a 3.2 media type adds `Item`:
+  `GetApiEventsResponseItem`.
+- A schema below another has the key of that one, and then its steps, as
+  `toModelName` joins a pointer.
+- A step that has a character other than a letter or a digit gets a hash.
+  Thus `user_id` and `userId` give two keys.
+- A key that a component of the document has gets a counter:
+  `CreateApiUsersBody2`. So does a key that two positions want.
+- A schema below a body, a response or a parameter has the key that this
+  one gets. Below `CreateApiUsersBody2`, the key is
+  `CreateApiUsersBody2_properties_address`.
+- A body that stays in place keeps its key too. An array stays, and its
+  items get `GetApiUsersResponse_items`. No other body then gets
+  `GetApiUsersResponse`.
+- A key has 120 bytes at most, as UTF-8. A generator names a file after a
+  model, and a file name has 255 bytes at most.
+- A longer key keeps its first part and its last steps, as many as fit. It
+  has a hash of the whole key between them:
+  `CreateApiV1AccountsAccountBody_1kq1kgs_properties_treasury_properties_tosAcceptance`.
+- A key can have a `/`, a `~` or a `%` in it. The name of a component can
+  have one, and so can a response code such as `4XX/5XX`. The `$ref` to the
+  key has `~1`, `~0` or `%25` in that place.
+- The counter has no mark before it. If a component has the key
+  `Pet_properties_a`, the property `a` of `Pet` gets `Pet_properties_a2`.
+  A property `a2` of `Pet` then gets `Pet_properties_a22`.
+- A parameter has the name that its `name` gives, and not its `in`.
+
+A generator names the component as it names each component: its
+`toIdentifierName` gets the `ref`. To give a schema another key, move it
+into `components.schemas` in an Overlay of your own, before this step.
+
+## Stability
+
+The same document gives the same result. A document that the step has read
+gives itself back, with nothing in `extracted`.

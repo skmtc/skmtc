@@ -12,6 +12,9 @@ import { OasString } from '@/oas/string/String.ts'
 import { OasUnion } from '@/oas/union/Union.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
+import { OasRef } from '@/oas/ref/Ref.ts'
+import type { CustomValue } from '@/dsl/CustomValue.ts'
 
 // Each `allOf`/`oneOf`/`anyOf` member is normalized with the 3.1 rules as it
 // enters the merge. The documents here use 3.1 encodings inside merged
@@ -42,6 +45,10 @@ const parseSchemas = (schemas: Record<string, unknown>) =>
     paths: {},
     components: { schemas }
   })
+
+/** The schema at a position. The parser extracts an inline intersection or object, so the position has a ref to it. */
+const toResolved = (schema: OasSchema | OasRef<'schema'> | CustomValue | undefined) =>
+  schema instanceof OasRef ? schema.resolve() : schema
 
 Deno.test('merge member normalization', async t => {
   await t.step('keeps WebSearchPlugin.user_location and every schema', () => {
@@ -80,13 +87,16 @@ Deno.test('merge member normalization', async t => {
     assertEquals(errors, [])
     assertEquals(Object.keys(schemas).sort(), [
       'ChatRequest',
+      'ChatRequest_properties_plugins_items',
+      'ChatRequest_properties_plugins_items_oneOf_1',
       'WebSearchPlugin',
+      'WebSearchPlugin_properties_userLocation1b53x5s',
       'WebSearchUserLocation'
     ])
 
     const plugin = schemas.WebSearchPlugin
     assert(plugin instanceof OasObject)
-    const userLocation = plugin.properties?.user_location
+    const userLocation = toResolved(plugin.properties?.user_location)
     assert(userLocation instanceof OasObject)
     assertEquals(userLocation.nullable, true)
     assertEquals(userLocation.description, new Present('Approximate location'))
@@ -170,7 +180,7 @@ Deno.test('merge member normalization', async t => {
 
     assertEquals(errors, [])
     assert(schemas.Event instanceof OasObject)
-    const location = schemas.Event.properties?.location
+    const location = toResolved(schemas.Event.properties?.location)
     assert(location instanceof OasObject)
     assertEquals(location.nullable, true)
     assertEquals(location.description, new Present('Where'))
@@ -241,7 +251,7 @@ Deno.test('merge member normalization', async t => {
 
     assertEquals(errors, [])
     assert(schemas.A instanceof OasObject)
-    for (const property of [schemas.A.properties?.p, schemas.A.properties?.q]) {
+    for (const property of [schemas.A.properties?.p, schemas.A.properties?.q].map(toResolved)) {
       assert(property instanceof OasString)
       assertEquals(property.nullable, true)
       assertEquals(property.description, new Present('x'))

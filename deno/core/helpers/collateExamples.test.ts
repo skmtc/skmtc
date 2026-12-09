@@ -15,7 +15,7 @@ import { OasArray } from '../oas/array/Array.ts'
 import { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { OasUnion } from '../oas/union/Union.ts'
 import { OasUnknown } from '../oas/unknown/Unknown.ts'
-import type { OasSchema } from '../oas/schema/Schema.ts'
+import type { OasSchema, OasFlatSchema } from '../oas/schema/Schema.ts'
 import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('collateExamples - returns undefined for undefined schema', () => {
@@ -35,7 +35,7 @@ Deno.test('collateExamples - an object past the limit is left out, and its sibli
     ...OasObject.filler,
     properties: {
       before: new OasInteger({ ...OasInteger.filler, example: new Present(1) }),
-      deep: new OasObject({ ...OasObject.filler, properties: { leaf: new OasString({ ...OasString.filler, example: new Present('leaf') }) } }),
+      deep: toCyclicRef({ Deep: new OasObject({ ...OasObject.filler, properties: { leaf: new OasString({ ...OasString.filler, example: new Present('leaf') }) } }) }, 'Deep'),
       after: new OasInteger({ ...OasInteger.filler, example: new Present(2) })
     }
   })
@@ -59,7 +59,8 @@ Deno.test('collateExamples - array items and union members past the limit give n
 
 Deno.test('collateExamples - a union skips a member past the limit', () => {
   const leaf = new OasString({ ...OasString.filler, example: new Present('leaf') })
-  const schema = new OasUnion({ ...OasUnion.filler, members: [new OasObject({ ...OasObject.filler, properties: { leaf } }), leaf] })
+  const deep = toCyclicRef({ Deep: new OasObject({ ...OasObject.filler, properties: { leaf } }) }, 'Deep')
+  const schema = new OasUnion({ ...OasUnion.filler, members: [deep, leaf] })
 
   assertEquals(collateExamples({ objectSchema: schema, depth: 14 }), 'leaf')
 })
@@ -90,7 +91,7 @@ Deno.test('collateExamples - an intersection keeps the members that are not past
 /** Models `M1` to `M<length>`, each with an `id` and a ref to the next model in `next`. */
 const toModelChain = (
   length: number,
-  toNext: (ref: OasRef<'schema'>) => OasSchema | OasRef<'schema'>
+  toNext: (ref: OasRef<'schema'>) => OasFlatSchema | OasRef<'schema'>
 ) => {
   const schemas: Record<string, OasSchema> = {}
 
@@ -227,16 +228,16 @@ Deno.test('collateExamples - returns undefined for object with no examples', () 
 })
 
 Deno.test('collateExamples - collates array example from items', () => {
-  const schema = new OasArray({
-    ...OasArray.filler,
-    items: new OasObject({
+  const schemas = {
+    Item: new OasObject({
       ...OasObject.filler,
       properties: {
         id: new OasInteger({ ...OasInteger.filler, example: new Present(1) }),
         name: new OasString({ ...OasString.filler, example: new Present('Item') })
       }
     })
-  })
+  }
+  const schema = new OasArray({ ...OasArray.filler, items: toCyclicRef(schemas, 'Item') })
 
   const result = collateExamples({ objectSchema: schema, depth: 0 })
 
@@ -294,22 +295,12 @@ Deno.test('collateExamples - returns undefined for union with no examples', () =
 })
 
 Deno.test('collateExamples - handles nested objects', () => {
-  const schema = new OasObject({
-    ...OasObject.filler,
-    properties: {
-      user: new OasObject({
-        ...OasObject.filler,
-        properties: {
-          profile: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              name: new OasString({ ...OasString.filler, example: new Present('John') })
-            }
-          })
-        }
-      })
-    }
-  })
+  const schemas: Record<string, OasSchema> = {}
+
+  schemas.Profile = new OasObject({ ...OasObject.filler, properties: { name: new OasString({ ...OasString.filler, example: new Present('John') }) } })
+  schemas.User = new OasObject({ ...OasObject.filler, properties: { profile: toCyclicRef(schemas, 'Profile') } })
+
+  const schema = new OasObject({ ...OasObject.filler, properties: { user: toCyclicRef(schemas, 'User') } })
 
   const result = collateExamples({ objectSchema: schema, depth: 0 })
 
@@ -323,25 +314,12 @@ Deno.test('collateExamples - handles nested objects', () => {
 })
 
 Deno.test('collateExamples - increments depth for nested structures', () => {
-  const schema = new OasObject({
-    ...OasObject.filler,
-    properties: {
-      level1: new OasObject({
-        ...OasObject.filler,
-        properties: {
-          level2: new OasString({ ...OasString.filler, example: new Present('deep') })
-        }
-      })
-    }
-  })
+  const schemas = { Level1: new OasObject({ ...OasObject.filler, properties: { level2: new OasString({ ...OasString.filler, example: new Present('deep') }) } }) }
+  const schema = new OasObject({ ...OasObject.filler, properties: { level1: toCyclicRef(schemas, 'Level1') } })
 
-  const result = collateExamples({ objectSchema: schema, depth: 13 })
-
-  assertEquals(result, {
-    level1: {
-      level2: 'deep'
-    }
-  })
+  // The ref to `Level1` is one level, and `Level1` is the next: `level2` is three levels below `schema`.
+  assertEquals(collateExamples({ objectSchema: schema, depth: 12 }), { level1: { level2: 'deep' } })
+  assertEquals(collateExamples({ objectSchema: schema, depth: 13 }), undefined)
 })
 
 /**

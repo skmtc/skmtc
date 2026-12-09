@@ -1,6 +1,7 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import { Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
@@ -33,7 +34,7 @@ export type UnionFields = {
   /** Default value for the union */
   default: Maybe<JsonValue>
   /** Array of schemas that make up the union members */
-  members: (OasSchema | OasRef<'schema'>)[]
+  members: (OasFlatSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
 }
@@ -201,7 +202,7 @@ export class OasUnion extends OasBase {
   /**
    * Array of schemas or references to schemas that are part of the union.
    */
-  members: (OasSchema | OasRef<'schema'>)[]
+  members: (OasFlatSchema | OasRef<'schema'>)[]
 
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>

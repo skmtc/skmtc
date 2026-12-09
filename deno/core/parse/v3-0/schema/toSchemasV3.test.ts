@@ -1,3 +1,4 @@
+import { leaveAtPosition } from '@/test/mockParseContext.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toSchemaV3, toSchemasV3, toOptionalSchemasV3, toOptionalSchemaV3 } from './toSchemasV3.ts'
@@ -39,6 +40,8 @@ const createTestContext = (): ParseContextType =>
     logSkippedFields(): void {},
     logIssue(): void {},
     logIssueNoKey(): void {},
+    // A schema stays at its position: the test reads what the parser of that position gives.
+    extractSchema: leaveAtPosition,
     registerOasRef(): void {},
     stackTrail: {
       append: () => {},
@@ -770,8 +773,8 @@ Deno.test('toSchemaV3 - edge cases', async t => {
   })
 
   await t.step('should handle complex nested schema', () => {
-    const context = createTestContext()
-    const stackTrail = new StackTrail(['TEST'])
+    const context = realContext()
+    const stackTrail = new StackTrail(['components', 'schemas', 'Account'])
     const schema: OpenAPIV3.SchemaObject = {
       type: 'object',
       properties: {
@@ -795,25 +798,18 @@ Deno.test('toSchemaV3 - edge cases', async t => {
       context
     })
 
-    assertEquals(
-      result,
-      new OasObject({
-        ...OasObject.filler,
-        properties: {
-          user: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              name: new OasString(OasString.filler),
-              age: new OasNumber(OasNumber.filler)
-            }
-          }),
-          tags: new OasArray({
-            ...OasArray.filler,
-            items: new OasString(OasString.filler)
-          })
-        }
-      })
-    )
+    // The object below is a component, and its property has a ref to it. The array stays.
+    assert(result instanceof OasObject)
+    const user = result.properties.user
+    const tags = result.properties.tags
+
+    assert(user instanceof OasRef)
+    assertEquals(user.$ref, '#/components/schemas/Account_properties_user')
+    assert(tags instanceof OasArray)
+    assert(tags.items instanceof OasString)
+    assertEquals(context.extracted, [
+      { key: 'Account_properties_user', pointer: '#/components/schemas/Account/properties/user' }
+    ])
   })
 })
 

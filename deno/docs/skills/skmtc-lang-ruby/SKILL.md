@@ -110,8 +110,8 @@ above it.
   ```
 
   The engine registers this form for an inserted model. A generator
-  writes it only for a definition that it registers itself (an inline
-  class), and for a constant of a hand-written file
+  writes it only for a definition that it registers itself, and for a
+  constant of a hand-written file
   (`{ path: '@/client.rb', name: 'Service' }`).
 - A file with imports and no definition is a file of `autoload` lines.
   `gen-ruby-data` registers each model into `models.generated.rb` in
@@ -311,10 +311,6 @@ An item that is `undefined` or `null` is absent. `RubyBody` and
   string in double quotes. It escapes each `#`, so `#{…}` in a text of
   the document does not run as code. Use it for each key and each enum
   value.
-- `toInlineConstantName(stackTrail, owner?)` names an inline schema from
-  its place in the document: `OrderShipTo`. With the `stackTrail` of the
-  class that holds it, the name is the one inside that class: `ShipTo`.
-  Call it from `base.ts`, where each name of a generator is.
 
 ## 11. A declaration and a type position differ
 
@@ -339,23 +335,11 @@ place of a value, and `toString()` can render one of them:
   `isSupported` leaves such a model out, and a reference to it renders
   the schema of the model. One class has the rule for which models have
   a declaration (`RubyDataDeclaration`).
-- An inline object with properties is a class, which a member can only
-  name. Inside a class, that class holds it: `Order::Gift`, declared
-  below `Order` in the same file. A component cannot have that name, so
-  the property `amount` of `Transfer` and a component `TransferAmount`
-  never clash. The router passes the holder down (`RubyDataNest`).
-- An inline object with no class around it has a file of its own. The
-  body of a request is an example. The engine makes its declaration:
-  the producer calls `context.insertNormalizedModel` with the name of
-  `toInlineConstantName(stackTrail)`. The projection has the statics
-  `schemaToValueFn` and `createIdentifier` for this.
+- A type position never has an object, an enum or a union. From core
+  0.72 the parser makes each of them a component, and the position has
+  a `$ref`. Render the name of that model, as for each `$ref`.
 - A generator can write values of its own: the parameters, the body and
   the response of a method. It calls the exported `toRubyDataValue`.
-
-The engine finds the declaration of an inline schema by its name and its
-file only. Two inline schemas that give one name get one class, which is
-the class of the first. A check for this is the engine's job, so do not
-add one to a generator.
 
 ## 12. Pitfalls
 
@@ -374,7 +358,6 @@ add one to a generator.
 | `missing keyword` on `new` | The member has no default. A member that can be absent gets `defaultValue: new RubyNil()` |
 | A string of the document runs as code | The string was written into a template in quotes. Use `toStringLiteral` |
 | `JSON.generate` writes `"#<data Pet …>"` | A `Data` value has no `to_json` of its own. Give the class `as_json` and `to_json` |
-| A method has the class of another body as its `body` type | Two inline schemas that no class holds give one name. Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
 | `uninitialized constant …::OMIT` | The project does not have the hand-written `omit.rb`. Copy it from `base-files` of the generator |
 | `Cannot access 'ServiceBase' before initialization` | A file loaded `base.ts` before `Service.ts`. Keep `import './Service.ts'` as the first import of the entry (section 6) |
 
@@ -467,8 +450,6 @@ has classes that can change and `Net::HTTP`.
   the folder `models`. WorkOS has its models in the root module
   (`WorkOS::Organization`). Ours keeps a component `Error` or `Client`
   apart from the hand-written class of that name.
-- **An inline object is a class that its holder holds** (`Order::Gift`),
-  in the file of the holder. WorkOS has one class in each file.
 - **A map of models changes each value with `transform_values`.**
   WorkOS keeps a map as a plain `Hash`.
 - **An array or a map that can be absent stays `nil`.** WorkOS reads

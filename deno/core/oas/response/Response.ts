@@ -1,6 +1,7 @@
 import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
@@ -293,7 +294,7 @@ export class OasResponse extends OasBase {
    * when its schema is an object, array, union, intersection or `$ref`.
    * `undefined` when there is no such media type or it has no schema.
    */
-  toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined {
+  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined {
     return toContentSchema(this.content, mediaType)
   }
 

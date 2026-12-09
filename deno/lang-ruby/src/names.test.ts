@@ -1,5 +1,4 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { RubyConstantRef, RubyTopConstant } from '@/src/RubyConstant.ts'
 import { RubyFile } from '@/src/RubyFile.ts'
 import { RubyIdentifier } from '@/src/RubyIdentifier.ts'
@@ -14,7 +13,6 @@ import {
   createModule,
   toRubyEntityType
 } from '@/src/createIdentifier.ts'
-import { toInlineConstantName } from '@/src/toInlineConstantName.ts'
 import { RubyNamespace, RubyRootNamespace } from '@/src/RubyNamespace.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -128,24 +126,6 @@ Deno.test('RubyNamespace gives a module for each folder below the root', () => {
   assertEquals(new RubyNamespace('@/models/pet.rb').names, ['Models'])
   assertEquals(new RubyNamespace('models/v2-beta/pet.rb').names, ['Models', 'V2Beta'])
   assertEquals(new RubyNamespace('@/models/v2-beta/pet.rb').folder, 'models/v2-beta')
-})
-
-Deno.test('toInlineConstantName names an inline schema from its place in the document', () => {
-  const stackTrail = new StackTrail(['components', 'schemas', 'Order', 'properties', 'shipTo'])
-
-  assertEquals(toInlineConstantName(stackTrail), 'OrderShipTo')
-  assertEquals(toInlineConstantName(stackTrail.clone().append('items')), 'OrderShipToItem')
-})
-
-Deno.test('toInlineConstantName leaves out the frames of the owner', () => {
-  const owner = new StackTrail(['components', 'schemas', 'Order'])
-  const inside = owner.clone().append(['properties', 'shipTo'])
-  const outside = new StackTrail(['components', 'schemas', 'Tags', 'items'])
-
-  assertEquals(toInlineConstantName(inside, owner), 'ShipTo')
-  assertEquals(toInlineConstantName(inside.clone().append('items'), owner), 'ShipToItem')
-  // A schema that is not inside the owner keeps its whole name.
-  assertEquals(toInlineConstantName(outside, owner), 'TagsItem')
 })
 
 Deno.test('RubyFile writes the autoload of another folder in the module of that folder', () => {

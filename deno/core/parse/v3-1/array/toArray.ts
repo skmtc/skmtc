@@ -196,7 +196,7 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
             // `items` is optional in JSON Schema 2020-12: an array schema
             // without it has unknown items — `{}` falls through toSchemaV3
             // to OasUnknown.
-            return toSchemaV3({ schema: items ?? {}, stackTrail: st, context })
+            return context.extractSchema({ value: toSchemaV3({ schema: items ?? {}, stackTrail: st, context }), schema: items ?? {}, stackTrail: st })
           }),
           extensionFields,
           example: Maybe.fromUndefined(example),

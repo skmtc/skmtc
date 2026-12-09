@@ -1,6 +1,5 @@
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { CsFile } from '@/src/CsFile.ts'
 import { CsDefinition } from '@/src/CsDefinition.ts'
 import { CsIdentifier } from '@/src/CsIdentifier.ts'
@@ -16,7 +15,6 @@ import {
   toCsEntityType
 } from '@/src/createIdentifier.ts'
 import { csKeywords, csRecordMembers } from '@/src/keywords.ts'
-import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { toNamespaceName } from '@/src/toNamespaceName.ts'
 import { CsStringLiteral } from '@/src/CsStringLiteral.ts'
 
@@ -98,35 +96,6 @@ Deno.test('CsStringLiteral writes no character that ends a line in C#', () => {
   assertEquals(`${new CsStringLiteral(`a${lineEnds}b`)}`, '"a\\u0085\\u2028\\u2029b"')
   // Half of a surrogate pair is not a character.
   assertEquals(`${new CsStringLiteral(`a${String.fromCharCode(0xd800)}b`)}`, `"a${String.fromCharCode(0xfffd)}b"`)
-})
-
-Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
-  const toName = (frames: string[]) => toInlineTypeName(new StackTrail(frames))
-
-  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'shipTo']), 'OrderShipTo')
-  assertEquals(
-    toName(['components', 'schemas', 'Order', 'properties', 'lines', 'items']),
-    'OrderLinesItem'
-  )
-  assertEquals(
-    toName(['components', 'schemas', 'Order', 'properties', 'extra', 'additionalProperties']),
-    'OrderExtraValue'
-  )
-  // The trap: a property named `items` is a key, and not the keyword.
-  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'items']), 'OrderItems')
-  assertEquals(
-    toName(['paths', '/pets', 'post', 'requestBody', 'content', 'application/json', 'schema']),
-    'PetsPostBody'
-  )
-})
-
-Deno.test('toInlineTypeName keeps two keys with no letter and no digit apart', () => {
-  const toName = (key: string) =>
-    toInlineTypeName(new StackTrail(['components', 'schemas', 'Order', 'properties', key]))
-
-  assertEquals(toName('_'), 'OrderU95')
-  assertEquals(toName('-'), 'OrderU45')
-  assertEquals(toName(''), 'OrderEmpty')
 })
 
 Deno.test('CsIdentifier renders the head of each kind of declaration', () => {

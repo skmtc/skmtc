@@ -46,8 +46,8 @@ package root.
 - **A comment is above its declaration.** A definition reads the `doc` field of its value, which is
   a `ScalaDoc`. The fields of a class and the parameters of a method are `@param` lines of that
   comment.
-- **An inline type is a member of a companion.** `ScalaQualified` writes `Order.ShipTo`: the type of
-  an inline property, which the companion of its class declares. No model can have that name.
+- **A member of an object has a qualified name.** `ScalaQualified` writes `Pet.Cat`: a case of an
+  enum, as code outside the enum writes it.
 - **A method is a member of a class.** An Index is a class, and its members are the methods. Give
   the `definitions` array of the Index to a `ScalaClass`, which reads it when it renders. A member
   projection states `toIndex: () => TheIndex` and no `toExportPath`.

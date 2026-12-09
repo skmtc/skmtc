@@ -1,5 +1,4 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { SwiftFile } from '@/src/SwiftFile.ts'
 import { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
 import { SwiftImport } from '@/src/SwiftImport.ts'
@@ -15,7 +14,6 @@ import {
   createTypealias,
   toSwiftEntityType
 } from '@/src/createIdentifier.ts'
-import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 
 const toStringLiteral = (value: string): string => `${new SwiftStringLiteral(value)}`
@@ -149,48 +147,5 @@ Deno.test('SwiftFile refuses a re-export', () => {
     () => file.addReExports([{ mergeKey: () => 'a', merge: other => other, toString: () => '' }]),
     Error,
     'Swift has none'
-  )
-})
-
-Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
-  const words = { item: 'Item', value: 'Value', body: 'Body', response: 'Response' }
-  const toName = (frames: string[]) => toInlineTypeName(new StackTrail(frames), words)
-
-  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'shipTo']), 'OrderShipTo')
-  assertEquals(
-    toName(['components', 'schemas', 'Order', 'properties', 'lines', 'items']),
-    'OrderLinesItem'
-  )
-  // A key is never read as a keyword.
-  assertEquals(toName(['components', 'schemas', 'Order', 'properties', 'items']), 'OrderItems')
-  assertEquals(
-    toName(['components', 'schemas', 'Order', 'additionalProperties']),
-    'OrderValue'
-  )
-  assertEquals(toName(['components', 'schemas', 'Order', 'properties', '_']), 'OrderU95')
-  // A union has the name of its place, and a member has its number too.
-  assertEquals(
-    toName(['components', 'schemas', 'Order', 'properties', 'payment', 'oneOf']),
-    'OrderPayment'
-  )
-  assertEquals(toName(['components', 'schemas', 'Answer', 'anyOf', '3']), 'Answer3')
-})
-
-Deno.test('toInlineTypeName takes the words of a name from the generator', () => {
-  const words = { item: 'Element', value: 'Entry', body: 'Payload', response: 'Result' }
-  const toName = (frames: string[]) => toInlineTypeName(new StackTrail(frames), words)
-
-  assertEquals(
-    toName(['components', 'schemas', 'Order', 'properties', 'lines', 'items']),
-    'OrderLinesElement'
-  )
-  assertEquals(toName(['components', 'schemas', 'Order', 'additionalProperties']), 'OrderEntry')
-  assertEquals(
-    toName(['paths', '/pets', 'post', 'requestBody', 'content', 'application/json', 'schema']),
-    'PetsPostPayload'
-  )
-  assertEquals(
-    toName(['paths', '/pets', 'get', 'responses', '200', 'content', 'application/json', 'schema']),
-    'PetsGetResult200'
   )
 })

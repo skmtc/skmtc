@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-python",
-  "version": "0.1.19",
+  "version": "0.2.0",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -12,6 +12,6 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.71.0"
+    "@skmtc/core": "jsr:@skmtc/core@^0.72.0"
   }
 }

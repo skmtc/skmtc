@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.18.0
+version: 0.18.1
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -10,7 +10,7 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.71'
+    '@skmtc/core': '0.72'
     '@skmtc/lang-typescript': '0.20'
 ---
 
@@ -136,7 +136,7 @@ this table.** If the job is here, use what does it.
 | Merge an `allOf`, read `oneOf` and `anyOf` as a union, resolve each `$ref`, remove what a broken `$ref` holds | The parser. A `settings.parse` key (`allOf`, `anyOf`, `intersections`, `danglingRefs`) changes how it reads | A schema you render as it is, with no code that inspects, repairs, merges or compares schemas |
 | Choose the code for a schema type | Your **router**: one `switch (schema.type)` with a `never` default, which returns a producer | Each class reads typed fields from a narrowed schema. A new type is a compile error until it has a case and a class |
 | Build a model once, wherever it is used | `insertModel`, `toModelRef` | One definition and one import for each model. You hold its name |
-| Give an inline schema (a body, a parameters object, a response) a definition | `insertNormalizedModel` with a `fallbackName` | The model generator renders it. You hold its name |
+| Give an inline schema (a body, a parameters object, a response) a definition | `insertNormalizedModel` with a `fallbackName`. The parser makes an inline object, enum, union or intersection a component, so that schema arrives as a `$ref` with its own name | The model generator renders it. You hold its name |
 | Find a cycle, and the reference that must be lazy | `toModelRef` (`suspended`, `inCycle`) and `isReferencedBack` | No walk of the document and no set of visited schemas |
 | Write the imports of a file | `this.register({ imports })` for a library. Nothing for an insert | Imports that match what the file uses |
 | Know a name or a path before anything is built | The base's statics, `toIdentifierName` and `toExportPath`, in `base.ts`. Other files read `settings.identifier` and `settings.exportPath` | One place to change a name. Other generators find your definition |

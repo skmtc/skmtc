@@ -24,8 +24,7 @@
  *   {@link SwiftAttributes} and {@link SwiftDeprecated}. Each is a class
  *   that stores its parts and renders them in `toString()`.
  * - Names: {@link SwiftName}, {@link SwiftNameScope},
- *   {@link SwiftNestedTypes}, {@link SwiftFileTypes} and
- *   {@link toInlineTypeName}.
+ *   {@link SwiftNestedTypes} and {@link SwiftFileTypes}.
  *
  * Each module also has a path of its own (`@skmtc/lang-swift/SwiftName`).
  * A generator imports from those paths.
@@ -129,7 +128,6 @@ export { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 
 export { SwiftName } from '@/src/SwiftName.ts'
 export { SwiftNameScope } from '@/src/SwiftNameScope.ts'
-export { toInlineTypeName, type SwiftInlineWords } from '@/src/toInlineTypeName.ts'
 export {
   SwiftNestedTypes,
   SwiftFileTypes,

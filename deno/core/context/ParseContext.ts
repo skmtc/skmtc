@@ -33,20 +33,28 @@ import type {
 import type { ParseIssue } from '@/context/ParseIssue.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import { LogLineIssueArg } from '@/types/LogLine.ts'
-import type { OasRef } from '@/oas/ref/Ref.ts'
+import { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import type { OasIssueType } from '@/context/generateTypes.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 import {
+  fromModelKey,
   toRawRefTarget,
   toRefParts,
   toRefPathBucket,
   toRefPathSegments,
+  toRefPointer,
+  toWrittenSchemaRef,
   type RefParts
 } from '@/helpers/refFns.ts'
 import { Reach } from '@/parse/Reach.ts'
 import { toRefKey } from '@/parse/toRefKey.ts'
+import type { ExtractedSchema } from '@/extract/extractInlineSchemas.ts'
+import { fromJsonPointer, toJsonPointer, toPointersAbove } from '@/types/JsonPointer.ts'
+import { isAnyMediaType } from '@/oas/mediaType/jsonMediaType.ts'
+import { markScalarRef } from '@/oas/mediaType/scalarRefs.ts'
+import { type RootKey, toInlineSchemaKey } from '@/extract/toInlineSchemaKey.ts'
 import { toRefTargetV3 } from '@/parse/v3-0/ref/toRefTargetV3.ts'
 import { toRefTargetV3 as toRefTargetV31 } from '@/parse/v3-1/ref/toRefTargetV3.ts'
 import { toRefTargetV3 as toRefTargetV32 } from '@/parse/v3-2/ref/toRefTargetV3.ts'
@@ -62,7 +70,10 @@ import type { OasDialect } from '@/parse/toOasDialect.ts'
 import { isPlannedParse, setDocumentSource, type OperationPlace } from '@/oas/document/documentSource.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasPathItem } from '@/oas/pathItem/PathItem.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { emptyArray } from '@/helpers/empty.ts'
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { RefName } from '@/types/RefName.ts'
 
 // Re-exports kept here for backwards-compat with the previous flat
@@ -145,6 +156,76 @@ type ToDanglingAllOfMemberArgs = {
   /** The schema that holds the `allOf`. */
   stackTrail: StackTrail
 }
+
+/** A schema position as the document has it. */
+type RawSchema = OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject
+
+type ExtractSchemaArgs = {
+  /** The schema that the parser made from `schema`. */
+  value: OasSchema | OasRef<'schema'>
+  /** The schema at the position, as the document has it. */
+  schema: RawSchema
+  /** The trail of the position. */
+  stackTrail: StackTrail
+}
+
+type ToExtractedRefArgs = Omit<ExtractSchemaArgs, 'value'> & { value: OasSchema }
+
+type ToExtractedKeyAtArgs = Pick<Extracted, 'value' | 'schema' | 'pointer'> & {
+  /** The frames of the position, without those of the run. */
+  segments: readonly string[]
+}
+
+/** An `enum` with one value is a constant, and not a name. */
+const isEnum = (enums: Maybe<readonly unknown[]>): boolean =>
+  enums.valueOr(emptyArray).filter(value => value !== null).length > 1
+
+/** A schema that {@link ParseContext.extractSchema} made a component. */
+type Extracted = ExtractedSchema & {
+  /** The schema as the document has it, to build it again in a run that gives files early. */
+  schema: RawSchema
+  value: OasSchema
+}
+
+/** A string or a number: under `*\/*` a body of one is not read as JSON. */
+const isScalar = (value: OasSchema): boolean => value.type === 'string' || value.type === 'integer' || value.type === 'number'
+
+/** True when `pointer` is the `schema` of a `*\/*` media type. */
+const isAnyMediaTypeSchema = (pointer: string): boolean => {
+  const [held, mediaType, content] = (fromJsonPointer(pointer) ?? []).toReversed()
+
+  return held === 'schema' && content === 'content' && mediaType !== undefined && isAnyMediaType(mediaType)
+}
+
+/** A `$ref` to a place below a component or below a path: `#/components/schemas/Pet` has one `/` fewer. */
+const DEEP_REF = /^#(\/[^/]*){4}/
+
+/**
+ * The pointer of each place below a component or a path that a `$ref` of
+ * `value` points at, as `toRefPointer` spells it. An inline schema can be at
+ * such a place.
+ */
+const toRefPointers = (value: unknown, found: Set<string> = new Set()): Set<string> => {
+  if (Array.isArray(value)) {
+    value.forEach(item => toRefPointers(item, found))
+  } else if (isPlainObject(value)) {
+    if (typeof value.$ref === 'string' && DEEP_REF.test(value.$ref)) {
+      found.add(toRefPointer(toRefParts({ $ref: value.$ref })))
+    }
+
+    Object.values(value).forEach(item => toRefPointers(item, found))
+  }
+
+  return found
+}
+
+/** The first three frames of a place: its component, operation or webhook. */
+const toHolderPointer = (segments: readonly string[]): string => toJsonPointer(segments.slice(0, 3))
+
+/** What `#removeConsumer` removed: the location of each item, and the ref key of each schema that was extracted from one. */
+type Removed = { locations: string[]; extracted: string[] }
+
+const nothingRemoved: Removed = { locations: [], extracted: [] }
 
 /** A path-level parameter that `#removePathParameterConsumer` took out of a path item: its `$ref`, or its name and `in`. */
 type RemovedPathParameter = ReturnType<typeof toNameAndIn> & {
@@ -288,6 +369,20 @@ export class ParseContext {
   #dialect: OasDialect | undefined
   /** While a part of the document is built again, nothing is recorded: no issue, no ref and no ref error. */
   #rebuilding = false
+  /** Each schema that {@link extractSchema} made a component, by the pointer of its position, in the order of the parse. */
+  #extracted: Map<string, Extracted> = new Map()
+  /** The same schemas, by key. */
+  #extractedByKey: Map<string, Extracted> = new Map()
+  /** The same schemas, by the pointer of the component, operation or webhook that each is in ({@link toHolderPointer}). */
+  #extractedByHolder: Map<string, Extracted[]> = new Map()
+  /** The pointer of each extracted schema that was removed with what it was in. */
+  #removedExtracted: Set<string> = new Set()
+  /** The key of each body, response and parameter that has an extracted schema, by its pointer. */
+  #rootKeys: Map<string, string> = new Map()
+  /** The pointer of each body, response and parameter in {@link #rootKeys}, by its key. */
+  #rootPointers: Map<string, string> = new Map()
+  /** {@link toRefPointers} of the document, once `#toExtractedRef` has asked for it. */
+  #refPointers: Set<string> | undefined
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
   #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
@@ -389,6 +484,9 @@ export class ParseContext {
         throw new Error(`Unhandled OAS dialect: ${JSON.stringify(_exhaustive)}`)
       }
     }
+    oasState.oasDocument.addSchemas(
+      Object.fromEntries([...this.#extractedByKey].map(([key, { value }]) => [key, value]))
+    )
     this.#checkRefs()
     this.removeErroredItems()
 
@@ -448,19 +546,22 @@ export class ParseContext {
     return operation
   }
 
-  /** Builds the component schema `name` again from the input document, at the trail pass 1 parsed it at. It records nothing. */
+  /**
+   * Builds the component schema `name` again from the input document, at the
+   * trail pass 1 parsed it at. An extracted schema has the trail of its
+   * position. It records nothing.
+   */
   #rebuildSchema(name: RefName): OasSchema | OasRef<'schema'> {
-    const schema = this.documentObject.components?.schemas?.[name]
+    const extracted = this.#extractedByKey.get(name)
+    const schemas = this.documentObject.components?.schemas
+    const schema = extracted?.schema ?? (isPlainObject(schemas) && Object.hasOwn(schemas, name) ? schemas[name] : undefined)
 
     if (schema === undefined) {
       throw new Error(`Cannot build the schema '${name}' again: the document has no such schema`)
     }
 
-    const args = {
-      schema,
-      stackTrail: new StackTrail([...this.#rootFrames, 'components', 'schemas', name]),
-      context: this
-    }
+    const segments = extracted ? fromJsonPointer(extracted.pointer) ?? [] : ['components', 'schemas', name]
+    const args = { schema, stackTrail: new StackTrail([...this.#rootFrames, ...segments]), context: this }
 
     return this.#whileRebuilding(() => {
       switch (this.#dialect) {
@@ -473,6 +574,250 @@ export class ParseContext {
         default:
           throw new Error('Cannot build a schema again before the document is parsed')
       }
+    })
+  }
+
+  /**
+   * What a position that holds a schema gets. The parser parses the schema
+   * first. An object, a union and an intersection become a component schema,
+   * and the position gets a ref to it. So does a string or a number with an
+   * `enum` of two values or more. A generator then gets such a schema as a
+   * model with a ref, and never inline. A scalar and an array stay, and so
+   * does a ref.
+   *
+   * A schema that a `$ref` of the document points at
+   * (`#/components/schemas/Pet/properties/owner`) does not become a
+   * component. Its position gets that `$ref`, and the schema is the target of
+   * it, so it is one model.
+   */
+  extractSchema({ value, schema, stackTrail }: ExtractSchemaArgs): OasFlatSchema | OasRef<'schema'> {
+    if (value.isRef()) {
+      return value
+    }
+
+    switch (value.type) {
+      case 'object':
+      case 'union':
+      case 'intersection':
+        return this.#toExtractedRef({ value, schema, stackTrail })
+      case 'string':
+      case 'integer':
+      case 'number':
+        return isEnum(value.enums) ? this.#toExtractedRef({ value, schema, stackTrail }) : value
+      case 'array':
+      case 'boolean':
+      case 'unknown':
+        return value
+      default: {
+        const unhandled: never = value
+
+        throw new Error(`Unhandled schema: ${JSON.stringify(unhandled)}`)
+      }
+    }
+  }
+
+  /**
+   * Makes `value` a component schema, and gives a ref to it. A schema that a
+   * `$ref` of the document points at gets that `$ref`: `#parseRefTargets`
+   * parses its target.
+   */
+  #toExtractedRef({ value, schema, stackTrail }: ToExtractedRefArgs): OasRef<'schema'> {
+    const segments = this.#toDocumentTrail(stackTrail).stackTrail
+    const pointer = toJsonPointer(segments)
+    const $ref = this.#isRefTarget({ pointer, schema })
+      ? // A `$ref` is a URI fragment, so a reader decodes a `%` in it.
+        pointer.replaceAll('%', '%25')
+      : toWrittenSchemaRef(this.#toExtractedKeyAt({ value, schema, segments, pointer }))
+    const ref = this.withStackTrail(stackTrail, () => new OasRef({ refType: 'schema', $ref }, this))
+
+    if (isScalar(value)) {
+      markScalarRef(ref)
+    }
+
+    this.registerOasRef(stackTrail.clone(), ref)
+
+    return ref
+  }
+
+  /** True when a `$ref` of the document points at `pointer`, and the document has `schema` there. */
+  #isRefTarget({ pointer, schema }: Pick<Extracted, 'pointer' | 'schema'>): boolean {
+    this.#refPointers ??= toRefPointers(this.#input)
+
+    return this.#refPointers.has(pointer) && this.#isInDocument({ pointer, schema })
+  }
+
+  /**
+   * The key of the component schema that `value` is, and keeps the schema
+   * under it. The key is that of `toInlineSchemaKey`. A position that the
+   * parser reads a second time has the key it got.
+   */
+  #toExtractedKeyAt({ value, schema, segments, pointer }: ToExtractedKeyAtArgs): string {
+    const known = this.#extracted.get(pointer)
+
+    // A part that is built again records nothing: pass 1 gave each of its positions a key.
+    if (known === undefined && this.#rebuilding) {
+      throw new Error(`Cannot build the schema at '${pointer}' again: pass 1 did not read it`)
+    }
+
+    const key =
+      known?.key ??
+      this.#toExtractedKey({
+        wanted: toInlineSchemaKey({ segments, document: this.documentObject, toRootKey: root => this.#toRootKey(root) }),
+        root: pointer
+      })
+
+    if (known === undefined) {
+      const extracted = { key, pointer, schema, value }
+      const holder = toHolderPointer(segments)
+      const within = this.#extractedByHolder.get(holder)
+
+      this.#extracted.set(pointer, extracted)
+      this.#extractedByKey.set(key, extracted)
+
+      if (within === undefined) {
+        this.#extractedByHolder.set(holder, [extracted])
+      } else {
+        within.push(extracted)
+      }
+    }
+
+    return key
+  }
+
+  /**
+   * Each position of the document that the parse gave a ref to a component
+   * schema, in the order of the parse: a schema comes after the schemas
+   * below it. A schema that the parse removed with what it was in is left
+   * out.
+   */
+  get extracted(): ExtractedSchema[] {
+    return this.#toKeptExtracted().map(({ key, pointer }) => ({ key, pointer }))
+  }
+
+  /**
+   * @internal
+   * The extracted schemas that `extractInlineSchemas` moves into the
+   * components of the document. It moves a schema only when a parse of the
+   * changed document gives what a parse of this one gives. So three kinds of
+   * schema stay where they are, and the parser extracts them in each run:
+   *
+   * - A schema that the document does not have at the pointer. The parser
+   *   made it from others, as it merges an `allOf` or reads the members of
+   *   a union.
+   * - A schema with a parse error at or below it. Under `paths` the parser
+   *   removes only what fails. In a component it removes the component, and
+   *   what uses that.
+   * - A string or a number with an `enum` that a `*\/*` body has. A `$ref`
+   *   there says that the body is JSON.
+   */
+  toMovable(): ExtractedSchema[] {
+    const failed = new Set(
+      this.issues.flatMap(issue => {
+        const pointer = issue.level === 'error' ? this.#toDocumentLocation(issue) : undefined
+
+        return pointer === undefined ? [] : [pointer, ...toPointersAbove(pointer)]
+      })
+    )
+
+    return this.#toKeptExtracted()
+      .filter(
+        extracted =>
+          this.#isInDocument(extracted) &&
+          !failed.has(extracted.pointer) &&
+          !(isScalar(extracted.value) && isAnyMediaTypeSchema(extracted.pointer))
+      )
+      .map(({ key, pointer }) => ({ key, pointer }))
+  }
+
+  /** The extracted schemas that the parse did not remove. */
+  #toKeptExtracted(): Extracted[] {
+    return [...this.#extracted.values()].filter(({ pointer }) => !this.#removedExtracted.has(pointer))
+  }
+
+  /**
+   * True when the document has the schema at its pointer: the two are equal.
+   * A schema that the parser made from others has a trail that is no pointer
+   * of the document, or the pointer of another schema: the parser gives the
+   * members of a union their index after it removes a `null` member.
+   */
+  #isInDocument({ pointer, schema }: Pick<Extracted, 'pointer' | 'schema'>): boolean {
+    return isDeepEqual(toRawRefTarget(this.#input, fromModelKey(pointer)), schema)
+  }
+
+  /**
+   * The first of `wanted`, `wanted2`, `wanted3`, … that no component schema
+   * has, and that `#toRootKey` keeps for no other body, response or
+   * parameter than the one at `root`.
+   */
+  #toExtractedKey({ wanted, root }: RootKey, count = 1): string {
+    const key = count === 1 ? wanted : `${wanted}${count}`
+    const owner = this.#rootPointers.get(key)
+
+    return this.#isComponentKey(key) || (owner !== undefined && owner !== root)
+      ? this.#toExtractedKey({ wanted, root }, count + 1)
+      : key
+  }
+
+  /** True when a component schema of the document, or an extracted schema, has `key`. */
+  #isComponentKey(key: string): boolean {
+    const schemas = this.documentObject.components?.schemas
+
+    return (isPlainObject(schemas) && Object.hasOwn(schemas, key)) || this.#extractedByKey.has(key)
+  }
+
+  /**
+   * The key of a body, a response or a parameter: the first of `wanted`,
+   * `wanted2`, … that is free. The parser reads the schemas below a schema
+   * before the schema, so the key is kept here from the first of them. Each
+   * schema below then has the key that the schema above gets.
+   */
+  #toRootKey({ wanted, root }: RootKey, count = 1): string {
+    const known = this.#rootKeys.get(root)
+
+    if (known !== undefined) {
+      return known
+    }
+
+    const key = count === 1 ? wanted : `${wanted}${count}`
+
+    if (this.#isComponentKey(key) || this.#rootPointers.has(key)) {
+      return this.#toRootKey({ wanted, root }, count + 1)
+    }
+
+    this.#rootKeys.set(root, key)
+    this.#rootPointers.set(key, root)
+
+    return key
+  }
+
+  /**
+   * Removes each extracted schema whose position is below `pointer`: what it
+   * was in is removed. It gives the ref key of each, so the caller removes
+   * what refers to one from another place.
+   *
+   * A schema below a ref target that is kept stays: another operation uses
+   * it through that target (`#/paths/~1pets/get/parameters/0`). It goes when
+   * the target is removed.
+   */
+  #removeExtractedBelow(pointer: string): string[] {
+    const segments = fromJsonPointer(pointer) ?? []
+    const within =
+      segments.length < 3 ? [...this.#extracted.values()] : (this.#extractedByHolder.get(toHolderPointer(segments)) ?? [])
+    const isKeptByRefTarget = (position: string): boolean =>
+      this.#refTargets.size > 0 &&
+      toPointersAbove(position).some(
+        above => above.length > pointer.length && this.protocol.oasDocument.toRefTarget(above) !== undefined
+      )
+
+    return within.flatMap(({ key, pointer: position }) => {
+      if (!position.startsWith(`${pointer}/`) || this.#removedExtracted.has(position) || isKeptByRefTarget(position)) {
+        return []
+      }
+
+      this.#removedExtracted.add(position)
+      this.protocol.oasDocument.removeItem(new StackTrail(['components', 'schemas', key]))
+
+      return [toRefKey(toRefParts({ $ref: toWrittenSchemaRef(key) }))]
     })
   }
 
@@ -508,7 +853,10 @@ export class ParseContext {
     const pending = [...this.#refErrors].flatMap(([refKey, [rootCause]]) =>
       rootCause === undefined ? [] : [{ refKey, rootCause }]
     )
-    pending.forEach(({ refKey }) => this.#removeComponent(refKey))
+    const toPending = (refKeys: string[], rootCause: RefError) => refKeys.map(refKey => ({ refKey, rootCause }))
+
+    // A removed item takes the schemas that were extracted from it. What refers to one of those is removed next.
+    pending.push(...pending.flatMap(({ refKey, rootCause }) => toPending(this.#removeComponent(refKey), rootCause)))
 
     // `pending` grows while it is walked: each removed component queues its own consumers.
     for (const { refKey, rootCause } of pending) {
@@ -519,45 +867,50 @@ export class ParseContext {
             this.#inRefTarget(refTarget, () =>
               this.#logDependencyIssue({ location: consumer.toString(), refKey, rootCause })
             )
-            pending.push({ refKey: refTarget, rootCause })
+            pending.push(...toPending([refTarget, ...this.#removeExtractedBelow(refTarget)], rootCause))
           }
           continue
         }
 
         const documentTrail = this.#toDocumentTrail(consumer)
-        const removedLocations = this.#removeConsumer(consumer, documentTrail)
+        const { locations, extracted } = this.#removeConsumer(consumer, documentTrail)
 
-        removedLocations.forEach(location =>
-          this.#logDependencyIssue({ location, refKey, rootCause })
-        )
+        locations.forEach(location => this.#logDependencyIssue({ location, refKey, rootCause }))
 
         // A removed consumer that is a component has consumers of its own.
         // `removeItem` finds a component only once, so each is queued once and a cycle ends.
-        const removedRefKey =
-          removedLocations.length > 0 ? documentTrail.toStackRef() : undefined
+        const removedRefKey = locations.length > 0 ? documentTrail.toStackRef() : undefined
 
-        if (removedRefKey !== undefined) {
-          pending.push({ refKey: removedRefKey, rootCause })
-        }
+        pending.push(...toPending([...(removedRefKey === undefined ? [] : [removedRefKey]), ...extracted], rootCause))
       }
     }
   }
 
   /**
    * Removes the OAS component a `#/components/<bucket>/<name>` ref key names,
-   * or the ref target `#parseRefTargets` kept under the key.
+   * or the ref target `#parseRefTargets` kept under the key, with the schemas
+   * that were extracted from it. It gives the ref key of each of those.
    */
-  #removeComponent(refKey: string): void {
+  #removeComponent(refKey: string): string[] {
     if (this.#refTargets.has(refKey)) {
       this.protocol.oasDocument.removeRefTarget(refKey)
-      return
+
+      // The key of a ref target is its pointer.
+      return this.#removeExtractedBelow(refKey)
     }
 
     const match = /^#\/components\/([^/]+)\/(.+)$/.exec(refKey)
 
-    if (match) {
-      this.protocol.oasDocument.removeItem(new StackTrail(['components', match[1], match[2]]))
+    if (!match) {
+      return []
     }
+
+    const [, bucket = '', name = ''] = match
+
+    this.protocol.oasDocument.removeItem(new StackTrail(['components', bucket, name]))
+
+    // A ref key has the name of the component as it is. A pointer has `/` and `~` in it escaped.
+    return this.#removeExtractedBelow(toJsonPointer(['components', bucket, name]))
   }
 
   /**
@@ -661,16 +1014,21 @@ export class ParseContext {
    * (`paths:<path>:parameters:<index>:…`, `webhooks:<name>:parameters:<index>:…`)
    * each operation on that path that the parameter applies to.
    */
-  #removeConsumer(consumer: StackTrail, documentTrail: StackTrail): string[] {
+  #removeConsumer(consumer: StackTrail, documentTrail: StackTrail): Removed {
     const [first, , third] = documentTrail.stackTrail
 
     if ((first === 'paths' || first === 'webhooks') && third === 'parameters') {
       return this.#removePathParameterConsumer(consumer, documentTrail)
     }
 
-    return this.protocol.oasDocument.removeItem(documentTrail) === undefined
-      ? []
-      : [consumer.toString()]
+    if (this.protocol.oasDocument.removeItem(documentTrail) === undefined) {
+      return nothingRemoved
+    }
+
+    return {
+      locations: [consumer.toString()],
+      extracted: this.#removeExtractedBelow(toHolderPointer(documentTrail.stackTrail))
+    }
   }
 
   /**
@@ -680,7 +1038,7 @@ export class ParseContext {
    * it applies to are removed. The entry is taken out of the shared path item,
    * so the operations that stay hold no ref to it.
    */
-  #removePathParameterConsumer(consumer: StackTrail, documentTrail: StackTrail): string[] {
+  #removePathParameterConsumer(consumer: StackTrail, documentTrail: StackTrail): Removed {
     const { oasDocument, documentObject } = this.protocol
     const [first, second, , index] = documentTrail.stackTrail
     const prefix = consumer.stackTrail.slice(
@@ -720,7 +1078,7 @@ export class ParseContext {
         ? oasDocument.operations.filter(({ path }) => path === second)
         : oasDocument.webhooks.filter(({ name }) => name === second)
 
-    const removedLocations = operations.flatMap(({ method, pathItem }) => {
+    const removedMethods = operations.flatMap(({ method, pathItem }) => {
       const rawOperation = isPlainObject(rawPathItem) ? rawPathItem[method] : undefined
 
       if (toApplyingBrokenParameter({ broken, operation: rawOperation }) === undefined) {
@@ -728,12 +1086,16 @@ export class ParseContext {
         return []
       }
 
-      return oasDocument.removeItem(new StackTrail([first, second, method])) === undefined
-        ? []
-        : [new StackTrail([...prefix, first, second, method]).toString()]
+      return oasDocument.removeItem(new StackTrail([first, second, method])) === undefined ? [] : [method]
     })
 
-    return removedLocations
+    return {
+      locations: removedMethods.map(method => new StackTrail([...prefix, first, second, method]).toString()),
+      // The schemas of the entry go with it, and those of each removed operation.
+      extracted: [documentTrail.stackTrail.slice(0, 4), ...removedMethods.map(method => [first, second, method])].flatMap(
+        segments => this.#removeExtractedBelow(toJsonPointer(segments))
+      )
+    }
   }
 
   #logDependencyIssue({ location, refKey, rootCause }: LogDependencyIssueArgs): void {
@@ -812,11 +1174,13 @@ export class ParseContext {
     const rootDepth = this.#rootFrames.length
 
     const reach = new Reach(
-      this.#toWrittenRefs().map(({ consumer, ref, refTarget }) => ({
-        ref,
-        place: consumer.stackTrail.slice(rootDepth),
-        refTarget
-      }))
+      this.#toWrittenRefs().flatMap(({ consumer, ref, refTarget }) => {
+        const place = consumer.stackTrail.slice(rootDepth)
+        const model = this.#toExtractedAbove(place)
+
+        // A ref inside an extracted schema is also a ref of that model, so the model reaches what it names.
+        return [{ ref, place, refTarget }, ...(model === undefined ? [] : [{ ref, place, refTarget: model }])]
+      })
     )
 
     if (isPlannedParse(this)) {
@@ -824,6 +1188,20 @@ export class ParseContext {
     }
 
     return reach
+  }
+
+  /** The ref key of the nearest extracted schema that the place `frames` is inside, or `undefined`. */
+  #toExtractedAbove(frames: readonly string[]): string | undefined {
+    if (this.#extracted.size === 0) {
+      return undefined
+    }
+
+    const above = toPointersAbove(toJsonPointer(frames)).find(
+      pointer => this.#extracted.has(pointer) && !this.#removedExtracted.has(pointer)
+    )
+    const key = above === undefined ? undefined : this.#extracted.get(above)?.key
+
+    return key === undefined ? undefined : toRefKey(toRefParts({ $ref: toWrittenSchemaRef(key) }))
   }
 
   /**
@@ -1067,8 +1445,12 @@ export class ParseContext {
     }
 
     const location = consumer.toString()
+    const { locations, extracted } = this.#removeConsumer(consumer, documentTrail)
 
-    this.#removeConsumer(consumer, documentTrail)
+    // What refers to a schema that was extracted from a removed operation is removed with it (`removeErroredItems`).
+    extracted.forEach(refKey => this.registerRefError(error, refKey, location))
+
+    locations
       .filter(removed => removed !== location)
       .forEach(removed =>
         this.#logDependencyIssue({

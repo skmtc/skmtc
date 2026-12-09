@@ -7,7 +7,7 @@ import { JavaName } from '@/src/JavaName.ts'
 import { JavaNameScope } from '@/src/JavaNameScope.ts'
 import { JavaPackage } from '@/src/JavaPackage.ts'
 import { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
-import { createMethod, createNestedType, createType } from '@/src/createIdentifier.ts'
+import { createMethod, createType } from '@/src/createIdentifier.ts'
 
 Deno.test('JavaName writes the three forms of a name', () => {
   const name = new JavaName('pet_id')
@@ -52,7 +52,7 @@ Deno.test('JavaName keeps a member from being a reserved word or a method of Obj
   assertEquals(new JavaName('class').toConstantName(), 'CLASS')
 })
 
-Deno.test('JavaName of several texts has the words of each: the name of an inline schema', () => {
+Deno.test('JavaName of several texts has the words of each', () => {
   assertEquals(new JavaName('Order', 'ship_to').toTypeName(), 'OrderShipTo')
   assertEquals(new JavaName('OrderShipTo', 'Item').toTypeName(), 'OrderShipToItem')
   assertEquals(new JavaName('getApiPets', 'X-Sort').toTypeName(), 'GetApiPetsXSort')
@@ -109,7 +109,6 @@ Deno.test('JavaPackage gives a name that Java can use for any folder', () => {
 Deno.test('an identifier renders its name, and has the kind that says where it goes', () => {
   assertEquals(`${createType('Order')}`, 'Order')
   assertEquals(createType('Order').type, 'type')
-  assertEquals(createNestedType('OrderShipTo').type, 'nestedType')
   assertEquals(createMethod('getPet').type, 'method')
 })
 

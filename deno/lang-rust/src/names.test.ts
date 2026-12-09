@@ -1,4 +1,3 @@
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { assertEquals, assertThrows } from '@std/assert'
 import { RsFile } from '@/src/RsFile.ts'
 import { RsIdentifier } from '@/src/RsIdentifier.ts'
@@ -17,7 +16,6 @@ import {
   createStruct,
   toRsEntityType
 } from '@/src/createIdentifier.ts'
-import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { isRootModuleFile, toModuleFilePath, toModuleName } from '@/src/toModuleName.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -96,14 +94,6 @@ Deno.test('RsNameScope gives the second claim of a name a number', () => {
   assertEquals(scope.claim('additional_properties'), 'additional_properties2')
 })
 
-Deno.test('RsNameScope gives a key the name of its first claim', () => {
-  const scope = new RsNameScope()
-
-  assertEquals(scope.claimFor('#/a', 'ShipTo'), 'ShipTo')
-  assertEquals(scope.claimFor('#/b', 'ShipTo'), 'ShipTo2')
-  assertEquals(scope.claimFor('#/a', 'ShipTo'), 'ShipTo')
-})
-
 Deno.test('toStringLiteral writes the escapes of Rust, and not those of JSON', () => {
   assertEquals(toStringLiteral('a"b\\c\n'), String.raw`"a\"b\\c\n"`)
   // The trap: JSON writes a backspace as `\b`, which Rust refuses.
@@ -122,22 +112,6 @@ Deno.test('toModuleName reads the module from the name of the file up to its fir
   assertEquals(toModuleName('@/models/order.generated.rs'), 'order')
   assertEquals(toModuleFilePath('@/models/order.rs'), '@/models/mod.rs')
   assertEquals(toModuleFilePath('@/order.rs'), '@/mod.rs')
-})
-
-Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
-  const toName = (pointer: string) => toInlineTypeName(StackTrail.fromString(pointer))
-
-  assertEquals(toName('components:schemas:Order:properties:shipTo'), 'OrderShipTo')
-  assertEquals(toName('components:schemas:Order:properties:lines:items'), 'OrderLinesItem')
-  // A key is never read as a keyword.
-  assertEquals(toName('components:schemas:Order:properties:items'), 'OrderItems')
-  assertEquals(toName('components:schemas:Order:properties:_'), 'OrderU95')
-  // A union has the name of its place, and a member adds a word and its number.
-  assertEquals(toName('components:schemas:Reading:properties:value:anyOf'), 'ReadingValue')
-  assertEquals(toName('components:schemas:Reading:properties:value:anyOf:3'), 'ReadingValueVariant3')
-  // The trap: member 1 of parameter 1 is not parameter 11.
-  assertEquals(toName('paths:/pets:get:parameters:1:schema:anyOf:1'), 'PetsGetParameters1Variant1')
-  assertEquals(toName('paths:/pets:get:parameters:11:schema:anyOf'), 'PetsGetParameters11')
 })
 
 Deno.test('each identifier kind renders the head of its declaration', () => {
