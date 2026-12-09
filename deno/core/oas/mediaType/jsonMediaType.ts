@@ -1,5 +1,5 @@
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasMediaType } from '@/oas/mediaType/MediaType.ts'
 
 /**
@@ -39,7 +39,7 @@ export const isAnyMediaType = (mediaType: string): boolean =>
  * array, union, intersection or `$ref`. A scalar is not: under `*\/*` a `string` is usually
  * a text body, and `string` with `format: binary` a file.
  */
-const isJsonShaped = (schema: OasSchema | OasRef<'schema'> | undefined): boolean =>
+const isJsonShaped = (schema: OasFlatSchema | OasRef<'schema'> | undefined): boolean =>
   schema !== undefined &&
   (schema.isRef() || ['object', 'array', 'union', 'intersection'].includes(schema.type))
 
@@ -52,7 +52,7 @@ export type JsonContent = {
    * JSON-like, `application/json` when the body is read from `*\/*`.
    */
   contentType: string
-  schema: OasSchema | OasRef<'schema'> | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | undefined
 }
 
 /**

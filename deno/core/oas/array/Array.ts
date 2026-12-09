@@ -4,7 +4,7 @@ import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -16,7 +16,7 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Schema definition for array items */
-  items: OasSchema | OasRef<'schema'>
+  items: OasFlatSchema | OasRef<'schema'>
   /** A short summary of the array schema */
   title: Maybe<string>
   /** A description of the array schema */
@@ -83,7 +83,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * Defines the type of items in the array.
    */
-  items: OasSchema | OasRef<'schema'>
+  items: OasFlatSchema | OasRef<'schema'>
   /**
    * A short summary of the array.
    */

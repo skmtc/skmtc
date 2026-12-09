@@ -1,5 +1,6 @@
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing } from '@/dsl/Nothing.ts'
+import { toParseContext } from '@/test/toParseContext.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toArray } from './toArray.ts'
@@ -62,8 +63,9 @@ Deno.test('toArray', async t => {
       assertEquals(oasArray.items.type, 'number')
     })
 
-    await t.step('should parse array with object items', () => {
-      const stackTrail = new StackTrail(['TEST'])
+    await t.step('should give object items a ref to a component', () => {
+      const context = toParseContext()
+      const stackTrail = new StackTrail(['components', 'schemas', 'Rows'])
       const schema: OpenAPIV3.ArraySchemaObject = {
         type: 'array',
         items: {
@@ -74,11 +76,11 @@ Deno.test('toArray', async t => {
           }
         }
       }
-      const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
+      const oasArray = toArray({ value: schema, stackTrail, context })
 
       assertEquals(oasArray.type, 'array')
-      assertExists(oasArray.items)
-      assertEquals(oasArray.items.type, 'object')
+      assertEquals(oasArray.items.isRef() && oasArray.items.$ref, '#/components/schemas/Rows_items')
+      assertEquals(context.extracted, [{ key: 'Rows_items', pointer: '#/components/schemas/Rows/items' }])
     })
   })
 
@@ -175,7 +177,7 @@ Deno.test('toArray', async t => {
       const stackTrail = new StackTrail(['TEST'])
       const schema: OpenAPIV3.ArraySchemaObject = {
         type: 'array',
-        items: { type: 'object' },
+        items: {},
         example: [
           { id: 1, name: 'Alice' },
           { id: 2, name: 'Bob' }
@@ -628,12 +630,12 @@ Deno.test('toArray', async t => {
           { id: 2, name: 'Bob', email: 'bob@example.com' }
         ]
       }
-      const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
+      const oasArray = toArray({ value: schema, stackTrail, context: toParseContext() })
 
       assertEquals(oasArray.description, new Present('Paginated list of users'))
       assertEquals(oasArray.minItems, new Present(0))
       assertEquals(oasArray.maxItems, new Present(50))
-      assertEquals(oasArray.items.type, 'object')
+      assertEquals(oasArray.items.isRef() && oasArray.items.$ref, '#/components/schemas/UserList_items')
     })
 
     await t.step('should handle array of unique tags', () => {
@@ -660,7 +662,7 @@ Deno.test('toArray', async t => {
       const stackTrail = new StackTrail(['components', 'schemas', 'Results'])
       const schema: OpenAPIV3.ArraySchemaObject = {
         type: 'array',
-        items: { type: 'object' },
+        items: { type: 'string' },
         description: 'Read-only results',
         readOnly: true
       }

@@ -71,10 +71,13 @@ const parse = ({ openapi, system }: ParseArgs) => {
 
 /** Each member of a union, or the schema itself, as its properties and their types. */
 const toShapes = (schema: OasSchema | OasRef<'schema'> | undefined) => {
-  const members = schema?.type === 'union' ? schema.members : [schema]
+  // An inline member is a schema of its own, which the union has a ref to.
+  const members = (schema?.type === 'union' ? schema.members : [schema]).map(member =>
+    member?.isRef() ? member.resolve() : member
+  )
 
   return members.map(member =>
-    member === undefined || member.isRef() || member.type !== 'object'
+    member === undefined || member.type !== 'object'
       ? undefined
       : Object.fromEntries(
           Object.entries(member.properties ?? {}).map(([name, property]) => [

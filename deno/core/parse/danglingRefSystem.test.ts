@@ -441,10 +441,9 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       { system: { danglingRefs: ['schema'] } satisfies SystemSettings, listed: false },
       { system: { danglingRefs: ['allOfMember'] } satisfies SystemSettings, listed: true }
     ]
-    const toMember = (member: OasSchema | OasRef<'schema'>): string => {
-      if (member.isRef()) {
-        return member.$ref
-      }
+    // An inline member is a schema of its own, which the union has a ref to.
+    const toMember = (ref: OasSchema | OasRef<'schema'>): string => {
+      const member = ref.isRef() ? ref.resolve() : ref
 
       return member.type === 'object' ? Object.keys(member.properties ?? {}).join(',') : member.type
     }

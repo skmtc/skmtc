@@ -11,7 +11,6 @@ import {
   emptyEnrichmentSchema,
   toModelEntry,
   toOasOperationEntry,
-  StackTrail,
   toSchemaComponentRef
 } from '@skmtc/core'
 import type {
@@ -24,7 +23,7 @@ import type {
   RefName
 } from '@skmtc/core'
 import { Logger } from '@std/log'
-import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertThrows } from '@std/assert'
 import { PyClassValue } from '@/src/PyClassValue.ts'
 import { PyFunctionValue } from '@/src/PyFunctionValue.ts'
 import { PyParameter } from '@/src/PyParameter.ts'
@@ -32,10 +31,7 @@ import { PyParameters } from '@/src/PyParameters.ts'
 import { toPyModelProjectionBase } from '@/src/toPyModelProjectionBase.ts'
 import { toPyOasOperationIndexBase } from '@/src/toPyOasOperationIndexBase.ts'
 import { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjectionBase.ts'
-import { defineAndRegister, register } from '@/src/register.ts'
-import { createClass } from '@/src/createIdentifier.ts'
-import { findInlineClass } from '@/src/findInlineClass.ts'
-import { PySnippet } from '@/src/PySnippet.ts'
+import { register } from '@/src/register.ts'
 import { snakeCase } from '@/src/snakeCase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -357,90 +353,4 @@ Deno.test('a name that a file binds twice stops the run', () => {
     Error,
     "binds the name 'Field' twice"
   )
-})
-
-const ORDER_FILE = '@/petstore/types/order.py'
-const SHIP_TO = ['components', 'schemas', 'Order', 'properties', 'shipTo']
-const SHIP_TO_SNAKE = ['components', 'schemas', 'Order', 'properties', 'ship_to']
-
-/** The value of an inline class, with the place of its schema as a generator gives it. */
-class InlineValue extends PySnippet {
-  override toString(): string {
-    return '(BaseModel):\n    pass'
-  }
-}
-
-const toInlineValue = (context: GenerateContext, frames: string[]) =>
-  new InlineValue({ context, stackTrail: new StackTrail(frames) })
-
-const defineInline = (context: GenerateContext, frames: string[]) =>
-  defineAndRegister(context, {
-    identifier: createClass('OrderShipTo'),
-    value: toInlineValue(context, frames),
-    destinationPath: ORDER_FILE
-  })
-
-const findInline = (context: GenerateContext, frames: string[], name = 'OrderShipTo') =>
-  findInlineClass(context, {
-    name,
-    stackTrail: new StackTrail(frames),
-    destinationPath: ORDER_FILE
-  })
-
-Deno.test('findInlineClass gives a second walk of one schema the class of the first', () => {
-  const context = toContext()
-
-  assertEquals(findInline(context, SHIP_TO), undefined)
-
-  const definition = defineInline(context, SHIP_TO)
-
-  // The second walk has its own StackTrail object for the same place.
-  assertStrictEquals(findInline(context, SHIP_TO), definition)
-})
-
-Deno.test('findInlineClass stops the run when the name is the class of another schema, in each order', () => {
-  // The trap: `findDefinition` compares the name and the file only, so the
-  // second schema got the class of the first, with the fields of the first.
-  const pairs = [[SHIP_TO, SHIP_TO_SNAKE], [SHIP_TO_SNAKE, SHIP_TO]]
-
-  pairs.forEach(([first, second]) => {
-    const context = toContext()
-
-    defineInline(context, first)
-
-    const error = assertThrows(() => findInline(context, second), Error)
-
-    // The message names the file, the class and both schemas.
-    ;[ORDER_FILE, "'OrderShipTo'", '#/components/schemas/Order/properties/shipTo', '#/components/schemas/Order/properties/ship_to']
-      .forEach(part => assertEquals(error.message.includes(part), true, `${part} in: ${error.message}`))
-  })
-})
-
-Deno.test('findInlineClass never returns a definition that is not an inline class', () => {
-  const context = toContext()
-
-  // The definition of a component: the class of the file itself.
-  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
-
-  assertThrows(
-    () =>
-      findInlineClass(context, {
-        name: 'Pet',
-        stackTrail: new StackTrail(['components', 'schemas', 'Pet', 'properties', '_']),
-        destinationPath: '@/petstore/types/pet.py'
-      }),
-    Error,
-    "two schemas for the class 'Pet'"
-  )
-
-  // A value with no place in the document.
-  defineAndRegister(context, {
-    identifier: createClass('OrderShipTo'),
-    value: toInlineValue(context, []),
-    destinationPath: ORDER_FILE
-  })
-
-  assertThrows(() => findInline(context, SHIP_TO), Error, 'a definition that is not an inline schema')
-  // Two schemas with no place are not the same schema.
-  assertThrows(() => findInline(context, []), Error, "two schemas for the class 'OrderShipTo'")
 })

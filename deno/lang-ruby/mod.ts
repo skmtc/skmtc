@@ -29,8 +29,8 @@
  *   {@link RubyComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RubyName}, {@link RubyNameScope},
- *   {@link RubyNamespace}, {@link RubyRootNamespace},
- *   {@link toInlineConstantName} and {@link toStringLiteral}.
+ *   {@link RubyNamespace}, {@link RubyRootNamespace} and
+ *   {@link toStringLiteral}.
  *
  * Each module also has an export path of its own
  * (`@skmtc/lang-ruby/RubyName`). A generator imports from those paths.
@@ -186,6 +186,5 @@ export { RubyReceiver, type RubyReceiverArgs } from '@/src/RubyReceiver.ts'
 
 export { RubyName } from '@/src/RubyName.ts'
 export { RubyNameScope } from '@/src/RubyNameScope.ts'
-export { toInlineConstantName } from '@/src/toInlineConstantName.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { rubyKeywords, rubyObjectMethods } from '@/src/keywords.ts'

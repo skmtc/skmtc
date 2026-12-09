@@ -8,6 +8,17 @@ import { OasInteger } from '../integer/Integer.ts'
 import { OasObject } from '../object/Object.ts'
 import { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
+
+/**
+ * A ref to each schema, in order. An object or a union is never a member of
+ * a union itself: the parser makes it a component, and the member is a ref.
+ */
+const toMembers = (...schemas: (OasObject | OasUnion)[]) => {
+  const { ref } = toSchemaRefs(() => Object.fromEntries(schemas.map((schema, index) => [`Member${index}`, schema])))
+
+  return schemas.map((_, index) => ref(`Member${index}`))
+}
 
 Deno.test('OasUnion', async t => {
   await t.step('constructor and property initialization', async t => {
@@ -18,6 +29,7 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
+        ...OasUnion.filler,
         title: new Present('MyUnion'),
         description: new Present('A union of string and number'),
         nullable: true,
@@ -94,7 +106,7 @@ Deno.test('OasUnion', async t => {
       const union = new OasUnion({
         ...OasUnion.filler,
         discriminator,
-        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
+        members: toMembers(new OasObject(OasObject.filler), new OasObject(OasObject.filler))
       })
 
       assertEquals(union.discriminator, discriminator)
@@ -175,7 +187,7 @@ Deno.test('OasUnion', async t => {
         new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler)], title: new Present('Union') }),
         new OasUnion({
           ...OasUnion.filler,
-          members: [new OasObject(OasObject.filler), new OasString(OasString.filler)],
+          members: [...toMembers(new OasObject(OasObject.filler)), new OasString(OasString.filler)],
           discriminator: new OasDiscriminator({ propertyName: 'type' })
         }),
         new OasUnion({ ...OasUnion.filler, members: [new OasInteger(OasInteger.filler)], nullable: true })
@@ -215,6 +227,7 @@ Deno.test('OasUnion', async t => {
       })
 
       const union = new OasUnion({
+        ...OasUnion.filler,
         title: new Present('ComplexUnion'),
         description: new Present('A complex union type'),
         nullable: true,
@@ -339,7 +352,7 @@ Deno.test('OasUnion', async t => {
       const union = new OasUnion({
         ...OasUnion.filler,
         title: new Present('MultiType'),
-        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler), new OasInteger(OasInteger.filler), new OasObject(OasObject.filler)]
+        members: [new OasString(OasString.filler), new OasNumber(OasNumber.filler), new OasInteger(OasInteger.filler), ...toMembers(new OasObject(OasObject.filler))]
       })
 
       const result = toJsonSchema(union, { resolve: false })
@@ -457,13 +470,15 @@ Deno.test('OasUnion', async t => {
           new OasString({ ...OasString.filler, minLength: new Present(1), maxLength: new Present(50) }),
           new OasNumber({ ...OasNumber.filler, minimum: new Present(0), maximum: new Present(1000) }),
           new OasInteger({ ...OasInteger.filler, multipleOf: new Present(10) }),
-          new OasObject({
-            ...OasObject.filler,
-            properties: {
-              id: new OasInteger(OasInteger.filler),
-              name: new OasString(OasString.filler)
-            }
-          })
+          ...toMembers(
+            new OasObject({
+              ...OasObject.filler,
+              properties: {
+                id: new OasInteger(OasInteger.filler),
+                name: new OasString(OasString.filler)
+              }
+            })
+          )
         ]
       })
 
@@ -471,7 +486,8 @@ Deno.test('OasUnion', async t => {
       assertEquals(union.members[0].type, 'string')
       assertEquals(union.members[1].type, 'number')
       assertEquals(union.members[2].type, 'integer')
-      assertEquals(union.members[3].type, 'object')
+      assertEquals(union.members[3].isRef(), true)
+      assertEquals(union.members[3].resolve().type, 'object')
     })
 
     await t.step('should preserve member order', () => {
@@ -509,7 +525,7 @@ Deno.test('OasUnion', async t => {
       const union = new OasUnion({
         ...OasUnion.filler,
         discriminator,
-        members: [
+        members: toMembers(
           new OasObject({
             ...OasObject.filler,
             properties: {
@@ -524,7 +540,7 @@ Deno.test('OasUnion', async t => {
               side: new OasNumber(OasNumber.filler)
             }
           })
-        ]
+        )
       })
 
       assertEquals(union.discriminator?.propertyName, 'type')
@@ -544,7 +560,7 @@ Deno.test('OasUnion', async t => {
       const union = new OasUnion({
         ...OasUnion.filler,
         discriminator,
-        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
+        members: toMembers(new OasObject(OasObject.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler))
       })
 
       assertEquals(union.discriminator?.propertyName, 'type')
@@ -568,7 +584,7 @@ Deno.test('OasUnion', async t => {
         title: new Present('UIEvent'),
         description: new Present('Different types of UI events'),
         discriminator,
-        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
+        members: toMembers(new OasObject(OasObject.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler))
       })
 
       assertEquals(union.discriminator?.propertyName, 'eventType')
@@ -587,7 +603,7 @@ Deno.test('OasUnion', async t => {
       const union = new OasUnion({
         ...OasUnion.filler,
         discriminator,
-        members: [new OasObject(OasObject.filler), new OasObject(OasObject.filler)],
+        members: toMembers(new OasObject(OasObject.filler), new OasObject(OasObject.filler)),
         extensionFields: { 'x-discriminator-strategy': 'mapping' }
       })
 
@@ -625,7 +641,7 @@ Deno.test('OasUnion', async t => {
         ...OasUnion.filler,
         title: new Present('PaymentMethod'),
         description: new Present('Represents different payment methods: credit card, PayPal, or bank transfer'),
-        members: [new OasString(OasString.filler), new OasObject(OasObject.filler), new OasObject(OasObject.filler)]
+        members: [new OasString(OasString.filler), ...toMembers(new OasObject(OasObject.filler), new OasObject(OasObject.filler))]
       })
 
       assertEquals(union.title, new Present('PaymentMethod'))
@@ -669,7 +685,7 @@ Deno.test('OasUnion', async t => {
 
       const objectExample = new OasUnion({
         ...OasUnion.filler,
-        members: [new OasObject(OasObject.filler), new OasString(OasString.filler)],
+        members: [...toMembers(new OasObject(OasObject.filler)), new OasString(OasString.filler)],
         example: new Present({ id: 123, name: 'Test' })
       })
 
@@ -679,6 +695,7 @@ Deno.test('OasUnion', async t => {
 
     await t.step('should handle all properties together', () => {
       const union = new OasUnion({
+        ...OasUnion.filler,
         title: new Present('CompleteUnion'),
         description: new Present('A union with all properties'),
         nullable: true,
@@ -714,12 +731,13 @@ Deno.test('OasUnion', async t => {
     })
 
     await t.step('should handle union of complex object types', () => {
+      const { ref } = toSchemaRefs(() => ({ Data: new OasObject({ ...OasObject.filler, additionalProperties: true }) }))
       const successResponse = new OasObject({
         ...OasObject.filler,
         title: new Present('SuccessResponse'),
         properties: {
           success: new OasString({ ...OasString.filler, enums: new Present(['true']) }),
-          data: new OasObject({ ...OasObject.filler, additionalProperties: true })
+          data: ref('Data')
         },
         required: ['success', 'data']
       })
@@ -739,12 +757,12 @@ Deno.test('OasUnion', async t => {
         ...OasUnion.filler,
         title: new Present('ApiResponse'),
         description: new Present('Either a success or error response'),
-        members: [successResponse, errorResponse]
+        members: toMembers(successResponse, errorResponse)
       })
 
       assertEquals(union.members.length, 2)
-      assertEquals(union.members[0].type, 'object')
-      assertEquals(union.members[1].type, 'object')
+      assertEquals(union.members[0].resolve().type, 'object')
+      assertEquals(union.members[1].resolve().type, 'object')
     })
 
     await t.step('should handle discriminated union (tagged union pattern)', () => {
@@ -759,7 +777,7 @@ Deno.test('OasUnion', async t => {
             square: '#/components/schemas/Square'
           }
         }),
-        members: [
+        members: toMembers(
           new OasObject({
             ...OasObject.filler,
             title: new Present('Circle'),
@@ -778,7 +796,7 @@ Deno.test('OasUnion', async t => {
             },
             required: ['shape', 'side']
           })
-        ]
+        )
       })
 
       assertEquals(shapeUnion.discriminator?.propertyName, 'shape')
@@ -805,7 +823,7 @@ Deno.test('OasUnion', async t => {
         discriminator: new OasDiscriminator({
           propertyName: 'method'
         }),
-        members: [
+        members: toMembers(
           new OasObject({
             ...OasObject.filler,
             properties: {
@@ -820,7 +838,7 @@ Deno.test('OasUnion', async t => {
               email: new OasString(OasString.filler)
             }
           })
-        ]
+        )
       })
 
       assertEquals(statusUnion.members.length, 3)
@@ -848,7 +866,7 @@ Deno.test('OasUnion.isDiscriminable', async t => {
     const union = new OasUnion({
       ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.filler, enums: new Present(['a']) })), member(new OasString({ ...OasString.filler, enums: new Present(['b', 'c']) }))]
+      members: toMembers(member(new OasString({ ...OasString.filler, enums: new Present(['a']) })), member(new OasString({ ...OasString.filler, enums: new Present(['b', 'c']) })))
     })
 
     assertEquals(union.isDiscriminable(), true)
@@ -857,7 +875,7 @@ Deno.test('OasUnion.isDiscriminable', async t => {
   await t.step('false without a discriminator, though the members would allow one', () => {
     const union = new OasUnion({
       ...OasUnion.filler,
-      members: [member(new OasString({ ...OasString.filler, enums: new Present(['a']) })), member(new OasString({ ...OasString.filler, enums: new Present(['b']) }))]
+      members: toMembers(member(new OasString({ ...OasString.filler, enums: new Present(['a']) })), member(new OasString({ ...OasString.filler, enums: new Present(['b']) })))
     })
 
     assertEquals(union.isDiscriminable(), false)
@@ -867,7 +885,7 @@ Deno.test('OasUnion.isDiscriminable', async t => {
     const union = new OasUnion({
       ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.filler, enums: new Present(['a']) }), []), member(new OasString({ ...OasString.filler, enums: new Present(['b']) }))]
+      members: toMembers(member(new OasString({ ...OasString.filler, enums: new Present(['a']) }), []), member(new OasString({ ...OasString.filler, enums: new Present(['b']) })))
     })
 
     assertEquals(union.isDiscriminable(), false)
@@ -877,12 +895,12 @@ Deno.test('OasUnion.isDiscriminable', async t => {
     const anyString = new OasUnion({
       ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString(OasString.filler)), member(new OasString({ ...OasString.filler, enums: new Present(['b']) }))]
+      members: toMembers(member(new OasString(OasString.filler)), member(new OasString({ ...OasString.filler, enums: new Present(['b']) })))
     })
     const withNull = new OasUnion({
       ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.filler, enums: new Present(['a', null]) })), member(new OasString({ ...OasString.filler, enums: new Present(['b']) }))]
+      members: toMembers(member(new OasString({ ...OasString.filler, enums: new Present(['a', null]) })), member(new OasString({ ...OasString.filler, enums: new Present(['b']) })))
     })
 
     assertEquals([anyString.isDiscriminable(), withNull.isDiscriminable()], [false, false])
@@ -892,7 +910,7 @@ Deno.test('OasUnion.isDiscriminable', async t => {
     const union = new OasUnion({
       ...OasUnion.filler,
       discriminator,
-      members: [member(new OasString({ ...OasString.filler, enums: new Present(['a']) })), member(new OasString({ ...OasString.filler, enums: new Present(['b', 'a']) }))]
+      members: toMembers(member(new OasString({ ...OasString.filler, enums: new Present(['a']) })), member(new OasString({ ...OasString.filler, enums: new Present(['b', 'a']) })))
     })
 
     assertEquals(union.isDiscriminable(), false)
@@ -905,12 +923,12 @@ Deno.test('OasUnion.isDiscriminable', async t => {
       required: ['type'],
       nullable: true
     })
-    const nested = new OasUnion({ ...OasUnion.filler, discriminator, members: [member(new OasString({ ...OasString.filler, enums: new Present(['a']) }))] })
+    const nested = new OasUnion({ ...OasUnion.filler, discriminator, members: toMembers(member(new OasString({ ...OasString.filler, enums: new Present(['a']) }))) })
     const b = member(new OasString({ ...OasString.filler, enums: new Present(['b']) }))
 
     assertEquals(
-      [nullable, nested, new OasString(OasString.filler)].map(first =>
-        new OasUnion({ ...OasUnion.filler, discriminator, members: [first, b] }).isDiscriminable()
+      [toMembers(nullable, b), toMembers(nested, b), [new OasString(OasString.filler), ...toMembers(b)]].map(members =>
+        new OasUnion({ ...OasUnion.filler, discriminator, members }).isDiscriminable()
       ),
       [false, false, false]
     )

@@ -2,7 +2,7 @@ import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { isJsonValue } from '@/types/JsonValue.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -77,9 +77,9 @@ export type SiblingKeywords = {
   minItems?: number
   maxItems?: number
   uniqueItems?: boolean
-  properties?: Record<string, OasSchema | OasRef<'schema'>>
+  properties?: Record<string, OasFlatSchema | OasRef<'schema'>>
   required?: string[]
-  additionalProperties?: boolean | OasSchema | OasRef<'schema'>
+  additionalProperties?: boolean | OasFlatSchema | OasRef<'schema'>
   minProperties?: number
   maxProperties?: number
 }

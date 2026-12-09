@@ -231,10 +231,11 @@ for (const openapi of openapis) {
 
   Deno.test(`${openapi} the reach has the places of each $ref in the order the parse read them`, () => {
     // `/first` writes `A` before `/second` writes `B`, and `/second` writes `B` before `A`.
+    // `/second` writes them in two responses: the parser extracts an inline object that holds them.
     const fields = {
       paths: {
         '/first': { get: { responses: json(schemaRef('A')) } },
-        '/second': { get: { responses: json({ type: 'object', properties: { b: schemaRef('B'), a: schemaRef('A') } }) } }
+        '/second': { get: { responses: { '200': json(schemaRef('B'))['200'], '404': json(schemaRef('A'))['200'] } } }
       },
       components: { schemas: { A: { type: 'string' }, B: { type: 'string' } } }
     }

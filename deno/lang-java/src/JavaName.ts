@@ -22,8 +22,7 @@ const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lo}+|\p{Nd}+\p{Ll}*/gu
  * A text with no letter and no digit gives `X`, `x` and `X`.
  *
  * A name can have several texts, and has the words of each in order:
- * `new JavaName('Order', 'ship_to').toTypeName()` is `OrderShipTo`. This
- * is how an inline schema gets the name of what holds it.
+ * `new JavaName('Order', 'ship_to').toTypeName()` is `OrderShipTo`.
  */
 export class JavaName {
   words: string[]

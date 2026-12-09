@@ -18,7 +18,7 @@ Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
 | Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftStringLiteral`, `SwiftComment`, `SwiftAttributes`, `SwiftDeprecated` |
 | Type scopes | `SwiftOwnType`, `SwiftNestedTypes`, `SwiftFileTypes` |
-| Names | `SwiftName`, `SwiftNameScope`, `toInlineTypeName`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
+| Names | `SwiftName`, `SwiftNameScope`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 
 Each module has a path of its own, and a generator imports from those
 paths:

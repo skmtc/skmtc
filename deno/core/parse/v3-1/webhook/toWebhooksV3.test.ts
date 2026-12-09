@@ -96,7 +96,7 @@ Deno.test('toWebhooksV3 - parameters, security and servers are carried onto the 
         security: [{ apiKey: [] }],
         servers: [{ url: 'https://hooks.example.com' }],
         requestBody: {
-          content: { 'application/json': { schema: { type: 'object' } } }
+          content: { 'application/json': { schema: { type: 'string' } } }
         },
         responses: { '200': { description: 'ok' } }
       }

@@ -5,6 +5,7 @@
  * objects. Previously only the merge step (`_merge-all-of/merge-union.test.ts`)
  * was covered; this pins the end-to-end OAS-model shape that generators see.
  */
+import { leaveAtPosition } from '@/test/mockParseContext.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toSchemaV3 } from './toSchemasV3.ts'
 import { assert, assertEquals } from '@std/assert'
@@ -24,6 +25,8 @@ const createTestContext = (): ParseContextType =>
     logSkippedFields(): void {},
     logIssue(): void {},
     logIssueNoKey(): void {},
+    // A schema stays at its position: the test reads what the parser of that position gives.
+    extractSchema: leaveAtPosition,
     registerOasRef(): void {},
     documentObject: {} as unknown,
     withStackTrail<T>(_stackTrail: unknown, fn: () => T): T {

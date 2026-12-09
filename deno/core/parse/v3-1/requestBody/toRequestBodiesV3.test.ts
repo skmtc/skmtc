@@ -3,7 +3,7 @@ import { toRequestBodyV3 } from './toRequestBodiesV3.ts'
 import { assertEquals } from '@std/assert/equals'
 import { OasRequestBody } from '@/oas/requestBody/RequestBody.ts'
 import { OasMediaType } from '@/oas/mediaType/MediaType.ts'
-import { OasObject } from '@/oas/object/Object.ts'
+import { OasString } from '@/oas/string/String.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 Deno.test('toRequestBodyV3 - undefined request body', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -13,7 +13,7 @@ Deno.test('toRequestBodyV3 - undefined request body', () => {
       content: {
         'application/json': {
           schema: {
-            type: 'object'
+            type: 'string'
           }
         }
       }
@@ -28,7 +28,7 @@ Deno.test('toRequestBodyV3 - undefined request body', () => {
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject(OasObject.filler)
+          schema: new OasString(OasString.filler)
         })
       }
     })

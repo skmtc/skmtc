@@ -1,3 +1,4 @@
+import { leaveAtPosition } from '@/test/mockParseContext.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toSchemaV3, toSchemasV3, toOptionalSchemasV3, toOptionalSchemaV3 } from './toSchemasV3.ts'
@@ -39,6 +40,8 @@ const createTestContext = (): ParseContextType =>
     logSkippedFields(): void {},
     logIssue(): void {},
     logIssueNoKey(): void {},
+    // A schema stays at its position: the test reads what the parser of that position gives.
+    extractSchema: leaveAtPosition,
     registerOasRef(): void {},
     stackTrail: {
       append: () => {},
@@ -738,8 +741,8 @@ Deno.test('toSchemaV3 - edge cases', async t => {
   })
 
   await t.step('should handle complex nested schema', () => {
-    const context = createTestContext()
-    const stackTrail = new StackTrail(['TEST'])
+    const context = realContext()
+    const stackTrail = new StackTrail(['components', 'schemas', 'Account'])
     const schema: OpenAPIV3.SchemaObject = {
       type: 'object',
       properties: {
@@ -763,25 +766,18 @@ Deno.test('toSchemaV3 - edge cases', async t => {
       context
     })
 
-    assertEquals(
-      result,
-      new OasObject({
-        ...OasObject.filler,
-        properties: {
-          user: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              name: new OasString(OasString.filler),
-              age: new OasNumber(OasNumber.filler)
-            }
-          }),
-          tags: new OasArray({
-            ...OasArray.filler,
-            items: new OasString(OasString.filler)
-          })
-        }
-      })
-    )
+    // The object below is a component, and its property has a ref to it. The array stays.
+    assert(result instanceof OasObject)
+    const user = result.properties.user
+    const tags = result.properties.tags
+
+    assert(user instanceof OasRef)
+    assertEquals(user.$ref, '#/components/schemas/Account_properties_user')
+    assert(tags instanceof OasArray)
+    assert(tags.items instanceof OasString)
+    assertEquals(context.extracted, [
+      { key: 'Account_properties_user', pointer: '#/components/schemas/Account/properties/user' }
+    ])
   })
 })
 
@@ -1383,10 +1379,26 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 unevaluatedProperties', async t => {
 
   for (const { name, json } of composedCases) {
     await t.step(`${name} wrapper: keyword is skipped with one warning, not mapped`, () => {
-      const context = realContext()
-      const result = parse(json, context)
+      // In a parse of a document, each member is a component, and the union has a ref to it.
+      const context = new ParseContext({
+        input: {
+          type: 'oas',
+          value: {
+            openapi: '3.1.0',
+            info: { title: 't', version: '1' },
+            paths: {},
+            components: { schemas: { Composed: JSON.parse(json) } }
+          }
+        },
+        logger: new log.Logger('test', 'ERROR'),
+        silent: true
+      })
+      const parsed = context.parse(new StackTrail(['TEST']))
+      assert(parsed.type === 'oas')
+      const result = Object.entries(parsed.value.components?.schemas ?? {}).find(([name]) => name === 'Composed')?.[1]
 
-      const objects = result instanceof OasUnion ? result.members : [result]
+      const objects =
+        result instanceof OasUnion ? result.members.map(member => (member.isRef() ? member.resolve() : member)) : [result]
       assert(objects.length > 0)
       objects.forEach(object => {
         assert(object instanceof OasObject)

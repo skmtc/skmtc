@@ -110,14 +110,42 @@ function handle(value: OasSchema | OasRef<'schema'>) {
 
 ## Variants
 
+### The schema at a position: `OasFlatSchema`
+
+```ts
+type OasFlatSchema = Exclude<OasSchema, OasObject | OasUnion | OasIntersection>
+```
+
+These positions have the type `OasFlatSchema | OasRef<'schema'>`:
+
+- a property, and `additionalProperties`,
+- the `items` of an array,
+- a member of a union,
+- the schema of a media type, a parameter or a header.
+
+The parser makes each object, union and intersection a component schema, so
+such a position has a ref to it.
+After `isRef()` gives `false`, the value is a scalar, an array or an
+`OasUnknown`.
+
+The parser also makes a component of a string or a number with an `enum` of
+two values or more. The type does not show that, because an enum is an
+`OasString` or a number with `enums`.
+
+Three schemas can still be an object, a union or an intersection:
+
+- a schema in `components.schemas`,
+- a member of an `OasIntersection`,
+- the object that `operation.toParametersObject()` builds.
+
 ### `OasObject` — `type: 'object'`
 
 ```ts
 class OasObject {
   oasType: 'schema'
   type: 'object'
-  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>  // {} when left out
-  required: readonly string[]                                                       // [] when left out
+  properties: Readonly<Record<string, OasFlatSchema | OasRef<'schema'> | CustomValue>>  // {} when left out
+  required: readonly string[]                                                           // [] when left out
   nullable?: boolean
   title: Maybe<string>                                                              // nothing when left out or blank
   description: Maybe<string>                                                        // nothing when left out or blank
@@ -142,7 +170,7 @@ generators use to augment OAS parameters with form-specific fields.
 class OasArray {
   oasType: 'schema'
   type: 'array'
-  items: OasSchema | OasRef<'schema'>
+  items: OasFlatSchema | OasRef<'schema'>
   minItems: Maybe<number>      // nothing when left out
   maxItems: Maybe<number>      // nothing when left out
   uniqueItems: boolean         // false when left out
@@ -162,7 +190,7 @@ these to a single internal `OasUnion` representation.
 class OasUnion {
   oasType: 'schema'
   type: 'union'
-  variants: (OasSchema | OasRef<'schema'>)[]
+  members: (OasFlatSchema | OasRef<'schema'>)[]
   discriminator?: OasDiscriminator     // from OAS discriminator object
   // ... other fields
 }

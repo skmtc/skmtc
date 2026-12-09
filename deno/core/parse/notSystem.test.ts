@@ -86,10 +86,13 @@ for (const openapi of ['3.0.3', '3.1.0']) {
   Deno.test(`${openapi} parse.not unknown: a oneOf whose members have a not parses, each member with its not`, () => {
     const { toSchema, errorsAt } = parse({ openapi, system: { not: 'unknown' } })
     const quickAction = toSchema('QuickAction')
-    const members = quickAction?.type === 'union' ? quickAction.members : []
+    // An inline member is a schema of its own, which the union has a ref to.
+    const members = (quickAction?.type === 'union' ? quickAction.members : []).map(member =>
+      member.isRef() ? member.resolve() : member
+    )
 
     // The trap: these are the 9 `browser-run quick-action` bodies, which strict removes.
-    assertEquals(members.map(member => member.isRef() ? undefined : member.type), ['object', 'object'])
+    assertEquals(members.map(member => member.type), ['object', 'object'])
     assertEquals(members.map(member => toNot(member)?.type), ['unknown', 'unknown'])
     assertEquals(errorsAt('QuickAction'), 0)
   })

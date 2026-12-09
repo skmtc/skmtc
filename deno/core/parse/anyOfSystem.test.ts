@@ -166,7 +166,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const members = streamCopy?.type === 'union' ? streamCopy.members : []
 
     // The trap: `union` is the default, so an unconfigured project parses as it always has.
-    assertEquals(members.map(member => (member.isRef() ? undefined : toPropertyNames(member))), [
+    // An inline member is a schema of its own, which the union has a ref to.
+    assertEquals(members.map(member => toPropertyNames(member.isRef() ? member.resolve() : member)), [
       ['input', 'url', 'creator'],
       ['input', 'url', 'creator']
     ])

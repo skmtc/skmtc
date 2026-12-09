@@ -11,9 +11,9 @@ export type JavaClassArgs = {
   javadoc?: Stringable
   annotations?: JavaListItem<Stringable>[]
   /**
-   * What the class declares, in order: fields, a constructor, methods,
-   * nested types. An item that is a list can grow after the class is
-   * made: the `definitions` of an Index, the nested types of a file.
+   * What the class declares, in order: fields, a constructor, methods.
+   * An item that is a list can grow after the class is made: the
+   * `definitions` of an Index.
    */
   members: JavaBlockItem[]
 }

@@ -326,6 +326,11 @@ export class OasComponents {
     return this.#fields.schemas
   }
 
+  /** Adds `schemas`, after the schemas the components have. */
+  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
+    this.#fields.schemas = { ...this.#fields.schemas, ...schemas }
+  }
+
   /**
    * Removes a schema from the components and returns it.
    *

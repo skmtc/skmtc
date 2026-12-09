@@ -5,9 +5,9 @@ description: >
   The Java target-language layer for Skmtc generators (@skmtc/lang-java).
   It covers the projection base factories for a model, an operation and
   an Index, JavaSnippet, the register shape with full type names, the
-  three identifier kinds, one folder as one package, a public type in the
-  file of its name, declarations that render themselves, nested types for
-  inline schemas, methods as members of a class, and the producers for
+  two identifier kinds, one folder as one package, a public type in the
+  file of its name, declarations that render themselves, methods as
+  members of a class, and the producers for
   records, enums, classes, methods, annotations, doc comments and names.
   It has the conventions of the reference Java SDK. Use ALONGSIDE
   skmtc-generator whenever a generator writes Java.
@@ -75,9 +75,6 @@ The factories are `toJavaModelProjectionBase`,
   `toExportPath` gives one file for many operations gets a counter on
   each definition after the first. Give such operations an Index
   (section 6): the methods of an Index share its file.
-- **A type with no file of its own is a nested type.** The type of a
-  file declares each inline object and each inline enum that the file
-  reads (section 11).
 
 ## 3. Register
 
@@ -116,14 +113,11 @@ The factories are `toJavaModelProjectionBase`,
 | Kind | Factory | Where the declaration goes |
 |---|---|---|
 | `type` | `createType(name)` | At the top of a file of its name |
-| `nestedType` | `createNestedType(name)` | Inside the type of its file |
 | `method` | `createMethod(name)` | Inside the class that is its Index |
 
 - A record, an enum, a class and an interface are all the kind `type`.
   Java has one namespace for the four. So `toIdentifierType` is
   `() => ({ type: 'type' })`, and reads no schema.
-- You make a `nestedType` with `JavaNestedType` (section 11), and not
-  with the factory.
 - A `method` is a member of a class, and never a declaration of a file.
   Its projection states `toIndex` (section 6).
 - Java has no alias. A model that is an array, a map or a scalar is a
@@ -193,7 +187,6 @@ this.declaration = new JavaClass({
     new JavaField({ name: CLIENT_NAME, type: CLIENT_TYPE }),
     new JavaConstructor({ name, parameters: […], statements: […] }),
     this.definitions,
-    toNestedTypes(context, exportPath),
   ],
 })
 ```
@@ -255,7 +248,6 @@ Section 5 has the five declarations. These are the parts:
 | `JavaAnnotations.toLines(items)`, `.toInline(items)` | Each annotation with a line break, or with a space, after it. Nothing for none |
 | `JavaTypeName({ context, destinationPath, qualifiedName })` | The simple name, with its import in the file |
 | `JavaMember({ owner, name })` | `JsonInclude.Include.NON_NULL` |
-| `JavaNestedType({ context, destinationPath, declaration })` | The name of a type that the file declares inside its own type |
 | `JavaStringLiteral(value)` | `"pending"`, with each escape |
 | `JavaPathTemplate(path)` | `"/pets/{petId}"`, with each name in `placeholders` |
 | `JavaDoc({ text?, paragraphs?, params?, returns? })`, `JavaDocParam({ name, text })` | A doc comment with a line break after it, or nothing |
@@ -305,8 +297,7 @@ Section 5 has the five declarations. These are the parts:
 - A word that starts with a digit keeps the lower-case letters after
   the digit: `2nd line` gives `_2ndLine`.
 - A name can have two or more texts. `new JavaName('ShipTo', 'address')`
-  gives `ShipToAddress`. An inline schema gets its name in this way
-  (section 11).
+  gives `ShipToAddress`.
 - `toMemberName()` adds an underscore to the end of a reserved word:
   `class_`. It does the same for a method of `Object` that Java refuses
   as a record component: `hashCode_`.
@@ -322,59 +313,19 @@ Section 5 has the five declarations. These are the parts:
 
 ## 11. A declaration and a type position differ
 
-A model that is an object with properties is a record. An inline object
-with properties is only the name of a record. A string with an enum
-differs in the same way. `gen-java-jackson` solves this as follows:
+A model that is an object with properties is a record. A model that is
+a string with an enum is a Java `enum`. In a type position, each is a
+name.
 
-- **One router, with the position as an argument.** `toJacksonValue`
-  takes an optional `model`: the name of the model and the nested types
-  of its file. With `model`, the producer of an object, a string or a
-  union renders the declaration. With none, it renders a type.
-- **The producer chooses its form in its constructor.** `JacksonObject`
-  makes a record for a model, and a `JavaNestedType` for an inline
-  object. No second router does this.
-- **An inline schema is a nested type.** In a type position, an inline
-  object takes a name and makes its record. It gives the record to a
-  `JavaNestedType`, which renders the name:
-
-  ```ts fragment
-  const name = claimNestedName(context, { destinationPath, name: inlineName, hidden })
-
-  new JavaNestedType({
-    context,
-    destinationPath,
-    declaration: new JacksonRecord({ context, destinationPath, objectSchema, name, holder: name, nestedTypes: [] }),
-  })
-  ```
-
-  The declaration goes into the list of nested types of the file. The
-  type of the file renders that list in its body: give
-  `toNestedTypes(context, exportPath)` to its `members`. A file whose
-  type does not take the list loses its nested types.
-- **The name of an inline schema is its place in its file.** The caller
-  passes it down: `inlineName` in the arguments of the router. The
-  functions that make it are in `base.ts`.
-  - The record of a model passes the key: `ShipTo`.
-  - A nested record passes its own name and the key: `ShipToAddress`.
-  - An array adds `Item`, and a map adds `Value`.
-  - An operation generator passes the name of its method and the role of
-    the schema: `CreateApiPetsBody`, `GetApiPetsResponse`.
-  - The parameter `status` gives `GetApiPetsStatusParam`.
-  - No code reads the `stackTrail` of the schema.
-- **`claimNestedName` gives each nested type of a file a name of its
-  own.** The second nested type that asks for one name gets a number:
-  `ShipTo2`. A nested type also gets a number when it asks for the name
-  of the type of its file.
-- **A nested type hides a type of its package that has its name.** A
-  `$ref` in the same file then reads the nested type, and `javac`
-  accepts it. Give `claimNestedName` the names that the file can read in
-  `hidden`. `gen-java-jackson` gives the name of each model of the
-  document. It also gives each type of Java and of Jackson that it
-  writes (`toNestedName` in its `base.ts`).
-- **Two nested types of one name stop the run.** `JavaFile` throws when
-  a nested type has the name of another declaration of its file. A
-  generator that takes each name with `claimNestedName` never gets this
-  error.
+- **A type position never has an object, an enum or a union.** From
+  core 0.72 the parser makes each of them a component, and the position
+  has a `$ref`. Render the name of that model, as for each `$ref`.
+- **One router, with the position as an argument.** The router takes an
+  optional `model`: the name of the model. With `model`, the producer of
+  an object, a string or a union renders the declaration. With none, it
+  renders a type.
+- **The producer chooses its form in its constructor.** No second
+  router does this.
 
 ## 11a. A union is a sealed interface
 
@@ -401,9 +352,6 @@ it.
 |---|---|
 | `class Order is public, should be declared in a file named Order.java` | Set `settings.generatedSuffix` to `""`. If the file is the one of another model (`PetStatus2` in `PetStatus.java`), two models give one name, and the run gave the second a counter: build the path from the `name` argument of `toExportPath` (section 2) |
 | `cannot find symbol: class List` | The producer that writes `List` did not make a `JavaTypeName` for it |
-| `cannot find symbol: class ShipTo` | The type of the file did not get `toNestedTypes(context, exportPath)` in its `members` |
-| `Cannot declare the nested type 'ShipTo' in '@/Order.java'` | Two nested types of one file have one name. Take each name with `claimNestedName` |
-| A `$ref` reads a nested type, and not the model of that name | The nested type hides the model. Give `claimNestedName` the names of the models in `hidden` |
 | `unreported exception java.io.IOException` | A method calls code that throws. Give the `JavaMethod` its `exceptions` |
 | `a type with the same simple name is already defined` | A model has the name of a type that its file imports. Give the model another name in `base.ts` |
 | `incompatible types` at a `String` or a `List` | A model of that name hides the type of Java in the package. Give the model another name in `base.ts` |
@@ -412,7 +360,7 @@ it.
 | `record component x is already defined` | Two keys give one name. Claim each name in a `JavaNameScope` |
 | A declaration has no `public record Order` before its components | The projection renders a part, and not a `JavaRecord`. The value renders all of the declaration (section 5) |
 | A class renders with no methods | The `JavaClass` got a copy of `definitions`. Give it the array itself |
-| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. Declare a record or an enum as a nested type, with `JavaNestedType` |
+| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. A record or an enum that a method needs is a model: insert it |
 | `skmtc/single-dispatch` reports a router | Name it `to<X>Value`, and keep one router in a generator |
 
 ## The reference SDK
@@ -435,13 +383,13 @@ Its conventions, and what the two generators do with each:
 | Optional and nullable are both a `null` reference, with no `Optional<T>`. Numbers and booleans are boxed. The record has `@JsonInclude(Include.NON_NULL)` | The same. A record does not write the `null` of an optional property |
 | Required properties do not show in the type | The same |
 | A string enum is a Java `enum` with `@JsonProperty` on each constant and an `UNDEFINED` constant with `@JsonEnumDefaultValue` last | The same. The `ObjectMapper` turns on `READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE` |
-| An inline enum is a nested enum in the record that uses it, named after the property | The same, and an inline object is a nested record |
+| An inline enum is a nested enum in the record that uses it, named after the property | A type in a file of its own. The parser makes each inline enum and inline object a component |
 | A union with a discriminator is an interface with `@JsonTypeInfo` and `@JsonSubTypes`. Each member `implements` it, has `@JsonTypeName`, and has no component for the discriminator. An `Unknown` type takes a value that the interface does not know | The same, for a union that is a component. The `Unknown` type is a nested record of the interface |
 | Arrays are `List<T>` and maps are `Map<String, T>` | The same |
 | `int64` is `Long`, `int32` is `Integer`, `number` is `Double`, `uuid` is `UUID`, `date-time` is `OffsetDateTime`, a URI is `URI` | The same. An integer with no format is `Long` |
 | Javadoc from the description, on the type | The same. A record describes each component with `@param`, which the `javadoc` tool reads |
 | Parameters are plain positional arguments, in the order of the document, and the body is last. An optional parameter is a nullable reference | The same |
-| The body argument has the name of its type in `camelCase` | The same for a body that is a model. An inline body is `body` |
+| The body argument has the name of its type in `camelCase` | The same for a body that is a model. A body that is not a model is `body` |
 | The method Javadoc is the summary, then one `@param` for each argument, marked `(required)` or `(optional)` | The same, with the method and the path as a second paragraph, and a `@return` line |
 | The method returns the decoded model type, and nothing when there is no body | The same, from a blocking call |
 | One shared `ObjectMapper`, configured once in the runtime. Generated code never configures Jackson | The same: the hand-written `ApiClient` has it |

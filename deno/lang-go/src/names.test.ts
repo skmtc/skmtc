@@ -1,12 +1,10 @@
 import { assertEquals, assertThrows } from '@std/assert'
-import { StackTrail } from '@skmtc/core/StackTrail'
 import { GoFile } from '@/src/GoFile.ts'
 import { GoIdentifier } from '@/src/GoIdentifier.ts'
 import { GoImport } from '@/src/GoImport.ts'
 import { GoName } from '@/src/GoName.ts'
 import { GoNameScope } from '@/src/GoNameScope.ts'
 import { createAlias, createFunction, createMethod, createType } from '@/src/createIdentifier.ts'
-import { toInlineTypeName } from '@/src/toInlineTypeName.ts'
 import { toPackageName } from '@/src/toPackageName.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -77,70 +75,6 @@ Deno.test('toStringLiteral writes no character that Go refuses in a source file'
   assertEquals(toStringLiteral('a\uFEFFb'), '"a\\ufeffb"')
   assertEquals(toStringLiteral('a\uD83Db'), '"a\uFFFDb"')
   assertEquals(toStringLiteral('\u{1F600}'), '"\u{1F600}"')
-})
-
-Deno.test('toInlineTypeName names an inline schema from its place in the document', () => {
-  const toTrail = (pointer: string) => new StackTrail(pointer.split('/'))
-
-  assertEquals(toInlineTypeName(toTrail('components/schemas/Order/properties/shipTo')), 'OrderShipTo')
-  assertEquals(
-    toInlineTypeName(toTrail('components/schemas/Order/properties/lines/items')),
-    'OrderLinesItem'
-  )
-  // A property named as a keyword is a key, and keeps its own name.
-  assertEquals(
-    toInlineTypeName(toTrail('components/schemas/Order/properties/items')),
-    'OrderItems'
-  )
-  assertEquals(
-    toInlineTypeName(
-      new StackTrail([
-        'paths',
-        '/pets/{petId}',
-        'post',
-        'requestBody',
-        'content',
-        'application/json',
-        'schema'
-      ])
-    ),
-    'PetsPetIDPostBody'
-  )
-})
-
-Deno.test('toInlineTypeName gives a key with no letter and no digit a part of its own', () => {
-  // The trap: with no part, the inline schema gets the name of its parent.
-  const toName = (...frames: string[]) => toInlineTypeName(new StackTrail(frames))
-
-  assertEquals(toName('components', 'schemas', 'Order', 'properties', '_'), 'OrderU95')
-  assertEquals(toName('components', 'schemas', 'Order', 'properties', '$*'), 'OrderU36U42')
-  // A number has one form in every case.
-  assertEquals(toName('components', 'schemas', 'Order', 'properties', '\u00B2'), 'OrderU178')
-  assertEquals(toName('components', 'schemas', 'Order', 'properties', ''), 'OrderEmpty')
-})
-
-Deno.test('toInlineTypeName adds nothing for the root path', () => {
-  // The method and the keywords after a path make the name.
-  assertEquals(
-    toInlineTypeName(
-      new StackTrail(['paths', '/', 'get', 'responses', '200', 'content', 'application/json', 'schema'])
-    ),
-    'GetResponse200'
-  )
-})
-
-Deno.test('toInlineTypeName keeps two keys with no letter and no digit apart', () => {
-  const toName = (key: string) =>
-    toInlineTypeName(new StackTrail(['components', 'responses', key, 'content', 'application/json', 'schema']))
-
-  assertEquals(toName('_'), 'ResponseU95')
-  assertEquals(toName('-'), 'ResponseU45')
-  assertEquals(
-    toInlineTypeName(
-      new StackTrail(['paths', '/_', 'get', 'responses', '200', 'content', 'application/json', 'schema'])
-    ),
-    'U47U95GetResponse200'
-  )
 })
 
 Deno.test('GoName cuts a word by code point', () => {

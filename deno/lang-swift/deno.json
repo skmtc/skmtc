@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-swift",
-  "version": "0.1.10",
+  "version": "0.2.0",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -43,7 +43,6 @@
     "./SwiftMemberSet": "./src/SwiftMemberSet.ts",
     "./SwiftName": "./src/SwiftName.ts",
     "./SwiftNameScope": "./src/SwiftNameScope.ts",
-    "./toInlineTypeName": "./src/toInlineTypeName.ts",
     "./keywords": "./src/keywords.ts"
   },
   "tasks": {
@@ -52,7 +51,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.71.0"
+    "@skmtc/core": "jsr:@skmtc/core@^0.72.0"
   },
   "lint": {
     "rules": {

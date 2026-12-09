@@ -13,12 +13,12 @@ Renders: `'.java'`. Generated code targets Java 17 or later.
 
 | Group | Exports |
 |---|---|
-| The language seam | `java`, `JavaSnippet`, `JavaFile`, `JavaImport`, `JavaIdentifier`, `JavaDefinition`, `register`, `defineAndRegister`, `toNestedTypes`, `claimNestedName` |
+| The language seam | `java`, `JavaSnippet`, `JavaFile`, `JavaImport`, `JavaIdentifier`, `JavaDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toJavaModelProjectionBase`, `toJavaOasOperationProjectionBase`, `toJavaOasOperationIndexBase` |
-| Identifier kinds | `createType`, `createNestedType`, `createMethod` |
+| Identifier kinds | `createType`, `createMethod` |
 | Declarations | `JavaRecord`, `JavaEnum`, `JavaClass`, `JavaSealedInterface`, `JavaMethod`, `JavaConstructor`, `JavaCompactConstructor`, `JavaField` |
 | Parts of a declaration | `JavaComponent`, `JavaComponents`, `JavaEnumConstant`, `JavaParameter`, `JavaClause`, `JavaAnnotation`, `JavaAnnotations`, `JavaElementValue`, `JavaElementArray`, `JavaDoc`, `JavaDocParam`, `JavaDocParagraph`, `JavaDocReturn`, `JavaDocParts`, `JavaDocLines`, `JavaDocText`, `JavaAssignment`, `JavaReturn`, `JavaNew`, `JavaChain` |
-| Types and values | `JavaTypeName`, `JavaNestedType`, `JavaMember`, `JavaStringLiteral`, `JavaPathTemplate` |
+| Types and values | `JavaTypeName`, `JavaMember`, `JavaStringLiteral`, `JavaPathTemplate` |
 | Layout | `JavaBlock`, `JavaIndented`, `JavaList` |
 | Names | `JavaName`, `JavaNameScope`, `JavaPackage` |
 
@@ -65,14 +65,9 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
   `JavaRecord`, a `JavaEnum`, a `JavaClass` and a `JavaMethod` take the
   name and render all of the declaration. The identifier says only where
   the declaration goes, and the definition renders its value.
-- **A type with no file of its own is a nested type.** An inline object
-  is a record with a name, and an inline enum is an enum with a name.
-  `JavaNestedType` declares one inside the type of the file and renders
-  its name. The type of the file gets the list with `toNestedTypes`.
-- **Each nested type of a file has a name of its own.**
-  `claimNestedName` gives the second one that asks for a name a number.
-  It also keeps a nested type from the name of a type that it would
-  hide. `JavaFile` throws for two nested types of one name.
+- **A type position has a name.** It never has an object, an enum or a
+  union. From core 0.72 the parser makes each of them a component, and
+  the position has a `$ref`. A generator renders the name of that model.
 - **A union is a sealed interface.** `JavaSealedInterface` names each
   type that implements it. A `JavaRecord` names its interface in
   `interfaces`.
@@ -104,13 +99,12 @@ component: `hashCode_`. A word that starts with a digit keeps the
 lower-case letters after the digit: `2nd line` is `_2ndLine`.
 `JavaNameScope` gives the second claim of one name in a list a number.
 A name of two texts has the words of each:
-`new JavaName('ShipTo', 'address').toTypeName()` is `ShipToAddress`, the
-name of an inline schema.
+`new JavaName('ShipTo', 'address').toTypeName()` is `ShipToAddress`.
 
 ## Limits
 
 - An Index is a class, and holds methods only. A record or an enum that
-  a method needs is a nested type of the class.
+  a method needs is a model.
 - There is no base for a webhook generator. The one producer for an
   interface is `JavaSealedInterface`.
 - Every declaration is `public`. `Lang.toDefinition` does not read
@@ -119,8 +113,6 @@ name of an inline schema.
 - Java has no alias for an import. A generator gives a model another
   name when its name is one that the generated code itself imports
   (`List`, `Map`).
-- A nested type hides a model of the same name in its file. Give
-  `claimNestedName` the names of the models in `hidden`.
 
 The skill `skmtc-lang-java` in `docs/skills/` has the rules for a
 generator author.

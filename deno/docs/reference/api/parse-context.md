@@ -36,6 +36,10 @@ class ParseContext {
   registerRef(consumer: StackTrail, refKey: string): void
   registerRefError(error: unknown, refKey: string | undefined): void
 
+  // Inline schemas: an object, enum, union or intersection becomes a component
+  extractSchema(args: { value: OasSchema | OasRef<'schema'>; schema: SchemaObject | ReferenceObject; stackTrail: StackTrail }): OasFlatSchema | OasRef<'schema'>
+  get extracted(): { key: string; pointer: string }[]   // each position that got a `$ref`, in the order of the parse
+
   // Issue logging surface
   logIssueAt(issue: LogIssueAtArgs, parent?: unknown): void
   logIssue(args: LogIssueArgs): void

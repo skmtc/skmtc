@@ -45,6 +45,11 @@ The functions you call to run the engine.
 factories are the generator-author entry points — what each
 generator's `mod.ts` exports.
 
+One step runs before the engine and has its own subpath,
+`@skmtc/core/extractInlineSchemas`. It moves each inline schema that needs
+a name into `components.schemas`. See
+[extractInlineSchemas](extract-inline-schemas.md).
+
 ## Context classes
 
 The per-phase orchestrators. Each is created internally by

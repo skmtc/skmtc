@@ -13,6 +13,7 @@ import { OasInfo } from '../info/Info.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 
 // Helper to create basic ToJsonSchemaOptions
 const createMockOptions = (): ToJsonSchemaOptions => ({
@@ -26,6 +27,7 @@ Deno.test('OasResponse - Constructor', async t => {
       description: new Present('Success response'),
       headers: {
         'X-Custom-Header': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Custom header'),
           schema: new OasString(OasString.filler)
         })
@@ -120,7 +122,7 @@ Deno.test('OasResponse - toSchema()', async t => {
 
   await t.step('should extract schema for custom media type', () => {
     const jsonSchema = new OasString({ ...OasString.filler, description: new Present('JSON schema') })
-    const xmlSchema = new OasObject({ ...OasObject.filler, description: new Present('XML schema') })
+    const xmlSchema = new OasString({ ...OasString.filler, description: new Present('XML schema') })
     const response = new OasResponse({
       ...OasResponse.filler,
       description: new Present('Test'),
@@ -215,6 +217,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       description: new Present('Success response'),
       headers: {
         'X-Total-Count': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Total count'),
           schema: new OasInteger(OasInteger.filler)
         })
@@ -250,6 +253,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
 
   await t.step('should emit the 3.2 summary when set', () => {
     const response = new OasResponse({
+      ...OasResponse.filler,
       summary: new Present('A page of pets'),
       description: new Present('ok')
     })
@@ -274,10 +278,12 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       description: new Present('Test'),
       headers: {
         'X-Custom-1': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Header 1'),
           schema: new OasString(OasString.filler)
         }),
         'X-Custom-2': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Header 2'),
           schema: new OasInteger(OasInteger.filler)
         })
@@ -371,6 +377,7 @@ Deno.test('OasResponse - Integration Tests', async t => {
       headers: {
         'X-Rate-Limit': headerRef,
         'X-Custom': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Custom header'),
           schema: new OasString(OasString.filler)
         })
@@ -384,15 +391,20 @@ Deno.test('OasResponse - Integration Tests', async t => {
   })
 
   await t.step('should handle response with multiple content types and headers', () => {
+    const { ref } = toSchemaRefs(() => ({
+      Item: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler), name: new OasString(OasString.filler) } })
+    }))
     const response = new OasResponse({
       ...OasResponse.filler,
       description: new Present('Multi-format response'),
       headers: {
         'Content-Type': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Content type'),
           schema: new OasString(OasString.filler)
         }),
         'X-Total-Count': new OasHeader({
+          ...OasHeader.filler,
           description: new Present('Total items'),
           schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
         })
@@ -400,23 +412,11 @@ Deno.test('OasResponse - Integration Tests', async t => {
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              id: new OasString(OasString.filler),
-              name: new OasString(OasString.filler)
-            }
-          })
+          schema: ref('Item')
         }),
         'application/xml': new OasMediaType({
           mediaType: 'application/xml',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              id: new OasString(OasString.filler),
-              name: new OasString(OasString.filler)
-            }
-          })
+          schema: ref('Item')
         })
       }
     })
@@ -467,27 +467,31 @@ Deno.test('OasResponse - Integration Tests', async t => {
   })
 
   await t.step('should handle error response with detailed schema', () => {
+    const { ref, schemas } = toSchemaRefs(() => ({
+      ValidationError: new OasObject({
+        ...OasObject.filler,
+        properties: {
+          error: new OasString({ ...OasString.filler, description: new Present('Error message') }),
+          code: new OasString({ ...OasString.filler, description: new Present('Error code') })
+        },
+        required: ['error', 'code']
+      })
+    }))
     const errorResponse = new OasResponse({
       ...OasResponse.filler,
       description: new Present('Validation error'),
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              error: new OasString({ ...OasString.filler, description: new Present('Error message') }),
-              code: new OasString({ ...OasString.filler, description: new Present('Error code') })
-            },
-            required: ['error', 'code']
-          })
+          schema: ref('ValidationError')
         })
       }
     })
 
     const schema = errorResponse.toSchema()
     assertExists(schema)
-    assertEquals(schema.oasType, 'schema')
+    assertEquals(schema.oasType, 'ref')
+    assertEquals(schema.resolve(), schemas.ValidationError)
   })
 
   await t.step('should maintain oasType property', () => {

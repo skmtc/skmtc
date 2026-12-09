@@ -11,7 +11,7 @@ import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 export type ToUnionArgs = {
@@ -77,14 +77,16 @@ export const toUnion = ({
     toDiscriminatorV3({ discriminator, stackTrail: st, context })
   )
 
-  const membersParsed = members.reduce<(OasSchema | OasRef<'schema'>)[]>((acc, item, index) => {
+  const membersParsed = members.reduce<(OasFlatSchema | OasRef<'schema'>)[]>((acc, item, index) => {
     if (item === undefined || item === null) {
       return acc
     }
 
     return [
       ...acc,
-      stackTrail.trace(`${index}`, st => toSchemaV3({ schema: item, stackTrail: st, context }))
+      stackTrail.trace(`${index}`, st =>
+        context.extractSchema({ value: toSchemaV3({ schema: item, stackTrail: st, context }), schema: item, stackTrail: st })
+      )
     ]
   }, [])
 

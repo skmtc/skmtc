@@ -11,7 +11,6 @@ import { OasParameter } from '@/oas/parameter/Parameter.ts'
 import { OasInteger } from '@/oas/integer/Integer.ts' // Assuming this is where OasInteger is imported
 import { OasMediaType } from '@/oas/mediaType/MediaType.ts'
 import { OasDocument } from '@/oas/document/Document.ts'
-import { OasObject } from '@/oas/object/Object.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
 import { OasRef } from '@/oas/ref/Ref.ts'
 import { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityRequirement.ts'
@@ -57,15 +56,10 @@ Deno.test({
                 content: {
                   'application/json': new OasMediaType({
                     mediaType: 'application/json',
-                    schema: new OasObject({
-                      ...OasObject.filler,
-                      additionalProperties: new OasInteger({
-                        ...OasInteger.filler,
-                        format: new Present('int32'),
-                        nullable: undefined
-                      }),
-                      nullable: undefined
-                    })
+                    schema: new OasRef(
+                      { refType: 'schema', $ref: '#/components/schemas/GetApiStoreInventoryResponse' },
+                      fakeParsedDoc
+                    )
                   })
                 },
                 description: new Present('successful operation')
@@ -160,6 +154,7 @@ Deno.test({
             operationId: 'getOrderById',
             parameters: [
               new OasParameter({
+                ...OasParameter.filler,
                 name: 'orderId',
                 location: 'path',
                 description: new Present('ID of order that needs to be fetched'),
@@ -221,6 +216,7 @@ Deno.test({
             operationId: 'deleteOrder',
             parameters: [
               new OasParameter({
+                ...OasParameter.filler,
                 name: 'orderId',
                 location: 'path',
                 description: new Present('ID of the order that needs to be deleted'),

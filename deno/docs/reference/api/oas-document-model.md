@@ -259,7 +259,7 @@ caller needs:
 
 ```ts
 const schema = operation.toRequestBody(({ schema }) => schema)
-// → OasSchema | OasRef<'schema'> | undefined
+// → OasFlatSchema | OasRef<'schema'> | undefined
 
 const isObject = operation.toRequestBody(({ schema }) => {
   return !schema.isRef() && schema.type === 'object'
@@ -391,7 +391,7 @@ class OasRequestBody {
   isRef(): false
   resolve(): this
   resolveOnce(): this
-  toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined
+  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined
 }
 ```
 
@@ -417,7 +417,7 @@ class OasResponse {
   isRef(): false
   resolve(): this
   resolveOnce(): this
-  toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined
+  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined
 }
 ```
 
@@ -433,7 +433,7 @@ class OasParameter {
   location: OasParameterLocation               // 'path' | 'query' | 'querystring' | 'header' | 'cookie'
   description: Maybe<string>                   // nothing when left out or blank
   required: boolean | undefined
-  schema: OasSchema | OasRef<'schema'> | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
   example: unknown
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
@@ -443,7 +443,7 @@ class OasParameter {
   isRef(): false
   resolve(): this
   resolveOnce(): this
-  toSchema(mediaType?): OasSchema | OasRef<'schema'>   // throws when no schema is found
+  toSchema(mediaType?): OasFlatSchema | OasRef<'schema'>   // throws when no schema is found
 }
 ```
 
@@ -467,7 +467,7 @@ class OasHeader {
   oasType: 'header'
   description: Maybe<string>                   // nothing when left out or blank
   required: boolean | undefined
-  schema: OasSchema | OasRef<'schema'> | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
   content: Readonly<Record<string, OasMediaType>>                     // {} when left out
@@ -487,7 +487,7 @@ The wrapper around a single content-type's schema and examples:
 class OasMediaType {
   oasType: 'mediaType'
   mediaType: string                           // e.g., 'application/json'
-  schema: OasSchema | OasRef<'schema'> | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | undefined
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
   encoding: Readonly<Record<string, unknown>>                         // {} when left out
   prefixEncoding: readonly Record<string, unknown>[]                  // [] when left out (OpenAPI 3.2)
@@ -563,7 +563,7 @@ parse.
 
 ```ts
 const schema = operation.toRequestBody(({ schema }) => schema)
-// schema is OasSchema | OasRef<'schema'> | undefined
+// schema is OasFlatSchema | OasRef<'schema'> | undefined
 ```
 
 ### Reading the success response schema

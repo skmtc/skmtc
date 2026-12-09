@@ -8,6 +8,8 @@ import type { OasServer } from '@/oas/server/Server.ts'
 import type { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityRequirement.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import { takeUnlistedOperations } from '@/oas/document/documentSource.ts'
 
@@ -326,6 +328,21 @@ export class OasDocument {
    */
   set fields(fields: DocumentFields) {
     this.#fields = toDocumentState(fields)
+  }
+
+  /**
+   * Adds the component schemas `schemas`, after the ones the document has.
+   * A document with no components gets them.
+   */
+  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
+    if (!this.#fields) {
+      throw new Error(`Adding a schema before fields are set`)
+    }
+
+    const components = this.#fields.components ?? new OasComponents()
+
+    components.addSchemas(schemas)
+    this.#fields.components = components
   }
 
   /** OpenAPI specification version */

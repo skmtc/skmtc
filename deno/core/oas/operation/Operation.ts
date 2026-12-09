@@ -10,7 +10,7 @@ import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasRequestBody } from '../requestBody/RequestBody.ts'
 import type { OasResponse } from '../response/Response.ts'
 import type { OasParameterLocation } from '../parameter/parameter-types.ts'
-import type { OasSchema } from '../schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '../schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasObject } from '../object/Object.ts'
 import { toPrimaryResponseCode } from '../response/toPrimaryResponseCode.ts'
@@ -94,11 +94,13 @@ export type ToRequestBodyMapArgs = {
  * the keyword. Any other schema is given as it is, so a reference stays a
  * reference.
  *
- * An intersection that is `readOnly` through one of its members stays so. A
- * reference that names nothing, which the parser keeps when
- * `parse.danglingRefs` lists `schema`, reaches no schema and stays as it is.
+ * A reference to an object, a union or an intersection stays the reference,
+ * `readOnly` or not: the parser makes each of these a component, so a copy
+ * cannot be at the position. A reference that names nothing, which the parser
+ * keeps when `parse.danglingRefs` lists `schema`, reaches no schema and stays
+ * as it is.
  */
-const toSentSchema = (schema: OasSchema | OasRef<'schema'>): OasSchema | OasRef<'schema'> => {
+const toSentSchema = (schema: OasFlatSchema | OasRef<'schema'>): OasFlatSchema | OasRef<'schema'> => {
   try {
     return schema.isReadOnly() ? toCopyWithoutReadOnly(schema) : schema
   } catch (error) {
@@ -110,8 +112,14 @@ const toSentSchema = (schema: OasSchema | OasRef<'schema'>): OasSchema | OasRef<
   }
 }
 
-const toCopyWithoutReadOnly = (schema: OasSchema | OasRef<'schema'>): OasSchema => {
-  const copy = schema.resolve().clone()
+const toCopyWithoutReadOnly = (schema: OasFlatSchema | OasRef<'schema'>): OasFlatSchema | OasRef<'schema'> => {
+  const target = schema.resolve()
+
+  if (target.type === 'object' || target.type === 'union' || target.type === 'intersection') {
+    return schema
+  }
+
+  const copy = target.clone()
 
   if ('readOnly' in copy) {
     copy.readOnly = undefined

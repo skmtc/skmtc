@@ -20,7 +20,7 @@ for a generator that writes C#.
 | Projection bases | `toCsModelProjectionBase`, `toCsOasOperationProjectionBase`, `toCsOasOperationIndexBase` |
 | Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createMethod` |
 | Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsGeneric`, `CsNullable`, `CsParameter`, `CsMethodValue`, `CsMethodHead`, `CsClassValue`, `CsCallChain`, `CsBlock`, `CsIndented`, `CsList`, `CsDocComment`, `CsStringLiteral`, `CsUsings` |
-| Names | `CsName`, `CsNameScope`, `toInlineTypeName`, `findInlineType`, `toNamespaceName`, `csKeywords`, `csRecordMembers` |
+| Names | `CsName`, `CsNameScope`, `toNamespaceName`, `csKeywords`, `csRecordMembers` |
 
 Each module has an export path of its own, and a generator imports from
 those paths:
@@ -79,5 +79,3 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   an `if`, a loop, a `try`.
 - A property and a field as kinds of member of an Index. An Index holds
   methods only.
-- A scope for the names of the inline types of a run. Two inline schemas
-  that give one name stop the run (`findInlineType`).

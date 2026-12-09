@@ -82,6 +82,19 @@ a populated `ParseContext.issues` array.
 OAS — see [the worker runtime concept](the-worker-runtime.md) for why — but the
 parse always happens worker-side.)
 
+### Inline schemas become components
+
+A generator gets each object, enum, union and intersection as a model with a
+`ref`. The parser makes sure of this. At each position that holds a schema,
+it calls `ParseContext.extractSchema`. An inline schema of one of those kinds
+becomes a schema in `components.schemas`, and the position gets a `$ref` to
+it. The request body of `POST /users` becomes `CreateApiUsersBody`.
+
+The parser does not change the input document.
+[`extractInlineSchemas`](../reference/api/extract-inline-schemas.md) runs
+the parser and writes the same change into a copy of the document, and as an
+Overlay. That page lists the keys.
+
 ### Mechanism
 
 The walk is recursive descent. `core/parse/v3-{0,1}/document/toDocumentFieldsV3.ts`

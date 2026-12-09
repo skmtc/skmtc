@@ -40,7 +40,10 @@ const parseSink = (openapi: string) => {
   const sink = parsed.type === 'oas' ? parsed.value.components?.schemas?.[('Sink' as RefName)] : undefined
   const properties = sink?.type === 'object' ? sink.properties : undefined
 
-  return { config: properties?.config }
+  const config = properties?.config
+
+  // The union is a schema of its own, which the property has a ref to.
+  return { config: config?.isRef() ? config.resolve() : config }
 }
 
 for (const openapi of ['3.0.3', '3.1.0']) {

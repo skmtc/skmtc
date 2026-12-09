@@ -19,7 +19,6 @@
  *   {@link CsUsings}. Each is
  *   a class that stores its parts and renders them in `toString()`.
  * - Names and literals: {@link CsName}, {@link CsNameScope},
- *   {@link toInlineTypeName}, {@link findInlineType},
  *   {@link toNamespaceName}.
  *
  * Each module has an export path of its own
@@ -92,8 +91,6 @@ export { CsCallChain, type CsCallChainArgs } from '@/src/CsCallChain.ts'
 
 export { CsName } from '@/src/CsName.ts'
 export { CsNameScope } from '@/src/CsNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { findInlineType, type FindInlineTypeArgs } from '@/src/findInlineType.ts'
 export { CsStringLiteral } from '@/src/CsStringLiteral.ts'
 export { CsUsing, CsUsings, type CsUsingsArgs } from '@/src/CsUsing.ts'
 export { DEFAULT_NAMESPACE, toNamespaceFolder, toNamespaceName } from '@/src/toNamespaceName.ts'

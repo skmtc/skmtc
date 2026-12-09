@@ -19,6 +19,7 @@ import { OasInfo } from '../info/Info.ts'
 import { OasComponents } from '../components/Components.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 
 // Helper to create basic ToJsonSchemaOptions
 const createMockOptions = (): ToJsonSchemaOptions => ({
@@ -29,6 +30,7 @@ Deno.test('OasOperation', async t => {
   await t.step('constructor and property initialization', async t => {
     await t.step('should initialize with all properties provided', () => {
       const operation = new OasOperation({
+        ...OasOperation.filler,
         path: '/users/{id}',
         method: 'get',
         pathItem: undefined,
@@ -48,11 +50,12 @@ Deno.test('OasOperation', async t => {
           })
         ],
         requestBody: new OasRequestBody({
+          ...OasRequestBody.filler,
           description: new Present('User data'),
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject(OasObject.filler)
+              schema: new OasString(OasString.filler)
             })
           }
         }),
@@ -185,12 +188,13 @@ Deno.test('OasOperation', async t => {
         method: 'post',
         pathItem: undefined,
         requestBody: new OasRequestBody({
+          ...OasRequestBody.filler,
           required: true,
           description: new Present('User to create'),
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject(OasObject.filler)
+              schema: new OasString(OasString.filler)
             })
           }
         }),
@@ -490,7 +494,7 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should handle custom media types', () => {
-      const schema = new OasObject(OasObject.filler)
+      const schema = toSchemaRefs(() => ({ Body: new OasObject(OasObject.filler) })).ref('Body')
       const operation = new OasOperation({
         ...OasOperation.filler,
         path: '/test',
@@ -743,6 +747,7 @@ Deno.test('OasOperation', async t => {
       () => {
         const parameter = (name: string, location: 'path' | 'query', description: string) =>
           new OasParameter({
+            ...OasParameter.filler,
             name,
             location,
             description: new Present(description),
@@ -956,6 +961,35 @@ Deno.test('OasOperation', async t => {
       assertEquals(properties?.zone_id === readOnlyMissing, true)
     })
 
+    // The parser makes an object a component, so no copy of one can be a property.
+    await t.step('a parameter that refers to a readOnly object stays that reference', () => {
+      const { ref } = toSchemaRefs(() => ({
+        Filter: new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler) }, readOnly: true })
+      }))
+      const filter = ref('Filter')
+
+      const operation = new OasOperation({
+        ...OasOperation.filler,
+        path: '/users',
+        method: 'get',
+        pathItem: undefined,
+        parameters: [
+          new OasParameter({
+            ...OasParameter.filler,
+            name: 'filter',
+            location: 'query',
+            required: true,
+            schema: filter,
+            style: 'deepObject',
+            explode: true
+          })
+        ],
+        responses: {}
+      })
+
+      assertEquals(operation.toParametersObject().properties.filter === filter, true)
+    })
+
     await t.step('should filter parameters by location', () => {
       const operation = new OasOperation({
         ...OasOperation.filler,
@@ -1044,6 +1078,7 @@ Deno.test('OasOperation', async t => {
     await t.step("should write the path item's parameters, which the operation's own replace", () => {
       const parameter = (name: string, description: string) =>
         new OasParameter({
+          ...OasParameter.filler,
           name,
           location: 'query',
           description: new Present(description),
@@ -1166,7 +1201,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject(OasObject.filler)
+              schema: new OasString(OasString.filler)
             })
           }
         }),
@@ -1309,6 +1344,7 @@ Deno.test('OasOperation', async t => {
         method: 'get',
         pathItem: undefined,
         externalDocs: new OasExternalDocs({
+          ...OasExternalDocs.filler,
           url: 'https://docs.example.com/users',
           description: new Present('User API documentation')
         }),
@@ -1406,7 +1442,7 @@ Deno.test('OasOperation', async t => {
             content: {
               'application/json': new OasMediaType({
                 mediaType: 'application/json',
-                schema: new OasObject(OasObject.filler)
+                schema: new OasString(OasString.filler)
               })
             }
           })
@@ -1428,7 +1464,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasObject(OasObject.filler)
+              schema: new OasString(OasString.filler)
             })
           }
         }),
@@ -1443,24 +1479,12 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should handle operations with complex nested schemas', () => {
-      const complexSchema = new OasObject({
-        ...OasObject.filler,
-        properties: {
-          user: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              id: new OasString(OasString.filler),
-              profile: new OasObject({
-                ...OasObject.filler,
-                properties: {
-                  name: new OasString(OasString.filler),
-                  age: new OasInteger(OasInteger.filler)
-                }
-              })
-            }
-          })
-        }
-      })
+      const { ref } = toSchemaRefs(ref => ({
+        Profile: new OasObject({ ...OasObject.filler, properties: { name: new OasString(OasString.filler), age: new OasInteger(OasInteger.filler) } }),
+        User: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler), profile: ref('Profile') } }),
+        Body: new OasObject({ ...OasObject.filler, properties: { user: ref('User') } })
+      }))
+      const complexSchema = ref('Body')
 
       const operation = new OasOperation({
         ...OasOperation.filler,

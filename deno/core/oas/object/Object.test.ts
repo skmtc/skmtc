@@ -8,13 +8,20 @@ import { OasNumber } from '../number/Number.ts'
 import { OasInteger } from '../integer/Integer.ts'
 import { OasBoolean } from '../boolean/Boolean.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { OasRef } from '@/oas/ref/Ref.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 
 const mockOptions: ToJsonSchemaOptions = { resolve: false }
+
+/** What the ref at a position resolves to. */
+const toResolved = (value: unknown): unknown =>
+  value instanceof OasRef ? value.resolve() : undefined
 
 Deno.test('OasObject', async t => {
   await t.step('constructor and property initialization', async t => {
     await t.step('should initialize with all properties provided', () => {
       const obj = new OasObject({
+        ...OasObject.filler,
         title: new Present('User'),
         description: new Present('A user object'),
         properties: {
@@ -141,43 +148,50 @@ Deno.test('OasObject', async t => {
     })
 
     await t.step('should initialize with complex nested schema properties', () => {
+      const { schemas, ref } = toSchemaRefs(() => ({
+        User: new OasObject({
+          ...OasObject.filler,
+          properties: {
+            name: new OasString(OasString.filler),
+            email: new OasString(OasString.filler)
+          }
+        }),
+        Tags: new OasObject({
+          ...OasObject.filler,
+          additionalProperties: new OasString(OasString.filler)
+        })
+      }))
       const obj = new OasObject({
         ...OasObject.filler,
         properties: {
-          user: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              name: new OasString(OasString.filler),
-              email: new OasString(OasString.filler)
-            }
-          }),
-          tags: new OasObject({
-            ...OasObject.filler,
-            additionalProperties: new OasString(OasString.filler)
-          })
+          user: ref('User'),
+          tags: ref('Tags')
         }
       })
 
       assertEquals(Object.keys(obj.properties ?? {}).length, 2)
-      assert(obj.properties?.user instanceof OasObject)
-      assert(obj.properties?.tags instanceof OasObject)
+      assertStrictEquals(toResolved(obj.properties?.user), schemas.User)
+      assertStrictEquals(toResolved(obj.properties?.tags), schemas.Tags)
     })
 
     await t.step('should initialize with nested object properties', () => {
+      const { schemas, ref } = toSchemaRefs(() => ({
+        Nested: new OasObject({
+          ...OasObject.filler,
+          properties: {
+            innerField: new OasString(OasString.filler)
+          }
+        })
+      }))
       const obj = new OasObject({
         ...OasObject.filler,
         properties: {
-          nested: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              innerField: new OasString(OasString.filler)
-            }
-          })
+          nested: ref('Nested')
         }
       })
 
       assertEquals(Object.keys(obj.properties ?? {}).length, 1)
-      assert(obj.properties?.nested instanceof OasObject)
+      assertStrictEquals(toResolved(obj.properties?.nested), schemas.Nested)
     })
 
     await t.step('should initialize with validation constraints', () => {
@@ -715,39 +729,44 @@ Deno.test('OasObject', async t => {
     })
 
     await t.step('should handle nested object properties in toJsonSchema', () => {
+      const { ref } = toSchemaRefs(() => ({
+        Nested: new OasObject({
+          ...OasObject.filler,
+          properties: {
+            innerField: new OasString(OasString.filler)
+          }
+        })
+      }))
       const obj = new OasObject({
         ...OasObject.filler,
         properties: {
-          nested: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              innerField: new OasString(OasString.filler)
-            }
-          })
+          nested: ref('Nested')
         }
       })
 
-      const json = toJsonSchema(obj, mockOptions)
-
-      assertEquals((json.properties as any).nested.type, 'object')
+      assertEquals(toJsonSchema(obj, mockOptions).properties, { nested: { $ref: '#/components/schemas/Nested' } })
+      assertEquals((toJsonSchema(obj, { resolve: true }).properties as any).nested.type, 'object')
     })
 
     await t.step('should handle complex nested object properties', () => {
+      const { ref } = toSchemaRefs(() => ({
+        Address: new OasObject({
+          ...OasObject.filler,
+          properties: {
+            street: new OasString(OasString.filler),
+            city: new OasString(OasString.filler)
+          },
+          required: ['street']
+        })
+      }))
       const obj = new OasObject({
         ...OasObject.filler,
         properties: {
-          address: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              street: new OasString(OasString.filler),
-              city: new OasString(OasString.filler)
-            },
-            required: ['street']
-          })
+          address: ref('Address')
         }
       })
 
-      const json = toJsonSchema(obj, mockOptions)
+      const json = toJsonSchema(obj, { resolve: true })
 
       assertEquals((json.properties as any).address.type, 'object')
       assertEquals(Object.keys((json.properties as any).address.properties).length, 2)
@@ -781,17 +800,21 @@ Deno.test('OasObject', async t => {
     })
 
     await t.step('should handle additionalProperties as nested object', () => {
-      const obj = new OasObject({
-        ...OasObject.filler,
-        additionalProperties: new OasObject({
+      const { schemas, ref } = toSchemaRefs(() => ({
+        Value: new OasObject({
           ...OasObject.filler,
           properties: {
             value: new OasString(OasString.filler)
           }
         })
+      }))
+      const obj = new OasObject({
+        ...OasObject.filler,
+        additionalProperties: ref('Value')
       })
 
-      assert(obj.additionalProperties instanceof OasObject)
+      assert(typeof obj.additionalProperties === 'object')
+      assertStrictEquals(toResolved(obj.additionalProperties), schemas.Value)
     })
   })
 
@@ -888,26 +911,29 @@ Deno.test('OasObject', async t => {
     })
 
     await t.step('should handle complex nested object structures', () => {
+      const { schemas, ref } = toSchemaRefs(ref => ({
+        User: new OasObject({
+          ...OasObject.filler,
+          properties: {
+            profile: ref('Profile')
+          }
+        }),
+        Profile: new OasObject({
+          ...OasObject.filler,
+          properties: {
+            avatar: new OasString(OasString.filler)
+          }
+        })
+      }))
       const obj = new OasObject({
         ...OasObject.filler,
         properties: {
-          user: new OasObject({
-            ...OasObject.filler,
-            properties: {
-              profile: new OasObject({
-                ...OasObject.filler,
-                properties: {
-                  avatar: new OasString(OasString.filler)
-                }
-              })
-            }
-          })
+          user: ref('User')
         }
       })
 
-      assert(obj.properties?.user instanceof OasObject)
-      const userObj = obj.properties?.user as OasObject
-      assert(userObj.properties?.profile instanceof OasObject)
+      assertStrictEquals(toResolved(obj.properties?.user), schemas.User)
+      assertStrictEquals(toResolved(schemas.User.properties?.profile), schemas.Profile)
     })
 
     await t.step('should handle record-style objects with additionalProperties', () => {
@@ -926,19 +952,22 @@ Deno.test('OasObject', async t => {
     })
 
     await t.step('should handle mixed property types', () => {
+      const { schemas, ref } = toSchemaRefs(() => ({
+        Nested: new OasObject({ ...OasObject.filler, properties: { field: new OasNumber(OasNumber.filler) } })
+      }))
       const obj = new OasObject({
         ...OasObject.filler,
         properties: {
           stringField: new OasString(OasString.filler),
           numberField: new OasNumber(OasNumber.filler),
-          nested: new OasObject({ ...OasObject.filler, properties: { field: new OasNumber(OasNumber.filler) } })
+          nested: ref('Nested')
         }
       })
 
       assertEquals(Object.keys(obj.properties ?? {}).length, 3)
       assert(obj.properties?.stringField instanceof OasString)
       assert(obj.properties?.numberField instanceof OasNumber)
-      assert(obj.properties?.nested instanceof OasObject)
+      assertStrictEquals(toResolved(obj.properties?.nested), schemas.Nested)
     })
 
     await t.step('should handle all validation constraints together', () => {

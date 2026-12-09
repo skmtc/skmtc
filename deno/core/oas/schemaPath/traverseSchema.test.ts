@@ -13,9 +13,10 @@ import { OasMediaType } from '@/oas/mediaType/MediaType.ts'
 import { OasDocument } from '@/oas/document/Document.ts'
 import { OasComponents } from '@/oas/components/Components.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasSchema, OasFlatSchema } from '@/oas/schema/Schema.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { Present } from '@/dsl/Nothing.ts'
@@ -38,14 +39,14 @@ const toContext = (
 const schemaRef = ($ref: string, context: ParseContextType): OasRef<'schema'> =>
   new OasRef<'schema'>({ refType: 'schema', $ref }, context)
 
-const jsonResponse = (schema: OasSchema | OasRef<'schema'>) =>
+const jsonResponse = (schema: OasFlatSchema | OasRef<'schema'>) =>
   new OasResponse({
     ...OasResponse.filler,
     description: new Present('ok'),
     content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
   })
 
-const jsonRequestBody = (schema: OasSchema | OasRef<'schema'>) =>
+const jsonRequestBody = (schema: OasFlatSchema | OasRef<'schema'>) =>
   new OasRequestBody({
     ...OasRequestBody.filler,
     content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
@@ -84,11 +85,15 @@ Deno.test('traverseSchema: array needs an explicit "items" segment', () => {
 })
 
 Deno.test('traverseSchema: nested object -> array -> items', () => {
+  const context = toContext({
+    Item: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler) } }),
+    Pagination: new OasObject({ ...OasObject.filler, properties: { total: new OasInteger(OasInteger.filler) } })
+  })
   const schema = new OasObject({
     ...OasObject.filler,
     properties: {
-      data: new OasArray({ ...OasArray.filler, items: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler) } }) }),
-      pagination: new OasObject({ ...OasObject.filler, properties: { total: new OasInteger(OasInteger.filler) } })
+      data: new OasArray({ ...OasArray.filler, items: schemaRef('#/components/schemas/Item', context) }),
+      pagination: schemaRef('#/components/schemas/Pagination', context)
     }
   })
   // targets the list item, regardless of the pagination sibling
@@ -180,33 +185,30 @@ Deno.test('OasRef.traverse: throws for a non-schema ref', () => {
 // --- OasOperation.traverse --------------------------------------------------
 
 Deno.test('OasOperation.traverse: SuccessResponse root', () => {
-  const op = operation({
-    responses: {
-      '200': jsonResponse(
-        new OasObject({
-          ...OasObject.filler,
-          properties: {
-            data: new OasArray({ ...OasArray.filler, items: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler) } }) })
-          }
-        })
-      )
-    }
-  })
+  const { ref } = toSchemaRefs(ref => ({
+    Item: new OasObject({ ...OasObject.filler, properties: { id: new OasString(OasString.filler) } }),
+    List: new OasObject({ ...OasObject.filler, properties: { data: new OasArray({ ...OasArray.filler, items: ref('Item') }) } })
+  }))
+  const op = operation({ responses: { '200': jsonResponse(ref('List')) } })
+  const root = op.traverse(['SuccessResponse'])
 
-  assert(op.traverse(['SuccessResponse']) instanceof OasObject)
+  assert(root.isRef())
+  assert(root.resolve() instanceof OasObject)
   assert(op.traverse(['SuccessResponse', 'data', 'items', 'id']) instanceof OasString)
 })
 
 Deno.test('OasOperation.traverse: RequestBody root', () => {
   const op = operation({
-    requestBody: jsonRequestBody(new OasObject({ ...OasObject.filler, properties: { email: new OasString(OasString.filler) } }))
+    requestBody: jsonRequestBody(
+      schemaRef('#/components/schemas/Body', toContext({ Body: new OasObject({ ...OasObject.filler, properties: { email: new OasString(OasString.filler) } }) }))
+    )
   })
 
   assert(op.traverse(['RequestBody', 'email']) instanceof OasString)
 })
 
 Deno.test('OasOperation.traverse: throws on an unknown root', () => {
-  const op = operation({ responses: { '200': jsonResponse(new OasObject(OasObject.filler)) } })
+  const op = operation({ responses: { '200': jsonResponse(new OasString(OasString.filler)) } })
   assertThrows(() => op.traverse(['Nope']), Error, 'SuccessResponse')
 })
 

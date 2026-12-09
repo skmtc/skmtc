@@ -21,6 +21,7 @@ await build({
     { name: './DenoJson', path: './types/DenoJson.ts' },
     { name: './EnrichmentRequest', path: './types/EnrichmentRequest.ts' },
     { name: './Enrichments', path: './types/Enrichments.ts' },
+    { name: './extractInlineSchemas', path: './extract/extractInlineSchemas.ts' },
     { name: './formatNumber', path: './helpers/formatNumber.ts' },
     { name: './GeneratorKeys', path: './dsl/GeneratorKeys.ts' },
     { name: './Group', path: './dsl/Group.ts' },

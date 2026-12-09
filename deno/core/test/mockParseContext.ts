@@ -1,5 +1,29 @@
 import type { ParseContextType, LogSkippedValuesArgs } from '../context/parseTypes.ts'
 import type { SkmtcParsedDocument } from '../types/SkmtcDocument.ts'
+import type { OasRef } from '@/oas/ref/Ref.ts'
+import type { OasSchema, OasFlatSchema } from '@/oas/schema/Schema.ts'
+
+/**
+ * `extractSchema` of a mock context. A scalar, an array and a ref stay at
+ * the position, as in `ParseContext`. A mock context has no components, so
+ * a schema that `ParseContext` makes a component is an error here: parse it
+ * with `toParseContext`.
+ */
+export const leaveAtPosition = ({ value }: { value: OasSchema | OasRef<'schema'> }): OasFlatSchema | OasRef<'schema'> => {
+  if (value.isRef()) {
+    return value
+  }
+
+  switch (value.type) {
+    case 'object':
+    case 'union':
+    case 'intersection':
+      throw new Error(`A mock context cannot make a schema of type '${value.type}' a component`)
+    default:
+      return value
+  }
+}
+
 /**
  * Mock implementation of ParseContext for testing purposes.
  *
@@ -39,6 +63,8 @@ export const mockParseContext = {
   logIssue(): void {
     //do nothing
   },
+
+  extractSchema: leaveAtPosition,
 
   logIssueNoKey(): void {
     //do nothing

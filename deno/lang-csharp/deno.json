@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-csharp",
-  "version": "0.8.10",
+  "version": "0.9.0",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -31,13 +31,11 @@
     "./CsSnippet": "./src/CsSnippet.ts",
     "./CsStringLiteral": "./src/CsStringLiteral.ts",
     "./CsUsing": "./src/CsUsing.ts",
-    "./findInlineType": "./src/findInlineType.ts",
     "./keywords": "./src/keywords.ts",
     "./register": "./src/register.ts",
     "./toCsModelProjectionBase": "./src/toCsModelProjectionBase.ts",
     "./toCsOasOperationIndexBase": "./src/toCsOasOperationIndexBase.ts",
     "./toCsOasOperationProjectionBase": "./src/toCsOasOperationProjectionBase.ts",
-    "./toInlineTypeName": "./src/toInlineTypeName.ts",
     "./toNamespaceName": "./src/toNamespaceName.ts"
   },
   "fmt": {
@@ -51,7 +49,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.71.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.72.0",
     "@std/path": "jsr:@std/path@^1.0.9",
     "tiny-invariant": "npm:tiny-invariant@1.3.3"
   },

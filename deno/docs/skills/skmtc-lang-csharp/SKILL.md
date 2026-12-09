@@ -278,9 +278,6 @@ that knows the library gives the name and registers its namespace.
 - `new CsStringLiteral(value)` writes a string of the document as a C#
   string. Use it for each key, path and enum value. It escapes the
   characters that end a line in C#.
-- `toInlineTypeName(stackTrail)` names an inline object from its place
-  in the document: `OrderShipTo`.
-
 ## 11. A declaration and a type position differ
 
 An object with properties is the body of a record in its declaration,
@@ -306,23 +303,9 @@ argument for the position. `gen-csharp-stj` solves this as follows:
   (`@skmtc/gen-csharp-stj/CsStj`), and then it loads the router first.
   A cycle of imports through the entry then fails with
   `Cannot access … before initialization`.
-- In a type position, an inline object declares a record in a file of
-  its own and renders its name. The name comes from the schema's
-  `stackTrail`.
-- Look for that record with `findInlineType`, not with
-  `context.findDefinition`, which compares the name and the file only:
-
-  ```ts fragment
-  const declared = findInlineType(context, {
-    name,
-    stackTrail: objectSchema.stackTrail,
-    destinationPath,
-  })?.value
-  ```
-
-  A second walk of one schema gets the record of the first. A name that
-  is the record of another schema fails the run. Make the value of the
-  record with `stackTrail: objectSchema.stackTrail`.
+- A type position never has an object, an enum or a union. From core
+  0.72 the parser makes each of them a component, and the position has
+  a `$ref`. Render the name of that model, as for each `$ref`.
 - A generator that writes types of its own (the parameters of a method)
   calls `toCsStjType`. It imports that router by its own path:
   `@skmtc/gen-csharp-stj/CsStj`.
@@ -341,7 +324,6 @@ reports. A row with a compiler code is such a fault.
 | `CS0101: The namespace 'Api' already contains a definition for 'Pet'` | Two files of the namespace declare one name. Change the name in `base.ts`. For a model named as a hand-written class (`ApiClient`), give the class another name in your copy of the file |
 | `CS8618: Non-nullable property must contain a non-null value` | A property with no `required` has no mark. Decide the mark in one class (section 7) |
 | `Registered definition mismatch: 'PetsService' in file '@/PetsService.generated.cs'` | A component and a service have one name, or two operations give one method name. Change the name in the document with an overlay, or in a clone of the generator |
-| `has two schemas for the type 'OrderShipTo'` | Two inline schemas give one type name, or an inline schema has the name of a component (section 11). Move one to `components.schemas` under its own name, or change the name in a clone of the generator |
 | `Cannot register a re-export` | C# has none. Register the definition in the file that needs it |
 | A class renders with no methods | `CsClassValue` got a copy of `definitions`. Give it the array itself |
 | A comment is missing above a declaration | The projection has no `description` field. State it as `CsDeclared` says (section 5) |
@@ -447,7 +429,7 @@ shapes some of its code. The generators target .NET 9 or later, and
 - **Enums.** A component that is an enum is a C# `enum` with
   `JsonStringEnumConverter` and `[JsonStringEnumMemberName("wire")]`
   (.NET 9 or later). A value that the enum does not have throws on
-  read. An inline enum is a `string`.
+  read.
 - **Unions.** A `oneOf` and an `anyOf` are `JsonElement`, with a
   `discriminator` too. The generators write no union type yet. The
   `[JsonPolymorphic]` form of .NET writes no discriminator for a member

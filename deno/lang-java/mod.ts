@@ -18,7 +18,7 @@
  *   {@link JavaParameter}, {@link JavaAnnotation}, {@link JavaDoc},
  *   {@link JavaClause}, {@link JavaAssignment}, {@link JavaReturn}, {@link JavaNew},
  *   {@link JavaChain}. A type or a value where code writes it:
- *   {@link JavaTypeName}, {@link JavaNestedType}, {@link JavaMember},
+ *   {@link JavaTypeName}, {@link JavaMember},
  *   {@link JavaStringLiteral}, {@link JavaPathTemplate}. Layout:
  *   {@link JavaBlock}, {@link JavaIndented} and {@link JavaList}. Each is
  *   a class that stores its parts and renders them in `toString()`.
@@ -47,7 +47,6 @@ export {
 export { JavaDefinition, type JavaDefinitionArgs } from '@/src/JavaDefinition.ts'
 export {
   createMethod,
-  createNestedType,
   createType,
   isJavaEntityType,
   toJavaEntityType,
@@ -56,9 +55,6 @@ export {
 export {
   register,
   defineAndRegister,
-  toNestedTypes,
-  claimNestedName,
-  type ClaimNestedNameArgs,
   type JavaRegisterArgs,
   type JavaDefineAndRegisterArgs
 } from '@/src/register.ts'
@@ -98,7 +94,6 @@ export {
   type JavaMemberArgs,
   type JavaTypeNameArgs
 } from '@/src/JavaTypeName.ts'
-export { JavaNestedType, type JavaNestedTypeArgs } from '@/src/JavaNestedType.ts'
 export {
   JavaRecord,
   JavaComponent,

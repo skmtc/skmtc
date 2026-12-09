@@ -20,7 +20,6 @@
  *   {@link RsUse} and {@link RsDocComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RsName}, {@link RsNameScope},
- *   {@link toInlineTypeName}, {@link defineInlineType},
  *   {@link toModuleName}, {@link RsStringLiteral}.
  *
  * Each module has an export path of its own (`@skmtc/lang-rust/RsStruct`).
@@ -146,8 +145,6 @@ export { RsAwait, RsChain, type RsChainArgs } from '@/src/RsChain.ts'
 
 export { RsName } from '@/src/RsName.ts'
 export { RsNameScope } from '@/src/RsNameScope.ts'
-export { toInlineTypeName } from '@/src/toInlineTypeName.ts'
-export { defineInlineType, type DefineInlineTypeArgs } from '@/src/defineInlineType.ts'
 export {
   MODULE_FILE,
   isModuleFile,

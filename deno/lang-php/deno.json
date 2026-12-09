@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-php",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -33,7 +33,6 @@
     "./PhpCall": "./src/PhpCall.ts",
     "./PhpName": "./src/PhpName.ts",
     "./PhpNameScope": "./src/PhpNameScope.ts",
-    "./findInlineType": "./src/findInlineType.ts",
     "./toNamespace": "./src/toNamespace.ts",
     "./keywords": "./src/keywords.ts",
     "./PhpClassName": "./src/PhpClassName.ts",
@@ -56,7 +55,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.71.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.72.0",
     "tiny-invariant": "npm:tiny-invariant@1.3.3",
     "@std/path": "jsr:@std/path@^1.0.9"
   },

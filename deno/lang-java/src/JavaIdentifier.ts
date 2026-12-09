@@ -20,7 +20,6 @@ export type JavaIdentifierArgs = IdentifierBaseArgs & {
  * | Kind | Where |
  * |---|---|
  * | `type` | At the top of a file of its name: `Order` in `Order.java` |
- * | `nestedType` | Inside the type of its file: `Order.ShipTo` |
  * | `method` | Inside the class that is its Index |
  *
  * It renders its name. The value of the definition renders the

@@ -1,6 +1,7 @@
 import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -32,7 +33,7 @@ export type ParameterFields = {
   /** Whether reserved characters are allowed in the parameter value */
   allowReserved?: boolean
   /** The schema defining the parameter's data type */
-  schema?: OasSchema | OasRef<'schema'>
+  schema?: OasFlatSchema | OasRef<'schema'>
   /** Example values for the parameter */
   examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for the parameter content */
@@ -228,7 +229,7 @@ export class OasParameter extends OasBase {
   /** Whether reserved characters are allowed in parameter values */
   allowReserved?: boolean | undefined
   /** The schema defining the parameter's data type and validation rules */
-  schema?: OasSchema | OasRef<'schema'> | undefined
+  schema?: OasFlatSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating parameter usage */
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for complex parameter content */
@@ -309,7 +310,7 @@ export class OasParameter extends OasBase {
    * @returns The parameter's schema object
    * @throws Error if the parameter has neither schema nor content, or no schema is found for the specified media type
    */
-  toSchema(mediaType?: string): OasSchema | OasRef<'schema'> {
+  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> {
     if (this.schema) {
       return this.schema
     }

@@ -105,7 +105,7 @@ const reach = toReach(document)
 
 Deno.test('Reach - a model reaches itself and every model below it', () => {
   assertEquals(sorted(reach.ofModel(model('Address'))), ['Address'])
-  assertEquals(sorted(reach.ofModel(model('Customer'))), ['Address', 'Customer', 'Order', 'Tag'])
+  assertEquals(sorted(reach.ofModel(model('Customer'))), ['Address', 'Customer', 'Order', 'Order_properties_total', 'Tag'])
 })
 
 // Each model of a cycle reaches the whole cycle, wherever the walk starts.
@@ -240,7 +240,7 @@ Deno.test('Reach - once the places are released, a model read before keeps its r
   released.releasePlaces()
 
   assertStrictEquals(released.ofModel(model('Customer')), customer)
-  assertEquals(sorted(released.ofModel(model('Customer'))), ['Address', 'Customer', 'Order', 'Tag'])
+  assertEquals(sorted(released.ofModel(model('Customer'))), ['Address', 'Customer', 'Order', 'Order_properties_total', 'Tag'])
   // `Address` is reached from `Customer`, but its own reach was not read.
   assertThrows(() => released.ofModel(model('Address')), Error, "The reach of 'Address' was not read")
   assertThrows(() => released.namedByOperation({ path: '/tags', method: 'get' }), Error, 'The places of the reach were released')

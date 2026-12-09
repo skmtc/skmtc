@@ -6,7 +6,7 @@ description: >
   (@skmtc/lang-swift). It covers the model, operation and Index base
   factories, SwiftSnippet, the register shape with module imports, the six
   identifier kinds, the project as one module, the head and value render
-  model, access levels, names and keywords, inline types, and the
+  model, access levels, names and keywords, type scopes, and the
   producers for type bodies, properties, initializers, enum cases,
   functions and calls.
   Use ALONGSIDE skmtc-generator whenever a generator writes Swift.
@@ -343,11 +343,11 @@ this.declareAs(own.kind)
   the type in its own `base.ts`. It gives the name and the schema to a
   producer of the model generator: `SwiftCodableType` in
   `gen-swift-codable`. The model generator declares the type.
-- `toInlineTypeName(stackTrail, words)` names an inline schema from its
-  place in the document. `words` are the parts that the generator
-  chooses (`Item`, `Value`, `Body`, `Response`), from its `base.ts`. Use
-  the function only where no declaration gives a name: the
-  `schemaToValueFn` static that `insertNormalizedModel` calls.
+- A type position never has an object, an enum or a union. From core
+  0.72 the parser makes each of them a component, and the position has
+  a `$ref`. Render the name of that model, as for each `$ref`.
+- A member of an intersection can still be an object with no `$ref`.
+  `SwiftNestedTypes` and `SwiftFileTypes` stay for such a schema.
 
 ## 12. Pitfalls
 
@@ -361,7 +361,7 @@ this.declareAs(own.kind)
 | `initializer is inaccessible due to 'internal' protection level`, in the project that uses the models | The struct has no initializer in the source. Add a `SwiftInitializer` |
 | `value of type 'String?' has no member 'id'`, in an initializer | A parameter has the name `self`. Make each name with `SwiftName.toMember()` |
 | `raw value for enum case is not unique` | Two cases have one raw value. Keep each value of the document once |
-| A property has the type of a nested type, not of the model of the same name | A nested type hides a type of the module inside its parent (section 11). Change the name of the property's type in a clone, or move the inline schema to `components.schemas` |
+| A property has the type of a nested type, not of the model of the same name | A nested type hides a type of the module inside its parent (section 11). Change the name of the property's type in a clone |
 | A declaration has no comment | Its value has no `comment` field that holds a `SwiftComment` (section 5) |
 | A model has the head `typealias` and its value is a struct body | The projection did not call `declareAs` with the kind of its value (section 4) |
 | `Cannot register Swift content into '…': another language made the file` | Two generators write one path. Give the Swift file its own path in `toExportPath` |

@@ -13,7 +13,7 @@ import { assert, assertEquals, assertExists } from '@std/assert'
 import { toWebhooksV3 } from '@/parse/v3-1/webhook/toWebhooksV3.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { OasObject } from '@/oas/object/Object.ts'
+import { OasString } from '@/oas/string/String.ts'
 
 const webhook = (pathItem: OpenAPIV3.PathItemObject) =>
   toWebhooksV3({
@@ -28,7 +28,7 @@ Deno.test('OasWebhook - toPayload / toPayloadSchema return the received body', (
       requestBody: {
         content: {
           'application/json': {
-            schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+            schema: { type: 'string' }
           }
         }
       },
@@ -38,7 +38,7 @@ Deno.test('OasWebhook - toPayload / toPayloadSchema return the received body', (
 
   assertExists(hook.toPayload())
   const schema = hook.toPayloadSchema()
-  assert(schema instanceof OasObject, 'payload schema is the object body')
+  assert(schema instanceof OasString, 'payload schema is the schema of the body')
   // A media type the body does not carry → undefined.
   assertEquals(hook.toPayloadSchema('application/xml'), undefined)
 })

@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-java",
-  "version": "0.1.12",
+  "version": "0.2.0",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -22,7 +22,6 @@
     "./JavaDoc": "./src/JavaDoc.ts",
     "./JavaAnnotation": "./src/JavaAnnotation.ts",
     "./JavaTypeName": "./src/JavaTypeName.ts",
-    "./JavaNestedType": "./src/JavaNestedType.ts",
     "./JavaRecord": "./src/JavaRecord.ts",
     "./JavaEnum": "./src/JavaEnum.ts",
     "./JavaClass": "./src/JavaClass.ts",
@@ -46,7 +45,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.71.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.72.0",
     "@std/path": "jsr:@std/path@^1.0.9",
     "tiny-invariant": "npm:tiny-invariant@1.3.3"
   },

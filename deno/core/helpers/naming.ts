@@ -31,16 +31,37 @@ export const toEndpointType = (operation: OasOperation): 'query' | 'mutation' =>
  * @example
  * ```typescript
  * const op = new OasOperation({ ...OasOperation.filler, method: 'post', path: '/users/{id}/profile' });
- * console.log(toEndpointName(op)); // 'createApiUsersIdProfile'
+ * console.log(toEndpointName(op)); // 'CreateApiUsersIdProfile'
  * ```
  */
 export const toEndpointName = (operation: OasOperation): string => {
   const { path, method } = operation
 
-  const verb = toMethodVerb(method)
-
-  return camelCase(`${verb}Api${path}`)
+  return toEndpointNameOf({ method, path })
 }
+
+/** The text between the verb and the path in an endpoint name, when a run sets no other. */
+export const DEFAULT_ENDPOINT_INFIX = 'Api'
+
+type ToEndpointNameOfArgs = {
+  method: Method
+  /** The path as the document has it: `/users/{id}`. */
+  path: string
+  /** The text between the verb and the path. `''` gives `CreateUsers`. */
+  infix?: string
+}
+
+/**
+ * The endpoint name of a method and a path: `CreateApiUsersId` for `post` and
+ * `/users/{id}`. {@link toEndpointName} is this for a parsed operation. Code
+ * that reads a document before it is parsed, such as `extractInlineSchemas`,
+ * calls this, so both give one name.
+ */
+export const toEndpointNameOf = ({
+  method,
+  path,
+  infix = DEFAULT_ENDPOINT_INFIX
+}: ToEndpointNameOfArgs): string => camelCase(`${toMethodVerb(method)}${infix}${path}`)
 
 /**
  * Generates response type name for an operation.

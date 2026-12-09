@@ -1,5 +1,6 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
@@ -24,13 +25,13 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** External documentation for the object */
   externalDocs?: OasExternalDocs | undefined
   /** Record mapping property names to their schemas */
-  properties?: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>> | undefined
+  properties?: Readonly<Record<string, OasFlatSchema | OasRef<'schema'> | CustomValue>> | undefined
   /** Array of required property names */
   required?: readonly string[] | undefined
   /** Default value for the object (null allowed if Nullable is true) */
   default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Whether additional properties are allowed (true/false/schema) */
-  additionalProperties?: boolean | OasSchema | OasRef<'schema'> | undefined
+  additionalProperties?: boolean | OasFlatSchema | OasRef<'schema'> | undefined
   /** Whether the object value can be null */
   nullable?: Nullable
   /** Maximum number of properties allowed */
@@ -58,7 +59,7 @@ export type AddPropertyArgs = {
   /** The name of the property to add */
   name: string
   /** The schema definition for the property */
-  schema: OasSchema | OasRef<'schema'> | CustomValue | undefined
+  schema: OasFlatSchema | OasRef<'schema'> | CustomValue | undefined
   /** Whether the property should be required */
   required?: boolean
 }
@@ -194,7 +195,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A record which maps property names of the object to their schemas.
    */
-  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>
+  properties: Readonly<Record<string, OasFlatSchema | OasRef<'schema'> | CustomValue>>
   /**
    * An array of required property names.
    */
@@ -204,7 +205,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * This is equivalent to a Record type in TypeScript.
    */
-  additionalProperties: boolean | OasSchema | OasRef<'schema'> | undefined
+  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
 
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>

@@ -33,7 +33,7 @@ import type {
 import type { ParseIssue } from '@/context/ParseIssue.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import { LogLineIssueArg } from '@/types/LogLine.ts'
-import type { OasRef } from '@/oas/ref/Ref.ts'
+import { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import type { OasIssueType } from '@/context/generateTypes.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
@@ -47,6 +47,9 @@ import {
 } from '@/helpers/refFns.ts'
 import { Reach } from '@/parse/Reach.ts'
 import { toRefKey } from '@/parse/toRefKey.ts'
+import type { ExtractedSchema } from '@/extract/extractInlineSchemas.ts'
+import { fromJsonPointer, toJsonPointer } from '@/types/JsonPointer.ts'
+import { type RootKey, toInlineSchemaKey } from '@/extract/toInlineSchemaKey.ts'
 import { toRefTargetV3 } from '@/parse/v3-0/ref/toRefTargetV3.ts'
 import { toRefTargetV3 as toRefTargetV31 } from '@/parse/v3-1/ref/toRefTargetV3.ts'
 import { toRefTargetV3 as toRefTargetV32 } from '@/parse/v3-2/ref/toRefTargetV3.ts'
@@ -62,7 +65,9 @@ import type { OasDialect } from '@/parse/toOasDialect.ts'
 import { isPlannedParse, setDocumentSource, type OperationPlace } from '@/oas/document/documentSource.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasPathItem } from '@/oas/pathItem/PathItem.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { emptyArray } from '@/helpers/empty.ts'
 import type { RefName } from '@/types/RefName.ts'
 
 // Re-exports kept here for backwards-compat with the previous flat
@@ -144,6 +149,31 @@ type ToDanglingAllOfMemberArgs = {
   error: DanglingRefError
   /** The schema that holds the `allOf`. */
   stackTrail: StackTrail
+}
+
+/** A schema position as the document has it. */
+type RawSchema = OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject
+
+type ExtractSchemaArgs = {
+  /** The schema that the parser made from `schema`. */
+  value: OasSchema | OasRef<'schema'>
+  /** The schema at the position, as the document has it. */
+  schema: RawSchema
+  /** The trail of the position. */
+  stackTrail: StackTrail
+}
+
+type ToExtractedRefArgs = Omit<ExtractSchemaArgs, 'value'> & { value: OasSchema }
+
+/** An `enum` with one value is a constant, and not a name. */
+const isEnum = (enums: Maybe<readonly unknown[]>): boolean =>
+  enums.valueOr(emptyArray).filter(value => value !== null).length > 1
+
+/** A schema that {@link ParseContext.extractSchema} made a component. */
+type Extracted = ExtractedSchema & {
+  /** The schema as the document has it, to build it again in a run that gives files early. */
+  schema: RawSchema
+  value: OasSchema
 }
 
 /** A path-level parameter that `#removePathParameterConsumer` took out of a path item: its `$ref`, or its name and `in`. */
@@ -288,6 +318,12 @@ export class ParseContext {
   #dialect: OasDialect | undefined
   /** While a part of the document is built again, nothing is recorded: no issue, no ref and no ref error. */
   #rebuilding = false
+  /** Each schema that {@link extractSchema} made a component, by the pointer of its position, in the order of the parse. */
+  #extracted: Map<string, Extracted> = new Map()
+  /** The same schemas, by key. */
+  #extractedByKey: Map<string, Extracted> = new Map()
+  /** The key of each body, response and parameter that has an extracted schema, by its pointer. */
+  #rootKeys: Map<string, string> = new Map()
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
   #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
@@ -389,6 +425,9 @@ export class ParseContext {
         throw new Error(`Unhandled OAS dialect: ${JSON.stringify(_exhaustive)}`)
       }
     }
+    oasState.oasDocument.addSchemas(
+      Object.fromEntries([...this.#extractedByKey].map(([key, { value }]) => [key, value]))
+    )
     this.#checkRefs()
     this.removeErroredItems()
 
@@ -448,19 +487,22 @@ export class ParseContext {
     return operation
   }
 
-  /** Builds the component schema `name` again from the input document, at the trail pass 1 parsed it at. It records nothing. */
+  /**
+   * Builds the component schema `name` again from the input document, at the
+   * trail pass 1 parsed it at. An extracted schema has the trail of its
+   * position. It records nothing.
+   */
   #rebuildSchema(name: RefName): OasSchema | OasRef<'schema'> {
-    const schema = this.documentObject.components?.schemas?.[name]
+    const extracted = this.#extractedByKey.get(name)
+    const schemas = this.documentObject.components?.schemas
+    const schema = extracted?.schema ?? (isPlainObject(schemas) && Object.hasOwn(schemas, name) ? schemas[name] : undefined)
 
     if (schema === undefined) {
       throw new Error(`Cannot build the schema '${name}' again: the document has no such schema`)
     }
 
-    const args = {
-      schema,
-      stackTrail: new StackTrail([...this.#rootFrames, 'components', 'schemas', name]),
-      context: this
-    }
+    const segments = extracted ? fromJsonPointer(extracted.pointer) ?? [] : ['components', 'schemas', name]
+    const args = { schema, stackTrail: new StackTrail([...this.#rootFrames, ...segments]), context: this }
 
     return this.#whileRebuilding(() => {
       switch (this.#dialect) {
@@ -472,6 +514,129 @@ export class ParseContext {
           return toSchemaV32(args)
         default:
           throw new Error('Cannot build a schema again before the document is parsed')
+      }
+    })
+  }
+
+  /**
+   * What a position that holds a schema gets. The parser parses the schema
+   * first. An object, a union and an intersection become a component schema,
+   * and the position gets a ref to it. So does a string or a number with an
+   * `enum` of two values or more. A generator then gets such a schema as a
+   * model with a ref, and never inline. A scalar and an array stay, and so
+   * does a ref.
+   */
+  extractSchema({ value, schema, stackTrail }: ExtractSchemaArgs): OasFlatSchema | OasRef<'schema'> {
+    if (value.isRef()) {
+      return value
+    }
+
+    switch (value.type) {
+      case 'object':
+      case 'union':
+      case 'intersection':
+        return this.#toExtractedRef({ value, schema, stackTrail })
+      case 'string':
+      case 'integer':
+      case 'number':
+        return isEnum(value.enums) ? this.#toExtractedRef({ value, schema, stackTrail }) : value
+      case 'array':
+      case 'boolean':
+      case 'unknown':
+        return value
+      default: {
+        const unhandled: never = value
+
+        throw new Error(`Unhandled schema: ${JSON.stringify(unhandled)}`)
+      }
+    }
+  }
+
+  /**
+   * Makes `value` a component schema, and gives a ref to it. The key is that
+   * of `toInlineSchemaKey`. A position that the parser reads a second time
+   * gets the key it has.
+   */
+  #toExtractedRef({ value, schema, stackTrail }: ToExtractedRefArgs): OasRef<'schema'> {
+    const segments = this.#toDocumentTrail(stackTrail).stackTrail
+    const pointer = toJsonPointer(segments)
+    const known = this.#extracted.get(pointer)
+
+    // A part that is built again records nothing: pass 1 gave each of its positions a key.
+    if (known === undefined && this.#rebuilding) {
+      throw new Error(`Cannot build the schema at '${pointer}' again: pass 1 did not read it`)
+    }
+
+    const key =
+      known?.key ??
+      this.#toExtractedKey(toInlineSchemaKey({ segments, document: this.documentObject, toRootKey: root => this.#toRootKey(root) }))
+
+    if (known === undefined) {
+      const extracted = { key, pointer, schema, value }
+
+      this.#extracted.set(pointer, extracted)
+      this.#extractedByKey.set(key, extracted)
+    }
+
+    const ref = this.withStackTrail(stackTrail, () => new OasRef({ refType: 'schema', $ref: `#/components/schemas/${key}` }, this))
+
+    this.registerOasRef(stackTrail.clone(), ref)
+
+    return ref
+  }
+
+  /**
+   * Each position of the document that the parse gave a ref to a component
+   * schema, in the order of the parse: a schema comes after the schemas
+   * below it.
+   */
+  get extracted(): ExtractedSchema[] {
+    return [...this.#extracted.values()].map(({ key, pointer }) => ({ key, pointer }))
+  }
+
+  /** The first of `wanted`, `wanted2`, `wanted3`, … that no component schema has. */
+  #toExtractedKey(wanted: string, count = 1): string {
+    const key = count === 1 ? wanted : `${wanted}${count}`
+
+    return this.#isComponentKey(key) ? this.#toExtractedKey(wanted, count + 1) : key
+  }
+
+  /** True when a component schema of the document, or an extracted schema, has `key`. */
+  #isComponentKey(key: string): boolean {
+    const schemas = this.documentObject.components?.schemas
+
+    return (isPlainObject(schemas) && Object.hasOwn(schemas, key)) || this.#extractedByKey.has(key)
+  }
+
+  /**
+   * The key of a body, a response or a parameter: the first of `wanted`,
+   * `wanted2`, … that is free. The parser reads the schemas below a schema
+   * before the schema, so the key is kept here from the first of them. Each
+   * schema below then has the key that the schema above gets.
+   */
+  #toRootKey({ wanted, root }: RootKey, count = 1): string {
+    const known = this.#rootKeys.get(root)
+
+    if (known !== undefined) {
+      return known
+    }
+
+    const key = count === 1 ? wanted : `${wanted}${count}`
+
+    if (this.#isComponentKey(key) || [...this.#rootKeys.values()].includes(key)) {
+      return this.#toRootKey({ wanted, root }, count + 1)
+    }
+
+    this.#rootKeys.set(root, key)
+
+    return key
+  }
+
+  /** Removes each extracted schema whose position is below `pointer`: what it was in is removed. */
+  #removeExtractedBelow(pointer: string): void {
+    this.#extracted.forEach(({ key, pointer: position }) => {
+      if (position.startsWith(`${pointer}/`)) {
+        this.protocol.oasDocument.removeItem(new StackTrail(['components', 'schemas', key]))
       }
     })
   }
@@ -516,6 +681,7 @@ export class ParseContext {
         // The ref is inside a ref target: the target is removed, and what refers to it next.
         if (refTarget !== undefined) {
           if (this.oasDocument.removeRefTarget(refTarget) !== undefined) {
+            this.#removeExtractedBelow(refTarget)
             this.#inRefTarget(refTarget, () =>
               this.#logDependencyIssue({ location: consumer.toString(), refKey, rootCause })
             )
@@ -537,6 +703,8 @@ export class ParseContext {
           removedLocations.length > 0 ? documentTrail.toStackRef() : undefined
 
         if (removedRefKey !== undefined) {
+          // The item is a component or an operation: its first three frames.
+          this.#removeExtractedBelow(toJsonPointer(documentTrail.stackTrail.slice(0, 3)))
           pending.push({ refKey: removedRefKey, rootCause })
         }
       }
@@ -548,6 +716,8 @@ export class ParseContext {
    * or the ref target `#parseRefTargets` kept under the key.
    */
   #removeComponent(refKey: string): void {
+    this.#removeExtractedBelow(refKey)
+
     if (this.#refTargets.has(refKey)) {
       this.protocol.oasDocument.removeRefTarget(refKey)
       return
