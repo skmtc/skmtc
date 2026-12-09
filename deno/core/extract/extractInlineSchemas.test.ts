@@ -1,6 +1,6 @@
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { extractInlineSchemas } from '@/extract/extractInlineSchemas.ts'
-import { MAX_INLINE_SCHEMA_KEY_BYTES, toInlineSchemaKey } from '@/extract/toInlineSchemaKey.ts'
+import { MAX_INLINE_SCHEMA_KEY_BYTES, toInlineSchemaKey, toInlineSchemaKeyCache } from '@/extract/toInlineSchemaKey.ts'
 import { toJsonPath } from '@/extract/toJsonPath.ts'
 import { toEndpointName, toEndpointNameOf } from '@/helpers/naming.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
@@ -88,6 +88,46 @@ Deno.test('the infix is in the key of a schema of an operation', () => {
   assertEquals(toKeys(document), ['CreateApiUsersBody'])
   assertEquals(toInlineSchemaKey({ segments, document }), 'CreateApiUsersBody')
   assertEquals(toInlineSchemaKey({ segments, document, infix: '' }), 'CreateUsersBody')
+})
+
+Deno.test('one cache for the keys of a document gives the keys that no cache gives', () => {
+  const body = json(object({ address: object({ '@type': { type: 'string' } }) }))
+  const document = toDocument({
+    '/users': {
+      post: { requestBody: body, responses: { '201': json(object({ id: { type: 'string' } })), '404': json(object({})) } },
+      get: { responses: { '200': json(object({})), '201': json(object({})) } }
+    }
+  })
+  const inBody = ['paths', '/users', 'post', 'requestBody', 'content', 'application/json', 'schema']
+  const toResponse = (method: string, code: string) => ['paths', '/users', method, 'responses', code, 'content', 'application/json', 'schema']
+  const places = [
+    inBody,
+    [...inBody, 'properties', 'address'],
+    [...inBody, 'properties', 'address', 'properties', '@type'],
+    toResponse('post', '201'),
+    toResponse('post', '404'),
+    // The primary response of `get` is `200`: the answer for `post` is not read for it.
+    toResponse('get', '200'),
+    toResponse('get', '201'),
+    [...toResponse('post', '201'), 'properties', 'id']
+  ]
+  const cache = toInlineSchemaKeyCache()
+  const keys = places.map(segments => toInlineSchemaKey({ segments, document, cache }))
+
+  assertEquals(keys, places.map(segments => toInlineSchemaKey({ segments, document })))
+  assertEquals(keys, [
+    'CreateApiUsersBody',
+    'CreateApiUsersBody_properties_address',
+    'CreateApiUsersBody_properties_address_properties_typekocalj',
+    'CreateApiUsersResponse',
+    'CreateApiUsers404Response',
+    'GetApiUsersResponse',
+    'GetApiUsers201Response',
+    'CreateApiUsersResponse_properties_id'
+  ])
+  // One cache holds the name for each infix.
+  assertEquals(toInlineSchemaKey({ segments: inBody, document, infix: '', cache }), 'CreateUsersBody')
+  assertEquals(toInlineSchemaKey({ segments: inBody, document, cache }), 'CreateApiUsersBody')
 })
 
 Deno.test('a schema below another has the key of that one and its steps, and moves first', () => {

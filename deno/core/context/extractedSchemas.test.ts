@@ -277,6 +277,28 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(inline.errors, [`INVALID_SCHEMA TEST:paths:/users:${schema}:properties:extra`])
   })
 
+  Deno.test(`${openapi} an object that holds itself does not stop the parse`, () => {
+    // A recursive anchor in YAML gives an object that holds itself.
+    const example: Record<string, unknown> = { name: 'a' }
+    example.self = example
+
+    const { keys, operations, errors } = parse(openapi, {
+      paths: {
+        '/pets': {
+          get: {
+            responses: {
+              '200': { description: 'ok', content: { 'application/json': { schema: toObject({ id: text }), example } } }
+            }
+          }
+        }
+      }
+    })
+
+    assertEquals(operations, ['get /pets'])
+    assertEquals(keys, ['GetApiPetsResponse'])
+    assertEquals(errors, [])
+  })
+
   Deno.test(`${openapi} an enum under \`*/*\` is not read as JSON, and an object is`, () => {
     const toContent = (schema: unknown) => {
       const { document, issues } = parse(openapi, {

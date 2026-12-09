@@ -18,7 +18,8 @@ const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
 /** Keywords whose value is a map of names to schemas: a name in it is not a keyword. */
 const SCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']
 
-type RawRef = { $ref: string }
+/** A `$ref` object as a raw document has it. */
+export type RawRef = { $ref: string }
 
 /** The pointer of a `$ref` inside a schema, and the key of the schema it points at. */
 type GraphEdge = { pointer: string; target: string }
@@ -108,7 +109,7 @@ const toSchemaRefs = (
 }
 
 /** Every `$ref` object anywhere in a raw document, added to `found` in document order. */
-const toDocumentRefs = (value: unknown, found: RawRef[] = [], ancestors: Set<object> = new Set()): RawRef[] => {
+export const toDocumentRefs = (value: unknown, found: RawRef[] = [], ancestors: Set<object> = new Set()): RawRef[] => {
   if (Array.isArray(value)) {
     withinAncestors(ancestors, value, () => value.forEach(item => toDocumentRefs(item, found, ancestors)))
 
@@ -138,7 +139,7 @@ export const canNameSchema = ({ refName, refPath }: RefParts): boolean => {
 }
 
 /** The document's schema ref graph: each schema component and each other ref target, by `toRefPointer`, with the refs inside it. */
-const toRefGraph = (document: unknown): Map<string, GraphEdge[]> => {
+const toRefGraph = (document: unknown, refs: readonly RawRef[]): Map<string, GraphEdge[]> => {
   const components = isPlainObject(document) ? document.components : undefined
   const schemas = isPlainObject(components) ? components.schemas : undefined
   const names = isPlainObject(schemas) ? Object.keys(schemas) : []
@@ -146,7 +147,7 @@ const toRefGraph = (document: unknown): Map<string, GraphEdge[]> => {
   const graph = new Map<string, GraphEdge[]>()
   const pending: RefParts[] = [
     ...names.map(name => toSchemaComponentRef(name as RefName)),
-    ...toDocumentRefs(document).map(({ $ref }) => toRefParts({ $ref }))
+    ...refs.map(({ $ref }) => toRefParts({ $ref }))
   ]
 
   // `pending` grows while it is walked: each target may hold refs to more targets.
@@ -270,9 +271,14 @@ const addSteps = (steps: Map<string, Set<string>>, pointer: string): void => {
  *
  * The answer is pointers, so it holds for any read of the document, and it
  * depends on the document only, not on where a parse enters it.
+ *
+ * `documentRefs` is {@link toDocumentRefs} of the document, for a caller that has it.
  */
-export const toCyclicRefPlaces = (document: unknown): CyclicRefPlaces => {
-  const graph = toRefGraph(document)
+export const toCyclicRefPlaces = (
+  document: unknown,
+  documentRefs: readonly RawRef[] = toDocumentRefs(document)
+): CyclicRefPlaces => {
+  const graph = toRefGraph(document, documentRefs)
   const sets = toConnectedSets(graph)
   const refs = new Set(
     [...graph].flatMap(([holder, edges]) =>

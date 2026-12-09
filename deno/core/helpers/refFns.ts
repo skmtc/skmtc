@@ -6,7 +6,8 @@ import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import { escapeSegment, toJsonPointer, unescapeSegment, type JsonPointer } from '@/types/JsonPointer.ts'
 import { componentsKeys } from '@/oas/components/Components.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
-import { camelCase, capitalize } from '@/helpers/strings.ts'
+import { capitalize } from '@/helpers/strings.ts'
+import { toSegmentsName, toShortHash } from '@/helpers/segmentNames.ts'
 
 /** The kind of component a `$ref` points at: `schema`, `parameter`, `response`, and so on. */
 type RefType = OasRefData['refType']
@@ -215,16 +216,10 @@ export const toModelName = (
   const [first, second, ...rest] = segments
   const named = first === 'components' && second === 'schemas' ? rest : segments
 
-  return capitalize(
-    named.map(segment => (/^[a-zA-Z0-9]+$/.test(segment) ? segment : `${camelCase(segment)}${toShortHash(segment)}`)).join('_')
-  )
+  return capitalize(toSegmentsName(named))
 }
 
-/** A 32-bit FNV-1a hash, in base 36. */
-export const toShortHash = (value: string): string =>
-  [...value]
-    .reduce((hash, char) => Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0, 0x811c9dc5)
-    .toString(36)
+export { toShortHash }
 
 /** Whether a model key ({@link toModelKey}) is a whole pointer, and not a component's `refName`. */
 export const isPointerKey = (key: string): boolean => key.startsWith('#/')
