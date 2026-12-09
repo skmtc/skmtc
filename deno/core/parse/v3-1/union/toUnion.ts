@@ -79,6 +79,7 @@ export const toUnion = ({
   )
 
   // A member has the trail of its place in the document, and not of its index in `members`.
+  // A member that the merge changed has the step `allOf` after it, so its trail is the pointer of no schema.
   const membersParsed = toPlacedMembers(members).reduce<(OasFlatSchema | OasRef<'schema'>)[]>((acc, { member: item, steps }) => {
     if (item === undefined || item === null) {
       return acc

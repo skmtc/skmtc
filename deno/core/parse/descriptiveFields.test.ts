@@ -107,8 +107,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       ),
       invalidExternalDocs('TEST:components:schemas:Pet:externalDocs'),
       invalidExternalDocs('TEST:components:schemas:Expandable:anyOf:externalDocs'),
-      invalidExternalDocs('TEST:components:schemas:PetOrCat:oneOf:0:externalDocs'),
-      invalidExternalDocs('TEST:components:schemas:PetOrCat:oneOf:1:externalDocs'),
+      invalidExternalDocs('TEST:components:schemas:PetOrCat:oneOf:0:allOf:externalDocs'),
+      invalidExternalDocs('TEST:components:schemas:PetOrCat:oneOf:1:allOf:externalDocs'),
       invalidExternalDocs('TEST:tags:0:externalDocs'),
       invalidExternalDocs('TEST:externalDocs')
     ])

@@ -65,8 +65,9 @@ component.
 
 A member that the merge changes is a new schema with no
 position in the document. The parser makes it a component, and the step
-does not move it. Thus the components are the same with and without the
-step.
+does not move it. Its key has `allOf` after its index:
+`Pet_properties_owner_anyOf_1_allOf`. Thus the components are the same
+with and without the step.
 
 ## Source
 
@@ -224,6 +225,10 @@ rule is about what the schema is, and not about how its author wrote it:
   union has the steps of its pointer: `Pet_properties_owner_anyOf_1_anyOf_0`.
 - An `allOf` can merge a union with a union. A member then has the index of
   each of the two members that made it: `Pet_allOf_properties_owner_anyOf_1_0`.
+- The parser merges the keywords next to a union into each member, and it
+  merges the `allOf` of a member. A member that this merge changes adds
+  `allOf` to its key: `Pet_properties_owner_anyOf_1_allOf`. A schema below
+  it has that key first: `Pet_properties_owner_anyOf_1_allOf_properties_home`.
 - A step that has a character other than a letter or a digit gets a hash.
   Thus `user_id` and `userId` give two keys.
 - A key that a component of the document has gets a counter:

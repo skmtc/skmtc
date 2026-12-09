@@ -145,6 +145,13 @@ const toPropertyTarget = (schema: OasSchema | OasRef<'schema'> | undefined, name
   return property.resolve()
 }
 
+/** The names that the object `schema` requires. */
+const toRequired = (schema: OasSchema | OasRef<'schema'> | undefined) => {
+  assert(schema !== undefined && !schema.isRef() && schema.type === 'object', 'not an object')
+
+  return schema.required
+}
+
 /** A member that is null only, as each version writes it. */
 const nullMembers = [
   { openapi: '3.0.3', none: { nullable: true, enum: [null] } },
@@ -230,6 +237,42 @@ for (const { openapi, none } of nullMembers) {
       assertEquals(issues, [])
     }
   })
+
+  const home = toObject({ street: text })
+  const first = toObject({ a: text, home })
+  const second = toObject({ b: text, home })
+
+  for (const { title, union, place } of [
+    { title: 'a union', union: { anyOf: [first, second] }, place: 'anyOf/0' },
+    { title: 'a union with a `null` member first', union: { anyOf: [none, first, second] }, place: 'anyOf/1' },
+    { title: 'a union in a union', union: { oneOf: [{ oneOf: [first, second] }, toObject({ c: text, home })] }, place: 'oneOf/0/oneOf/0' }
+  ]) {
+    Deno.test(`${openapi} keywords next to ${title} change a member: a \`$ref\` to the member gives the member of the document`, () => {
+      // The keywords make `street` required in the `home` of each member of the union.
+      const p = { properties: { home: { required: ['street'] } }, ...union }
+      const target = `#/components/schemas/Holder/properties/p/${place}`
+      const { alone, after } = toBoth(openapi, {
+        components: { schemas: { Holder: toObject({ p }), Other: toObject({ o: { $ref: target } }) } }
+      })
+      const key = `Holder_properties_p_${place.replaceAll('/', '_')}`
+
+      for (const { schemas, issues } of [alone, after]) {
+        // The member of the union is a merged schema. It and its `home` have the trail of one.
+        assert(toMemberRefs(schemas.Holder_properties_p).includes(`#/components/schemas/${key}_allOf`), 'the member has no trail of its own')
+        assertEquals(toProperties(schemas[`${key}_allOf`]).home, `#/components/schemas/${key}_allOf_properties_home`)
+        assertEquals(toRequired(schemas[`${key}_allOf_properties_home`]), ['street'])
+        // The trap: the merged `home` had the pointer of the `home` of the target, so the target got it, with `street` required.
+        assertEquals(toProperties(toPropertyTarget(schemas.Other, 'o')), {
+          a: 'string',
+          home: `#/components/schemas/${key}_properties_home`
+        })
+        assertEquals(toRequired(schemas[`${key}_properties_home`]), [])
+        assertEquals(issues, [])
+      }
+
+      assertEquals(after.keys, alone.keys)
+    })
+  }
 }
 
 for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
@@ -365,10 +408,10 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       }
     })
 
-    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_0'])
-    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_0', 'B'])
+    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_0_allOf'])
+    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_0_allOf', 'B'])
     assertEquals(after.keys, alone.keys)
-    assertEquals(toUnion(after.schemas.Holder).members, ['Holder_oneOf_0', 'B'])
+    assertEquals(toUnion(after.schemas.Holder).members, ['Holder_oneOf_0_allOf', 'B'])
   })
 
   Deno.test(`${openapi} properties next to a union of refs: each member is the merged schema, a component of its own`, () => {
@@ -382,8 +425,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       }
     })
 
-    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_0', 'Holder_oneOf_1'])
-    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_0', 'Holder_oneOf_1'])
+    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_0_allOf', 'Holder_oneOf_1_allOf'])
+    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_0_allOf', 'Holder_oneOf_1_allOf'])
     assertEquals(after.keys, alone.keys)
   })
 

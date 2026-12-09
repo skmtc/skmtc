@@ -754,8 +754,8 @@ export class ParseContext {
   /**
    * True when the document has the schema at its pointer: the two are equal.
    * A schema that the parser made from others has a trail that is no pointer
-   * of the document, or the pointer of the schema that it made it from: a
-   * member of a union with the keywords next to the union merged in.
+   * of the document: a member of a union with the keywords next to the union
+   * merged in is at `…/oneOf/1/allOf`.
    */
   #isInDocument({ pointer, schema }: Pick<Extracted, 'pointer' | 'schema'>): boolean {
     return isDeepEqual(toRawRefTarget(this.#input, fromModelKey(pointer)), schema)

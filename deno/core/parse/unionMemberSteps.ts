@@ -7,7 +7,13 @@
  * pointer of another schema of the document. Each list that the parser makes
  * from the members of a union keeps the steps of its members here, and
  * `toUnion` gives each member the trail of its steps.
+ *
+ * A member that the merge changed is not the schema at those steps, so it
+ * has one more step ({@link withMergedSteps}).
  */
+
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { isPlainObject } from '@/parse/isPlainObject.ts'
 
 /**
  * A member of a union, and the steps from the union to it: `['1']`, or
@@ -43,3 +49,53 @@ export const toMemberList = <Member>(placed: readonly PlacedMember<Member>[]): M
 
   return members
 }
+
+type GroupType = 'oneOf' | 'anyOf'
+
+/** Arguments for {@link toMemberAt}. */
+type ToMemberAtArgs = {
+  members: readonly unknown[]
+  steps: readonly string[]
+  groupType: GroupType
+}
+
+/** The member that `steps` lead to from the list `members`, also in a union in the union. No member when they lead to none. */
+const toMemberAt = ({ members, steps, groupType }: ToMemberAtArgs): unknown => {
+  const placed = toPlacedMembers(members).find(({ steps: own }) => own.every((step, index) => step === steps[index]))
+
+  if (placed === undefined || placed.steps.length === steps.length) {
+    return placed?.member
+  }
+
+  const inner = isPlainObject(placed.member) ? placed.member[groupType] : undefined
+
+  return steps[placed.steps.length] === groupType && Array.isArray(inner)
+    ? toMemberAt({ members: inner, steps: steps.slice(placed.steps.length + 1), groupType })
+    : undefined
+}
+
+/** Arguments for {@link withMergedSteps}. */
+type WithMergedStepsArgs<Member> = {
+  /** The members of the union after the merge. */
+  merged: readonly Member[]
+  /** The members of the union before the merge. */
+  written: readonly unknown[]
+  groupType: GroupType
+}
+
+/**
+ * The list `merged`, with a last step `allOf` for each member that the merge
+ * changed: `['1', 'allOf']`. The keywords next to a union are merged into
+ * each member, and so is the `allOf` of a member. Such a member is a new
+ * schema, and so are the schemas below it. Its trail is then the pointer of
+ * no schema, as the trail of a schema that the parser merges from an `allOf`
+ * is. A member that is equal to the one at its steps in `written` keeps its
+ * steps.
+ */
+export const withMergedSteps = <Member>({ merged, written, groupType }: WithMergedStepsArgs<Member>): Member[] =>
+  toMemberList(
+    toPlacedMembers(merged).map(({ member, steps }) => ({
+      member,
+      steps: isDeepEqual(member, toMemberAt({ members: written, steps, groupType })) ? steps : [...steps, 'allOf']
+    }))
+  )

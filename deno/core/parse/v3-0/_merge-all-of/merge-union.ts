@@ -4,7 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
-import { toMemberList, toPlacedMembers, type PlacedMember } from '@/parse/unionMemberSteps.ts'
+import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 type MergeUnionArgs = {
@@ -40,13 +40,15 @@ export const mergeUnion = ({ schema, getRef, system, groupType }: MergeUnionArgs
     return merged
   }, {} as SchemaObject)
 
-  const output = {
+  const written = schema[groupType]
+  const merged = result[groupType]
+
+  return {
     ...beforeExcluded,
     ...result,
+    ...(Array.isArray(written) && Array.isArray(merged) ? { [groupType]: withMergedSteps({ merged, written, groupType }) } : {}),
     ...afterExcluded
   }
-
-  return output
 }
 
 type MergeCrossProductArgs = {
