@@ -1,21 +1,37 @@
-<div align="left">
-  <img alt="Skmtc logo" src="assets/skmtc.svg">
-  <br />
-  <br />
+<!--
+  The setup prompt and the skill install lines are written down in this file
+  and nowhere else. Other pages link to the headings "Set up with an agent"
+  and "Install the agent skills", so keep both. `deno task verify-docs` fails
+  on a copy of the install lines in another file.
+-->
+
+<div align="center">
+  <a href="https://skmtc.dev">
+    <img alt="Skmtc logo" src="assets/skmtc-mark.svg" height="96">
+  </a>
+  <h1>Skmtc</h1>
+
+<a href="https://jsr.io/@skmtc/cli"><img alt="Version on JSR" src="https://img.shields.io/jsr/v/@skmtc/cli?style=for-the-badge&labelColor=000000"></a>
+<a href="LICENSE.md"><img alt="License" src="https://img.shields.io/github/license/skmtc/skmtc?style=for-the-badge&labelColor=000000"></a>
+<a href="https://coveralls.io/github/skmtc/skmtc?branch=main"><img alt="Test coverage" src="https://img.shields.io/coverallsCoverage/github/skmtc/skmtc?branch=main&style=for-the-badge&labelColor=000000"></a>
+<a href="https://discord.com/invite/Mg88C8Xu5Y"><img alt="Join the community on Discord" src="https://img.shields.io/badge/Discord-Join%20chat-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=000000"></a>
+
 </div>
 
-[![Coverage Status](https://coveralls.io/repos/github/skmtc/skmtc/badge.svg?branch=main)](https://coveralls.io/github/skmtc/skmtc?branch=main)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-green.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Deno](https://img.shields.io/badge/Deno-2.5+-green.svg)](https://deno.land/)
-[![Discord](https://img.shields.io/badge/Discord-join%20chat-1dce73.svg)](https://discord.com/invite/Mg88C8Xu5Y)
+Skmtc generates source code from an OpenAPI document. You install generators
+the way you install packages. Each generator writes one kind of code, such as
+types, validators, query hooks, mock handlers, forms or server routes.
 
-## Skmtc is an OpenAPI code generation framework
-
-- **Many languages** - TypeScript and other languages: see [Languages and generators](deno/docs/reference/languages.md)
-- **Fast** - Github OpenAPI to Zod in 0.51 seconds - 9.5x faster than Orval
-- **Composable and modular** - Encapsulate generation logic in modules and reuse
-- **Code not config** - Full control over output, variable names and file structure
-- **Customisable** - Supports custom edge case handling
+- **Generators build on each other.** A query hook imports the validator that
+  another generator wrote, so the generated files agree. Change the OpenAPI
+  document, generate again, and each file follows.
+- **You can edit a generator.** A generator is TypeScript source. `skmtc clone`
+  copies it into your project, and you change the code it writes: names, file
+  paths, or the output itself.
+- **Many languages.** Released generators write TypeScript, Python, Go, Java
+  and Rust. See [Languages and generators](deno/docs/reference/languages.md).
+- **Made for coding agents.** The CLI carries its own guide (`skmtc guide`),
+  and two agent skills teach an agent to run the CLI and to write generators.
 
 ## Getting started
 
@@ -47,34 +63,36 @@ document, and adds a note to `AGENTS.md` that sends each later session to
 
 ### Set up yourself
 
-The same path by hand: install the CLI, then run three commands.
-
-#### 1. Install Skmtc
-
-macOS and Linux:
+Install the CLI on macOS or Linux:
 
 ```bash
 curl -fsSL https://skmtc.dev/install | sh
 ```
 
-Windows (PowerShell):
+On Windows, in PowerShell:
 
 ```powershell
 irm https://skmtc.dev/install.ps1 | iex
 ```
 
-This installs the latest `skmtc` CLI, bootstrapping [Deno](https://deno.com)
-(its runtime) automatically if it isn't already installed. To pin a specific
-version on macOS and Linux, set `SKMTC_VERSION` for `sh`:
+The installer adds the latest `skmtc` CLI. It also installs
+[Deno](https://deno.com), the runtime of the CLI, when Deno is not there yet.
+
+<details>
+<summary>Pin a version, and notes for Windows</summary>
+
+<br>
+
+To pin a version on macOS and Linux, set `SKMTC_VERSION` for `sh`:
 
 ```bash
-curl -fsSL https://skmtc.dev/install | SKMTC_VERSION=0.9.26 sh
+curl -fsSL https://skmtc.dev/install | SKMTC_VERSION=0.23.7 sh
 ```
 
 On Windows, set it in PowerShell:
 
 ```powershell
-$env:SKMTC_VERSION = '0.9.26'; irm https://skmtc.dev/install.ps1 | iex
+$env:SKMTC_VERSION = '0.23.7'; irm https://skmtc.dev/install.ps1 | iex
 Remove-Item Env:SKMTC_VERSION   # otherwise the pin stays set in this window
 ```
 
@@ -85,14 +103,16 @@ provides. Run `skmtc` from Git Bash, or add Git's `usr\bin` folder to `PATH`.
 checking anything ([#353](https://github.com/skmtc/skmtc/issues/353)). Run `tsc`
 yourself instead.
 
-#### 2. Create a project and generate
+</details>
+
+Then create a project and generate:
 
 ```bash
 # Create a project: its name, and the folder for generated code
 skmtc init petstore src/generated
 
-# Add a generator from JSR
-skmtc install @skmtc/gen-zod petstore
+# Add generators from JSR
+skmtc install @skmtc/gen-zod @skmtc/gen-tanstack-query-fetch-zod petstore
 
 # Generate from an OpenAPI document: a URL or a local path.
 # --save stores it, so the next run is `skmtc generate petstore`.
@@ -107,7 +127,84 @@ reads it: leave the folder out and it uses the right one, and
 [Your first generation](deno/docs/using/tutorials/01-your-first-generation.md)
 explains each step.
 
-#### 3. Change the generated code
+`skmtc` with no arguments opens a terminal UI that does the same steps:
+
+<div align="center">
+  <img alt="The Skmtc terminal UI creates a project and installs generators" src="assets/demo.gif" width="720">
+</div>
+
+### What the generators write
+
+The commands above write 27 files for the Petstore document. Two of them,
+shown here after Prettier:
+
+`src/generated/types/pet.generated.ts`, from `@skmtc/gen-zod`:
+
+```ts
+import { z } from 'zod'
+import { category, type Category } from '@/types/category.generated.ts'
+import { tag, type Tag } from '@/types/tag.generated.ts'
+import {
+  petPropertiesStatus,
+  type PetPropertiesStatus
+} from '@/types/petPropertiesStatus.generated.ts'
+
+export const pet = z.object({
+  id: z.number().int().optional(),
+  name: z.string(),
+  category: category.optional(),
+  photoUrls: z.array(z.string()),
+  tags: z.array(tag).optional(),
+  status: petPropertiesStatus.optional()
+})
+
+export type Pet = {
+  id?: number | undefined
+  name: string
+  category?: Category | undefined
+  photoUrls: Array<string>
+  tags?: Array<Tag> | undefined
+  status?: PetPropertiesStatus | undefined
+}
+```
+
+`src/generated/services/useGetApiPetPetId.generated.ts`, from
+`@skmtc/gen-tanstack-query-fetch-zod`:
+
+```ts
+import { pet } from '@/types/pet.generated.ts'
+import { useQuery } from '@tanstack/react-query'
+
+export type UseGetApiPetPetIdArgs = { petId: number }
+
+export const useGetApiPetPetId = ({ petId }: UseGetApiPetPetIdArgs) => {
+  const result = useQuery({
+    queryKey: ['pet', petId],
+    queryFn: async () => {
+      const res = await fetch(`/pet/${petId}`, {
+        method: 'GET'
+      })
+
+      if (!res.ok) {
+        const error = await res.text()
+        throw new Error(error)
+      }
+
+      const data = await res.json()
+
+      return pet.parse(data)
+    }
+  })
+
+  return result
+}
+```
+
+The hook parses the response with the `pet` schema of the first file. The
+query generator did not write a schema of its own: it asked for the one that
+`@skmtc/gen-zod` writes.
+
+### Change the generated code
 
 Do not edit a generated file: the next `skmtc generate` writes it again. To
 change what a generator writes, clone the generator into the project and edit
@@ -125,10 +222,6 @@ skmtc generate petstore
 [Clone a generator to change the code it writes](https://docs.skmtc.dev/docs/clone-a-generator)
 has each step, and
 [Clone vs install](deno/docs/concepts/clone-vs-install.md) says when to clone.
-
-`skmtc` with no arguments opens a terminal UI that does the same steps:
-
-![](assets/demo.gif)
 
 ### Install the agent skills
 
@@ -149,62 +242,53 @@ of its own, and installing `skmtc` installs it too.
 npx skills add skmtc/skmtc --skill skmtc-cli skmtc-generator
 ```
 
-The setup prompt above runs the second form. The sources live in
-[`deno/docs/skills/`](deno/docs/skills/) and read fine on their own; each is
-also rendered at [skmtc.dev/skills](https://skmtc.dev/skills).
+The setup prompt above runs the second form. The sources are in
+[`deno/docs/skills/`](deno/docs/skills/), and each skill is also a page at
+[skmtc.dev/skills](https://skmtc.dev/skills).
 
-This README is the one place the setup prompt and the install lines are
-written down — everything else points here, and `verify-docs` fails on a copy
-of the install lines in another file. Instructions that exist twice drift, and
-the reader who finds the stale one has no way to tell.
+## Generators
 
-## Available generators
+Each generator is a package on [JSR](https://jsr.io/@skmtc). Its source is in
+[skmtc/skmtc-generators](https://github.com/skmtc/skmtc-generators).
 
-|                | Libraries          | Generator repo        | Status |
-| -------------- | ------------------ | --------------------- | ------ |
-| ![](assets/arktype.svg) | Arktype | [@skmtc/gen-arktype](https://github.com/skmtc/skmtc-generators/tree/main/gen-arktype) | 🚀 Now |
-| ![](assets/typescript.svg) | TypeScript | [@skmtc/gen-typescript](https://github.com/skmtc/skmtc-generators/tree/main/gen-typescript) | 🚀 Now |
-| ![](assets/valibot.svg) | Valibot | [@skmtc/gen-valibot](https://github.com/skmtc/skmtc-generators/tree/main/gen-valibot) | 🚀 Now |
-| ![](assets/zod.svg) | Zod | [@skmtc/gen-zod](https://github.com/skmtc/skmtc-generators/tree/main/gen-zod) | 🚀 Now |
-| ![](assets/msw.svg) | MSW | [@skmtc/gen-msw](https://github.com/skmtc/skmtc-generators/tree/main/gen-msw) | 🚀 Now |
-| ![](assets/supabase.svg) ![](assets/hono.svg) | Supabase + Hono | [@skmtc/gen-supabase-hono](https://github.com/skmtc/skmtc-generators/tree/main/gen-supabase-hono) | 🚀 Now |
-| | Express | [@skmtc/gen-express](https://github.com/skmtc/skmtc-generators/tree/main/gen-express) | 🚀 Now |
-| ![](assets/reactquery.svg) ![](assets/zod.svg) | React Query (Fetch + Zod) | [@skmtc/gen-tanstack-query-fetch-zod](https://github.com/skmtc/skmtc-generators/tree/main/gen-tanstack-query-fetch-zod) | 🚀 Now |
-| ![](assets/reactquery.svg) ![](assets/supabase.svg) ![](assets/zod.svg) | React Query (Supabase + Zod) | [@skmtc/gen-tanstack-query-supabase-zod](https://github.com/skmtc/skmtc-generators/tree/main/gen-tanstack-query-supabase-zod) | 🚀 Now |
-| ![](assets/shadcnui.svg) | Shadcn Form | [@skmtc/gen-shadcn-form](https://github.com/skmtc/skmtc-generators/tree/main/gen-shadcn-form) | 🚀 Now |
-| ![](assets/shadcnui.svg) | Shadcn Select | [@skmtc/gen-shadcn-select](https://github.com/skmtc/skmtc-generators/tree/main/gen-shadcn-select) | 🚀 Now |
-| ![](assets/shadcnui.svg) | Shadcn Table | [@skmtc/gen-shadcn-table](https://github.com/skmtc/skmtc-generators/tree/main/gen-shadcn-table) | 🚀 Now |
-| | DaisyUI Form | [@skmtc/gen-daisyui-form](https://github.com/skmtc/skmtc-generators/tree/main/gen-daisyui-form) | 🚀 Now |
+| Output | Generators |
+| --- | --- |
+| Types and validators | [`gen-typescript`](https://jsr.io/@skmtc/gen-typescript), [`gen-zod`](https://jsr.io/@skmtc/gen-zod), [`gen-valibot`](https://jsr.io/@skmtc/gen-valibot), [`gen-arktype`](https://jsr.io/@skmtc/gen-arktype), [`gen-effect-schema`](https://jsr.io/@skmtc/gen-effect-schema) |
+| Clients and query hooks | [`gen-tanstack-query-fetch-zod`](https://jsr.io/@skmtc/gen-tanstack-query-fetch-zod), [`gen-tanstack-query-supabase-zod`](https://jsr.io/@skmtc/gen-tanstack-query-supabase-zod), [`gen-effect-http`](https://jsr.io/@skmtc/gen-effect-http) |
+| Server routes | [`gen-hono`](https://jsr.io/@skmtc/gen-hono), [`gen-express`](https://jsr.io/@skmtc/gen-express), [`gen-supabase-hono`](https://jsr.io/@skmtc/gen-supabase-hono) |
+| Mock handlers | [`gen-msw`](https://jsr.io/@skmtc/gen-msw) |
+| React components | [`gen-shadcn-form`](https://jsr.io/@skmtc/gen-shadcn-form), [`gen-shadcn-select`](https://jsr.io/@skmtc/gen-shadcn-select), [`gen-shadcn-table`](https://jsr.io/@skmtc/gen-shadcn-table) |
+| Python | [`gen-pydantic`](https://jsr.io/@skmtc/gen-pydantic), [`gen-typeddict`](https://jsr.io/@skmtc/gen-typeddict), [`gen-httpx-pydantic`](https://jsr.io/@skmtc/gen-httpx-pydantic) |
+| Go | [`gen-go-json`](https://jsr.io/@skmtc/gen-go-json), [`gen-go-http`](https://jsr.io/@skmtc/gen-go-http) |
+| Java | [`gen-java-jackson`](https://jsr.io/@skmtc/gen-java-jackson) |
+| Rust | [`gen-rust-serde`](https://jsr.io/@skmtc/gen-rust-serde), [`gen-rust-reqwest`](https://jsr.io/@skmtc/gen-rust-reqwest) |
 
-## Performance vs other code generators
+Each name is in the `@skmtc` scope: install `gen-zod` as `@skmtc/gen-zod`.
+[Languages and generators](deno/docs/reference/languages.md) gives the library
+and the release status of each generator, and the generators of the other
+languages that are not released yet.
 
-```
-🚀 Time to convert Github OpenAPI to Zod schemas (lower is better)
+## Documentation
 
-skmtc-zod       0.51s   ██▎ 1.0x
-orval-zod       4.85s   ████████████████████▎ 9.5x
-kubb-zod        7.63s   ███████████████████████████████▉ 14.9x
-openapi-ts-zod  11.95s  █████████████████████████████████████████████████▉ 23.3x
-                        ◺ 0.00                                     12.00 ◿
-```
-See [openapi-codegen-benchmarks](https://github.com/skmtc/openapi-codegen-benchmarks) for full details
+The documentation is in [`deno/docs/`](deno/docs/README.md).
+
+- [Use generators](deno/docs/using/README.md): install, configure, generate, and run Skmtc in CI.
+- [Write generators](deno/docs/authoring/README.md): clone a generator, change it, or write a new one.
+- [Concepts](deno/docs/concepts/README.md): how a generation run works.
+- [CLI reference](deno/docs/reference/cli/overview.md): each command and its flags.
+- [Comparison to other tools](deno/docs/explanation/comparison-to-other-tools.md): when Skmtc fits and when another tool is the better choice.
+- [Benchmarks](https://github.com/skmtc/openapi-codegen-benchmarks): generation times of Skmtc and other OpenAPI to Zod tools on the GitHub REST API document.
+
+## Community
+
+- [Discord](https://discord.com/invite/Mg88C8Xu5Y): get help and share what you build.
+- [GitHub Issues](https://github.com/skmtc/skmtc/issues): report a bug or ask for a feature.
 
 ## Contributing
 
-We welcome contributions! Check out our [Contributing Guide](CONTRIBUTING.md) to get started.
-
-<!-- ## 📚 Documentation
-
-- [Full Documentation](https://docs.skmtc.dev)
-- [API Reference](https://docs.skmtc.dev/api)
-- [Custom Generators Guide](https://docs.skmtc.dev/generators)
-- [Examples](https://github.com/skmtc/skmtc/tree/main/examples) -->
-
-## Support
-
-- [GitHub Issues](https://github.com/skmtc/skmtc/issues) - Bug reports and feature requests
-- [Discord Community](https://discord.com/invite/Mg88C8Xu5Y) - Get help and share your experience
+Contributions are welcome. See the [contributing guide](CONTRIBUTING.md) to get
+started.
 
 ## License
 
-Apache 2.0 © [Skmtc Contributors](LICENSE.md)
+[Apache 2.0](LICENSE.md)
