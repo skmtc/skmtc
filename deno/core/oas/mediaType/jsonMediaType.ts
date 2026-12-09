@@ -1,6 +1,7 @@
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasMediaType } from '@/oas/mediaType/MediaType.ts'
+import { isScalarRef } from '@/oas/mediaType/scalarRefs.ts'
 
 /**
  * The media type without its parameters, trimmed and lowercased:
@@ -37,11 +38,17 @@ export const isAnyMediaType = (mediaType: string): boolean =>
 /**
  * True when a schema under `*\/*` can be read as one JSON value: an object,
  * array, union, intersection or `$ref`. A scalar is not: under `*\/*` a `string` is usually
- * a text body, and `string` with `format: binary` a file.
+ * a text body, and `string` with `format: binary` a file. An inline string or
+ * number with an `enum` is a scalar too, though the parser makes it a
+ * component and puts a ref in its place ({@link isScalarRef}).
  */
-const isJsonShaped = (schema: OasFlatSchema | OasRef<'schema'> | undefined): boolean =>
-  schema !== undefined &&
-  (schema.isRef() || ['object', 'array', 'union', 'intersection'].includes(schema.type))
+const isJsonShaped = (schema: OasFlatSchema | OasRef<'schema'> | undefined): boolean => {
+  if (schema === undefined) {
+    return false
+  }
+
+  return schema.isRef() ? !isScalarRef(schema) : ['object', 'array', 'union', 'intersection'].includes(schema.type)
+}
 
 /** The media type a body is read from, and its schema. */
 export type JsonContent = {

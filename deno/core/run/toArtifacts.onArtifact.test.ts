@@ -702,3 +702,80 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
   assert(route < hook, plain)
   assertEquals(toAll(true), plain)
 })
+
+const inline = (properties: Record<string, unknown>) => ({ type: 'object', properties })
+const jsonOf = (value: unknown) => ({ description: 'ok', content: { 'application/json': { schema: value } } })
+
+const toInput = (parts: { paths: Record<string, unknown>; components: Record<string, unknown> }) =>
+  toDocumentObject({ openapi: '3.0.3', info: { title: 'Inline', version: '1.0.0' }, ...parts }, 'inline document')
+
+/** The files of a plain run and of a run with `onArtifact`, and the `RUN_FAILED` issues of the two. */
+const toBothRuns = (input: typeof document) => {
+  const plain = run({ input })
+  const sink = toSink()
+  const released = run({ input, onArtifact: sink.onArtifact })
+
+  return {
+    plain: sortedKeys(plain.artifacts),
+    released: sortedKeys(sink.given),
+    failed: [...toRunFailed(plain), ...toRunFailed(released)]
+  }
+}
+
+// The trap: the schema of the response is a component that the parser made.
+// It names `Address`, which no operation uses. A run with `onArtifact` reads
+// what each model reaches, and the reach of the new component is not that
+// of a component of the document.
+Deno.test('toArtifacts - a schema that the parser extracted reaches the component it names, in a run with onArtifact', () => {
+  const { plain, released, failed } = toBothRuns(
+    toInput({
+      paths: {},
+      components: {
+        schemas: { Address: inline({ city: { type: 'string' } }) },
+        responses: { R: jsonOf(inline({ address: schema('Address') })) }
+      }
+    })
+  )
+
+  assertEquals(failed, [])
+  assertEquals(plain, [modelFile('Address'), modelFile('RResponse')])
+  assertEquals(released, plain)
+})
+
+// The trap: the parser removes `GET /users`, since `Strict` is refused. The
+// schema of its response is a component by then, with a `$ref` to `Strict`.
+Deno.test('toArtifacts - an operation that the parser removes leaves no extracted schema for the run', () => {
+  const { plain, released, failed } = toBothRuns(
+    toInput({
+      paths: {
+        '/users': { get: { responses: { '200': jsonOf(inline({ result: schema('Strict') })) } } },
+        '/ping': { get: { responses: { '200': jsonOf(inline({ pong: { type: 'string' } })) } } }
+      },
+      components: { schemas: { Strict: { type: 'object', not: { type: 'string' } } } }
+    })
+  )
+
+  assertEquals(failed, [])
+  assertEquals(plain, [callFile('/all'), callFile('/ping'), modelFile('GetApiPingResponse')])
+  assertEquals(released, plain)
+})
+
+// The trap: the name of the removed component has a `/`, which a JSON
+// Pointer writes `~1`. The schema inside it has the dangling `$ref`.
+Deno.test('toArtifacts - a removed component with a `/` in its name leaves no extracted schema for the run', () => {
+  const { plain, released, failed } = toBothRuns(
+    toInput({
+      paths: {},
+      components: {
+        schemas: {
+          'shared/Holder': inline({ inner: inline({ bad: schema('Missing') }) }),
+          Fine: inline({ a: { type: 'string' } })
+        }
+      }
+    })
+  )
+
+  assertEquals(failed, [])
+  assertEquals(plain, [modelFile('Fine')])
+  assertEquals(released, plain)
+})

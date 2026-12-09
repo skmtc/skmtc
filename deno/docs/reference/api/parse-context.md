@@ -38,7 +38,7 @@ class ParseContext {
 
   // Inline schemas: an object, enum, union or intersection becomes a component
   extractSchema(args: { value: OasSchema | OasRef<'schema'>; schema: SchemaObject | ReferenceObject; stackTrail: StackTrail }): OasFlatSchema | OasRef<'schema'>
-  get extracted(): { key: string; pointer: string }[]   // each position that got a `$ref`, in the order of the parse
+  get extracted(): { key: string; pointer: string }[]   // each position that got a `$ref` to a new component, in the order of the parse, without the schemas that the parser removed
 
   // Issue logging surface
   logIssueAt(issue: LogIssueAtArgs, parent?: unknown): void

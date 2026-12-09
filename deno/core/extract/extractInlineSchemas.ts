@@ -2,7 +2,8 @@ import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
-import { escapeSegment, fromJsonPointer, toJsonPointer } from '@/types/JsonPointer.ts'
+import { fromJsonPointer } from '@/types/JsonPointer.ts'
+import { toRefParts, toRefPointer, toWrittenSchemaRef } from '@/helpers/refFns.ts'
 import type { SkmtcDocumentInput } from '@/types/SkmtcDocument.ts'
 import { type PathStep, toJsonPath } from '@/extract/toJsonPath.ts'
 
@@ -68,10 +69,6 @@ const toPosition = (document: unknown, segments: string[]): Position | undefined
     : undefined
 }
 
-/** The value that `segments` lead to in `document`, or `undefined`. */
-const toValueAt = (document: unknown, segments: string[]): unknown =>
-  segments.reduce<unknown>((at, segment) => (isHolder(at) ? Reflect.get(at, segment) : undefined), document)
-
 /** The actions that make the schema at `source` the component `key`, or only a `$ref` to it when the component is there. */
 const toActions = ({ key, source, isNew }: { key: string; source: string; isNew: boolean }): ExtractionAction[] => [
   ...(isNew
@@ -81,7 +78,7 @@ const toActions = ({ key, source, isNew }: { key: string; source: string; isNew:
       ]
     : []),
   { target: `${source}.*`, remove: true },
-  { target: source, update: { $ref: `#/components/schemas/${key}` } }
+  { target: source, update: { $ref: toWrittenSchemaRef(key) } }
 ]
 
 /**
@@ -103,10 +100,13 @@ const toPlainCopy = (document: Document): Document => {
 /** A `$ref` of the document that points to a moved schema or below one, and the `$ref` it gets. */
 type MovedRef = { holder: Record<string, unknown>; steps: PathStep[]; $ref: string }
 
-/** `ref` with the pointer of the moved schema that it is in replaced by the component. */
+/**
+ * `ref` with the pointer of the moved schema that it is in replaced by the
+ * component. The pointer is read as the parser reads it, so `%7B` and `{`
+ * are one place.
+ */
 const toMovedRef = (ref: string, moved: ExtractedSchema[]): string | undefined => {
-  const segments = ref.startsWith('#/') ? fromJsonPointer(ref) : undefined
-  const pointer = segments ? toJsonPointer(segments) : undefined
+  const pointer = ref.startsWith('#/') ? toRefPointer(toRefParts({ $ref: ref })) : undefined
 
   // The longest pointer is the nearest moved schema above the target.
   const above = moved
@@ -114,7 +114,10 @@ const toMovedRef = (ref: string, moved: ExtractedSchema[]): string | undefined =
     .toSorted((a, b) => b.pointer.length - a.pointer.length)
     .at(0)
 
-  return above && pointer ? `#/components/schemas/${escapeSegment(above.key)}${pointer.slice(above.pointer.length)}` : undefined
+  // A `$ref` is a URI fragment: a `%` in the steps below is escaped, as in the key.
+  return above && pointer
+    ? `${toWrittenSchemaRef(above.key)}${pointer.slice(above.pointer.length).replaceAll('%', '%25')}`
+    : undefined
 }
 
 /** Each `$ref` at or below `value` that points to a moved schema or below one. */
@@ -140,9 +143,13 @@ const toMovedRefs = (value: unknown, steps: PathStep[], moved: ExtractedSchema[]
  * (`toInlineSchemaKey`). This runs the parser, and puts each schema that it
  * extracted into `components.schemas`, with a `$ref` in its place.
  *
- * A schema that the parser made from others, as it merges an `allOf`, has no
- * position in the document. The document and the Overlay do not have it, and
- * the parser makes it a component in each run.
+ * A schema that the parser made from others, as it merges an `allOf` or
+ * reads the members of a union, has no position in the document. The
+ * document and the Overlay do not have it, and the parser makes it a
+ * component in each run. A schema with a parse error at or below it stays
+ * where it is too, and so does an enum that a `*\/*` body has
+ * (`ParseContext.toMovable`). So a parse of the changed document gives what
+ * a parse of this one gives.
  *
  * The step is the same for the same document, and a document that it has
  * read gives itself back.
@@ -159,12 +166,8 @@ export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): Ex
   const schemas = { ...given.components?.schemas }
   const result: Document = { ...given, components: { ...given.components, schemas } }
 
-  // A schema that the parser made from others, as it merges an `allOf`, has no position in the document.
-  const moved = context.extracted.filter(({ pointer }) => {
-    const schema = toValueAt(result, fromJsonPointer(pointer) ?? [])
-
-    return isPlainObject(schema) && !('$ref' in schema)
-  })
+  // The schemas that are the same for the parser when they are components (`ParseContext.toMovable`).
+  const moved = context.toMovable()
 
   // A `$ref` to a moved schema, or below one, gets the place that its target moves to.
   // It changes first, where the document has it, so a moved schema has it changed.
@@ -188,7 +191,7 @@ export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): Ex
     extracted.push({ key, pointer })
     // The schema is what the document has at the position: it goes to the components unread.
     Object.hasOwn(schemas, key) || Reflect.set(schemas, key, Reflect.get(position.holder, last))
-    Reflect.set(position.holder, last, { $ref: `#/components/schemas/${key}` })
+    Reflect.set(position.holder, last, { $ref: toWrittenSchemaRef(key) })
   })
 
   if (extracted.length === 0) {

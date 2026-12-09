@@ -1,6 +1,6 @@
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toJsonPointer } from '@/types/JsonPointer.ts'
-import { fromModelKey, toModelName } from '@/helpers/refFns.ts'
+import { fromModelKey, toModelName, toShortHash } from '@/helpers/refFns.ts'
 import { camelCase, capitalize } from '@/helpers/strings.ts'
 import { DEFAULT_ENDPOINT_INFIX, toEndpointNameOf } from '@/helpers/naming.ts'
 import { method as methodSchema } from '@/types/Method.ts'
@@ -200,6 +200,57 @@ const toKeyBelow = (steps: string[]): string =>
   toModelName(fromModelKey(toJsonPointer(['components', 'schemas', 'X', ...steps]))).slice('X_'.length)
 
 /**
+ * The most bytes that a key has, as UTF-8. A generator names a file after a
+ * model, and a file name has at most 255 bytes: this leaves room for what
+ * the generator adds to the name.
+ */
+export const MAX_INLINE_SCHEMA_KEY_BYTES = 120
+
+const encoder = new TextEncoder()
+
+/** Text of printable ASCII characters only. Each is one byte in UTF-8. */
+const ASCII = /^[ -~]*$/
+
+/** The bytes of `text` as UTF-8. Most keys are ASCII, and need no encoding to count. */
+const toByteLength = (text: string): number => (ASCII.test(text) ? text.length : encoder.encode(text).length)
+
+/** The first characters of `text` that fit in `bytes` bytes. */
+const toStart = (text: string, bytes: number): string => {
+  if (toByteLength(text) <= bytes) {
+    return text
+  }
+
+  return [...text].reduce<{ start: string; full: boolean }>(
+    ({ start, full }, char) =>
+      full || toByteLength(start + char) > bytes ? { start, full: true } : { start: start + char, full: false },
+    { start: '', full: false }
+  ).start
+}
+
+/**
+ * `key`, or a key of at most {@link MAX_INLINE_SCHEMA_KEY_BYTES} bytes when
+ * it has more: its first part, a hash of the whole key, and its last steps,
+ * as many as fit. Each level of an inline schema adds its steps to the key,
+ * so a deep schema has a key of some hundred characters.
+ */
+const toLimitedKey = (key: string): string => {
+  if (toByteLength(key) <= MAX_INLINE_SCHEMA_KEY_BYTES) {
+    return key
+  }
+
+  const [first = '', ...steps] = key.split('_')
+  const start = `${toStart(first, MAX_INLINE_SCHEMA_KEY_BYTES / 2)}_${toShortHash(key)}`
+  const room = MAX_INLINE_SCHEMA_KEY_BYTES - toByteLength(start)
+  const last = steps.reduceRight<{ kept: string[]; full: boolean }>(
+    ({ kept, full }, step) =>
+      full || toByteLength(['', step, ...kept].join('_')) > room ? { kept, full: true } : { kept: [step, ...kept], full: false },
+    { kept: [], full: false }
+  ).kept
+
+  return [start, ...last].join('_')
+}
+
+/**
  * The key that an inline schema gets in `components.schemas`, from its
  * place in the document. `extractInlineSchemas` and the parser both call
  * this, so one schema has one key.
@@ -219,6 +270,10 @@ const toKeyBelow = (steps: string[]): string =>
  * A schema below another has the key of that one and its steps, as
  * `toModelName` joins them. A place that is none of these has its whole
  * pointer.
+ *
+ * A key has at most {@link MAX_INLINE_SCHEMA_KEY_BYTES} bytes. A longer one
+ * keeps its first part and its last steps, with a hash of the whole key
+ * between them: `CreateApiUsersBody_1x15trt_properties_filters_items`.
  */
 export const toInlineSchemaKey = ({
   segments,
@@ -230,7 +285,7 @@ export const toInlineSchemaKey = ({
   const name = toOperationName(place) ?? toPathItemName(place) ?? toComponentName(place)
 
   if (name === undefined) {
-    return toModelName(fromModelKey(toJsonPointer(place.segments)))
+    return toLimitedKey(toModelName(fromModelKey(toJsonPointer(place.segments))))
   }
 
   const [wanted, ...steps] = name
@@ -243,8 +298,11 @@ export const toInlineSchemaKey = ({
 
   // The key of a schema that is itself extracted has `_` in it
   // (`Pet_properties_owner`). It is kept as it is, so a schema below it has
-  // the key that it has when the schema above is still inline.
-  return /^\w+$/.test(base) && steps.length > 0
-    ? `${capitalize(base)}_${toKeyBelow(steps)}`
-    : toModelName(fromModelKey(toJsonPointer(['components', 'schemas', ...name])))
+  // the key that it has when the schema above is still inline. The body,
+  // response or parameter itself has the key in `base`.
+  return toLimitedKey(
+    /^\w+$/.test(base) && steps.length > 0
+      ? `${capitalize(base)}_${toKeyBelow(steps)}`
+      : toModelName(fromModelKey(toJsonPointer(['components', 'schemas', base, ...steps])))
+  )
 }

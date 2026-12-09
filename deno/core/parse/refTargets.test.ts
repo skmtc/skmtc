@@ -140,7 +140,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     const kept = parse({ ...document, system: { danglingRefs: ['schema'] } })
     assertEquals(kept.issues.filter(({ type }) => type === 'DANGLING_REF').length, 1)
-    assertEquals(kept.names, ['Holder', 'Holder_properties_x', 'User'])
+    assertEquals(kept.names, ['Holder', 'User'])
   })
 
   Deno.test(`${openapi} an operation that overrides a broken path-level deep parameter is kept`, () => {

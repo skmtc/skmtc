@@ -1,6 +1,6 @@
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { extractInlineSchemas } from '@/extract/extractInlineSchemas.ts'
-import { toInlineSchemaKey } from '@/extract/toInlineSchemaKey.ts'
+import { MAX_INLINE_SCHEMA_KEY_BYTES, toInlineSchemaKey } from '@/extract/toInlineSchemaKey.ts'
 import { toJsonPath } from '@/extract/toJsonPath.ts'
 import { toEndpointName, toEndpointNameOf } from '@/helpers/naming.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
@@ -101,7 +101,10 @@ Deno.test('a schema below another has the key of that one and its steps, and mov
         }
       }
     },
-    { User: object({ pet: { oneOf: [object({ bark: { type: 'boolean' } }), { $ref: '#/components/schemas/Cat' }] } }) }
+    {
+      User: object({ pet: { oneOf: [object({ bark: { type: 'boolean' } }), { $ref: '#/components/schemas/Cat' }] } }),
+      Cat: { type: 'string' }
+    }
   )
 
   const result = extractInlineSchemas({ document })
@@ -128,6 +131,7 @@ Deno.test('a schema below another has the key of that one and its steps, and mov
   assertEquals<unknown>(result.document.components, {
     schemas: {
       User: object({ pet: { $ref: '#/components/schemas/User_properties_pet' } }),
+      Cat: { type: 'string' },
       GetApiUsersResponse_items_properties_address: object({ city: { type: 'string' } }),
       GetApiUsersResponse_items: object({
         address: { $ref: '#/components/schemas/GetApiUsersResponse_items_properties_address' }
@@ -284,14 +288,20 @@ Deno.test('a key that a component has gets a counter, and the component stays as
 })
 
 Deno.test('a body or a response that is a $ref stays, and the document given does not change', () => {
-  const document = toDocument({
-    '/users': {
-      post: {
-        requestBody: { $ref: '#/components/requestBodies/User' },
-        responses: { '200': { $ref: '#/components/responses/User' }, '404': json(object({ m: { type: 'string' } })) }
-      }
-    }
-  })
+  const document = toDocumentObject(
+    {
+      ...toDocument({
+        '/users': {
+          post: {
+            requestBody: { $ref: '#/components/requestBodies/User' },
+            responses: { '200': { $ref: '#/components/responses/User' }, '404': json(object({ m: { type: 'string' } })) }
+          }
+        }
+      }),
+      components: { requestBodies: { User: json({ type: 'string' }) }, responses: { User: json({ type: 'string' }) } }
+    },
+    'the document'
+  )
   const before = structuredClone(document)
 
   assertEquals(toKeys(document), ['CreateApiUsers404Response'])
@@ -333,7 +343,7 @@ Deno.test('the Overlay has four actions for each schema: a place, a copy, a remo
 
 const USERS_RESPONSE = '#/paths/~1users/get/responses/200/content/application~1json/schema'
 
-Deno.test('a $ref to a moved schema, or below one, gets the place that its target moves to', () => {
+Deno.test('a $ref into a moved schema gets the place that its target moves to, and its target stays in that schema', () => {
   const document = toDocument({
     '/users': { get: { responses: { '200': json(object({ addr: object({ city: object({ name: { type: 'string' } }) }) })) } } },
     '/addr': { get: { responses: { '200': json({ $ref: `${USERS_RESPONSE}/properties/addr` }) } } },
@@ -343,7 +353,14 @@ Deno.test('a $ref to a moved schema, or below one, gets the place that its targe
   const { document: result, overlay } = extractInlineSchemas({ document })
   const toSchema = (path: string) => result.paths[path]?.get?.responses['200']
 
-  assertEquals<unknown>(toSchema('/addr'), json({ $ref: '#/components/schemas/GetApiUsersResponse_properties_addr' }))
+  // `addr` is the target of a `$ref`, so it is no component of its own: it moves with the response.
+  assertEquals<unknown>(toSchema('/addr'), json({ $ref: '#/components/schemas/GetApiUsersResponse/properties/addr' }))
+  assertEquals<unknown>(result.components?.schemas?.GetApiUsersResponse, {
+    type: 'object',
+    properties: {
+      addr: object({ city: { $ref: '#/components/schemas/GetApiUsersResponse_properties_addr_properties_city' } })
+    }
+  })
   assertEquals<unknown>(
     toSchema('/name'),
     json({ $ref: '#/components/schemas/GetApiUsersResponse_properties_addr_properties_city/properties/name' })
@@ -352,7 +369,7 @@ Deno.test('a $ref to a moved schema, or below one, gets the place that its targe
   assertEquals(overlay?.actions.slice(0, 2), [
     {
       target: "$['paths']['/addr']['get']['responses']['200']['content']['application/json']['schema']",
-      update: { $ref: '#/components/schemas/GetApiUsersResponse_properties_addr' }
+      update: { $ref: '#/components/schemas/GetApiUsersResponse/properties/addr' }
     },
     {
       target: "$['paths']['/name']['get']['responses']['200']['content']['application/json']['schema']",
@@ -411,6 +428,65 @@ Deno.test('a schema below a body has the key that the body gets, when a componen
     'CreateApiUsersBody2',
     'CreateApiUsersBody_properties_addr'
   ])
+})
+
+Deno.test('a schema below a response has the key that the response gets, when another response has the key first', () => {
+  // Both responses want `GetApiUsersIdResponse`. The array of the first stays in place, and its items have the key.
+  const document = toDocument({
+    '/users/{id}': { get: { responses: { '200': json({ type: 'array', items: object({ a: { type: 'string' } }) }) } } },
+    '/users/id': { get: { responses: { '200': json(object({ b: object({ c: { type: 'string' } }) })) } } }
+  })
+
+  assertEquals(toKeys(document), [
+    'GetApiUsersIdResponse_items',
+    'GetApiUsersIdResponse2_properties_b',
+    'GetApiUsersIdResponse2'
+  ])
+})
+
+Deno.test('a key is 120 bytes at most: a longer one keeps its start and its last steps, with a hash of the whole key', () => {
+  const name = 'aPropertyWithAVeryLongNameIndeedForATest'
+  const toDeep = (depth: number): unknown => (depth === 0 ? { type: 'string' } : object({ [name]: toDeep(depth - 1) }))
+  const keys = toKeys(toDocument({}, { Holder: toDeep(6) }))
+  const sizes = keys.map(key => new TextEncoder().encode(key).length)
+
+  assertEquals(keys.length, 5)
+  assertEquals(new Set(keys).size, 5)
+  assertEquals(Math.max(...sizes) <= MAX_INLINE_SCHEMA_KEY_BYTES, true)
+  // Two steps fit in a key as it is. Each longer key has the last two steps.
+  assertEquals(keys.at(-1), `Holder_properties_${name}`)
+  assertEquals(keys.at(-2), `Holder_properties_${name}_properties_${name}`)
+  assertEquals(
+    keys.slice(0, 3).map(key => key.replace(/^Holder_[0-9a-z]+_/, 'Holder_#_')),
+    Array.from({ length: 3 }, () => `Holder_#_properties_${name}_properties_${name}`)
+  )
+})
+
+Deno.test('the 120 bytes of a key are bytes of UTF-8: a name in another script has fewer characters', () => {
+  const name = '住所の詳細な説明'
+  const toDeep = (depth: number): unknown => (depth === 0 ? { type: 'string' } : object({ [name]: toDeep(depth - 1) }))
+  const keys = toKeys(toDocument({}, { ['顧客'.repeat(15)]: toDeep(5) }))
+  const sizes = keys.map(key => new TextEncoder().encode(key).length)
+
+  assertEquals(new Set(keys).size, 4)
+  assertEquals(Math.max(...sizes) <= MAX_INLINE_SCHEMA_KEY_BYTES, true)
+  assertEquals(Math.max(...keys.map(key => key.length)) < 80, true)
+})
+
+Deno.test('an enum that is the schema of `*/*` stays, so the body is no JSON after the step either', () => {
+  const choice = { type: 'string', enum: ['UP', 'DOWN'] }
+  const document = toDocument({
+    '/health': { get: { responses: { '200': { description: 'ok', content: { '*/*': { schema: choice } } } } } },
+    '/state': { get: { responses: { '200': json(choice) } } }
+  })
+
+  const result = extractInlineSchemas({ document })
+
+  assertEquals(result.extracted.map(({ key }) => key), ['GetApiStateResponse'])
+  assertEquals<unknown>(result.document.paths['/health']?.get?.responses['200'], {
+    description: 'ok',
+    content: { '*/*': { schema: choice } }
+  })
 })
 
 Deno.test('`*/*` beside `application/json` has `Any` in its key, in each order', () => {

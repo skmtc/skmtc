@@ -35,13 +35,37 @@ have no position in the document:
   property of the object has no member index.
 - **A schema in `unevaluatedProperties`.** The parser reads the keyword as
   `additionalProperties`.
+- **A member of a union whose index the parser changes.** The parser takes
+  `{ type: 'null' }` out of a union, and reads a union in a union as one
+  union. The index of a member in the parsed union is then not its index in
+  the document.
 
 The parser makes each of these a component in each run, with the same key.
 The document and the Overlay of the step do not have them.
 
+The step also leaves these schemas in place:
+
+- **A schema with a parse error at or below it.** The step then does not
+  change the position of the issue. The parser removes the same operations
+  and components with and without the step.
+- **An `enum` that is the schema of `*/*`.** A string or a number under
+  `*/*` is not a JSON body. The parser makes the `enum` a component, and
+  still reads the body as that string or number. In the document, a `$ref`
+  under `*/*` is a JSON body. Thus the step does not write one there.
+
 An issue in an extracted schema is at the position where the author wrote
-the schema. When the parser removes an operation or a component, it also
-removes the schemas that it extracted from it.
+the schema.
+
+The parser can remove an operation, a webhook, a parameter of a path item
+or a component. It then also removes the schemas that it extracted from
+it. If another place has a `$ref` to one of those schemas, the parser
+removes that place too.
+
+A union with `type` or `properties` next to its `oneOf` or `anyOf` has one
+more difference. The parser merges those keywords into each member, and
+reads the result. After the step, each member is a `$ref`, and the parser
+makes a second component from the merged member. Its key has a counter:
+`Pet_oneOf_02` next to `Pet_oneOf_0`.
 
 ## Source
 
@@ -89,9 +113,12 @@ version 1.1 that makes the same change to the document that you gave. It is
 3. `remove` removes each member of the schema in its old place.
 4. `update` puts the `$ref` in the old place.
 
-A `$ref` can point to a schema that moves, or to a place below one. The step
-gives it the place that its target moves to. The Overlay has one `update`
-for each such `$ref`, before the actions of the schemas.
+A `$ref` can point to a place below a schema that moves. The step gives it
+the place that its target moves to:
+`#/components/schemas/GetApiUsersResponse/properties/address`. The step
+reads a `$ref` with percent escapes (`%7Bid%7D`) as the pointer that it
+names. The Overlay has one `update` for each such `$ref`, before the actions
+of the schemas.
 
 The actions hold no schema. An edit to a schema in the source document does
 not make the Overlay wrong. A schema that the source document adds or
@@ -105,7 +132,8 @@ Swagger 2 file.
 
 One entry for each schema that the step moved, in the order of the parse: a
 schema comes after the schemas below it. `key` is its key in
-`components.schemas`. `pointer` is the JSON pointer of its old place.
+`components.schemas`. `pointer` is the JSON pointer of its old place. A
+schema that the parser removed has no entry.
 
 ## Which schemas the parser reads
 
@@ -130,6 +158,14 @@ it is. A `$ref` with keywords next to it stays a `$ref` too.
 | An `enum` with one value, and an `enum` of booleans | No |
 | A `$ref`, with or without keywords next to it | No |
 | A schema in `components.schemas` itself | No |
+| A schema that a `$ref` of the document points at | No |
+
+A `$ref` can point at an inline schema:
+`#/components/schemas/Pet/properties/owner`. That schema is already a model,
+the target of the `$ref`. It does not become a component. The parser puts
+the same `$ref` in its place, so `Pet` and each other schema with that
+`$ref` use one model. A schema below it moves, with a key from its pointer:
+`Pet_properties_owner_properties_home`.
 
 The parser parses the schema first, and decides from the result. Thus the
 rule is about what the schema is, and not about how its author wrote it:
@@ -180,6 +216,17 @@ rule is about what the schema is, and not about how its author wrote it:
 - A schema below a body, a response or a parameter has the key that this
   one gets. Below `CreateApiUsersBody2`, the key is
   `CreateApiUsersBody2_properties_address`.
+- A body that stays in place keeps its key too. An array stays, and its
+  items get `GetApiUsersResponse_items`. No other body then gets
+  `GetApiUsersResponse`.
+- A key has 120 bytes at most, as UTF-8. A generator names a file after a
+  model, and a file name has 255 bytes at most.
+- A longer key keeps its first part and its last steps, as many as fit. It
+  has a hash of the whole key between them:
+  `CreateApiV1AccountsAccountBody_1kq1kgs_properties_treasury_properties_tosAcceptance`.
+- A key can have a `/`, a `~` or a `%` in it. The name of a component can
+  have one, and so can a response code such as `4XX/5XX`. The `$ref` to the
+  key has `~1`, `~0` or `%25` in that place.
 - The counter has no mark before it. If a component has the key
   `Pet_properties_a`, the property `a` of `Pet` gets `Pet_properties_a2`.
   A property `a2` of `Pet` then gets `Pet_properties_a22`.
