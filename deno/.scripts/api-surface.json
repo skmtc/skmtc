@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.74",
+    "minor": "0.75",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
