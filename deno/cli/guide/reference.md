@@ -101,7 +101,7 @@ of `settings.parse`) still work and are deprecated: run
 
     // Optional. How the OpenAPI parser reads schemas it cannot read
     // faithfully: `allOf`, `not`, `anyOf`, `danglingRefs`,
-    // `intersections`, `responseContradictions`. See
+    // `intersections`, `inlineSchemas`, `responseContradictions`. See
     // https://github.com/skmtc/skmtc/blob/main/deno/docs/reference/settings/client-json-schema.md
     "parse": { "allOf": "latestWins" }
   }

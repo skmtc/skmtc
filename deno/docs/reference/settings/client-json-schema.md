@@ -447,6 +447,24 @@ config has both keys, `parse` wins and core logs one warning. To move the key, r
 
   `additionalProperties: false` next to an `allOf` with a kept `$ref`
   closes only the member that is not a reference.
+- **`inlineSchemas`** — `"extract"` (default) or `"keep"`. Sets what a
+  position with an inline schema gets. With `extract`, the parser makes
+  each inline object, union and intersection a component schema. The
+  position gets a `$ref` to it. The parser does the same for a
+  string or a number with an `enum` of two values or more. The key of
+  the component is from its position, for example
+  `Order_properties_address`. With `keep`, each schema stays at its
+  position, as before core 0.72. The document then has only the
+  components that its author wrote.
+
+  Use `keep` only with generators that render an inline object at the
+  position of a type. The stock generators for TypeScript, Go, Swift
+  and Erlang do. The stock generators for C#, Java, Kotlin, PHP,
+  Python, Ruby, Rust and Scala stop the run for such an object.
+
+  The types of core do not show the difference. The type of a position
+  (`OasFlatSchema`) has no object, union or intersection, and with
+  `keep` a position can hold one.
 - **`responseContradictions`** — `"strict"` (default) or `"unknown"`.
   Reserved. The validator accepts it, but the parser does not read it.
 

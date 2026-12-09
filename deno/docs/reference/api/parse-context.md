@@ -36,7 +36,8 @@ class ParseContext {
   registerRef(consumer: StackTrail, refKey: string): void
   registerRefError(error: unknown, refKey: string | undefined): void
 
-  // Inline schemas: an object, enum, union or intersection becomes a component
+  // Inline schemas: an object, enum, union or intersection becomes a component.
+  // With `parse.inlineSchemas: "keep"`, each stays at its position.
   extractSchema(args: { value: OasSchema | OasRef<'schema'>; schema: SchemaObject | ReferenceObject; stackTrail: StackTrail }): OasFlatSchema | OasRef<'schema'>
   get extracted(): { key: string; pointer: string }[]   // each position that got a `$ref` to a new component, in the order of the parse, without the schemas that the parser removed
 

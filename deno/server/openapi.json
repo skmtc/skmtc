@@ -819,6 +819,13 @@
                       "all"
                     ],
                     "type": "string"
+                  },
+                  "inlineSchemas": {
+                    "enum": [
+                      "extract",
+                      "keep"
+                    ],
+                    "type": "string"
                   }
                 },
                 "required": []
@@ -876,6 +883,13 @@
                       "merge",
                       "cycles",
                       "all"
+                    ],
+                    "type": "string"
+                  },
+                  "inlineSchemas": {
+                    "enum": [
+                      "extract",
+                      "keep"
                     ],
                     "type": "string"
                   }
@@ -1241,6 +1255,13 @@
                       "all"
                     ],
                     "type": "string"
+                  },
+                  "inlineSchemas": {
+                    "enum": [
+                      "extract",
+                      "keep"
+                    ],
+                    "type": "string"
                   }
                 },
                 "required": []
@@ -1298,6 +1319,13 @@
                       "merge",
                       "cycles",
                       "all"
+                    ],
+                    "type": "string"
+                  },
+                  "inlineSchemas": {
+                    "enum": [
+                      "extract",
+                      "keep"
                     ],
                     "type": "string"
                   }
@@ -1643,6 +1671,13 @@
                       "all"
                     ],
                     "type": "string"
+                  },
+                  "inlineSchemas": {
+                    "enum": [
+                      "extract",
+                      "keep"
+                    ],
+                    "type": "string"
                   }
                 },
                 "required": []
@@ -1700,6 +1735,13 @@
                       "merge",
                       "cycles",
                       "all"
+                    ],
+                    "type": "string"
+                  },
+                  "inlineSchemas": {
+                    "enum": [
+                      "extract",
+                      "keep"
                     ],
                     "type": "string"
                   }

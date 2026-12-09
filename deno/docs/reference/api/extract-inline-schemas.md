@@ -18,6 +18,11 @@ Thus a generator gets an object, enum, union or intersection as a model,
 with or without this step. The parser changes only the parsed document, and
 not the document that you gave.
 
+A project can stop the extraction of the parser with
+`settings.parse.inlineSchemas: "keep"` (see
+[`settings.parse`](../settings/client-json-schema.md#settingsparse-optional)).
+This step does not read that setting, and always extracts.
+
 This step has no rules of its own. It runs the parser, and reads which
 positions the parser gave a `$ref` and with which key. It then writes the
 same change into a copy of the document, and as an Overlay. Call it when you
