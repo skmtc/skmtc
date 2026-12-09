@@ -267,7 +267,8 @@ export const parseSettings: v.GenericSchema<ParseSettings> = v.object({
   not: v.optional(v.picklist(['strict', 'unknown'])),
   anyOf: v.optional(v.picklist(['union', 'unknown'])),
   danglingRefs: v.optional(v.array(v.picklist(danglingRefKinds))),
-  intersections: v.optional(v.picklist(['merge', 'cycles', 'all']))
+  intersections: v.optional(v.picklist(['merge', 'cycles', 'all'])),
+  inlineSchemas: v.optional(v.picklist(['extract', 'keep']))
 })
 
 /** Valibot schema for {@link GenerateSettings}: `skmtc.config.json#settings.generate`. */
@@ -613,6 +614,15 @@ export type ParseSettings = {
    * schema that holds it. `all`: each one. `merge`: none.
    */
   intersections?: 'merge' | 'cycles' | 'all'
+  /**
+   * What a position that holds an inline schema gets. `extract` (the
+   * default): an object, a union, an intersection, and a string or a number
+   * with an `enum` of two values or more, each become a component schema, and
+   * the position gets a ref to it. `keep`: each stays at its position, as
+   * before core 0.72. A generator then gets it inline, and must render an
+   * object, a union and an enum where a type is written.
+   */
+  inlineSchemas?: 'extract' | 'keep'
 }
 
 /**

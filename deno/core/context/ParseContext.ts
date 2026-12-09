@@ -593,10 +593,19 @@ export class ParseContext {
    * (`#/components/schemas/Pet/properties/owner`) does not become a
    * component. Its position gets that `$ref`, and the schema is the target of
    * it, so it is one model.
+   *
+   * With `parse.inlineSchemas: keep`, each schema stays at its position.
    */
   extractSchema({ value, schema, stackTrail }: ExtractSchemaArgs): OasFlatSchema | OasRef<'schema'> {
     if (value.isRef()) {
       return value
+    }
+
+    if (this.system.inlineSchemas === 'keep') {
+      // The types of core say that a position has no object, union or
+      // intersection: that is so with `extract`. With `keep` the position
+      // has one, as before core 0.72, and the type does not show it.
+      return value as OasFlatSchema
     }
 
     switch (value.type) {
