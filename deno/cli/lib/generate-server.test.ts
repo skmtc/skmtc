@@ -273,3 +273,82 @@ Deno.test('generateWithServer - a host that is no hub API gets no token and caus
     Deno.removeSync(home, { recursive: true })
   }
 })
+
+/** Generate against `stackUrl` with `env` set, and return what the fetch stub saw. */
+const generateAt = async (stackUrl: string, env: Record<string, string | undefined>) => {
+  const seen = captureAuthorization()
+  try {
+    await withEnv(env, () =>
+      generateWithServer({
+        stackUrl,
+        schemaContents: '{}',
+        fileType: 'json',
+        clientSettings: undefined
+      })
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  return seen
+}
+
+const PRODUCTION_TOKEN = { SKMTC_HUB_TOKEN: 'pat-123', SKMTC_ENV: 'production' }
+
+Deno.test('generateWithServer - sends a production token to a stack server address', async () => {
+  for (const stackUrl of [
+    'https://ada.skmtc.app/s',
+    'https://old-ada.skmtc.app/s'
+  ]) {
+    const seen = await generateAt(stackUrl, PRODUCTION_TOKEN)
+    assertEquals(seen.authorization, 'Bearer pat-123', stackUrl)
+    assertEquals(seen.urls, [`${stackUrl}/artifacts`])
+  }
+})
+
+Deno.test('generateWithServer - sends no token of another environment to a stack server address', async () => {
+  const seen = await generateAt('https://ada.skmtc.app/s', {
+    SKMTC_HUB_TOKEN: 'pat-123',
+    SKMTC_ENV: 'local'
+  })
+  assertEquals(seen.authorization, undefined)
+})
+
+Deno.test('generateWithServer - generates at a stack server address with no token', async () => {
+  const home = await Deno.makeTempDir()
+  try {
+    const seen = await generateAt('https://ada.skmtc.app/s', {
+      HOME: home,
+      SKMTC_HUB_TOKEN: undefined,
+      SKMTC_ENV: undefined
+    })
+    assertEquals(seen.authorization, undefined)
+    assertEquals(seen.urls, ['https://ada.skmtc.app/s/artifacts'])
+  } finally {
+    await Deno.remove(home, { recursive: true })
+  }
+})
+
+Deno.test('generateWithServer - sends no token to a host that only looks like a stack server address', async () => {
+  for (const stackUrl of [
+    'https://ada.skmtc.app.evil.test/s',
+    'https://evilskmtc.app/s',
+    'https://www.ada.skmtc.app/s',
+    'https://skmtc.app/s',
+    'http://ada.skmtc.app/s',
+    'https://ada.skmtc.app:8443/s',
+    'https://stacks.skmtc.dev/ada/s'
+  ]) {
+    const seen = await generateAt(stackUrl, PRODUCTION_TOKEN)
+    assertEquals(seen.authorization, undefined, stackUrl)
+  }
+})
+
+Deno.test('generateWithServer - sends no token to a URL with a user name', async () => {
+  for (const stackUrl of [
+    'https://ada@ada.skmtc.app/s',
+    'https://ada:pw@ada.skmtc.app/s'
+  ]) {
+    const seen = await generateAt(stackUrl, PRODUCTION_TOKEN)
+    assertEquals(seen.authorization, undefined, stackUrl)
+  }
+})
