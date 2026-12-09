@@ -456,8 +456,8 @@ The first engine phase — converts `SkmtcDocumentInput` to
 ### Parse settings (`settings.parse`)
 
 The settings that tell the parser how to read some schemas:
-`allOf`, `not`, `anyOf`, `responseContradictions`, `danglingRefs`
-and `intersections`. Only the Parse phase reads them. The core type
+`allOf`, `not`, `anyOf`, `responseContradictions`, `danglingRefs`,
+`intersections` and `inlineSchemas`. Only the Parse phase reads them. The core type
 is `ParseSettings`.
 
 `settings.system` is the old, deprecated name, and `SystemSettings` is

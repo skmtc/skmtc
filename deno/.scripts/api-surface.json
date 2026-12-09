@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.73",
+    "minor": "0.74",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -277,7 +277,7 @@
       "ParseIssue": "24a2c142e710767f",
       "ParseIssueInput": "bb89d68af636b806",
       "ParsePhase": "974eac8268093580",
-      "ParseSettings": "4eaef6b83950c3dc",
+      "ParseSettings": "af1f1fe4ff98fe5b",
       "ParseWarningInput": "3f1eec2a1e990b73",
       "ParsedModuleName": "1d34c2741849a864",
       "PathItemFields": "f1620b7561080cf3",
