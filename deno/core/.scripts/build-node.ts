@@ -121,6 +121,12 @@ await build({
   compilerOptions: {
     lib: ['DOM', 'ESNext']
   },
+  // ES modules only, with no import.meta polyfill: the polyfill imports
+  // node:module, node:url and node:path at the top of every entry point, and
+  // browser bundlers refuse those. Core's own code does not use import.meta.
+  // Every consumer of the npm package is ES modules.
+  scriptModule: false,
+  polyfills: { importMeta: false },
   shims: {
     // see JS docs for overview and more options
     deno: true
