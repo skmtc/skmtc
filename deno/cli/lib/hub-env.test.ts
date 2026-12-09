@@ -12,6 +12,11 @@ Deno.test('toHubEnvFromServerUrl - the API and an account subdomain of an enviro
     toHubEnvFromServerUrl(new URL('https://ada.skmtc.app/react-stack')),
     'production',
   )
+  // A user's handle is their GitHub login, up to 39 characters.
+  assertEquals(
+    toHubEnvFromServerUrl(new URL(`https://${'a'.repeat(39)}.skmtc.app/react-stack`)),
+    'production',
+  )
   assertEquals(
     toHubEnvFromServerUrl(
       new URL('https://api.skmtc.co.uk/v1/stacks/a/s/servers/1.0'),
@@ -29,6 +34,8 @@ Deno.test('toHubEnvFromServerUrl - no environment for any other origin', () => {
       'https://ada.skmtc.app.evil.test/react-stack',
       'https://evilskmtc.app/react-stack',
       'https://ada_x.skmtc.app/react-stack',
+      // Longer than one DNS label can be.
+      `https://${'a'.repeat(64)}.skmtc.app/react-stack`,
       // The retired host, another scheme, a port, a user name.
       'https://stacks.skmtc.dev/a/s',
       'http://ada.skmtc.app/react-stack',

@@ -39,8 +39,12 @@ export const HUB_HOSTS: Record<HubEnv, HubHosts> = {
 export const toHubEnvFromApi = (api: string): HubEnv | undefined =>
   HUB_ENVS.find(env => HUB_HOSTS[env].api === api.replace(/\/+$/, ''))
 
-/** An account handle of skmtc-hub: always one lowercase DNS label. */
-const ACCOUNT_LABEL = /^[a-z0-9][a-z0-9-]{0,31}$/
+/**
+ * One lowercase DNS label, which every account handle of skmtc-hub is. Not
+ * the 32 characters of an org handle: a user's handle is their GitHub login,
+ * up to 39 characters, so this takes any label (63 at most).
+ */
+const ACCOUNT_LABEL = /^[a-z0-9][a-z0-9-]{0,62}$/
 
 /** Whether `url` is `https://{account}.{domain}` on the default port. */
 const isStackServerOrigin = (url: URL, domain: string | undefined): boolean => {
