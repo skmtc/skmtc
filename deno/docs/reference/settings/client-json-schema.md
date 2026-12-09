@@ -395,7 +395,8 @@ config has both keys, `parse` wins and core logs one warning. To move the key, r
   the schema as an unknown value that core does not read.
 - **`anyOf`** — `"union"` (default) or `"unknown"`. With `union`, the
   parser reads an `anyOf` as a union, the same as a `oneOf`. It merges
-  the keywords next to the `anyOf` into each member. With `unknown`,
+  the keywords next to the `anyOf` into each member. A `$ref` member
+  that the merge does not change stays a `$ref`. With `unknown`,
   the parser reads some `anyOf` schemas as any value. This occurs when
   two or more members are not `null`, and one of them is not a single
   value.

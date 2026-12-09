@@ -225,6 +225,12 @@ version follows that version's rules:
   the target, as JSON Schema 2020-12 does. The parser reads
   `{ $ref, maxLength: 3 }` the same as the `allOf` form.
 
+A `oneOf` or an `anyOf` with one `$ref` member reads the same as the
+one-member `allOf`, in every version. A `null` member does not count.
+It makes the reference nullable. The parser removes a `discriminator`
+next to the union and logs no issue, because one member has nothing to
+discriminate.
+
 In every version, the keywords stay on the `OasRef`, and the
 referenced model does not change. `resolve()` returns the schema at
 the site. When the keywords of the reference change the target, the
@@ -406,7 +412,16 @@ Core also merges in a `oneOf` or an `anyOf`: the `allOf` of a member,
 and each member with the keywords next to the union. The same rule
 applies to these `$ref`s. The union merge removes a pair of members that
 contradict. A `$ref` that names nothing is not a contradiction, so the
-merge does not remove a member for it.
+merge does not remove a member for it. A `$ref` member that the keywords
+next to the union do not change stays a `$ref` to its component. For
+example, `type: object` next to a `oneOf` of objects changes no member.
+
+The merge compares its result with the target as the merge reads it.
+The target has its own `allOf` merged, and `required` and `enum` are
+sets. So a subtype that an `allOf` defines stays a `$ref`, and a
+discriminator `mapping` names it. A member `$ref` to a union of the same
+kind is not one member. The members of that union become members of
+this one, each with its own `$ref`.
 
 An operation depends on each security scheme in its `security`, also
 when it gets them from the root `security`. The parser registers the

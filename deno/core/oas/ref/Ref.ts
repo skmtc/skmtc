@@ -41,8 +41,8 @@ type RefContext = Pick<ParseContextType, 'parsedDocument' | 'currentStackTrail'>
 
 /**
  * Field data for creating OAS reference objects: the reference, its use-site
- * flags, and the other keywords next to it in a one-member `allOf`
- * (`{ allOf: [{ $ref }], minLength: 3, description: '…' }`), parsed without
+ * flags, and the other keywords next to it in a one-member `allOf`, `oneOf`
+ * or `anyOf` (`{ allOf: [{ $ref }], minLength: 3, description: '…' }`), parsed without
  * the target's type (see {@link SiblingKeywords}). {@link OasRef.resolve}
  * applies the keywords to a copy of the target, so the shared target never
  * changes, and the reference stays lazy, so a self-reference still ends.

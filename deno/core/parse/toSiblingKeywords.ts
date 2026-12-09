@@ -49,7 +49,8 @@ type ToSiblingKeywordsArgs = {
 }
 
 /**
- * The keywords next to a reference in a one-member `allOf`, read without the
+ * The keywords next to a reference in a one-member `allOf`, `oneOf` or
+ * `anyOf`, read without the
  * target's type (see `SiblingKeywords`): the reference stays lazy, so the
  * target may not be parsed yet. The ones the target cannot take are left out
  * at generate time (`OasRef.toSkippedSiblings`). An extension (`x-*`) is kept, as each

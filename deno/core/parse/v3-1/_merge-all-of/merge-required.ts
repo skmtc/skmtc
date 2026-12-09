@@ -10,7 +10,8 @@ export const mergeRequired = (
 ): SchemaObject | undefined => {
   if (containsRequired(first, second)) {
     return {
-      required: [...(first.required ?? []), ...(second.required ?? [])]
+      // A name that both members require is required once: `required` is a set.
+      required: [...new Set([...(first.required ?? []), ...(second.required ?? [])])]
     }
   }
 }

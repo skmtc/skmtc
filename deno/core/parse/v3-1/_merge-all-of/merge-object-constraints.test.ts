@@ -279,3 +279,12 @@ Deno.test('mergeObjectConstraints - throws when enum intersection is empty', () 
     'Merged schema has empty enum array'
   )
 })
+
+Deno.test('mergeObjectConstraints - a name that both members require is required once', () => {
+  const a: OpenAPIV3.SchemaObject = { type: 'object', required: ['id', 'name'] }
+  const b: OpenAPIV3.SchemaObject = { type: 'object', required: ['id', 'age'] }
+
+  const result = mergeObjectConstraints({ first: a, second: b, getRef: mockGetRef, normalize: normalizeMergeMember, system: strict() })
+
+  assertEquals(result, { type: 'object', required: ['id', 'name', 'age'] })
+})
