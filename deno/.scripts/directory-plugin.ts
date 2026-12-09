@@ -46,8 +46,8 @@ const REWRITES: ReadonlyArray<Rewrite> = [
   },
   {
     from:
-      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`\n   exits 0.',
-    to: '3. **Measure.** The `skmtc/complexity` rule of step 2 reports no\n   function over the limit.',
+      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`.\n   Read the two ends together: the functions over the limit, and the\n   classes that render nothing and hold one value or none.',
+    to: '3. **Measure.** The `skmtc/complexity` rule of step 2 reports each\n   function over the limit. Read two ends together: those functions, and\n   the classes that render nothing and hold one value or none.',
   },
   {
     from: '`scripts/complexity.ts` in this skill',

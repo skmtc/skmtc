@@ -98,11 +98,11 @@ const toModels = (graph: Graph, shared: string[] = []) => {
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
         operations: [],
         components: new OasComponents({
           schemas: Object.fromEntries(
-            [...Object.keys(graph), 'Broken'].map(name => [name, new OasString({})])
+            [...Object.keys(graph), 'Broken'].map(name => [name, new OasString(OasString.filler)])
           )
         })
       })

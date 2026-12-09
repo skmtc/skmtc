@@ -1,12 +1,13 @@
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import type { CustomValue } from '../../dsl/CustomValue.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -17,37 +18,31 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** A short summary of the object */
-  title?: string
+  title: Maybe<string>
   /** A description of the object */
-  description?: string
+  description: Maybe<string>
   /** External documentation for the object */
   externalDocs?: OasExternalDocs | undefined
   /** Record mapping property names to their schemas */
-  properties?: Record<string, OasSchema | OasRef<'schema'> | CustomValue> | undefined
+  properties?: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>> | undefined
   /** Array of required property names */
-  required?: string[] | undefined
+  required?: readonly string[] | undefined
   /** Default value for the object (null allowed if Nullable is true) */
-  default?: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Whether additional properties are allowed (true/false/schema) */
   additionalProperties?: boolean | OasSchema | OasRef<'schema'> | undefined
   /** Whether the object value can be null */
   nullable?: Nullable
   /** Maximum number of properties allowed */
-  maxProperties?: number
+  maxProperties: Maybe<number>
   /** Minimum number of properties required */
-  minProperties?: number
+  minProperties: Maybe<number>
   /** Array of valid enum values for the object */
-  enums?: Nullable extends true
-    ? (Record<string, unknown> | null)[] | undefined
-    : Record<string, unknown>[] | undefined
+  enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the object (null allowed if Nullable is true) */
-  example?: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  example: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Whether the object is read-only */
   readOnly?: boolean
   /** Whether the object is write-only */
@@ -91,15 +86,16 @@ export type AddPropertyArgs = {
  *
  * @example Basic object schema
  * ```typescript
- * import { OasObject } from '@skmtc/core';
+ * import { OasObject, Present } from '@skmtc/core';
  *
  * const userObject = new OasObject({
- *   title: 'User',
- *   description: 'A user in the system',
+ *   ...OasObject.filler,
+ *   title: new Present('User'),
+ *   description: new Present('A user in the system'),
  *   properties: {
- *     id: new OasString({ title: 'User ID' }),
- *     name: new OasString({ title: 'Full Name' }),
- *     email: new OasString({ format: 'email' })
+ *     id: new OasString({ ...OasString.filler, title: new Present('User ID') }),
+ *     name: new OasString({ ...OasString.filler, title: new Present('Full Name') }),
+ *     email: new OasString({ ...OasString.filler, format: new Present('email') })
  *   },
  *   required: ['id', 'name'],
  *   additionalProperties: false
@@ -114,13 +110,13 @@ export type AddPropertyArgs = {
  * // Add properties dynamically
  * schema = schema.addProperty({
  *   name: 'id',
- *   schema: new OasString(),
+ *   schema: new OasString(OasString.filler),
  *   required: true
  * });
  *
  * schema = schema.addProperty({
  *   name: 'metadata',
- *   schema: new OasObject({ additionalProperties: true }),
+ *   schema: new OasObject({ ...OasObject.filler, additionalProperties: true }),
  *   required: false
  * });
  *
@@ -131,10 +127,11 @@ export type AddPropertyArgs = {
  * @example Record-style object (additional properties)
  * ```typescript
  * const recordObject = new OasObject({
- *   title: 'StringMap',
- *   description: 'A map of string keys to string values',
- *   additionalProperties: new OasString(), // Any string key -> string value
- *   minProperties: 1 // At least one property required
+ *   ...OasObject.filler,
+ *   title: new Present('StringMap'),
+ *   description: new Present('A map of string keys to string values'),
+ *   additionalProperties: new OasString(OasString.filler), // Any string key -> string value
+ *   minProperties: new Present(1) // At least one property required
  * });
  *
  * // This allows: { [key: string]: string }
@@ -143,17 +140,32 @@ export type AddPropertyArgs = {
  * @example Nullable object support
  * ```typescript
  * const nullableUser = new OasObject<true>({
+ *   ...OasObject.filler,
  *   nullable: true,
  *   properties: {
- *     name: new OasString()
+ *     name: new OasString(OasString.filler)
  *   },
- *   default: null // Can have null default when nullable
+ *   default: new Present(null) // Can have null default when nullable
  * });
  *
  * // This represents: { name: string } | null
  * ```
  */
 export class OasObject<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    default: nothing,
+    maxProperties: nothing,
+    minProperties: nothing,
+    enums: nothing,
+    example: nothing
+  })
+
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
@@ -166,11 +178,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A short summary of the object.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the object.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * External documentation for the object.
    */
@@ -182,13 +194,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A record which maps property names of the object to their schemas.
    */
-  properties: Nullable extends true
-    ? Record<string, OasSchema | OasRef<'schema'> | CustomValue> | null | undefined
-    : Record<string, OasSchema | OasRef<'schema'> | CustomValue> | undefined
+  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>
   /**
    * An array of required property names.
    */
-  required: string[] | undefined
+  required: readonly string[]
   /**
    * Indicates whether additional properties are allowed.
    *
@@ -197,23 +207,19 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   additionalProperties: boolean | OasSchema | OasRef<'schema'> | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the object.
    */
-  example: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  example: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /**
    * The default value of the object.
    */
-  default: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Maximum number of properties allowed in the object */
-  maxProperties?: number
+  maxProperties: Maybe<number>
   /** Minimum number of properties required in the object */
-  minProperties?: number
+  minProperties: Maybe<number>
   /** Whether the object is read-only */
   readOnly?: boolean
   /** Whether the object is write-only */
@@ -221,9 +227,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /** Whether the object schema is deprecated */
   deprecated?: boolean
   /** Array of valid enum values for the object */
-  enums?: Nullable extends true
-    ? (Record<string, unknown> | null)[] | undefined
-    : Record<string, unknown>[] | undefined
+  enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
   /**
    * Creates a new OasObject instance.
    *
@@ -232,10 +236,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * @example
    * ```typescript
    * const userSchema = new OasObject({
-   *   title: 'User',
+   *   ...OasObject.filler,
+   *   title: new Present('User'),
    *   properties: {
-   *     id: new OasString({ title: 'ID' }),
-   *     name: new OasString({ title: 'Name' })
+   *     id: new OasString({ ...OasString.filler, title: new Present('ID') }),
+   *     name: new OasString({ ...OasString.filler, title: new Present('Name') })
    *   },
    *   required: ['id'],
    *   additionalProperties: false
@@ -249,16 +254,16 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: OasObjectFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: OasObjectFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.externalDocs = fields.externalDocs
-    this.properties = fields.properties
-    this.required = fields.required
+    this.properties = fields.properties ?? emptyRecord
+    this.required = fields.required ?? emptyArray
     this.additionalProperties = fields.additionalProperties
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.default = fields.default
     this.maxProperties = fields.maxProperties
@@ -284,19 +289,26 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * schema = schema.addProperty({
    *   name: 'id',
-   *   schema: new OasString(),
+   *   schema: new OasString(OasString.filler),
    *   required: true
    * });
    *
    * schema = schema.addProperty({
    *   name: 'name',
-   *   schema: new OasString(),
+   *   schema: new OasString(OasString.filler),
    *   required: true
    * });
    * ```
    */
   static empty(): OasObject<false> {
     return new OasObject({
+      title: nothing,
+      description: nothing,
+      default: nothing,
+      enums: nothing,
+      example: nothing,
+      minProperties: nothing,
+      maxProperties: nothing,
       nullable: false,
       properties: {},
       required: []
@@ -321,7 +333,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * const original = OasObject.empty();
    * const withName = original.addProperty({
    *   name: 'username',
-   *   schema: new OasString({ minLength: 3 }),
+   *   schema: new OasString({ ...OasString.filler, minLength: new Present(3) }),
    *   required: true
    * });
    *
@@ -333,17 +345,17 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * const userSchema = OasObject.empty()
    *   .addProperty({
    *     name: 'id',
-   *     schema: new OasInteger(),
+   *     schema: new OasInteger(OasInteger.filler),
    *     required: true
    *   })
    *   .addProperty({
    *     name: 'email',
-   *     schema: new OasString({ format: 'email' }),
+   *     schema: new OasString({ ...OasString.filler, format: new Present('email') }),
    *     required: true
    *   })
    *   .addProperty({
    *     name: 'age',
-   *     schema: new OasInteger({ minimum: 0 }),
+   *     schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) }),
    *     required: false
    *   });
    * ```
@@ -360,10 +372,16 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
         ...this.properties,
         [name]: schema
       },
-      required: required ? [...(this.required ?? []), name] : this.required,
+      required: required ? [...this.required, name] : this.required,
       additionalProperties: this.additionalProperties,
       nullable: this.nullable,
-      extensionFields: this.extensionFields
+      extensionFields: this.extensionFields,
+      // The limits, the default, the enum and the example describe the object as it was.
+      default: nothing,
+      enums: nothing,
+      example: nothing,
+      minProperties: nothing,
+      maxProperties: nothing
     })
   }
 
@@ -380,11 +398,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * @example
    * ```typescript
    * const userSchema = new OasObject({
+   *   ...OasObject.filler,
    *   properties: {
-   *     id: new OasString(),
-   *     name: new OasString(),
-   *     email: new OasString(),
-   *     temporaryField: new OasString()
+   *     id: new OasString(OasString.filler),
+   *     name: new OasString(OasString.filler),
+   *     email: new OasString(OasString.filler),
+   *     temporaryField: new OasString(OasString.filler)
    *   },
    *   required: ['id', 'name', 'temporaryField']
    * });
@@ -397,7 +416,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * ```
    */
   removeProperty(name: string): OasObject {
-    if (!this.properties?.[name]) {
+    if (!this.properties[name]) {
       return this
     }
 
@@ -407,10 +426,16 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       title: this.title,
       description: this.description,
       properties,
-      required: this.required?.filter(n => n !== name),
+      required: this.required.filter(n => n !== name),
       additionalProperties: this.additionalProperties,
       nullable: this.nullable,
-      extensionFields: this.extensionFields
+      extensionFields: this.extensionFields,
+      // The limits, the default, the enum and the example describe the object as it was.
+      default: nothing,
+      enums: nothing,
+      example: nothing,
+      minProperties: nothing,
+      maxProperties: nothing
     })
   }
 
@@ -439,19 +464,19 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasObject<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isObjectValue) ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(this.example),
       externalDocs: this.externalDocs,
-      properties: ref?.properties === undefined ? (this.properties ?? undefined) : { ...this.properties, ...ref.properties },
-      required: ref?.required === undefined ? this.required : [...new Set([...(this.required ?? []), ...ref.required])],
+      properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
+      required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
       additionalProperties: ref?.additionalProperties ?? this.additionalProperties,
       nullable,
-      default: toSiblingValue(ref?.default, isObjectValue) ?? this.default,
-      maxProperties: ref?.maxProperties ?? this.maxProperties,
-      minProperties: ref?.minProperties ?? this.minProperties,
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isObjectValue, nullable)).or(this.default),
+      maxProperties: Maybe.fromUndefined(ref?.maxProperties).or(this.maxProperties),
+      minProperties: Maybe.fromUndefined(ref?.minProperties).or(this.minProperties),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
-      enums: toSiblingEnums(ref?.enums, isObjectValue, nullable) ?? this.enums,
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isObjectValue, nullable)).or(this.enums),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -469,78 +494,5 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
 
   resolveOnce(): OasObject {
     return this
-  }
-
-  /**
-   * Converts the OasObject to a standard JSON Schema object.
-   *
-   * This method serializes the object to the JSON Schema format used in
-   * OpenAPI specifications. It handles property conversion, additional
-   * properties rules, and validation constraints.
-   *
-   * @param options - Conversion options for handling references and context
-   * @returns A JSON Schema representation of the object
-   *
-   * @example
-   * ```typescript
-   * const userObject = new OasObject({
-   *   title: 'User',
-   *   properties: {
-   *     id: new OasString(),
-   *     name: new OasString()
-   *   },
-   *   required: ['id'],
-   *   additionalProperties: false
-   * });
-   *
-   * const jsonSchema = userObject.toJsonSchema({ refContext: new Map() });
-   *
-   * console.log(jsonSchema);
-   * // {
-   * //   type: 'object',
-   * //   title: 'User',
-   * //   properties: {
-   * //     id: { type: 'string' },
-   * //     name: { type: 'string' }
-   * //   },
-   * //   required: ['id'],
-   * //   additionalProperties: false
-   * // }
-   * ```
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'object',
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      example: this.example,
-      properties: this.properties
-        ? Object.fromEntries(
-            Object.entries(this.properties)
-              .filter(([_key, value]) => value.type !== 'custom')
-              .map(([key, value]) => [
-                key,
-                (value as OasRef<'schema'> | OasSchema).toJsonSchema(options)
-              ])
-          )
-        : undefined,
-      required: this.required,
-      maxProperties: this.maxProperties,
-      minProperties: this.minProperties,
-      enum: this.enums,
-      additionalProperties: (() => {
-        if (this.additionalProperties === null || this.additionalProperties === undefined) {
-          return false
-        } else if (typeof this.additionalProperties === 'boolean') {
-          return this.additionalProperties
-        } else {
-          return this.additionalProperties.toJsonSchema(options)
-        }
-      })(),
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly,
-      deprecated: this.deprecated
-    }
   }
 }

@@ -1,4 +1,4 @@
-import { DefinitionBase } from '@skmtc/core'
+import { DefinitionBase, Maybe } from '@skmtc/core'
 import { withDescription } from './withDescription.ts'
 import { toTsKeyword, isBlockType, isMemberType } from './createIdentifier.ts'
 import type { GeneratedValue, GenerateContextType } from '@skmtc/core'
@@ -73,7 +73,7 @@ export class TsDefinition<
         ? `${name}${this.value}`
         : `${typeName ? `${name}: ${typeName}` : name} = ${this.value};`
 
-      return leadingComment + withDescription(member, { description: this.description })
+      return leadingComment + withDescription(member, { description: Maybe.fromUndefined(this.description) })
     }
 
     // Block-form declarations (class / interface / declare namespace) take no
@@ -83,7 +83,7 @@ export class TsDefinition<
       return (
         leadingComment +
         withDescription(`${exportPrefix}${keyword} ${name} ${this.value}\n`, {
-          description: this.description
+          description: Maybe.fromUndefined(this.description)
         })
       )
     }
@@ -93,7 +93,7 @@ export class TsDefinition<
     return (
       leadingComment +
       withDescription(`${exportPrefix}${keyword} ${identifier} = ${this.value};\n`, {
-        description: this.description
+        description: Maybe.fromUndefined(this.description)
       })
     )
   }

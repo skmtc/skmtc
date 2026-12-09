@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -28,17 +30,19 @@ export const toPathItemV3 = ({ pathItem, stackTrail, context }: ToPathItemV3Args
   )
 
   const oasPathItem = new OasPathItem({
-    summary: toDescriptiveText({ key: 'summary', value: summary, stackTrail, context }),
-    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     parameters: pathParameters.parameters,
-    servers: tryParseAt({
-      stackTrail,
-      key: 'servers',
-      context,
-      type: 'INVALID_OPERATION',
-      parent: pathItem,
-      fn: st => toOptionalServersV3({ servers, stackTrail: st, context })
-    }),
+    servers: Maybe.fromUndefined(
+      tryParseAt({
+        stackTrail,
+        key: 'servers',
+        context,
+        type: 'INVALID_OPERATION',
+        parent: pathItem,
+        fn: st => toOptionalServersV3({ servers, stackTrail: st, context })
+      })
+    ),
     extensionFields: toSpecificationExtensionsV3({
       skipped,
       parent: pathItem,

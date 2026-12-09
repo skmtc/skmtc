@@ -45,7 +45,7 @@ Deno.test('toDiscriminatorV3', async t => {
 
       assertExists(result)
       assertEquals(result.propertyName, '')
-      assertEquals(result.mapping, undefined)
+      assertEquals(result.mapping, {})
     })
   })
 
@@ -242,7 +242,7 @@ Deno.test('toDiscriminatorV3', async t => {
 
       assertExists(result)
       assertEquals(result.propertyName, 'format')
-      assertEquals(result.mapping, undefined)
+      assertEquals(result.mapping, {})
     })
   })
 

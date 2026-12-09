@@ -1,3 +1,4 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { assert, assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -254,7 +255,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         }
       }
     })
-    const requirement = toOperation('/own')?.security?.[0]
+    const requirement = omitNothing(toOperation('/own')?.security)?.[0]
     assert(requirement !== undefined)
     assertThrows(() => requirement.toSecurityScheme(), DanglingRefError)
   })

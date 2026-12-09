@@ -257,8 +257,8 @@ once:
 // skmtc-generators/gen-typescript/src/TsString.ts
 export class TsString extends TsSnippet {
   type = 'string' as const          // ← satisfies TypeSystemString
-  format: string | undefined         // ← satisfies TypeSystemString
-  enums: string[] | undefined        // ← satisfies TypeSystemString
+  format: Maybe<string>              // ← satisfies TypeSystemString
+  enums: Maybe<string[]>             // ← satisfies TypeSystemString
   modifiers: Modifiers               // ← satisfies TypeSystemString
 
   override toString(): string {       // ← satisfies Stringable
@@ -284,7 +284,7 @@ Every typed `TypeSystemValue` carries a `modifiers` field
 export type Modifiers = {
   required?: boolean
   nullable?: boolean
-  description?: string
+  description?: Maybe<string>   // a schema's description, passed as it is
 }
 ```
 

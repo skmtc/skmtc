@@ -61,7 +61,7 @@ Deno.test('rewriteCodeLinks leaves no command that runs the complexity script', 
     ],
     [
       'SKILL.md',
-      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`\n   exits 0.',
+      '3. **Measure.**\n   `deno run --allow-read --allow-env <this skill>/scripts/complexity.ts <generator>/src`.\n   Read the two ends together: the functions over the limit, and the\n   classes that render nothing and hold one value or none.',
     ],
     [
       'b.md',

@@ -7,6 +7,7 @@
  * generators consume) rather than hand-constructing the sub-component tree.
  */
 
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { assert, assertEquals, assertExists } from '@std/assert'
 import { toWebhooksV3 } from '@/parse/v3-1/webhook/toWebhooksV3.ts'
@@ -84,8 +85,8 @@ Deno.test("OasWebhook - toParams includes the path item's parameters", () => {
   assertEquals(
     hook.toParams().map(({ name, description }) => [name, description]),
     [
-      ['X-Signature', undefined],
-      ['tenant', 'own']
+      ['X-Signature', nothing],
+      ['tenant', new Present('own')]
     ]
   )
 })

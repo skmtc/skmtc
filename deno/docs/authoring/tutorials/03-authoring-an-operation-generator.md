@@ -99,7 +99,7 @@ export const CurlCmdBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   toIdentifierType: (): TsIdentifierType => ({ type: 'variable' }),
 
   toExportPath({ operation }): string {
-    const tag = operation.tags?.[0] ?? 'misc'
+    const tag = operation.tags[0] ?? 'misc'
     return `@/${tag}/${toEndpointName(operation)}.curl.ts`
   }
 })

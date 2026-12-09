@@ -1,6 +1,8 @@
 import type { GenerateContextType } from '../context/generateTypes.ts'
 import type { GeneratorKey } from './GeneratorKeys.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { type Built, type Maybe, Nothing, Present } from '@/dsl/Nothing.ts'
+import { presentBrand } from '@/dsl/presentBrand.ts'
 
 /**
  * Constructor arguments for {@link SnippetBase}.
@@ -129,5 +131,47 @@ export class SnippetBase {
         configurable: true
       })
     }
+  }
+
+  /**
+   * The mark of a value that is present. A snippet is present by itself, so
+   * it is a `Maybe` of its own class with no `Present` around it:
+   * `binary ? new TextOption({ context }) : nothing` is a `Maybe<TextOption>`.
+   */
+  get [presentBrand](): true {
+    return true
+  }
+
+  /** This snippet: what `Present.inner` is for a plain value. */
+  get inner(): this {
+    return this
+  }
+
+  /** A `Maybe` of what `build` gives for this snippet. See `Present.map`. */
+  map<U>(build: (snippet: this) => U): Built<U> | Nothing
+  map(build: (snippet: this) => unknown): Maybe<unknown> {
+    const built = build(this)
+
+    return Nothing.is(built) || Present.is(built) ? built : new Present(built)
+  }
+
+  /** This snippet. The fallback is for a `Nothing`. */
+  or<U>(_fallback: Maybe<U>): Maybe<this | U> {
+    return this
+  }
+
+  /** This snippet. The fallback is for a `Nothing`. */
+  valueOr<U>(_fallback: U): this | U {
+    return this
+  }
+
+  /** False: a snippet is present. */
+  isNothing(): boolean {
+    return false
+  }
+
+  /** This snippet, as `JSON.stringify` writes it without this method. */
+  toJSON(): this {
+    return this
   }
 }

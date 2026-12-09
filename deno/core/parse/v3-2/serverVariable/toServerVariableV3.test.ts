@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import {
@@ -8,6 +9,7 @@ import {
 import { assertEquals } from '@std/assert/equals'
 import type { OasServerVariable } from '@/oas/serverVariable/ServerVariable.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toServerVariableV3 - basic server variable with only default', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -21,8 +23,8 @@ Deno.test('toServerVariableV3 - basic server variable with only default', () => 
   })
 
   assertEquals(oasServerVariable.default, 'v1')
-  assertEquals(oasServerVariable.description, undefined)
-  assertEquals(oasServerVariable.enums, undefined)
+  assertEquals(oasServerVariable.description, nothing)
+  assertEquals(oasServerVariable.enums, nothing)
   assertEquals(oasServerVariable.oasType, 'serverVariable')
 })
 
@@ -40,8 +42,8 @@ Deno.test('toServerVariableV3 - server variable with description and enums', () 
   })
 
   assertEquals(oasServerVariable.default, 'api')
-  assertEquals(oasServerVariable.description, 'API subdomain')
-  assertEquals(oasServerVariable.enums, ['api', 'api-staging', 'api-dev'])
+  assertEquals(oasServerVariable.description, new Present('API subdomain'))
+  assertEquals(oasServerVariable.enums, new Present(['api', 'api-staging', 'api-dev']))
   assertEquals(oasServerVariable.oasType, 'serverVariable')
 })
 
@@ -61,7 +63,7 @@ Deno.test('toServerVariableV3 - server variable with extension fields', () => {
   })
 
   assertEquals(oasServerVariable.default, 'prod')
-  assertEquals(oasServerVariable.description, 'Environment')
+  assertEquals(oasServerVariable.description, new Present('Environment'))
   assertEquals(oasServerVariable.extensionFields?.['x-internal'], true)
   assertEquals(oasServerVariable.extensionFields?.['x-region'], 'us-east-1')
 })
@@ -82,8 +84,8 @@ Deno.test('toServerVariableV3 - server variable with all optional fields', () =>
   })
 
   assertEquals(oasServerVariable.default, 'v1')
-  assertEquals(oasServerVariable.description, 'API version')
-  assertEquals(oasServerVariable.enums, ['v1', 'v2', 'v3'])
+  assertEquals(oasServerVariable.description, new Present('API version'))
+  assertEquals(oasServerVariable.enums, new Present(['v1', 'v2', 'v3']))
   assertEquals(oasServerVariable.extensionFields?.['x-custom'], 'metadata')
 })
 
@@ -137,8 +139,8 @@ Deno.test('toServerVariablesV3 - converts single server variable', () => {
 
   assertEquals(Object.keys(result).length, 1)
   assertEquals(result.version.default, 'v1')
-  assertEquals(result.version.description, 'API version')
-  assertEquals(result.version.enums, ['v1', 'v2'])
+  assertEquals(result.version.description, new Present('API version'))
+  assertEquals(result.version.enums, new Present(['v1', 'v2']))
 })
 
 Deno.test('toServerVariablesV3 - converts multiple server variables', () => {
@@ -168,7 +170,7 @@ Deno.test('toServerVariablesV3 - converts multiple server variables', () => {
   assertEquals(result.environment.default, 'prod')
   assertEquals(result.version.default, 'v1')
   assertEquals(result.region.default, 'us-east-1')
-  assertEquals(result.region.description, 'AWS region')
+  assertEquals(result.region.description, new Present('AWS region'))
 })
 
 Deno.test('toOptionalServerVariablesV3 - returns undefined when input is undefined', () => {

@@ -1,3 +1,5 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { OasHeader } from './Header.ts'
 import { OasString } from '../string/String.ts'
@@ -8,14 +10,14 @@ import { OasExample } from '../example/Example.ts'
 Deno.test('OasHeader', async t => {
   await t.step('constructor and property initialization', async t => {
     await t.step('should initialize with all properties provided', () => {
-      const schema = new OasString({ minLength: 1, maxLength: 100 })
+      const schema = new OasString({ ...OasString.filler, minLength: new Present(1), maxLength: new Present(100) })
       const examples = {
-        example1: new OasExample({ value: 'Bearer token123', summary: 'Auth token' })
+        example1: new OasExample({ ...OasExample.filler, value: 'Bearer token123', summary: new Present('Auth token') })
       }
       const extensionFields = { 'x-custom': 'value' }
 
       const header = new OasHeader({
-        description: 'Authorization header',
+        description: new Present('Authorization header'),
         required: true,
         deprecated: false,
         schema,
@@ -24,42 +26,42 @@ Deno.test('OasHeader', async t => {
       })
 
       assertEquals(header.oasType, 'header')
-      assertEquals(header.description, 'Authorization header')
+      assertEquals(header.description, new Present('Authorization header'))
       assertEquals(header.required, true)
       assertEquals(header.deprecated, false)
       assertEquals(header.schema, schema)
       assertEquals(header.examples, examples)
       assertEquals(header.extensionFields, extensionFields)
-      assertEquals(header.content, undefined)
+      assertEquals(header.content, {})
     })
 
     await t.step('should initialize with minimal required properties', () => {
-      const header = new OasHeader({})
+      const header = new OasHeader(OasHeader.filler)
 
       assertEquals(header.oasType, 'header')
-      assertEquals(header.description, undefined)
+      assertEquals(header.description, nothing)
       assertEquals(header.required, undefined)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
-      assertEquals(header.examples, undefined)
-      assertEquals(header.content, undefined)
-      assertEquals(header.extensionFields, undefined)
+      assertEquals(header.examples, {})
+      assertEquals(header.content, {})
+      assertEquals(header.extensionFields, {})
     })
 
     await t.step('should handle optional properties correctly', () => {
       const header = new OasHeader({
-        description: 'Test header',
+        description: new Present('Test header'),
         required: false
       })
 
-      assertEquals(header.description, 'Test header')
+      assertEquals(header.description, new Present('Test header'))
       assertEquals(header.required, false)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
     })
 
     await t.step('should set oasType to header', () => {
-      const header = new OasHeader({})
+      const header = new OasHeader(OasHeader.filler)
       assertEquals(header.oasType, 'header')
     })
 
@@ -70,7 +72,7 @@ Deno.test('OasHeader', async t => {
         'x-nested': { deep: { property: true } }
       }
 
-      const header = new OasHeader({ extensionFields })
+      const header = new OasHeader({ ...OasHeader.filler, extensionFields })
 
       assertEquals(header.extensionFields, extensionFields)
       assertEquals(header.extensionFields?.['x-rate-limit'], 100)
@@ -79,22 +81,22 @@ Deno.test('OasHeader', async t => {
 
     await t.step('should handle examples and content properties', () => {
       const examples = {
-        minimal: new OasExample({ value: '10' }),
+        minimal: new OasExample({ ...OasExample.filler, value: '10' }),
         full: new OasExample({
           value: '100',
-          summary: 'Maximum rate limit',
-          description: 'The maximum number of requests per hour'
+          summary: new Present('Maximum rate limit'),
+          description: new Present('The maximum number of requests per hour')
         })
       }
 
       const content = {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasNumber({ minimum: 1, maximum: 1000 })
+          schema: new OasNumber({ ...OasNumber.filler, minimum: new Present(1), maximum: new Present(1000) })
         })
       }
 
-      const header = new OasHeader({ examples, content })
+      const header = new OasHeader({ ...OasHeader.filler, examples, content })
 
       assertEquals(header.examples, examples)
       assertEquals(header.content, content)
@@ -104,29 +106,29 @@ Deno.test('OasHeader', async t => {
   await t.step('isRef() method', async t => {
     await t.step('should return false for OasHeader instance (not a reference)', () => {
       const header = new OasHeader({
-        description: 'Test header',
-        schema: new OasString()
+        description: new Present('Test header'),
+        schema: new OasString(OasString.filler)
       })
 
       assertEquals(header.isRef(), false)
     })
 
     await t.step('should work correctly with type narrowing', () => {
-      const header = new OasHeader({ description: 'Test' })
+      const header = new OasHeader({ description: new Present('Test') })
 
       if (!header.isRef()) {
         // Type should be OasHeader here, not OasRef<'header'>
         assertEquals(header.oasType, 'header')
-        assertEquals(header.description, 'Test')
+        assertEquals(header.description, new Present('Test'))
       }
     })
 
     await t.step('should always return false regardless of properties', () => {
       const headers = [
-        new OasHeader({}),
-        new OasHeader({ description: 'Test' }),
-        new OasHeader({ schema: new OasString(), required: true }),
-        new OasHeader({ deprecated: true, extensionFields: { 'x-test': 1 } })
+        new OasHeader(OasHeader.filler),
+        new OasHeader({ description: new Present('Test') }),
+        new OasHeader({ ...OasHeader.filler, schema: new OasString(OasString.filler), required: true }),
+        new OasHeader({ ...OasHeader.filler, deprecated: true, extensionFields: { 'x-test': 1 } })
       ]
 
       headers.forEach(header => {
@@ -138,30 +140,30 @@ Deno.test('OasHeader', async t => {
   await t.step('resolve() method', async t => {
     await t.step('should return self when called on OasHeader instance', () => {
       const header = new OasHeader({
-        description: 'Authorization header',
+        description: new Present('Authorization header'),
         required: true,
-        schema: new OasString()
+        schema: new OasString(OasString.filler)
       })
 
       const resolved = header.resolve()
 
       assertEquals(resolved, header)
-      assertEquals(resolved.description, 'Authorization header')
+      assertEquals(resolved.description, new Present('Authorization header'))
       assertEquals(resolved.required, true)
     })
 
     await t.step('should not throw errors', () => {
-      const header = new OasHeader({})
+      const header = new OasHeader(OasHeader.filler)
       const resolved = header.resolve()
       assertEquals(resolved, header)
     })
 
     await t.step('should maintain all properties after resolve', () => {
-      const schema = new OasString({ pattern: '^[A-Z]+$' })
-      const examples = { test: new OasExample({ value: 'ABC' }) }
+      const schema = new OasString({ ...OasString.filler, pattern: new Present('^[A-Z]+$') })
+      const examples = { test: new OasExample({ ...OasExample.filler, value: 'ABC' }) }
 
       const header = new OasHeader({
-        description: 'Pattern header',
+        description: new Present('Pattern header'),
         required: false,
         deprecated: true,
         schema,
@@ -171,7 +173,7 @@ Deno.test('OasHeader', async t => {
 
       const resolved = header.resolve()
 
-      assertEquals(resolved.description, 'Pattern header')
+      assertEquals(resolved.description, new Present('Pattern header'))
       assertEquals(resolved.required, false)
       assertEquals(resolved.deprecated, true)
       assertEquals(resolved.schema, schema)
@@ -183,19 +185,19 @@ Deno.test('OasHeader', async t => {
   await t.step('resolveOnce() method', async t => {
     await t.step('should return self when called on OasHeader instance', () => {
       const header = new OasHeader({
-        description: 'Test header',
-        schema: new OasNumber()
+        description: new Present('Test header'),
+        schema: new OasNumber(OasNumber.filler)
       })
 
       const resolved = header.resolveOnce()
 
       assertEquals(resolved, header)
-      assertEquals(resolved.description, 'Test header')
+      assertEquals(resolved.description, new Present('Test header'))
     })
 
     await t.step('should behave identically to resolve() for non-reference headers', () => {
       const header = new OasHeader({
-        description: 'Compare methods',
+        description: new Present('Compare methods'),
         required: true,
         deprecated: false
       })
@@ -211,19 +213,19 @@ Deno.test('OasHeader', async t => {
       const content = {
         'text/plain': new OasMediaType({
           mediaType: 'text/plain',
-          schema: new OasString()
+          schema: new OasString(OasString.filler)
         })
       }
 
       const header = new OasHeader({
-        description: 'Content header',
+        description: new Present('Content header'),
         content,
         extensionFields: { 'x-test': 123 }
       })
 
       const resolved = header.resolveOnce()
 
-      assertEquals(resolved.description, 'Content header')
+      assertEquals(resolved.description, new Present('Content header'))
       assertEquals(resolved.content, content)
       assertEquals(resolved.extensionFields, { 'x-test': 123 })
     })
@@ -231,8 +233,8 @@ Deno.test('OasHeader', async t => {
 
   await t.step('toSchema() method', async t => {
     await t.step('should return schema when schema property is defined', () => {
-      const schema = new OasString({ minLength: 5 })
-      const header = new OasHeader({ schema })
+      const schema = new OasString({ ...OasString.filler, minLength: new Present(5) })
+      const header = new OasHeader({ ...OasHeader.filler, schema })
 
       const result = header.toSchema()
 
@@ -240,7 +242,7 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should throw error when neither schema nor content exists', () => {
-      const header = new OasHeader({ description: 'No schema' })
+      const header = new OasHeader({ description: new Present('No schema') })
 
       assertThrows(() => header.toSchema(), Error, 'Header has neither schema nor content')
     })
@@ -248,8 +250,9 @@ Deno.test('OasHeader', async t => {
     await t.step(
       'should extract schema from content with default media type (application/json)',
       () => {
-        const jsonSchema = new OasNumber({ minimum: 0 })
+        const jsonSchema = new OasNumber({ ...OasNumber.filler, minimum: new Present(0) })
         const header = new OasHeader({
+          ...OasHeader.filler,
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
@@ -265,8 +268,9 @@ Deno.test('OasHeader', async t => {
     )
 
     await t.step('should extract schema from content with custom media type', () => {
-      const xmlSchema = new OasString({ pattern: '<.*>' })
+      const xmlSchema = new OasString({ ...OasString.filler, pattern: new Present('<.*>') })
       const header = new OasHeader({
+        ...OasHeader.filler,
         content: {
           'application/xml': new OasMediaType({
             mediaType: 'application/xml',
@@ -281,11 +285,12 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should handle content with multiple media types', () => {
-      const jsonSchema = new OasNumber()
-      const xmlSchema = new OasString()
-      const textSchema = new OasString({ maxLength: 100 })
+      const jsonSchema = new OasNumber(OasNumber.filler)
+      const xmlSchema = new OasString(OasString.filler)
+      const textSchema = new OasString({ ...OasString.filler, maxLength: new Present(100) })
 
       const header = new OasHeader({
+        ...OasHeader.filler,
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
@@ -308,10 +313,11 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should prioritize schema property over content', () => {
-      const directSchema = new OasString({ minLength: 10 })
-      const contentSchema = new OasString({ minLength: 5 })
+      const directSchema = new OasString({ ...OasString.filler, minLength: new Present(10) })
+      const contentSchema = new OasString({ ...OasString.filler, minLength: new Present(5) })
 
       const header = new OasHeader({
+        ...OasHeader.filler,
         schema: directSchema,
         content: {
           'application/json': new OasMediaType({
@@ -330,8 +336,9 @@ Deno.test('OasHeader', async t => {
     await t.step('reads the only content entry whatever the media type', () => {
       // Header `content` has exactly one entry, so it is read for any media
       // type, as `OasParameter.toSchema` does.
-      const xmlSchema = new OasString()
+      const xmlSchema = new OasString(OasString.filler)
       const header = new OasHeader({
+        ...OasHeader.filler,
         content: {
           'application/xml': new OasMediaType({
             mediaType: 'application/xml',
@@ -346,6 +353,7 @@ Deno.test('OasHeader', async t => {
 
     await t.step('should throw error when content exists but has no schema', () => {
       const header = new OasHeader({
+        ...OasHeader.filler,
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json'
@@ -364,15 +372,15 @@ Deno.test('OasHeader', async t => {
 
   await t.step('toJsonSchema() method', async t => {
     await t.step('should convert header to OpenAPI v3 JSON format', () => {
-      const schema = new OasString()
+      const schema = new OasString(OasString.filler)
       const header = new OasHeader({
-        description: 'Test header',
+        description: new Present('Test header'),
         required: true,
         deprecated: false,
         schema
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.description, 'Test header')
       assertEquals(result.required, true)
@@ -382,13 +390,13 @@ Deno.test('OasHeader', async t => {
 
     await t.step('should include all standard properties', () => {
       const header = new OasHeader({
-        description: 'Authorization token',
+        description: new Present('Authorization token'),
         required: true,
         deprecated: true,
-        schema: new OasString({ pattern: '^Bearer .+$' })
+        schema: new OasString({ ...OasString.filler, pattern: new Present('^Bearer .+$') })
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.description, 'Authorization token')
       assertEquals(result.required, true)
@@ -397,10 +405,10 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should include schema when present', () => {
-      const schema = new OasNumber({ minimum: 0, maximum: 100 })
-      const header = new OasHeader({ schema })
+      const schema = new OasNumber({ ...OasNumber.filler, minimum: new Present(0), maximum: new Present(100) })
+      const header = new OasHeader({ ...OasHeader.filler, schema })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.schema !== undefined, true)
       // Schema object exists (checking structure without accessing type directly due to union type)
@@ -409,29 +417,32 @@ Deno.test('OasHeader', async t => {
 
     await t.step('should include examples when present', () => {
       const examples = {
-        low: new OasExample({ value: 10, summary: 'Low limit' }),
-        high: new OasExample({ value: 1000, summary: 'High limit' })
+        low: new OasExample({ ...OasExample.filler, value: 10, summary: new Present('Low limit') }),
+        high: new OasExample({ ...OasExample.filler, value: 1000, summary: new Present('High limit') })
       }
 
       const header = new OasHeader({
-        schema: new OasNumber(),
+        ...OasHeader.filler,
+        schema: new OasNumber(OasNumber.filler),
         examples
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
-      assertEquals(result.examples, examples)
-      assertEquals(result.examples?.low, examples.low)
-      assertEquals(result.examples?.high, examples.high)
+      // Each example is written out as JSON, not as the class instance.
+      assertEquals(result.examples, {
+        low: toJsonSchema(examples.low, { resolve: false }),
+        high: toJsonSchema(examples.high, { resolve: false })
+      })
     })
 
     await t.step('should default required and deprecated to false when undefined', () => {
       const header = new OasHeader({
-        description: 'Optional header',
-        schema: new OasString()
+        description: new Present('Optional header'),
+        schema: new OasString(OasString.filler)
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.required, false)
       assertEquals(result.deprecated, false)
@@ -439,11 +450,11 @@ Deno.test('OasHeader', async t => {
 
     await t.step('should handle header with no schema', () => {
       const header = new OasHeader({
-        description: 'Header without schema',
+        description: new Present('Header without schema'),
         required: false
       })
 
-      const result = header.toJsonSchema({ resolve: false })
+      const result = toJsonSchema(header, { resolve: false })
 
       assertEquals(result.description, 'Header without schema')
       assertEquals(result.required, false)
@@ -454,9 +465,9 @@ Deno.test('OasHeader', async t => {
 
   await t.step('property handling', async t => {
     await t.step('should handle required flag correctly', () => {
-      const requiredHeader = new OasHeader({ required: true })
-      const optionalHeader = new OasHeader({ required: false })
-      const defaultHeader = new OasHeader({})
+      const requiredHeader = new OasHeader({ ...OasHeader.filler, required: true })
+      const optionalHeader = new OasHeader({ ...OasHeader.filler, required: false })
+      const defaultHeader = new OasHeader(OasHeader.filler)
 
       assertEquals(requiredHeader.required, true)
       assertEquals(optionalHeader.required, false)
@@ -464,9 +475,9 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should handle deprecated flag correctly', () => {
-      const deprecatedHeader = new OasHeader({ deprecated: true })
-      const activeHeader = new OasHeader({ deprecated: false })
-      const defaultHeader = new OasHeader({})
+      const deprecatedHeader = new OasHeader({ ...OasHeader.filler, deprecated: true })
+      const activeHeader = new OasHeader({ ...OasHeader.filler, deprecated: false })
+      const defaultHeader = new OasHeader(OasHeader.filler)
 
       assertEquals(deprecatedHeader.deprecated, true)
       assertEquals(activeHeader.deprecated, false)
@@ -474,35 +485,37 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should handle description field', () => {
-      const header1 = new OasHeader({ description: 'Short description' })
+      const header1 = new OasHeader({ description: new Present('Short description') })
       const header2 = new OasHeader({
-        description: 'A very long description that explains the header in detail'
+        description: new Present('A very long description that explains the header in detail')
       })
-      const header3 = new OasHeader({})
+      const header3 = new OasHeader(OasHeader.filler)
 
-      assertEquals(header1.description, 'Short description')
+      assertEquals(header1.description, new Present('Short description'))
       assertEquals(
         header2.description,
-        'A very long description that explains the header in detail'
+        new Present('A very long description that explains the header in detail')
       )
-      assertEquals(header3.description, undefined)
+      assertEquals(header3.description, nothing)
     })
 
     await t.step('should handle complex schema objects', () => {
       const stringSchema = new OasString({
-        minLength: 1,
-        maxLength: 255,
-        pattern: '^[a-zA-Z0-9-]+$'
+        ...OasString.filler,
+        minLength: new Present(1),
+        maxLength: new Present(255),
+        pattern: new Present('^[a-zA-Z0-9-]+$')
       })
 
       const numberSchema = new OasNumber({
-        minimum: 0,
-        maximum: 1000,
-        multipleOf: 10
+        ...OasNumber.filler,
+        minimum: new Present(0),
+        maximum: new Present(1000),
+        multipleOf: new Present(10)
       })
 
-      const header1 = new OasHeader({ schema: stringSchema })
-      const header2 = new OasHeader({ schema: numberSchema })
+      const header1 = new OasHeader({ ...OasHeader.filler, schema: stringSchema })
+      const header2 = new OasHeader({ ...OasHeader.filler, schema: numberSchema })
 
       assertEquals(header1.schema, stringSchema)
       assertEquals(header2.schema, numberSchema)
@@ -511,21 +524,23 @@ Deno.test('OasHeader', async t => {
     await t.step('should handle multiple examples', () => {
       const examples = {
         minimal: new OasExample({
+          ...OasExample.filler,
           value: 'Bearer abc123',
-          summary: 'Minimal token'
+          summary: new Present('Minimal token')
         }),
         standard: new OasExample({
           value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0',
-          summary: 'Standard JWT token',
-          description: 'A typical JWT bearer token'
+          summary: new Present('Standard JWT token'),
+          description: new Present('A typical JWT bearer token')
         }),
         withExternal: new OasExample({
+          ...OasExample.filler,
           value: 'Bearer token',
           externalValue: 'https://example.com/token.txt'
         })
       }
 
-      const header = new OasHeader({ examples })
+      const header = new OasHeader({ ...OasHeader.filler, examples })
 
       assertEquals(header.examples, examples)
       assertEquals(Object.keys(header.examples ?? {}).length, 3)
@@ -534,20 +549,21 @@ Deno.test('OasHeader', async t => {
 
   await t.step('edge cases and integration', async t => {
     await t.step('should handle empty header object', () => {
-      const header = new OasHeader({})
+      const header = new OasHeader(OasHeader.filler)
 
       assertEquals(header.oasType, 'header')
-      assertEquals(header.description, undefined)
+      assertEquals(header.description, nothing)
       assertEquals(header.required, undefined)
       assertEquals(header.deprecated, undefined)
       assertEquals(header.schema, undefined)
-      assertEquals(header.examples, undefined)
-      assertEquals(header.content, undefined)
-      assertEquals(header.extensionFields, undefined)
+      assertEquals(header.examples, {})
+      assertEquals(header.content, {})
+      assertEquals(header.extensionFields, {})
     })
 
     await t.step('should handle header with only extension fields', () => {
       const header = new OasHeader({
+        ...OasHeader.filler,
         extensionFields: {
           'x-custom-1': 'value1',
           'x-custom-2': { nested: true }
@@ -557,36 +573,36 @@ Deno.test('OasHeader', async t => {
       assertEquals(header.extensionFields?.['x-custom-1'], 'value1')
       assertEquals(header.extensionFields?.['x-custom-2'], { nested: true })
       assertEquals(header.schema, undefined)
-      assertEquals(header.description, undefined)
+      assertEquals(header.description, nothing)
     })
 
     await t.step('should work with common header scenarios', () => {
       // Authorization header
       const authHeader = new OasHeader({
-        description: 'Bearer token for API authentication',
+        description: new Present('Bearer token for API authentication'),
         required: true,
-        schema: new OasString({ pattern: '^Bearer [A-Za-z0-9-._~+/]+=*$' })
+        schema: new OasString({ ...OasString.filler, pattern: new Present('^Bearer [A-Za-z0-9-._~+/]+=*$') })
       })
 
       // Rate limit header
       const rateLimitHeader = new OasHeader({
-        description: 'Number of requests remaining',
+        description: new Present('Number of requests remaining'),
         required: false,
-        schema: new OasNumber({ minimum: 0 }),
+        schema: new OasNumber({ ...OasNumber.filler, minimum: new Present(0) }),
         examples: {
-          normal: new OasExample({ value: 95 }),
-          limited: new OasExample({ value: 5 })
+          normal: new OasExample({ ...OasExample.filler, value: 95 }),
+          limited: new OasExample({ ...OasExample.filler, value: 5 })
         }
       })
 
       // Content-Type header
       const contentTypeHeader = new OasHeader({
-        description: 'Media type of the response',
+        description: new Present('Media type of the response'),
         required: true,
-        schema: new OasString({ pattern: '^[a-z]+/[a-z0-9.+-]+$' }),
+        schema: new OasString({ ...OasString.filler, pattern: new Present('^[a-z]+/[a-z0-9.+-]+$') }),
         examples: {
-          json: new OasExample({ value: 'application/json' }),
-          xml: new OasExample({ value: 'application/xml' })
+          json: new OasExample({ ...OasExample.filler, value: 'application/json' }),
+          xml: new OasExample({ ...OasExample.filler, value: 'application/xml' })
         }
       })
 
@@ -596,10 +612,11 @@ Deno.test('OasHeader', async t => {
     })
 
     await t.step('should handle headers with both schema and content (unusual edge case)', () => {
-      const directSchema = new OasString()
-      const contentSchema = new OasNumber()
+      const directSchema = new OasString(OasString.filler)
+      const contentSchema = new OasNumber(OasNumber.filler)
 
       const header = new OasHeader({
+        ...OasHeader.filler,
         schema: directSchema,
         content: {
           'application/json': new OasMediaType({

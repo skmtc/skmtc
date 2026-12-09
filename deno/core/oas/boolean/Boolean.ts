@@ -1,10 +1,11 @@
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isBooleanValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -15,19 +16,19 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type BooleanFields<Nullable extends boolean | undefined> = {
   /** A short summary of the boolean schema */
-  title?: string
+  title: Maybe<string>
   /** A description of the boolean schema */
-  description?: string
+  description: Maybe<string>
   /** Whether the boolean value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the boolean (null allowed if Nullable is true) */
-  example?: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  example: Maybe<Nullable extends true ? boolean | null : boolean>
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
-  enums?: Nullable extends true ? (boolean | null)[] | undefined : boolean[] | undefined
+  enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
   /** Default value for the boolean (null allowed if Nullable is true) */
-  default?: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  default: Maybe<Nullable extends true ? boolean | null : boolean>
   /** Whether the boolean is read-only */
   readOnly?: boolean
   /** Whether the boolean is write-only */
@@ -46,6 +47,18 @@ export class OasBoolean<
   Nullable extends boolean | undefined = boolean | undefined
 > extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    example: nothing,
+    enums: nothing,
+    default: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -57,31 +70,31 @@ export class OasBoolean<
   /**
    * A short summary of the boolean.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the boolean.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
   nullable: Nullable | undefined
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the boolean.
    */
-  example: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  example: Maybe<Nullable extends true ? boolean | null : boolean>
 
   /**
    * Possible values the boolean can have
    */
-  enums: Nullable extends true ? (boolean | null)[] | undefined : boolean[] | undefined
+  enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
   /**
    * The default value of the boolean.
    */
-  default: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  default: Maybe<Nullable extends true ? boolean | null : boolean>
 
   /** Whether the boolean is read-only */
   readOnly: boolean | undefined
@@ -104,12 +117,12 @@ export class OasBoolean<
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: BooleanFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: BooleanFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.enums = fields.enums
     this.default = fields.default
@@ -148,10 +161,10 @@ export class OasBoolean<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasBoolean<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isBooleanValue) ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isBooleanValue, nullable)).or(this.example),
       nullable,
-      enums: toSiblingEnums(ref?.enums, isBooleanValue, nullable) ?? this.enums,
-      default: toSiblingValue(ref?.default, isBooleanValue) ?? this.default,
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable)).or(this.enums),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isBooleanValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -190,19 +203,4 @@ export class OasBoolean<
    * @param options - Conversion options (currently unused for boolean schemas)
    * @returns OpenAPI v3 boolean schema object with type and all validation constraints
    */
-  // deno-lint-ignore no-unused-vars
-  toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'boolean',
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      example: this.example,
-      enum: this.enums,
-      default: this.default,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly,
-      deprecated: this.deprecated
-    }
-  }
 }

@@ -5,6 +5,7 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
@@ -79,8 +80,8 @@ Deno.test('resolve() returns a copy when a keyword beside the reference changes 
   const described = toSite('described').resolve()
 
   assertNotStrictEquals(shorter, toSchema('Str'))
-  assertEquals(shorter.type === 'string' ? shorter.maxLength : undefined, 3)
-  assertEquals(described.description, 'Another description.')
+  assertEquals(shorter.type === 'string' ? shorter.maxLength : undefined, new Present(3))
+  assertEquals(described.description, new Present('Another description.'))
 })
 
 Deno.test('resolve() keeps its copy and returns it on every call', () => {

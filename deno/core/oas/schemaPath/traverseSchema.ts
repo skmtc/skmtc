@@ -47,12 +47,12 @@ export const traverseSchema = (
 
   switch (schema.type) {
     case 'object': {
-      const property = schema.properties?.[segment]
+      const property = schema.properties[segment]
 
       if (!property) {
         throw new Error(
           `Schema path segment "${segment}" is not a property of the object (available: ${
-            Object.keys(schema.properties ?? {}).join(', ') || 'none'
+            Object.keys(schema.properties).join(', ') || 'none'
           })`
         )
       }
@@ -119,7 +119,7 @@ const traverseLast = (members: OasSchema[], path: SchemaPath): OasSchema | OasRe
 const takesSegment = (schema: OasSchema, segment: string): boolean => {
   switch (schema.type) {
     case 'object':
-      return schema.properties?.[segment] !== undefined
+      return schema.properties[segment] !== undefined
     case 'array':
       return segment === 'items'
     case 'union':
@@ -175,7 +175,7 @@ const selectUnionMember = (union: OasUnion, segment: string): OasSchema | OasRef
       )
     }
 
-    const mapped = union.discriminator.mapping?.[value]
+    const mapped = union.discriminator.mapping[value]
     // A mapping holds a whole `$ref` or a bare schema name.
     const member = mapped?.includes('#')
       ? findMemberByPointer(union, mapped)

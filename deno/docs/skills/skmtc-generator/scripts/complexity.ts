@@ -11,6 +11,10 @@
 // `<anonymous>` otherwise), and the value of a class field or of a module
 // variable when it branches. Files named `*.test.ts` are left out.
 //
+// The script also lists each class that renders nothing and holds one value or
+// none. Such a class is often one calculation, written as a class to lower a
+// score. The list does not change the exit code.
+//
 // Exit 1 when a unit is over the limit. A router is a unit in which more than
 // half of the branches are the cases of a `switch`. Its cases do not count
 // toward the limit, and its other branches do. A router whose score is over
@@ -38,6 +42,18 @@ export type Unit = {
 type ScoreSourceArgs = {
   file: string
   text: string
+}
+
+export type ClassShape = {
+  file: string
+  line: number
+  name: string
+  /** The name of the class that it extends. */
+  base: string | undefined
+  /** The number of fields that it declares. A static field does not count. */
+  fields: number
+  /** It has a `toString()` of its own. */
+  rendersItself: boolean
 }
 
 export type Options = {
@@ -231,6 +247,63 @@ export const scoreSource = ({ file, text }: ScoreSourceArgs): Unit[] => {
   return units.filter(unit => !values.has(unit) || unit.score > 1)
 }
 
+const isStatic = (member: ts.ClassElement): boolean =>
+  ts.canHaveModifiers(member) &&
+  (ts.getModifiers(member) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)
+
+const isField = (member: ts.ClassElement): boolean =>
+  ts.isPropertyDeclaration(member) && !isStatic(member)
+
+const isToString = (member: ts.ClassElement): boolean =>
+  ts.isMethodDeclaration(member) && member.name.getText() === 'toString'
+
+const toBaseName = (node: ts.ClassDeclaration): string | undefined =>
+  node.heritageClauses
+    ?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)
+    ?.types.at(0)
+    ?.expression.getText()
+
+/** Each class that one source file declares at its top level. */
+export const listClasses = ({ file, text }: ScoreSourceArgs): ClassShape[] => {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+
+  return source.statements.filter(ts.isClassDeclaration).map(node => ({
+    file,
+    line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+    name: node.name?.text ?? '<class>',
+    base: toBaseName(node),
+    fields: node.members.filter(isField).length,
+    rendersItself: node.members.some(isToString)
+  }))
+}
+
+/**
+ * The classes that render nothing and hold one value or none. A class has the
+ * fields and the `toString()` of each class that it extends in these sources.
+ * A class that extends a class from another package is taken to render: that
+ * base is a snippet base.
+ */
+export const toOneValueClasses = (classes: ClassShape[]): ClassShape[] => {
+  const byName = new Map(classes.map(shape => [shape.name, shape]))
+
+  const toParent = (shape: ClassShape): ClassShape | undefined =>
+    shape.base === undefined ? undefined : byName.get(shape.base)
+
+  const toFields = (shape: ClassShape): number => {
+    const parent = toParent(shape)
+
+    return shape.fields + (parent === undefined ? 0 : toFields(parent))
+  }
+
+  const renders = (shape: ClassShape): boolean => {
+    const parent = toParent(shape)
+
+    return shape.rendersItself || (parent === undefined ? shape.base !== undefined : renders(parent))
+  }
+
+  return classes.filter(shape => !renders(shape) && toFields(shape) <= 1)
+}
+
 /** A router: more than half of its branches are the cases of a `switch`. */
 export const isSwitch = (unit: Unit): boolean => unit.cases * 2 > unit.score - 1
 
@@ -299,9 +372,13 @@ const toLine = (unit: Unit): string =>
 
 const run = ({ root, max }: Options): number => {
   const base = root.replace(/\/$/, '')
-  const units = toFiles(base).flatMap(path =>
-    scoreSource({ file: path.slice(base.length + 1) || path, text: Deno.readTextFileSync(path) })
-  )
+  const sources = toFiles(base).map(path => ({
+    file: path.slice(base.length + 1) || path,
+    text: Deno.readTextFileSync(path)
+  }))
+  const units = sources.flatMap(scoreSource)
+  const classes = sources.flatMap(listClasses)
+  const oneValue = toOneValueClasses(classes)
 
   if (units.length === 0) {
     console.error(`no functions under ${root}`)
@@ -330,6 +407,10 @@ const run = ({ root, max }: Options): number => {
 
   console.log(`\nFunctions outside a class: ${outside.length}`)
   outside.forEach(unit => console.log(toLine(unit)))
+
+  console.log(`\nClasses: ${classes.length}`)
+  console.log(`Classes that render nothing and hold one value or none: ${oneValue.length}`)
+  oneValue.forEach(shape => console.log(`       ${shape.file}:${shape.line}  ${shape.name}`))
 
   return over.length === 0 ? 0 : 1
 }

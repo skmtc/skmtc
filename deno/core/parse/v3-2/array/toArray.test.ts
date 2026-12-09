@@ -1,3 +1,5 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toArray } from './toArray.ts'
@@ -6,6 +8,7 @@ import type { OasArray } from '@/oas/array/Array.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toArrayWithoutItemsIssues } from '@/test/toArrayWithoutItemsIssues.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toArray', async t => {
   await t.step('basic array parsing', async t => {
@@ -126,7 +129,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       assertEquals(oasArray.nullable, true)
-      assertEquals(oasArray.example, null)
+      assertEquals(oasArray.example, new Present(null))
     })
   })
 
@@ -140,7 +143,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.example, ['value1', 'value2', 'value3'])
+      assertEquals(oasArray.example, new Present(['value1', 'value2', 'value3']))
     })
 
     await t.step('should handle null example when nullable is true', () => {
@@ -153,7 +156,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.example, null)
+      assertEquals(oasArray.example, new Present(null))
     })
 
     await t.step('should handle empty array example', () => {
@@ -165,7 +168,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.example, [])
+      assertEquals(oasArray.example, new Present([]))
     })
 
     await t.step('should handle array example with complex objects', () => {
@@ -180,10 +183,10 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.example, [
+      assertEquals(oasArray.example, new Present([
         { id: 1, name: 'Alice' },
         { id: 2, name: 'Bob' }
-      ])
+      ]))
     })
 
     await t.step('should return undefined for invalid non-array example', () => {
@@ -196,7 +199,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // Invalid example should be logged as warning and returned as undefined
-      assertEquals(oasArray.example, undefined)
+      assertEquals(oasArray.example, nothing)
     })
 
     await t.step('should handle undefined example', () => {
@@ -207,7 +210,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.example, undefined)
+      assertEquals(oasArray.example, nothing)
     })
   })
 
@@ -225,11 +228,11 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums, [
+      assertEquals(oasArray.enums, new Present([
         [1, 2],
         [3, 4],
         [5, 6]
-      ])
+      ]))
     })
 
     await t.step('should handle enum with null when nullable is true', () => {
@@ -242,7 +245,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums, [['a', 'b'], null, ['c', 'd']])
+      assertEquals(oasArray.enums, new Present([['a', 'b'], null, ['c', 'd']]))
     })
 
     await t.step('should handle empty enum array', () => {
@@ -254,7 +257,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums, [])
+      assertEquals(oasArray.enums, new Present([]))
     })
 
     await t.step('should return undefined for enum with any invalid non-array value', () => {
@@ -267,7 +270,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // parseEnum returns undefined if ANY invalid value is found (fail-fast)
-      assertEquals(oasArray.enums, undefined)
+      assertEquals(oasArray.enums, nothing)
     })
 
     await t.step('should handle undefined enum', () => {
@@ -278,7 +281,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums, undefined)
+      assertEquals(oasArray.enums, nothing)
     })
   })
 
@@ -292,7 +295,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.defaultValue, ['default1', 'default2'])
+      assertEquals(oasArray.defaultValue, new Present(['default1', 'default2']))
     })
 
     await t.step('should handle null default when nullable is true', () => {
@@ -305,7 +308,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.defaultValue, null)
+      assertEquals(oasArray.defaultValue, new Present(null))
     })
 
     await t.step('should handle empty array as default', () => {
@@ -317,7 +320,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.defaultValue, [])
+      assertEquals(oasArray.defaultValue, new Present([]))
     })
 
     await t.step('should return undefined for invalid non-array default', () => {
@@ -330,7 +333,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // Invalid default should be logged as warning and returned as undefined
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
     })
 
     await t.step('should reject null default when not nullable', () => {
@@ -343,7 +346,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       // null is only a valid default when nullable: true
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
     })
 
     await t.step('should handle undefined default value', () => {
@@ -354,7 +357,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.defaultValue, nothing)
     })
   })
 
@@ -369,8 +372,8 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.title, 'Tags Array')
-      assertEquals(oasArray.description, 'An array of tag strings')
+      assertEquals(oasArray.title, new Present('Tags Array'))
+      assertEquals(oasArray.description, new Present('An array of tag strings'))
     })
 
     await t.step('should parse uniqueItems constraint', () => {
@@ -395,8 +398,8 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.minItems, 1)
-      assertEquals(oasArray.maxItems, 10)
+      assertEquals(oasArray.minItems, new Present(1))
+      assertEquals(oasArray.maxItems, new Present(10))
     })
 
     await t.step('should parse readOnly flag', () => {
@@ -449,9 +452,9 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.title, 'Unique Tags')
-      assertEquals(oasArray.minItems, 1)
-      assertEquals(oasArray.maxItems, 5)
+      assertEquals(oasArray.title, new Present('Unique Tags'))
+      assertEquals(oasArray.minItems, new Present(1))
+      assertEquals(oasArray.maxItems, new Present(5))
       assertEquals(oasArray.uniqueItems, true)
       assertEquals(oasArray.readOnly, false)
       assertEquals(oasArray.deprecated, false)
@@ -501,7 +504,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.extensionFields, undefined)
+      assertEquals(oasArray.extensionFields, {})
     })
   })
 
@@ -527,15 +530,15 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       assertEquals(oasArray.type, 'array')
-      assertEquals(oasArray.title, 'Complete Array')
-      assertEquals(oasArray.description, 'Array with all possible properties')
+      assertEquals(oasArray.title, new Present('Complete Array'))
+      assertEquals(oasArray.description, new Present('Array with all possible properties'))
       assertEquals(oasArray.nullable, true)
       assertEquals(oasArray.uniqueItems, true)
-      assertEquals(oasArray.minItems, 1)
-      assertEquals(oasArray.maxItems, 10)
-      assertEquals(oasArray.example, ['tag1', 'tag2'])
-      assertEquals(oasArray.enums, [['a'], ['b'], null])
-      assertEquals(oasArray.defaultValue, ['default'])
+      assertEquals(oasArray.minItems, new Present(1))
+      assertEquals(oasArray.maxItems, new Present(10))
+      assertEquals(oasArray.example, new Present(['tag1', 'tag2']))
+      assertEquals(oasArray.enums, new Present([['a'], ['b'], null]))
+      assertEquals(oasArray.defaultValue, new Present(['default']))
       assertEquals(oasArray.readOnly, false)
       assertEquals(oasArray.writeOnly, false)
       assertEquals(oasArray.deprecated, false)
@@ -551,7 +554,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       assertEquals(oasArray.items.type, 'boolean')
-      assertEquals(oasArray.example, [true, false, true])
+      assertEquals(oasArray.example, new Present([true, false, true]))
     })
 
     await t.step('should handle array with integer items', () => {
@@ -565,8 +568,8 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       assertEquals(oasArray.items.type, 'integer')
-      assertEquals(oasArray.minItems, 0)
-      assertEquals(oasArray.maxItems, 100)
+      assertEquals(oasArray.minItems, new Present(0))
+      assertEquals(oasArray.maxItems, new Present(100))
     })
 
     await t.step('should handle array with missing optional properties', () => {
@@ -577,15 +580,15 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.title, undefined)
-      assertEquals(oasArray.description, undefined)
+      assertEquals(oasArray.title, nothing)
+      assertEquals(oasArray.description, nothing)
       assertEquals(oasArray.nullable, undefined)
-      assertEquals(oasArray.uniqueItems, undefined)
-      assertEquals(oasArray.minItems, undefined)
-      assertEquals(oasArray.maxItems, undefined)
-      assertEquals(oasArray.example, undefined)
-      assertEquals(oasArray.enums, undefined)
-      assertEquals(oasArray.defaultValue, undefined)
+      assertEquals(oasArray.uniqueItems, false)
+      assertEquals(oasArray.minItems, nothing)
+      assertEquals(oasArray.maxItems, nothing)
+      assertEquals(oasArray.example, nothing)
+      assertEquals(oasArray.enums, nothing)
+      assertEquals(oasArray.defaultValue, nothing)
       assertEquals(oasArray.readOnly, undefined)
       assertEquals(oasArray.writeOnly, undefined)
       assertEquals(oasArray.deprecated, undefined)
@@ -600,7 +603,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.minItems, 0)
+      assertEquals(oasArray.minItems, new Present(0))
     })
   })
 
@@ -627,9 +630,9 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.description, 'Paginated list of users')
-      assertEquals(oasArray.minItems, 0)
-      assertEquals(oasArray.maxItems, 50)
+      assertEquals(oasArray.description, new Present('Paginated list of users'))
+      assertEquals(oasArray.minItems, new Present(0))
+      assertEquals(oasArray.maxItems, new Present(50))
       assertEquals(oasArray.items.type, 'object')
     })
 
@@ -647,10 +650,10 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.title, 'Tags')
+      assertEquals(oasArray.title, new Present('Tags'))
       assertEquals(oasArray.uniqueItems, true)
-      assertEquals(oasArray.minItems, 1)
-      assertEquals(oasArray.maxItems, 10)
+      assertEquals(oasArray.minItems, new Present(1))
+      assertEquals(oasArray.maxItems, new Present(10))
     })
 
     await t.step('should handle read-only response array', () => {
@@ -680,8 +683,8 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       assertEquals(oasArray.nullable, true)
-      assertEquals(oasArray.example, null)
-      assertEquals(oasArray.defaultValue, null)
+      assertEquals(oasArray.example, new Present(null))
+      assertEquals(oasArray.defaultValue, new Present(null))
     })
 
     await t.step('should handle array with enum constraints', () => {
@@ -694,8 +697,8 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.enums?.length, 3)
-      assertEquals(oasArray.description, 'One of the predefined array combinations')
+      assertEquals(omitNothing(oasArray.enums)?.length, 3)
+      assertEquals(oasArray.description, new Present('One of the predefined array combinations'))
     })
   })
 })

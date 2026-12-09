@@ -474,6 +474,10 @@ The scheme must be a valid OAS `http` / `apiKey` / `oauth2` /
 (e.g., a number-typed `example` on a `type: array` schema). The
 example is dropped; the schema is otherwise unchanged.
 
+**Also when:** An `example` on a union, an intersection or a schema
+with no type is not a JSON value. An example is a `Date`, which a YAML
+reader can give for `example: 2024-01-15`.
+
 **Also when:** An OpenAPI 3.2 Example Object has two value fields
 that the spec does not allow together. `value` cannot be next to
 `dataValue`, `serializedValue` or `externalValue`. `serializedValue`
@@ -486,7 +490,8 @@ removes the other. The location names the removed field.
 **When:** A schema's `default` value doesn't conform to its
 declared type (e.g., a string default on an enum that has no
 matching member, or a non-array default on an array schema). The
-default is dropped; the schema is otherwise unchanged.
+default is dropped; the schema is otherwise unchanged. The parser also
+removes a `default` on a union or an intersection that is not a JSON value.
 
 ### `INVALID_FORMAT` — debug
 
@@ -518,14 +523,26 @@ deterministically (singular wins) and warns.
 
 ### `INVALID_ENUM` — warning
 
-**When:** An `enum` member doesn't conform to the schema's declared
-type (for example a numeric member on a `type: string` schema; a
-`null` member is tolerated when the schema is nullable). The whole
-enum list is dropped; the schema proceeds without the enum
-constraint.
+**When:** One of these:
 
-**Remediation:** Fix the offending enum member in the OpenAPI source
-so every member matches the schema's type.
+- An `enum` member does not agree with the schema's type. An example is a
+  number in the `enum` of a `type: string` schema. The parser removes the
+  full `enum` list. The schema then has no enum constraint.
+- An `enum` has a `null` member, but the schema is not nullable. A `null`
+  member does not make a schema nullable. The parser removes only the
+  `null` member, and the message is `Removed null from enum: the schema is
+  not nullable`.
+- `null` is the only member of an `enum`, and the schema is not nullable. The
+  parser removes the full `enum` list, because an enum with no member allows
+  no value. The message is `Removed enum: null is its only member, and the
+  schema is not nullable`.
+
+A nullable schema can hold a `null` member. It is nullable without one too.
+
+**Remediation:** Fix the incorrect enum member in the OpenAPI source,
+so that each member agrees with the schema's type. If the value can be
+null, make the schema nullable: `nullable: true` in 3.0, or `"null"` in the
+`type` array in 3.1 and 3.2.
 
 ### `INVALID_TAG_PARENT` — warning
 

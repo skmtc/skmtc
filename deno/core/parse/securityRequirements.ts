@@ -1,3 +1,5 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityRequirement.ts'
@@ -188,7 +190,8 @@ export const toSecurityCheck = ({
 }
 
 type SecuredItem = {
-  security: OasSecurityRequirement[] | undefined
+  /** The item's own `security`; `nothing` when it inherits the root's. */
+  security: Maybe<OasSecurityRequirement[]>
   stackTrail: StackTrail
 }
 
@@ -218,12 +221,13 @@ export const toOperationsWithValidSecurity = <Item extends SecuredItem>({
   check
 }: ToOperationsWithValidSecurityArgs<Item>): Item[] => {
   return items.filter(item => {
-    const message = item.security
-      ? toSchemeProblems(item.security, check).map(capitalize).join('. ') || undefined
+    const own = omitNothing(item.security)
+    const message = own
+      ? toSchemeProblems(own, check).map(capitalize).join('. ') || undefined
       : check.rootProblem
 
     if (message === undefined) {
-      const names = (item.security ?? check.rootSecurity ?? []).flatMap(({ requirement }) =>
+      const names = (own ?? check.rootSecurity ?? []).flatMap(({ requirement }) =>
         Object.keys(requirement)
       )
 

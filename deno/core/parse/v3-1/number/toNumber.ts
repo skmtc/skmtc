@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasNumber } from '@/oas/number/Number.ts'
@@ -74,9 +76,9 @@ type ToParsedNumberArgs<Nullable extends boolean | undefined> = {
   stackTrail: StackTrail
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? number | null | undefined : number | undefined
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
-  defaultValue: Nullable extends true ? number | null | undefined : number | undefined
+  example: (Nullable extends true ? number | null : number) | undefined
+  enums: (Nullable extends true ? (number | null)[] : number[]) | undefined
+  defaultValue: (Nullable extends true ? number | null : number) | undefined
 }
 
 const toParsedNumber = <Nullable extends boolean | undefined>({
@@ -129,18 +131,18 @@ const toParsedNumber = <Nullable extends boolean | undefined>({
     () =>
       new OasNumber<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
-          default: defaultValue,
+          default: Maybe.fromUndefined(defaultValue),
           extensionFields,
-          example,
-          enums,
-          format,
-          multipleOf,
-          maximum,
+          example: Maybe.fromUndefined(example),
+          enums: Maybe.fromUndefined(enums),
+          format: Maybe.fromUndefined(format),
+          multipleOf: Maybe.fromUndefined(multipleOf),
+          maximum: Maybe.fromUndefined(maximum),
           exclusiveMaximum,
-          minimum,
+          minimum: Maybe.fromUndefined(minimum),
           readOnly,
           writeOnly,
           exclusiveMinimum,

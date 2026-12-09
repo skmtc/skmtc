@@ -1,10 +1,11 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasHeader } from '../header/Header.ts'
 import type { OasLink } from '../link/Link.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toJsonContent } from '@/oas/mediaType/jsonMediaType.ts'
@@ -16,17 +17,17 @@ import type { JsonContent } from '@/oas/mediaType/jsonMediaType.ts'
  */
 export type ResponseFields = {
   /** A short summary of the response (OpenAPI 3.2) */
-  summary?: string | undefined
+  summary: Maybe<string>
   /** A description of the response */
-  description?: string | undefined
+  description: Maybe<string>
   /** Response headers that can be sent */
-  headers?: Record<string, OasHeader | OasRef<'header'>> | undefined
+  headers?: Readonly<Record<string, OasHeader | OasRef<'header'>>> | undefined
   /** Design-time links from this response to other operations */
-  links?: Record<string, OasLink | OasRef<'link'>> | undefined
+  links?: Readonly<Record<string, OasLink | OasRef<'link'>>> | undefined
   /** Response content for different media types */
-  content?: Record<string, OasMediaType> | undefined
+  content?: Readonly<Record<string, OasMediaType>> | undefined
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -51,17 +52,19 @@ export type ResponseFields = {
  *
  * @example Basic JSON response
  * ```typescript
- * import { OasResponse, OasMediaType, OasObject, OasString } from '@skmtc/core';
+ * import { OasResponse, OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
  *
  * const successResponse = new OasResponse({
- *   description: 'User retrieved successfully',
+ *   ...OasResponse.filler,
+ *   description: new Present('User retrieved successfully'),
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
+ *         ...OasObject.filler,
  *         properties: {
- *           id: new OasString(),
- *           name: new OasString(),
- *           email: new OasString({ format: 'email' })
+ *           id: new OasString(OasString.filler),
+ *           name: new OasString(OasString.filler),
+ *           email: new OasString({ ...OasString.filler, format: new Present('email') })
  *         }
  *       })
  *     })
@@ -72,24 +75,29 @@ export type ResponseFields = {
  * @example Response with custom headers
  * ```typescript
  * const paginatedResponse = new OasResponse({
- *   description: 'Paginated list of items',
+ *   ...OasResponse.filler,
+ *   description: new Present('Paginated list of items'),
  *   headers: {
  *     'X-Total-Count': new OasHeader({
- *       description: 'Total number of items',
- *       schema: new OasInteger({ minimum: 0 })
+ *       ...OasHeader.filler,
+ *       description: new Present('Total number of items'),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
  *     }),
  *     'X-Page-Number': new OasHeader({
- *       description: 'Current page number',
- *       schema: new OasInteger({ minimum: 1 })
+ *       ...OasHeader.filler,
+ *       description: new Present('Current page number'),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) })
  *     }),
  *     'Link': new OasHeader({
- *       description: 'Pagination links',
- *       schema: new OasString()
+ *       ...OasHeader.filler,
+ *       description: new Present('Pagination links'),
+ *       schema: new OasString(OasString.filler)
  *     })
  *   },
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasArray({
+ *         ...OasArray.filler,
  *         items: new OasRef({ $ref: '#/components/schemas/Item' })
  *       })
  *     })
@@ -100,13 +108,15 @@ export type ResponseFields = {
  * @example Multiple content types
  * ```typescript
  * const multiFormatResponse = new OasResponse({
- *   description: 'User data in multiple formats',
+ *   ...OasResponse.filler,
+ *   description: new Present('User data in multiple formats'),
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasRef({ $ref: '#/components/schemas/User' })
  *     }),
  *     'application/xml': new OasMediaType({
  *       schema: new OasObject({
+ *         ...OasObject.filler,
  *         // XML-specific schema definition
  *         properties: {
  *           user: new OasRef({ $ref: '#/components/schemas/User' })
@@ -115,7 +125,8 @@ export type ResponseFields = {
  *     }),
  *     'text/csv': new OasMediaType({
  *       schema: new OasString({
- *         description: 'User data in CSV format'
+ *         ...OasString.filler,
+ *         description: new Present('User data in CSV format')
  *       })
  *     })
  *   }
@@ -125,18 +136,22 @@ export type ResponseFields = {
  * @example Error responses
  * ```typescript
  * const errorResponse = new OasResponse({
- *   description: 'Validation error occurred',
+ *   ...OasResponse.filler,
+ *   description: new Present('Validation error occurred'),
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
+ *         ...OasObject.filler,
  *         properties: {
- *           error: new OasString({ description: 'Error message' }),
- *           code: new OasString({ description: 'Error code' }),
+ *           error: new OasString({ ...OasString.filler, description: new Present('Error message') }),
+ *           code: new OasString({ ...OasString.filler, description: new Present('Error code') }),
  *           details: new OasArray({
+ *             ...OasArray.filler,
  *             items: new OasObject({
+ *               ...OasObject.filler,
  *               properties: {
- *                 field: new OasString(),
- *                 message: new OasString()
+ *                 field: new OasString(OasString.filler),
+ *                 message: new OasString(OasString.filler)
  *               }
  *             })
  *           })
@@ -151,28 +166,33 @@ export type ResponseFields = {
  * @example File download response
  * ```typescript
  * const fileDownloadResponse = new OasResponse({
- *   description: 'File download',
+ *   ...OasResponse.filler,
+ *   description: new Present('File download'),
  *   headers: {
  *     'Content-Disposition': new OasHeader({
- *       description: 'Attachment filename',
- *       schema: new OasString({ example: 'attachment; filename="report.pdf"' })
+ *       ...OasHeader.filler,
+ *       description: new Present('Attachment filename'),
+ *       schema: new OasString({ ...OasString.filler, example: new Present('attachment; filename="report.pdf"') })
  *     }),
  *     'Content-Length': new OasHeader({
- *       description: 'File size in bytes',
- *       schema: new OasInteger({ minimum: 0 })
+ *       ...OasHeader.filler,
+ *       description: new Present('File size in bytes'),
+ *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
  *     })
  *   },
  *   content: {
  *     'application/pdf': new OasMediaType({
  *       schema: new OasString({
- *         format: 'binary',
- *         description: 'PDF file content'
+ *         ...OasString.filler,
+ *         format: new Present('binary'),
+ *         description: new Present('PDF file content')
  *       })
  *     }),
  *     'application/octet-stream': new OasMediaType({
  *       schema: new OasString({
- *         format: 'binary',
- *         description: 'Generic binary content'
+ *         ...OasString.filler,
+ *         format: new Present('binary'),
+ *         description: new Present('Generic binary content')
  *       })
  *     })
  *   }
@@ -182,7 +202,8 @@ export type ResponseFields = {
  * @example No content response
  * ```typescript
  * const noContentResponse = new OasResponse({
- *   description: 'Operation completed successfully, no content returned'
+ *   ...OasResponse.filler,
+ *   description: new Present('Operation completed successfully, no content returned')
  *   // No content or headers - represents HTTP 204 No Content
  * });
  * ```
@@ -190,18 +211,21 @@ export type ResponseFields = {
  * @example Using in operation definitions
  * ```typescript
  * const getUserOperation = new OasOperation({
+ *   ...OasOperation.filler,
  *   path: '/users/{id}',
  *   method: 'get',
  *   responses: {
  *     '200': successResponse,
  *     '404': new OasResponse({
- *       description: 'User not found',
+ *       ...OasResponse.filler,
+ *       description: new Present('User not found'),
  *       content: {
  *         'application/json': new OasMediaType({
  *           schema: new OasObject({
+ *             ...OasObject.filler,
  *             properties: {
- *               error: new OasString({ example: 'User not found' }),
- *               code: new OasString({ example: 'USER_NOT_FOUND' })
+ *               error: new OasString({ ...OasString.filler, example: new Present('User not found') }),
+ *               code: new OasString({ ...OasString.filler, example: new Present('USER_NOT_FOUND') })
  *             }
  *           })
  *         })
@@ -213,21 +237,30 @@ export type ResponseFields = {
  * ```
  */
 export class OasResponse extends OasBase {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    summary: nothing,
+    description: nothing
+  })
+
   oasType: 'response' = 'response'
-  summary: string | undefined
-  description: string | undefined
-  headers: Record<string, OasHeader | OasRef<'header'>> | undefined
-  links: Record<string, OasLink | OasRef<'link'>> | undefined
-  content: Record<string, OasMediaType> | undefined
-  extensionFields: Record<string, unknown> | undefined
+  summary: Maybe<string>
+  description: Maybe<string>
+  headers: Readonly<Record<string, OasHeader | OasRef<'header'>>>
+  links: Readonly<Record<string, OasLink | OasRef<'link'>>>
+  content: Readonly<Record<string, OasMediaType>>
+  extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ResponseFields, context?: ParseContextType) {
     super(context)
     this.summary = fields.summary
     this.description = fields.description
-    this.headers = fields.headers
-    this.links = fields.links
-    this.content = fields.content
-    this.extensionFields = fields.extensionFields
+    this.headers = fields.headers ?? emptyRecord
+    this.links = fields.links ?? emptyRecord
+    this.content = fields.content ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   isRef(): this is OasRef<'response'> {
@@ -267,28 +300,5 @@ export class OasResponse extends OasBase {
   /** The media type this response is read from (JSON-like, or `*\/*`), and its schema. See {@link toJsonContent}. */
   toJsonContent(): JsonContent | undefined {
     return toJsonContent(this.content)
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ResponseObject & { summary?: string } {
-    return {
-      ...(this.summary !== undefined ? { summary: this.summary } : {}),
-      description: this.description ?? '',
-      headers: this.headers
-        ? Object.fromEntries(
-            Object.entries(this.headers).map(([header, headerObject]) => [
-              header,
-              headerObject.toJsonSchema(options)
-            ])
-          )
-        : undefined,
-      content: this.content
-        ? Object.fromEntries(
-            Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
-              mediaType,
-              mediaTypeObject.toJsonSchema(options)
-            ])
-          )
-        : undefined
-    }
   }
 }

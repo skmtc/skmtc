@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toString, toParsedString } from './toString.ts'
@@ -6,6 +7,7 @@ import { OasString } from '@/oas/string/String.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toString', async t => {
   await t.step('minimal schema', async t => {
@@ -18,7 +20,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString, new OasString())
+      assertEquals(oasString, new OasString(OasString.filler))
     })
   })
 
@@ -38,7 +40,7 @@ Deno.test('toString', async t => {
       })
 
       assertEquals(oasString.nullable, true)
-      assertEquals(oasString.description, 'A nullable string')
+      assertEquals(oasString.description, new Present('A nullable string'))
     })
 
     await t.step('should handle nullable: false', () => {
@@ -56,7 +58,7 @@ Deno.test('toString', async t => {
       })
 
       assertEquals(oasString.nullable, false)
-      assertEquals(oasString.description, 'A non-nullable string')
+      assertEquals(oasString.description, new Present('A non-nullable string'))
     })
 
     await t.step('should handle missing nullable property', () => {
@@ -90,7 +92,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.example, 'test example')
+      assertEquals(oasString.example, new Present('test example'))
     })
 
     await t.step('should allow null example when nullable is true', () => {
@@ -107,7 +109,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.example, null)
+      assertEquals(oasString.example, new Present(null))
     })
 
     await t.step('should remove invalid example and log warning', () => {
@@ -125,7 +127,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.example, undefined)
+      assertEquals(oasString.example, nothing)
       // Verify logIssue was called with example error
       assertEquals(contextSpy.calls.length >= 1, true)
 
@@ -144,7 +146,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.example, undefined)
+      assertEquals(oasString.example, nothing)
     })
   })
 
@@ -162,7 +164,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.enums, ['active', 'inactive', 'pending'])
+      assertEquals(oasString.enums, new Present(['active', 'inactive', 'pending']))
     })
 
     await t.step('should allow null in enums when nullable is true', () => {
@@ -179,7 +181,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.enums, ['active', null, 'inactive'])
+      assertEquals(oasString.enums, new Present(['active', null, 'inactive']))
     })
 
     await t.step('should remove invalid enum and log warning', () => {
@@ -197,7 +199,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.enums, undefined)
+      assertEquals(oasString.enums, nothing)
       // Verify logIssue was called
       assertEquals(contextSpy.calls.length >= 1, true)
 
@@ -219,7 +221,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.default, 'default value')
+      assertEquals(oasString.default, new Present('default value'))
     })
 
     await t.step('should allow null default when nullable is true', () => {
@@ -236,7 +238,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.default, null)
+      assertEquals(oasString.default, new Present(null))
     })
 
     await t.step('should remove invalid default and log warning', () => {
@@ -254,7 +256,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.default, undefined)
+      assertEquals(oasString.default, nothing)
       // Verify logIssue was called
       assertEquals(contextSpy.calls.length >= 1, true)
 
@@ -276,7 +278,7 @@ Deno.test('toString', async t => {
         context: mockParseContext as ParseContextType
       })
 
-      assertEquals(oasString.default, undefined)
+      assertEquals(oasString.default, nothing)
       assertEquals(contextSpy.calls.length >= 1, true)
 
       contextSpy.restore()
@@ -302,12 +304,12 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.title, 'User Name')
-      assertEquals(oasString.description, 'The name of the user')
-      assertEquals(oasString.format, 'email')
-      assertEquals(oasString.minLength, 5)
-      assertEquals(oasString.maxLength, 100)
-      assertEquals(oasString.pattern, '^[a-z]+$')
+      assertEquals(oasString.title, new Present('User Name'))
+      assertEquals(oasString.description, new Present('The name of the user'))
+      assertEquals(oasString.format, new Present('email'))
+      assertEquals(oasString.minLength, new Present(5))
+      assertEquals(oasString.maxLength, new Present(100))
+      assertEquals(oasString.pattern, new Present('^[a-z]+$'))
     })
 
     await t.step('should preserve readOnly, writeOnly, deprecated flags', () => {
@@ -357,16 +359,16 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.title, 'Email')
-      assertEquals(oasString.description, 'User email address')
-      assertEquals(oasString.format, 'email')
+      assertEquals(oasString.title, new Present('Email'))
+      assertEquals(oasString.description, new Present('User email address'))
+      assertEquals(oasString.format, new Present('email'))
       assertEquals(oasString.nullable, true)
-      assertEquals(oasString.example, 'user@example.com')
-      assertEquals(oasString.default, 'default@example.com')
-      assertEquals(oasString.enums, ['user@example.com', 'admin@example.com', null])
-      assertEquals(oasString.minLength, 5)
-      assertEquals(oasString.maxLength, 255)
-      assertEquals(oasString.pattern, '^[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$')
+      assertEquals(oasString.example, new Present('user@example.com'))
+      assertEquals(oasString.default, new Present('default@example.com'))
+      assertEquals(oasString.enums, new Present(['user@example.com', 'admin@example.com', null]))
+      assertEquals(oasString.minLength, new Present(5))
+      assertEquals(oasString.maxLength, new Present(255))
+      assertEquals(oasString.pattern, new Present('^[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$'))
     })
 
     await t.step('should handle schema with extension fields (x-* properties)', () => {
@@ -384,7 +386,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.description, 'With extensions')
+      assertEquals(oasString.description, new Present('With extensions'))
       assertExists(oasString.extensionFields)
       assertEquals(oasString.extensionFields?.['x-custom-field'], 'custom value')
       assertEquals(oasString.extensionFields?.['x-internal-id'], 123)
@@ -428,7 +430,7 @@ Deno.test('toParsedString', async t => {
           }
         })
 
-        assertEquals(oasString.format, format)
+        assertEquals(oasString.format, new Present(format))
       })
     })
 
@@ -451,7 +453,7 @@ Deno.test('toParsedString', async t => {
 
       // `format` is an open vocabulary: a custom format is preserved as-is and
       // is NOT warned — it is spec-legal, not a deviation.
-      assertEquals(oasString.format, 'custom-format')
+      assertEquals(oasString.format, new Present('custom-format'))
       assertEquals(contextSpy.calls.length, 0)
 
       contextSpy.restore()
@@ -482,16 +484,16 @@ Deno.test('toParsedString', async t => {
         }
       })
 
-      assertEquals(oasString.title, 'Title')
-      assertEquals(oasString.description, 'Description')
-      assertEquals(oasString.format, 'email')
-      assertEquals(oasString.maxLength, 100)
-      assertEquals(oasString.minLength, 1)
-      assertEquals(oasString.pattern, '^[a-z]+$')
+      assertEquals(oasString.title, new Present('Title'))
+      assertEquals(oasString.description, new Present('Description'))
+      assertEquals(oasString.format, new Present('email'))
+      assertEquals(oasString.maxLength, new Present(100))
+      assertEquals(oasString.minLength, new Present(1))
+      assertEquals(oasString.pattern, new Present('^[a-z]+$'))
       assertEquals(oasString.nullable, true)
-      assertEquals(oasString.example, 'example text')
-      assertEquals(oasString.enums, ['a', 'b', 'c', null])
-      assertEquals(oasString.default, 'a')
+      assertEquals(oasString.example, new Present('example text'))
+      assertEquals(oasString.enums, new Present(['a', 'b', 'c', null]))
+      assertEquals(oasString.default, new Present('a'))
       assertEquals(oasString.readOnly, true)
       assertEquals(oasString.writeOnly, false)
       assertEquals(oasString.deprecated, true)
@@ -513,9 +515,9 @@ Deno.test('toParsedString', async t => {
 
       assertEquals(oasString.type, 'string')
       assertEquals(oasString.nullable, undefined)
-      assertEquals(oasString.example, undefined)
-      assertEquals(oasString.enums, undefined)
-      assertEquals(oasString.default, undefined)
+      assertEquals(oasString.example, nothing)
+      assertEquals(oasString.enums, nothing)
+      assertEquals(oasString.default, nothing)
     })
   })
 
@@ -536,8 +538,8 @@ Deno.test('toParsedString', async t => {
         }
       })
 
-      assertEquals(oasString.minLength, 10)
-      assertEquals(oasString.maxLength, 50)
+      assertEquals(oasString.minLength, new Present(10))
+      assertEquals(oasString.maxLength, new Present(50))
     })
 
     await t.step('should handle zero minLength', () => {
@@ -555,7 +557,7 @@ Deno.test('toParsedString', async t => {
         }
       })
 
-      assertEquals(oasString.minLength, 0)
+      assertEquals(oasString.minLength, new Present(0))
     })
   })
 
@@ -583,7 +585,7 @@ Deno.test('toParsedString', async t => {
           }
         })
 
-        assertEquals(oasString.pattern, pattern)
+        assertEquals(oasString.pattern, new Present(pattern))
       })
     })
   })

@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { Method } from '@/types/Method.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -114,21 +116,21 @@ export const toWebhookV3 = ({
           name,
           method,
           operationId,
-          summary: toDescriptiveText({ key: 'summary', value: summary, stackTrail, context }),
+          summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
           tags: parsedTags,
-          description: toDescriptiveText({
+          description: toProse(toDescriptiveText({
             key: 'description',
             value: description,
             stackTrail,
             context
-          }),
+          })),
           parameters: parsedParameters,
           requestBody: parsedRequestBody,
           responses: parsedResponses,
           deprecated,
-          security: parsedSecurity,
+          security: Maybe.fromUndefined(parsedSecurity),
           externalDocs: parsedExternalDocs,
-          servers: parsedServers,
+          servers: Maybe.fromUndefined(parsedServers),
           extensionFields
         },
         context

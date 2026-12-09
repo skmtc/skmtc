@@ -1,3 +1,4 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { Modifiers } from '@/types/Modifiers.ts'
@@ -326,28 +327,31 @@ export type TypeSystemObjectProperties = {
  * ```typescript
  * const emailString: TypeSystemString = {
  *   type: 'string',
- *   format: 'email',
- *   enums: undefined,
+ *   format: new Present('email'),
+ *   enums: nothing,
  *   modifiers: { optional: false, nullable: false }
  * };
  *
  * const statusEnum: TypeSystemString = {
  *   type: 'string',
- *   format: undefined,
- *   enums: ['active', 'inactive', 'pending'],
+ *   format: nothing,
+ *   enums: new Present(['active', 'inactive', 'pending']),
  *   modifiers: { optional: false, nullable: false }
  * };
  * ```
  */
-export type TypeSystemString = {
+export type TypeSystemString<Nullable extends boolean | undefined = boolean | undefined> = {
   /** Discriminator for the string type */
   type: 'string'
-  /** String format specification (email, uuid, date-time, etc.) */
-  format: string | undefined
-  /** Array of allowed enum values */
-  enums: string[] | (string | null)[] | undefined
-  /** Type modifiers (optional, nullable, etc.) */
-  modifiers: Modifiers
+  /** String format specification (email, uuid, date-time, etc.); `nothing` when the schema gives none */
+  format: Maybe<string>
+  /**
+   * The allowed values; `nothing` when the schema allows any string. A `null`
+   * member is allowed only when `Nullable` is true, as on `OasString`.
+   */
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
+  /** Type modifiers (optional, nullable, etc.). `nullable` is the same flag as `Nullable`. */
+  modifiers: Modifiers & { nullable?: Nullable }
   /** Optional generator-specific key for tracking */
   generatorKey?: GeneratorKey
 }

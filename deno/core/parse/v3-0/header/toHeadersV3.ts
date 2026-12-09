@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toExamplesV3 } from '../example/toExamplesV3.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
@@ -102,7 +103,7 @@ const toHeaderV3 = ({
   })
 
   const fields: HeaderFields = {
-    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     required,
     deprecated,
     schema: stackTrail.trace('schema', st =>

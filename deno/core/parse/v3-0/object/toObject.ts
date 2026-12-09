@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasObject } from '@/oas/object/Object.ts'
@@ -77,15 +79,9 @@ type ToParsedObjectArgs<Nullable extends boolean | undefined> = {
   stackTrail: StackTrail
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
-  enums: Nullable extends true
-    ? (Record<string, unknown> | null)[] | undefined
-    : Record<string, unknown>[] | undefined
-  defaultValue: Nullable extends true
-    ? Record<string, unknown> | null | undefined
-    : Record<string, unknown> | undefined
+  example: (Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>) | undefined
+  enums: (Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]) | undefined
+  defaultValue: (Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>) | undefined
 }
 
 const toParsedObject = <Nullable extends boolean | undefined>({
@@ -126,14 +122,14 @@ const toParsedObject = <Nullable extends boolean | undefined>({
     () =>
       new OasObject<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           externalDocs: stackTrail.trace('externalDocs', st =>
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),
           nullable,
-          example,
-          enums,
+          example: Maybe.fromUndefined(example),
+          enums: Maybe.fromUndefined(enums),
           properties: stackTrail.trace('properties', st =>
             toOptionalSchemasV3({
               schemas: properties,
@@ -142,13 +138,13 @@ const toParsedObject = <Nullable extends boolean | undefined>({
             })
           ),
           required,
-          maxProperties,
-          minProperties,
+          maxProperties: Maybe.fromUndefined(maxProperties),
+          minProperties: Maybe.fromUndefined(minProperties),
           additionalProperties: stackTrail.trace('additionalProperties', st =>
             toAdditionalPropertiesV3({ additionalProperties, stackTrail: st, context })
           ),
           extensionFields,
-          default: defaultValue,
+          default: Maybe.fromUndefined(defaultValue),
           deprecated,
           readOnly,
           writeOnly

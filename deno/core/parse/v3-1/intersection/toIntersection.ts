@@ -1,3 +1,6 @@
+import { isNonNullJsonValue } from '@/types/JsonValue.ts'
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
@@ -41,8 +44,8 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
     context,
     parent: value,
     nullable,
-    check: isPresent,
-    toMessage: item => `Removed invalid example. Expected a non-null value, got: ${item}`,
+    check: isNonNullJsonValue,
+    toMessage: item => `Removed invalid example. Expected a JSON value that is not null, got: ${item}`,
     stackTrail
   })
 
@@ -51,8 +54,8 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
     context,
     parent: value,
     nullable,
-    check: isPresent,
-    toMessage: item => `Removed invalid default. Expected a non-null value, got: ${item}`,
+    check: isNonNullJsonValue,
+    toMessage: item => `Removed invalid default. Expected a JSON value that is not null, got: ${item}`,
     stackTrail
   })
 
@@ -79,8 +82,8 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
     () =>
       new OasIntersection(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           externalDocs: stackTrail.trace('externalDocs', st =>
             toExternalDocs({ externalDocs, stackTrail: st, context })
           ),
@@ -88,9 +91,9 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
           readOnly,
           writeOnly,
           deprecated,
-          default: defaultValue,
+          default: Maybe.fromUndefined(defaultValue),
           members: membersParsed,
-          example,
+          example: Maybe.fromUndefined(example),
           extensionFields
         },
         context
@@ -99,5 +102,5 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
 }
 
 // A value matches every member, so without resolving them the most we can
-// check is that a present default/example is not `null` on a non-nullable schema.
-const isPresent = (value: unknown): value is NonNullable<unknown> => value !== null && value !== undefined
+// check is that a present default/example is JSON, and is not `null` on a
+// non-nullable schema.

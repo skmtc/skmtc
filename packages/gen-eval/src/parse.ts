@@ -311,10 +311,17 @@ const parseFile = (path: string, genDir: string): FileFacts => {
 
       const methods: string[] = []
       for (const member of node.members) {
+        // A `static` member is not part of the instance lifecycle: the naming
+        // statics and a part's `from` (its smart constructor) are statics. The
+        // `skmtc/method-discipline` lint rule leaves them out the same way.
+        const isStatic = ts.canHaveModifiers(member) &&
+          (ts.getModifiers(member) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)
+
         if (
-          ts.isMethodDeclaration(member) ||
-          ts.isGetAccessor(member) ||
-          ts.isSetAccessor(member)
+          !isStatic &&
+          (ts.isMethodDeclaration(member) ||
+            ts.isGetAccessor(member) ||
+            ts.isSetAccessor(member))
         ) {
           methods.push(member.name.getText(sourceFile))
         }

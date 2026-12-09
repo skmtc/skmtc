@@ -237,8 +237,8 @@ class SchemasOnRead {
     this.#source = source
     this.#reach = reach
 
-    const record = document.components?.schemas ?? {}
-    const names = document.components?.toSchemasRefNames() ?? []
+    const record = document.components.schemas
+    const names = document.components.toSchemasRefNames()
 
     this.#names = new Set(names)
 

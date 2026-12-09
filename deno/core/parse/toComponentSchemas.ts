@@ -2,6 +2,7 @@
  * The component schemas of a document, as pass 1 keeps them. Internal:
  * `mod.ts` does not list this file.
  */
+import { nothing } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
@@ -18,7 +19,7 @@ import { isPlannedParse } from '@/oas/document/documentSource.ts'
  * (`BuiltOnRead.start`) replaces it, so no projection static or generator
  * reads it.
  */
-export const parsedSchemaMark: OasUnknown = new OasUnknown()
+export const parsedSchemaMark: OasUnknown = new OasUnknown({ title: nothing, description: nothing, example: nothing })
 
 type ToSchemaArgs = {
   schema: OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject

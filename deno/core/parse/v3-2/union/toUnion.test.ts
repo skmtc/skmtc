@@ -6,6 +6,7 @@ import { OasUnion } from '@/oas/union/Union.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
+import { Present } from '@/dsl/Nothing.ts'
 
 const stringMembers = () => [{ type: 'string' }] as OpenAPIV3.SchemaObject[]
 
@@ -21,7 +22,7 @@ Deno.test('toUnion - basic anyOf union type', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ members: [new OasString()] }))
+  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }))
 })
 
 Deno.test('toUnion - allows default:null on a nullable union', () => {
@@ -41,7 +42,7 @@ Deno.test('toUnion - allows default:null on a nullable union', () => {
 
   assertEquals(
     oasUnion,
-    new OasUnion({ members: [new OasString()], nullable: true, default: null })
+    new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)], nullable: true, default: new Present(null) })
   )
 })
 
@@ -58,7 +59,7 @@ Deno.test('toUnion - keeps a non-null default value', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ members: [new OasString()], default: 'hello' }))
+  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)], default: new Present('hello') }))
 })
 
 Deno.test('toUnion - rejects null default on a non-nullable union', () => {
@@ -75,7 +76,7 @@ Deno.test('toUnion - rejects null default on a non-nullable union', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ members: [new OasString()] }))
+  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -96,7 +97,7 @@ Deno.test('toUnion - validates the nullable flag', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ members: [new OasString()] }))
+  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })

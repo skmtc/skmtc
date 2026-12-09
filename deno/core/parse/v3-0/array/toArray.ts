@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from '@/oas/array/Array.ts'
 import { toSchemaV3 } from '@/parse/v3-0/schema/toSchemasV3.ts'
@@ -138,9 +140,9 @@ type ToParsedArrayArgs<Nullable extends boolean | undefined> = {
   stackTrail: StackTrail
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
-  enums: Nullable extends true ? (unknown[] | null)[] | undefined : unknown[] | undefined
-  defaultValue: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  example: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
+  enums: (Nullable extends true ? (unknown[] | null)[] : unknown[]) | undefined
+  defaultValue: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
 }
 
 export const toParsedArray = <Nullable extends boolean | undefined>({
@@ -186,10 +188,10 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
     () =>
       new OasArray(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
-          defaultValue,
+          defaultValue: Maybe.fromUndefined(defaultValue),
           items: stackTrail.trace('items', st => {
             // An array schema with no `items` is invalid OAS but must not
             // kill the run (fail open): log the issue and treat the items
@@ -210,11 +212,11 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
             return toSchemaV3({ schema: items, stackTrail: st, context })
           }),
           extensionFields,
-          example,
+          example: Maybe.fromUndefined(example),
           uniqueItems,
-          maxItems,
-          minItems,
-          enums,
+          maxItems: Maybe.fromUndefined(maxItems),
+          minItems: Maybe.fromUndefined(minItems),
+          enums: Maybe.fromUndefined(enums),
           readOnly,
           writeOnly,
           deprecated

@@ -8,7 +8,15 @@
 
 import { fromFileUrl } from '@std/path'
 import * as log from '@std/log'
-import { type OasRef, type OasSchema, ParseContext, StackTrail } from '@skmtc/core'
+import {
+  type Maybe,
+  Nothing,
+  type OasRef,
+  type OasSchema,
+  ParseContext,
+  StackTrail
+} from '@skmtc/core'
+import { toJsonSchema } from '../core/test/toJsonSchema.ts'
 import { isRecord } from './api-surface.ts'
 import { mapSchemas } from './openapi-grid-rules.ts'
 
@@ -39,6 +47,9 @@ export type CoreDocument = {
 }
 
 type Schema = OasSchema | OasRef<'schema'>
+
+/** `undefined` for `nothing`: JSON would write `nothing` as `{}`. */
+const omitNothing = <T>(value: Maybe<T>): T | undefined => value.valueOr(undefined)
 
 const toProperties = (properties: Record<string, Schema>): Record<string, unknown> =>
   Object.fromEntries(
@@ -71,7 +82,7 @@ export const toCoreJson = (schema: Schema): Record<string, unknown> => {
   switch (schema.type) {
     case 'object': {
       const { nullable, properties, required, enums, minProperties, maxProperties } = schema
-      const schemas = Object.entries(properties ?? {}).flatMap(
+      const schemas = Object.entries(properties).flatMap(
         ([name, property]): [string, Schema][] =>
           property.type === 'custom' ? [] : [[name, property]]
       )
@@ -80,15 +91,15 @@ export const toCoreJson = (schema: Schema): Record<string, unknown> => {
         type: 'object',
         nullable,
         properties: toProperties(Object.fromEntries(schemas)),
-        required,
-        enum: enums,
-        minProperties,
-        maxProperties,
+        required: required.length > 0 ? required : undefined,
+        enum: omitNothing(enums),
+        minProperties: omitNothing(minProperties),
+        maxProperties: omitNothing(maxProperties),
         additionalProperties: toAdditionalProperties(schema.additionalProperties)
       }
     }
     case 'array':
-      return { ...schema.toJsonSchema({ resolve: false }), items: toCoreJson(schema.items) }
+      return { ...toJsonSchema(schema), items: toCoreJson(schema.items) }
     case 'union':
       return { nullable: schema.nullable, anyOf: schema.members.map(toCoreJson) }
     case 'intersection':
@@ -96,7 +107,7 @@ export const toCoreJson = (schema: Schema): Record<string, unknown> => {
     case 'unknown':
       return {}
     default:
-      return { ...schema.toJsonSchema({ resolve: false }) }
+      return { ...toJsonSchema(schema) }
   }
 }
 
@@ -109,7 +120,7 @@ const hasAnnotation = (schema: Schema, annotation: Annotation): boolean => {
   const key = annotation === 'default' && schema.type === 'array' ? 'defaultValue' : annotation
   const value: unknown = Reflect.get(schema, key)
 
-  if (value !== undefined && value !== false) {
+  if (value !== undefined && value !== false && !Nothing.is(value)) {
     return true
   }
 
@@ -147,7 +158,7 @@ const parse = (input: ParseArgs): CoreDocument => {
     throw new Error('expected an OpenAPI document')
   }
 
-  const schemas = Object.entries(parsed.value.components?.schemas ?? {})
+  const schemas = Object.entries(parsed.value.components.schemas)
 
   return {
     schemas: Object.fromEntries(schemas.map(([name, schema]) => [name, toCoreSchema(schema)])),

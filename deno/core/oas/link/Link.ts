@@ -1,7 +1,8 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 
 /**
  * Constructor fields for {@link OasLink}.
@@ -12,15 +13,15 @@ export type LinkFields = {
   /** The name of an existing, resolvable OAS operation */
   operationId?: string
   /** A map of parameter names to values or runtime expressions passed to the linked operation */
-  parameters?: Record<string, unknown>
+  parameters?: Readonly<Record<string, unknown>>
   /** A value or runtime expression to use as the request body when calling the linked operation */
   requestBody?: unknown
   /** A description of the link */
-  description?: string
+  description: Maybe<string>
   /** A server to use for the linked operation */
   server?: OasServer
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -34,40 +35,49 @@ export type LinkFields = {
  *
  * @example
  * ```typescript
- * import { OasLink } from '@skmtc/core';
+ * import { OasLink, Present } from '@skmtc/core';
  *
  * const getUserByUserId = new OasLink({
+ *   ...OasLink.filler,
  *   operationId: 'getUser',
  *   parameters: { userId: '$response.body#/id' },
- *   description: 'The `id` of the created user is the `userId` of GET /users/{userId}'
+ *   description: new Present('The `id` of the created user is the `userId` of GET /users/{userId}')
  * });
  * ```
  */
 export class OasLink {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'link' = 'link'
   /** A URI reference to a target operation */
   operationRef: string | undefined
   /** The `operationId` of a target operation */
   operationId: string | undefined
   /** Parameter values or runtime expressions for the target operation */
-  parameters: Record<string, unknown> | undefined
+  parameters: Readonly<Record<string, unknown>>
   /** The request body value or runtime expression for the target operation */
   requestBody: unknown
   /** A description of the link */
-  description: string | undefined
+  description: Maybe<string>
   /** A server to use for the target operation */
   server: OasServer | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: LinkFields) {
     this.operationRef = fields.operationRef
     this.operationId = fields.operationId
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? emptyRecord
     this.requestBody = fields.requestBody
     this.description = fields.description
     this.server = fields.server
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /** Returns true if object is a reference */
@@ -92,16 +102,5 @@ export class OasLink {
 
   resolveOnce(): OasLink {
     return this
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.LinkObject {
-    return {
-      operationRef: this.operationRef,
-      operationId: this.operationId,
-      parameters: this.parameters,
-      requestBody: this.requestBody,
-      description: this.description,
-      server: this.server?.toJsonSchema(options)
-    }
   }
 }

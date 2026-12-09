@@ -16,6 +16,7 @@ import {
   decapitalize,
   emptyEnrichmentSchema,
   isEmpty,
+  Maybe,
   OasVoid,
   StackTrail,
   toArtifacts,
@@ -80,8 +81,8 @@ type ValueArgs<Schema> = {
 
 class WorkString extends TsSnippet {
   type = 'string' as const
-  format: string | undefined
-  enums: string[] | (string | null)[] | undefined
+  format: Maybe<string>
+  enums: Maybe<string[] | (string | null)[]>
   modifiers: Modifiers
 
   constructor({ context, generatorKey, modifiers, schema }: ValueArgs<OasString>) {
@@ -93,9 +94,11 @@ class WorkString extends TsSnippet {
   }
 
   override toString(): string {
-    const members = this.enums?.map(value => JSON.stringify(value))
+    const type = this.enums
+      .map(values => `(${values.map(value => JSON.stringify(value)).join(' | ')})`)
+      .valueOr('string')
 
-    return applyModifiers(members ? `(${members.join(' | ')})` : 'string', this.modifiers)
+    return applyModifiers(type, this.modifiers)
   }
 }
 
@@ -251,13 +254,13 @@ type WorkPropertiesArgs = {
   context: GenerateContextType
   destinationPath: string
   generatorKey: GeneratorKey
-  properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>
-  required: string[]
+  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>
+  required: readonly string[]
 }
 
 class WorkProperties extends TsSnippet {
   properties: Record<string, TypeSystemValue>
-  required: string[]
+  required: readonly string[]
 
   constructor(args: WorkPropertiesArgs) {
     const { context, destinationPath, generatorKey, properties, required } = args
@@ -398,7 +401,12 @@ const toWorkValue: SchemaToValueFn = args => {
   const modifiers: Modifiers = {
     required,
     nullable: 'nullable' in schema ? schema.nullable : undefined,
-    description: 'description' in schema ? schema.description : undefined
+    description:
+      schema.type === 'ref'
+        ? Maybe.fromUndefined(schema.description)
+        : 'description' in schema
+          ? schema.description
+          : undefined
   }
   const shared = { context, destinationPath, generatorKey, modifiers }
 

@@ -1,15 +1,16 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 
 /**
  * Constructor fields for {@link OasExample}.
  */
 export type ExampleFields = {
   /** Short summary of the example */
-  summary?: string
+  summary: Maybe<string>
   /** Longer description of the example */
-  description?: string
+  description: Maybe<string>
   /** The example value — absent when the example is given as an `externalValue` */
   value?: unknown
   /** The example as data that is valid against its schema (OpenAPI 3.2) */
@@ -19,7 +20,7 @@ export type ExampleFields = {
   /** The external value of the example */
   externalValue?: string
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -31,16 +32,25 @@ export type ExampleFields = {
  * form in `serializedValue`.
  */
 export class OasExample {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    summary: nothing,
+    description: nothing
+  })
+
   /** Static identifier property for OasExample */
   oasType: 'example' = 'example'
   /** @internal */
-  summary?: string
-  description?: string
+  summary: Maybe<string>
+  description: Maybe<string>
   value?: unknown
   dataValue?: unknown
   serializedValue?: string
   externalValue?: string
-  extensionFields?: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: ExampleFields) {
     this.summary = fields.summary
@@ -49,7 +59,7 @@ export class OasExample {
     this.dataValue = fields.dataValue
     this.serializedValue = fields.serializedValue
     this.externalValue = fields.externalValue
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /** Returns true if object is a reference */
@@ -74,20 +84,5 @@ export class OasExample {
 
   resolveOnce(): OasExample {
     return this
-  }
-
-  toJsonSchema(
-    _options: ToJsonSchemaOptions
-  ): OpenAPIV3.ExampleObject & { dataValue?: unknown; serializedValue?: string } {
-    return {
-      summary: this.summary,
-      description: this.description,
-      value: this.value,
-      ...(this.dataValue !== undefined ? { dataValue: this.dataValue } : {}),
-      ...(this.serializedValue !== undefined ? { serializedValue: this.serializedValue } : {}),
-      // Without this an `externalValue`-only example round-trips to an Example
-      // Object holding neither an inline value nor a pointer to one.
-      externalValue: this.externalValue
-    }
   }
 }

@@ -96,10 +96,10 @@ class UnionAwareModel extends ModelBase {
 const buildContext = (schemaNames: string[]) => {
   const document = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({
-      schemas: Object.fromEntries(schemaNames.map(name => [name, new OasString({})]))
+      schemas: Object.fromEntries(schemaNames.map(name => [name, new OasString(OasString.filler)]))
     })
   })
 

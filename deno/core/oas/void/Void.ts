@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -7,9 +9,9 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type VoidFields = {
   /** A short summary of the void schema */
-  title?: string
+  title: Maybe<string>
   /** A description of what the void represents */
-  description?: string
+  description: Maybe<string>
 }
 
 /**
@@ -34,11 +36,12 @@ export type VoidFields = {
  *
  * @example Basic void schema for empty responses
  * ```typescript
- * import { OasVoid } from '@skmtc/core';
+ * import { OasVoid, Present } from '@skmtc/core';
  *
  * const emptyResponse = new OasVoid({
- *   title: 'No Content',
- *   description: 'Operation completed successfully with no response body'
+ *   ...OasVoid.filler,
+ *   title: new Present('No Content'),
+ *   description: new Present('Operation completed successfully with no response body')
  * });
  *
  * // Used for HTTP 204 No Content responses
@@ -48,24 +51,27 @@ export type VoidFields = {
  * ```typescript
  * const voidSchema = OasVoid.empty();
  *
- * // Equivalent to new OasVoid({})
+ * // Equivalent to new OasVoid(OasVoid.filler)
  * // Commonly used as a fallback or placeholder
  * ```
  *
  * @example In operation responses
  * ```typescript
  * const deleteOperation = new OasOperation({
+ *   ...OasOperation.filler,
  *   path: '/users/{id}',
  *   method: 'delete',
  *   responses: {
  *     '204': new OasResponse({
- *       description: 'User deleted successfully',
+ *       ...OasResponse.filler,
+ *       description: new Present('User deleted successfully'),
  *       content: {
  *         // No content for successful deletion
  *       }
  *     }),
  *     '404': new OasResponse({
- *       description: 'User not found'
+ *       ...OasResponse.filler,
+ *       description: new Present('User not found')
  *     })
  *   }
  * });
@@ -88,10 +94,12 @@ export type VoidFields = {
  * @example In optional object properties
  * ```typescript
  * const userProfile = new OasObject({
+ *   ...OasObject.filler,
  *   properties: {
- *     name: new OasString({ description: 'User name' }),
+ *     name: new OasString({ ...OasString.filler, description: new Present('User name') }),
  *     avatar: new OasString({
- *       description: 'Avatar URL',
+ *       ...OasString.filler,
+ *       description: new Present('Avatar URL'),
  *       nullable: true
  *     }),
  *     // Some properties might be processed as void if not defined
@@ -106,20 +114,23 @@ export type VoidFields = {
  *
  * // DELETE - Resource removal
  * const deleteResponse = new OasVoid({
- *   title: 'Deletion Successful',
- *   description: 'Resource was successfully deleted'
+ *   ...OasVoid.filler,
+ *   title: new Present('Deletion Successful'),
+ *   description: new Present('Resource was successfully deleted')
  * });
  *
  * // PUT - Update with no response body
  * const updateResponse = new OasVoid({
- *   title: 'Update Successful',
- *   description: 'Resource was successfully updated'
+ *   ...OasVoid.filler,
+ *   title: new Present('Update Successful'),
+ *   description: new Present('Resource was successfully updated')
  * });
  *
  * // POST - Action with no return value
  * const actionResponse = new OasVoid({
- *   title: 'Action Completed',
- *   description: 'Action was successfully performed'
+ *   ...OasVoid.filler,
+ *   title: new Present('Action Completed'),
+ *   description: new Present('Action was successfully performed')
  * });
  * ```
  *
@@ -141,6 +152,15 @@ export type VoidFields = {
  */
 export class OasVoid extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -152,20 +172,20 @@ export class OasVoid extends OasBase {
   /**
    * A short summary of the value.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the value.
    */
-  description: string | undefined
+  description: Maybe<string>
 
-  constructor(fields: VoidFields = {}, context?: ParseContextType) {
+  constructor(fields: VoidFields, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
   }
 
   static empty(): OasVoid {
-    return new OasVoid()
+    return new OasVoid({ title: nothing, description: nothing })
   }
 
   isRef(): this is OasRef<'schema'> {

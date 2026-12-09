@@ -45,6 +45,10 @@ artifact paths goes through these — never re-implement the strip):
   as its largest key. `toRecordForKeys(keys)` picks it only when a key
   is an array index (`isArrayIndex`), and a plain `{}` otherwise; the
   parsed responses use it.
+- `emptyRecord`, `emptyArray` (`empty.ts`) — the one frozen empty record
+  and the one frozen empty array that the OAS node classes hold for a
+  collection the document leaves out. A new `{}` or `[]` for each instance
+  costs about 60 bytes, which was 19% to 27% of a parsed model.
 - `isDeepEqual(left, right)` — equality by content, for the Drivers'
   caller options and the keywords next to a reference.
 - `getPath(value, path)` — a read by literal keys; behind

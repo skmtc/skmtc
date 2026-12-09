@@ -1,10 +1,11 @@
+import { nothing, Present, Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isNumberValue, isNumberFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OpenAPIV3 } from 'openapi-types'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -15,29 +16,29 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type NumberFields<Nullable extends boolean | undefined> = {
   /** A short summary of the number schema */
-  title?: string
+  title: Maybe<string>
   /** A description of the number schema */
-  description?: string
+  description: Maybe<string>
   /** Whether the number value can be null */
   nullable?: Nullable
   /** Default value for the number (null allowed if Nullable is true) */
-  default?: Nullable extends true ? number | null | undefined : number | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the number (null allowed if Nullable is true) */
-  example?: Nullable extends true ? number | null | undefined : number | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
-  enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** The format of the number (float or double precision) */
-  format?: 'float' | 'double'
+  format: Maybe<'float' | 'double'>
   /** Value must be a multiple of this number */
-  multipleOf?: number
+  multipleOf: Maybe<number>
   /** Maximum value allowed (inclusive by default) */
-  maximum?: number
+  maximum: Maybe<number>
   /** Whether the maximum value is exclusive */
   exclusiveMaximum?: boolean
   /** Minimum value allowed (inclusive by default) */
-  minimum?: number
+  minimum: Maybe<number>
   /** Whether the minimum value is exclusive */
   exclusiveMinimum?: boolean
   /** Whether the number is read-only */
@@ -59,6 +60,22 @@ export type NumberFields<Nullable extends boolean | undefined> = {
  */
 export class OasNumber<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    default: nothing,
+    example: nothing,
+    enums: nothing,
+    format: nothing,
+    multipleOf: nothing,
+    maximum: nothing,
+    minimum: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -70,53 +87,53 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A short summary of the number.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * The default value of the number.
    */
-  default: Nullable extends true ? number | null | undefined : number | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /**
    * A description of the number.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
   nullable: Nullable | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the number.
    */
-  example: Nullable extends true ? number | null | undefined : number | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /**
    * An array of allowed values for the number.
    */
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /**
    * The format of the number.
    */
-  format: 'float' | 'double' | undefined
+  format: Maybe<'float' | 'double'>
   /**
    * The multiple of the number.
    */
-  multipleOf: number | undefined
+  multipleOf: Maybe<number>
   /**
    * The maximum value of the number.
    */
-  maximum: number | undefined
+  maximum: Maybe<number>
   /**
    * Whether the maximum value is exclusive.
    */
-  exclusiveMaximum: boolean | undefined
+  exclusiveMaximum: boolean
   /**
    * The minimum value of the number.
    */
-  minimum: number | undefined
+  minimum: Maybe<number>
   /**
    * Whether the minimum value is exclusive.
    */
-  exclusiveMinimum: boolean | undefined
+  exclusiveMinimum: boolean
   /**
    * Whether the number is read-only.
    */
@@ -136,21 +153,21 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: NumberFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: NumberFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.nullable = fields.nullable
     this.default = fields.default
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.enums = fields.enums
     this.format = fields.format
     this.multipleOf = fields.multipleOf
     this.maximum = fields.maximum
-    this.exclusiveMaximum = fields.exclusiveMaximum
+    this.exclusiveMaximum = fields.exclusiveMaximum ?? false
     this.minimum = fields.minimum
-    this.exclusiveMinimum = fields.exclusiveMinimum
+    this.exclusiveMinimum = fields.exclusiveMinimum ?? false
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
@@ -181,15 +198,15 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasNumber<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isNumberValue) ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isNumberValue, nullable)).or(this.example),
       nullable,
-      default: toSiblingValue(ref?.default, isNumberValue) ?? this.default,
-      enums: toSiblingEnums(ref?.enums, isNumberValue, nullable) ?? this.enums,
-      format: toSiblingValue(ref?.format, isNumberFormat) ?? this.format,
-      multipleOf: ref?.multipleOf ?? this.multipleOf,
-      maximum: ref?.maximum ?? this.maximum,
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isNumberValue, nullable)).or(this.default),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isNumberValue, nullable)).or(this.enums),
+      format: isNumberFormat(ref?.format) ? new Present(ref.format) : this.format,
+      multipleOf: Maybe.fromUndefined(ref?.multipleOf).or(this.multipleOf),
+      maximum: Maybe.fromUndefined(ref?.maximum).or(this.maximum),
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
-      minimum: ref?.minimum ?? this.minimum,
+      minimum: Maybe.fromUndefined(ref?.minimum).or(this.minimum),
       exclusiveMinimum: ref?.exclusiveMinimum ?? this.exclusiveMinimum,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
@@ -213,23 +230,4 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     return this
   }
 
-  // deno-lint-ignore no-unused-vars
-  toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'number',
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      example: this.example,
-      enum: this.enums,
-      format: this.format,
-      multipleOf: this.multipleOf,
-      maximum: this.maximum,
-      exclusiveMaximum: this.exclusiveMaximum,
-      minimum: this.minimum,
-      exclusiveMinimum: this.exclusiveMinimum,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly
-    }
-  }
 }

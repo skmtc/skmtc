@@ -144,8 +144,9 @@ All are `Stringable`, and all join at render.
   `List.fromKeys(record).toObject(fn)`, `new List(values, { separator,
   bookends, skipEmpty })`. Build a `List` in the constructor: the lint
   rule `skmtc/tostring-purity` reports `new List(…)` in `toString()`.
-  A `List` leaves out an item that is `undefined`. It keeps an item
-  that renders `''`, and `skipEmpty` acts on an empty list only.
+  A `List` leaves out an item that is `undefined` or `nothing`, with its
+  separator. It keeps an item that renders `''`, and `skipEmpty` acts on
+  an empty list only.
 - `FunctionParameter({ typeDefinition, destructure, required, skipEmpty })`
   — one object, four readings: `toString()` (declaration), `toInbound()`
   (call site), `toPropertyList()` (the variables), `hasProperty(name)`.
@@ -176,7 +177,7 @@ hand-roll keyword lists yourself:
 | a property access | `handlePropertyName(name, parent)` |
 | a destructured property that is not a parameter | `sanitize` for the key (`type: 'property'`) and for the variable (`type: 'variable'`): `class: classValue`. Choose the case of the variable first. |
 | a string literal | `toStringLiteral(value)`, never `'${value}'` or `"${value}"` |
-| a JSDoc comment | `withDescription(value, { description })`: escapes `*/` |
+| a JSDoc comment | `withDescription(value, { description })`: escapes `*/`. Give it the `description` as core has it: `nothing` adds no comment |
 | a regex that matches exact text | `escapeRegExpText(text)` |
 | a regex for any string except some names | `toAnyStringExceptPattern({ names })` |
 | a regex literal in code | `toRegExpLiteral(source, flags?)` |

@@ -13,6 +13,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 const ok = (schema: unknown) => ({ '200': { description: 'ok', content: { 'application/json': { schema } } } })
 const text = { type: 'string' }
@@ -188,7 +189,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const example = toOperation('/disks/{diskId}')?.toSuccessResponse()?.resolve().content?.['application/json']?.examples?.reused
     assert(example?.isRef())
     assertEquals(example.refName, 'created')
-    assertEquals(example.resolve().summary, 'A new account')
+    assertEquals(example.resolve().summary, new Present('A new account'))
     assertEquals(issues.filter(issue => issue.message.includes('examples/created')), [])
   })
 

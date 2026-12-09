@@ -1,5 +1,6 @@
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
 
 /**
@@ -9,12 +10,12 @@ import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
  * including URL, description, variables, and extension fields.
  */
 export type ServerFields = {
-  description?: string | undefined
+  description: Maybe<string>
   /** Name that identifies the server (OpenAPI 3.2) */
   name?: string | undefined
   url: string
-  variables?: Record<string, OasServerVariable> | undefined
-  extensionFields?: Record<string, unknown>
+  variables?: Readonly<Record<string, OasServerVariable>> | undefined
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -28,43 +29,55 @@ export type ServerFields = {
  * @example Basic server
  * ```typescript
  * const server = new OasServer({
+ *   ...OasServer.filler,
  *   url: 'https://api.example.com/v1',
- *   description: 'Production API server'
+ *   description: new Present('Production API server')
  * });
  * ```
  *
  * @example Server with variables
  * ```typescript
  * const server = new OasServer({
+ *   ...OasServer.filler,
  *   url: 'https://{environment}.example.com/{version}',
- *   description: 'Configurable API server',
+ *   description: new Present('Configurable API server'),
  *   variables: {
  *     environment: new OasServerVariable({
+ *       ...OasServerVariable.filler,
  *       enum: ['api', 'staging', 'dev'],
  *       default: 'api',
- *       description: 'API environment'
+ *       description: new Present('API environment')
  *     }),
  *     version: new OasServerVariable({
+ *       ...OasServerVariable.filler,
  *       default: 'v1',
- *       description: 'API version'
+ *       description: new Present('API version')
  *     })
  *   }
  * });
  * ```
  */
 export class OasServer {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   /** Type identifier for this OAS server */
   oasType: 'server' = 'server'
   /** Human-readable description of the server */
-  description: string | undefined
+  description: Maybe<string>
   /** Name that identifies the server (OpenAPI 3.2) */
   name: string | undefined
   /** Server URL with optional variable templating */
   url: string
   /** Variable definitions for URL templating */
-  variables: Record<string, OasServerVariable> | undefined
+  variables: Readonly<Record<string, OasServerVariable>>
   /** Custom extension fields (x-* properties) */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * Creates a new OasServer instance.
    *
@@ -74,8 +87,8 @@ export class OasServer {
     this.description = fields.description
     this.name = fields.name
     this.url = fields.url
-    this.variables = fields.variables
-    this.extensionFields = fields.extensionFields
+    this.variables = fields.variables ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /**
@@ -103,20 +116,5 @@ export class OasServer {
    */
   resolveOnce(): OasServer {
     return this
-  }
-
-  /**
-   * Converts this OAS server to an OpenAPI v3 JSON schema representation.
-   *
-   * @param _options - Conversion options (currently unused for server objects)
-   * @returns OpenAPI v3 server object with URL, description, variables and, when set, name
-   */
-  toJsonSchema(_options: ToJsonSchemaOptions): OpenAPIV3.ServerObject & { name?: string } {
-    return {
-      description: this.description,
-      ...(this.name !== undefined ? { name: this.name } : {}),
-      url: this.url,
-      variables: this.variables
-    }
   }
 }

@@ -1,8 +1,9 @@
 # Producers
 
 How to split output into producers. Each rule shows the form that goes
-wrong and the form to write. The wrong forms come from real generators
-that passed lint and tests.
+wrong and the form to write. Some rules also show the form that went
+too far: the rule was followed past the point where it helps. All of
+these forms come from real generators that passed lint and tests.
 
 ## From output to producers
 
@@ -89,6 +90,39 @@ change.
 
 Ask of each field: "Is this a thing in the output?" `summary`,
 `options` and `action` are. `chain`, `parts` and `calls` are not.
+
+**Too far.** Each call of the chain is a class, also a call that is the
+same in each file and is always there:
+
+```ts
+class CliSortHelp extends TsSnippet {
+  override toString(): string {
+    return '.configureHelp({ sortSubcommands: true })'
+  }
+}
+```
+
+The parent then has a field, a `new CliSortHelp({ context })` and a
+`${this.sortHelp}` for a line that never changes. Write the line in the
+parent's template. A call with one fact that is always there is the same
+case: keep the fact as a field of the parent, and write
+`.version(${JSON.stringify(this.version)})` in its template.
+
+A part gets a producer when a template line cannot do its job:
+
+- The part is made from a value that can be absent:
+  `summary.map((text) => new CliSummary({ context, text }))`.
+- The part repeats: an option, an entry, a step.
+- The part has kinds (rule 4).
+- The part registers an import.
+
+A call that depends on one yes or no, and has no other content, is a
+ternary in the template: `${this.hidden ? '.hideHelp()' : ''}`.
+
+A line of a template is output text. `new Command('${this.cliName}')`
+in a template writes those words into the generated file. A
+`toString()` builds no producer, registers nothing and inserts nothing:
+the engine calls it when it writes the files, after generation.
 
 ## 2. The constructor builds the parts, and `toString()` outputs them
 
@@ -190,7 +224,8 @@ this.response = response === null
 
 A real list has items of one kind, in a number the document sets:
 properties, parameters, entries, steps. Build it in the constructor.
-`List` leaves out an item that is `undefined`.
+`List` leaves out an item that is `undefined`. The `List` of
+`@skmtc/core` leaves out an item that is `nothing`.
 
 ```ts
 this.entries = List.toObject(names.map((name) => new HeaderEntry({ context, name })))
@@ -249,9 +284,41 @@ the large constructor of rule 1.
 (`new Constraint({ keyword: 'minLength', value })`), and
 `Constraint.toString()` writes the wording.
 
-Test a value for absence with `!== undefined && !== null`. A truthiness
-test (`x ? … : ''`, `x || undefined`) leaves out `minimum: 0`,
-`default: false` and `title: ""`, which must render.
+Core gives each keyword and text that the document can leave out as a
+`Maybe<T>`: a `Present` that holds the value, or `nothing`. A `title`,
+`description` or `summary` that is empty is `nothing`, and core removes
+the whitespace around a text.
+
+Do not test a `Maybe`. Call one of its three methods:
+
+| You want | Write |
+|---|---|
+| A part that exists only when the value does | `schema.minimum.map((value) => new Constraint({ context, name: 'gte', value }))` |
+| A second source when the first is absent | `operation.summary.or(operation.description)` |
+| A plain value in each case | `schema.enums.map((values) => values.length).valueOr(0)` |
+
+- `map` calls its function for a present value only. Thus the
+  constructor of the part runs, and registers its imports, only when
+  the part exists.
+- When the function gives `nothing`, `map` gives `nothing`. Put a
+  condition on the value inside the function:
+  `text.map((text) => (text.length > 80 ? nothing : new Label({ context, text })))`.
+- A snippet is a `Maybe` of its own class. A condition of your own
+  needs no wrapper: `this.force = confirm ? new ForceOption({ context }) : nothing`
+  is a `Maybe<ForceOption>`.
+- For a value of your own that can be `undefined`, such as an
+  enrichment, start with `Maybe.fromUndefined(value)`.
+- A `Maybe` renders in a template: `nothing` writes `''`. The `List` of
+  `@skmtc/core` leaves out an item that is `nothing`, with its separator.
+
+**Wrong.** A truthiness test (`x ? … : ''`, `x || undefined`), `??`,
+`=== undefined`, `typeof x` or `Array.isArray(x)` on a `Maybe`. A
+`Present` and `nothing` are objects, so each of these compiles and gives
+the wrong answer. A truthiness test on the plain value is wrong too: it
+leaves out `minimum: 0` and `default: false`, which must render.
+
+When a class must read the value itself, such as a ts-pattern arm on
+`enums`, the value is in `inner`: `{ enums: { inner: P.array() } }`.
 
 ## 9. One class reads the document for several producers
 
@@ -267,6 +334,53 @@ holds what the document says about a parameter.
 Two constructors went from complexity 32 and 31 to 9 with this shape,
 and the output did not change.
 
+**Too far.** A constructor is over the limit, and one calculation moves
+out of it into a class of its own:
+
+```ts
+class MergedOverrides<Override extends object> {
+  byName: Record<string, Override>
+
+  constructor({ lower = {}, upper = {} }: MergedOverridesArgs<Override>) {
+    const names = new Set([...Object.keys(lower), ...Object.keys(upper)])
+
+    this.byName = Object.fromEntries([...names].map((name) => [name, { ...lower[name], ...upper[name] }]))
+  }
+}
+
+this.parameters = new MergedOverrides({ lower: document.parameters, upper: enrichment.parameters }).byName
+```
+
+The score is lower, and the code is not simpler: the reader opens a
+class to find a function. One generator had 32 classes of this kind
+among its 123. The stock generators have none. After the change it had
+77 classes and one of this kind, and its output was the same.
+
+A plain class holds several facts about one thing. Before you move code
+out of a constructor, name the thing:
+
+- The value is a fact about a thing that has a class. Make it a field
+  of that class.
+- Several values are facts about one thing that has no class. Make
+  that class, with each value as a field.
+- The value is the only fact about a thing that has no class. Keep the
+  code in the constructor that uses it. Make it a function when it is
+  long or when two places use it: `isBinaryOutput({ operation })`.
+- The value describes no thing. It is a calculation, such as a merge of
+  two maps. Make it a function: `mergeOverrides({ lower, upper })`.
+
+Three more forms of the same fault:
+
+- A class that holds its thing in one field (`data`, `shape`) and is
+  read as `new RequestData({ … }).data`. Give the class the fields of
+  the thing.
+- A class that selects one kind of a part and then copies the fields of
+  the kind it selected. The selection is a router: a function that
+  returns the kind.
+- A class that tests a yes or no in `toString()` and writes `''` for
+  no. The owner holds a `Maybe` of the part, or the yes or no is a
+  ternary in the template of the owner (rule 4).
+
 ## 10. One engine
 
 Each of these is a second copy of something in "What Skmtc already
@@ -281,6 +395,52 @@ does":
 - A class that renders text for a schema in an operation generator.
   That is a model generator's job, reached through an insert.
 
+## 11. A class is a part or a fact
+
+Ask of each class: "What is this a class of?"
+
+- A producer is a part of the output that a reader can name:
+  `CliOption` is one `.addOption(…)` call.
+- A plain class is a fact that the document or the consumer's settings
+  give: `ParameterDocument` holds what the document says about a
+  parameter.
+
+If the only answer is what the class does for the code (it wraps a
+list, it selects one of two, it merges two), the class is a function
+with a class around it. A rule made you write it. The output did not.
+
+**Wrong.** A command has settings from its operation, and an alias of
+the command has settings of its own. The generator has
+`OperationSettings`, `AliasSettings`, and `CommandSettingsChoice`, which
+selects one of the two. Each class is small, and lint is clean. No
+reader can point at a "settings choice" in the output or in the
+document.
+
+**Right.** The two settings classes are one thing: how a command
+behaves, from two sources. One `CommandSettings` takes the two sources,
+and each setting is one statement
+(`enrichment.hidden ?? document.hidden`). Three classes became one, and
+the output did not change.
+
+"Target code is written in `toString()`" does not mean "write a class".
+The code goes in the template of the producer that owns the part. A
+list of children needs two brackets: they go in the template of the
+producer that holds the list. A class whose `toString()` is
+`[${this.entries}]` is a sign that no producer owns the list.
+
+When a rule pushes you to add a class that is not a part and not a
+fact, do not add it. Find the two things that are the same and that
+the design treats as different, and make them the same:
+
+- Two classes for one concept, and a third that selects one of them:
+  one class, with the difference as an input.
+- Two readers of the same keys of the document: one class reads the
+  keys, and each user takes that class. While there are two readers, a
+  fault can be in the difference between them.
+- Two parents that write their children in different ways, with a
+  class that holds the brackets for one of them: one shape for the
+  two, with the children in each parent's own template.
+
 ## What to expect in numbers
 
 Complexity of each function and method in the stock generators, from
@@ -294,3 +454,19 @@ Complexity of each function and method in the stock generators, from
 | `gen-zod` | 42 | 2.8 | 2 | 7 |
 
 A router scores 14, one for each schema type, and is exempt.
+
+The same script counts the classes, and lists each class that renders
+nothing and holds one value or none:
+
+| Package | Classes | Render nothing and hold one value or none |
+|---|---|---|
+| `gen-effect-http` | 10 | 0 |
+| `gen-typescript` | 18 | 0 |
+| `gen-valibot` | 17 | 0 |
+| `gen-zod` | 16 | 0 |
+
+Read the two tables together. A low score is not the goal. A generator
+can get a low score with a class for each calculation, and it is then
+harder to read than the one with a constructor that scores 12. A
+producer with one field is not in the second count: a list item or a
+step often has one field, and is right.

@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasInteger } from '@/oas/integer/Integer.ts'
@@ -75,9 +77,9 @@ type ToParsedIntegerArgs<Nullable extends boolean | undefined> = {
   stackTrail: StackTrail
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? number | null | undefined : number | undefined
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
-  defaultValue: Nullable extends true ? number | null | undefined : number | undefined
+  example: (Nullable extends true ? number | null : number) | undefined
+  enums: (Nullable extends true ? (number | null)[] : number[]) | undefined
+  defaultValue: (Nullable extends true ? number | null : number) | undefined
 }
 
 export const toParsedInteger = <Nullable extends boolean | undefined>({
@@ -130,18 +132,18 @@ export const toParsedInteger = <Nullable extends boolean | undefined>({
     () =>
       new OasInteger<Nullable>(
         {
-          title,
-          description,
+          title: toProse(title),
+          description: toProse(description),
           nullable,
-          format,
-          enums,
-          example,
-          multipleOf,
-          maximum,
+          format: Maybe.fromUndefined(format),
+          enums: Maybe.fromUndefined(enums),
+          example: Maybe.fromUndefined(example),
+          multipleOf: Maybe.fromUndefined(multipleOf),
+          maximum: Maybe.fromUndefined(maximum),
           exclusiveMaximum,
-          minimum,
+          minimum: Maybe.fromUndefined(minimum),
           exclusiveMinimum,
-          default: defaultValue,
+          default: Maybe.fromUndefined(defaultValue),
           readOnly,
           writeOnly,
           extensionFields,

@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasContact } from '../contact/Contact.ts'
 import type { OasLicense } from '../license/License.ts'
 
@@ -10,7 +12,7 @@ export type InfoFields = {
   /** The version of the OpenAPI document */
   version: string
   /** A description of the API */
-  description?: string | undefined
+  description: Maybe<string>
   /** A URL to the Terms of Service for the API */
   termsOfService?: string | undefined
   /** The contact information for the exposed API */
@@ -42,21 +44,23 @@ export type InfoFields = {
  *
  * @example Basic API information
  * ```typescript
- * import { OasInfo } from '@skmtc/core';
+ * import { OasInfo, Present } from '@skmtc/core';
  *
  * const apiInfo = new OasInfo({
+ *   ...OasInfo.filler,
  *   title: 'Pet Store API',
  *   version: '1.0.0',
- *   description: 'A sample API that uses a petstore as an example'
+ *   description: new Present('A sample API that uses a petstore as an example')
  * });
  * ```
  *
  * @example Complete API metadata
  * ```typescript
  * const fullApiInfo = new OasInfo({
+ *   ...OasInfo.filler,
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
- *   description: 'Comprehensive e-commerce API for managing products, orders, and customers',
+ *   description: new Present('Comprehensive e-commerce API for managing products, orders, and customers'),
  *   termsOfService: 'https://api.example.com/terms',
  *   contact: new OasContact({
  *     name: 'API Support Team',
@@ -73,9 +77,10 @@ export type InfoFields = {
  * @example Versioned API with semantic versioning
  * ```typescript
  * const versionedInfo = new OasInfo({
+ *   ...OasInfo.filler,
  *   title: 'User Management Service',
  *   version: '3.2.1',
- *   description: 'RESTful API for user authentication and profile management',
+ *   description: new Present('RESTful API for user authentication and profile management'),
  *   contact: new OasContact({
  *     name: 'Development Team',
  *     email: 'dev@company.com'
@@ -84,6 +89,14 @@ export type InfoFields = {
  * ```
  */
 export class OasInfo {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   /** Type identifier for this OAS info object */
   oasType: 'info' = 'info'
   /** Private storage for all info fields */
@@ -112,7 +125,7 @@ export class OasInfo {
    *
    * @returns Optional detailed description of the API's purpose and functionality
    */
-  get description(): string | undefined {
+  get description(): Maybe<string> {
     return this.#fields.description
   }
 

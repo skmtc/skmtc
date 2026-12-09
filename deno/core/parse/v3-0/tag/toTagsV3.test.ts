@@ -10,5 +10,5 @@ Deno.test('toTagsV3 - basic tags', () => {
   const tags: OpenAPIV3.TagObject[] = [{ name: 'users' }]
   const oasTags = toTagsV3({ tags, stackTrail, context: mockParseContext })
 
-  assertEquals(oasTags, [new OasTag({ name: 'users', description: undefined })])
+  assertEquals(oasTags, [new OasTag({ ...OasTag.filler, name: 'users' })])
 })

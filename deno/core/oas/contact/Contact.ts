@@ -1,3 +1,4 @@
+import { emptyRecord } from '@/helpers/empty.ts'
 /**
  * Constructor fields for {@link OasContact}.
  *
@@ -8,7 +9,7 @@ export type ContactFields = {
   name?: string
   url?: string
   email?: string
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -48,7 +49,7 @@ export class OasContact {
   /** Email address of the contact person/organization */
   email: string | undefined
   /** Custom extension fields (x-* properties) for additional contact metadata */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 
   /**
    * Creates a new OasContact instance.
@@ -59,6 +60,6 @@ export class OasContact {
     this.name = fields.name
     this.url = fields.url
     this.email = fields.email
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 }

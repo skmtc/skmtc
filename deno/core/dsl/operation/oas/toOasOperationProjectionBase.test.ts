@@ -69,6 +69,7 @@ Deno.test('toOasOperationProjectionBase - sets static toIdentifierName from conf
   })
 
   const mockOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -100,6 +101,7 @@ Deno.test('toOasOperationProjectionBase - sets static toExportPath from config',
   })
 
   const mockOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'post',
     pathItem: undefined,
@@ -124,6 +126,7 @@ Deno.test('toOasOperationProjectionBase - toIdentifierName works with different 
   })
 
   const getUsersOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -138,6 +141,7 @@ Deno.test('toOasOperationProjectionBase - toIdentifierName works with different 
   assertEquals(getUsersName, 'getUsers')
 
   const createProductOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/products',
     method: 'post',
     pathItem: undefined,
@@ -161,6 +165,7 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
   })
 
   const getUsersOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -177,6 +182,7 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
   )
 
   const createProductOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/products',
     method: 'post',
     pathItem: undefined,
@@ -202,6 +208,7 @@ Deno.test('toOasOperationProjectionBase - constructor creates correct generatorK
   })
 
   const mockOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -235,6 +242,7 @@ Deno.test('toOasOperationProjectionBase - instance is OasOperationProjectionBase
   })
 
   const mockOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/products',
     method: 'post',
     pathItem: undefined,
@@ -267,6 +275,7 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns undefined
   })
 
   const mockOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -302,6 +311,7 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns the compu
   })
 
   const mockOperation = new OasOperation({
+    ...OasOperation.filler,
     path: '/users',
     method: 'post',
     pathItem: undefined,

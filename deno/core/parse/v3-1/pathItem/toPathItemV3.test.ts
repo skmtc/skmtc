@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toPathItemV3 } from './toPathItemV3.ts'
@@ -7,6 +9,7 @@ import { OasPathItem } from '@/oas/pathItem/PathItem.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toPathItemV3 - basic path item', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -17,7 +20,7 @@ Deno.test('toPathItemV3 - basic path item', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasPathItem, new OasPathItem())
+  assertEquals(oasPathItem, new OasPathItem(OasPathItem.filler))
   assertEquals(brokenParameters, [])
 })
 
@@ -44,7 +47,7 @@ const parse = (document: Record<string, unknown>) => {
 }
 
 const toServerSummaries = (pathItem: OasPathItem | undefined) =>
-  pathItem?.servers?.map(({ url, description }) => ({ url, description }))
+  omitNothing(pathItem?.servers)?.map(({ url, description }) => ({ url, description: omitNothing(description) }))
 
 Deno.test('toPathItemV3 - an operation path item exposes its servers', () => {
   const { issues, document } = parse({ paths: { '/pets': { servers, get: ok } } })
@@ -65,7 +68,7 @@ Deno.test('toPathItemV3 - a path item without servers leaves the field undefined
 
   assertEquals(issues, [])
   assert(document.operations[0].pathItem instanceof OasPathItem)
-  assertEquals(document.operations[0].pathItem.servers, undefined)
+  assertEquals(document.operations[0].pathItem.servers, nothing)
 })
 
 Deno.test('toPathItemV3 - servers that is not an array logs an issue instead of throwing', () => {
@@ -80,7 +83,7 @@ Deno.test('toPathItemV3 - servers that is not an array logs an issue instead of 
   assertEquals(
     document.operations.map(({ path, pathItem }) => ({ path, servers: pathItem?.servers })),
     [
-      { path: '/pets', servers: [] },
+      { path: '/pets', servers: new Present([]) },
       { path: '/owners', servers: undefined }
     ]
   )

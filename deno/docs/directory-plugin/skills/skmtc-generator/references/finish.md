@@ -35,13 +35,24 @@ out. A `mod.ts` beside `src/` is in the rule's count only.
   count toward the limit. Its other branches do, so a router that also
   holds ten `if`s is over. The script lists a router that passes for
   this reason as `switch (exempt)`.
-- A constructor over the limit holds two concepts. Split it by concept
-  (`producers.md`, rules 1 and 9), not by line count.
-- The script also lists each function outside a class. Each one needs a
-  reason that a class cannot give: the router, the config of the entry
-  and of the base (`transform`, `isSupported`, `toIdentifierName`,
-  `toIdentifierType`, `toExportPath`), an identity function in
-  `base.ts`, a type guard on raw input, `toEnrichmentSchema`.
+- A function over the limit tells you to look. A constructor over the
+  limit often holds two things. Look for a thing that has no class yet
+  and has several facts of its own (`producers.md`, rules 1 and 9). If
+  you find none, keep the function, and give its name and the reason in
+  your report. Do not move one calculation into a class to lower the
+  score.
+- The script lists each function outside a class. Read each one: it
+  must not return target code, and it must not inspect or change a
+  schema. The config of the entry and of the base, the router, a name
+  in `base.ts`, a type guard on raw input and a calculation that
+  describes no thing are functions.
+- The script lists each class that renders nothing and holds one value
+  or none. The stock generators have none. Each one is a prompt to ask
+  what thing the value is a fact about (`producers.md`, rule 9).
+
+Read the lists together. A change that takes a function off the first
+list and adds a class to the last one moved code and did not make it
+simpler.
 
 For a change to a generator that exists, run the script on the base
 too, and compare. A change that renders one new case adds about one
@@ -64,6 +75,10 @@ Each pattern, with what replaces it.
 | One field that holds every part (`chain`, `parts`, `lines`) | One field for each part, and a template over them |
 | A `toString()` that builds parts and joins them | A class for each part |
 | The same condition in two places | One class, or one choice in the producer that holds the part |
+| A class that you can describe only by what it does for the code: it wraps, it selects, it merges | The part of the output or the fact that it stands for. If there is none, make the two things that it keeps apart the same (`references/producers.md`, rule 11) |
+| A class whose `toString()` only adds brackets or a separator around one field | The brackets in the template of the producer that owns the field |
+| A class that holds one value and renders nothing, read once as `new X({ … }).value` | A field of the class for the thing that the value describes. If the value describes no thing, the calculation where it is used, or a function when two places use it |
+| A producer for text that is the same in each file and is always there | The text in the template of its parent |
 | `schema.type` tested outside the router | A router case that passes the narrowed schema to its class |
 | `x.isRef() ? x.resolve() : x` | `x.resolve()` |
 | A name or a path built outside `base.ts` | A function in `base.ts` |
@@ -72,7 +87,8 @@ Each pattern, with what replaces it.
 | A walk over `$ref`s with a set of visited schemas | `toModelRef`, and its `suspended` and `inCycle` |
 | A helper file copied from another generator | An export of that generator's package, or the engine. If neither has it, report the gap |
 | A second function that corrects the output of the first | The place the first decision belongs ("When a case does not fit" in `SKILL.md`) |
-| `x ? … : ''` or `x \|\| undefined` on a value from the document | `x !== undefined && x !== null`. `0`, `false` and `''` render |
+| `x ? … : ''`, `x \|\| undefined`, `x ?? …`, `x === undefined` or `Array.isArray(x)` on a value from the document | `x.map(…)`, `x.or(…)` or `x.valueOr(…)` (`references/producers.md`, rule 8). `0`, `false`, `''` and `null` render. The lint rule `skmtc/no-undefined-maybe` reports the first four tests |
+| `Nothing.is(x) ? nothing : new Part(x)`, or a static `from` that does the same | `x.map((value) => new Part({ context, value }))` |
 | Code for a document that is broken | Nothing, or a router case that throws and names the schema and the setting |
 | An `as` cast | The signature, from `deno doc` |
 | A `TODO` in generated output | Code that works, or the subject left out with `isSupported` |
@@ -115,7 +131,11 @@ format step, a change of layout looks like a change of output.
 ## 6. Report
 
 - Each command you ran, with its exit code.
-- The complexity summary before and after.
+- The complexity summary before and after, with the count of classes
+  and the count of classes that render nothing and hold one value or
+  none.
+- Each default of `SKILL.md` that you did not follow, with the place
+  and the reason.
 - Each function outside a class that you added, with its reason.
 - Each function you wrote for a job that "What Skmtc already does"
   gives to Skmtc, and why the existing call did not serve.

@@ -1,10 +1,11 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
 import type { OasSchema } from '../schema/Schema.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
@@ -21,7 +22,7 @@ export type ParameterFields = {
   /** The location of the parameter (path, query, header, cookie) */
   location: OasParameterLocation
   /** A brief description of the parameter */
-  description?: string
+  description: Maybe<string>
   /** Determines whether this parameter is mandatory */
   required?: boolean
   /** Specifies that the parameter is deprecated */
@@ -33,15 +34,15 @@ export type ParameterFields = {
   /** The schema defining the parameter's data type */
   schema?: OasSchema | OasRef<'schema'>
   /** Example values for the parameter */
-  examples?: Record<string, OasExample | OasRef<'example'>>
+  examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for the parameter content */
-  content?: Record<string, OasMediaType>
+  content?: Readonly<Record<string, OasMediaType>>
   /** The serialization style for the parameter */
   style?: OasParameterStyle
   /** Whether to explode parameter values */
   explode?: boolean
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -65,16 +66,18 @@ export type ParameterFields = {
  *
  * @example Basic path parameter
  * ```typescript
- * import { OasParameter, OasString } from '@skmtc/core';
+ * import { OasParameter, OasString, Present } from '@skmtc/core';
  *
  * const userIdParam = new OasParameter({
+ *   ...OasParameter.filler,
  *   name: 'userId',
  *   location: 'path',
- *   description: 'Unique identifier for the user',
+ *   description: new Present('Unique identifier for the user'),
  *   required: true,
  *   schema: new OasString({
- *     pattern: '^[0-9a-f]{24}$',
- *     example: '507f1f77bcf86cd799439011'
+ *     ...OasString.filler,
+ *     pattern: new Present('^[0-9a-f]{24}$'),
+ *     example: new Present('507f1f77bcf86cd799439011')
  *   }),
  *   style: 'simple',
  *   explode: false
@@ -86,21 +89,23 @@ export type ParameterFields = {
  * @example Query parameter with validation
  * ```typescript
  * const pageSizeParam = new OasParameter({
+ *   ...OasParameter.filler,
  *   name: 'pageSize',
  *   location: 'query',
- *   description: 'Number of items to return per page',
+ *   description: new Present('Number of items to return per page'),
  *   required: false,
  *   schema: new OasInteger({
- *     minimum: 1,
- *     maximum: 100,
- *     default: 20
+ *     ...OasInteger.filler,
+ *     minimum: new Present(1),
+ *     maximum: new Present(100),
+ *     default: new Present(20)
  *   }),
  *   style: 'form',
  *   explode: true,
  *   examples: {
- *     small: new OasExample({ value: 10 }),
- *     medium: new OasExample({ value: 25 }),
- *     large: new OasExample({ value: 50 })
+ *     small: new OasExample({ ...OasExample.filler, value: 10 }),
+ *     medium: new OasExample({ ...OasExample.filler, value: 25 }),
+ *     large: new OasExample({ ...OasExample.filler, value: 50 })
  *   }
  * });
  *
@@ -110,13 +115,15 @@ export type ParameterFields = {
  * @example Header parameter
  * ```typescript
  * const authHeaderParam = new OasParameter({
+ *   ...OasParameter.filler,
  *   name: 'Authorization',
  *   location: 'header',
- *   description: 'Bearer token for authentication',
+ *   description: new Present('Bearer token for authentication'),
  *   required: true,
  *   schema: new OasString({
- *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
- *     example: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+ *     ...OasString.filler,
+ *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
+ *     example: new Present('Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...')
  *   }),
  *   style: 'simple',
  *   explode: false
@@ -126,19 +133,22 @@ export type ParameterFields = {
  * @example Complex parameter with content
  * ```typescript
  * const filterParam = new OasParameter({
+ *   ...OasParameter.filler,
  *   name: 'filter',
  *   location: 'query',
- *   description: 'Complex filter object',
+ *   description: new Present('Complex filter object'),
  *   required: false,
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
+ *         ...OasObject.filler,
  *         properties: {
- *           category: new OasString(),
+ *           category: new OasString(OasString.filler),
  *           priceRange: new OasObject({
+ *             ...OasObject.filler,
  *             properties: {
- *               min: new OasNumber(),
- *               max: new OasNumber()
+ *               min: new OasNumber(OasNumber.filler),
+ *               max: new OasNumber(OasNumber.filler)
  *             }
  *           })
  *         }
@@ -155,14 +165,16 @@ export type ParameterFields = {
  * @example Array parameter with explode
  * ```typescript
  * const tagsParam = new OasParameter({
+ *   ...OasParameter.filler,
  *   name: 'tags',
  *   location: 'query',
- *   description: 'Filter by multiple tags',
+ *   description: new Present('Filter by multiple tags'),
  *   required: false,
  *   schema: new OasArray({
- *     items: new OasString(),
- *     minItems: 1,
- *     maxItems: 10
+ *     ...OasArray.filler,
+ *     items: new OasString(OasString.filler),
+ *     minItems: new Present(1),
+ *     maxItems: new Present(10)
  *   }),
  *   style: 'form',
  *   explode: true // Results in: ?tags=tech&tags=api&tags=rest
@@ -175,13 +187,15 @@ export type ParameterFields = {
  * @example Cookie parameter
  * ```typescript
  * const sessionParam = new OasParameter({
+ *   ...OasParameter.filler,
  *   name: 'sessionId',
  *   location: 'cookie',
- *   description: 'Session identifier cookie',
+ *   description: new Present('Session identifier cookie'),
  *   required: false,
  *   schema: new OasString({
- *     minLength: 32,
- *     maxLength: 128
+ *     ...OasString.filler,
+ *     minLength: new Present(32),
+ *     maxLength: new Present(128)
  *   }),
  *   style: 'form',
  *   explode: false
@@ -189,6 +203,14 @@ export type ParameterFields = {
  * ```
  */
 export class OasParameter extends OasBase {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   /** Type identifier for OAS parameter objects */
   oasType: 'parameter' = 'parameter'
   /** The name of the parameter */
@@ -196,7 +218,7 @@ export class OasParameter extends OasBase {
   /** Where the parameter is located (path, query, header, cookie) */
   location: OasParameterLocation
   /** A brief description of the parameter's purpose and usage */
-  description?: string | undefined
+  description: Maybe<string>
   /** Determines whether this parameter is mandatory for the operation */
   required?: boolean | undefined
   /** Indicates that the parameter is deprecated and should be avoided */
@@ -208,15 +230,15 @@ export class OasParameter extends OasBase {
   /** The schema defining the parameter's data type and validation rules */
   schema?: OasSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating parameter usage */
-  examples?: Record<string, OasExample | OasRef<'example'>> | undefined
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for complex parameter content */
-  content?: Record<string, OasMediaType> | undefined
+  content: Readonly<Record<string, OasMediaType>>
   /** The serialization style for the parameter (form, simple, etc.) */
   style: OasParameterStyle | undefined
   /** Whether to explode parameter values into separate key-value pairs */
   explode: boolean | undefined
   /** Custom extension fields (x-* properties) defined for this parameter */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * Creates a new OasParameter instance.
    *
@@ -234,9 +256,9 @@ export class OasParameter extends OasBase {
     this.allowEmptyValue = fields.allowEmptyValue
     this.allowReserved = fields.allowReserved
     this.schema = fields.schema
-    this.examples = fields.examples
-    this.content = fields.content
-    this.extensionFields = fields.extensionFields
+    this.examples = fields.examples ?? emptyRecord
+    this.content = fields.content ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /**
@@ -292,11 +314,12 @@ export class OasParameter extends OasBase {
       return this.schema
     }
 
-    if (this.content === undefined) {
+    const contentEntries = Object.values(this.content)
+
+    if (contentEntries.length === 0) {
       throw new Error(`Parameter '${this.name}' in ${this.location} has neither schema nor content`)
     }
 
-    const contentEntries = Object.values(this.content)
     const onlyEntry = contentEntries.length === 1 ? contentEntries[0] : undefined
 
     const schema = toContentSchema(this.content, mediaType) ?? onlyEntry?.schema
@@ -310,35 +333,5 @@ export class OasParameter extends OasBase {
     }
 
     return schema
-  }
-
-  /**
-   * Converts this OAS parameter to an OpenAPI v3 JSON schema representation.
-   *
-   * @param options - Conversion options including reference handling and formatting preferences
-   * @returns OpenAPI v3 parameter object with all properties and validation constraints
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ParameterObject {
-    return {
-      name: this.name,
-      in: this.location,
-      description: this.description,
-      required: this.required,
-      deprecated: this.deprecated,
-      allowEmptyValue: this.allowEmptyValue,
-      allowReserved: this.allowReserved,
-      schema: this.schema?.toJsonSchema(options),
-      examples: this.examples,
-      content: this.content
-        ? Object.fromEntries(
-            Object.entries(this.content).map(([mediaType, mediaTypeObject]) => [
-              mediaType,
-              mediaTypeObject.toJsonSchema(options)
-            ])
-          )
-        : undefined,
-      style: this.style,
-      explode: this.explode
-    }
   }
 }

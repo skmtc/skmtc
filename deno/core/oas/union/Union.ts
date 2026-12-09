@@ -1,13 +1,14 @@
+import { emptyRecord } from '@/helpers/empty.ts'
+import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
+import { Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { CustomValue } from '@/dsl/CustomValue.ts'
@@ -18,9 +19,9 @@ import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
  */
 export type UnionFields = {
   /** A short summary of the union type */
-  title?: string
+  title: Maybe<string>
   /** A description of the union type */
-  description?: string
+  description: Maybe<string>
   /** External documentation for the union type */
   externalDocs?: OasExternalDocs | undefined
   /** Whether the union value can be null */
@@ -28,13 +29,13 @@ export type UnionFields = {
   /** Discriminator object for creating tagged unions */
   discriminator?: OasDiscriminator
   /** Example value for the union */
-  example?: unknown
+  example: Maybe<JsonValue>
   /** Default value for the union */
-  default?: unknown
+  default: Maybe<JsonValue>
   /** Array of schemas that make up the union members */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -58,14 +59,15 @@ export type UnionFields = {
  *
  * @example Basic union type
  * ```typescript
- * import { OasUnion, OasString, OasInteger } from '@skmtc/core';
+ * import { OasUnion, OasString, OasInteger, Present } from '@skmtc/core';
  *
  * const stringOrNumber = new OasUnion({
- *   title: 'StringOrNumber',
- *   description: 'A value that can be either a string or number',
+ *   ...OasUnion.filler,
+ *   title: new Present('StringOrNumber'),
+ *   description: new Present('A value that can be either a string or number'),
  *   members: [
- *     new OasString({ title: 'String Value' }),
- *     new OasInteger({ title: 'Integer Value' })
+ *     new OasString({ ...OasString.filler, title: new Present('String Value') }),
+ *     new OasInteger({ ...OasInteger.filler, title: new Present('Integer Value') })
  *   ]
  * });
  *
@@ -75,8 +77,9 @@ export type UnionFields = {
  * @example Discriminated union (tagged union)
  * ```typescript
  * const shape = new OasUnion({
- *   title: 'Shape',
- *   description: 'Different types of geometric shapes',
+ *   ...OasUnion.filler,
+ *   title: new Present('Shape'),
+ *   description: new Present('Different types of geometric shapes'),
  *   discriminator: new OasDiscriminator({
  *     propertyName: 'type',
  *     mapping: {
@@ -96,13 +99,14 @@ export type UnionFields = {
  * @example Nullable union
  * ```typescript
  * const nullableStatus = new OasUnion({
- *   title: 'NullableStatus',
+ *   ...OasUnion.filler,
+ *   title: new Present('NullableStatus'),
  *   nullable: true,
  *   members: [
- *     new OasString({ enum: ['active', 'inactive'] }),
- *     new OasString({ enum: ['pending', 'suspended'] })
+ *     new OasString({ ...OasString.filler, enum: ['active', 'inactive'] }),
+ *     new OasString({ ...OasString.filler, enum: ['pending', 'suspended'] })
  *   ],
- *   default: null
+ *   default: new Present(null)
  * });
  *
  * // This represents: ('active' | 'inactive' | 'pending' | 'suspended') | null
@@ -111,21 +115,24 @@ export type UnionFields = {
  * @example Complex nested union
  * ```typescript
  * const apiResponse = new OasUnion({
- *   title: 'ApiResponse',
- *   description: 'Response from API endpoint',
+ *   ...OasUnion.filler,
+ *   title: new Present('ApiResponse'),
+ *   description: new Present('Response from API endpoint'),
  *   members: [
  *     new OasObject({
- *       title: 'SuccessResponse',
+ *       ...OasObject.filler,
+ *       title: new Present('SuccessResponse'),
  *       properties: {
- *         success: new OasBoolean({ default: true }),
- *         data: new OasObject({ additionalProperties: true })
+ *         success: new OasBoolean({ ...OasBoolean.filler, default: new Present(true) }),
+ *         data: new OasObject({ ...OasObject.filler, additionalProperties: true })
  *       }
  *     }),
  *     new OasObject({
- *       title: 'ErrorResponse',
+ *       ...OasObject.filler,
+ *       title: new Present('ErrorResponse'),
  *       properties: {
- *         error: new OasString(),
- *         code: new OasInteger()
+ *         error: new OasString(OasString.filler),
+ *         code: new OasInteger(OasInteger.filler)
  *       }
  *     })
  *   ]
@@ -137,8 +144,9 @@ export type UnionFields = {
  * @example Using with references
  * ```typescript
  * const userOrAdmin = new OasUnion({
- *   title: 'UserOrAdmin',
- *   description: 'Either a regular user or an admin user',
+ *   ...OasUnion.filler,
+ *   title: new Present('UserOrAdmin'),
+ *   description: new Present('Either a regular user or an admin user'),
  *   members: [
  *     new OasRef({ $ref: '#/components/schemas/User' }),
  *     new OasRef({ $ref: '#/components/schemas/Admin' })
@@ -151,6 +159,17 @@ export type UnionFields = {
  */
 export class OasUnion extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    example: nothing,
+    default: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -162,11 +181,11 @@ export class OasUnion extends OasBase {
   /**
    * A short summary of the union.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the union.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * External documentation for the union.
    */
@@ -185,15 +204,15 @@ export class OasUnion extends OasBase {
   members: (OasSchema | OasRef<'schema'>)[]
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the union type.
    */
-  example?: unknown
+  example: Maybe<JsonValue>
   /**
    * The default value of the union type.
    */
-  default?: unknown
+  default: Maybe<JsonValue>
 
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
@@ -210,7 +229,7 @@ export class OasUnion extends OasBase {
     this.nullable = fields.nullable
     this.discriminator = fields.discriminator
     this.members = fields.members
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.default = fields.default
   }
@@ -240,12 +259,12 @@ export class OasUnion extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
-      example: ref?.example ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,
       members: this.members,
-      default: ref?.default ?? this.default,
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -312,17 +331,6 @@ export class OasUnion extends OasBase {
       throw error
     }
   }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      example: this.example,
-      default: this.default,
-      oneOf: this.members.map(member => member.toJsonSchema(options))
-    }
-  }
 }
 
 /**
@@ -341,9 +349,9 @@ const toDiscriminatorValues = (member: OasSchema | OasRef<'schema'>, key: string
     return undefined
   }
 
-  const property = member.properties?.[key]
+  const property = member.properties[key]
 
-  return property === undefined || !member.required?.includes(key) ? undefined : toLiteralValues(property)
+  return property === undefined || !member.required.includes(key) ? undefined : toLiteralValues(property)
 }
 
 /** The string literals a schema allows, or `undefined` when it allows anything else too. */
@@ -352,11 +360,11 @@ const toLiteralValues = (schema: OasSchema | OasRef<'schema'> | CustomValue): st
     return schema.nullable ? undefined : toLiteralValues(schema.resolve())
   }
 
-  if (schema.type !== 'string' || schema.nullable || schema.enums === undefined) {
+  if (schema.type !== 'string' || schema.nullable || Nothing.is(schema.enums)) {
     return undefined
   }
 
-  const enums: (string | null)[] = schema.enums
+  const enums: (string | null)[] = schema.enums.inner
   const strings = enums.filter((value): value is string => value !== null)
 
   return strings.length > 0 && strings.length === enums.length ? strings : undefined

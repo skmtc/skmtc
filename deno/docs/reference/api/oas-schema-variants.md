@@ -116,12 +116,13 @@ function handle(value: OasSchema | OasRef<'schema'>) {
 class OasObject {
   oasType: 'schema'
   type: 'object'
-  properties?: Record<string, OasSchema | OasRef<'schema'>>
-  required?: string[]
+  properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>  // {} when left out
+  required: readonly string[]                                                       // [] when left out
   nullable?: boolean
-  description?: string
+  title: Maybe<string>                                                              // nothing when left out or blank
+  description: Maybe<string>                                                        // nothing when left out or blank
   // ... other JSON Schema object fields
-  extensionFields?: Record<string, unknown>
+  extensionFields: Readonly<Record<string, unknown>>                                // {} when left out
 
   isRef(): false
   resolve(): this
@@ -142,8 +143,9 @@ class OasArray {
   oasType: 'schema'
   type: 'array'
   items: OasSchema | OasRef<'schema'>
-  minItems?: number
-  maxItems?: number
+  minItems: Maybe<number>      // nothing when left out
+  maxItems: Maybe<number>      // nothing when left out
+  uniqueItems: boolean         // false when left out
   // ... other array fields
 
   isRef(): false
@@ -212,21 +214,32 @@ go into the members, so it ends. A generator that goes into them must
 stop at a schema it has read. `toParts()` gives each schema one time, so
 it ends.
 
-`toJsonSchema` writes an intersection as an `allOf` of its members.
-
 ### `OasString` — `type: 'string'`
 
 ```ts
 class OasString {
   oasType: 'schema'
   type: 'string'
-  enums?: (string | number | boolean | null)[]
-  format?: string              // 'date', 'date-time', 'email', 'uri', etc.
-  pattern?: string
-  minLength?: number
-  maxLength?: number
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>   // nothing when left out: any string
+  format: Maybe<string>        // 'date', 'date-time', 'email', 'uri', etc.; nothing when left out
+  pattern: Maybe<string>       // nothing when left out
+  minLength: Maybe<number>     // nothing when left out; 0 is a limit
+  maxLength: Maybe<number>     // nothing when left out
 }
 ```
+
+A constraint that the schema leaves out is `nothing`, never `undefined`. A
+constraint that the schema gives is a `Present`, with the value in `inner`.
+Build from a constraint with `map`, and get a plain value with `valueOr`:
+`schema.minLength.map(value => new MinLength({ context, value }))`. A
+truthiness test is wrong for two reasons: a `Present` and `nothing` are
+objects, and `0` is a limit.
+
+`nullable` tells you if the value can be null. Do not look for `null` in
+`enums` to find out. A nullable schema is nullable whether its `enums`
+holds a `null` member or not. Only a nullable schema can hold a `null`
+member. On a schema that is not nullable, the parser removes a `null`
+member and logs an `INVALID_ENUM` warning.
 
 ### `OasInteger` and `OasNumber`
 
@@ -237,19 +250,25 @@ in OAS:
 class OasInteger {
   oasType: 'schema'
   type: 'integer'
-  minimum?: number
-  maximum?: number
-  enums?: (number | null)[]
-  format?: 'int32' | 'int64'
+  minimum: Maybe<number>              // nothing when left out
+  maximum: Maybe<number>              // nothing when left out
+  exclusiveMinimum: boolean           // false when left out
+  exclusiveMaximum: boolean           // false when left out
+  multipleOf: Maybe<number>           // nothing when left out
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>   // nothing when left out
+  format: Maybe<'int32' | 'int64'>    // nothing when left out
 }
 
 class OasNumber {
   oasType: 'schema'
   type: 'number'
-  minimum?: number
-  maximum?: number
-  enums?: (number | null)[]
-  format?: 'float' | 'double'
+  minimum: Maybe<number>              // nothing when left out
+  maximum: Maybe<number>              // nothing when left out
+  exclusiveMinimum: boolean           // false when left out
+  exclusiveMaximum: boolean           // false when left out
+  multipleOf: Maybe<number>           // nothing when left out
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>   // nothing when left out
+  format: Maybe<'float' | 'double'>   // nothing when left out
 }
 ```
 
@@ -263,9 +282,20 @@ treat them differently (e.g., Zod has `z.number().int()` vs
 class OasBoolean {
   oasType: 'schema'
   type: 'boolean'
-  default?: boolean
+  default: Maybe<Nullable extends true ? boolean | null : boolean>   // nothing when left out
+  example: Maybe<Nullable extends true ? boolean | null : boolean>   // nothing when left out
 }
 ```
+
+Every schema class holds `default` and `example` the same way (`OasArray`
+names its field `defaultValue`). The value is `nothing` when the schema leaves
+it out. `null` is a value, and only a nullable schema can hold it. A
+`default: null` next to a reference replaces the target's default.
+`OasUnion` and `OasUnknown` take any JSON value: `Maybe<JsonValue>`.
+
+A reader that is not a JSON reader can give a value that JSON cannot hold, such
+as a `Date` for `example: 2024-01-15` in YAML. The parser removes such a value
+with an `INVALID_EXAMPLE` or `INVALID_DEFAULT` warning.
 
 ### `OasUnknown` — `type: 'unknown'`
 
@@ -326,11 +356,12 @@ variants if new ones are added.
 function describe(schema: OasSchema): string {
   switch (schema.type) {
     case 'object':
-      return `object with ${Object.keys(schema.properties ?? {}).length} properties`
+      return `object with ${Object.keys(schema.properties).length} properties`
     case 'array':
       return `array of ${describe(schema.items.resolve())}`
     case 'string':
-      return schema.format ? `string (${schema.format})` : 'string'
+      // `format` is a `Maybe`: `nothing` when the schema gives none.
+      return schema.format.map(format => `string (${format})`).valueOr('string')
     case 'union':
       return `union of ${schema.variants.length}`
     // ...

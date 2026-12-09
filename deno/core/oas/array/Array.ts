@@ -1,10 +1,11 @@
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '@/oas/schema/Schema.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -17,25 +18,25 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   /** Schema definition for array items */
   items: OasSchema | OasRef<'schema'>
   /** A short summary of the array schema */
-  title?: string
+  title: Maybe<string>
   /** A description of the array schema */
-  description?: string
+  description: Maybe<string>
   /** Whether the array value can be null */
   nullable?: Nullable
   /** Whether array items must be unique */
   uniqueItems?: boolean
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example array value */
-  example?: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  example: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
   /** Maximum number of items allowed */
-  maxItems?: number
+  maxItems: Maybe<number>
   /** Minimum number of items required */
-  minItems?: number
+  minItems: Maybe<number>
   /** Array of allowed enum values for the entire array */
-  enums?: Nullable extends true ? (unknown | null)[] | undefined : unknown[] | undefined
+  enums: Maybe<Nullable extends true ? (unknown | null)[] : unknown[]>
   /** Default value for the array */
-  defaultValue?: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  defaultValue: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
   /** Whether the array is read-only */
   readOnly?: boolean
   /** Whether the array is write-only */
@@ -57,6 +58,20 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
  */
 export class OasArray<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    example: nothing,
+    maxItems: nothing,
+    minItems: nothing,
+    enums: nothing,
+    defaultValue: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -72,11 +87,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * A short summary of the array.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the array.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
@@ -84,33 +99,33 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * Indicates whether the array items must be unique.
    */
-  uniqueItems: boolean | undefined
+  uniqueItems: boolean
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 
   /**
    * An example of the array.
    */
-  example: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  example: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
   /**
    * The maximum number of items in the array.
    */
-  maxItems: number | undefined
+  maxItems: Maybe<number>
   /**
    * The minimum number of items in the array.
    */
-  minItems: number | undefined
+  minItems: Maybe<number>
 
   /**
    * The enum values for the array.
    */
-  enums: Nullable extends true ? (unknown | null)[] | undefined : unknown[] | undefined
+  enums: Maybe<Nullable extends true ? (unknown | null)[] : unknown[]>
 
   /**
    * The default value for the array.
    */
-  defaultValue: Nullable extends true ? unknown[] | null | undefined : unknown[] | undefined
+  defaultValue: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
 
   /**
    * Creates a new OasArray instance.
@@ -142,8 +157,8 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.title = fields.title
     this.description = fields.description
     this.nullable = fields.nullable
-    this.uniqueItems = fields.uniqueItems
-    this.extensionFields = fields.extensionFields
+    this.uniqueItems = fields.uniqueItems ?? false
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.maxItems = fields.maxItems
     this.minItems = fields.minItems
@@ -184,14 +199,14 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isArrayValue) ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isArrayValue, nullable)).or(this.example),
       items: this.items,
       nullable,
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
-      maxItems: ref?.maxItems ?? this.maxItems,
-      minItems: ref?.minItems ?? this.minItems,
-      enums: toSiblingEnums(ref?.enums, isArrayValue, nullable) ?? this.enums,
-      defaultValue: toSiblingValue(ref?.default, isArrayValue) ?? this.defaultValue,
+      maxItems: Maybe.fromUndefined(ref?.maxItems).or(this.maxItems),
+      minItems: Maybe.fromUndefined(ref?.minItems).or(this.minItems),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isArrayValue, nullable)).or(this.enums),
+      defaultValue: Maybe.fromUndefined(toSiblingValue(ref?.default, isArrayValue, nullable)).or(this.defaultValue),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -222,29 +237,5 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    */
   resolveOnce(): OasArray<Nullable> {
     return this
-  }
-
-  /**
-   * Converts this OAS array to an OpenAPI v3 JSON schema representation.
-   *
-   * @param options - Conversion options including reference handling and formatting preferences
-   * @returns OpenAPI v3 array schema object with type, items schema, and all validation constraints
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.ArraySchemaObject {
-    return {
-      type: 'array',
-      items: this.items.toJsonSchema(options),
-      title: this.title,
-      enum: this.enums,
-      description: this.description,
-      nullable: this.nullable,
-      example: this.example,
-      maxItems: this.maxItems,
-      minItems: this.minItems,
-      uniqueItems: this.uniqueItems,
-      default: this.defaultValue,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly
-    }
   }
 }

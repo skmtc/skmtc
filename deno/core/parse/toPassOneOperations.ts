@@ -5,6 +5,7 @@
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import { isPlannedParse } from '@/oas/document/documentSource.ts'
+import { emptyArray } from '@/helpers/empty.ts'
 
 /**
  * The operations of one path, as `toPathOperationsV3` parsed them. In a run
@@ -19,7 +20,7 @@ export const toPassOneOperations = (operations: OasOperation[], context: ParseCo
   if (isPlannedParse(context)) {
     operations.forEach(operation => {
       operation.pathItem = undefined
-      operation.parameters = undefined
+      operation.parameters = emptyArray
       operation.requestBody = undefined
       operation.responses = {}
     })

@@ -5,6 +5,7 @@ import { OasParameter } from '@/oas/parameter/Parameter.ts'
 import { OasExample } from '@/oas/example/Example.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toParameterListV3 - basic path parameter', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -43,7 +44,7 @@ Deno.test('toParameterListV3 - parameter with description and required', () => {
 
   assert(result?.[0] instanceof OasParameter)
   assertEquals(result?.[0].name, 'userId')
-  assertEquals(result?.[0].description, 'User identifier')
+  assertEquals(result?.[0].description, new Present('User identifier'))
   assertEquals(result?.[0].required, true)
 })
 
@@ -138,7 +139,7 @@ Deno.test('toParameterListV3 - parameter with all optional fields', () => {
 
   assert(result?.[0] instanceof OasParameter)
   assertEquals(result?.[0].name, 'complexParam')
-  assertEquals(result?.[0].description, 'A complex parameter')
+  assertEquals(result?.[0].description, new Present('A complex parameter'))
   assertEquals(result?.[0].required, true)
   assertEquals(result?.[0].deprecated, true)
   assertEquals(result?.[0].allowEmptyValue, true)
@@ -224,7 +225,7 @@ Deno.test('toParametersV3 - single parameter', () => {
   assertEquals(Object.keys(result).length, 1)
   assert(result.userId instanceof OasParameter)
   assertEquals(result.userId.name, 'userId')
-  assertEquals(result.userId.description, 'User ID')
+  assertEquals(result.userId.description, new Present('User ID'))
 })
 
 Deno.test('toParametersV3 - multiple parameters', () => {
@@ -289,7 +290,7 @@ Deno.test('toParameterListV3 - threads the singular example through, keyed by na
 
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
-  assertEquals(parameter.examples, { 'limit-query': new OasExample({ value: 25 }) })
+  assertEquals(parameter.examples, { 'limit-query': new OasExample({ ...OasExample.filler, value: 25 }) })
 })
 
 Deno.test('toParameterListV3 - threads named examples through under their own keys', () => {
@@ -310,7 +311,7 @@ Deno.test('toParameterListV3 - threads named examples through under their own ke
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
   assertEquals(parameter.examples, {
-    byName: new OasExample({ summary: 'Alphabetical', value: 'name' })
+    byName: new OasExample({ ...OasExample.filler, summary: new Present('Alphabetical'), value: 'name' })
   })
 })
 

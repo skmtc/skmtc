@@ -3,6 +3,8 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { OasObject } from '@/oas/object/Object.ts'
 import { OasRef } from '@/oas/ref/Ref.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { toSchemaV3 as parseV30 } from '@/parse/v3-0/schema/toSchemasV3.ts'
 import { toSchemaV3 as parseV31 } from '@/parse/v3-1/schema/toSchemasV3.ts'
 import { toSchemaV3 as parseV32 } from '@/parse/v3-2/schema/toSchemasV3.ts'
@@ -44,11 +46,9 @@ const parse = (parser: typeof parseV30, schemaJson: string) =>
     context: createContext()
   })
 
-// Snapshot a non-ref schema's IR via its canonical JSON-schema form. (The
-// `toJsonSchema` signatures differ across the OasSchema|OasRef union, so reach
-// past it in test code; only ever called on the non-ref results below.)
-const snapshot = (schema: unknown): unknown =>
-  (schema as { toJsonSchema: () => unknown }).toJsonSchema()
+// Snapshot a schema's IR via its canonical JSON-schema form. Only ever
+// called on the non-ref results below.
+const snapshot = (schema: OasSchema | OasRef<'schema'>): unknown => toJsonSchema(schema)
 
 const pairs: Array<{ name: string; v30: string; v31: string; v32: string }> = [
   {

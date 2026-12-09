@@ -400,7 +400,7 @@ const referencedTag = enrichment?.references  // e.g. 'GetOffices'
 //    has chosen the lookup key — its meaning is part of the
 //    consumer-generator's enrichment schema, not core.
 const operation = context.document.value.operations.find(op =>
-  op.tags?.includes(referencedTag) &&
+  op.tags.includes(referencedTag) &&
   // 2. Make sure that the producer can render this operation. An
   //    insert does not ask. The producer's package exports the
   //    predicate, which is the function its entry uses.

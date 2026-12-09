@@ -1,3 +1,5 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import {
   OasHttpSecurityScheme,
@@ -8,12 +10,12 @@ import {
 
 Deno.test('OasHttpSecurityScheme - constructor sets all fields correctly', () => {
   const scheme = new OasHttpSecurityScheme({
-    description: 'Bearer authentication',
+    description: new Present('Bearer authentication'),
     scheme: 'bearer',
     bearerFormat: 'JWT'
   })
 
-  assertEquals(scheme.description, 'Bearer authentication')
+  assertEquals(scheme.description, new Present('Bearer authentication'))
   assertEquals(scheme.scheme, 'bearer')
   assertEquals(scheme.bearerFormat, 'JWT')
   assertEquals(scheme.type, 'http')
@@ -22,30 +24,31 @@ Deno.test('OasHttpSecurityScheme - constructor sets all fields correctly', () =>
 
 Deno.test('OasHttpSecurityScheme - constructor with minimal fields', () => {
   const scheme = new OasHttpSecurityScheme({
+    ...OasHttpSecurityScheme.filler,
     scheme: 'basic'
   })
 
   assertEquals(scheme.scheme, 'basic')
-  assertEquals(scheme.description, undefined)
+  assertEquals(scheme.description, nothing)
   assertEquals(scheme.bearerFormat, undefined)
   assertEquals(scheme.type, 'http')
 })
 
 Deno.test('OasHttpSecurityScheme - isRef() returns false', () => {
-  const scheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
+  const scheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' })
 
   assertEquals(scheme.isRef(), false)
 })
 
 Deno.test('OasHttpSecurityScheme - resolve() returns itself', () => {
-  const scheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
+  const scheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' })
   const resolved = scheme.resolve()
 
   assertStrictEquals(resolved, scheme)
 })
 
 Deno.test('OasHttpSecurityScheme - resolveOnce() returns itself', () => {
-  const scheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
+  const scheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' })
   const resolved = scheme.resolveOnce()
 
   assertStrictEquals(resolved, scheme)
@@ -53,12 +56,12 @@ Deno.test('OasHttpSecurityScheme - resolveOnce() returns itself', () => {
 
 Deno.test('OasHttpSecurityScheme - toJsonSchema() with all fields', () => {
   const scheme = new OasHttpSecurityScheme({
-    description: 'JWT Bearer',
+    description: new Present('JWT Bearer'),
     scheme: 'bearer',
     bearerFormat: 'JWT'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'http',
@@ -70,10 +73,11 @@ Deno.test('OasHttpSecurityScheme - toJsonSchema() with all fields', () => {
 
 Deno.test('OasHttpSecurityScheme - toJsonSchema() with minimal fields', () => {
   const scheme = new OasHttpSecurityScheme({
+    ...OasHttpSecurityScheme.filler,
     scheme: 'basic'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'http',
@@ -85,12 +89,12 @@ Deno.test('OasHttpSecurityScheme - toJsonSchema() with minimal fields', () => {
 
 Deno.test('OasApiKeySecurityScheme - constructor with header location', () => {
   const scheme = new OasApiKeySecurityScheme({
-    description: 'API Key in header',
+    description: new Present('API Key in header'),
     name: 'X-API-Key',
     in: 'header'
   })
 
-  assertEquals(scheme.description, 'API Key in header')
+  assertEquals(scheme.description, new Present('API Key in header'))
   assertEquals(scheme.name, 'X-API-Key')
   assertEquals(scheme.location, 'header')
   assertEquals(scheme.type, 'apiKey')
@@ -99,17 +103,19 @@ Deno.test('OasApiKeySecurityScheme - constructor with header location', () => {
 
 Deno.test('OasApiKeySecurityScheme - constructor with query location', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'api_key',
     in: 'query'
   })
 
   assertEquals(scheme.name, 'api_key')
   assertEquals(scheme.location, 'query')
-  assertEquals(scheme.description, undefined)
+  assertEquals(scheme.description, nothing)
 })
 
 Deno.test('OasApiKeySecurityScheme - constructor with cookie location', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'session',
     in: 'cookie'
   })
@@ -120,6 +126,7 @@ Deno.test('OasApiKeySecurityScheme - constructor with cookie location', () => {
 
 Deno.test('OasApiKeySecurityScheme - isRef() returns false', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'api_key',
     in: 'header'
   })
@@ -129,6 +136,7 @@ Deno.test('OasApiKeySecurityScheme - isRef() returns false', () => {
 
 Deno.test('OasApiKeySecurityScheme - resolve() returns itself', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'api_key',
     in: 'header'
   })
@@ -139,6 +147,7 @@ Deno.test('OasApiKeySecurityScheme - resolve() returns itself', () => {
 
 Deno.test('OasApiKeySecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'api_key',
     in: 'header'
   })
@@ -149,12 +158,12 @@ Deno.test('OasApiKeySecurityScheme - resolveOnce() returns itself', () => {
 
 Deno.test('OasApiKeySecurityScheme - toJsonSchema() returns correct structure', () => {
   const scheme = new OasApiKeySecurityScheme({
-    description: 'API Key authentication',
+    description: new Present('API Key authentication'),
     name: 'X-API-Key',
     in: 'header'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'apiKey',
@@ -165,12 +174,12 @@ Deno.test('OasApiKeySecurityScheme - toJsonSchema() returns correct structure', 
 
 Deno.test('OasApiKeySecurityScheme - toJsonSchema() does not include description', () => {
   const scheme = new OasApiKeySecurityScheme({
-    description: 'This should not appear in JSON schema',
+    description: new Present('This should not appear in JSON schema'),
     name: 'api_key',
     in: 'query'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   // Description is not included in the JSON schema for API Key
   assertEquals(jsonSchema.hasOwnProperty('description'), false)
@@ -183,7 +192,7 @@ Deno.test('OasApiKeySecurityScheme - toJsonSchema() does not include description
 
 Deno.test('OasOAuth2SecurityScheme - constructor with authorizationCode flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
-    description: 'OAuth2 authorization code flow',
+    description: new Present('OAuth2 authorization code flow'),
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -197,7 +206,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with authorizationCode flow', (
     }
   })
 
-  assertEquals(scheme.description, 'OAuth2 authorization code flow')
+  assertEquals(scheme.description, new Present('OAuth2 authorization code flow'))
   assertEquals(scheme.type, 'oauth2')
   assertEquals(scheme.oasType, 'securityScheme')
   assertEquals(
@@ -214,6 +223,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with authorizationCode flow', (
 
 Deno.test('OasOAuth2SecurityScheme - constructor with clientCredentials flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/oauth/token',
@@ -231,6 +241,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with clientCredentials flow', (
 
 Deno.test('OasOAuth2SecurityScheme - constructor with implicit flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -247,6 +258,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with implicit flow', () => {
 
 Deno.test('OasOAuth2SecurityScheme - constructor with password flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       password: {
         tokenUrl: 'https://example.com/oauth/token',
@@ -261,6 +273,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with password flow', () => {
 
 Deno.test('OasOAuth2SecurityScheme - constructor with multiple flows', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -280,6 +293,7 @@ Deno.test('OasOAuth2SecurityScheme - constructor with multiple flows', () => {
 
 Deno.test('OasOAuth2SecurityScheme - isRef() returns false', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -293,6 +307,7 @@ Deno.test('OasOAuth2SecurityScheme - isRef() returns false', () => {
 
 Deno.test('OasOAuth2SecurityScheme - resolve() returns itself', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -307,6 +322,7 @@ Deno.test('OasOAuth2SecurityScheme - resolve() returns itself', () => {
 
 Deno.test('OasOAuth2SecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       implicit: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -321,7 +337,7 @@ Deno.test('OasOAuth2SecurityScheme - resolveOnce() returns itself', () => {
 
 Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with single flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
-    description: 'OAuth2',
+    description: new Present('OAuth2'),
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -331,7 +347,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with single flow', () => {
     }
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'oauth2',
@@ -351,6 +367,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with single flow', () => {
 
 Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with all flows', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -372,7 +389,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with all flows', () => {
     }
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema.type, 'oauth2')
   assertEquals(jsonSchema.flows.authorizationCode !== undefined, true)
@@ -383,11 +400,11 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with all flows', () => {
 
 Deno.test('OasOpenIdSecurityScheme - constructor with all fields', () => {
   const scheme = new OasOpenIdSecurityScheme({
-    description: 'OpenID Connect authentication',
+    description: new Present('OpenID Connect authentication'),
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
-  assertEquals(scheme.description, 'OpenID Connect authentication')
+  assertEquals(scheme.description, new Present('OpenID Connect authentication'))
   assertEquals(scheme.openIdConnectUrl, 'https://example.com/.well-known/openid-configuration')
   assertEquals(scheme.type, 'openIdConnect')
   assertEquals(scheme.oasType, 'securityScheme')
@@ -395,15 +412,17 @@ Deno.test('OasOpenIdSecurityScheme - constructor with all fields', () => {
 
 Deno.test('OasOpenIdSecurityScheme - constructor with minimal fields', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
   assertEquals(scheme.openIdConnectUrl, 'https://example.com/.well-known/openid-configuration')
-  assertEquals(scheme.description, undefined)
+  assertEquals(scheme.description, nothing)
 })
 
 Deno.test('OasOpenIdSecurityScheme - isRef() returns false', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -412,6 +431,7 @@ Deno.test('OasOpenIdSecurityScheme - isRef() returns false', () => {
 
 Deno.test('OasOpenIdSecurityScheme - resolve() returns itself', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
   const resolved = scheme.resolve()
@@ -421,6 +441,7 @@ Deno.test('OasOpenIdSecurityScheme - resolve() returns itself', () => {
 
 Deno.test('OasOpenIdSecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
   const resolved = scheme.resolveOnce()
@@ -430,11 +451,11 @@ Deno.test('OasOpenIdSecurityScheme - resolveOnce() returns itself', () => {
 
 Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with all fields', () => {
   const scheme = new OasOpenIdSecurityScheme({
-    description: 'OpenID Connect',
+    description: new Present('OpenID Connect'),
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'openIdConnect',
@@ -445,10 +466,11 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with all fields', () => {
 
 Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with minimal fields', () => {
   const scheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
-  const jsonSchema = scheme.toJsonSchema()
+  const jsonSchema = toJsonSchema(scheme)
 
   assertEquals(jsonSchema, {
     type: 'openIdConnect',
@@ -458,8 +480,8 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with minimal fields', () => 
 })
 
 Deno.test('OasHttpSecurityScheme - multiple instances are independent', () => {
-  const scheme1 = new OasHttpSecurityScheme({ scheme: 'bearer', bearerFormat: 'JWT' })
-  const scheme2 = new OasHttpSecurityScheme({ scheme: 'basic' })
+  const scheme1 = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer', bearerFormat: 'JWT' })
+  const scheme2 = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic' })
 
   assertEquals(scheme1 !== scheme2, true)
   assertEquals(scheme1.scheme, 'bearer')
@@ -468,9 +490,9 @@ Deno.test('OasHttpSecurityScheme - multiple instances are independent', () => {
 
 Deno.test('OasApiKeySecurityScheme - location mapping from "in" to "location"', () => {
   // Verify that "in" field is correctly mapped to "location" property
-  const headerScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'header' })
-  const queryScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'query' })
-  const cookieScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'cookie' })
+  const headerScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header' })
+  const queryScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'query' })
+  const cookieScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'cookie' })
 
   assertEquals(headerScheme.location, 'header')
   assertEquals(queryScheme.location, 'query')
@@ -479,6 +501,7 @@ Deno.test('OasApiKeySecurityScheme - location mapping from "in" to "location"', 
 
 Deno.test('OasOAuth2SecurityScheme - empty scopes object is valid', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/token',
@@ -491,14 +514,16 @@ Deno.test('OasOAuth2SecurityScheme - empty scopes object is valid', () => {
 })
 
 Deno.test('All security schemes - oasType is consistently "securityScheme"', () => {
-  const httpScheme = new OasHttpSecurityScheme({ scheme: 'bearer' })
-  const apiKeyScheme = new OasApiKeySecurityScheme({ name: 'key', in: 'header' })
+  const httpScheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' })
+  const apiKeyScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header' })
   const oauth2Scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       implicit: { authorizationUrl: 'https://example.com/oauth', scopes: {} }
     }
   })
   const openIdScheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -509,7 +534,7 @@ Deno.test('All security schemes - oasType is consistently "securityScheme"', () 
 })
 
 Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect schemes', () => {
-  assertEquals(new OasHttpSecurityScheme({ scheme: 'basic', deprecated: true }).toJsonSchema(), {
+  assertEquals(toJsonSchema(new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic', deprecated: true })), {
     type: 'http',
     description: undefined,
     deprecated: true,
@@ -517,14 +542,17 @@ Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect sch
     bearerFormat: undefined
   })
   assertEquals(
-    new OasApiKeySecurityScheme({ name: 'key', in: 'header', deprecated: true }).toJsonSchema(),
+    toJsonSchema(new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header', deprecated: true })),
     { type: 'apiKey', deprecated: true, name: 'key', in: 'header' }
   )
   assertEquals(
-    new OasOpenIdSecurityScheme({
-      openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
-      deprecated: false
-    }).toJsonSchema(),
+    toJsonSchema(
+      new OasOpenIdSecurityScheme({
+        ...OasOpenIdSecurityScheme.filler,
+        openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
+        deprecated: false
+      })
+    ),
     {
       type: 'openIdConnect',
       description: undefined,
@@ -536,6 +564,7 @@ Deno.test('toJsonSchema() emits deprecated on http, apiKey and openIdConnect sch
 
 Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with the OpenAPI 3.2 fields', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     deprecated: true,
     oauth2MetadataUrl: 'https://example.com/.well-known/oauth-authorization-server',
     flows: {
@@ -547,7 +576,7 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with the OpenAPI 3.2 fields'
     }
   })
 
-  assertEquals(scheme.toJsonSchema(), {
+  assertEquals(toJsonSchema(scheme), {
     type: 'oauth2',
     description: undefined,
     deprecated: true,

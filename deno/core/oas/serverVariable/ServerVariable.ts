@@ -1,5 +1,6 @@
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 
 /**
  * Fields for configuring an OpenAPI server variable object.
@@ -9,13 +10,13 @@ import type { OpenAPIV3 } from 'openapi-types'
  */
 export type ServerVariableFields = {
   /** Human-readable description of the server variable */
-  description?: string | undefined
+  description: Maybe<string>
   /** Default value for the server variable */
   default: string
   /** Array of allowed values for the server variable */
-  enums?: string[] | undefined
+  enums: Maybe<string[]>
   /** OpenAPI specification extensions */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -28,9 +29,10 @@ export type ServerVariableFields = {
  * @example Basic server variable
  * ```typescript
  * const serverVar = new OasServerVariable({
+ *   ...OasServerVariable.filler,
  *   default: 'api',
- *   description: 'API version subdomain',
- *   enums: ['api', 'api-staging', 'api-dev']
+ *   description: new Present('API version subdomain'),
+ *   enums: new Present(['api', 'api-staging', 'api-dev'])
  * });
  *
  * console.log(serverVar.default); // 'api'
@@ -38,21 +40,30 @@ export type ServerVariableFields = {
  * ```
  */
 export class OasServerVariable {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing,
+    enums: nothing
+  })
+
   /** Type identifier for OAS server variable objects */
   oasType: 'serverVariable' = 'serverVariable'
   /** Human-readable description of the server variable */
-  description: string | undefined
+  description: Maybe<string>
   /** Default value for the server variable */
   default: string
   /** Array of allowed values for the server variable */
-  enums?: string[] | undefined
+  enums: Maybe<string[]>
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   constructor(fields: ServerVariableFields) {
     this.description = fields.description
     this.default = fields.default
     this.enums = fields.enums
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   isRef(): boolean {
@@ -65,13 +76,5 @@ export class OasServerVariable {
 
   resolveOnce(): OasServerVariable {
     return this
-  }
-
-  toJsonSchema(_options: ToJsonSchemaOptions): OpenAPIV3.ServerVariableObject {
-    return {
-      description: this.description,
-      default: this.default,
-      enum: this.enums
-    }
   }
 }

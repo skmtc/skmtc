@@ -103,7 +103,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(streamCopy?.type, 'object')
     assertEquals(toPropertyNames(streamCopy), ['input', 'url', 'creator'])
     // `input` or `url`: the members' requirement is left out with them, as cf reads it.
-    assertEquals(streamCopy?.type === 'object' ? streamCopy.required : 'not an object', undefined)
+    assertEquals(streamCopy?.type === 'object' ? streamCopy.required : 'not an object', [])
     assertEquals([warningsAt('StreamCopy'), errorsAt('StreamCopy')], [1, 0])
   })
 

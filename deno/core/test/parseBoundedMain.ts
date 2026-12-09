@@ -5,34 +5,34 @@
 
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
 import { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { type JsonNode, toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 
 // `toJsonSchema` writes neither a ref's keywords (#338) nor all of an intersection's.
-const toIntersectionJson = OasIntersection.prototype.toJsonSchema
-
-Object.defineProperty(OasRef.prototype, 'toJsonSchema', {
-  value(this: OasRef<'schema'>) {
-    const { $ref, nullable, readOnly, writeOnly, description, default: defaultValue, required } = this
+const write = (node: JsonNode, options: ToJsonSchemaOptions) => {
+  if (node instanceof OasRef) {
+    const { $ref, nullable, readOnly, writeOnly, description, default: defaultValue, required } = node
 
     return { $ref, nullable, readOnly, writeOnly, description, default: defaultValue, required }
   }
-})
 
-Object.defineProperty(OasIntersection.prototype, 'toJsonSchema', {
-  value(this: OasIntersection, options: { resolve: boolean }) {
+  if (node instanceof OasIntersection) {
     return {
-      ...toIntersectionJson.call(this, options),
-      allOf: this.members.map(member => ({
-        ...member.toJsonSchema(options),
+      ...toJsonSchema(node, { resolve: options.resolve }),
+      allOf: node.members.map(member => ({
+        ...toJsonSchema(member, options),
         ...(member.isRef() || member.not === undefined ? {} : { not: {} })
       })),
-      externalDocs: this.externalDocs?.url,
-      ...this.extensionFields
+      externalDocs: node.externalDocs?.url,
+      ...node.extensionFields
     }
   }
-})
+
+  return undefined
+}
 
 const { document, system, targets } = JSON.parse(Deno.args[0] ?? '{}')
 
@@ -50,12 +50,12 @@ if (parsed.type !== 'oas') {
   throw new Error('Expected an OpenAPI document')
 }
 
-const toShape = (key: string, component: { toJsonSchema: (options: { resolve: boolean }) => unknown } | undefined) => [
+const toShape = (key: string, component: OasSchema | OasRef<'schema'> | undefined) => [
   key,
-  component?.toJsonSchema({ resolve: false })
+  component === undefined ? undefined : toJsonSchema(component, { resolve: false, write })
 ]
 
-const schemas = Object.entries(parsed.value.components?.schemas ?? {}).map(([name, schema]) => toShape(name, schema))
+const schemas = Object.entries(parsed.value.components.schemas).map(([name, schema]) => toShape(name, schema))
 const deep = targets.map((pointer: string) => {
   const target = parsed.value.toRefTarget(pointer)
 

@@ -1,3 +1,5 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { OasParameter } from './Parameter.ts'
 import { OasString } from '../string/String.ts'
@@ -6,6 +8,7 @@ import { OasMediaType } from '../mediaType/MediaType.ts'
 
 Deno.test('OasParameter - constructor with only required fields (name, location)', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'id',
     location: 'path'
   })
@@ -13,27 +16,28 @@ Deno.test('OasParameter - constructor with only required fields (name, location)
   assertEquals(param.oasType, 'parameter')
   assertEquals(param.name, 'id')
   assertEquals(param.location, 'path')
-  assertEquals(param.description, undefined)
+  assertEquals(param.description, nothing)
   assertEquals(param.required, undefined)
   assertEquals(param.deprecated, undefined)
   assertEquals(param.allowEmptyValue, undefined)
   assertEquals(param.allowReserved, undefined)
   assertEquals(param.schema, undefined)
-  assertEquals(param.examples, undefined)
-  assertEquals(param.content, undefined)
+  assertEquals(param.examples, {})
+  assertEquals(param.content, {})
   assertEquals(param.style, undefined)
   assertEquals(param.explode, undefined)
-  assertEquals(param.extensionFields, undefined)
+  assertEquals(param.extensionFields, {})
 })
 
 Deno.test('OasParameter - constructor with path parameter', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'userId',
     location: 'path',
     required: true,
     style: 'simple',
     explode: false,
-    schema: new OasString()
+    schema: new OasString(OasString.filler)
   })
 
   assertEquals(param.name, 'userId')
@@ -46,12 +50,13 @@ Deno.test('OasParameter - constructor with path parameter', () => {
 
 Deno.test('OasParameter - constructor with query parameter', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'page',
     location: 'query',
     required: false,
     style: 'form',
     explode: true,
-    schema: new OasInteger()
+    schema: new OasInteger(OasInteger.filler)
   })
 
   assertEquals(param.name, 'page')
@@ -65,26 +70,27 @@ Deno.test('OasParameter - constructor with header parameter', () => {
   const param = new OasParameter({
     name: 'Authorization',
     location: 'header',
-    description: 'Bearer token',
+    description: new Present('Bearer token'),
     required: true,
     style: 'simple',
-    schema: new OasString()
+    schema: new OasString(OasString.filler)
   })
 
   assertEquals(param.name, 'Authorization')
   assertEquals(param.location, 'header')
-  assertEquals(param.description, 'Bearer token')
+  assertEquals(param.description, new Present('Bearer token'))
   assertEquals(param.required, true)
   assertEquals(param.style, 'simple')
 })
 
 Deno.test('OasParameter - constructor with cookie parameter', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'sessionId',
     location: 'cookie',
     required: false,
     style: 'form',
-    schema: new OasString()
+    schema: new OasString(OasString.filler)
   })
 
   assertEquals(param.name, 'sessionId')
@@ -94,8 +100,9 @@ Deno.test('OasParameter - constructor with cookie parameter', () => {
 })
 
 Deno.test('OasParameter - constructor with schema field', () => {
-  const schema = new OasString({ minLength: 1, maxLength: 50 })
+  const schema = new OasString({ ...OasString.filler, minLength: new Present(1), maxLength: new Present(50) })
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'username',
     location: 'query',
     schema
@@ -109,9 +116,10 @@ Deno.test('OasParameter - constructor with schema field', () => {
 Deno.test('OasParameter - constructor with content field', () => {
   const mediaType = new OasMediaType({
     mediaType: 'application/json',
-    schema: new OasString()
+    schema: new OasString(OasString.filler)
   })
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'filter',
     location: 'query',
     content: {
@@ -125,12 +133,12 @@ Deno.test('OasParameter - constructor with content field', () => {
 })
 
 Deno.test('OasParameter - constructor with all fields', () => {
-  const schema = new OasString()
-  const mediaType = new OasMediaType({ mediaType: 'application/json', schema: new OasInteger() })
+  const schema = new OasString(OasString.filler)
+  const mediaType = new OasMediaType({ mediaType: 'application/json', schema: new OasInteger(OasInteger.filler) })
   const param = new OasParameter({
     name: 'complexParam',
     location: 'query',
-    description: 'A complex parameter',
+    description: new Present('A complex parameter'),
     required: true,
     deprecated: true,
     allowEmptyValue: true,
@@ -145,7 +153,7 @@ Deno.test('OasParameter - constructor with all fields', () => {
 
   assertEquals(param.name, 'complexParam')
   assertEquals(param.location, 'query')
-  assertEquals(param.description, 'A complex parameter')
+  assertEquals(param.description, new Present('A complex parameter'))
   assertEquals(param.required, true)
   assertEquals(param.deprecated, true)
   assertEquals(param.allowEmptyValue, true)
@@ -159,9 +167,9 @@ Deno.test('OasParameter - constructor with all fields', () => {
 })
 
 Deno.test('OasParameter - oasType property is always "parameter"', () => {
-  const param1 = new OasParameter({ name: 'id', location: 'path' })
-  const param2 = new OasParameter({ name: 'page', location: 'query' })
-  const param3 = new OasParameter({ name: 'Authorization', location: 'header' })
+  const param1 = new OasParameter({ ...OasParameter.filler, name: 'id', location: 'path' })
+  const param2 = new OasParameter({ ...OasParameter.filler, name: 'page', location: 'query' })
+  const param3 = new OasParameter({ ...OasParameter.filler, name: 'Authorization', location: 'header' })
 
   assertEquals(param1.oasType, 'parameter')
   assertEquals(param2.oasType, 'parameter')
@@ -169,9 +177,9 @@ Deno.test('OasParameter - oasType property is always "parameter"', () => {
 })
 
 Deno.test('OasParameter - isRef() always returns false', () => {
-  const param1 = new OasParameter({ name: 'id', location: 'path' })
-  const param2 = new OasParameter({ name: 'page', location: 'query', required: true })
-  const param3 = new OasParameter({ name: 'token', location: 'header', schema: new OasString() })
+  const param1 = new OasParameter({ ...OasParameter.filler, name: 'id', location: 'path' })
+  const param2 = new OasParameter({ ...OasParameter.filler, name: 'page', location: 'query', required: true })
+  const param3 = new OasParameter({ ...OasParameter.filler, name: 'token', location: 'header', schema: new OasString(OasString.filler) })
 
   assertEquals(param1.isRef(), false)
   assertEquals(param2.isRef(), false)
@@ -180,6 +188,7 @@ Deno.test('OasParameter - isRef() always returns false', () => {
 
 Deno.test('OasParameter - resolve() returns itself', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'userId',
     location: 'path',
     required: true
@@ -193,9 +202,10 @@ Deno.test('OasParameter - resolve() returns itself', () => {
 
 Deno.test('OasParameter - resolveOnce() returns itself', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'page',
     location: 'query',
-    schema: new OasInteger()
+    schema: new OasInteger(OasInteger.filler)
   })
   const resolved = param.resolveOnce()
 
@@ -205,8 +215,9 @@ Deno.test('OasParameter - resolveOnce() returns itself', () => {
 })
 
 Deno.test('OasParameter - toSchema() returns direct schema when available', () => {
-  const schema = new OasString({ minLength: 1 })
+  const schema = new OasString({ ...OasString.filler, minLength: new Present(1) })
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'username',
     location: 'query',
     schema
@@ -218,8 +229,9 @@ Deno.test('OasParameter - toSchema() returns direct schema when available', () =
 })
 
 Deno.test('OasParameter - toSchema() extracts schema from content (default application/json)', () => {
-  const schema = new OasInteger()
+  const schema = new OasInteger(OasInteger.filler)
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'filter',
     location: 'query',
     content: {
@@ -233,8 +245,9 @@ Deno.test('OasParameter - toSchema() extracts schema from content (default appli
 })
 
 Deno.test('OasParameter - toSchema() extracts schema from custom media type', () => {
-  const schema = new OasString()
+  const schema = new OasString(OasString.filler)
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'data',
     location: 'query',
     content: {
@@ -248,8 +261,9 @@ Deno.test('OasParameter - toSchema() extracts schema from custom media type', ()
 })
 
 Deno.test('OasParameter - toSchema() falls back to the only content entry', () => {
-  const schema = new OasString()
+  const schema = new OasString(OasString.filler)
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'q',
     location: 'querystring',
     content: {
@@ -265,14 +279,15 @@ Deno.test('OasParameter - toSchema() falls back to the only content entry', () =
 
 Deno.test('OasParameter - toSchema() throws when content has several entries and none matches', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'q',
     location: 'querystring',
     content: {
       'application/x-www-form-urlencoded': new OasMediaType({
         mediaType: 'application/x-www-form-urlencoded',
-        schema: new OasString()
+        schema: new OasString(OasString.filler)
       }),
-      'text/plain': new OasMediaType({ mediaType: 'text/plain', schema: new OasString() })
+      'text/plain': new OasMediaType({ mediaType: 'text/plain', schema: new OasString(OasString.filler) })
     }
   })
 
@@ -281,6 +296,7 @@ Deno.test('OasParameter - toSchema() throws when content has several entries and
 
 Deno.test('OasParameter - toSchema() throws error when schema not found', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'noSchema',
     location: 'query'
   })
@@ -293,9 +309,10 @@ Deno.test('OasParameter - toSchema() throws error when schema not found', () => 
 })
 
 Deno.test('OasParameter - toSchema() prioritizes direct schema over content', () => {
-  const directSchema = new OasString()
-  const contentSchema = new OasInteger()
+  const directSchema = new OasString(OasString.filler)
+  const contentSchema = new OasInteger(OasInteger.filler)
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'param',
     location: 'query',
     schema: directSchema,
@@ -311,11 +328,12 @@ Deno.test('OasParameter - toSchema() prioritizes direct schema over content', ()
 
 Deno.test('OasParameter - toJsonSchema() with minimal fields (only name and location)', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'id',
     location: 'path'
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.name, 'id')
   assertEquals(jsonSchema.in, 'path')
@@ -327,11 +345,11 @@ Deno.test('OasParameter - toJsonSchema() with minimal fields (only name and loca
 })
 
 Deno.test('OasParameter - toJsonSchema() with all optional fields', () => {
-  const schema = new OasString()
+  const schema = new OasString(OasString.filler)
   const param = new OasParameter({
     name: 'param',
     location: 'query',
-    description: 'Test parameter',
+    description: new Present('Test parameter'),
     required: true,
     deprecated: true,
     allowEmptyValue: true,
@@ -341,7 +359,7 @@ Deno.test('OasParameter - toJsonSchema() with all optional fields', () => {
     explode: true
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.name, 'param')
   assertEquals(jsonSchema.in, 'query')
@@ -356,14 +374,15 @@ Deno.test('OasParameter - toJsonSchema() with all optional fields', () => {
 })
 
 Deno.test('OasParameter - toJsonSchema() converts schema correctly', () => {
-  const schema = new OasString({ minLength: 1, maxLength: 50 })
+  const schema = new OasString({ ...OasString.filler, minLength: new Present(1), maxLength: new Present(50) })
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'username',
     location: 'query',
     schema
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.schema !== undefined, true)
   assertEquals((jsonSchema.schema as any)?.type, 'string')
@@ -372,9 +391,10 @@ Deno.test('OasParameter - toJsonSchema() converts schema correctly', () => {
 Deno.test('OasParameter - toJsonSchema() converts content correctly', () => {
   const mediaType = new OasMediaType({
     mediaType: 'application/json',
-    schema: new OasInteger()
+    schema: new OasInteger(OasInteger.filler)
   })
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'filter',
     location: 'query',
     content: {
@@ -382,7 +402,7 @@ Deno.test('OasParameter - toJsonSchema() converts content correctly', () => {
     }
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(jsonSchema.content !== undefined, true)
   assertEquals(jsonSchema.content?.['application/json'] !== undefined, true)
@@ -390,29 +410,30 @@ Deno.test('OasParameter - toJsonSchema() converts content correctly', () => {
 
 Deno.test('OasParameter - toJsonSchema() converts examples correctly', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'page',
     location: 'query',
     examples: {}
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
-  assertEquals(jsonSchema.examples, {})
+  assertEquals(jsonSchema.examples, undefined)
 })
 
 Deno.test('OasParameter - toJsonSchema() includes all parameter properties', () => {
-  const schema = new OasString()
+  const schema = new OasString(OasString.filler)
   const param = new OasParameter({
     name: 'testParam',
     location: 'header',
-    description: 'Test description',
+    description: new Present('Test description'),
     required: true,
     schema,
     style: 'simple',
     explode: false
   })
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
 
   assertEquals(Object.keys(jsonSchema).length >= 7, true)
   assertEquals(jsonSchema.name, 'testParam')
@@ -425,17 +446,19 @@ Deno.test('OasParameter - toJsonSchema() includes all parameter properties', () 
 
 Deno.test('OasParameter - empty examples object', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'param',
     location: 'query',
     examples: {}
   })
 
   assertEquals(param.examples, {})
-  assertEquals(param.toJsonSchema({} as any).examples, {})
+  assertEquals(toJsonSchema(param, {} as any).examples, undefined)
 })
 
 Deno.test('OasParameter - empty content object', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'param',
     location: 'query',
     content: {}
@@ -446,6 +469,7 @@ Deno.test('OasParameter - empty content object', () => {
 
 Deno.test('OasParameter - empty extensionFields object', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'param',
     location: 'query',
     extensionFields: {}
@@ -456,11 +480,13 @@ Deno.test('OasParameter - empty extensionFields object', () => {
 
 Deno.test('OasParameter - multiple instances are independent', () => {
   const param1 = new OasParameter({
+    ...OasParameter.filler,
     name: 'id',
     location: 'path',
     required: true
   })
   const param2 = new OasParameter({
+    ...OasParameter.filler,
     name: 'page',
     location: 'query',
     required: false
@@ -476,10 +502,10 @@ Deno.test('OasParameter - multiple instances are independent', () => {
 })
 
 Deno.test('OasParameter - different parameter locations', () => {
-  const pathParam = new OasParameter({ name: 'id', location: 'path' })
-  const queryParam = new OasParameter({ name: 'page', location: 'query' })
-  const headerParam = new OasParameter({ name: 'Authorization', location: 'header' })
-  const cookieParam = new OasParameter({ name: 'sessionId', location: 'cookie' })
+  const pathParam = new OasParameter({ ...OasParameter.filler, name: 'id', location: 'path' })
+  const queryParam = new OasParameter({ ...OasParameter.filler, name: 'page', location: 'query' })
+  const headerParam = new OasParameter({ ...OasParameter.filler, name: 'Authorization', location: 'header' })
+  const cookieParam = new OasParameter({ ...OasParameter.filler, name: 'sessionId', location: 'cookie' })
 
   assertEquals(pathParam.location, 'path')
   assertEquals(queryParam.location, 'query')
@@ -489,24 +515,28 @@ Deno.test('OasParameter - different parameter locations', () => {
 
 Deno.test('OasParameter - different styles and explode combinations', () => {
   const simpleParam = new OasParameter({
+    ...OasParameter.filler,
     name: 'id',
     location: 'path',
     style: 'simple',
     explode: false
   })
   const formParam = new OasParameter({
+    ...OasParameter.filler,
     name: 'page',
     location: 'query',
     style: 'form',
     explode: true
   })
   const matrixParam = new OasParameter({
+    ...OasParameter.filler,
     name: 'coords',
     location: 'path',
     style: 'matrix',
     explode: false
   })
   const labelParam = new OasParameter({
+    ...OasParameter.filler,
     name: 'label',
     location: 'path',
     style: 'label',
@@ -525,6 +555,7 @@ Deno.test('OasParameter - different styles and explode combinations', () => {
 
 Deno.test('OasParameter - extensionFields stores custom properties', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'param',
     location: 'query',
     extensionFields: {
@@ -543,6 +574,7 @@ Deno.test('OasParameter - extensionFields stores custom properties', () => {
 
 Deno.test('OasParameter - extensionFields supports various value types', () => {
   const param = new OasParameter({
+    ...OasParameter.filler,
     name: 'param',
     location: 'query',
     extensionFields: {
@@ -567,11 +599,12 @@ Deno.test('OasParameter - typical path parameter with validation', () => {
   const param = new OasParameter({
     name: 'userId',
     location: 'path',
-    description: 'Unique identifier for the user',
+    description: new Present('Unique identifier for the user'),
     required: true,
     schema: new OasString({
-      minLength: 24,
-      maxLength: 24
+      ...OasString.filler,
+      minLength: new Present(24),
+      maxLength: new Present(24)
     }),
     style: 'simple',
     explode: false
@@ -579,13 +612,13 @@ Deno.test('OasParameter - typical path parameter with validation', () => {
 
   assertEquals(param.name, 'userId')
   assertEquals(param.location, 'path')
-  assertEquals(param.description, 'Unique identifier for the user')
+  assertEquals(param.description, new Present('Unique identifier for the user'))
   assertEquals(param.required, true)
   assertEquals(param.style, 'simple')
   assertEquals(param.explode, false)
   assertEquals(param.schema !== undefined, true)
 
-  const jsonSchema = param.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(param, {} as any)
   assertEquals(jsonSchema.name, 'userId')
   assertEquals(jsonSchema.in, 'path')
   assertEquals(jsonSchema.required, true)
@@ -595,11 +628,12 @@ Deno.test('OasParameter - typical query parameter with pagination', () => {
   const param = new OasParameter({
     name: 'page',
     location: 'query',
-    description: 'Page number for pagination',
+    description: new Present('Page number for pagination'),
     required: false,
     schema: new OasInteger({
-      minimum: 1,
-      default: 1
+      ...OasInteger.filler,
+      minimum: new Present(1),
+      default: new Present(1)
     }),
     style: 'form',
     explode: true
@@ -607,7 +641,7 @@ Deno.test('OasParameter - typical query parameter with pagination', () => {
 
   assertEquals(param.name, 'page')
   assertEquals(param.location, 'query')
-  assertEquals(param.description, 'Page number for pagination')
+  assertEquals(param.description, new Present('Page number for pagination'))
   assertEquals(param.required, false)
   assertEquals(param.style, 'form')
   assertEquals(param.explode, true)
@@ -617,16 +651,16 @@ Deno.test('OasParameter - typical header parameter (Authorization)', () => {
   const param = new OasParameter({
     name: 'Authorization',
     location: 'header',
-    description: 'Bearer token for authentication',
+    description: new Present('Bearer token for authentication'),
     required: true,
-    schema: new OasString(),
+    schema: new OasString(OasString.filler),
     style: 'simple',
     explode: false
   })
 
   assertEquals(param.name, 'Authorization')
   assertEquals(param.location, 'header')
-  assertEquals(param.description, 'Bearer token for authentication')
+  assertEquals(param.description, new Present('Bearer token for authentication'))
   assertEquals(param.required, true)
   assertEquals(param.style, 'simple')
 })
@@ -635,11 +669,12 @@ Deno.test('OasParameter - typical cookie parameter (session)', () => {
   const param = new OasParameter({
     name: 'sessionId',
     location: 'cookie',
-    description: 'Session identifier cookie',
+    description: new Present('Session identifier cookie'),
     required: false,
     schema: new OasString({
-      minLength: 32,
-      maxLength: 128
+      ...OasString.filler,
+      minLength: new Present(32),
+      maxLength: new Present(128)
     }),
     style: 'form',
     explode: false
@@ -647,17 +682,17 @@ Deno.test('OasParameter - typical cookie parameter (session)', () => {
 
   assertEquals(param.name, 'sessionId')
   assertEquals(param.location, 'cookie')
-  assertEquals(param.description, 'Session identifier cookie')
+  assertEquals(param.description, new Present('Session identifier cookie'))
   assertEquals(param.required, false)
   assertEquals(param.style, 'form')
 })
 
 Deno.test('OasParameter - complex query parameter with content/media type', () => {
-  const schema = new OasString()
+  const schema = new OasString(OasString.filler)
   const param = new OasParameter({
     name: 'filter',
     location: 'query',
-    description: 'Complex filter object',
+    description: new Present('Complex filter object'),
     required: false,
     content: {
       'application/json': new OasMediaType({
@@ -671,7 +706,7 @@ Deno.test('OasParameter - complex query parameter with content/media type', () =
 
   assertEquals(param.name, 'filter')
   assertEquals(param.location, 'query')
-  assertEquals(param.description, 'Complex filter object')
+  assertEquals(param.description, new Present('Complex filter object'))
   assertEquals(param.content !== undefined, true)
   assertEquals(param.style, 'deepObject')
   assertEquals(param.explode, true)

@@ -35,6 +35,7 @@ import { noAsCasts } from './src/rules/no-as-casts.ts'
 import { noEmittedTodos } from './src/rules/no-emitted-todos.ts'
 import { noRedundantRefGuard } from './src/rules/no-redundant-ref-guard.ts'
 import { noTemplateImports } from './src/rules/no-template-imports.ts'
+import { noUndefinedMaybe } from './src/rules/no-undefined-maybe.ts'
 import { runtimeDiscipline } from './src/rules/runtime-discipline.ts'
 import { singleDispatch } from './src/rules/single-dispatch.ts'
 import { toStringPurity } from './src/rules/tostring-purity.ts'
@@ -54,6 +55,7 @@ export const plugin: Deno.lint.Plugin = {
     'no-template-imports': noTemplateImports,
     'no-emitted-todos': noEmittedTodos,
     'no-redundant-ref-guard': noRedundantRefGuard,
+    'no-undefined-maybe': noUndefinedMaybe,
     'runtime-discipline': runtimeDiscipline,
     'method-discipline': methodDiscipline,
     complexity

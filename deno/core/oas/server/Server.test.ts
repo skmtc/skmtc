@@ -1,41 +1,47 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServer } from './Server.ts'
 import { OasServerVariable } from '../serverVariable/ServerVariable.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Helper to create a mock server variable for testing
 const createServerVariable = (defaultValue: string, enums?: string[]): OasServerVariable => {
   return new OasServerVariable({
+    ...OasServerVariable.filler,
     default: defaultValue,
-    enums
+    enums: Maybe.fromUndefined(enums)
   })
 }
 
 Deno.test('OasServer - constructor with only required field (url)', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com'
   })
 
   assertEquals(server.oasType, 'server')
   assertEquals(server.url, 'https://api.example.com')
-  assertEquals(server.description, undefined)
-  assertEquals(server.variables, undefined)
-  assertEquals(server.extensionFields, undefined)
+  assertEquals(server.description, nothing)
+  assertEquals(server.variables, {})
+  assertEquals(server.extensionFields, {})
 })
 
 Deno.test('OasServer - constructor with description field', () => {
   const server = new OasServer({
     url: 'https://api.example.com/v1',
-    description: 'Production API server'
+    description: new Present('Production API server')
   })
 
   assertEquals(server.url, 'https://api.example.com/v1')
-  assertEquals(server.description, 'Production API server')
-  assertEquals(server.variables, undefined)
-  assertEquals(server.extensionFields, undefined)
+  assertEquals(server.description, new Present('Production API server'))
+  assertEquals(server.variables, {})
+  assertEquals(server.extensionFields, {})
 })
 
 Deno.test('OasServer - constructor with single variable', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://{environment}.example.com',
     variables: {
       environment: createServerVariable('api', ['api', 'staging', 'dev'])
@@ -45,12 +51,13 @@ Deno.test('OasServer - constructor with single variable', () => {
   assertEquals(server.url, 'https://{environment}.example.com')
   assertEquals(server.variables !== undefined, true)
   assertEquals(server.variables?.environment.default, 'api')
-  assertEquals(server.description, undefined)
-  assertEquals(server.extensionFields, undefined)
+  assertEquals(server.description, nothing)
+  assertEquals(server.extensionFields, {})
 })
 
 Deno.test('OasServer - constructor with multiple variables', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://{environment}.example.com/{version}',
     variables: {
       environment: createServerVariable('api', ['api', 'staging']),
@@ -66,6 +73,7 @@ Deno.test('OasServer - constructor with multiple variables', () => {
 
 Deno.test('OasServer - constructor with extensionFields', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     extensionFields: {
       'x-internal': true,
@@ -78,14 +86,14 @@ Deno.test('OasServer - constructor with extensionFields', () => {
     'x-internal': true,
     'x-region': 'us-east-1'
   })
-  assertEquals(server.description, undefined)
-  assertEquals(server.variables, undefined)
+  assertEquals(server.description, nothing)
+  assertEquals(server.variables, {})
 })
 
 Deno.test('OasServer - constructor with all fields', () => {
   const server = new OasServer({
     url: 'https://{environment}.example.com/{version}',
-    description: 'Configurable API server',
+    description: new Present('Configurable API server'),
     variables: {
       environment: createServerVariable('api', ['api', 'staging']),
       version: createServerVariable('v1')
@@ -94,16 +102,17 @@ Deno.test('OasServer - constructor with all fields', () => {
   })
 
   assertEquals(server.url, 'https://{environment}.example.com/{version}')
-  assertEquals(server.description, 'Configurable API server')
+  assertEquals(server.description, new Present('Configurable API server'))
   assertEquals(Object.keys(server.variables || {}).length, 2)
   assertEquals(server.extensionFields, { 'x-custom': 'value' })
   assertEquals(server.oasType, 'server')
 })
 
 Deno.test('OasServer - oasType property is always "server"', () => {
-  const server1 = new OasServer({ url: 'https://api1.example.com' })
-  const server2 = new OasServer({ url: 'https://api2.example.com', description: 'Test' })
+  const server1 = new OasServer({ ...OasServer.filler, url: 'https://api1.example.com' })
+  const server2 = new OasServer({ url: 'https://api2.example.com', description: new Present('Test') })
   const server3 = new OasServer({
+    ...OasServer.filler,
     url: 'https://api3.example.com',
     variables: { env: createServerVariable('prod') }
   })
@@ -114,9 +123,10 @@ Deno.test('OasServer - oasType property is always "server"', () => {
 })
 
 Deno.test('OasServer - isRef() always returns false', () => {
-  const server1 = new OasServer({ url: 'https://api.example.com' })
-  const server2 = new OasServer({ url: 'https://api.example.com', description: 'Test' })
+  const server1 = new OasServer({ ...OasServer.filler, url: 'https://api.example.com' })
+  const server2 = new OasServer({ url: 'https://api.example.com', description: new Present('Test') })
   const server3 = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     variables: { env: createServerVariable('prod') }
   })
@@ -129,17 +139,18 @@ Deno.test('OasServer - isRef() always returns false', () => {
 Deno.test('OasServer - resolve() returns itself', () => {
   const server = new OasServer({
     url: 'https://api.example.com',
-    description: 'Test server'
+    description: new Present('Test server')
   })
   const resolved = server.resolve()
 
   assertStrictEquals(resolved, server)
   assertEquals(resolved.url, 'https://api.example.com')
-  assertEquals(resolved.description, 'Test server')
+  assertEquals(resolved.description, new Present('Test server'))
 })
 
 Deno.test('OasServer - resolveOnce() returns itself', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com/v1',
     variables: { env: createServerVariable('prod') }
   })
@@ -152,10 +163,11 @@ Deno.test('OasServer - resolveOnce() returns itself', () => {
 
 Deno.test('OasServer - toJsonSchema() with minimal fields (only url)', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com'
   })
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
 
   assertEquals(jsonSchema, {
     description: undefined,
@@ -167,10 +179,10 @@ Deno.test('OasServer - toJsonSchema() with minimal fields (only url)', () => {
 Deno.test('OasServer - toJsonSchema() with description', () => {
   const server = new OasServer({
     url: 'https://api.example.com',
-    description: 'Production API'
+    description: new Present('Production API')
   })
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
 
   assertEquals(jsonSchema, {
     description: 'Production API',
@@ -181,11 +193,12 @@ Deno.test('OasServer - toJsonSchema() with description', () => {
 
 Deno.test('OasServer - toJsonSchema() emits the 3.2 name when set', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     name: 'production'
   })
 
-  assertEquals(server.toJsonSchema({ resolve: false }), {
+  assertEquals(toJsonSchema(server, { resolve: false }), {
     description: undefined,
     name: 'production',
     url: 'https://api.example.com',
@@ -196,22 +209,24 @@ Deno.test('OasServer - toJsonSchema() emits the 3.2 name when set', () => {
 Deno.test('OasServer - toJsonSchema() with variables', () => {
   const envVar = createServerVariable('api', ['api', 'staging'])
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://{environment}.example.com',
     variables: {
       environment: envVar
     }
   })
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
 
   assertEquals(jsonSchema.url, 'https://{environment}.example.com')
-  assertEquals(jsonSchema.variables?.environment, envVar)
+  // The variable is written out as JSON, not as the class instance.
+  assertEquals(jsonSchema.variables?.environment, toJsonSchema(envVar, {} as any))
 })
 
 Deno.test('OasServer - toJsonSchema() with all fields', () => {
   const server = new OasServer({
     url: 'https://{environment}.example.com/{version}',
-    description: 'Configurable server',
+    description: new Present('Configurable server'),
     variables: {
       environment: createServerVariable('api'),
       version: createServerVariable('v1')
@@ -219,7 +234,7 @@ Deno.test('OasServer - toJsonSchema() with all fields', () => {
     extensionFields: { 'x-custom': 'value' }
   })
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
 
   assertEquals(jsonSchema.description, 'Configurable server')
   assertEquals(jsonSchema.url, 'https://{environment}.example.com/{version}')
@@ -228,6 +243,7 @@ Deno.test('OasServer - toJsonSchema() with all fields', () => {
 
 Deno.test('OasServer - toJsonSchema() excludes extensionFields', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     extensionFields: {
       'x-internal': true,
@@ -235,7 +251,7 @@ Deno.test('OasServer - toJsonSchema() excludes extensionFields', () => {
     }
   })
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
 
   assertEquals(jsonSchema.hasOwnProperty('extensionFields'), false)
   assertEquals((jsonSchema as any)['x-internal'], undefined)
@@ -246,29 +262,33 @@ Deno.test('OasServer - toJsonSchema() excludes extensionFields', () => {
 Deno.test('OasServer - toJsonSchema() preserves variables as-is', () => {
   const envVar = createServerVariable('prod', ['prod', 'staging', 'dev'])
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://{environment}.example.com',
     variables: {
       environment: envVar
     }
   })
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
 
-  assertStrictEquals(jsonSchema.variables?.environment, envVar)
+  // The variable is written out as JSON, not as the class instance.
+  assertEquals(jsonSchema.variables?.environment, toJsonSchema(envVar, {} as any))
 })
 
 Deno.test('OasServer - empty variables object', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     variables: {}
   })
 
   assertEquals(server.variables, {})
-  assertEquals(server.toJsonSchema({} as any).variables, {})
+  assertEquals(toJsonSchema(server, {} as any).variables, undefined)
 })
 
 Deno.test('OasServer - empty extensionFields object', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     extensionFields: {}
   })
@@ -279,26 +299,26 @@ Deno.test('OasServer - empty extensionFields object', () => {
 Deno.test('OasServer - multiple instances are independent', () => {
   const server1 = new OasServer({
     url: 'https://api1.example.com',
-    description: 'Server 1'
+    description: new Present('Server 1')
   })
   const server2 = new OasServer({
     url: 'https://api2.example.com',
-    description: 'Server 2'
+    description: new Present('Server 2')
   })
 
   assertEquals(server1 !== server2, true)
   assertEquals(server1.url, 'https://api1.example.com')
   assertEquals(server2.url, 'https://api2.example.com')
-  assertEquals(server1.description, 'Server 1')
-  assertEquals(server2.description, 'Server 2')
+  assertEquals(server1.description, new Present('Server 1'))
+  assertEquals(server2.description, new Present('Server 2'))
 })
 
 Deno.test('OasServer - various URL formats', () => {
-  const httpServer = new OasServer({ url: 'http://api.example.com' })
-  const httpsServer = new OasServer({ url: 'https://api.example.com' })
-  const withPath = new OasServer({ url: 'https://api.example.com/v1/users' })
-  const withPort = new OasServer({ url: 'https://api.example.com:8080' })
-  const withTemplate = new OasServer({ url: 'https://{subdomain}.example.com/{version}' })
+  const httpServer = new OasServer({ ...OasServer.filler, url: 'http://api.example.com' })
+  const httpsServer = new OasServer({ ...OasServer.filler, url: 'https://api.example.com' })
+  const withPath = new OasServer({ ...OasServer.filler, url: 'https://api.example.com/v1/users' })
+  const withPort = new OasServer({ ...OasServer.filler, url: 'https://api.example.com:8080' })
+  const withTemplate = new OasServer({ ...OasServer.filler, url: 'https://{subdomain}.example.com/{version}' })
 
   assertEquals(httpServer.url, 'http://api.example.com')
   assertEquals(httpsServer.url, 'https://api.example.com')
@@ -309,6 +329,7 @@ Deno.test('OasServer - various URL formats', () => {
 
 Deno.test('OasServer - URL with variable placeholders matches variables', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://{environment}.example.com/{version}',
     variables: {
       environment: createServerVariable('api', ['api', 'staging', 'dev']),
@@ -324,6 +345,7 @@ Deno.test('OasServer - URL with variable placeholders matches variables', () => 
 
 Deno.test('OasServer - extensionFields stores custom properties', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     extensionFields: {
       'x-internal': true,
@@ -341,6 +363,7 @@ Deno.test('OasServer - extensionFields stores custom properties', () => {
 
 Deno.test('OasServer - extensionFields supports various value types', () => {
   const server = new OasServer({
+    ...OasServer.filler,
     url: 'https://api.example.com',
     extensionFields: {
       'x-string': 'text',
@@ -363,14 +386,14 @@ Deno.test('OasServer - extensionFields supports various value types', () => {
 Deno.test('OasServer - typical production server', () => {
   const server = new OasServer({
     url: 'https://api.example.com/v1',
-    description: 'Production API server'
+    description: new Present('Production API server')
   })
 
   assertEquals(server.url, 'https://api.example.com/v1')
-  assertEquals(server.description, 'Production API server')
+  assertEquals(server.description, new Present('Production API server'))
   assertEquals(server.oasType, 'server')
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
   assertEquals(jsonSchema.url, 'https://api.example.com/v1')
   assertEquals(jsonSchema.description, 'Production API server')
 })
@@ -378,18 +401,18 @@ Deno.test('OasServer - typical production server', () => {
 Deno.test('OasServer - multi-environment server with variables', () => {
   const server = new OasServer({
     url: 'https://{environment}.example.com',
-    description: 'Multi-environment API',
+    description: new Present('Multi-environment API'),
     variables: {
       environment: createServerVariable('prod', ['prod', 'staging', 'dev'])
     }
   })
 
   assertEquals(server.url, 'https://{environment}.example.com')
-  assertEquals(server.description, 'Multi-environment API')
+  assertEquals(server.description, new Present('Multi-environment API'))
   assertEquals(server.variables?.environment.default, 'prod')
-  assertEquals(server.variables?.environment.enums, ['prod', 'staging', 'dev'])
+  assertEquals(server.variables?.environment.enums, new Present(['prod', 'staging', 'dev']))
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
   assertEquals(jsonSchema.url, 'https://{environment}.example.com')
   assertEquals(jsonSchema.variables?.environment.default, 'prod')
 })
@@ -397,7 +420,7 @@ Deno.test('OasServer - multi-environment server with variables', () => {
 Deno.test('OasServer - server with URL templating for environment and version', () => {
   const server = new OasServer({
     url: 'https://{environment}.example.com/{version}',
-    description: 'Configurable API server',
+    description: new Present('Configurable API server'),
     variables: {
       environment: createServerVariable('api', ['api', 'api-staging', 'api-dev']),
       version: createServerVariable('v1', ['v1', 'v2', 'v3'])
@@ -405,13 +428,13 @@ Deno.test('OasServer - server with URL templating for environment and version', 
   })
 
   assertEquals(server.url, 'https://{environment}.example.com/{version}')
-  assertEquals(server.description, 'Configurable API server')
+  assertEquals(server.description, new Present('Configurable API server'))
   assertEquals(server.variables?.environment.default, 'api')
   assertEquals(server.variables?.version.default, 'v1')
 
-  const jsonSchema = server.toJsonSchema({} as any)
+  const jsonSchema = toJsonSchema(server, {} as any)
   assertEquals(jsonSchema.description, 'Configurable API server')
   assertEquals(jsonSchema.url, 'https://{environment}.example.com/{version}')
-  assertEquals((jsonSchema.variables as any)?.environment.enums, ['api', 'api-staging', 'api-dev'])
-  assertEquals((jsonSchema.variables as any)?.version.enums, ['v1', 'v2', 'v3'])
+  assertEquals(jsonSchema.variables?.environment.enum, ['api', 'api-staging', 'api-dev'])
+  assertEquals(jsonSchema.variables?.version.enum, ['v1', 'v2', 'v3'])
 })

@@ -69,9 +69,10 @@ class FormProjection extends FormBase {
 const buildContext = (variants: Record<string, unknown>) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
     operations: [
       new OasOperation({
+        ...OasOperation.filler,
         path: '/quotes/{id}',
         method: 'patch',
         pathItem: undefined,

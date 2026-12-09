@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -19,7 +21,7 @@ export const toInfoV3 = ({ info, stackTrail, context }: ToInfoV3Args): OasInfo =
   const presentInfo = toPresentInfo({ info, stackTrail, context })
 
   if (presentInfo === undefined) {
-    return new OasInfo({ title: '', version: '' })
+    return new OasInfo({ title: '', version: '', description: nothing })
   }
 
   const { title, description, termsOfService, contact, license, version, ...skipped } = presentInfo
@@ -34,7 +36,7 @@ export const toInfoV3 = ({ info, stackTrail, context }: ToInfoV3Args): OasInfo =
 
   return new OasInfo({
     title: toInfoString({ value: title, key: 'title', parent: presentInfo, stackTrail, context }),
-    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     termsOfService,
     contact: contact ? toContactV3(contact, stackTrail, context) : undefined,
     license: license ? toLicenseV3(license, stackTrail, context) : undefined,

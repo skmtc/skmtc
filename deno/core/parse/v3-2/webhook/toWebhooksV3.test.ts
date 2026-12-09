@@ -12,6 +12,7 @@
  *   - absent / empty `webhooks` → `[]`
  */
 
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { assertEquals, assertExists } from '@std/assert'
 import { toWebhooksV3 } from './toWebhooksV3.ts'
@@ -109,10 +110,10 @@ Deno.test('toWebhooksV3 - parameters, security and servers are carried onto the 
   assertEquals(webhook.parameters?.length, 1)
 
   assertExists(webhook.security)
-  assertEquals(webhook.security?.length, 1)
+  assertEquals(omitNothing(webhook.security)?.length, 1)
 
   assertExists(webhook.servers)
-  assertEquals(webhook.servers?.length, 1)
+  assertEquals(omitNothing(webhook.servers)?.length, 1)
 
   assertExists(webhook.requestBody)
 })

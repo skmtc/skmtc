@@ -7,6 +7,7 @@ import { OasResponse } from '@/oas/response/Response.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
+import { Present } from '@/dsl/Nothing.ts'
 Deno.test('toResponsesV3 - basic response', () => {
   const stackTrail = new StackTrail(['TEST'])
   const responses: OpenAPIV3.ResponsesObject = {
@@ -15,7 +16,7 @@ Deno.test('toResponsesV3 - basic response', () => {
   const oasResponses = toResponsesV3({ responses, stackTrail, context: mockParseContext })
 
   assertEquals(oasResponses, {
-    '200': new OasResponse({ description: 'Success' })
+    '200': new OasResponse({ ...OasResponse.filler, description: new Present('Success') })
   })
 })
 
@@ -35,7 +36,7 @@ Deno.test('toResponseV3 - reads the 3.2 summary', () => {
   })
 
   assert(!response.isRef())
-  assertEquals(response.summary, 'A page of pets')
-  assertEquals(response.description, 'ok')
+  assertEquals(response.summary, new Present('A page of pets'))
+  assertEquals(response.description, new Present('ok'))
   assertEquals(context.issues, [])
 })

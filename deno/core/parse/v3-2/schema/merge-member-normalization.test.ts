@@ -11,6 +11,7 @@ import { OasObject } from '@/oas/object/Object.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { OasUnion } from '@/oas/union/Union.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Each `allOf`/`oneOf`/`anyOf` member is normalized with the 3.1 rules as it
 // enters the merge. The documents here use 3.1 encodings inside merged
@@ -88,7 +89,7 @@ Deno.test('merge member normalization', async t => {
     const userLocation = plugin.properties?.user_location
     assert(userLocation instanceof OasObject)
     assertEquals(userLocation.nullable, true)
-    assertEquals(userLocation.description, 'Approximate location')
+    assertEquals(userLocation.description, new Present('Approximate location'))
     assert(userLocation.properties?.city instanceof OasString)
   })
 
@@ -100,7 +101,7 @@ Deno.test('merge member normalization', async t => {
     assertEquals(errors, [])
     assert(schemas.Speed instanceof OasString)
     assertEquals(schemas.Speed.nullable, true)
-    assertEquals(schemas.Speed.description, 'Speed')
+    assertEquals(schemas.Speed.description, new Present('Speed'))
   })
 
   await t.step('shape 2: equal type arrays in different array objects', () => {
@@ -172,7 +173,7 @@ Deno.test('merge member normalization', async t => {
     const location = schemas.Event.properties?.location
     assert(location instanceof OasObject)
     assertEquals(location.nullable, true)
-    assertEquals(location.description, 'Where')
+    assertEquals(location.description, new Present('Where'))
   })
 
   await t.step('a oneOf $ref member with a type array keeps its place in the union', () => {
@@ -243,7 +244,7 @@ Deno.test('merge member normalization', async t => {
     for (const property of [schemas.A.properties?.p, schemas.A.properties?.q]) {
       assert(property instanceof OasString)
       assertEquals(property.nullable, true)
-      assertEquals(property.description, 'x')
+      assertEquals(property.description, new Present('x'))
     }
   })
 
@@ -285,7 +286,7 @@ Deno.test('merge member normalization', async t => {
 
     assertEquals(errors, [])
     assert(schemas.Bounded instanceof OasNumber)
-    assertEquals(schemas.Bounded.minimum, 5)
+    assertEquals(schemas.Bounded.minimum, new Present(5))
     assertEquals(schemas.Bounded.exclusiveMinimum, true)
   })
 
@@ -324,7 +325,7 @@ Deno.test('merge member normalization - a multi-type member keeps its sibling ke
 
   assertEquals(errors, [])
   assert(schemas.Code instanceof OasString)
-  assertEquals(schemas.Code.minLength, 2)
+  assertEquals(schemas.Code.minLength, new Present(2))
 })
 
 Deno.test('merge member normalization - a nested null-only oneOf parses', async t => {
@@ -386,13 +387,13 @@ Deno.test('merge member normalization - minimum beside a numeric exclusiveMinimu
 
   assertEquals(errors, [])
   assert(schemas.Alone instanceof OasNumber)
-  assertEquals(schemas.Alone.minimum, 10)
-  assertEquals(schemas.Alone.exclusiveMinimum, undefined)
-  assertEquals(schemas.Alone.maximum, 20)
-  assertEquals(schemas.Alone.exclusiveMaximum, undefined)
+  assertEquals(schemas.Alone.minimum, new Present(10))
+  assertEquals(schemas.Alone.exclusiveMinimum, false)
+  assertEquals(schemas.Alone.maximum, new Present(20))
+  assertEquals(schemas.Alone.exclusiveMaximum, false)
   assert(schemas.Merged instanceof OasNumber)
-  assertEquals(schemas.Merged.minimum, 10)
-  assertEquals(schemas.Merged.exclusiveMinimum, undefined)
+  assertEquals(schemas.Merged.minimum, new Present(10))
+  assertEquals(schemas.Merged.exclusiveMinimum, false)
 })
 
 Deno.test('merge member normalization - a nullable multi-type member keeps the union nullable', () => {
@@ -419,9 +420,9 @@ Deno.test('merge member normalization - the tighter numeric bound keeps its excl
 
   assertEquals(errors, [])
   assert(schemas.Bounded instanceof OasNumber)
-  assertEquals(schemas.Bounded.minimum, 5)
-  assertEquals(schemas.Bounded.exclusiveMinimum, undefined)
-  assertEquals(schemas.Bounded.maximum, 10)
+  assertEquals(schemas.Bounded.minimum, new Present(5))
+  assertEquals(schemas.Bounded.exclusiveMinimum, false)
+  assertEquals(schemas.Bounded.maximum, new Present(10))
   assertEquals(schemas.Bounded.exclusiveMaximum, true)
 })
 

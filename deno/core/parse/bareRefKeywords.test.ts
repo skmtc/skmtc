@@ -1,9 +1,11 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import * as log from '@std/log'
 import type { OpenAPIV3 } from 'openapi-types'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 const toDocument = (openapi: string) =>
   ({
@@ -62,12 +64,12 @@ const parseBare = (openapi: string) => {
 }
 
 Deno.test('3.0: keywords beside a bare $ref are ignored, as the 3.0 spec says, and reported', () => {
-  assertEquals(parseBare('3.0.3'), { description: undefined, maxLength: undefined, unexpected: 2 })
+  assertEquals(parseBare('3.0.3'), { description: nothing, maxLength: nothing, unexpected: 2 })
 })
 
 for (const openapi of ['3.1.0', '3.2.0']) {
   Deno.test(`${openapi}: keywords beside a bare $ref apply, as in JSON Schema 2020-12`, () => {
-    assertEquals(parseBare(openapi), { description: 'A short name.', maxLength: 3, unexpected: 0 })
+    assertEquals(parseBare(openapi), { description: new Present('A short name.'), maxLength: new Present(3), unexpected: 0 })
   })
 
   Deno.test(`${openapi}: an allOf beside a bare $ref keeps the reference`, () => {

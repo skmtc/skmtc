@@ -39,20 +39,65 @@ class OasDocument {
   openapi: string                          // version string, e.g., '3.0.3'
   info: OasInfo
   operations: OasOperation[]                // flattened paths → operations
-  components: OasComponents | undefined
-  tags: OasTag[] | undefined
-  security: OasSecurityRequirement[] | undefined
+  servers: OasServer[]
+  components: OasComponents
+  tags: OasTag[]
+  security: OasSecurityRequirement[]
   externalDocs: OasExternalDocs | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Record<string, unknown>
 
   constructor(args: { ... })
 
-  toJsonSchema(options?): OpenAPIV3.Document
   toJSON(): object
 }
 ```
 
 ### Properties
+
+A collection that the document leaves out is empty, never `undefined`. Thus
+`servers`, `tags` and `security` are `[]`, and `extensionFields` is `{}`.
+`components` holds an empty record for each component type. At the root of a
+document, an empty `security` and no `security` have the same meaning.
+
+The classes below the document root include `OasOperation`, `OasResponse`
+and the schema classes. For these defaults, they share one frozen empty
+record and one frozen empty array. Their collection fields are `Readonly`,
+so the compiler refuses a write. To change a collection, make a new one.
+
+A `title`, `description` or `summary` on any OAS class is `Maybe<string>`. It
+is `nothing` (from `@skmtc/core`) when the document leaves it out, gives `''`,
+or gives only whitespace. Thus a generator never writes an empty doc comment.
+
+A text that is present has no whitespace around it. The parser removes the
+spaces and the line breaks before and after the text. The whitespace inside
+the text stays, line breaks included. A generator adds the line breaks that
+its output needs, and does not trim.
+
+The parsers make each `Maybe` value where they read the document. An OAS
+class stores the values it gets, and its constructor does not accept
+`undefined` for a `Maybe` input.
+
+To make an instance yourself, in a generator or in a test, give each `Maybe`
+input a `Present` or `nothing`. Each class has a `filler` constant with all its
+`Maybe` inputs as `nothing`. Put it first, then add the inputs that you set:
+
+```ts
+new OasString(OasString.filler)
+new OasString({ ...OasString.filler, format: new Present('email') })
+```
+
+You cannot change `filler`. The class stores a text as you give it, so trim
+the text first if it can have whitespace around it.
+
+A `Maybe` renders in a template literal: a `Present` writes its value, and
+`nothing` writes `''`. Do not test a `Maybe` with a truthiness test, `===` or
+`Array.isArray`: a `Present` and `nothing` are objects. Call `map`, `or` or
+`valueOr`, which
+[Stringable composition](../../concepts/stringable-composition.md) describes.
+`toJSON()` writes the value of a `Present` and leaves a `nothing` field out.
+An `OasRef` keeps these keywords as written, because `description: ''` next to
+a reference removes the target's description. To read one as a `Maybe`, call
+`toProse(ref.description)`, from `@skmtc/core/toProse`.
 
 #### `operations: OasOperation[]`
 
@@ -71,7 +116,7 @@ for (const operation of document.operations) {
 }
 ```
 
-#### `components: OasComponents | undefined`
+#### `components: OasComponents`
 
 The reusable components (schemas, parameters, responses, etc.). This is
 where `OasRef` lookups land when `resolve()` is called.
@@ -81,7 +126,7 @@ This is the entry point for **model generators**. They iterate
 register one Projection per component.
 
 ```ts
-for (const [refName, schema] of Object.entries(document.components?.schemas ?? {})) {
+for (const [refName, schema] of Object.entries(document.components.schemas)) {
   // register a model Projection for this schema
 }
 ```
@@ -94,9 +139,12 @@ file header.
 
 ### Methods
 
-The methods on `OasDocument` are mostly serialization helpers
-(`toJSON`, `toJsonSchema`). Generator code rarely calls them — the
-parsed model is read directly via properties.
+`toJSON` writes the document for `JSON.stringify`. Generator code rarely
+calls it: it reads the parsed model from the properties.
+
+The classes have no `toJsonSchema` method. Core's tests write a class back
+out as OpenAPI JSON with one function, `core/test/toJsonSchema.ts`. The
+package does not publish that file.
 
 ## OasOperation
 
@@ -109,15 +157,16 @@ class OasOperation {
   path: string                                          // e.g., '/users/{id}'
   method: Method                                        // 'get' | 'post' | 'put' | ...
   operationId: string | undefined
-  summary: string | undefined
-  description: string | undefined
-  tags: string[] | undefined
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  summary: Maybe<string>                                       // nothing when left out or blank
+  description: Maybe<string>                                   // nothing when left out or blank
+  tags: readonly string[]                                      // [] when left out
+  parameters: readonly (OasParameter | OasRef<'parameter'>)[]  // [] when left out
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   responses: Record<string, OasResponse | OasRef<'response'>>
-  security: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>                    // as written; nothing: the root's applies
+  servers: Maybe<OasServer[]>                                  // as written; nothing: the path item's or root's apply
   deprecated: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>           // {} when left out
 
   constructor(args: { ... })
 
@@ -126,13 +175,16 @@ class OasOperation {
   toSuccessResponse(): OasResponse | OasRef<'response'> | undefined
   toSuccessResponseCode(): string | undefined
 
+  // Security and server helpers
+  toEffectiveSecurity(): OasSecurityRequirement[]
+  toEffectiveServers(): OasServer[]
+
   // Parameter helpers
   toEffectiveParameters(): (OasParameter | OasRef<'parameter'>)[]
   toParams(filter?: OasParameterLocation[]): OasParameter[]
   toParametersObject(filter?: OasParameterLocation[]): OasObject
 
   // Serialization
-  toJsonSchema(options?): OpenAPIV3.OperationObject
   toJSON(): object
 }
 ```
@@ -158,12 +210,32 @@ the basis for generated identifier names via `toEndpointName(operation)`.
 When absent, generators fall back to deriving a name from `path` +
 `method`. The `toEndpointName` helper handles this fallback.
 
-#### `parameters: (OasParameter | OasRef<'parameter'>)[] | undefined`
+#### `parameters: readonly (OasParameter | OasRef<'parameter'>)[]`
 
 The operation's own parameters — path, query, `querystring`, header, cookie.
 May be inline or refs. The path item's parameters are not in this field. Use
 `toEffectiveParameters()` to get both lists merged, or `toParams()` or
 `toParametersObject()` to get them merged with each ref resolved.
+
+#### `toEffectiveSecurity()` and `toEffectiveServers()`
+
+An operation can leave out `security` and `servers`. Then it inherits them, so
+the `security` and `servers` fields hold `nothing`. Do not read these fields
+to find out what applies. Call the two methods. Each one gives an array:
+
+| Method | Gives |
+| --- | --- |
+| `toEffectiveSecurity()` | The operation's own `security`, else the document's root `security`. |
+| `toEffectiveServers()` | The operation's own `servers`, else the path item's, else the document's root `servers`. |
+
+An empty array has a meaning of its own. From `toEffectiveSecurity()`, it
+means that no security applies, as `security: []` on an operation does. From
+`toEffectiveServers()`, it means that the document gives no server.
+
+```ts fragment
+const requirements = operation.toEffectiveSecurity()  // any one of them is enough
+const baseUrl = operation.toEffectiveServers()[0]?.url ?? ''
+```
 
 #### `requestBody: OasRequestBody | OasRef<'requestBody'> | undefined`
 
@@ -276,17 +348,15 @@ const argsZod = generate(argsObject)
 The required-ness from each parameter's `required` flag is
 propagated into the object's `required` array.
 
-#### `toJsonSchema(options)`
-
-Serializes back to an OpenAPI-spec-shaped operation object. Useful
-for diagnostics and pass-through (e.g., re-rendering the original spec
-into a generated artifact). Not used by stock generators in their
-hot paths.
-
-It writes the parameters of `toEffectiveParameters()`. When one of them
-is a `$ref` that names nothing, it throws `DanglingRefError`, as
-`toParams()` does. It does not write a `$ref` to nothing, and it does not
-leave the parameter out.
+No property of the object is `readOnly`. OpenAPI gives `readOnly` a
+meaning only on a property of a body, and a request always sends its
+parameters.
+A document can mark a shared type `readOnly` and use it for a path
+parameter. The property for such a parameter is a copy of the schema
+that the parameter reaches, without the keyword. The property for any
+other parameter is the parameter's schema as it is, so a `$ref` stays
+a `$ref`. A model generator that leaves `readOnly` properties out of a
+request type thus keeps every parameter.
 
 ### Examples
 
@@ -313,16 +383,15 @@ override toString(): string {
 ```ts
 class OasRequestBody {
   oasType: 'requestBody'
-  description: string | undefined
+  description: Maybe<string>                 // nothing when left out or blank
   content: Record<string, OasMediaType>      // 'application/json' → OasMediaType
   required: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>  // {} when left out
 
   isRef(): false
   resolve(): this
   resolveOnce(): this
   toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined
-  toJsonSchema(options?): OpenAPIV3.RequestBodyObject
 }
 ```
 
@@ -338,16 +407,17 @@ const xmlSchema = requestBody.toSchema('application/xml')
 ```ts
 class OasResponse {
   oasType: 'response'
-  description: string                          // required by OAS spec
-  headers: Record<string, OasHeader | OasRef<'header'>> | undefined
-  content: Record<string, OasMediaType> | undefined
-  extensionFields: Record<string, unknown> | undefined
+  summary: Maybe<string>                       // OpenAPI 3.2
+  description: Maybe<string>                   // nothing when left out or blank
+  headers: Readonly<Record<string, OasHeader | OasRef<'header'>>>    // {} when left out
+  links: Readonly<Record<string, OasLink | OasRef<'link'>>>          // {} when left out
+  content: Readonly<Record<string, OasMediaType>>                    // {} when there is no body
+  extensionFields: Readonly<Record<string, unknown>>                 // {} when left out
 
   isRef(): false
   resolve(): this
   resolveOnce(): this
   toSchema(mediaType?: string): OasSchema | OasRef<'schema'> | undefined
-  toJsonSchema(options?): OpenAPIV3.ResponseObject
 }
 ```
 
@@ -361,18 +431,19 @@ class OasParameter {
   oasType: 'parameter'
   name: string
   location: OasParameterLocation               // 'path' | 'query' | 'querystring' | 'header' | 'cookie'
-  description: string | undefined
+  description: Maybe<string>                   // nothing when left out or blank
   required: boolean | undefined
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
   example: unknown
-  extensionFields: Record<string, unknown> | undefined
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
+  content: Readonly<Record<string, OasMediaType>>                     // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>                  // {} when left out
 
   isRef(): false
   resolve(): this
   resolveOnce(): this
   toSchema(mediaType?): OasSchema | OasRef<'schema'>   // throws when no schema is found
-  toJsonSchema(options?): OpenAPIV3.ParameterObject
 }
 ```
 
@@ -394,11 +465,13 @@ header name lives in the parent map's key):
 ```ts
 class OasHeader {
   oasType: 'header'
-  description: string | undefined
+  description: Maybe<string>                   // nothing when left out or blank
   required: boolean | undefined
   schema: OasSchema | OasRef<'schema'> | undefined
   deprecated: boolean | undefined
-  extensionFields: Record<string, unknown> | undefined
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
+  content: Readonly<Record<string, OasMediaType>>                     // {} when left out
+  extensionFields: Readonly<Record<string, unknown>>                  // {} when left out
 
   isRef(): false
   resolve(): this
@@ -415,9 +488,11 @@ class OasMediaType {
   oasType: 'mediaType'
   mediaType: string                           // e.g., 'application/json'
   schema: OasSchema | OasRef<'schema'> | undefined
-  examples: Record<string, OasExample | OasRef<'example'>> | undefined
-  encoding: Record<string, OasEncoding> | undefined
-  extensionFields: Record<string, unknown> | undefined
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
+  encoding: Readonly<Record<string, unknown>>                         // {} when left out
+  prefixEncoding: readonly Record<string, unknown>[]                  // [] when left out (OpenAPI 3.2)
+  itemEncoding: Record<string, unknown> | undefined                   // OpenAPI 3.2
+  extensionFields: Readonly<Record<string, unknown>>                  // {} when left out
 }
 ```
 
@@ -430,11 +505,11 @@ rare.
 ```ts
 class OasExample {
   oasType: 'example'
-  summary: string | undefined
-  description: string | undefined
+  summary: Maybe<string>                      // nothing when left out or blank
+  description: Maybe<string>                  // nothing when left out or blank
   value: unknown
   externalValue: string | undefined
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>  // {} when left out
 }
 ```
 
@@ -450,16 +525,21 @@ parameters, responses, etc. that `OasRef` lookups resolve against:
 ```ts
 class OasComponents {
   oasType: 'components'
-  schemas: Record<string, OasSchema> | undefined
-  responses: Record<string, OasResponse> | undefined
-  parameters: Record<string, OasParameter> | undefined
-  examples: Record<string, OasExample> | undefined
-  requestBodies: Record<string, OasRequestBody> | undefined
-  headers: Record<string, OasHeader> | undefined
-  securitySchemes: Record<string, OasSecurityScheme> | undefined
-  pathItems: Record<string, OasPathItem> | undefined
+  schemas: Record<RefName, OasSchema | OasRef<'schema'>>
+  responses: Record<RefName, OasResponse | OasRef<'response'>>
+  parameters: Record<RefName, OasParameter | OasRef<'parameter'>>
+  examples: Record<RefName, OasExample | OasRef<'example'>>
+  requestBodies: Record<RefName, OasRequestBody | OasRef<'requestBody'>>
+  headers: Record<RefName, OasHeader | OasRef<'header'>>
+  securitySchemes: Record<string, OasSecurityScheme | OasRef<'securityScheme'>>
+  links: Record<RefName, OasLink | OasRef<'link'>>
+  extensionFields: Record<string, unknown>
 }
 ```
+
+Each record is `{}` when the document has no component of that type, and
+`OasDocument.components` is an empty `OasComponents` when the document has
+no `components`.
 
 `OasRef<T>.resolve()` looks up the ref against the appropriate
 dictionary (e.g., `'#/components/schemas/User'` →

@@ -10,6 +10,7 @@ import { OasOperation } from '@/oas/operation/Operation.ts'
 
 Deno.test('toEndpointType - returns query for QUERY method', () => {
   const operation = new OasOperation({
+    ...OasOperation.filler,
     method: 'query',
     path: '/users',
     pathItem: undefined,
@@ -21,6 +22,7 @@ Deno.test('toEndpointType - returns query for QUERY method', () => {
 
 Deno.test('toEndpointName - generates name for QUERY', () => {
   const operation = new OasOperation({
+    ...OasOperation.filler,
     method: 'query',
     path: '/users',
     pathItem: undefined,

@@ -1,3 +1,8 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { Method } from '../../types/Method.ts'
 import type { OasPathItem } from '../pathItem/PathItem.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
@@ -36,27 +41,27 @@ export type WebhookFields = {
   /** Unique identifier for the webhook operation */
   operationId?: string | undefined
   /** Brief summary of the webhook */
-  summary?: string | undefined
+  summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
-  tags?: string[] | undefined
+  tags?: readonly string[] | undefined
   /** Detailed description of the webhook */
-  description?: string | undefined
+  description: Maybe<string>
   /** Parameters accepted by this webhook (e.g. inbound headers) */
-  parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Payload delivered to the handler for this webhook */
   requestBody?: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Acknowledgement responses the handler returns, mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this webhook */
-  security?: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this webhook is deprecated */
   deprecated?: boolean | undefined
   /** External documentation for this webhook */
   externalDocs?: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
-  servers?: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
 }
 
 /**
@@ -76,6 +81,17 @@ export type WebhookFields = {
  * generator code. (Signature-verification helpers still accrue on demand.)
  */
 export class OasWebhook extends OasBase {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    summary: nothing,
+    description: nothing,
+    security: nothing,
+    servers: nothing
+  })
+
   /** Type identifier for OAS webhook objects */
   oasType: 'webhook' = 'webhook'
 
@@ -88,27 +104,27 @@ export class OasWebhook extends OasBase {
   /** Unique identifier for the webhook operation */
   operationId: string | undefined
   /** Brief summary of the webhook */
-  summary: string | undefined
+  summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
-  tags: string[] | undefined
+  tags: readonly string[]
   /** Detailed description of the webhook */
-  description: string | undefined
+  description: Maybe<string>
   /** Parameters accepted by this webhook */
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters: readonly (OasParameter | OasRef<'parameter'>)[]
   /** Payload delivered to the handler for this webhook */
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Acknowledgement responses mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this webhook */
-  security: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this webhook is deprecated */
   deprecated: boolean | undefined
   /** External documentation for this webhook */
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
-  servers: OasServer[] | undefined
+  servers: Maybe<OasServer[]>
 
   constructor(fields: WebhookFields, context?: ParseContextType) {
     super(context)
@@ -117,15 +133,15 @@ export class OasWebhook extends OasBase {
     this.pathItem = fields.pathItem
     this.operationId = fields.operationId
     this.summary = fields.summary
-    this.tags = fields.tags
+    this.tags = fields.tags ?? emptyArray
     this.description = fields.description
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fields.security
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.servers = fields.servers
   }
 
@@ -201,13 +217,13 @@ export class OasWebhook extends OasBase {
       name: this.name,
       method: this.method,
       operationId: this.operationId,
-      summary: this.summary,
-      description: this.description,
-      tags: this.tags,
-      parameters: this.parameters,
+      summary: omitNothing(this.summary),
+      description: omitNothing(this.description),
+      tags: omitEmpty(this.tags),
+      parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       responses: this.responses,
-      security: this.security,
+      security: omitNothing(this.security),
       deprecated: this.deprecated,
       ...this.extensionFields
     }

@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasBoolean } from '@/oas/boolean/Boolean.ts'
@@ -131,9 +133,9 @@ type ToParsedBooleanArgs<Nullable extends boolean | undefined> = {
   value: Omit<OpenAPIV3.SchemaObject, 'nullable' | 'example' | 'enums'>
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? boolean | null | undefined : boolean | undefined
-  enums: Nullable extends true ? (boolean | null)[] | undefined : boolean[] | undefined
-  defaultValue: Nullable extends true ? boolean | null | undefined : boolean | undefined
+  example: (Nullable extends true ? boolean | null : boolean) | undefined
+  enums: (Nullable extends true ? (boolean | null)[] : boolean[]) | undefined
+  defaultValue: (Nullable extends true ? boolean | null : boolean) | undefined
   stackTrail: StackTrail
 }
 
@@ -166,11 +168,11 @@ export const toParsedBoolean = <Nullable extends boolean | undefined>({
       new OasBoolean(
         {
           nullable,
-          title,
-          description,
-          example,
-          enums: enums,
-          default: defaultValue,
+          title: toProse(title),
+          description: toProse(description),
+          example: Maybe.fromUndefined(example),
+          enums: Maybe.fromUndefined(enums),
+          default: Maybe.fromUndefined(defaultValue),
           extensionFields,
           readOnly,
           writeOnly,

@@ -78,7 +78,7 @@ const toPassOne = (document: OpenAPIV3.Document, planned: boolean) => {
 const toKept = ({ path, method, pathItem, parameters, requestBody, responses }: OasOperation) => ({
   place: `${method} ${path}`,
   pathItem: pathItem !== undefined,
-  parameters: parameters !== undefined,
+  parameters: parameters.length > 0,
   requestBody: requestBody !== undefined,
   responses: Object.keys(responses)
 })

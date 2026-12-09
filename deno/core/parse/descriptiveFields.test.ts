@@ -3,6 +3,7 @@ import type { OpenAPIV3 } from 'openapi-types'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 
 // Tags and external docs do not change how an operation renders. A malformed
 // tag entry is left out with an INVALID_TAG warning, and an operation
@@ -149,7 +150,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(logged, [])
     assertEquals(document.externalDocs?.url, 'https://example.com')
-    assertEquals(document.externalDocs?.description, 'd')
+    assertEquals(document.externalDocs?.description, new Present('d'))
     assertEquals(document.tags?.[0].externalDocs?.url, 'https://example.com/pets')
   })
 
@@ -197,7 +198,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
           location: 'TEST:tags'
         }
       ])
-      assertEquals(document.tags, undefined)
+      assertEquals(document.tags, [])
       assertEquals(document.operations.length, 1)
     })
   }
@@ -260,7 +261,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         operationTag('TEST:paths:/pets:get:tags', '"tags" must be an array; left out')
       ])
       assertEquals(document.operations.length, 1)
-      assertEquals(document.operations[0].tags, undefined)
+      assertEquals(document.operations[0].tags, [])
     })
   }
 
@@ -290,7 +291,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       const { document, logged } = parse(operationTagsDocument(tags))
 
       assertEquals(logged, [])
-      assertEquals(document.operations[0].tags, tags)
+      assertEquals(document.operations[0].tags, tags ?? [])
     })
   }
 
@@ -323,7 +324,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(logged, [invalidDescription('TEST:paths:/a:get:description', 'description')])
     assertEquals(
       document.operations.map(({ path, method, description }) => ({ path, method, description })),
-      [{ path: '/a', method: 'get', description: undefined }]
+      [{ path: '/a', method: 'get', description: nothing }]
     )
   })
 
@@ -336,8 +337,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(logged, [invalidDescription('TEST:paths:/a:summary', 'summary')])
     assertEquals(document.operations.length, 1)
-    assertEquals(document.operations[0].pathItem?.summary, undefined)
-    assertEquals(document.operations[0].pathItem?.description, 'kept')
+    assertEquals(document.operations[0].pathItem?.summary, nothing)
+    assertEquals(document.operations[0].pathItem?.description, new Present('kept'))
   })
 
   Deno.test(`${openapi} a parameter description that is an array is left out`, () => {
@@ -365,7 +366,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       { name: parameter.name, description: parameter.description },
       {
         name: 'q',
-        description: undefined
+        description: nothing
       }
     )
   })
@@ -383,9 +384,9 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     )
 
     assertEquals(logged, [])
-    assertEquals(document.operations[0].summary, 'Get')
-    assertEquals(document.operations[0].description, 'Gets a')
-    assertEquals(document.operations[0].pathItem?.summary, 'Path')
+    assertEquals(document.operations[0].summary, new Present('Get'))
+    assertEquals(document.operations[0].description, new Present('Gets a'))
+    assertEquals(document.operations[0].pathItem?.summary, new Present('Path'))
   })
 
   Deno.test(`${openapi} every object that is not a schema checks its descriptive fields`, () => {
@@ -471,7 +472,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     )
     const key = document.components?.securitySchemes?.key
     assert(key !== undefined && !key.isRef())
-    assertEquals(key.description, undefined)
+    assertEquals(key.description, nothing)
   })
 }
 

@@ -1,12 +1,14 @@
+import { emptyRecord } from '@/helpers/empty.ts'
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
-import { toChangedObjectKeywords, toSiblingAnnotations } from '@/oas/schema/siblings.ts'
+import { toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '@/oas/schema/Schema.ts'
+import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -16,9 +18,9 @@ import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
  */
 export type IntersectionFields = {
   /** A short summary of the intersection */
-  title?: string
+  title: Maybe<string>
   /** A description of the intersection */
-  description?: string
+  description: Maybe<string>
   /** External documentation for the intersection */
   externalDocs?: OasExternalDocs | undefined
   /** Whether the value can be null */
@@ -30,13 +32,13 @@ export type IntersectionFields = {
   /** Whether the value is deprecated */
   deprecated?: boolean
   /** Example value */
-  example?: unknown
+  example: Maybe<JsonValue>
   /** Default value */
-  default?: unknown
+  default: Maybe<JsonValue>
   /** The schemas a value matches all of */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -57,6 +59,17 @@ export type IntersectionFields = {
  */
 export class OasIntersection extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    example: nothing,
+    default: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -66,9 +79,9 @@ export class OasIntersection extends OasBase {
    */
   type = 'intersection' as const
   /** A short summary of the intersection. */
-  title: string | undefined
+  title: Maybe<string>
   /** A description of the intersection. */
-  description: string | undefined
+  description: Maybe<string>
   /** External documentation for the intersection. */
   externalDocs: OasExternalDocs | undefined
   /** Indicates whether the value can be null. */
@@ -82,11 +95,11 @@ export class OasIntersection extends OasBase {
   /** The schemas, or references to schemas, that a value matches all of. */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
-  /** An example of the value. */
-  example?: unknown
-  /** The default value. */
-  default?: unknown
+  extensionFields: Readonly<Record<string, unknown>>
+  /** An example of the value. `nothing` when the schema has none. */
+  example: Maybe<JsonValue>
+  /** The default value. `nothing` when the schema has none. */
+  default: Maybe<JsonValue>
 
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
@@ -104,7 +117,7 @@ export class OasIntersection extends OasBase {
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
     this.members = fields.members
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.default = fields.default
   }
@@ -182,14 +195,14 @@ export class OasIntersection extends OasBase {
   clone(ref?: OasRef<'schema'>): OasIntersection {
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
-      example: ref?.example ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
       members: ref !== undefined && toChangedObjectKeywords(this, ref).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
-      default: ref?.default ?? this.default
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default)
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
@@ -208,30 +221,21 @@ export class OasIntersection extends OasBase {
   resolveOnce(): OasIntersection {
     return this
   }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly,
-      deprecated: this.deprecated,
-      example: this.example,
-      default: this.default,
-      allOf: this.members.map(member => member.toJsonSchema(options))
-    }
-  }
 }
 
 /** The keywords of an object next to a reference, as an object. */
 const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
   const member = new OasObject({
+    title: nothing,
+    description: nothing,
+    default: nothing,
+    enums: nothing,
+    example: nothing,
     properties: ref.properties,
     required: ref.required,
     additionalProperties: ref.additionalProperties,
-    minProperties: ref.minProperties,
-    maxProperties: ref.maxProperties
+    minProperties: Maybe.fromUndefined(ref.minProperties),
+    maxProperties: Maybe.fromUndefined(ref.maxProperties)
   })
   member.stackTrail = ref.stackTrail
 

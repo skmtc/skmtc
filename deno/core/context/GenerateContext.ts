@@ -1335,7 +1335,7 @@ export class GenerateContext implements GenerateContextType {
 
   /** Every component schema refName in the document, as a flat array. */
   #schemaRefNames(): RefName[] {
-    return [...(this.document.value.components?.toSchemasRefNames() ?? [])]
+    return [...this.document.value.components.toSchemasRefNames()]
   }
 
   /**
@@ -2763,7 +2763,7 @@ export class GenerateContext implements GenerateContextType {
 
     const document = this.document.value
     const component = isDefaultRefPath({ refPath, refType: 'schema' })
-      ? document.components?.schemas?.[refName]
+      ? document.components.schemas[refName]
       : document.toRefTarget(toRefPointer({ refName, refPath }))
 
     // The parser keeps ref targets of every kind; a model is built only from a schema.

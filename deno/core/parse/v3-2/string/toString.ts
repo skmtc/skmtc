@@ -1,3 +1,5 @@
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasString } from '@/oas/string/String.ts'
@@ -83,7 +85,22 @@ export type ToStringArgs = {
  */
 export const toString = ({ context, value, stackTrail }: ToStringArgs): OasString => {
   if (value.type === 'string' && Object.keys(value).length === 1) {
-    return context.withStackTrail(stackTrail, () => new OasString({}, context))
+    return context.withStackTrail(stackTrail, () =>
+      new OasString(
+        {
+          title: nothing,
+          description: nothing,
+          format: nothing,
+          default: nothing,
+          pattern: nothing,
+          enums: nothing,
+          maxLength: nothing,
+          minLength: nothing,
+          example: nothing
+        },
+        context
+      )
+    )
   }
 
   const { nullable, value: valueWithoutNullable } = parseNullable({
@@ -143,9 +160,9 @@ type ToParsedStringArgs<Nullable extends boolean | undefined> = {
   value: Omit<OpenAPIV3.SchemaObject, 'nullable' | 'example' | 'enums' | 'default'>
   context: ParseContextType
   nullable: Nullable
-  example: Nullable extends true ? string | null | undefined : string | undefined
-  enums: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
-  defaultValue: Nullable extends true ? string | null | undefined : string | undefined
+  example: (Nullable extends true ? string | null : string) | undefined
+  enums: (Nullable extends true ? (string | null)[] : string[]) | undefined
+  defaultValue: (Nullable extends true ? string | null : string) | undefined
   stackTrail: StackTrail
 }
 
@@ -253,18 +270,18 @@ export const toParsedString = <Nullable extends boolean | undefined>({
     () =>
       new OasString<Nullable>(
         {
-          title,
-          description,
-          enums,
+          title: toProse(title),
+          description: toProse(description),
+          enums: Maybe.fromUndefined(enums),
           nullable,
-          example,
-          format,
-          maxLength,
-          minLength,
-          pattern,
+          example: Maybe.fromUndefined(example),
+          format: Maybe.fromUndefined(format),
+          maxLength: Maybe.fromUndefined(maxLength),
+          minLength: Maybe.fromUndefined(minLength),
+          pattern: Maybe.fromUndefined(pattern),
           readOnly,
           writeOnly,
-          default: defaultValue,
+          default: Maybe.fromUndefined(defaultValue),
           extensionFields,
           deprecated
         },

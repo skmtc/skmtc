@@ -1,3 +1,4 @@
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasSecurityRequirement } from './SecurityRequirement.ts'
 import {
@@ -7,13 +8,13 @@ import {
   OasOpenIdSecurityScheme
 } from '../securitySchemes/SecurityScheme.ts'
 import type { OasDocument } from '../document/Document.ts'
+import { OasComponents } from '../components/Components.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Helper function to create a mock OasDocument with security schemes
 const createMockDocument = (securitySchemes?: Record<string, any>): OasDocument => {
   return {
-    components: {
-      securitySchemes: securitySchemes
-    }
+    components: new OasComponents({ securitySchemes })
   } as OasDocument
 }
 
@@ -140,8 +141,9 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when 
   assertEquals(schemes, [])
 })
 
-Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when document has no components', () => {
-  const mockDoc = {} as OasDocument
+Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when the document has no components', () => {
+  // A document with no components has empty components, never undefined.
+  const mockDoc = { components: new OasComponents() } as OasDocument
   const securityReq = new OasSecurityRequirement(
     {
       requirement: { api_key: [] }
@@ -156,6 +158,7 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns empty array when 
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() returns single security scheme', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
@@ -179,11 +182,13 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns single security s
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() returns multiple security schemes', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
 
   const bearerScheme = new OasHttpSecurityScheme({
+    ...OasHttpSecurityScheme.filler,
     scheme: 'bearer',
     bearerFormat: 'JWT'
   })
@@ -212,6 +217,7 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns multiple security
 
 Deno.test('OasSecurityRequirement - toSecurityScheme() filters out undefined schemes', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
@@ -238,26 +244,10 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() filters out undefined sch
   assertStrictEquals(schemes[0], apiKeyScheme)
 })
 
-Deno.test('OasSecurityRequirement - toSecurityScheme() handles missing securitySchemes property', () => {
-  const mockDoc = {
-    components: {}
-  } as OasDocument
-
-  const securityReq = new OasSecurityRequirement(
-    {
-      requirement: { api_key: [] }
-    },
-    mockDoc
-  )
-
-  const schemes = securityReq.toSecurityScheme()
-
-  assertEquals(schemes, [])
-})
-
 Deno.test('OasSecurityRequirement - toSecurityScheme() calls resolve() on schemes', () => {
   // Create a scheme to verify resolve() is called
   const httpScheme = new OasHttpSecurityScheme({
+    ...OasHttpSecurityScheme.filler,
     scheme: 'bearer'
   })
 
@@ -288,7 +278,7 @@ Deno.test('OasSecurityRequirement - toJsonSchema() with single scheme and empty 
     mockDoc
   )
 
-  const jsonSchema = securityReq.toJsonSchema()
+  const jsonSchema = toJsonSchema(securityReq)
 
   assertEquals(jsonSchema, { api_key: [] })
 })
@@ -302,7 +292,7 @@ Deno.test('OasSecurityRequirement - toJsonSchema() with single scheme and multip
     mockDoc
   )
 
-  const jsonSchema = securityReq.toJsonSchema()
+  const jsonSchema = toJsonSchema(securityReq)
 
   assertEquals(jsonSchema, { oauth2: ['read:users', 'write:users'] })
 })
@@ -320,7 +310,7 @@ Deno.test('OasSecurityRequirement - toJsonSchema() with multiple schemes', () =>
     mockDoc
   )
 
-  const jsonSchema = securityReq.toJsonSchema()
+  const jsonSchema = toJsonSchema(securityReq)
 
   assertEquals(jsonSchema, {
     api_key: [],
@@ -338,7 +328,7 @@ Deno.test('OasSecurityRequirement - toJsonSchema() with empty requirement', () =
     mockDoc
   )
 
-  const jsonSchema = securityReq.toJsonSchema()
+  const jsonSchema = toJsonSchema(securityReq)
 
   assertEquals(jsonSchema, {})
   assertEquals(Object.keys(jsonSchema).length, 0)
@@ -349,7 +339,7 @@ Deno.test('OasSecurityRequirement - toJsonSchema() returns correct OpenAPI v3 st
   const requirement = { petstore_auth: ['write:pets', 'read:pets'] }
   const securityReq = new OasSecurityRequirement({ requirement }, mockDoc)
 
-  const jsonSchema = securityReq.toJsonSchema()
+  const jsonSchema = toJsonSchema(securityReq)
 
   // Should be a plain object matching OpenAPIV3.SecurityRequirementObject
   assertEquals(typeof jsonSchema, 'object')
@@ -361,7 +351,7 @@ Deno.test('OasSecurityRequirement - integration with OasHttpSecurityScheme (bear
   const bearerScheme = new OasHttpSecurityScheme({
     scheme: 'bearer',
     bearerFormat: 'JWT',
-    description: 'JWT Bearer authentication'
+    description: new Present('JWT Bearer authentication')
   })
 
   const mockDoc = createMockDocument({
@@ -389,7 +379,7 @@ Deno.test('OasSecurityRequirement - integration with OasApiKeySecurityScheme (he
   const apiKeyScheme = new OasApiKeySecurityScheme({
     name: 'X-API-Key',
     in: 'header',
-    description: 'API key in header'
+    description: new Present('API key in header')
   })
 
   const mockDoc = createMockDocument({
@@ -415,6 +405,7 @@ Deno.test('OasSecurityRequirement - integration with OasApiKeySecurityScheme (he
 
 Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme with scopes', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -440,7 +431,7 @@ Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme wit
   )
 
   const schemes = securityReq.toSecurityScheme()
-  const jsonSchema = securityReq.toJsonSchema()
+  const jsonSchema = toJsonSchema(securityReq)
 
   assertEquals(schemes.length, 1)
   assertEquals(schemes[0].type, 'oauth2')
@@ -450,7 +441,7 @@ Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme wit
 Deno.test('OasSecurityRequirement - integration with OasOpenIdSecurityScheme', () => {
   const openIdScheme = new OasOpenIdSecurityScheme({
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
-    description: 'OpenID Connect'
+    description: new Present('OpenID Connect')
   })
 
   const mockDoc = createMockDocument({
@@ -477,9 +468,10 @@ Deno.test('OasSecurityRequirement - integration with OasOpenIdSecurityScheme', (
 })
 
 Deno.test('OasSecurityRequirement - integration with all security scheme types', () => {
-  const httpScheme = new OasHttpSecurityScheme({ scheme: 'basic' })
-  const apiKeyScheme = new OasApiKeySecurityScheme({ name: 'api_key', in: 'query' })
+  const httpScheme = new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic' })
+  const apiKeyScheme = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'api_key', in: 'query' })
   const oauth2Scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/token',
@@ -488,6 +480,7 @@ Deno.test('OasSecurityRequirement - integration with all security scheme types',
     }
   })
   const openIdScheme = new OasOpenIdSecurityScheme({
+    ...OasOpenIdSecurityScheme.filler,
     openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
   })
 
@@ -530,11 +523,12 @@ Deno.test('OasSecurityRequirement - empty requirement represents no authenticati
 
   assertEquals(securityReq.requirement, {})
   assertEquals(securityReq.toSecurityScheme(), [])
-  assertEquals(securityReq.toJsonSchema(), {})
+  assertEquals(toJsonSchema(securityReq), {})
 })
 
 Deno.test('OasSecurityRequirement - OAuth2 with empty scopes array', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       clientCredentials: {
         tokenUrl: 'https://example.com/token',
@@ -559,11 +553,12 @@ Deno.test('OasSecurityRequirement - OAuth2 with empty scopes array', () => {
   )
 
   assertEquals(securityReq.requirement, { oauth2: [] })
-  assertEquals(securityReq.toJsonSchema(), { oauth2: [] })
+  assertEquals(toJsonSchema(securityReq), { oauth2: [] })
 })
 
 Deno.test('OasSecurityRequirement - API key with empty scopes (standard pattern)', () => {
   const apiKeyScheme = new OasApiKeySecurityScheme({
+    ...OasApiKeySecurityScheme.filler,
     name: 'X-API-Key',
     in: 'header'
   })
@@ -581,12 +576,13 @@ Deno.test('OasSecurityRequirement - API key with empty scopes (standard pattern)
 
   // API key schemes always have empty scopes
   assertEquals(securityReq.requirement, { api_key: [] })
-  assertEquals(securityReq.toJsonSchema(), { api_key: [] })
+  assertEquals(toJsonSchema(securityReq), { api_key: [] })
   assertEquals(securityReq.toSecurityScheme().length, 1)
 })
 
 Deno.test('OasSecurityRequirement - complex OAuth2 scopes scenario', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
+    ...OasOAuth2SecurityScheme.filler,
     flows: {
       authorizationCode: {
         authorizationUrl: 'https://example.com/oauth/authorize',
@@ -618,7 +614,7 @@ Deno.test('OasSecurityRequirement - complex OAuth2 scopes scenario', () => {
   assertEquals(securityReq.requirement, {
     petstore_auth: ['write:posts', 'read:posts']
   })
-  assertEquals(securityReq.toJsonSchema(), {
+  assertEquals(toJsonSchema(securityReq), {
     petstore_auth: ['write:posts', 'read:posts']
   })
 })
@@ -634,7 +630,7 @@ Deno.test('OasSecurityRequirement - preserves scope order', () => {
   )
 
   assertEquals(securityReq.requirement['oauth2'], scopes)
-  assertEquals(securityReq.toJsonSchema()['oauth2'], scopes)
+  assertEquals(toJsonSchema(securityReq)['oauth2'], scopes)
 })
 
 Deno.test('OasSecurityRequirement - toJsonSchema() creates new object (not reference)', () => {
@@ -642,8 +638,8 @@ Deno.test('OasSecurityRequirement - toJsonSchema() creates new object (not refer
   const requirement = { api_key: [] }
   const securityReq = new OasSecurityRequirement({ requirement }, mockDoc)
 
-  const jsonSchema1 = securityReq.toJsonSchema()
-  const jsonSchema2 = securityReq.toJsonSchema()
+  const jsonSchema1 = toJsonSchema(securityReq)
+  const jsonSchema2 = toJsonSchema(securityReq)
 
   // Should be different objects
   assertEquals(jsonSchema1 !== jsonSchema2, true)
@@ -652,8 +648,8 @@ Deno.test('OasSecurityRequirement - toJsonSchema() creates new object (not refer
 })
 
 Deno.test('OasSecurityRequirement - scheme names are case-sensitive', () => {
-  const scheme1 = new OasApiKeySecurityScheme({ name: 'key1', in: 'header' })
-  const scheme2 = new OasApiKeySecurityScheme({ name: 'key2', in: 'header' })
+  const scheme1 = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key1', in: 'header' })
+  const scheme2 = new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key2', in: 'header' })
 
   const mockDoc = createMockDocument({
     ApiKey: scheme1,

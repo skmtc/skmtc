@@ -18,11 +18,13 @@ import { OasRequestBody } from '@/oas/requestBody/RequestBody.ts'
 import { OasHeader } from '@/oas/header/Header.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // Helper to create minimal DocumentFields for testing
 const createMinimalFields = (): DocumentFields => ({
   openapi: '3.0.0',
   info: new OasInfo({
+    ...OasInfo.filler,
     title: 'Test API',
     version: '1.0.0'
   }),
@@ -35,27 +37,31 @@ const createFullFields = (): DocumentFields => ({
   info: new OasInfo({
     title: 'Full Test API',
     version: '2.0.0',
-    description: 'A complete test API'
+    description: new Present('A complete test API')
   }),
   servers: [
     new OasServer({
+      ...OasServer.filler,
       url: 'https://api.example.com'
     })
   ],
   operations: [
     new OasOperation({
+      ...OasOperation.filler,
       path: '/users',
       method: 'get',
       pathItem: undefined,
       responses: {}
     }),
     new OasOperation({
+      ...OasOperation.filler,
       path: '/users/{id}',
       method: 'get',
       pathItem: undefined,
       responses: {}
     }),
     new OasOperation({
+      ...OasOperation.filler,
       path: '/users',
       method: 'post',
       pathItem: undefined,
@@ -64,19 +70,20 @@ const createFullFields = (): DocumentFields => ({
   ],
   components: new OasComponents({
     schemas: {
-      User: new OasObject({ title: 'User' }),
-      Post: new OasObject({ title: 'Post' })
+      User: new OasObject({ ...OasObject.filler, title: new Present('User') }),
+      Post: new OasObject({ ...OasObject.filler, title: new Present('Post') })
     } as Record<RefName, OasObject>
   }),
   tags: [
-    new OasTag({ name: 'users', description: undefined }),
-    new OasTag({ name: 'posts', description: undefined })
+    new OasTag({ ...OasTag.filler, name: 'users' }),
+    new OasTag({ ...OasTag.filler, name: 'posts' })
   ],
   extensionFields: {
     'x-custom': 'value',
     'x-internal': true
   },
   externalDocs: new OasExternalDocs({
+    ...OasExternalDocs.filler,
     url: 'https://docs.example.com'
   })
 })
@@ -219,13 +226,13 @@ Deno.test('OasDocument', async t => {
       assertEquals(document.info.version, '2.0.0')
     })
 
-    await t.step('servers returns array or undefined', () => {
+    await t.step('servers returns the servers, or [] when the document has none', () => {
       const docWithServers = new OasDocument(createFullFields())
       const docWithoutServers = new OasDocument(createMinimalFields())
 
       assertExists(docWithServers.servers)
       assertEquals(docWithServers.servers?.length, 1)
-      assertEquals(docWithoutServers.servers, undefined)
+      assertEquals(docWithoutServers.servers, [])
     })
 
     await t.step('operations returns operations array', () => {
@@ -235,39 +242,39 @@ Deno.test('OasDocument', async t => {
       assertEquals(document.operations.length, 3)
     })
 
-    await t.step('components returns OasComponents or undefined', () => {
+    await t.step('components returns the components, or empty components when the document has none', () => {
       const docWithComponents = new OasDocument(createFullFields())
       const docWithoutComponents = new OasDocument(createMinimalFields())
 
       assertExists(docWithComponents.components)
-      assertEquals(docWithoutComponents.components, undefined)
+      assertEquals(docWithoutComponents.components.schemas, {})
     })
 
-    await t.step('tags returns tags array or undefined', () => {
+    await t.step('tags returns the tags, or [] when the document has none', () => {
       const docWithTags = new OasDocument(createFullFields())
       const docWithoutTags = new OasDocument(createMinimalFields())
 
       assertExists(docWithTags.tags)
       assertEquals(docWithTags.tags?.length, 2)
-      assertEquals(docWithoutTags.tags, undefined)
+      assertEquals(docWithoutTags.tags, [])
     })
 
-    await t.step('security returns security requirements or undefined', () => {
+    await t.step('security returns the security requirements, or [] when the document has none', () => {
       const docWithSecurity = createDocumentWithSecurity()
       const docWithoutSecurity = new OasDocument(createMinimalFields())
 
       assertExists(docWithSecurity.security)
       assertEquals(docWithSecurity.security?.length, 1)
-      assertEquals(docWithoutSecurity.security, undefined)
+      assertEquals(docWithoutSecurity.security, [])
     })
 
-    await t.step('extensionFields returns extension fields or undefined', () => {
+    await t.step('extensionFields returns the extension fields, or {} when the document has none', () => {
       const docWithExtensions = new OasDocument(createFullFields())
       const docWithoutExtensions = new OasDocument(createMinimalFields())
 
       assertExists(docWithExtensions.extensionFields)
       assertEquals(docWithExtensions.extensionFields?.['x-custom'], 'value')
-      assertEquals(docWithoutExtensions.extensionFields, undefined)
+      assertEquals(docWithoutExtensions.extensionFields, {})
     })
 
     await t.step('externalDocs returns external docs or undefined', () => {
@@ -398,14 +405,14 @@ Deno.test('OasDocument', async t => {
     // An entry named `User` in every bucket: each trail removes only its own bucket's entry.
     const user = 'User' as RefName
     const toEntries = () => ({
-      schemas: new OasObject({ title: 'User' }),
-      responses: new OasResponse({ description: 'user response' }),
-      parameters: new OasParameter({ name: 'user', location: 'query' }),
-      examples: new OasExample({ value: 'user' }),
-      requestBodies: new OasRequestBody({ content: {} }),
-      headers: new OasHeader({ description: 'user header' }),
-      securitySchemes: new OasHttpSecurityScheme({ scheme: 'bearer' }),
-      links: new OasLink({ operationId: 'getUser' })
+      schemas: new OasObject({ ...OasObject.filler, title: new Present('User') }),
+      responses: new OasResponse({ ...OasResponse.filler, description: new Present('user response') }),
+      parameters: new OasParameter({ ...OasParameter.filler, name: 'user', location: 'query' }),
+      examples: new OasExample({ ...OasExample.filler, value: 'user' }),
+      requestBodies: new OasRequestBody({ ...OasRequestBody.filler, content: {} }),
+      headers: new OasHeader({ description: new Present('user header') }),
+      securitySchemes: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' }),
+      links: new OasLink({ ...OasLink.filler, operationId: 'getUser' })
     })
     const toDocument = (entries: ReturnType<typeof toEntries>) =>
       new OasDocument({
@@ -498,13 +505,13 @@ Deno.test('OasDocument', async t => {
       assertExists((json as any).operations)
     })
 
-    await t.step('should include undefined optional fields', () => {
+    await t.step('should leave out empty collections', () => {
       const document = new OasDocument(createMinimalFields())
 
       const json = document.toJSON()
 
       assertEquals((json as any).servers, undefined)
-      assertEquals((json as any).components, undefined)
+      assertEquals((json as any).components instanceof OasComponents, true)
       assertEquals((json as any).tags, undefined)
       assertEquals((json as any).security, undefined)
     })
@@ -602,11 +609,11 @@ Deno.test('OasDocument', async t => {
       assertEquals(document.openapi, '3.0.0')
       assertEquals(document.info.title, 'Test API')
       assertEquals(document.operations.length, 0)
-      assertEquals(document.servers, undefined)
-      assertEquals(document.components, undefined)
-      assertEquals(document.tags, undefined)
-      assertEquals(document.security, undefined)
-      assertEquals(document.extensionFields, undefined)
+      assertEquals(document.servers, [])
+      assertEquals(document.components.schemas, {})
+      assertEquals(document.tags, [])
+      assertEquals(document.security, [])
+      assertEquals(document.extensionFields, {})
       assertEquals(document.externalDocs, undefined)
     })
 
@@ -625,7 +632,7 @@ Deno.test('OasDocument', async t => {
       const fields = createMinimalFields()
       const document = new OasDocument(fields)
 
-      assertEquals(document.components, undefined)
+      assertEquals(document.components.schemas, {})
     })
 
     await t.step('complex nested structure operations and schemas', () => {

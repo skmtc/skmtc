@@ -1,3 +1,4 @@
+import { Nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assert } from '@std/assert'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toOperationsV3, toOperationV3 } from './toOperationsV3.ts'
@@ -211,8 +212,8 @@ Deno.test('toOperationV3 - operation with operationId and summary', () => {
   })
 
   assertEquals(result.operationId, 'testOperation')
-  assertEquals(result.summary, 'Test Summary')
-  assertEquals(result.description, 'Test Description')
+  assertEquals(result.summary, new Present('Test Summary'))
+  assertEquals(result.description, new Present('Test Description'))
 })
 
 Deno.test('toOperationV3 - operation with tags', () => {
@@ -336,8 +337,7 @@ Deno.test('toOperationV3 - operation with security requirements', () => {
     context: mockParseContext as unknown as ParseContextType
   })
 
-  assert(Array.isArray(result.security))
-  assertEquals(result.security.length, 1)
+  assertEquals(result.security.map(security => security.length), new Present(1))
 })
 
 Deno.test('toOperationV3 - operation with extension fields', () => {
@@ -518,12 +518,12 @@ Deno.test('toOperationsV3 - operation with all optional fields', () => {
   })
 
   assertEquals(result.operationId, 'complexOp')
-  assertEquals(result.summary, 'Complex operation')
+  assertEquals(result.summary, new Present('Complex operation'))
   assertEquals(result.tags, ['tag1', 'tag2'])
   assertEquals(result.deprecated, true)
   assert(result.parameters !== undefined && result.parameters.length > 0)
   assert(result.requestBody !== undefined)
-  assert(result.security !== undefined && result.security.length > 0)
+  assert(!Nothing.is(result.security) && result.security.inner.length > 0)
 })
 
 Deno.test('toOperationsV3 - real-world example with nested paths', () => {

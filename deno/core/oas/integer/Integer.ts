@@ -1,10 +1,11 @@
+import { nothing, Present, Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OpenAPIV3 } from 'openapi-types'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 /**
@@ -14,29 +15,29 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type IntegerFields<Nullable extends boolean | undefined> = {
   /** A short summary of the integer schema */
-  title?: string
+  title: Maybe<string>
   /** A description of the integer schema */
-  description?: string
+  description: Maybe<string>
   /** Whether the integer value can be null */
   nullable?: Nullable
   /** Integer format specification (int32 or int64) */
-  format?: 'int32' | 'int64'
+  format: Maybe<'int32' | 'int64'>
   /** Default value for the integer */
-  default?: Nullable extends true ? number | null | undefined : number | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /** Array of allowed enum values */
-  enums?: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the integer */
-  example?: Nullable extends true ? number | null | undefined : number | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /** Number must be a multiple of this value */
-  multipleOf?: number
+  multipleOf: Maybe<number>
   /** Maximum value (inclusive by default) */
-  maximum?: number
+  maximum: Maybe<number>
   /** Whether maximum is exclusive */
   exclusiveMaximum?: boolean
   /** Minimum value (inclusive by default) */
-  minimum?: number
+  minimum: Maybe<number>
   /** Whether minimum is exclusive */
   exclusiveMinimum?: boolean
   /** Whether the integer is read-only */
@@ -60,6 +61,22 @@ export class OasInteger<
   Nullable extends boolean | undefined = boolean | undefined
 > extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    format: nothing,
+    default: nothing,
+    enums: nothing,
+    example: nothing,
+    multipleOf: nothing,
+    maximum: nothing,
+    minimum: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -71,11 +88,11 @@ export class OasInteger<
   /**
    * A short summary of the integer.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the integer.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * Indicates whether value can be null.
    */
@@ -83,41 +100,41 @@ export class OasInteger<
   /**
    * The format of the integer.
    */
-  format: 'int32' | 'int64' | undefined
+  format: Maybe<'int32' | 'int64'>
   /**
    * An array of allowed values for the integer.
    */
-  enums: Nullable extends true ? (number | null)[] | undefined : number[] | undefined
+  enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /**
    * An example of the integer.
    */
-  example: Nullable extends true ? number | null | undefined : number | undefined
+  example: Maybe<Nullable extends true ? number | null : number>
   /**
    * The multiple of the integer.
    */
-  multipleOf: number | undefined
+  multipleOf: Maybe<number>
   /**
    * The maximum value of the integer.
    */
-  maximum: number | undefined
+  maximum: Maybe<number>
   /**
    * Whether the maximum value is exclusive.
    */
-  exclusiveMaximum: boolean | undefined
+  exclusiveMaximum: boolean
   /**
    * The minimum value of the integer.
    */
-  minimum: number | undefined
+  minimum: Maybe<number>
   /**
    * Whether the minimum value is exclusive.
    */
-  exclusiveMinimum: boolean | undefined
+  exclusiveMinimum: boolean
   /**
    * The default value of the integer.
    */
-  default: Nullable extends true ? number | null | undefined : number | undefined
+  default: Maybe<Nullable extends true ? number | null : number>
   /**
    * Whether the integer is read-only.
    */
@@ -137,20 +154,20 @@ export class OasInteger<
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: IntegerFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: IntegerFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.nullable = fields.nullable
     this.format = fields.format
     this.enums = fields.enums
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.multipleOf = fields.multipleOf
     this.maximum = fields.maximum
-    this.exclusiveMaximum = fields.exclusiveMaximum
+    this.exclusiveMaximum = fields.exclusiveMaximum ?? false
     this.minimum = fields.minimum
-    this.exclusiveMinimum = fields.exclusiveMinimum
+    this.exclusiveMinimum = fields.exclusiveMinimum ?? false
     this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -182,16 +199,16 @@ export class OasInteger<
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isIntegerValue) ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(this.example),
       nullable,
-      format: toSiblingValue(ref?.format, isIntegerFormat) ?? this.format,
-      enums: toSiblingEnums(ref?.enums, isIntegerValue, nullable) ?? this.enums,
-      multipleOf: ref?.multipleOf ?? this.multipleOf,
-      maximum: ref?.maximum ?? this.maximum,
+      format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),
+      multipleOf: Maybe.fromUndefined(ref?.multipleOf).or(this.multipleOf),
+      maximum: Maybe.fromUndefined(ref?.maximum).or(this.maximum),
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,
-      minimum: ref?.minimum ?? this.minimum,
+      minimum: Maybe.fromUndefined(ref?.minimum).or(this.minimum),
       exclusiveMinimum: ref?.exclusiveMinimum ?? this.exclusiveMinimum,
-      default: toSiblingValue(ref?.default, isIntegerValue) ?? this.default,
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isIntegerValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -214,24 +231,4 @@ export class OasInteger<
     return this
   }
 
-  // deno-lint-ignore no-unused-vars
-  toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'integer',
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      format: this.format,
-      enum: this.enums,
-      example: this.example,
-      multipleOf: this.multipleOf,
-      maximum: this.maximum,
-      exclusiveMaximum: this.exclusiveMaximum,
-      minimum: this.minimum,
-      exclusiveMinimum: this.exclusiveMinimum,
-      default: this.default,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly
-    }
-  }
 }

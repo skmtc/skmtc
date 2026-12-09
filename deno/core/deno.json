@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.70.0",
+  "version": "0.71.0",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -37,7 +37,11 @@
     "./Enrichments": "./types/Enrichments.ts",
     "./strings": "./helpers/strings.ts",
     "./formatNumber": "./helpers/formatNumber.ts",
+    "./Group": "./dsl/Group.ts",
     "./isEmpty": "./helpers/isEmpty.ts",
+    "./List": "./dsl/List.ts",
+    "./Nothing": "./dsl/Nothing.ts",
+    "./toProse": "./helpers/toProse.ts",
     "./toResolvedArtifactPath": "./helpers/toResolvedArtifactPath.ts",
     "./normalizeWorkspacePath": "./helpers/normalizeWorkspacePath.ts",
     "./toWorkspacePath": "./helpers/toWorkspacePath.ts",

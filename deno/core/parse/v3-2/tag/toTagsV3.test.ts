@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toTagsV3, type TagObjectV32 } from './toTagsV3.ts'
@@ -6,6 +7,7 @@ import { OasTag } from '@/oas/tag/Tag.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
+import { Present } from '@/dsl/Nothing.ts'
 
 const toContext = () =>
   new ParseContext({
@@ -25,7 +27,7 @@ Deno.test('toTagsV3 - basic tags', () => {
   const tags: OpenAPIV3.TagObject[] = [{ name: 'users' }]
   const oasTags = toTagsV3({ tags, stackTrail, context: mockParseContext })
 
-  assertEquals(oasTags, [new OasTag({ name: 'users', description: undefined })])
+  assertEquals(oasTags, [new OasTag({ ...OasTag.filler, name: 'users' })])
 })
 
 Deno.test('toTagsV3 - reads the 3.2 summary, parent and kind', () => {
@@ -39,8 +41,8 @@ Deno.test('toTagsV3 - reads the 3.2 summary, parent and kind', () => {
   assertEquals(
     oasTags?.map(({ name, summary, parent, kind }) => ({ name, summary, parent, kind })),
     [
-      { name: 'pets', summary: 'Pets', parent: undefined, kind: 'nav' },
-      { name: 'cats', summary: undefined, parent: 'pets', kind: 'badge' }
+      { name: 'pets', summary: new Present('Pets'), parent: undefined, kind: 'nav' },
+      { name: 'cats', summary: nothing, parent: 'pets', kind: 'badge' }
     ]
   )
   assertEquals(context.issues, [])
@@ -52,7 +54,7 @@ Deno.test('toTagsV3 - a parent that is not a tag is dropped with INVALID_TAG_PAR
   const oasTags = toTagsV3({ tags, stackTrail: new StackTrail(['TEST']), context })
 
   assertEquals(toParents(oasTags), [{ name: 'cats', parent: undefined }])
-  assertEquals(oasTags?.[0].summary, 'Cats')
+  assertEquals(oasTags?.[0].summary, new Present('Cats'))
   assertEquals(
     context.issues.map(({ level, type, location }) => ({ level, type, location })),
     [{ level: 'warning', type: 'INVALID_TAG_PARENT', location: 'TEST:0:parent' }]

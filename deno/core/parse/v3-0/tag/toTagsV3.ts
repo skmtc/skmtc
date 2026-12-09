@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasTag } from '@/oas/tag/Tag.ts'
@@ -52,7 +54,8 @@ export const toTagV3 = ({ tag, stackTrail, context }: ToTagV3Args): OasTag => {
 
   const fields: TagFields = {
     name,
-    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    summary: nothing,
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     externalDocs: parsedExternalDocs,
     extensionFields
   }

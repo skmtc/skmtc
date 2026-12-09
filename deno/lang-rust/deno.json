@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-rust",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -47,7 +47,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.70.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.71.0",
     "@std/path": "jsr:@std/path@^1.0.9"
   }
 }

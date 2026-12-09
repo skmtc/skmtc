@@ -3,6 +3,7 @@ import { toLinksV3 } from './toLinksV3.ts'
 import { assertEquals } from '@std/assert/equals'
 import { OasLink } from '@/oas/link/Link.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toLinksV3 - undefined links', () => {
   const result = toLinksV3({
@@ -31,7 +32,7 @@ Deno.test('toLinksV3 - inline link', () => {
     GetUserByUserId: new OasLink({
       operationId: 'getUser',
       parameters: { userId: '$response.body#/id' },
-      description: 'The created user'
+      description: new Present('The created user')
     })
   })
 })

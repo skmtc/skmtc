@@ -1,3 +1,6 @@
+import { omitNothing } from '@/helpers/omitNothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toServerV3, toServersV3, toOptionalServersV3 } from './toServerV3.ts'
@@ -8,6 +11,7 @@ import { assert } from '@std/assert'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toServerV3 - basic server with only url', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -15,8 +19,8 @@ Deno.test('toServerV3 - basic server with only url', () => {
   const oasServer = toServerV3({ server, stackTrail, context: mockParseContext })
 
   assertEquals(oasServer.url, 'https://api.example.com')
-  assertEquals(oasServer.description, undefined)
-  assertEquals(oasServer.variables, undefined)
+  assertEquals(oasServer.description, nothing)
+  assertEquals(oasServer.variables, {})
   assertEquals(oasServer.oasType, 'server')
 })
 
@@ -29,7 +33,7 @@ Deno.test('toServerV3 - server with description', () => {
   const oasServer = toServerV3({ server, stackTrail, context: mockParseContext })
 
   assertEquals(oasServer.url, 'https://api.example.com/v1')
-  assertEquals(oasServer.description, 'Production API server')
+  assertEquals(oasServer.description, new Present('Production API server'))
   assertEquals(oasServer.oasType, 'server')
 })
 
@@ -48,10 +52,10 @@ Deno.test('toServerV3 - server with variables', () => {
   const oasServer = toServerV3({ server, stackTrail, context: mockParseContext })
 
   assertEquals(oasServer.url, 'https://{environment}.example.com')
-  assertEquals(oasServer.description, 'Configurable server')
+  assertEquals(oasServer.description, new Present('Configurable server'))
   assertEquals(oasServer.variables !== undefined, true)
   assertEquals(oasServer.variables?.environment.default, 'api')
-  assertEquals(oasServer.variables?.environment.enums, ['api', 'staging', 'dev'])
+  assertEquals(oasServer.variables?.environment.enums, new Present(['api', 'staging', 'dev']))
 })
 
 Deno.test('toServerV3 - server with extension fields', () => {
@@ -66,7 +70,7 @@ Deno.test('toServerV3 - server with extension fields', () => {
   const oasServer = toServerV3({ server, stackTrail, context: mockParseContext })
 
   assertEquals(oasServer.url, 'https://api.example.com')
-  assertEquals(oasServer.description, 'API server')
+  assertEquals(oasServer.description, new Present('API server'))
   assertEquals(oasServer.extensionFields?.['x-internal'], true)
   assertEquals(oasServer.extensionFields?.['x-region'], 'us-east-1')
 })
@@ -92,7 +96,7 @@ Deno.test('toServerV3 - server with all optional fields', () => {
   const oasServer = toServerV3({ server, stackTrail, context: mockParseContext })
 
   assertEquals(oasServer.url, 'https://{environment}.example.com/{version}')
-  assertEquals(oasServer.description, 'Multi-environment API')
+  assertEquals(oasServer.description, new Present('Multi-environment API'))
   assertEquals(oasServer.variables?.environment.default, 'prod')
   assertEquals(oasServer.variables?.version.default, 'v1')
   assertEquals(oasServer.extensionFields?.['x-custom'], 'metadata')
@@ -134,7 +138,7 @@ Deno.test('toServersV3 - converts single server', () => {
 
   assertEquals(result.length, 1)
   assertEquals(result[0].url, 'https://api.example.com')
-  assertEquals(result[0].description, 'Production server')
+  assertEquals(result[0].description, new Present('Production server'))
 })
 
 Deno.test('toServersV3 - converts multiple servers', () => {
@@ -160,9 +164,9 @@ Deno.test('toServersV3 - converts multiple servers', () => {
   assertEquals(result[0].url, 'https://api.example.com')
   assertEquals(result[1].url, 'https://staging.example.com')
   assertEquals(result[2].url, 'https://dev.example.com')
-  assertEquals(result[0].description, 'Production server')
-  assertEquals(result[1].description, 'Staging server')
-  assertEquals(result[2].description, 'Development server')
+  assertEquals(result[0].description, new Present('Production server'))
+  assertEquals(result[1].description, new Present('Staging server'))
+  assertEquals(result[2].description, new Present('Development server'))
 })
 
 Deno.test('toOptionalServersV3 - returns undefined when input is undefined', () => {
@@ -224,7 +228,7 @@ const parseDocument = (document: Record<string, unknown>) => {
   }
 }
 
-const toUrls = (servers: OasServer[] | undefined) => servers?.map(({ url }) => url)
+const toUrls = (servers: Maybe<OasServer[]> | undefined) => omitNothing(servers)?.map(({ url }) => url)
 
 const invalidServer = (location: string) => ({
   level: 'error',
@@ -244,7 +248,7 @@ Deno.test('toServersV3 - a url that is an object is one issue at its index', () 
   })
 
   assertEquals(issues, [invalidServer('TEST:servers:0')])
-  assertEquals(toUrls(document.servers), [])
+  assertEquals(toUrls(new Present(document.servers)), [])
   assertEquals(
     document.operations.map(({ path }) => path),
     ['/pets']
@@ -257,7 +261,7 @@ Deno.test('toServersV3 - a null url is one issue at its index', () => {
   })
 
   assertEquals(issues, [invalidServer('TEST:servers:0')])
-  assertEquals(toUrls(document.servers), [])
+  assertEquals(toUrls(new Present(document.servers)), [])
   assertEquals(
     document.operations.map(({ path }) => path),
     ['/pets']
@@ -270,7 +274,7 @@ Deno.test('toServersV3 - string entries are one issue each at their index', () =
   })
 
   assertEquals(issues, [invalidServer('TEST:servers:0'), invalidServer('TEST:servers:1')])
-  assertEquals(toUrls(document.servers), [])
+  assertEquals(toUrls(new Present(document.servers)), [])
   assertEquals(
     document.operations.map(({ path }) => path),
     ['/pets']
@@ -283,7 +287,7 @@ Deno.test('toServersV3 - a null entry is one issue and the other servers parse',
   })
 
   assertEquals(issues, [invalidServer('TEST:servers:1')])
-  assertEquals(toUrls(document.servers), ['https://www.telegram-finder.io'])
+  assertEquals(toUrls(new Present(document.servers)), ['https://www.telegram-finder.io'])
   assertEquals(
     document.operations.map(({ path }) => path),
     ['/pets']
@@ -349,7 +353,7 @@ for (const [shape, servers] of [
     const { issues, document } = parseDocument({ servers })
 
     assertEquals(issues, [invalidServer('TEST:servers')])
-    assertEquals(toUrls(document.servers), [])
+    assertEquals(toUrls(new Present(document.servers)), [])
     assertEquals(
       document.operations.map(({ path }) => path),
       ['/pets']
@@ -385,5 +389,5 @@ Deno.test('toServersV3 - a null servers is missing and records no issue', () => 
   const { issues, document } = parseDocument({ servers: null })
 
   assertEquals(issues, [])
-  assertEquals(toUrls(document.servers), undefined)
+  assertEquals(toUrls(new Present(document.servers)), [])
 })

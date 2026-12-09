@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -64,9 +66,9 @@ export const toServerVariableV3 = ({
   })
 
   return new OasServerVariable({
-    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     default: defaultValue,
-    enums,
+    enums: Maybe.fromUndefined(enums),
     extensionFields
   })
 }

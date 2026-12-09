@@ -1,9 +1,10 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
 import type { OasSchema } from '../schema/Schema.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
 
 /**
@@ -11,7 +12,7 @@ import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
  */
 export type HeaderFields = {
   /** A brief description of the header */
-  description?: string
+  description: Maybe<string>
   /** Whether the header is required */
   required?: boolean
   /** Whether the header is deprecated */
@@ -19,11 +20,11 @@ export type HeaderFields = {
   /** Schema defining the header's data type */
   schema?: OasSchema | OasRef<'schema'>
   /** Example values for the header */
-  examples?: Record<string, OasExample | OasRef<'example'>>
+  examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Content definitions for complex header values */
-  content?: Record<string, OasMediaType>
+  content?: Readonly<Record<string, OasMediaType>>
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -39,18 +40,21 @@ export type HeaderFields = {
  *
  * @example Basic authentication header
  * ```typescript
- * import { OasHeader, OasString } from '@skmtc/core';
+ * import { OasHeader, OasString, Present } from '@skmtc/core';
  *
  * const authHeader = new OasHeader({
- *   description: 'Bearer token for API authentication',
+ *   ...OasHeader.filler,
+ *   description: new Present('Bearer token for API authentication'),
  *   required: true,
  *   schema: new OasString({
- *     pattern: '^Bearer [A-Za-z0-9+/=]+$',
- *     description: 'JWT bearer token'
+ *     ...OasString.filler,
+ *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
+ *     description: new Present('JWT bearer token')
  *   }),
  *   examples: {
  *     valid: new OasExample({
- *       summary: 'Valid bearer token',
+ *       ...OasExample.filler,
+ *       summary: new Present('Valid bearer token'),
  *       value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *     })
  *   }
@@ -58,9 +62,17 @@ export type HeaderFields = {
  * ```
  */
 export class OasHeader {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'header' = 'header'
   /** Brief description of header */
-  description: string | undefined
+  description: Maybe<string>
   /** Indicates if header is mandatory. Default value is `false` */
   required: boolean | undefined
   /** Indicates if header is deprecated and should no longer be used. Default value is false */
@@ -68,20 +80,20 @@ export class OasHeader {
   /** Schema for the header */
   schema: OasSchema | OasRef<'schema'> | undefined
   /** Examples of the header */
-  examples: Record<string, OasExample | OasRef<'example'>> | undefined
+  examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Content of the header */
-  content: Record<string, OasMediaType> | undefined
+  content: Readonly<Record<string, OasMediaType>>
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: HeaderFields) {
     this.description = fields.description
     this.required = fields.required
     this.deprecated = fields.deprecated
     this.schema = fields.schema
-    this.examples = fields.examples
-    this.content = fields.content
-    this.extensionFields = fields.extensionFields
+    this.examples = fields.examples ?? emptyRecord
+    this.content = fields.content ?? emptyRecord
+    this.extensionFields = fields.extensionFields ?? emptyRecord
   }
 
   /** Returns true if object is a reference */
@@ -120,11 +132,12 @@ export class OasHeader {
       return this.schema
     }
 
-    if (this.content === undefined) {
+    const contentEntries = Object.values(this.content)
+
+    if (contentEntries.length === 0) {
       throw new Error('Header has neither schema nor content')
     }
 
-    const contentEntries = Object.values(this.content)
     const onlyEntry = contentEntries.length === 1 ? contentEntries[0] : undefined
 
     const schema = toContentSchema(this.content, mediaType) ?? onlyEntry?.schema
@@ -138,15 +151,5 @@ export class OasHeader {
     }
 
     return schema
-  }
-
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.HeaderObject {
-    return {
-      description: this.description,
-      required: this.required ?? false,
-      deprecated: this.deprecated ?? false,
-      schema: this.schema?.toJsonSchema(options),
-      examples: this.examples
-    }
   }
 }

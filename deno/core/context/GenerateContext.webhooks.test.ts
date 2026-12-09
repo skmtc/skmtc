@@ -46,12 +46,12 @@ const makeDoc = (args: {
 }) =>
   new OasDocument({
     openapi: '3.1.0',
-    info: new OasInfo({ title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
     operations: (args.operations ?? []).map(
-      ({ path, method }) => new OasOperation({ path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, responses: {} })
     ),
     webhooks: (args.webhooks ?? []).map(
-      ({ name, method }) => new OasWebhook({ name, method, pathItem: undefined, responses: {} })
+      ({ name, method }) => new OasWebhook({ ...OasWebhook.filler, name, method, pathItem: undefined, responses: {} })
     )
   })
 

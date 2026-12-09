@@ -193,9 +193,113 @@ List.toFilteredRecord({ id: 'string', name: undefined })
 ```
 
 `List.hasValue(v)` is the canonical "is this worth including"
-predicate. It returns `false` for `undefined`, empty arrays, and
-empty Lists. Use it instead of falsy checks (`!v`) which treat
+predicate. It returns `false` for `undefined`, `nothing`, empty arrays,
+and empty Lists. Use it instead of falsy checks (`!v`) which treat
 `0` and `''` as absent.
+
+### `Nothing` and the core `List`
+
+`@skmtc/core` 0.71 adds a smaller `List` and a value for absence. They are the
+start of a replacement for the `List` above. That `List` stays until a later
+release removes it. Import them from `@skmtc/core`, or from the subpaths
+`@skmtc/core/Nothing`, `@skmtc/core/List` and `@skmtc/core/Group`.
+
+| Export | Role |
+|---|---|
+| `Nothing`, `nothing` | A value that is absent. `nothing` is the shared instance. It renders `''`. |
+| `Present<T>` | A value that is present. Its `inner` field holds the value. It renders the value. |
+| `Maybe<T>` | `Present<T> \| Nothing`. Core gives each value that the document can leave out as a `Maybe`. |
+| `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. A value that is a `Maybe` already is the result as it is. |
+| `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. The parser applies it to each title, summary and description, so you need it only for a keyword next to a `$ref`. |
+| `Nothing.is(value)` | True when `value` is a `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
+| `List` | `new List(items, separator = ', ')`. Joins the present items. Drops each absent item with its separator. Has no bookends. |
+| `List.from(values, toItem, separator = ', ')` | A `List` made from a `Maybe` of an array. Each value becomes an item through `toItem`. `nothing` gives an empty list. |
+| `Group` | `Group.from(list, open, close)`. Writes the list between two bookends, such as `(` and `)`. Gives `nothing` for a list with no present item, so it never writes empty bookends. |
+
+A `Present` and a `Nothing` have the same three methods. Thus you call them on
+a `Maybe` and do not test which of the two you have:
+
+| Method | On a `Present` | On a `Nothing` |
+|---|---|---|
+| `map(build)` | Calls `build` with the value and gives the result as a `Maybe`. | Gives `nothing`. Does not call `build`. |
+| `or(fallback)` | Gives itself. | Gives `fallback`, which is a `Maybe`. |
+| `valueOr(fallback)` | Gives the value. | Gives `fallback`, which is a plain value. |
+
+```ts
+import { Maybe, nothing } from '@skmtc/core'
+
+const description = Maybe.fromUndefined<string>('A user\nMore text')
+const summary: Maybe<string> = nothing
+
+const firstLine = description.map(text => text.split('\n')[0])   // Present: 'A user'
+const label = summary.or(firstLine)                              // Present: 'A user'
+const text = summary.valueOr('No summary')                       // 'No summary'
+```
+
+`map` never puts a `Maybe` in a `Maybe`. When `build` gives a `Maybe`, `map`
+gives that `Maybe` as it is. Thus `build` can also remove a value:
+
+```ts
+import { type Maybe, nothing, Present } from '@skmtc/core'
+
+const maxLength: Maybe<number> = new Present(0)
+const limit = maxLength.map(value => (value > 0 ? `max ${value}` : nothing))   // nothing
+```
+
+When `build` gives a snippet, `map` gives that snippet or `nothing`, because
+a snippet is present by itself. A `List` takes each result as an item, and
+its item type is the type of the snippets:
+
+```ts fragment
+const row = new List(
+  [new Name({ context, name }), description.map(text => new DescriptionClause({ context, description: text }))],
+  ' '
+)   // List<Name | DescriptionClause>
+```
+
+To read the value of a `Present`, use `valueOr`, or narrow with `Nothing.is`
+and read `inner`. Do not test a `Maybe` with `Array.isArray`, `typeof` or
+`===`. A `Present` is an object, so such a test compiles and never matches.
+
+A `List` reads presence from each item's `isNothing()`. It never renders an
+item to find out whether it is empty. A `List` with no present item is absent
+itself, so a parent `List` drops it too:
+
+```ts
+import { List, nothing } from '@skmtc/core'
+
+const dropped = `${new List(['a', nothing, 'b'])}`              // 'a, b'
+const nested = `${new List(['a', new List([nothing]), 'b'])}`   // 'a, b'
+const kept = `${new List(['a', '', 'b'])}`                      // 'a, , b': '' is a value
+```
+
+`List.from` and `Group` remove the two conditions that a list in bookends
+needs. An enum shown in docs as ``(`a`, `b`)``, and as nothing when the
+schema lists no values, is one expression:
+
+```ts
+import { Group, List, nothing, Present } from '@skmtc/core'
+
+const enums = new Present(['a', 'b'])
+const values = Group.from(List.from(enums, value => `\`${value}\``), '(', ')')   // '(`a`, `b`)'
+const absent = Group.from(List.from(nothing, value => `${value}`), '(', ')')     // nothing
+```
+
+Build a part that exists only when its input is present with `map`. The
+constructor takes the value itself, so it runs, and registers its imports,
+only when the part exists:
+
+```ts fragment
+this.description = operation.description.map(text => new BodyOption({ context, text }))
+```
+
+A snippet is a `Maybe` of its own class, with no `Present` around it. `map`
+gives the snippet that `build` constructs, so the field above is a
+`Maybe<BodyOption>`. A condition of your own gives the same type:
+
+```ts fragment
+this.textOption = binaryOutput ? new TextOption({ context }) : nothing
+```
 
 ### The Snippet roster
 
@@ -419,8 +523,8 @@ const config = List.toRecord({
 // → "{url: '/users/${userId}', method: 'POST', body: <bodyExpression>}"
 ```
 
-`List.toFilteredRecord` does the same but drops `undefined`
-values up front. Useful for generators where every property is
+`List.toFilteredRecord` does the same but drops `undefined` and
+`nothing` values up front. Useful for generators where every property is
 conditional.
 
 ### Key-driven generation

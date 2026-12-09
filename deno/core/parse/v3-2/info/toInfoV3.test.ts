@@ -12,5 +12,5 @@ Deno.test('toInfoV3 - basic info object', () => {
   const stackTrail = new StackTrail(['TEST'])
   const oasInfo = toInfoV3({ info, stackTrail, context: mockParseContext })
 
-  assertEquals(oasInfo, new OasInfo({ title: 'Test API', version: '1.0.0' }))
+  assertEquals(oasInfo, new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }))
 })

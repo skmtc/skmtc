@@ -6,7 +6,7 @@ import { toOasParsedDocument, type SkmtcProtocol } from '@/types/SkmtcDocument.t
 Deno.test('SkmtcParsedDocument - toOasParsedDocument wraps an OasDocument', () => {
   const oas = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ title: 'X', version: '1.0.0' }),
+    info: new OasInfo({ ...OasInfo.filler, title: 'X', version: '1.0.0' }),
     operations: []
   })
 

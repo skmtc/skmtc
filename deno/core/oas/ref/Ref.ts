@@ -9,7 +9,7 @@ import {
   toRefPathBucket,
   toRefPointer
 } from '@/helpers/refFns.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import type { OasResponse } from '../response/Response.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -522,21 +522,21 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     const refType: OasRefData['refType'] = this.refType
     switch (refType) {
       case 'schema':
-        return c?.schemas?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.schemas[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'requestBody':
-        return c?.requestBodies?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.requestBodies[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'parameter':
-        return c?.parameters?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.parameters[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'response':
-        return c?.responses?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.responses[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'example':
-        return c?.examples?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.examples[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'header':
-        return c?.headers?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.headers[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'securityScheme':
-        return c?.securitySchemes?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.securitySchemes[refName] as ResolvedRef<T> | OasRef<T> | undefined
       case 'link':
-        return c?.links?.[refName] as ResolvedRef<T> | OasRef<T> | undefined
+        return c.links[refName] as ResolvedRef<T> | OasRef<T> | undefined
       default: {
         const _exhaustive: never = refType
         throw new Error(`Unhandled ref type: ${_exhaustive}`)
@@ -704,28 +704,8 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     return this.#document
   }
 
-  /**
-   * The reference as JSON Schema. With `resolve`, the schema at this site,
-   * with the keywords next to the reference applied. Without it, only
-   * `{ $ref }`: the keywords next to the reference are not written yet
-   * (skmtc/skmtc#338).
-   */
-  toJsonSchema({
-    resolve
-  }: ToJsonSchemaOptions): OpenAPIV3.ReferenceObject | ResolvedRefJsonType<T> {
-    if (resolve) {
-      const resolved = this.resolve().toJsonSchema({ resolve })
-
-      return resolved as ResolvedRefJsonType<T>
-    }
-
-    const ref: OpenAPIV3.ReferenceObject = { $ref: this.#toWrittenRef() }
-
-    return ref
-  }
-
-  /** `{ $ref }` only, as {@link toJsonSchema} without `resolve` (skmtc/skmtc#338). */
-  toJSON(): object {
+  /** `{ $ref }` only: the keywords next to the reference are not written (skmtc/skmtc#338). */
+  toJSON(): OpenAPIV3.ReferenceObject {
     return { $ref: this.#toWrittenRef() }
   }
 
@@ -751,15 +731,6 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
         : toRefPointer(this).replaceAll('%', '%25')
   }
 }
-
-/**
- * Type representing the JSON schema result from resolving a reference.
- *
- * @template T - The type of component being referenced
- */
-export type ResolvedRefJsonType<T extends OasRefData['refType']> = ReturnType<
-  ResolvedRef<T>['toJsonSchema']
->
 
 /**
  * Union type of all OAS component types that can be referenced.

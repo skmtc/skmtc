@@ -2,6 +2,7 @@ import type { OasRef } from '../oas/ref/Ref.ts'
 import type { OasSchema } from '../oas/schema/Schema.ts'
 import { isEmpty } from './isEmpty.ts'
 import { isObjectValue } from '@/oas/schema/siblings.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 
 /**
@@ -44,15 +45,15 @@ type CollatedExampleArgs = {
  *
  * @example Basic schema examples
  * ```typescript
- * import { collateExamples } from '@skmtc/core';
+ * import { collateExamples, Present } from '@skmtc/core';
  *
  * // String schema with example
- * const stringSchema = new OasString({ example: 'john.doe@example.com' });
+ * const stringSchema = new OasString({ ...OasString.filler, example: new Present('john.doe@example.com') });
  * const example = collateExamples({ objectSchema: stringSchema, depth: 0 });
  * console.log(example); // 'john.doe@example.com'
  *
  * // Number schema with example
- * const numberSchema = new OasNumber({ example: 42 });
+ * const numberSchema = new OasNumber({ ...OasNumber.filler, example: new Present(42) });
  * const numExample = collateExamples({ objectSchema: numberSchema, depth: 0 });
  * console.log(numExample); // 42
  * ```
@@ -61,11 +62,12 @@ type CollatedExampleArgs = {
  * ```typescript
  * // Object schema with nested properties
  * const userSchema = new OasObject({
+ *   ...OasObject.filler,
  *   properties: {
- *     id: new OasInteger({ example: 123 }),
- *     name: new OasString({ example: 'John Doe' }),
- *     email: new OasString({ example: 'john@example.com' }),
- *     age: new OasInteger({ example: 30 })
+ *     id: new OasInteger({ ...OasInteger.filler, example: new Present(123) }),
+ *     name: new OasString({ ...OasString.filler, example: new Present('John Doe') }),
+ *     email: new OasString({ ...OasString.filler, example: new Present('john@example.com') }),
+ *     age: new OasInteger({ ...OasInteger.filler, example: new Present(30) })
  *   }
  * });
  *
@@ -83,10 +85,12 @@ type CollatedExampleArgs = {
  * ```typescript
  * // Array of objects
  * const usersArraySchema = new OasArray({
+ *   ...OasArray.filler,
  *   items: new OasObject({
+ *     ...OasObject.filler,
  *     properties: {
- *       id: new OasInteger({ example: 1 }),
- *       name: new OasString({ example: 'Jane Smith' })
+ *       id: new OasInteger({ ...OasInteger.filler, example: new Present(1) }),
+ *       name: new OasString({ ...OasString.filler, example: new Present('Jane Smith') })
  *     }
  *   })
  * });
@@ -105,9 +109,10 @@ type CollatedExampleArgs = {
  * ```typescript
  * // Union of string and number
  * const unionSchema = new OasUnion({
+ *   ...OasUnion.filler,
  *   members: [
- *     new OasString({ example: 'text-value' }),
- *     new OasNumber({ example: 99 })
+ *     new OasString({ ...OasString.filler, example: new Present('text-value') }),
+ *     new OasNumber({ ...OasNumber.filler, example: new Present(99) })
  *   ]
  * });
  *
@@ -121,9 +126,10 @@ type CollatedExampleArgs = {
  * const addressRef = new OasRef({
  *   $ref: '#/components/schemas/Address',
  *   resolve: () => new OasObject({
+ *     ...OasObject.filler,
  *     properties: {
- *       street: new OasString({ example: '123 Main St' }),
- *       city: new OasString({ example: 'Springfield' })
+ *       street: new OasString({ ...OasString.filler, example: new Present('123 Main St') }),
+ *       city: new OasString({ ...OasString.filler, example: new Present('Springfield') })
  *     }
  *   })
  * });
@@ -140,9 +146,10 @@ type CollatedExampleArgs = {
  * ```typescript
  * // `id` is at depth 15 and `name` is at depth 16, past the limit
  * const deepSchema = new OasObject({
+ *   ...OasObject.filler,
  *   properties: {
- *     id: new OasInteger({ example: 123 }),
- *     owner: new OasObject({ properties: { name: new OasString({ example: 'Jane' }) } })
+ *     id: new OasInteger({ ...OasInteger.filler, example: new Present(123) }),
+ *     owner: new OasObject({ ...OasObject.filler, properties: { name: new OasString({ ...OasString.filler, example: new Present('Jane') }) } })
  *   }
  * });
  *
@@ -192,13 +199,15 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'object': {
-      if (objectSchema.example) {
-        return objectSchema.example
+      const example = omitNothing(objectSchema.example)
+
+      if (example) {
+        return example
       }
 
       const output: Record<string, unknown> = {}
 
-      Object.entries(objectSchema.properties ?? {}).forEach(([key, value]) => {
+      Object.entries(objectSchema.properties).forEach(([key, value]) => {
         if (value.type === 'custom') {
           return
         }
@@ -218,8 +227,10 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'array': {
-      if (objectSchema.example) {
-        return objectSchema.example
+      const example = omitNothing(objectSchema.example)
+
+      if (example) {
+        return example
       }
 
       const itemsExample = collateExamples({
@@ -232,19 +243,19 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'string':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'number':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'integer':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'boolean':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'unknown':
-      return objectSchema.example
+      return omitNothing(objectSchema.example)
 
     case 'union': {
       for (const member of objectSchema.members) {
@@ -262,8 +273,10 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     }
 
     case 'intersection': {
-      if (objectSchema.example) {
-        return objectSchema.example
+      const example = omitNothing(objectSchema.example)
+
+      if (example) {
+        return example
       }
 
       // A value matches every member, so the examples of objects are one object.

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toSecuritySchemesV3 } from './toSecuritySchemes.ts'
 import { assertEquals, assertExists } from '@std/assert'
@@ -11,6 +12,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toSecuritySchemesV3', async t => {
   await t.step('input handling', async t => {
@@ -106,6 +108,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         basicAuth: new OasHttpSecurityScheme({
+          ...OasHttpSecurityScheme.filler,
           scheme: 'basic'
         })
       })
@@ -127,6 +130,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         http: new OasHttpSecurityScheme({
+          ...OasHttpSecurityScheme.filler,
           scheme: 'bearer',
           bearerFormat: 'JWT'
         })
@@ -153,7 +157,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertEquals((result.digestAuth as OasHttpSecurityScheme).scheme, 'digest')
       assertEquals(
         (result.digestAuth as OasHttpSecurityScheme).description,
-        'Digest authentication'
+        new Present('Digest authentication')
       )
     })
 
@@ -172,7 +176,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals((result.http as OasHttpSecurityScheme).scheme, 'bearer')
-      assertEquals((result.http as OasHttpSecurityScheme).description, undefined)
+      assertEquals((result.http as OasHttpSecurityScheme).description, nothing)
       assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, undefined)
     })
 
@@ -216,6 +220,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         apiKey: new OasApiKeySecurityScheme({
+          ...OasApiKeySecurityScheme.filler,
           name: 'X-API-Key',
           in: 'header'
         })
@@ -297,7 +302,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals(
         (result.apiKey as OasApiKeySecurityScheme).description,
-        'API key for authentication'
+        new Present('API key for authentication')
       )
     })
 
@@ -318,7 +323,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals((result.minimal as OasApiKeySecurityScheme).name, 'key')
       assertEquals((result.minimal as OasApiKeySecurityScheme).location, 'query')
-      assertEquals((result.minimal as OasApiKeySecurityScheme).description, undefined)
+      assertEquals((result.minimal as OasApiKeySecurityScheme).description, nothing)
     })
   })
 
@@ -608,6 +613,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         openId: new OasOpenIdSecurityScheme({
+          ...OasOpenIdSecurityScheme.filler,
           openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
         })
       })
@@ -634,7 +640,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       )
       assertEquals(
         (result.openId as OasOpenIdSecurityScheme).description,
-        'OpenID Connect authentication'
+        new Present('OpenID Connect authentication')
       )
     })
 
@@ -660,7 +666,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       )
       assertEquals(
         (result.oidc as OasOpenIdSecurityScheme).description,
-        'Enterprise SSO via OpenID Connect'
+        new Present('Enterprise SSO via OpenID Connect')
       )
     })
   })
@@ -687,7 +693,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals((result.http as OasHttpSecurityScheme).scheme, 'bearer')
       assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, 'JWT')
-      assertEquals((result.http as OasHttpSecurityScheme).description, 'Bearer token')
+      assertEquals((result.http as OasHttpSecurityScheme).description, new Present('Bearer token'))
     })
 
     await t.step('should identify unknown/extra fields as skipped', () => {

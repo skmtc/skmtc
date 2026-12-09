@@ -7,6 +7,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
+import { Present } from '@/dsl/Nothing.ts'
 Deno.test('toExamplesV3 - no examples', () => {
   const stackTrail = new StackTrail(['TEST'])
   const result = toExamplesV3({
@@ -31,7 +32,7 @@ Deno.test('toExamplesV3 - singular example is a literal value', () => {
   })
 
   assertEquals(result, {
-    test: new OasExample({ value: 'test' })
+    test: new OasExample({ ...OasExample.filler, value: 'test' })
   })
 })
 
@@ -48,7 +49,7 @@ Deno.test('toExamplesV3 - singular example keeps an object value whole', () => {
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ value: { id: 1, value: 'inner' } })
+    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1, value: 'inner' } })
   })
 })
 
@@ -64,7 +65,7 @@ Deno.test('toExamplesV3 - singular example keeps falsy values', () => {
       context: mockParseContext
     })
 
-    assertEquals(result, { test: new OasExample({ value }) })
+    assertEquals(result, { test: new OasExample({ ...OasExample.filler, value }) })
   }
 })
 
@@ -82,7 +83,8 @@ Deno.test('toExamplesV3 - a named example keeps its externalValue', () => {
 
   assertEquals(result, {
     large: new OasExample({
-      summary: 'Too big to inline',
+      ...OasExample.filler,
+      summary: new Present('Too big to inline'),
       externalValue: 'https://example.com/big.json'
     })
   })
@@ -104,8 +106,8 @@ Deno.test('toExamplesV3 - examples wins when a document declares both', () => {
   })
 
   assertEquals(result, {
-    empty: new OasExample({ summary: 'No body', value: null }),
-    full: new OasExample({ summary: 'Populated', value: { id: 1 } })
+    empty: new OasExample({ ...OasExample.filler, summary: new Present('No body'), value: null }),
+    full: new OasExample({ ...OasExample.filler, summary: new Present('Populated'), value: { id: 1 } })
   })
 })
 
@@ -122,7 +124,7 @@ Deno.test('toExamplesV3 - an empty examples map does not discard the singular', 
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ value: { id: 1 } })
+    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1 } })
   })
 })
 
@@ -187,7 +189,7 @@ Deno.test('toExamplesV3 - examples collection', () => {
   })
 
   assertEquals(result, {
-    basic: new OasExample({ value: 'testings' })
+    basic: new OasExample({ ...OasExample.filler, value: 'testings' })
   })
 })
 

@@ -1,3 +1,4 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 /**
  * Type modifiers used throughout the SKMTC type system.
  *
@@ -7,18 +8,18 @@
  *
  * @example Basic usage
  * ```typescript
- * import { Modifiers } from '@skmtc/core';
+ * import { Modifiers, Present } from '@skmtc/core';
  *
  * const stringModifiers: Modifiers = {
  *   required: true,
  *   nullable: false,
- *   description: 'User email address'
+ *   description: new Present('User email address')
  * };
  *
  * const optionalModifiers: Modifiers = {
  *   required: false,
  *   nullable: true,
- *   description: 'Optional user profile image URL'
+ *   description: new Present('Optional user profile image URL')
  * };
  * ```
  *
@@ -66,8 +67,12 @@
 export type Modifiers = {
   /** Whether the field is required (affects optional markers in generated types) */
   required?: boolean
-  /** Human-readable description of the field (used in documentation) */
-  description?: string
+  /**
+   * Human-readable description of the field (used in documentation). An OAS
+   * class's `description` passes through as it is: `nothing` when the document
+   * gives none.
+   */
+  description?: Maybe<string> | undefined
   /** Whether the field can be null (affects null union types) */
   nullable?: boolean
 }

@@ -8,6 +8,11 @@ A producer class should have **no methods beyond `constructor` and
 `toString()`**. State is set in the constructor; `toString()` renders
 it. Extra methods (including get/set accessors) are listed per class.
 
+A `static` member does not count. The naming statics are statics, and so is
+a part's `from`: its smart constructor, which gives `nothing` when the part
+is absent. The `skmtc/method-discipline` lint rule leaves statics out the
+same way.
+
 ## Why
 
 The constructor/toString contract is the producer lifecycle: the

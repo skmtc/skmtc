@@ -1,17 +1,19 @@
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
+import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations } from '@/oas/schema/siblings.ts'
+import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 export type UnknownFields = {
-  title?: string
-  description?: string
-  extensionFields?: Record<string, unknown>
-  example?: unknown
+  title: Maybe<string>
+  description: Maybe<string>
+  extensionFields?: Readonly<Record<string, unknown>>
+  example: Maybe<JsonValue>
   nullable?: boolean
 }
 
@@ -24,6 +26,16 @@ export type UnknownFields = {
  */
 export class OasUnknown extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    example: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -35,16 +47,16 @@ export class OasUnknown extends OasBase {
   /**
    * A short summary of the unknown type.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the unknown type.
    */
-  description: string | undefined
+  description: Maybe<string>
 
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /** An example of the unknown type. */
-  example: unknown | undefined
+  example: Maybe<JsonValue>
   /** Whether the unknown type is nullable */
   nullable: boolean | undefined
   /**
@@ -54,11 +66,11 @@ export class OasUnknown extends OasBase {
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: UnknownFields = {}, context?: ParseContextType) {
+  constructor(fields: UnknownFields, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.nullable = fields.nullable
   }
@@ -88,7 +100,7 @@ export class OasUnknown extends OasBase {
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
-      example: ref?.example ?? this.example,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
       nullable,
     })
     copy.stackTrail = this.stackTrail
@@ -107,15 +119,5 @@ export class OasUnknown extends OasBase {
 
   resolveOnce(): OasUnknown {
     return this
-  }
-
-  toJsonSchema(
-    _options?: ToJsonSchemaOptions
-  ): OpenAPIV3.NonArraySchemaObject | OpenAPIV3.ArraySchemaObject {
-    return {
-      title: this.title,
-      description: this.description,
-      example: this.example
-    }
   }
 }

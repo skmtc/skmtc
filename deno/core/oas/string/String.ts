@@ -1,10 +1,11 @@
+import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema, ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
+import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -15,27 +16,27 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
  */
 export type StringFields<Nullable extends boolean | undefined> = {
   /** A short summary of the string schema */
-  title?: string
+  title: Maybe<string>
   /** A description of the string schema */
-  description?: string
+  description: Maybe<string>
   /** String format (e.g., 'email', 'date-time', 'uri') */
-  format?: string
+  format: Maybe<string>
   /** Default value for the string */
-  default?: Nullable extends true ? string | null | undefined : string | undefined
+  default: Maybe<Nullable extends true ? string | null : string>
   /** Regular expression pattern for validation */
-  pattern?: string
+  pattern: Maybe<string>
   /** Array of allowed enum values */
-  enums?: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
   /** Maximum length constraint */
-  maxLength?: number
+  maxLength: Maybe<number>
   /** Minimum length constraint */
-  minLength?: number
+  minLength: Maybe<number>
   /** Whether the string value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the string */
-  example?: Nullable extends true ? string | null | undefined : string | undefined
+  example: Maybe<Nullable extends true ? string | null : string>
   /** Whether the string is read-only */
   readOnly?: boolean
   /** Whether the string is write-only */
@@ -53,6 +54,22 @@ export type StringFields<Nullable extends boolean | undefined> = {
  */
 export class OasString<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    title: nothing,
+    description: nothing,
+    format: nothing,
+    default: nothing,
+    pattern: nothing,
+    enums: nothing,
+    maxLength: nothing,
+    minLength: nothing,
+    example: nothing
+  })
+
+  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */
@@ -64,43 +81,43 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * A short summary of the string.
    */
-  title: string | undefined
+  title: Maybe<string>
   /**
    * A description of the string.
    */
-  description: string | undefined
+  description: Maybe<string>
   /**
    * The format of the string.
    */
-  format: string | undefined
+  format: Maybe<string>
   /**
    * An array of allowed values for the string.
    */
-  enums: Nullable extends true ? (string | null)[] | undefined : string[] | undefined
+  enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
   /**
    * The maximum length of the string.
    */
-  maxLength: number | undefined
+  maxLength: Maybe<number>
   /**
    * The minimum length of the string.
    */
-  minLength: number | undefined
+  minLength: Maybe<number>
   /**
    * Indicates whether value can be null.
    */
   nullable: Nullable | undefined
   /** Specification Extension fields */
-  extensionFields: Record<string, unknown> | undefined
+  extensionFields: Readonly<Record<string, unknown>>
   /** An example of the string. */
-  example: Nullable extends true ? string | null | undefined : string | undefined
+  example: Maybe<Nullable extends true ? string | null : string>
   /**
    * The pattern of the string.
    */
-  pattern: string | undefined
+  pattern: Maybe<string>
   /**
    * The default value of the string.
    */
-  default: Nullable extends true ? string | null | undefined : string | undefined
+  default: Maybe<Nullable extends true ? string | null : string>
   /**
    * Whether the string is read-only.
    */
@@ -120,14 +137,14 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    */
   not: OasUnknown | undefined = undefined
 
-  constructor(fields: StringFields<Nullable> = {}, context?: ParseContextType) {
+  constructor(fields: StringFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.format = fields.format
     this.enums = fields.enums
     this.nullable = fields.nullable
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.maxLength = fields.maxLength
     this.minLength = fields.minLength
@@ -163,14 +180,14 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     const nullable = this.nullable || ref?.nullable || undefined
     const copy = new OasString<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: toSiblingValue(ref?.example, isStringValue) ?? this.example,
-      format: ref?.format ?? this.format,
-      enums: toSiblingEnums(ref?.enums, isStringValue, nullable) ?? this.enums,
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isStringValue, nullable)).or(this.example),
+      format: Maybe.fromUndefined(ref?.format).or(this.format),
+      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
       nullable,
-      maxLength: ref?.maxLength ?? this.maxLength,
-      minLength: ref?.minLength ?? this.minLength,
-      pattern: ref?.pattern ?? this.pattern,
-      default: toSiblingValue(ref?.default, isStringValue) ?? this.default,
+      maxLength: Maybe.fromUndefined(ref?.maxLength).or(this.maxLength),
+      minLength: Maybe.fromUndefined(ref?.minLength).or(this.minLength),
+      pattern: Maybe.fromUndefined(ref?.pattern).or(this.pattern),
+      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isStringValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
@@ -193,22 +210,4 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     return this
   }
 
-  // deno-lint-ignore no-unused-vars
-  toJsonSchema(options?: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject {
-    return {
-      type: 'string',
-      title: this.title,
-      description: this.description,
-      nullable: this.nullable,
-      example: this.example,
-      format: this.format,
-      enum: this.enums,
-      maxLength: this.maxLength,
-      minLength: this.minLength,
-      pattern: this.pattern,
-      default: this.default,
-      readOnly: this.readOnly,
-      writeOnly: this.writeOnly
-    }
-  }
 }

@@ -1,3 +1,4 @@
+import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -87,7 +88,7 @@ export const toServerV3 = ({ server, stackTrail, context }: ToServerV3Args): Oas
   })
 
   return new OasServer({
-    description: toDescriptiveText({ key: 'description', value: description, stackTrail, context }),
+    description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     name,
     url,
     variables: stackTrail.trace('variables', st =>

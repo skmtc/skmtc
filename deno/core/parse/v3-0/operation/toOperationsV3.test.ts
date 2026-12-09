@@ -17,6 +17,7 @@ import { OasRef } from '@/oas/ref/Ref.ts'
 import { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityRequirement.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
+import { Present } from '@/dsl/Nothing.ts'
 
 // `OasRef` now takes the SkmtcParsedDocument wrapper, but
 // `OasSecurityRequirement` still takes a raw `OasDocument` — so this
@@ -24,7 +25,7 @@ import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 // not depending on the consumer.
 const fakeOasDoc = new OasDocument({
   openapi: '3.0.0',
-  info: new OasInfo({ title: 'Test API', version: '1.0.0' }),
+  info: new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }),
   operations: []
 })
 const fakeParsedDoc = toRefParseContextStub(toOasParsedDocument(fakeOasDoc))
@@ -44,31 +45,35 @@ Deno.test({
       JSON.stringify(
         [
           new OasOperation({
+            ...OasOperation.filler,
             path: '/store/inventory',
             method: 'get',
-            description: 'Returns a map of status codes to quantities',
+            description: new Present('Returns a map of status codes to quantities'),
             operationId: 'getInventory',
-            pathItem: new OasPathItem(),
+            pathItem: new OasPathItem(OasPathItem.filler),
             responses: {
               '200': new OasResponse({
+                ...OasResponse.filler,
                 content: {
                   'application/json': new OasMediaType({
                     mediaType: 'application/json',
                     schema: new OasObject({
+                      ...OasObject.filler,
                       additionalProperties: new OasInteger({
-                        format: 'int32',
+                        ...OasInteger.filler,
+                        format: new Present('int32'),
                         nullable: undefined
                       }),
                       nullable: undefined
                     })
                   })
                 },
-                description: 'successful operation'
+                description: new Present('successful operation')
               })
             },
-            summary: 'Returns pet inventories by status',
+            summary: new Present('Returns pet inventories by status'),
             tags: ['store'],
-            security: [
+            security: new Present([
               new OasSecurityRequirement(
                 {
                   requirement: {
@@ -77,15 +82,17 @@ Deno.test({
                 },
                 fakeOasDoc
               )
-            ]
+            ])
           }),
           new OasOperation({
+            ...OasOperation.filler,
             path: '/store/order',
             method: 'post',
-            description: 'Place a new order in the store',
+            description: new Present('Place a new order in the store'),
             operationId: 'placeOrder',
-            pathItem: new OasPathItem(),
+            pathItem: new OasPathItem(OasPathItem.filler),
             requestBody: new OasRequestBody({
+              ...OasRequestBody.filler,
               content: {
                 'application/json': new OasMediaType({
                   mediaType: 'application/json',
@@ -121,7 +128,8 @@ Deno.test({
             }),
             responses: {
               '200': new OasResponse({
-                description: 'successful operation',
+                ...OasResponse.filler,
+                description: new Present('successful operation'),
                 content: {
                   'application/json': new OasMediaType({
                     mediaType: 'application/json',
@@ -136,35 +144,39 @@ Deno.test({
                 }
               }),
               '405': new OasResponse({
-                description: 'Invalid input'
+                ...OasResponse.filler,
+                description: new Present('Invalid input')
               })
             },
-            summary: 'Place an order for a pet',
+            summary: new Present('Place an order for a pet'),
             tags: ['store']
           }),
           new OasOperation({
+            ...OasOperation.filler,
             path: '/store/order/{orderId}',
             method: 'get',
             description:
-              'For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.',
+              new Present('For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.'),
             operationId: 'getOrderById',
             parameters: [
               new OasParameter({
                 name: 'orderId',
                 location: 'path',
-                description: 'ID of order that needs to be fetched',
+                description: new Present('ID of order that needs to be fetched'),
                 required: true,
                 style: 'simple',
                 explode: false,
                 schema: new OasInteger({
-                  format: 'int64',
+                  ...OasInteger.filler,
+                  format: new Present('int64'),
                   nullable: undefined
                 })
               })
             ],
-            pathItem: new OasPathItem(),
+            pathItem: new OasPathItem(OasPathItem.filler),
             responses: {
               '200': new OasResponse({
+                ...OasResponse.filler,
                 content: {
                   'application/xml': new OasMediaType({
                     mediaType: 'application/xml',
@@ -187,49 +199,55 @@ Deno.test({
                     )
                   })
                 },
-                description: 'successful operation'
+                description: new Present('successful operation')
               }),
               '400': new OasResponse({
-                description: 'Invalid ID supplied'
+                ...OasResponse.filler,
+                description: new Present('Invalid ID supplied')
               }),
               '404': new OasResponse({
-                description: 'Order not found'
+                ...OasResponse.filler,
+                description: new Present('Order not found')
               })
             },
-            summary: 'Find purchase order by ID',
+            summary: new Present('Find purchase order by ID'),
             tags: ['store']
           }),
           new OasOperation({
+            ...OasOperation.filler,
             description:
-              'For valid response try integer IDs with value < 1000. Anything above 1000 or nonintegers will generate API errors',
+              new Present('For valid response try integer IDs with value < 1000. Anything above 1000 or nonintegers will generate API errors'),
             method: 'delete',
             operationId: 'deleteOrder',
             parameters: [
               new OasParameter({
                 name: 'orderId',
                 location: 'path',
-                description: 'ID of the order that needs to be deleted',
+                description: new Present('ID of the order that needs to be deleted'),
                 required: true,
                 style: 'simple',
                 explode: false,
                 schema: new OasInteger({
-                  format: 'int64',
+                  ...OasInteger.filler,
+                  format: new Present('int64'),
                   nullable: undefined
                 })
               })
             ],
             path: '/store/order/{orderId}',
-            pathItem: new OasPathItem(),
+            pathItem: new OasPathItem(OasPathItem.filler),
             requestBody: undefined,
             responses: {
               '400': new OasResponse({
-                description: 'Invalid ID supplied'
+                ...OasResponse.filler,
+                description: new Present('Invalid ID supplied')
               }),
               '404': new OasResponse({
-                description: 'Order not found'
+                ...OasResponse.filler,
+                description: new Present('Order not found')
               })
             },
-            summary: 'Delete purchase order by ID',
+            summary: new Present('Delete purchase order by ID'),
             tags: ['store']
           })
         ],

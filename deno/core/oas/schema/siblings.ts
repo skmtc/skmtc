@@ -1,5 +1,7 @@
 import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { isJsonValue } from '@/types/JsonValue.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
@@ -19,6 +21,14 @@ import { integerFormat } from '@/oas/integer/integer-types.ts'
  * (`example`, `default`, `enums`, `format`) is kept as written, and `clone`
  * takes it only when it fits. {@link toSkippedSiblings} names the keywords
  * `clone` leaves out, for a generator to log.
+ *
+ * Each field overrides the target's field of the same name, so a field that
+ * is `undefined` does not override: the target's value stays. This is why
+ * `properties`, `required` and `extensionFields` stay optional here, while a
+ * schema class gives them an empty default. A field that is set overrides
+ * even when it is empty: `description: ''` removes the target's description.
+ * `properties`, `required` and `extensionFields` merge with the target's
+ * instead.
  */
 export type SiblingKeywords = {
   /**
@@ -143,8 +153,8 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   title: over?.title ?? base.title,
   description: over?.description ?? base.description,
   deprecated: over?.deprecated ?? base.deprecated,
-  example: over?.example ?? base.example,
-  default: over?.default ?? base.default,
+  example: firstDefined(over?.example, base.example),
+  default: firstDefined(over?.default, base.default),
   enums: over?.enums ?? base.enums,
   extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined
     ? undefined
@@ -298,21 +308,22 @@ export const toSkippedSiblings = (
  */
 export const toChangedObjectKeywords = (target: OasIntersection, siblings: SiblingKeywords): SiblingKeyword[] => {
   const objects = target.toTargetParts().filter(part => part.type === 'object')
-  const isSame = (keyword: 'additionalProperties' | 'minProperties' | 'maxProperties'): boolean =>
-    objects.some(object => isDeepEqual(object[keyword], siblings[keyword]))
+  const isSameCount = (keyword: 'minProperties' | 'maxProperties'): boolean =>
+    objects.some(object => object[keyword].valueOr(undefined) === siblings[keyword])
 
   const isUnchanged = (keyword: SiblingKeyword): boolean => {
     switch (keyword) {
       case 'required':
-        return (siblings.required ?? []).every(name => objects.some(object => object.required?.includes(name)))
+        return (siblings.required ?? []).every(name => objects.some(object => object.required.includes(name)))
       case 'properties':
         return Object.keys(siblings.properties ?? {}).every(name =>
-          objects.some(object => isDeepEqual(object.properties?.[name], siblings.properties?.[name]))
+          objects.some(object => isDeepEqual(object.properties[name], siblings.properties?.[name]))
         )
       case 'additionalProperties':
+        return objects.some(object => isDeepEqual(object.additionalProperties, siblings.additionalProperties))
       case 'minProperties':
       case 'maxProperties':
-        return isSame(keyword)
+        return isSameCount(keyword)
       default:
         return true
     }
@@ -409,10 +420,14 @@ const fitsFormat = (type: OasSchema['type'], format: unknown): boolean => {
 /** The document's name for a keyword: `enum` for `enums`. */
 const toDocumentKeyword = (keyword: SiblingKeyword): string => (keyword === 'enums' ? 'enum' : keyword)
 
-/** The annotations of `target` with those of `siblings` applied: a sibling's value wins, and extension fields merge. */
+/**
+ * The annotations of `target` with those of `siblings` applied: a sibling's value wins, and extension fields merge.
+ * A sibling `title` or `description` is the document's own text, so it is read through `toProse` here: `''` next to
+ * a reference gives `nothing`, which removes the target's text.
+ */
 export const toSiblingAnnotations = (target: OasSchema, siblings: SiblingKeywords | undefined) => ({
-  title: siblings?.title ?? target.title,
-  description: siblings?.description ?? target.description,
+  title: siblings?.title === undefined ? target.title : toProse(siblings.title),
+  description: siblings?.description === undefined ? target.description : toProse(siblings.description),
   extensionFields: target.extensionFields === undefined && siblings?.extensionFields === undefined
     ? undefined
     : { ...target.extensionFields, ...siblings?.extensionFields }
@@ -426,9 +441,8 @@ export const isBooleanValue = (value: unknown): value is boolean => typeof value
 export const isArrayValue = (value: unknown): value is unknown[] => Array.isArray(value)
 export const isObjectValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-const isAnyValue = (_value: unknown): _value is unknown => true
 
-/** {@link isStringValue} and the others, keyed by the type they check for. A union, intersection or unknown takes any value. */
+/** {@link isStringValue} and the others, keyed by the type they check for. A union, intersection or unknown takes any JSON value. */
 export const VALUE_CHECKS: Record<OasSchema['type'], (value: unknown) => boolean> = {
   string: isStringValue,
   number: isNumberValue,
@@ -436,26 +450,52 @@ export const VALUE_CHECKS: Record<OasSchema['type'], (value: unknown) => boolean
   boolean: isBooleanValue,
   array: isArrayValue,
   object: isObjectValue,
-  union: isAnyValue,
-  intersection: isAnyValue,
-  unknown: isAnyValue
+  union: isJsonValue,
+  intersection: isJsonValue,
+  unknown: isJsonValue
 }
 
 /** The formats a number and an integer take. A string takes any format. */
 export const isNumberFormat = (value: unknown): value is 'float' | 'double' => v.is(numberFormat, value)
 export const isIntegerFormat = (value: unknown): value is 'int32' | 'int64' => v.is(integerFormat, value)
 
-/** `value` when it passes `check`, else `undefined`: for `example`, `default` and `format`. */
-export const toSiblingValue = <T>(value: unknown, check: (value: unknown) => value is T): T | undefined =>
-  check(value) ? value : undefined
+/**
+ * `value` when it passes `check`, or when it is `null` at a nullable site;
+ * else `undefined`. For `example`, `default` and `format`. `null` is a value.
+ */
+export const toSiblingValue = <T>(
+  value: unknown,
+  check: (value: unknown) => value is T,
+  nullable?: boolean | undefined
+): T | null | undefined => (value === null && nullable === true ? null : check(value) ? value : undefined)
 
 /**
- * `enums` when every member passes `check`, or is `null` at a nullable site,
- * else `undefined`. The parser reports the members that do not.
+ * `over` unless it is `undefined`, else `base`. A sibling's value replaces
+ * the target's even when it is `null`, which `??` would drop.
+ */
+export const firstDefined = <A, B>(over: A | undefined, base: B): A | B => (over === undefined ? base : over)
+
+/**
+ * `enums` when every member passes `check`, else `undefined`. A `null` member
+ * stays at a nullable site. At a site that is not nullable it does not make
+ * the site nullable: it is removed and the other members stay, as `parseEnum`
+ * does for a schema's own `enum`. When no other member is left, the result is
+ * `undefined`, so the target keeps its own enum.
  */
 export const toSiblingEnums = <T>(
   enums: unknown[] | undefined,
   check: (value: unknown) => value is T,
   nullable: boolean | undefined
-): (T | null)[] | undefined =>
-  enums?.every((item): item is T | null => check(item) || (nullable === true && item === null)) ? enums : undefined
+): (T | null)[] | undefined => {
+  if (enums === undefined) {
+    return undefined
+  }
+
+  const members = enums.filter(item => nullable === true || item !== null)
+
+  if (members.length === 0 && enums.length > 0) {
+    return undefined
+  }
+
+  return members.every((item): item is T | null => item === null || check(item)) ? members : undefined
+}

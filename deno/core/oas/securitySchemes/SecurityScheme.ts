@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 
@@ -8,21 +10,21 @@ export type SecuritySchemeFields =
   | OpenIdSecuritySchemeFields
 
 export type HttpSecuritySchemeFields = {
-  description?: string
+  description: Maybe<string>
   deprecated?: boolean
   scheme: string
   bearerFormat?: string
 }
 
 export type ApiKeySecuritySchemeFields = {
-  description?: string
+  description: Maybe<string>
   deprecated?: boolean
   name: string
   in: 'header' | 'query' | 'cookie'
 }
 
 export type OAuth2SecuritySchemeFields = {
-  description?: string
+  description: Maybe<string>
   deprecated?: boolean
   oauth2MetadataUrl?: string
   flows: {
@@ -57,7 +59,7 @@ export type OAuth2SecuritySchemeFields = {
 }
 
 export type OpenIdSecuritySchemeFields = {
-  description?: string
+  description: Maybe<string>
   deprecated?: boolean
   openIdConnectUrl: string
 }
@@ -72,9 +74,17 @@ export type ApiKeySecuritySchemeJson = OpenAPIV3.ApiKeySecurityScheme & { deprec
 export type OpenIdSecuritySchemeJson = OpenAPIV3.OpenIdSecurityScheme & { deprecated?: boolean }
 
 export class OasHttpSecurityScheme {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'http' = 'http'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   scheme: string
   bearerFormat: string | undefined
@@ -107,22 +117,20 @@ export class OasHttpSecurityScheme {
   resolveOnce(): OasHttpSecurityScheme {
     return this
   }
-
-  toJsonSchema(): HttpSecuritySchemeJson {
-    return {
-      type: 'http',
-      description: this.description,
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      scheme: this.scheme,
-      bearerFormat: this.bearerFormat
-    }
-  }
 }
 
 export class OasApiKeySecurityScheme {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'apiKey' = 'apiKey'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   name: string
   location: 'query' | 'header' | 'cookie'
@@ -155,15 +163,6 @@ export class OasApiKeySecurityScheme {
   resolveOnce(): OasApiKeySecurityScheme {
     return this
   }
-
-  toJsonSchema(): ApiKeySecuritySchemeJson {
-    return {
-      type: 'apiKey',
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      name: this.name,
-      in: this.location
-    }
-  }
 }
 
 /**
@@ -177,9 +176,17 @@ export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
 }
 
 export class OasOAuth2SecurityScheme {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'oauth2' = 'oauth2'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   oauth2MetadataUrl: string | undefined
   flows: {
@@ -240,32 +247,20 @@ export class OasOAuth2SecurityScheme {
   resolveOnce(): OasOAuth2SecurityScheme {
     return this
   }
-
-  toJsonSchema(): OAuth2SecuritySchemeJson {
-    return {
-      type: 'oauth2',
-      description: this.description,
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      ...(this.oauth2MetadataUrl === undefined
-        ? {}
-        : { oauth2MetadataUrl: this.oauth2MetadataUrl }),
-      flows: {
-        authorizationCode: this.flows.authorizationCode,
-        clientCredentials: this.flows.clientCredentials,
-        implicit: this.flows.implicit,
-        password: this.flows.password,
-        ...(this.flows.deviceAuthorization === undefined
-          ? {}
-          : { deviceAuthorization: this.flows.deviceAuthorization })
-      }
-    }
-  }
 }
 
 export class OasOpenIdSecurityScheme {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    description: nothing
+  })
+
   oasType: 'securityScheme' = 'securityScheme'
   type: 'openIdConnect' = 'openIdConnect'
-  description: string | undefined
+  description: Maybe<string>
   deprecated: boolean | undefined
   openIdConnectUrl: string
 
@@ -295,15 +290,6 @@ export class OasOpenIdSecurityScheme {
 
   resolveOnce(): OasOpenIdSecurityScheme {
     return this
-  }
-
-  toJsonSchema(): OpenIdSecuritySchemeJson {
-    return {
-      type: 'openIdConnect',
-      description: this.description,
-      ...(this.deprecated === undefined ? {} : { deprecated: this.deprecated }),
-      openIdConnectUrl: this.openIdConnectUrl
-    }
   }
 }
 

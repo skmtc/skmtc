@@ -1,3 +1,7 @@
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
+import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { Method } from '../../types/Method.ts'
@@ -10,14 +14,13 @@ import type { OasSchema } from '../schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasObject } from '../object/Object.ts'
 import { toPrimaryResponseCode } from '../response/toPrimaryResponseCode.ts'
-import type { ToJsonSchemaOptions } from '../schema/Schema.ts'
-import type { OpenAPIV3 } from 'openapi-types'
 import type { OasSecurityRequirement } from '../securityRequirement/SecurityRequirement.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasServer } from '../server/Server.ts'
+import type { OasDocument } from '@/oas/document/Document.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
-import { namesNothing, toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
+import { toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 
 /**
@@ -34,29 +37,35 @@ export type OperationFields = {
   method: Method
   /** The parent path item containing this operation */
   pathItem: OasPathItem | undefined
+  /**
+   * The document that holds this operation. It gives the root `security` and
+   * `servers` that {@link OasOperation.toEffectiveSecurity} and
+   * {@link OasOperation.toEffectiveServers} fall back to.
+   */
+  document?: OasDocument | undefined
   /** Unique identifier for the operation */
   operationId?: string | undefined
   /** Brief summary of the operation */
-  summary?: string | undefined
+  summary: Maybe<string>
   /** Tags for organizing operations in documentation */
-  tags?: string[] | undefined
+  tags?: readonly string[] | undefined
   /** Detailed description of the operation */
-  description?: string | undefined
+  description: Maybe<string>
   /** Parameters accepted by this operation */
-  parameters?: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Request body specification for this operation */
   requestBody?: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this operation */
-  security?: OasSecurityRequirement[] | undefined
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this operation is deprecated */
   deprecated?: boolean | undefined
   /** External documentation for this operation */
   externalDocs?: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields?: Record<string, unknown>
-  servers?: OasServer[] | undefined
+  extensionFields?: Readonly<Record<string, unknown>>
+  servers: Maybe<OasServer[]>
 }
 
 /**
@@ -76,6 +85,42 @@ export type ToRequestBodyMapArgs = {
 }
 
 /**
+ * The schema of a parameter, as a property of the parameters object.
+ *
+ * OpenAPI gives `readOnly` a meaning on a property of a body only, and a
+ * parameter is always sent. A document can still mark a shared type
+ * `readOnly` and use it for a path parameter, as Cloudflare's does with its
+ * identifiers. Such a parameter gets a copy of the schema it reaches, without
+ * the keyword. Any other schema is given as it is, so a reference stays a
+ * reference.
+ *
+ * An intersection that is `readOnly` through one of its members stays so. A
+ * reference that names nothing, which the parser keeps when
+ * `parse.danglingRefs` lists `schema`, reaches no schema and stays as it is.
+ */
+const toSentSchema = (schema: OasSchema | OasRef<'schema'>): OasSchema | OasRef<'schema'> => {
+  try {
+    return schema.isReadOnly() ? toCopyWithoutReadOnly(schema) : schema
+  } catch (error) {
+    if (DanglingRefError.is(error)) {
+      return schema
+    }
+
+    throw error
+  }
+}
+
+const toCopyWithoutReadOnly = (schema: OasSchema | OasRef<'schema'>): OasSchema => {
+  const copy = schema.resolve().clone()
+
+  if ('readOnly' in copy) {
+    copy.readOnly = undefined
+  }
+
+  return copy
+}
+
+/**
  * An operation of the document: one method on one path, with its parameters,
  * request body and responses. It is the subject of an operation generator.
  *
@@ -85,6 +130,17 @@ export type ToRequestBodyMapArgs = {
  *   empty array means that the operation needs none.
  */
 export class OasOperation extends OasBase {
+  /**
+   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
+   * spread it first, then give the inputs that you set. The parsers give each input by name.
+   */
+  static readonly filler = Object.freeze({
+    summary: nothing,
+    description: nothing,
+    security: nothing,
+    servers: nothing
+  })
+
   /** Type identifier for OAS operation objects */
   oasType: 'operation' = 'operation'
 
@@ -97,27 +153,36 @@ export class OasOperation extends OasBase {
   /** Unique identifier for the operation */
   operationId: string | undefined
   /** Brief summary of the operation */
-  summary: string | undefined
+  summary: Maybe<string>
   /** Tags for organizing operations in documentation */
-  tags: string[] | undefined
+  tags: readonly string[]
   /** Detailed description of the operation */
-  description: string | undefined
+  description: Maybe<string>
   /** Parameters accepted by this operation */
-  parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
+  parameters: readonly (OasParameter | OasRef<'parameter'>)[]
   /** Request body specification for this operation */
   requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
-  /** Security requirements for this operation */
-  security: OasSecurityRequirement[] | undefined
+  /**
+   * The operation's own security requirements, as written. `nothing` means
+   * that the document's root `security` applies; `[]` means no security. Read
+   * {@link OasOperation.toEffectiveSecurity} for the requirements that apply.
+   */
+  security: Maybe<OasSecurityRequirement[]>
   /** Whether this operation is deprecated */
   deprecated: boolean | undefined
   /** External documentation for this operation */
   externalDocs: OasExternalDocs | undefined
   /** OpenAPI specification extensions */
-  extensionFields: Record<string, unknown> | undefined
-  /** Servers for this operation */
-  servers: OasServer[] | undefined
+  extensionFields: Readonly<Record<string, unknown>>
+  /**
+   * The operation's own servers, as written. `nothing` means that the path
+   * item's servers apply, or else the document's. Read
+   * {@link OasOperation.toEffectiveServers} for the servers that apply.
+   */
+  servers: Maybe<OasServer[]>
+  #document: OasDocument | undefined
   /**
    * Creates a new OasOperation instance from operation field data.
    *
@@ -128,17 +193,18 @@ export class OasOperation extends OasBase {
     this.path = fields.path
     this.method = fields.method
     this.pathItem = fields.pathItem
+    this.#document = fields.document
     this.operationId = fields.operationId
     this.summary = fields.summary
-    this.tags = fields.tags
+    this.tags = fields.tags ?? emptyArray
     this.description = fields.description
-    this.parameters = fields.parameters
+    this.parameters = fields.parameters ?? emptyArray
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fields.security
     this.deprecated = fields.deprecated
     this.externalDocs = fields.externalDocs
-    this.extensionFields = fields.extensionFields
+    this.extensionFields = fields.extensionFields ?? emptyRecord
     this.servers = fields.servers
   }
 
@@ -258,6 +324,31 @@ export class OasOperation extends OasBase {
   }
 
   /**
+   * The security requirements that apply to this operation, as OpenAPI
+   * defines them: the operation's own `security` when it sets one, else the
+   * document's root `security`. An empty array means that no security
+   * applies, which is also what an operation built without its document
+   * gives when it sets no `security`.
+   *
+   * @returns the requirements that apply; any one of them is enough
+   */
+  toEffectiveSecurity(): OasSecurityRequirement[] {
+    return this.security.valueOr(this.#document?.security ?? [])
+  }
+
+  /**
+   * The servers that apply to this operation, as OpenAPI defines them: the
+   * operation's own `servers` when it sets them, else the path item's, else
+   * the document's root `servers`. An empty array means that no server is
+   * given, so the paths are relative to the host that serves the document.
+   *
+   * @returns the servers that apply
+   */
+  toEffectiveServers(): OasServer[] {
+    return this.servers.or(this.pathItem?.servers ?? nothing).valueOr(this.#document?.servers ?? [])
+  }
+
+  /**
    * Resolve all parameters and optionally filter by location: the resolved
    * {@link OasOperation.toEffectiveParameters}.
    *
@@ -274,6 +365,9 @@ export class OasOperation extends OasBase {
   /**
    * Creates an OAS object representation of operation parameters.
    *
+   * No property of it is `readOnly`: a parameter is always sent
+   * ({@link toSentSchema}).
+   *
    * @param filter - Optional array of parameter locations to include
    * @returns OAS object with parameter properties
    */
@@ -283,48 +377,10 @@ export class OasOperation extends OasBase {
     return parameters.reduce<OasObject>((acc, parameter) => {
       return acc.addProperty({
         name: parameter.name,
-        schema: parameter.toSchema(),
+        schema: toSentSchema(parameter.toSchema()),
         required: parameter.required
       })
     }, OasObject.empty())
-  }
-
-  /**
-   * Converts the operation to OpenAPI v3 JSON schema format.
-   *
-   * @param options - Conversion options for nested components
-   * @returns OpenAPI v3 operation object
-   * @throws {DanglingRefError} when a parameter is a reference that names
-   * nothing, as {@link OasOperation.toParams} does: there is no parameter to
-   * write, and the caller decides what to do
-   */
-  toJsonSchema(options: ToJsonSchemaOptions): OpenAPIV3.OperationObject {
-    const parameters = this.toEffectiveParameters()
-
-    for (const parameter of parameters) {
-      if (parameter.isRef() && namesNothing(parameter)) {
-        throw new DanglingRefError(parameter.$ref)
-      }
-    }
-
-    return {
-      tags: this.tags,
-      summary: this.summary,
-      description: this.description,
-      operationId: this.operationId,
-      // The path item's parameters too: the operation is written on its own.
-      parameters:
-        parameters.length > 0 || this.parameters !== undefined
-          ? parameters.map(param => param.toJsonSchema(options))
-          : undefined,
-      requestBody: this.requestBody?.toJsonSchema(options),
-      responses: Object.fromEntries(
-        Object.entries(this.responses).map(([key, value]) => [key, value.toJsonSchema(options)])
-      ),
-      security: this.security?.map(security => security.toJsonSchema()),
-      deprecated: this.deprecated,
-      ...this.extensionFields
-    }
   }
 
   /**
@@ -334,14 +390,14 @@ export class OasOperation extends OasBase {
    */
   toJSON(): object {
     return {
-      tags: this.tags,
-      summary: this.summary,
-      description: this.description,
+      tags: omitEmpty(this.tags),
+      summary: omitNothing(this.summary),
+      description: omitNothing(this.description),
       operationId: this.operationId,
-      parameters: this.parameters,
+      parameters: omitEmpty(this.parameters),
       requestBody: this.requestBody,
       responses: this.responses,
-      security: this.security,
+      security: omitNothing(this.security),
       deprecated: this.deprecated,
       ...this.extensionFields
     }

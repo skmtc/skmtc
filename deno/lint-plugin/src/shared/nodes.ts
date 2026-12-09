@@ -118,7 +118,7 @@ export const isInsideToString = (sourceCode: Deno.lint.SourceCode, node: Deno.li
  * has to look through the wrapper or it silently misses every
  * optional-chained read.
  */
-const unwrapChain = (node: Deno.lint.Node): Deno.lint.Node =>
+export const unwrapChain = (node: Deno.lint.Node): Deno.lint.Node =>
   node.type === 'ChainExpression' ? unwrapChain(node.expression) : node
 
 /** `this`, `this.a`, `this.a.b[0]` — anything rooted at `this`. */
