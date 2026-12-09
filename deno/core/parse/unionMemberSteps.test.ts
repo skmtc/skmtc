@@ -33,7 +33,7 @@ Deno.test('a member that the merge did not change keeps its steps, also in a uni
   )
 })
 
-Deno.test('a member that the merge changed has a last step `allOf`', () => {
+Deno.test('a member that the merge changed has the first step `merged`', () => {
   const written = [{ oneOf: [{ title: 'a' }, { title: 'b' }] }, { title: 'c' }]
   const merged = toMemberList([
     { member: { title: 'a', type: 'object' }, steps: ['0', 'oneOf', '0'] },
@@ -43,7 +43,7 @@ Deno.test('a member that the merge changed has a last step `allOf`', () => {
 
   assertEquals(
     toPlacedMembers(withMergedSteps({ merged, written, groupType: 'oneOf' })).map(({ steps }) => steps),
-    [['0', 'oneOf', '0', 'allOf'], ['0', 'oneOf', '1'], ['1', 'allOf']]
+    [['merged', '0', 'oneOf', '0'], ['0', 'oneOf', '1'], ['merged', '1']]
   )
 })
 
@@ -53,6 +53,6 @@ Deno.test('a member with steps that lead to no member of the union is a merged m
 
   assertEquals(
     toPlacedMembers(withMergedSteps({ merged, written: [{ title: 'a' }, { title: 'a' }], groupType: 'anyOf' })).map(({ steps }) => steps),
-    [['1', '0', 'allOf']]
+    [['merged', '1', '0']]
   )
 })

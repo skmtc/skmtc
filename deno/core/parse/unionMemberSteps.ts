@@ -84,18 +84,26 @@ type WithMergedStepsArgs<Member> = {
 }
 
 /**
- * The list `merged`, with a last step `allOf` for each member that the merge
- * changed: `['1', 'allOf']`. The keywords next to a union are merged into
- * each member, and so is the `allOf` of a member. Such a member is a new
- * schema, and so are the schemas below it. Its trail is then the pointer of
- * no schema, as the trail of a schema that the parser merges from an `allOf`
- * is. A member that is equal to the one at its steps in `written` keeps its
- * steps.
+ * The first step of a member that the merge changed. The trail of the union
+ * leads to a list, and a list has no key `merged`. So no pointer of the
+ * document starts with the trail of such a member, and neither does a trail
+ * that the parser makes for a schema of the document.
+ */
+export const MERGED_STEP = 'merged'
+
+/**
+ * The list `merged`, with {@link MERGED_STEP} before the steps of each member
+ * that the merge changed: `['merged', '1']`. The keywords next to a union are
+ * merged into each member, and so is the `allOf` of a member. Such a member
+ * is a new schema, and so are the schemas below it. With the trail of its
+ * steps, they would have the pointers of the schemas that the document has
+ * there. A member that is equal to the one at its steps in `written` keeps
+ * its steps.
  */
 export const withMergedSteps = <Member>({ merged, written, groupType }: WithMergedStepsArgs<Member>): Member[] =>
   toMemberList(
     toPlacedMembers(merged).map(({ member, steps }) => ({
       member,
-      steps: isDeepEqual(member, toMemberAt({ members: written, steps, groupType })) ? steps : [...steps, 'allOf']
+      steps: isDeepEqual(member, toMemberAt({ members: written, steps, groupType })) ? steps : [MERGED_STEP, ...steps]
     }))
   )
