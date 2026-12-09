@@ -30,6 +30,7 @@ import {
 import { toAdditionalPropertiesV3 } from '../object/toAdditionalPropertiesV3.ts'
 import { mergeIntersection } from '../_merge-all-of/merge-intersection.ts'
 import { mergeUnion } from '../_merge-all-of/merge-union.ts'
+import { toMemberList, toPlacedMembers } from '@/parse/unionMemberSteps.ts'
 import { isNullOnly } from '../_merge-all-of/nullable-merge.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
@@ -38,15 +39,16 @@ import type { StackTrail } from '@/context/StackTrail.ts'
  * write null (`{ nullable: true, enum: [null] }`, which Cloudflare writes
  * with `type: object` too), and nullable when it had one, as the 3.1 parser
  * folds `{ type: 'null' }` (`partitionNullMember`). A union of null only is
- * left as it is.
+ * left as it is. Each member that stays keeps the index that it has in the
+ * document.
  */
 const withoutNullMembers = (schema: OpenAPIV3.SchemaObject, groupType: 'oneOf' | 'anyOf'): OpenAPIV3.SchemaObject => {
-  const members = schema[groupType] ?? []
-  const nonNull = members.filter(member => isRef(member) || !isNullOnly(member))
+  const members = toPlacedMembers(schema[groupType] ?? [])
+  const nonNull = members.filter(({ member }) => isRef(member) || !isNullOnly(member))
 
   return nonNull.length === 0 || nonNull.length === members.length
     ? schema
-    : { ...schema, [groupType]: nonNull, nullable: true }
+    : { ...schema, [groupType]: toMemberList(nonNull), nullable: true }
 }
 
 export type ToSchemasV3Args = {

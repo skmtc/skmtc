@@ -35,10 +35,6 @@ have no position in the document:
   property of the object has no member index.
 - **A schema in `unevaluatedProperties`.** The parser reads the keyword as
   `additionalProperties`.
-- **A member of a union whose index the parser changes.** The parser takes
-  `{ type: 'null' }` out of a union, and reads a union in a union as one
-  union. The index of a member in the parsed union is then not its index in
-  the document.
 
 The parser makes each of these a component in each run, with the same key.
 The document and the Overlay of the step do not have them.
@@ -221,6 +217,13 @@ rule is about what the schema is, and not about how its author wrote it:
   `GetApiEventsResponseItem`.
 - A schema below another has the key of that one, and then its steps, as
   `toModelName` joins a pointer.
+- A member of a union has the index that the document gives it. The parser
+  takes `{ type: 'null' }` out of a union, and the other members keep their
+  index. After a `null` member, the first key is `Pet_properties_owner_anyOf_1`.
+- The parser reads a union in a union as one union. A member of the inner
+  union has the steps of its pointer: `Pet_properties_owner_anyOf_1_anyOf_0`.
+- An `allOf` can merge a union with a union. A member then has the index of
+  each of the two members that made it: `Pet_allOf_properties_owner_anyOf_1_0`.
 - A step that has a character other than a letter or a digit gets a hash.
   Thus `user_id` and `userId` give two keys.
 - A key that a component of the document has gets a counter:
