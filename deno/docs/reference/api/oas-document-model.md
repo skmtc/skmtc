@@ -171,7 +171,7 @@ class OasOperation {
   constructor(args: { ... })
 
   // Body & response helpers
-  toRequestBody<V>(map: (args: ToRequestBodyArgs) => V, mediaType?: string): V | undefined
+  toRequestBody<V>(map: (args: ToRequestBodyMapArgs) => V, mediaType?: string): V | undefined
   toSuccessResponse(): OasResponse | OasRef<'response'> | undefined
   toSuccessResponseCode(): string | undefined
 
@@ -254,21 +254,33 @@ Map of HTTP status code → response. Codes are strings (`'200'`,
 #### `toRequestBody<V>(map, mediaType?): V | undefined`
 
 The canonical pattern for reading the request body schema. The mapper
-receives `{ schema, requestBody, mediaType }` and returns whatever the
-caller needs:
+receives a `ToRequestBodyMapArgs` and returns whatever the caller needs:
+
+```ts
+type ToRequestBodyMapArgs = {
+  schema: OasFlatSchema | OasRef<'schema'>
+  requestBody: OasRequestBody
+  mediaType: string    // the `content` key the schema was read from
+  contentType: string  // the media type to send the body as
+}
+```
+
+`schema` is a flat schema or a reference, so a mapper can pass it to a
+position that takes one, such as `OasObject.addProperty`:
 
 ```ts
 const schema = operation.toRequestBody(({ schema }) => schema)
 // → OasFlatSchema | OasRef<'schema'> | undefined
 
-const isObject = operation.toRequestBody(({ schema }) => {
-  return !schema.isRef() && schema.type === 'object'
-})
-// → boolean | undefined (undefined if no request body)
+const withBody = operation.toRequestBody(({ schema }) =>
+  operation.toParametersObject().addProperty({ name: 'body', schema, required: true })
+)
+// → OasObject | undefined (undefined if no request body)
 ```
 
-The optional `mediaType` parameter picks a specific content type
-(default: `'application/json'`).
+The optional `mediaType` parameter is an exact lookup of a `content`
+key. Without it, `toRequestBody` reads the media type that
+`OasRequestBody.toJsonContent` picks.
 
 **Why the mapper pattern?** The request body is wrapped in
 `OasRequestBody → OasMediaType → schema`. Without the mapper, every

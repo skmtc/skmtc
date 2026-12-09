@@ -493,6 +493,33 @@ Deno.test('OasOperation', async t => {
       assertEquals(result, 'integer')
     })
 
+    await t.step('gives a schema that OasObject.addProperty takes', () => {
+      const schema = new OasString(OasString.filler)
+      const operation = new OasOperation({
+        ...OasOperation.filler,
+        path: '/test',
+        method: 'post',
+        pathItem: undefined,
+        requestBody: new OasRequestBody({
+          ...OasRequestBody.filler,
+          content: {
+            'application/json': new OasMediaType({
+              mediaType: 'application/json',
+              schema
+            })
+          }
+        }),
+        responses: {}
+      })
+
+      const result = operation.toRequestBody(({ schema }) =>
+        OasObject.empty().addProperty({ name: 'body', schema, required: true })
+      )
+
+      assertEquals(result?.properties.body, schema)
+      assertEquals(result?.required, ['body'])
+    })
+
     await t.step('should handle custom media types', () => {
       const schema = toSchemaRefs(() => ({ Body: new OasObject(OasObject.filler) })).ref('Body')
       const operation = new OasOperation({
