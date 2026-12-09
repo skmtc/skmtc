@@ -20,6 +20,7 @@ export type { AttributionState } from '@/types/AttributionState.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toKeptRefs, type KeptRefs } from '@/parse/keptRefs.ts'
+import { toDocumentRefs, type RawRef } from '@/parse/toCyclicRefs.ts'
 import { toTakingDocument } from '@/parse/toTakingDocument.ts'
 import { toApplyingBrokenParameter, toNameAndIn } from '@/parse/pathParameters.ts'
 import type { SkmtcDocumentInput, SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
@@ -54,7 +55,12 @@ import type { ExtractedSchema } from '@/extract/extractInlineSchemas.ts'
 import { fromJsonPointer, toJsonPointer, toPointersAbove } from '@/types/JsonPointer.ts'
 import { isAnyMediaType } from '@/oas/mediaType/jsonMediaType.ts'
 import { markScalarRef } from '@/oas/mediaType/scalarRefs.ts'
-import { type RootKey, toInlineSchemaKey } from '@/extract/toInlineSchemaKey.ts'
+import {
+  type InlineSchemaKeyCache,
+  type RootKey,
+  toInlineSchemaKey,
+  toInlineSchemaKeyCache
+} from '@/extract/toInlineSchemaKey.ts'
 import { toRefTargetV3 } from '@/parse/v3-0/ref/toRefTargetV3.ts'
 import { toRefTargetV3 as toRefTargetV31 } from '@/parse/v3-1/ref/toRefTargetV3.ts'
 import { toRefTargetV3 as toRefTargetV32 } from '@/parse/v3-2/ref/toRefTargetV3.ts'
@@ -201,23 +207,12 @@ const isAnyMediaTypeSchema = (pointer: string): boolean => {
 const DEEP_REF = /^#(\/[^/]*){4}/
 
 /**
- * The pointer of each place below a component or a path that a `$ref` of
- * `value` points at, as `toRefPointer` spells it. An inline schema can be at
- * such a place.
+ * The pointer of each place below a component or a path that one of `refs`
+ * points at, as `toRefPointer` spells it. An inline schema can be at such a
+ * place.
  */
-const toRefPointers = (value: unknown, found: Set<string> = new Set()): Set<string> => {
-  if (Array.isArray(value)) {
-    value.forEach(item => toRefPointers(item, found))
-  } else if (isPlainObject(value)) {
-    if (typeof value.$ref === 'string' && DEEP_REF.test(value.$ref)) {
-      found.add(toRefPointer(toRefParts({ $ref: value.$ref })))
-    }
-
-    Object.values(value).forEach(item => toRefPointers(item, found))
-  }
-
-  return found
-}
+const toRefPointers = (refs: readonly RawRef[]): Set<string> =>
+  new Set(refs.filter(({ $ref }) => DEEP_REF.test($ref)).map(({ $ref }) => toRefPointer(toRefParts({ $ref }))))
 
 /** The first three frames of a place: its component, operation or webhook. */
 const toHolderPointer = (segments: readonly string[]): string => toJsonPointer(segments.slice(0, 3))
@@ -379,10 +374,14 @@ export class ParseContext {
   #removedExtracted: Set<string> = new Set()
   /** The key of each body, response and parameter that has an extracted schema, by its pointer. */
   #rootKeys: Map<string, string> = new Map()
+  /** What `toInlineSchemaKey` read from the document, for its next call. The parser does not change the document. */
+  #keyCache: InlineSchemaKeyCache = toInlineSchemaKeyCache()
   /** The pointer of each body, response and parameter in {@link #rootKeys}, by its key. */
   #rootPointers: Map<string, string> = new Map()
   /** {@link toRefPointers} of the document, once `#toExtractedRef` has asked for it. */
   #refPointers: Set<string> | undefined
+  /** Each `$ref` object of the document, once {@link keptRefs} or `#toExtractedRef` has asked for them. One walk gives both. */
+  #documentRefs: readonly RawRef[] | undefined
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
   #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
@@ -416,7 +415,12 @@ export class ParseContext {
   /** The refs of the document that a merge keeps as refs (`parse.intersections`); `undefined` under `merge`. */
   get keptRefs(): KeptRefs | undefined {
     this.#keptRefs ??= {
-      value: toKeptRefs({ input: this.#input, documentObject: this.documentObject, setting: this.system.intersections })
+      value: toKeptRefs({
+        input: this.#input,
+        documentObject: this.documentObject,
+        setting: this.system.intersections,
+        toRefs: () => this.#toDocumentRefs()
+      })
     }
 
     return this.#keptRefs.value
@@ -639,9 +643,16 @@ export class ParseContext {
     return ref
   }
 
+  /** Each `$ref` object of the document, from one walk of it. */
+  #toDocumentRefs(): readonly RawRef[] {
+    this.#documentRefs ??= toDocumentRefs(this.#input)
+
+    return this.#documentRefs
+  }
+
   /** True when a `$ref` of the document points at `pointer`, and the document has `schema` there. */
   #isRefTarget({ pointer, schema }: Pick<Extracted, 'pointer' | 'schema'>): boolean {
-    this.#refPointers ??= toRefPointers(this.#input)
+    this.#refPointers ??= toRefPointers(this.#toDocumentRefs())
 
     return this.#refPointers.has(pointer) && this.#isInDocument({ pointer, schema })
   }
@@ -662,7 +673,13 @@ export class ParseContext {
     const key =
       known?.key ??
       this.#toExtractedKey({
-        wanted: toInlineSchemaKey({ segments, document: this.documentObject, toRootKey: root => this.#toRootKey(root) }),
+        wanted: toInlineSchemaKey({
+          segments,
+          // A read for a name marks no kept refs, so it reads the input and not `documentObject`.
+          document: this.#input,
+          toRootKey: root => this.#toRootKey(root),
+          cache: this.#keyCache
+        }),
         root: pointer
       })
 

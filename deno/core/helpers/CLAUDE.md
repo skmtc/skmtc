@@ -40,6 +40,10 @@ artifact paths goes through these — never re-implement the strip):
 - `parseModuleName`, `refFns`, `isImported`, `formatNumber`,
   `isEmpty`, `isGeneratorName`, `collateExamples`,
   `toResolvedArtifactPath` — narrower-purpose utilities.
+- `toSegmentsName(segments)`, `toShortHash(text)` (`segmentNames.ts`) —
+  the segments of a pointer as one name, joined by `_`. A segment that is
+  not alphanumeric gets a hash of itself. `toModelName` and
+  `toInlineSchemaKey` both name with it, so one schema has one name.
 - `toSparseRecord()` — an empty record for integer-like keys (HTTP
   status codes). V8 otherwise backs such a record with an array as long
   as its largest key. `toRecordForKeys(keys)` picks it only when a key

@@ -2,7 +2,7 @@ import type { OpenAPIV3 } from 'openapi-types'
 import { isRef, toGetRef } from '@/helpers/refFns.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
-import { markCyclicRefs, toCyclicRefPlaces } from '@/parse/toCyclicRefs.ts'
+import { markCyclicRefs, toCyclicRefPlaces, type RawRef } from '@/parse/toCyclicRefs.ts'
 import { haveNoCommonType, toDeclaredTypes } from '@/parse/toDeclaredTypes.ts'
 
 type SchemaObject = OpenAPIV3.SchemaObject
@@ -30,6 +30,8 @@ type ToKeptRefsArgs = {
   documentObject: OpenAPIV3.Document
   /** `skmtc.config.json` `parse.intersections`. */
   setting: 'merge' | 'cycles' | 'all' | undefined
+  /** Gives each `$ref` object of `input`, for a caller that reads them for another use too. Only `cycles` asks for them. */
+  toRefs?: () => readonly RawRef[]
 }
 
 /**
@@ -40,13 +42,13 @@ type ToKeptRefsArgs = {
  * them again in each entry it reads (`take`), so a document that gives a new
  * copy of an entry on each read keeps the same refs as parsed JSON.
  */
-export const toKeptRefs = ({ input, documentObject, setting = 'cycles' }: ToKeptRefsArgs): KeptRefs | undefined => {
+export const toKeptRefs = ({ input, documentObject, setting = 'cycles', toRefs }: ToKeptRefsArgs): KeptRefs | undefined => {
   if (setting === 'merge') {
     return undefined
   }
 
   const marked = new WeakSet<object>()
-  const places = setting === 'cycles' ? toCyclicRefPlaces(input) : undefined
+  const places = setting === 'cycles' ? toCyclicRefPlaces(input, toRefs?.()) : undefined
 
   if (places !== undefined) {
     markCyclicRefs(places, marked, '#', input)

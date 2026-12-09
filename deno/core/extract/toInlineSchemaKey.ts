@@ -1,6 +1,7 @@
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toJsonPointer } from '@/types/JsonPointer.ts'
-import { fromModelKey, toModelName, toShortHash } from '@/helpers/refFns.ts'
+import { fromModelKey, toModelName } from '@/helpers/refFns.ts'
+import { toSegmentsName, toShortHash } from '@/helpers/segmentNames.ts'
 import { camelCase, capitalize } from '@/helpers/strings.ts'
 import { DEFAULT_ENDPOINT_INFIX, toEndpointNameOf } from '@/helpers/naming.ts'
 import { method as methodSchema } from '@/types/Method.ts'
@@ -22,7 +23,29 @@ export type ToInlineSchemaKeyArgs = {
    * each schema below has the key that the one above gets.
    */
   toRootKey?: (root: RootKey) => string
+  /**
+   * What earlier calls read from the document. A caller that asks for many
+   * keys of one document gives one cache to each call, and does not change
+   * the document between them.
+   */
+  cache?: InlineSchemaKeyCache
 }
+
+/**
+ * What `toInlineSchemaKey` read from a document for its operations. Each
+ * schema of an operation, at any depth, has the name of that operation in
+ * its key, so a document with some thousand inline schemas asks for one name
+ * many times.
+ */
+export type InlineSchemaKeyCache = {
+  /** The endpoint name of an operation, by its infix, method and path. */
+  endpointNames: Map<string, string>
+  /** The primary response code of an operation, by its method and path. */
+  primaryCodes: Map<string, { code: string | undefined }>
+}
+
+/** An empty cache for the keys of one document. */
+export const toInlineSchemaKeyCache = (): InlineSchemaKeyCache => ({ endpointNames: new Map(), primaryCodes: new Map() })
 
 /** The schema that an inline schema is below, or is. */
 export type RootKey = {
@@ -60,8 +83,10 @@ const toPascal = (text: string): string => capitalize(camelCase(text))
  * The steps without the index of a member of `allOf`. The parser merges the
  * members before it reads them, so it has no index for what a member holds.
  */
-const withoutMemberIndexes = (segments: readonly string[]): string[] =>
-  segments.filter((segment, index) => !(segments[index - 1] === 'allOf' && /^\d+$/.test(segment)))
+const withoutMemberIndexes = (segments: readonly string[]): readonly string[] =>
+  segments.includes('allOf')
+    ? segments.filter((segment, index) => !(segments[index - 1] === 'allOf' && /^\d+$/.test(segment)))
+    : segments
 
 /**
  * The media type that keeps the plain key when a body has two or more:
@@ -127,6 +152,22 @@ const toParameterName = (below: Below): string[] | undefined => {
   return toSchemaName({ ...below, base: `${below.base}${toPascal(name)}Param`, at: below.at + 2 })
 }
 
+/** The primary response code of the operation that a place is in. */
+const toPrimaryCode = ({ segments, document, cache, at }: Below): string | undefined => {
+  const operation = `${segments[2]} ${segments[1]}`
+  const known = cache.primaryCodes.get(operation)
+
+  if (known !== undefined) {
+    return known.code
+  }
+
+  const code = toPrimaryResponseCodeOf(toKeysAt(document, segments.slice(0, at + 1)))
+
+  cache.primaryCodes.set(operation, { code })
+
+  return code
+}
+
 /** `…/responses/{code}/…`: the base, the code when it is not the primary one, and `Response`. */
 const toResponseName = (below: Below): string[] | undefined => {
   const [responses, code] = below.segments.slice(below.at)
@@ -135,7 +176,7 @@ const toResponseName = (below: Below): string[] | undefined => {
     return undefined
   }
 
-  const primary = toPrimaryResponseCodeOf(toKeysAt(below.document, below.segments.slice(0, below.at + 1)))
+  const primary = toPrimaryCode(below)
   const inResponse = {
     ...below,
     base: `${below.base}${code === primary ? '' : capitalize(code)}Response`,
@@ -145,15 +186,37 @@ const toResponseName = (below: Below): string[] | undefined => {
   return toContentName(inResponse) ?? toHeaderName(inResponse)
 }
 
-/** A schema of an operation: of its body, of a response or of a parameter. */
-const toOperationName = (place: Place): string[] | undefined => {
-  const [paths, path, method, part] = place.segments
+/** The endpoint name of the operation that a place is in, with a capital first letter. */
+const toEndpointBase = ({ segments, infix, cache }: Place): string | undefined => {
+  const [paths, path, method] = segments
 
-  if (paths !== 'paths' || path === undefined || !v.is(methodSchema, method)) {
+  if (paths !== 'paths' || path === undefined || method === undefined) {
     return undefined
   }
 
-  const base = capitalize(toEndpointNameOf({ method, path, infix: place.infix }))
+  const operation = `${infix} ${method} ${path}`
+  const known = cache.endpointNames.get(operation)
+
+  if (known !== undefined || !v.is(methodSchema, method)) {
+    return known
+  }
+
+  const base = capitalize(toEndpointNameOf({ method, path, infix }))
+
+  cache.endpointNames.set(operation, base)
+
+  return base
+}
+
+/** A schema of an operation: of its body, of a response or of a parameter. */
+const toOperationName = (place: Place): string[] | undefined => {
+  const base = toEndpointBase(place)
+
+  if (base === undefined) {
+    return undefined
+  }
+
+  const part = place.segments[3]
 
   return part === 'requestBody'
     ? toContentName({ ...place, base: `${base}Body`, at: 4 })
@@ -194,10 +257,6 @@ const toComponentName = (place: Place): string[] | undefined => {
       return undefined
   }
 }
-
-/** The steps below a schema, as `toModelName` joins them. */
-const toKeyBelow = (steps: string[]): string =>
-  toModelName(fromModelKey(toJsonPointer(['components', 'schemas', 'X', ...steps]))).slice('X_'.length)
 
 /**
  * The most bytes that a key has, as UTF-8. A generator names a file after a
@@ -279,9 +338,10 @@ export const toInlineSchemaKey = ({
   segments,
   document,
   infix = DEFAULT_ENDPOINT_INFIX,
-  toRootKey = ({ wanted }) => wanted
+  toRootKey = ({ wanted }) => wanted,
+  cache = toInlineSchemaKeyCache()
 }: ToInlineSchemaKeyArgs): string => {
-  const place = { segments: withoutMemberIndexes(segments), document, infix }
+  const place = { segments: withoutMemberIndexes(segments), document, infix, cache }
   const name = toOperationName(place) ?? toPathItemName(place) ?? toComponentName(place)
 
   if (name === undefined) {
@@ -296,13 +356,17 @@ export const toInlineSchemaKey = ({
       ? wanted
       : toRootKey({ wanted, root: toJsonPointer(place.segments.slice(0, place.segments.length - steps.length)) })
 
+  // The body, response or parameter itself has the key in `base`.
+  if (steps.length === 0) {
+    return toLimitedKey(base)
+  }
+
   // The key of a schema that is itself extracted has `_` in it
   // (`Pet_properties_owner`). It is kept as it is, so a schema below it has
-  // the key that it has when the schema above is still inline. The body,
-  // response or parameter itself has the key in `base`.
+  // the key that it has when the schema above is still inline. The steps
+  // below are joined as `toModelName` joins a pointer. Any other key is one
+  // more segment of that pointer.
   return toLimitedKey(
-    /^\w+$/.test(base) && steps.length > 0
-      ? `${capitalize(base)}_${toKeyBelow(steps)}`
-      : toModelName(fromModelKey(toJsonPointer(['components', 'schemas', base, ...steps])))
+    /^\w+$/.test(base) ? `${capitalize(base)}_${toSegmentsName(steps)}` : capitalize(toSegmentsName([base, ...steps]))
   )
 }

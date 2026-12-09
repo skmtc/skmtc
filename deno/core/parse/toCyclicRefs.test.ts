@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { toCyclicRefPlaces, toCyclicRefs } from '@/parse/toCyclicRefs.ts'
+import { toCyclicRefPlaces, toCyclicRefs, toDocumentRefs } from '@/parse/toCyclicRefs.ts'
 
 const toTree = () => ({ $ref: '#/components/schemas/Tree' })
 
@@ -143,4 +143,18 @@ Deno.test('toCyclicRefPlaces - a ref to a deep target inside a list of the docum
 
   assertEquals([...refs], ['#/paths/~1a/get/parameters/0/schema/items'])
   assertEquals(steps.get('#/paths'), new Set(['~1a']))
+})
+
+Deno.test('toCyclicRefPlaces - the refs of the document from a caller give the places that its own walk gives', () => {
+  const given = toCyclicRefPlaces(document, toDocumentRefs(document))
+
+  assertEquals(given, toCyclicRefPlaces(document))
+  assertEquals(given.refs.size > 0, true)
+})
+
+Deno.test('toDocumentRefs - gives each ref of a document, also in data and in a list', () => {
+  const self = { $ref: '#/paths/~1a/get/parameters/0/schema' }
+  const parameters = [{ name: 'q', in: 'query', schema: { type: 'array', items: self, example: { $ref: 'data' } } }]
+
+  assertEquals(toDocumentRefs({ openapi: '3.0.3', paths: { '/a': { get: { parameters } } } }), [self, { $ref: 'data' }])
 })
