@@ -167,6 +167,13 @@ the same `$ref` in its place, so `Pet` and each other schema with that
 `$ref` use one model. A schema below it moves, with a key from its pointer:
 `Pet_properties_owner_properties_home`.
 
+A parse error in that schema has the effect of an error in a component. The
+parser removes the schema and each place that uses it. The operation or
+component that has the schema is one of those places. Without the `$ref`,
+the schema of a response is inline, and the parser removes only the
+property that has the error. With a `$ref` to it from a second operation,
+the parser removes the two operations.
+
 The parser parses the schema first, and decides from the result. Thus the
 rule is about what the schema is, and not about how its author wrote it:
 

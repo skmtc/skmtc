@@ -22,6 +22,7 @@ const ok = (schema: unknown) => ({ responses: { '200': json(schema) } })
 
 /** A schema that the parser refuses: the default of `parse.not` is an error. */
 const refused = { type: 'object', not: { type: 'string' } }
+const choice = { type: 'string', enum: ['a', 'b'] }
 
 type DocumentParts = { paths?: Record<string, unknown>; components?: Record<string, unknown> }
 
@@ -122,6 +123,66 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(keys, ['Fine'])
   })
 
+  Deno.test(`${openapi} a $ref to a schema that is from a removed operation is removed with it`, () => {
+    // The trap: the schema of `address` goes with its operation, and `User` would keep a `$ref` that names nothing.
+    const toKeys = (broken: unknown) =>
+      parse(openapi, {
+        paths: { '/users': { get: ok(toObject({ broken, address: toObject({ city: text }) })) } },
+        components: {
+          schemas: {
+            Strict: refused,
+            User: toObject({ home: ref('GetApiUsersResponse_properties_address') }),
+            Fine: toObject({ a: text })
+          }
+        }
+      }).keys
+
+    // The operation holds a `$ref` that names nothing.
+    assertEquals(toKeys(ref('Missing')), ['Fine'])
+    // The operation uses a component that is removed.
+    assertEquals(toKeys(ref('Strict')), ['Fine'])
+  })
+
+  Deno.test(`${openapi} a $ref to a schema that is from a removed ref target is removed with it`, () => {
+    const { keys } = parse(openapi, {
+      components: {
+        schemas: {
+          Strict: refused,
+          // `owner` is the target of a `$ref`, and it uses a component that is removed.
+          Pet: toObject({ owner: toObject({ strict: ref('Strict'), home: toObject({ city: text }) }) }),
+          Other: toObject({ o: { $ref: '#/components/schemas/Pet/properties/owner' } }),
+          User: toObject({ home: ref('Pet_properties_owner_properties_home') }),
+          Fine: toObject({ a: text })
+        }
+      }
+    })
+
+    assertEquals(keys, ['Fine'])
+  })
+
+  Deno.test(`${openapi} a parameter of a removed operation stays for the operation that has a $ref to it, with its schemas`, () => {
+    // The trap: the schemas are from `GET /pets`, which is removed. `GET /dogs` uses them through the parameter.
+    const filter = {
+      name: 'filter',
+      in: 'query',
+      content: { 'application/json': { schema: toObject({ by: toObject({ field: choice }) }) } }
+    }
+    const { keys, operations } = parse(openapi, {
+      paths: {
+        '/pets': { get: { parameters: [filter], ...ok(ref('Missing')) } },
+        '/dogs': { get: { parameters: [{ $ref: '#/paths/~1pets/get/parameters/0' }], ...ok(toObject({ ok: text })) } }
+      }
+    })
+
+    assertEquals(operations, ['get /dogs'])
+    assertEquals(keys, [
+      'GetApiDogsResponse',
+      'GetApiPetsFilterParam',
+      'GetApiPetsFilterParam_properties_by',
+      'GetApiPetsFilterParam_properties_by_properties_field'
+    ])
+  })
+
   Deno.test(`${openapi} a key with a \`/\` is written as a JSON Pointer in its $ref, so the ref reads back`, () => {
     const { responses, keys, operations, issues } = parse(openapi, {
       paths: { '/users': { get: { responses: { '404': { $ref: '#/components/responses/errors~1NotFound' } } } } },
@@ -174,6 +235,46 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const target = owner.resolve()
     assert(target.type === 'object')
     assertEquals(Object.keys(target.properties ?? {}), ['name', 'home'])
+  })
+
+  Deno.test(`${openapi} a $ref target with a \`%\` in its pointer has that $ref with \`%25\`, so the ref reads back`, () => {
+    const pointer = '#/components/schemas/Pet/properties/100%25'
+    const { schemas, keys, issues } = parse(openapi, {
+      components: {
+        schemas: { Pet: toObject({ '100%': toObject({ name: text }) }), Other: toObject({ o: { $ref: pointer } }) }
+      }
+    })
+    const pet = schemas.get('Pet')
+
+    assertEquals(keys, ['Other', 'Pet'])
+    assertEquals(issues, [])
+    assert(pet !== undefined && !pet.isRef() && pet.type === 'object')
+
+    const rate = pet.properties?.['100%']
+    assert(rate?.isRef())
+    assertEquals(rate.$ref, pointer)
+    assertEquals(rate.resolve().type, 'object')
+  })
+
+  Deno.test(`${openapi} an error in a schema that a $ref points at removes each place that uses it, also the place that has it`, () => {
+    // The rule is that of a component: an error in it removes the component, and what uses it.
+    // A schema that a `$ref` points at is a model that each of its places uses. The tests are the specification.
+    const users = { get: ok(toObject({ id: text, extra: { anyOf: [] } })) }
+    const user = { get: ok({ $ref: '#/paths/~1users/get/responses/200/content/application~1json/schema' }) }
+    const ping = { get: ok(text) }
+    const shared = parse(openapi, { paths: { '/users': users, '/users/{id}': user, '/ping': ping } })
+    const inline = parse(openapi, { paths: { '/users': users, '/ping': ping } })
+    const schema = 'get:responses:200:content:application/json:schema'
+
+    assertEquals(shared.operations, ['get /ping'])
+    assertEquals(shared.errors, [
+      `INVALID_SCHEMA TEST:paths:/users:${schema}:properties:extra`,
+      `INVALID_DEPENDENCY_REF TEST:paths:/users:${schema}`,
+      `INVALID_DEPENDENCY_REF TEST:paths:/users/{id}:${schema}`
+    ])
+    // With no `$ref` to it, the schema is inline in its operation, and only the property goes.
+    assertEquals(inline.operations, ['get /users', 'get /ping'])
+    assertEquals(inline.errors, [`INVALID_SCHEMA TEST:paths:/users:${schema}:properties:extra`])
   })
 
   Deno.test(`${openapi} an enum under \`*/*\` is not read as JSON, and an object is`, () => {

@@ -197,6 +197,24 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(after.keys, alone.keys)
   })
 
+  Deno.test(`${openapi} a $ref into a moved schema keeps a \`%\` below its target as \`%25\``, () => {
+    // The trap: a `$ref` is a URI fragment, so a reader decodes a `%` in it. `100%` alone names nothing.
+    const { alone, step, after } = toBoth(openapi, {
+      paths: {
+        '/users': { get: ok(toObject({ '100%': toObject({ city: text }) })) },
+        '/rate': { get: ok({ $ref: '#/paths/~1users/get/responses/200/content/application~1json/schema/properties/100%25' }) }
+      }
+    })
+
+    assertEquals<unknown>(
+      step.document.paths['/rate']?.get?.responses['200'],
+      ok({ $ref: '#/components/schemas/GetApiUsersResponse/properties/100%25' }).responses['200']
+    )
+    assertEquals(alone.issues, [])
+    assertEquals(after.issues, [])
+    assertEquals(after.keys, alone.keys)
+  })
+
   Deno.test(`${openapi} a key with a \`/\`: the step writes a $ref that reads back`, () => {
     const { alone, step, after } = toBoth(openapi, {
       paths: { '/users': { get: { responses: { '404': { $ref: '#/components/responses/errors~1NotFound' } } } } },
