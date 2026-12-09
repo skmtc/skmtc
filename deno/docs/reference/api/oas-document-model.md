@@ -266,7 +266,10 @@ type ToRequestBodyMapArgs = {
 ```
 
 `schema` is a flat schema or a reference, so a mapper can pass it to a
-position that takes one, such as `OasObject.addProperty`:
+position that takes one, such as `OasObject.addProperty`. The parser
+puts an object, union or intersection body into `components`, so that
+body arrives as a `$ref`. To test its type, resolve it first:
+`schema.resolve().type === 'object'`.
 
 ```ts
 const schema = operation.toRequestBody(({ schema }) => schema)
