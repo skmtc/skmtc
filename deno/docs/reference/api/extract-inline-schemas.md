@@ -61,11 +61,16 @@ or a component. It then also removes the schemas that it extracted from
 it. If another place has a `$ref` to one of those schemas, the parser
 removes that place too.
 
-A union with `type` or `properties` next to its `oneOf` or `anyOf` has one
-more difference. The parser merges those keywords into each member, and
-reads the result. After the step, each member is a `$ref`, and the parser
-makes a second component from the merged member. Its key has a counter:
-`Pet_oneOf_02` next to `Pet_oneOf_0`.
+A union can have `type`, `properties` or `required` next to its `oneOf` or
+`anyOf`. The parser merges those keywords into each member. A member that
+the merge does not change stays as the document has it. A `$ref` member
+is then a `$ref` to its component, and the parser makes no copy of the
+component.
+
+A member that the merge changes is a new schema with no
+position in the document. The parser makes it a component, and the step
+does not move it. Thus the components are the same with and without the
+step.
 
 ## Source
 
