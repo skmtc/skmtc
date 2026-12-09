@@ -276,19 +276,23 @@ export const toIssues = (result: ReturnType<typeof run>): Issue[] =>
 /**
  * Runs `document` without `onArtifact` and with it, and checks that the two
  * runs give the same files with the same bytes, and the same issues in the
- * same order. Returns the files.
+ * same order. Returns the files and the issues.
  */
-export const assertSameBothWays = (args: Omit<RunArgs, 'onArtifact'>): Record<string, string> => {
+export const runBothWays = (args: Omit<RunArgs, 'onArtifact'>): { files: Record<string, string>; issues: Issue[] } => {
   const plain = run(args)
   const given: Record<string, string> = {}
   const released = run({ ...args, onArtifact: (path, content) => (given[path] = content) })
+  const issues = toIssues(plain)
 
-  assertEquals(toIssues(plain).filter(({ type }) => type === 'RUN_FAILED'), [])
+  assertEquals(issues.filter(({ type }) => type === 'RUN_FAILED'), [])
   assertEquals(given, plain.artifacts)
-  assertEquals(toIssues(released), toIssues(plain))
+  assertEquals(toIssues(released), issues)
 
-  return given
+  return { files: given, issues }
 }
+
+/** The checks of `runBothWays`. Returns the files. */
+export const assertSameBothWays = (args: Omit<RunArgs, 'onArtifact'>): Record<string, string> => runBothWays(args).files
 
 /** A JSON round trip: documents in the wild hold entries the parser's input type does not allow. */
 export const toDocument = (value: unknown): OpenAPIV3.Document =>
