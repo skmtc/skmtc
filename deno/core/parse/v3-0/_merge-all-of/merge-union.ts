@@ -1,9 +1,10 @@
 import { decomposeUnion } from './decompose-union.ts'
-import type { GetRefFn, SchemaOrReference, SchemaObject, MergeSystem } from './types.ts'
+import type { GetRefFn, SchemaOrReference, SchemaObject, ReferenceObject, MergeSystem } from './types.ts'
 import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
-import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { isSameSchema } from '@/parse/sameSchema.ts'
+import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 type MergeUnionArgs = {
   schema: SchemaObject
@@ -128,16 +129,23 @@ type MergePairArgs = {
   second: SchemaOrReference
   getRef: GetRefFn
   system: MergeSystem
+  groupType: 'oneOf' | 'anyOf'
 }
 
 /**
  * The merge of one pair of the cross product. A member that is a `$ref`
- * stays that `$ref` when the merge is equal to its target: `type: object`
+ * stays that `$ref` when the merge says the same as its target: `type: object`
  * next to a `oneOf` of objects changes no member. The union then refers to
  * the component, and the parser does not make a copy of it under a second
  * key. A member that the merge changes is a new schema, and is returned.
+ *
+ * The target is compared as the merge reads it: with its own `allOf`
+ * merged, and with `required` and `enum` as sets ({@link isSameSchema}).
+ * A merge that is a group of this `groupType` is returned as it is. The
+ * caller spreads its members into the union, and each of them kept its own
+ * `$ref` in the same way.
  */
-const mergePair = ({ first, second, getRef, system }: MergePairArgs): SchemaOrReference => {
+const mergePair = ({ first, second, getRef, system, groupType }: MergePairArgs): SchemaOrReference => {
   // Each target that the merge reads, by its `$ref`. A second read of a
   // `$ref` that names nothing would log its warning again.
   const targets = new Map<string, SchemaObject>()
@@ -155,7 +163,28 @@ const mergePair = ({ first, second, getRef, system }: MergePairArgs): SchemaOrRe
     system
   })
 
-  return [first, second].filter(isRef).find(ref => isDeepEqual(merged, targets.get(ref.$ref))) ?? merged
+  if (isRef(merged) || Array.isArray(merged[groupType])) {
+    return merged
+  }
+
+  const readAgain: GetRefFn = ref => targets.get(ref.$ref) ?? getRef(ref)
+
+  /** The target of `ref` as the merge reads it, or `undefined` when the merge did not read it. */
+  const toMergedTarget = (ref: ReferenceObject): SchemaOrReference | undefined => {
+    const target = targets.get(ref.$ref)
+
+    if (target === undefined) {
+      return undefined
+    }
+
+    const schema = target
+
+    return Array.isArray(schema.allOf) && schema.allOf.length > 0
+      ? mergeIntersection({ schema, getRef: readAgain, system: toOwnSystem(system) })
+      : schema
+  }
+
+  return [first, second].filter(isRef).find(ref => isSameSchema(merged, toMergedTarget(ref))) ?? merged
 }
 
 export const mergeCrossProduct = ({
@@ -176,7 +205,7 @@ export const mergeCrossProduct = ({
         throw new Error('Cannot merge schemas: a member has another type than the reference')
       }
 
-      return mergePair({ first: firstItem, second: secondItem, getRef, system: pairSystem })
+      return mergePair({ first: firstItem, second: secondItem, getRef, system: pairSystem, groupType })
     },
     system
   })

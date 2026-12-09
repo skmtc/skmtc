@@ -252,6 +252,104 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(after.keys, alone.keys)
   })
 
+  Deno.test(`${openapi} a member that an \`allOf\` defines stays a $ref: the merge compares it with its own \`allOf\` merged`, () => {
+    // The usual shape of a subtype. The trap: the target was compared as the
+    // document has it, with its `allOf`, so the member was always a copy.
+    const mapping = { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' }
+    const { alone, after } = toBoth(openapi, {
+      components: {
+        schemas: {
+          Pet: { type: 'object', oneOf: [ref('Cat'), ref('Dog')], discriminator: { propertyName: 'kind', mapping } },
+          Base: { ...toObject({ kind: text }), required: ['kind'] },
+          Cat: { allOf: [ref('Base'), toObject({ meow: text })] },
+          Dog: { allOf: [ref('Base'), { ...toObject({ bark: text }), required: ['bark'] }] }
+        }
+      }
+    })
+
+    assertEquals(toUnion(alone.schemas.Pet), { members: ['Cat', 'Dog'], mapping })
+    assertEquals(alone.keys, ['Base', 'Cat', 'Dog', 'Pet'])
+    assertEquals(toUnion(after.schemas.Pet), { members: ['Cat', 'Dog'], mapping })
+    assertEquals(after.keys, alone.keys)
+    assertEquals([...alone.issues, ...after.issues], [])
+  })
+
+  Deno.test(`${openapi} a member $ref to a union of the same kind: its members are members of this union, each a $ref`, () => {
+    // The trap: the `$ref` to `Inner` stayed one member, so the union had no
+    // member that the discriminator names.
+    const leaf = (kind: string) => ({ ...toObject({ kind: { type: 'string', enum: [kind] } }), required: ['kind'] })
+    const { alone, after } = toBoth(openapi, {
+      components: {
+        schemas: {
+          Holder: { type: 'object', oneOf: [ref('Inner'), ref('C')], discriminator: { propertyName: 'kind' } },
+          Inner: { oneOf: [ref('A'), ref('B')] },
+          A: leaf('a'),
+          B: leaf('b'),
+          C: leaf('c')
+        }
+      }
+    })
+
+    for (const { schemas, keys } of [alone, after]) {
+      const holder = schemas.Holder
+
+      assertEquals(toUnion(holder).members, ['A', 'B', 'C'])
+      assert(holder !== undefined && !holder.isRef() && holder.type === 'union' && holder.isDiscriminable())
+      assertEquals(keys, ['A', 'B', 'C', 'Holder', 'Inner'])
+    }
+  })
+
+  for (const [place, holder] of Object.entries({
+    before: { type: 'object', required: ['kind'], oneOf: [ref('Cat'), ref('Dog')] },
+    after: { type: 'object', oneOf: [ref('Cat'), ref('Dog')], required: ['kind'] }
+  })) {
+    Deno.test(`${openapi} \`required\` ${place} the oneOf names what each member requires, in another order or twice: each member stays a $ref`, () => {
+      // The trap: `required` was compared as a list, so `[name, kind]` was not `[kind, name]`.
+      const { alone, after } = toBoth(openapi, {
+        components: {
+          schemas: {
+            Holder: holder,
+            Cat: { ...toObject({ name: text, kind: text }), required: ['name', 'kind'] },
+            Dog: { ...toObject({ kind: text }), required: ['kind', 'kind'] }
+          }
+        }
+      })
+
+      assertEquals(toUnion(alone.schemas.Holder).members, ['Cat', 'Dog'])
+      assertEquals(alone.keys, ['Cat', 'Dog', 'Holder'])
+      assertEquals(toUnion(after.schemas.Holder).members, ['Cat', 'Dog'])
+      assertEquals(after.keys, alone.keys)
+    })
+  }
+
+  for (const group of ['oneOf', 'anyOf']) {
+    Deno.test(`${openapi} a \`type\` next to an ${group} of one $ref: the keywords of the union stay on the reference`, () => {
+      // The trap: the one member was the bare `$ref`, without `description` and `readOnly`.
+      const { alone, after } = toBoth(openapi, {
+        components: {
+          schemas: {
+            Holder: { type: 'object', description: 'the holder', readOnly: true, 'x-kind': 'one', [group]: [ref('A')] },
+            A: toObject({ a: text })
+          }
+        }
+      })
+
+      for (const { schemas, keys, issues } of [alone, after]) {
+        const holder = schemas.Holder
+
+        assert(holder?.isRef(), 'not a reference')
+        assertEquals(holder.refName, 'A')
+        assertEquals(holder.siblings, {
+          readOnly: true,
+          description: 'the holder',
+          extensionFields: { 'x-kind': 'one' }
+        })
+        assertEquals(keys, ['A', 'Holder'])
+        assertEquals(issues, [])
+      }
+    })
+  }
+
   Deno.test(`${openapi} a union with \`type\` next to it and a member $ref that names nothing: one DANGLING_REF, and the union is removed`, () => {
     const { alone, after } = toBoth(openapi, {
       components: { schemas: { Holder: { type: 'object', oneOf: [ref('A'), ref('Missing')] }, A: toObject({ a: text }) } }

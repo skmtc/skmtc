@@ -335,3 +335,28 @@ Deno.test('mergeUnion - properties next to the union change each $ref member: ev
     ]
   })
 })
+
+const colors: Record<string, SchemaObject> = {
+  '#/components/schemas/Color': { type: 'string', enum: ['red', 'blue'] },
+  '#/components/schemas/Shade': { type: 'string', enum: ['red', 'blue', 'green'] }
+}
+
+const toColor: GetRefFn = ref => colors[ref.$ref]
+
+// The trap: `enum` was compared as a list, so `Color` was a copy.
+Deno.test('mergeUnion - an enum next to the union with the values of a $ref member in another order: the member stays a $ref', () => {
+  const result = mergeUnion({
+    schema: {
+      type: 'string',
+      enum: ['blue', 'red'],
+      oneOf: [{ $ref: '#/components/schemas/Color' }, { $ref: '#/components/schemas/Shade' }]
+    },
+    getRef: toColor,
+    system: strict(),
+    groupType: 'oneOf'
+  })
+
+  assertEquals(result, {
+    oneOf: [{ $ref: '#/components/schemas/Color' }, { type: 'string', enum: ['blue', 'red'] }]
+  })
+})

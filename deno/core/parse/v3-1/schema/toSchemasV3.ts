@@ -173,10 +173,9 @@ const partitionNullMember = (
  * OR-ins, because a nullable wrapper makes the whole schema nullable even
  * when the member itself is not.
  *
- * A ref member only reaches here when the wrapper carries no `nullable`
- * (the nullable-ref case stamps `nullable` on the OasRef node at the call
- * site, via `toRefV31`). Any other wrapper siblings on a bare `$ref` are
- * ignored per 3.0 ref semantics, so the ref is returned untouched.
+ * A ref member only reaches here when the wrapper has no keyword. With a
+ * keyword, the call site returns the reference with the keywords next to it
+ * ({@link toUseSiteRef}), so the ref is returned untouched.
  */
 const collapseSingleMember = (
   value: OpenAPIV3.SchemaObject,
@@ -193,6 +192,69 @@ const collapseSingleMember = (
   }
 
   return merged
+}
+
+type ToUseSiteRefArgs = {
+  ref: OpenAPIV3.ReferenceObject
+  /** The keywords next to the one-member `allOf`, `oneOf` or `anyOf`. */
+  value: OpenAPIV3.SchemaObject
+  /** The trail of the schema that holds the keywords. */
+  stackTrail: StackTrail
+  /** The trail of the one member. */
+  memberTrail: StackTrail
+  context: ParseContextType
+}
+
+/**
+ * The reference that is the one member of an `allOf`, a `oneOf` or an
+ * `anyOf`, with the keywords next to it. They say how this site uses the
+ * reference, which stays lazy, so a self-reference still ends: `nullable`,
+ * `readOnly` and `writeOnly` ride it as use-site flags, and the others are
+ * read without the target's type (`siblings`). `resolve()` applies them to
+ * a copy of the target at generate time; the ones its type cannot take are
+ * left out there. The shared model never changes. `undefined` when there is
+ * no keyword next to the member.
+ */
+const toUseSiteRef = ({
+  ref,
+  value,
+  stackTrail,
+  memberTrail,
+  context
+}: ToUseSiteRefArgs): OasRef<'schema'> | undefined => {
+  const { nullable, readOnly, writeOnly, ...keywords } = value
+  const siblings = isEmpty(keywords)
+    ? undefined
+    : toSiblingKeywords({
+        keywords,
+        properties: stackTrail.trace('properties', propertiesTrail =>
+          toOptionalSchemasV3({ schemas: keywords.properties, stackTrail: propertiesTrail, context })
+        ),
+        additionalProperties: stackTrail.trace('additionalProperties', additionalTrail =>
+          toAdditionalPropertiesV3({
+            additionalProperties: keywords.additionalProperties,
+            stackTrail: additionalTrail,
+            context
+          })
+        ),
+        stackTrail,
+        context
+      })
+
+  if (!(nullable || readOnly || writeOnly || siblings)) {
+    return undefined
+  }
+
+  return toRefV31({
+    ref,
+    refType: 'schema',
+    nullable: nullable || undefined,
+    readOnly: readOnly || undefined,
+    writeOnly: writeOnly || undefined,
+    siblings,
+    stackTrail: memberTrail,
+    context
+  })
 }
 
 export const toSchemaV3 = ({
@@ -293,36 +355,10 @@ export const toSchemaV3 = ({
         // the ones its type cannot take are left out there. The shared model
         // never changes.
         if (isRef(member)) {
-          const { nullable, readOnly, writeOnly, ...keywords } = value
-          const siblings = isEmpty(keywords)
-            ? undefined
-            : toSiblingKeywords({
-                keywords,
-                properties: stackTrail.trace('properties', propertiesTrail =>
-                  toOptionalSchemasV3({ schemas: keywords.properties, stackTrail: propertiesTrail, context })
-                ),
-                additionalProperties: stackTrail.trace('additionalProperties', additionalTrail =>
-                  toAdditionalPropertiesV3({
-                    additionalProperties: keywords.additionalProperties,
-                    stackTrail: additionalTrail,
-                    context
-                  })
-                ),
-                stackTrail,
-                context
-              })
+          const useSite = toUseSiteRef({ ref: member, value, stackTrail, memberTrail: st, context })
 
-          if (nullable || readOnly || writeOnly || siblings) {
-            return toRefV31({
-              ref: member,
-              refType: 'schema',
-              nullable: nullable || undefined,
-              readOnly: readOnly || undefined,
-              writeOnly: writeOnly || undefined,
-              siblings,
-              stackTrail: st,
-              context
-            })
+          if (useSite) {
+            return useSite
           }
         }
 
@@ -427,14 +463,12 @@ export const toSchemaV3 = ({
         // `Foo | null`; `ModelDriver` builds the un-nullable shared `Foo` from
         // the refName. See
         // notes/openapi-3.1-webhooks-and-parser-architecture.md §3.4.
-        if (isRef(soleMember) && value.nullable) {
-          return toRefV31({
-            ref: soleMember,
-            refType: 'schema',
-            nullable: true,
-            stackTrail: st,
-            context
-          })
+        if (isRef(soleMember)) {
+          const useSite = toUseSiteRef({ ref: soleMember, value, stackTrail, memberTrail: st, context })
+
+          if (useSite) {
+            return useSite
+          }
         }
 
         return toSchemaV3({
@@ -520,14 +554,12 @@ export const toSchemaV3 = ({
         const [soleMember] = members
         // See the oneOf branch: a single `$ref` carrying a hoisted `nullable`
         // sets `nullable` on the OasRef node itself.
-        if (isRef(soleMember) && value.nullable) {
-          return toRefV31({
-            ref: soleMember,
-            refType: 'schema',
-            nullable: true,
-            stackTrail: st,
-            context
-          })
+        if (isRef(soleMember)) {
+          const useSite = toUseSiteRef({ ref: soleMember, value, stackTrail, memberTrail: st, context })
+
+          if (useSite) {
+            return useSite
+          }
         }
 
         return toSchemaV3({
