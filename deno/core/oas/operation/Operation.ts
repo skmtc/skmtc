@@ -72,7 +72,7 @@ export type OperationFields = {
  * Arguments passed to request body mapping functions.
  */
 export type ToRequestBodyMapArgs = {
-  schema: OasSchema | OasRef<'schema'>
+  schema: OasFlatSchema | OasRef<'schema'>
   requestBody: OasRequestBody
   /** The `content` key the schema was read from. */
   mediaType: string
@@ -288,7 +288,7 @@ export class OasOperation extends OasBase {
   traverse(path: SchemaPath, mediaType?: string): OasSchema | OasRef<'schema'> {
     const [root, ...rest] = path
 
-    let rootSchema: OasSchema | OasRef<'schema'> | undefined
+    let rootSchema: OasFlatSchema | OasRef<'schema'> | undefined
     switch (root) {
       case 'SuccessResponse':
         rootSchema = this.toSuccessResponse()?.resolve().toSchema(mediaType)
