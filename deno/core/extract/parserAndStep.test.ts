@@ -118,17 +118,204 @@ const inherited = ['Pet_allOf_properties_kind', 'Pet_allOf_properties_kind_oneOf
 /** `Pet` has these from its own `allOf` member. They are schemas of the merged `Pet`, with no position in the document. */
 const merged = ['Pet_allOf_properties_owner', 'Pet_allOf_properties_tags', 'Pet_allOf_properties_tags_additionalProperties']
 
-for (const openapi of ['3.1.0', '3.2.0']) {
-  Deno.test(`${openapi} a union with a \`null\` member first: the step moves no member whose index is not that of the document`, () => {
-    // The parser takes the \`null\` member out, so the two objects are members 0 and 1.
-    const p = { anyOf: [{ type: 'null' }, toObject({ a: text }), toObject({ b: text })] }
+/** The properties of an object: the `$ref` of a ref, or the type of a schema in place. */
+const toProperties = (schema: OasSchema | OasRef<'schema'> | undefined): Record<string, string> => {
+  assert(schema !== undefined && !schema.isRef() && schema.type === 'object', 'not an object')
+
+  return Object.fromEntries(
+    Object.entries(schema.properties ?? {}).map(([name, property]) => [name, property.isRef() ? property.$ref : property.type])
+  )
+}
+
+/** The `$ref` of each member of a union component, or the type of a member in place. */
+const toMemberRefs = (schema: OasSchema | OasRef<'schema'> | undefined): string[] => {
+  assert(schema !== undefined && !schema.isRef() && schema.type === 'union', 'not a union')
+
+  return schema.members.map(member => (member.isRef() ? member.$ref : member.type))
+}
+
+/** The schema that the property `name` of the object `schema` refers to. */
+const toPropertyTarget = (schema: OasSchema | OasRef<'schema'> | undefined, name: string) => {
+  assert(schema !== undefined && !schema.isRef() && schema.type === 'object', 'not an object')
+
+  const property = schema.properties?.[name]
+
+  assert(property?.isRef(), 'not a ref')
+
+  return property.resolve()
+}
+
+/** The names that the object `schema` requires. */
+const toRequired = (schema: OasSchema | OasRef<'schema'> | undefined) => {
+  assert(schema !== undefined && !schema.isRef() && schema.type === 'object', 'not an object')
+
+  return schema.required
+}
+
+/** A member that is null only, as each version writes it. */
+const nullMembers = [
+  { openapi: '3.0.3', none: { nullable: true, enum: [null] } },
+  { openapi: '3.1.0', none: { type: 'null' } },
+  { openapi: '3.2.0', none: { type: 'null' } }
+]
+
+for (const { openapi, none } of nullMembers) {
+  Deno.test(`${openapi} a union with a \`null\` member first: each member has its index of the document, and the step moves it`, () => {
+    const p = { anyOf: [none, toObject({ a: text }), toObject({ b: text })] }
     const { alone, step, after } = toBoth(openapi, { components: { schemas: { Holder: toObject({ p }) } } })
 
-    assertEquals(step.extracted.map(({ key }) => key), ['Holder_properties_p'])
-    assertEquals<unknown>(step.document.components?.schemas?.Holder_properties_p, p)
-    assertEquals(alone.keys, ['Holder', 'Holder_properties_p', 'Holder_properties_p_anyOf_0', 'Holder_properties_p_anyOf_1'])
+    // The trap: the parser took the `null` member out and counted again, so the two objects were members 0 and 1.
+    assertEquals(alone.keys, ['Holder', 'Holder_properties_p', 'Holder_properties_p_anyOf_1', 'Holder_properties_p_anyOf_2'])
+    assertEquals(step.extracted, [
+      { key: 'Holder_properties_p_anyOf_1', pointer: '#/components/schemas/Holder/properties/p/anyOf/1' },
+      { key: 'Holder_properties_p_anyOf_2', pointer: '#/components/schemas/Holder/properties/p/anyOf/2' },
+      { key: 'Holder_properties_p', pointer: '#/components/schemas/Holder/properties/p' }
+    ])
     assertEquals(after.keys, alone.keys)
     assertEquals(after.issues, [])
+  })
+
+  Deno.test(`${openapi} a \`$ref\` to a member behind a \`null\` member: the member is the one model of its target (#678)`, () => {
+    const owner = {
+      anyOf: [
+        none,
+        toObject({ a: text, home: toObject({ fromA: text }) }),
+        toObject({ b: text, home: toObject({ fromB: text }) })
+      ]
+    }
+    const target = '#/components/schemas/Pet/properties/owner/anyOf/1'
+    const { alone, after } = toBoth(openapi, {
+      components: { schemas: { Pet: toObject({ owner }), Other: toObject({ o: { $ref: target } }) } }
+    })
+
+    // The step moves the union, so the `$ref` then names the member below the component.
+    const moved = '#/components/schemas/Pet_properties_owner/anyOf/1'
+
+    for (const { parsed: { keys, schemas, issues }, wanted } of [{ parsed: alone, wanted: target }, { parsed: after, wanted: moved }]) {
+      // The trap: the object with `a` was the component `…_anyOf_0`, and `Other.o` was a second model of it.
+      assertEquals(keys, [
+        'Other',
+        'Pet',
+        'Pet_properties_owner',
+        'Pet_properties_owner_anyOf_1_properties_home',
+        'Pet_properties_owner_anyOf_2',
+        'Pet_properties_owner_anyOf_2_properties_home'
+      ])
+      assertEquals(toMemberRefs(schemas.Pet_properties_owner), [wanted, '#/components/schemas/Pet_properties_owner_anyOf_2'])
+      assertEquals(toProperties(schemas.Other), { o: wanted })
+      // The trap: the `home` of the target was the `home` of the object with `b`.
+      assertEquals(toProperties(toPropertyTarget(schemas.Other, 'o')), {
+        a: 'string',
+        home: '#/components/schemas/Pet_properties_owner_anyOf_1_properties_home'
+      })
+      assertEquals(toProperties(schemas.Pet_properties_owner_anyOf_1_properties_home), { fromA: 'string' })
+      assertEquals(issues, [])
+    }
+  })
+
+  Deno.test(`${openapi} a \`null\` member between two members: the member after it keeps its index`, () => {
+    const p = { oneOf: [toObject({ a: text }), none, toObject({ b: text })] }
+    const { alone, after } = toBoth(openapi, { components: { schemas: { Holder: toObject({ p }) } } })
+
+    assertEquals(alone.keys, ['Holder', 'Holder_properties_p', 'Holder_properties_p_oneOf_0', 'Holder_properties_p_oneOf_2'])
+    assertEquals(after.keys, alone.keys)
+    assertEquals(after.issues, [])
+  })
+
+  Deno.test(`${openapi} a \`type\` next to a union takes a member out: a \`$ref\` to the next member gives one model`, () => {
+    // `type: object` leaves the string out of the union, so the two objects were members 0 and 1.
+    const Holder = { type: 'object', anyOf: [text, toObject({ a: text }), toObject({ b: text })] }
+    const target = '#/components/schemas/Holder/anyOf/1'
+    const { alone, after } = toBoth(openapi, {
+      components: { schemas: { Holder, Other: toObject({ o: { $ref: target } }) } }
+    })
+
+    for (const { keys, schemas, issues } of [alone, after]) {
+      assertEquals(keys, ['Holder', 'Holder_anyOf_2', 'Other'])
+      assertEquals(toMemberRefs(schemas.Holder), [target, '#/components/schemas/Holder_anyOf_2'])
+      assertEquals(toProperties(toPropertyTarget(schemas.Other, 'o')), { a: 'string' })
+      assertEquals(issues, [])
+    }
+  })
+
+  const home = toObject({ street: text })
+  const first = toObject({ a: text, home })
+  const second = toObject({ b: text, home })
+
+  /** The key of the schema at `steps` below the union `p`. */
+  const toKeyBelow = (steps: string) => `Holder_properties_p_${steps.replaceAll('/', '_')}`
+
+  // `place` is the member that the `$ref` names, `merged` is the trail of that member in the union, and `own` is the `home` of the target.
+  for (const { title, union, place, merged, own } of [
+    { title: 'a union', union: { anyOf: [first, second] }, place: 'anyOf/0', merged: 'anyOf/merged/0', own: 'anyOf/0/properties/home' },
+    {
+      title: 'a union with a `null` member first',
+      union: { anyOf: [none, first, second] },
+      place: 'anyOf/1',
+      merged: 'anyOf/merged/1',
+      own: 'anyOf/1/properties/home'
+    },
+    {
+      title: 'a union in a union',
+      union: { oneOf: [{ oneOf: [first, second] }, toObject({ c: text, home })] },
+      place: 'oneOf/0/oneOf/0',
+      merged: 'oneOf/merged/0/oneOf/0',
+      own: 'oneOf/0/oneOf/0/properties/home'
+    },
+    // The parser reads the `allOf` of the target at `anyOf/0/allOf`, so the merged member cannot have that trail.
+    {
+      title: 'a union with a member that has an `allOf`',
+      union: { anyOf: [{ allOf: [first] }, second] },
+      place: 'anyOf/0',
+      merged: 'anyOf/merged/0',
+      own: 'anyOf/0/allOf/properties/home'
+    }
+  ]) {
+    Deno.test(`${openapi} keywords next to ${title} change a member: a \`$ref\` to the member gives the member of the document`, () => {
+      // The keywords make `street` required in the `home` of each member of the union.
+      const p = { properties: { home: { required: ['street'] } }, ...union }
+      const target = `#/components/schemas/Holder/properties/p/${place}`
+      const { alone, after } = toBoth(openapi, {
+        components: { schemas: { Holder: toObject({ p }), Other: toObject({ o: { $ref: target } }) } }
+      })
+      const member = toKeyBelow(merged)
+
+      for (const { schemas, issues } of [alone, after]) {
+        // The member of the union is a merged schema. It and its `home` have a trail that is the pointer of no schema.
+        assert(toMemberRefs(schemas.Holder_properties_p).includes(`#/components/schemas/${member}`), 'the member has no trail of its own')
+        assertEquals(toProperties(schemas[member]).home, `#/components/schemas/${member}_properties_home`)
+        assertEquals(toRequired(schemas[`${member}_properties_home`]), ['street'])
+        // The trap: the merged `home` had the trail of the `home` of the target, so the target got it, with `street` required.
+        assertEquals(toProperties(toPropertyTarget(schemas.Other, 'o')), {
+          a: 'string',
+          home: `#/components/schemas/${toKeyBelow(own)}`
+        })
+        assertEquals(toRequired(schemas[toKeyBelow(own)]), [])
+        assertEquals(issues, [])
+      }
+
+      assertEquals(after.keys, alone.keys)
+    })
+  }
+
+  Deno.test(`${openapi} a \`$ref\` to a key \`merged\` of a member: the schema there is not the merged member`, () => {
+    // No keyword of a schema is `merged`, but a `$ref` can name any key. The parser then reads the schema at `anyOf/0/merged`.
+    const p = { properties: { home: { required: ['street'] } }, anyOf: [{ ...first, merged: toObject({ m: text, home }) }, second] }
+    const target = '#/components/schemas/Holder/properties/p/anyOf/0/merged'
+    const { alone, after } = toBoth(openapi, {
+      components: { schemas: { Holder: toObject({ p }), Other: toObject({ o: { $ref: target } }) } }
+    })
+
+    for (const { schemas } of [alone, after]) {
+      assertEquals(toProperties(toPropertyTarget(schemas.Other, 'o')), {
+        m: 'string',
+        home: '#/components/schemas/Holder_properties_p_anyOf_0_merged_properties_home'
+      })
+      assertEquals(toRequired(schemas.Holder_properties_p_anyOf_0_merged_properties_home), [])
+      assertEquals(toRequired(schemas.Holder_properties_p_anyOf_merged_0_properties_home), ['street'])
+    }
+
+    assertEquals(after.keys, alone.keys)
   })
 }
 
@@ -148,22 +335,75 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertNotEquals(step.extracted, [])
   })
 
-  Deno.test(`${openapi} a union in a union: the step moves no member whose index is not that of the document`, () => {
+  Deno.test(`${openapi} a union in a union: each member has the steps of its pointer, and the step moves it`, () => {
     // The parser reads the three objects as the members of one union.
     const p = { oneOf: [{ oneOf: [toObject({ a: text }), toObject({ b: text })] }, toObject({ c: text })] }
     const { alone, step, after } = toBoth(openapi, { components: { schemas: { Holder: toObject({ p }) } } })
 
-    assertEquals(step.extracted.map(({ key }) => key), ['Holder_properties_p'])
-    assertEquals<unknown>(step.document.components?.schemas?.Holder_properties_p, p)
+    // The trap: the parser counted the members of the one union, so the three objects were members 0, 1 and 2.
     assertEquals(alone.keys, [
       'Holder',
       'Holder_properties_p',
-      'Holder_properties_p_oneOf_0',
-      'Holder_properties_p_oneOf_1',
-      'Holder_properties_p_oneOf_2'
+      'Holder_properties_p_oneOf_0_oneOf_0',
+      'Holder_properties_p_oneOf_0_oneOf_1',
+      'Holder_properties_p_oneOf_1'
+    ])
+    assertEquals(step.extracted, [
+      { key: 'Holder_properties_p_oneOf_0_oneOf_0', pointer: '#/components/schemas/Holder/properties/p/oneOf/0/oneOf/0' },
+      { key: 'Holder_properties_p_oneOf_0_oneOf_1', pointer: '#/components/schemas/Holder/properties/p/oneOf/0/oneOf/1' },
+      { key: 'Holder_properties_p_oneOf_1', pointer: '#/components/schemas/Holder/properties/p/oneOf/1' },
+      { key: 'Holder_properties_p', pointer: '#/components/schemas/Holder/properties/p' }
     ])
     assertEquals(after.keys, alone.keys)
     assertEquals(after.issues, [])
+  })
+
+  for (const { place, name } of [{ place: 'oneOf/1', name: 'c' }, { place: 'oneOf/0/oneOf/1', name: 'b' }]) {
+    Deno.test(`${openapi} a \`$ref\` to \`${place}\` of a union in a union: the member is the one model of its target (#678)`, () => {
+      const p = {
+        oneOf: [
+          { oneOf: [toObject({ a: text, home: toObject({ fromA: text }) }), toObject({ b: text, home: toObject({ fromB: text }) })] },
+          toObject({ c: text, home: toObject({ fromC: text }) })
+        ]
+      }
+      const target = `#/components/schemas/Holder/properties/p/${place}`
+      const { alone, after } = toBoth(openapi, {
+        components: { schemas: { Holder: toObject({ p }), Other: toObject({ o: { $ref: target } }) } }
+      })
+      const key = `Holder_properties_p_${place.replaceAll('/', '_')}`
+
+      // The step moves the union, so the `$ref` then names the member below the component.
+      const moved = `#/components/schemas/Holder_properties_p/${place}`
+
+      for (const { parsed: { keys, schemas, issues }, wanted } of [{ parsed: alone, wanted: target }, { parsed: after, wanted: moved }]) {
+        // The trap: `oneOf/1` was the index of the object with `b`, so the target got its name and its `home`.
+        assert(!keys.includes(key), 'the target is a second component')
+        assert(toMemberRefs(schemas.Holder_properties_p).includes(wanted), 'the union does not refer to the target')
+        assertEquals(toProperties(toPropertyTarget(schemas.Other, 'o')), {
+          [name]: 'string',
+          home: `#/components/schemas/${key}_properties_home`
+        })
+        assertEquals(toProperties(schemas[`${key}_properties_home`]), { [`from${name.toUpperCase()}`]: 'string' })
+        assertEquals(issues, [])
+      }
+    })
+  }
+
+  Deno.test(`${openapi} an \`allOf\` merges a property that is a union in two members: a member has the steps of the two that made it`, () => {
+    // Of the four pairs, the two strings merge, and the two objects merge.
+    const Holder = {
+      allOf: [
+        toObject({ p: { anyOf: [text, toObject({ a: text })] } }),
+        toObject({ p: { anyOf: [toObject({ b: text }), { type: 'string', minLength: 1 }] } })
+      ]
+    }
+    const { alone, after } = toBoth(openapi, { components: { schemas: { Holder } } })
+
+    // The object is member 1 of the first union with member 0 of the second.
+    assertEquals(alone.keys, ['Holder', 'Holder_allOf_properties_p', 'Holder_allOf_properties_p_anyOf_1_0'])
+    assertEquals(toProperties(alone.schemas.Holder_allOf_properties_p_anyOf_1_0), { a: 'string', b: 'string' })
+    assertEquals(after.keys, alone.keys)
+    assertEquals([...alone.issues, ...after.issues], [])
   })
 
   for (const group of ['oneOf', 'anyOf']) {
@@ -212,10 +452,10 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       }
     })
 
-    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_0'])
-    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_0', 'B'])
+    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_merged_0'])
+    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_merged_0', 'B'])
     assertEquals(after.keys, alone.keys)
-    assertEquals(toUnion(after.schemas.Holder).members, ['Holder_oneOf_0', 'B'])
+    assertEquals(toUnion(after.schemas.Holder).members, ['Holder_oneOf_merged_0', 'B'])
   })
 
   Deno.test(`${openapi} properties next to a union of refs: each member is the merged schema, a component of its own`, () => {
@@ -229,8 +469,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       }
     })
 
-    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_0', 'Holder_oneOf_1'])
-    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_0', 'Holder_oneOf_1'])
+    assertEquals(alone.keys, ['A', 'B', 'Holder', 'Holder_oneOf_merged_0', 'Holder_oneOf_merged_1'])
+    assertEquals(toUnion(alone.schemas.Holder).members, ['Holder_oneOf_merged_0', 'Holder_oneOf_merged_1'])
     assertEquals(after.keys, alone.keys)
   })
 

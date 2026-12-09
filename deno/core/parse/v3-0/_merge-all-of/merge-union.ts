@@ -4,6 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
+import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 type MergeUnionArgs = {
@@ -39,13 +40,15 @@ export const mergeUnion = ({ schema, getRef, system, groupType }: MergeUnionArgs
     return merged
   }, {} as SchemaObject)
 
-  const output = {
+  const written = schema[groupType]
+  const merged = result[groupType]
+
+  return {
     ...beforeExcluded,
     ...result,
+    ...(Array.isArray(written) && Array.isArray(merged) ? { [groupType]: withMergedSteps({ merged, written, groupType }) } : {}),
     ...afterExcluded
   }
-
-  return output
 }
 
 type MergeCrossProductArgs = {
@@ -66,9 +69,32 @@ export const toOwnSystem = (system: MergeSystem): MergeSystem => ({
   setting: undefined
 })
 
+/** A member of a group, and the steps from the union of the document to it. */
+type Placed = PlacedMember<SchemaOrReference>
+
+/** The members of `schema` as a group of `groupType`. A schema with no group is its own only member, with no steps. */
+const toGroupMembers = (schema: SchemaObject, groupType: 'oneOf' | 'anyOf'): Placed[] => {
+  const members = schema[groupType]
+
+  return Array.isArray(members) ? toPlacedMembers(members) : [{ member: schema, steps: [] }]
+}
+
+/**
+ * A member that is a group of `groupType` as the members of that group. The
+ * steps of each go on from the steps of the group, as its pointer does:
+ * `1`, `anyOf`, `0`. Any other member is returned as it is.
+ */
+const toFlatMembers = ({ member, steps }: Placed, groupType: 'oneOf' | 'anyOf'): Placed[] => {
+  const inner = isRef(member) ? undefined : member[groupType]
+
+  return Array.isArray(inner)
+    ? toPlacedMembers(inner).map(placed => ({ member: placed.member, steps: [...steps, groupType, ...placed.steps] }))
+    : [{ member, steps }]
+}
+
 /** Arguments for {@link mergePairs}. */
 type MergePairsArgs = {
-  pairs: [SchemaOrReference, SchemaOrReference][]
+  pairs: [Placed, Placed][]
   /** Merges one pair of the cross product under `pairSystem`. */
   merge: (pair: [SchemaOrReference, SchemaOrReference], pairSystem: MergeSystem) => SchemaOrReference
   system: MergeSystem
@@ -90,12 +116,16 @@ type MergePairsArgs = {
  * A `$ref` that names nothing is not a contradiction, so its pair is not left
  * out for it: the `DanglingRefError` is thrown on, and `parse.danglingRefs`
  * decides (`allOfMember`).
+ *
+ * A merged pair has the steps of its two members. Keywords next to a group
+ * have no steps, so the pair of a member and those keywords has the steps of
+ * the member.
  */
-const mergePairs = ({ pairs, merge, system }: MergePairsArgs): SchemaOrReference[] => {
-  const mergeEach = (pairSystem: MergeSystem): SchemaOrReference[] =>
-    pairs.flatMap(pair => {
+const mergePairs = ({ pairs, merge, system }: MergePairsArgs): Placed[] => {
+  const mergeEach = (pairSystem: MergeSystem): Placed[] =>
+    pairs.flatMap(([first, second]) => {
       try {
-        return [merge(pair, pairSystem)]
+        return [{ member: merge([first.member, second.member], pairSystem), steps: [...first.steps, ...second.steps] }]
       } catch (error) {
         if (DanglingRefError.is(error)) {
           throw error
@@ -119,7 +149,7 @@ const mergePairs = ({ pairs, merge, system }: MergePairsArgs): SchemaOrReference
     return strict
   }
 
-  const latest = mergeEach(system).map(item => ({ item, key: JSON.stringify(item) }))
+  const latest = mergeEach(system).map(item => ({ item, key: JSON.stringify(item.member) }))
 
   return latest.filter(({ key }, index) => latest.findIndex(other => other.key === key) === index).map(({ item }) => item)
 }
@@ -194,8 +224,8 @@ export const mergeCrossProduct = ({
   system,
   groupType
 }: MergeCrossProductArgs): SchemaObject => {
-  const firstGroup = Array.isArray(first[groupType]) ? first[groupType] : [first]
-  const secondGroup = Array.isArray(second[groupType]) ? second[groupType] : [second]
+  const firstGroup = toGroupMembers(first, groupType)
+  const secondGroup = toGroupMembers(second, groupType)
 
   const mergedGroup = mergePairs({
     pairs: crossProduct(firstGroup, secondGroup),
@@ -211,12 +241,6 @@ export const mergeCrossProduct = ({
   })
 
   return {
-    [groupType]: mergedGroup.flatMap(item => {
-      if (!isRef(item) && Array.isArray(item[groupType])) {
-        return item[groupType]
-      }
-
-      return [item]
-    })
+    [groupType]: toMemberList(mergedGroup.flatMap(placed => toFlatMembers(placed, groupType)))
   }
 }

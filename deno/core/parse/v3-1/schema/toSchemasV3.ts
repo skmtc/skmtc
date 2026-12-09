@@ -30,6 +30,7 @@ import {
 import { toAdditionalPropertiesV3 } from '../object/toAdditionalPropertiesV3.ts'
 import { mergeIntersection } from '../_merge-all-of/merge-intersection.ts'
 import { collapseNullOnlyUnion, mergeUnion } from '../_merge-all-of/merge-union.ts'
+import { toMemberList, toPlacedMembers } from '@/parse/unionMemberSteps.ts'
 import { isNullOnly } from '../_merge-all-of/nullable-merge.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
@@ -152,8 +153,10 @@ const isNullTypeSchema = (member: OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaOb
 const partitionNullMember = (
   members: (OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject)[]
 ): { members: (OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject)[]; nullable: boolean } => {
-  const nonNull = members.filter(member => !isNullTypeSchema(member))
-  return { members: nonNull, nullable: nonNull.length !== members.length }
+  // Each member that stays keeps the index that it has in the document.
+  const nonNull = toPlacedMembers(members).filter(({ member }) => !isNullTypeSchema(member))
+
+  return { members: toMemberList(nonNull), nullable: nonNull.length !== members.length }
 }
 
 /**

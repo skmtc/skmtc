@@ -14,6 +14,7 @@ import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
+import { toPlacedMembers } from '@/parse/unionMemberSteps.ts'
 export type ToUnionArgs = {
   value: OpenAPIV3.SchemaObject
   members: (OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject)[]
@@ -77,14 +78,16 @@ export const toUnion = ({
     toDiscriminatorV3({ discriminator, stackTrail: st, context })
   )
 
-  const membersParsed = members.reduce<(OasFlatSchema | OasRef<'schema'>)[]>((acc, item, index) => {
+  // A member has the trail of its place in the document, and not of its index in `members`.
+  // A member that the merge changed has the step `merged` first, so its trail is the pointer of no schema.
+  const membersParsed = toPlacedMembers(members).reduce<(OasFlatSchema | OasRef<'schema'>)[]>((acc, { member: item, steps }) => {
     if (item === undefined || item === null) {
       return acc
     }
 
     return [
       ...acc,
-      stackTrail.trace(`${index}`, st =>
+      stackTrail.trace(steps, st =>
         context.extractSchema({ value: toSchemaV3({ schema: item, stackTrail: st, context }), schema: item, stackTrail: st })
       )
     ]
