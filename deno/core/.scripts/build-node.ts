@@ -11,6 +11,35 @@ import denoJson from '../deno.json' with { type: 'json' }
 // de-duplicated.
 await emptyDir('../../packages/core')
 
+/** One entry of package.json `exports`, as dnt writes it for an ES module build. */
+type ExportEntry = { import?: string; default?: string }
+
+const isExportEntry = (value: unknown): value is ExportEntry =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * Gives every export a `default` condition, the same file as `import`. dnt
+ * writes only `import` for an ES module build, so a `require` of a subpath
+ * fails with ERR_PACKAGE_PATH_NOT_EXPORTED. Tools that load ES modules
+ * through `require` hit that: Docusaurus loads plugins with jiti, which
+ * resolves the CommonJS way. Node 22.12+ can `require` an ES module, so the
+ * `default` condition is enough.
+ */
+const withDefaultCondition = (path: string): void => {
+  const packageJson = JSON.parse(Deno.readTextFileSync(path))
+  const exports: unknown = packageJson.exports
+  if (!isExportEntry(exports)) throw new Error(`${path} has no exports map`)
+  const entries = Object.values(exports)
+  if (entries.length === 0) throw new Error(`${path} has an empty exports map`)
+  for (const entry of entries) {
+    if (!isExportEntry(entry) || typeof entry.import !== 'string') {
+      throw new Error(`${path}: an export has no import condition`)
+    }
+    entry.default = entry.import
+  }
+  Deno.writeTextFileSync(path, JSON.stringify(packageJson, null, 2) + '\n')
+}
+
 await build({
   entryPoints: [
     './mod.ts',
@@ -124,7 +153,7 @@ await build({
   // ES modules only, with no import.meta polyfill: the polyfill imports
   // node:module, node:url and node:path at the top of every entry point, and
   // browser bundlers refuse those. Core's own code does not use import.meta.
-  // Every consumer of the npm package is ES modules.
+  // A `require` still loads it: see `withDefaultCondition` in postBuild.
   scriptModule: false,
   polyfills: { importMeta: false },
   shims: {
@@ -159,6 +188,8 @@ await build({
   postBuild() {
     // Copy license and readme to output package
     const outputDir = '../../packages/core'
+
+    withDefaultCondition(`${outputDir}/package.json`)
 
     try {
       const licenseContent = Deno.readTextFileSync('LICENSE')
