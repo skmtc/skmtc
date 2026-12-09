@@ -156,6 +156,14 @@ URL of a deployed stack server. When set, `skmtc generate` runs
 **remotely** against that stack instead of the local bundle — no
 local bundle is built. Leave unset for normal local generation.
 
+For a stack on skmtc-hub, use `https://{account}.skmtc.app/{stack}`, the
+production version. The API address,
+`https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}`, also
+works, and it can name an exact version. `generate` sends your hub token
+only to the API of the token's environment and to one account subdomain of
+`skmtc.app`. The URL must use `https` and have no user
+name.
+
 ### `projectKey` (top-level, optional)
 
 Accepted by the validator (`core/types/Settings.ts`'s

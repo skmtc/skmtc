@@ -545,11 +545,14 @@ document is there, `2` when the command did not run.
 }
 ```
 
-**Call a deployed stack** through the hub, at the `url` of the output:
-`https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}` (or
-`production` as the version). To generate, `POST` to that URL plus
-`/artifacts`. A private stack needs a hub token
-(`Authorization: Bearer <token>`).
+**Call a deployed stack** at its own address:
+`https://{account}.skmtc.app/{stack}`, the production version. The `url` of
+the output, `https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}`
+(or `production` as the version), also works, and it is the way to call an
+exact version. To generate, `POST` to the address plus `/artifacts`. A
+private stack needs a hub token (`Authorization: Bearer <token>`). As
+`serverUrl`, `generate` sends the token only to the API of the token's
+environment and to one account subdomain of `skmtc.app`.
 
 **Version rule.** `--version <v>` is exact: stored → exit 2. Without it,
 the `deno.json` version deploys as it is when the hub does not store it.
