@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/cli",
-  "version": "0.23.9",
+  "version": "0.23.10",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "imports": {
@@ -9,7 +9,7 @@
     "@deno/graph": "jsr:@deno/graph@0.111.0",
     "@skmtc/core": "jsr:@skmtc/core@^0.75.0",
     "@skmtc/convert": "jsr:@skmtc/convert@^0.1.21",
-    "@skmtc/server": "jsr:@skmtc/server@^0.6.23",
+    "@skmtc/server": "jsr:@skmtc/server@^0.6.24",
     "@std/yaml": "jsr:@std/yaml@^1.1.0",
     "chokidar": "npm:chokidar@^4.0.3",
     "ink": "npm:ink@^8.0.0",
