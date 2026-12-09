@@ -7,7 +7,7 @@ import * as v from 'valibot'
 import { type FileType, fileTypeToProtocol } from '@/lib/types.ts'
 import type { GenerateResponse } from '@/types/generateResponse.ts'
 import { resolveHubAuth } from '@/lib/hub-token.ts'
-import { toHubEnvFromApi } from '@/lib/hub-env.ts'
+import { toHubEnvFromServerUrl } from '@/lib/hub-env.ts'
 
 type GenerateWithServerArgs = {
   /**
@@ -41,9 +41,10 @@ const toLogLines = (value: unknown): LogLine[] | undefined => {
  *
  * Attaches the hub token (`$SKMTC_HUB_TOKEN` → `~/.skmtc/auth.json`) for
  * private stacks, but only when `stackUrl` is the API of the token's
- * environment: a token is never sent to another host. When the stored
- * sign-in cannot be refreshed, it warns and generates anonymously, so a
- * public stack still works.
+ * environment or one account subdomain of its stack server domain: a token
+ * is never sent to another host. When the stored sign-in cannot be
+ * refreshed, it warns and generates anonymously, so a public stack still
+ * works.
  */
 export const generateWithServer = async ({
   stackUrl,
@@ -60,16 +61,17 @@ export const generateWithServer = async ({
   const protocol = fileTypeToProtocol(fileType)
 
   const headers: Record<string, string> = { 'content-type': 'application/json' }
-  // A host that is no hub API never gets a token, so do not resolve (or
+  // A host that is no hub host never gets a token, so do not resolve (or
   // refresh) one for it.
-  const auth = !toHubEnvFromApi(endpointUrl.origin)
+  const serverEnv = toHubEnvFromServerUrl(endpointUrl)
+  const auth = !serverEnv
     ? undefined
     : await resolveHubAuth().catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error)
         console.warn(`Generating without a hub token: ${message}`)
         return undefined
       })
-  if (auth?.token && auth.origin === endpointUrl.origin) {
+  if (auth?.token && auth.env === serverEnv) {
     headers.authorization = `Bearer ${auth.token}`
   }
 

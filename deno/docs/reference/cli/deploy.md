@@ -288,21 +288,30 @@ Deploy failed for "my-api" at exists:
 
 ## Call a deployed stack
 
-You call a deployed stack through the hub. The `url` in the output is the
-address of the version:
+A deployed stack has its own address, on the subdomain of its account:
+
+```
+https://{account}.skmtc.app/{stack}
+```
+
+This address calls the version that the `production` alias selects. The
+`url` in the output is the API address of the version. It also works, and
+you use it to call an exact version:
 
 ```
 https://api.skmtc.dev/v1/stacks/{account}/{stack}/servers/{version}
 ```
 
-Use `production` as the version to call the version that the `production`
-alias selects. For a generation, send a `POST` request to that URL plus
+On the API address, use `production` as the version for the `production`
+alias. For a generation, send a `POST` request to the address plus
 `/artifacts`. A private stack needs a hub token in the
 `Authorization: Bearer <token>` header.
 
 To let `skmtc generate` make this request, set
 [`serverUrl`](../settings/client-json-schema.md#serverurl-top-level-optional)
-in `skmtc.config.json` to the URL without `/artifacts`.
+in `skmtc.config.json` to the address without `/artifacts`. The CLI sends
+your hub token only to the API of the token's environment and to one account
+subdomain of `skmtc.app`.
 
 ## Generate with or without attribution
 
