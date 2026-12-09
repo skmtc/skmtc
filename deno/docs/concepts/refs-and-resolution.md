@@ -227,7 +227,9 @@ version follows that version's rules:
 
 A `oneOf` or an `anyOf` with one `$ref` member reads the same as the
 one-member `allOf`, in every version. A `null` member does not count.
-It makes the reference nullable.
+It makes the reference nullable. The parser removes a `discriminator`
+next to the union and logs no issue, because one member has nothing to
+discriminate.
 
 In every version, the keywords stay on the `OasRef`, and the
 referenced model does not change. `resolve()` returns the schema at

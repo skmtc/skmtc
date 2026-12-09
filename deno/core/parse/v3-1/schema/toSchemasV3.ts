@@ -464,7 +464,10 @@ export const toSchemaV3 = ({
         // the refName. See
         // notes/openapi-3.1-webhooks-and-parser-architecture.md §3.4.
         if (isRef(soleMember)) {
-          const useSite = toUseSiteRef({ ref: soleMember, value, stackTrail, memberTrail: st, context })
+          // A union of one member has nothing to discriminate, so its
+          // `discriminator` is no keyword of the reference.
+          const { discriminator: _discriminator, ...keywords } = value
+          const useSite = toUseSiteRef({ ref: soleMember, value: keywords, stackTrail, memberTrail: st, context })
 
           if (useSite) {
             return useSite
@@ -555,7 +558,10 @@ export const toSchemaV3 = ({
         // See the oneOf branch: a single `$ref` carrying a hoisted `nullable`
         // sets `nullable` on the OasRef node itself.
         if (isRef(soleMember)) {
-          const useSite = toUseSiteRef({ ref: soleMember, value, stackTrail, memberTrail: st, context })
+          // A union of one member has nothing to discriminate, so its
+          // `discriminator` is no keyword of the reference.
+          const { discriminator: _discriminator, ...keywords } = value
+          const useSite = toUseSiteRef({ ref: soleMember, value: keywords, stackTrail, memberTrail: st, context })
 
           if (useSite) {
             return useSite

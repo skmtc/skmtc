@@ -348,6 +348,27 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         assertEquals(issues, [])
       }
     })
+
+    Deno.test(`${openapi} a \`discriminator\` next to an ${group} of one $ref: the reference, and no issue`, () => {
+      // The trap: the `discriminator` went to the keywords of the reference, which do not take it.
+      const { alone, after } = toBoth(openapi, {
+        components: {
+          schemas: {
+            Holder: { [group]: [ref('A')], discriminator: { propertyName: 'kind' } },
+            A: { ...toObject({ kind: text }), required: ['kind'] }
+          }
+        }
+      })
+
+      for (const { schemas, keys, issues } of [alone, after]) {
+        const holder = schemas.Holder
+
+        assert(holder?.isRef(), 'not a reference')
+        assertEquals(holder.refName, 'A')
+        assertEquals(keys, ['A', 'Holder'])
+        assertEquals(issues, [])
+      }
+    })
   }
 
   Deno.test(`${openapi} a union with \`type\` next to it and a member $ref that names nothing: one DANGLING_REF, and the union is removed`, () => {
