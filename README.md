@@ -20,14 +20,20 @@
 
 Skmtc generates source code from an OpenAPI document. You install generators
 the way you install packages. Each generator writes one kind of code, such as
-types, validators, query hooks, mock handlers, forms or server routes.
+types, validators, query hooks, mock handlers, forms or server routes, and
+together they write one body of code.
 
-- **Generators build on each other.** A query hook imports the validator that
-  another generator wrote, so the generated files agree. Change the OpenAPI
-  document, generate again, and each file follows.
-- **You can edit a generator.** A generator is TypeScript source. `skmtc clone`
-  copies it into your project, and you change the code it writes: names, file
-  paths, or the output itself.
+- **Generators build on each other.** A form uses a query hook. The hook uses
+  a Zod schema and a type. Each generator asks for the code it needs by name.
+  Skmtc writes that code once and adds the imports. You set no order and
+  write no glue code.
+- **One install gives the full chain.** Install the form generator alone, and
+  one run writes the forms, the hooks they call, the schemas they validate
+  with and the types they share.
+- **Change one generator, and the rest follow.** A generator is TypeScript
+  source, and `skmtc clone` copies it into your project. Change a name or a
+  file path there, and each generator that uses that code imports the new
+  name.
 - **Many languages.** Released generators write TypeScript, Python, Go, Java
   and Rust. See [Languages and generators](deno/docs/reference/languages.md).
 - **Made for coding agents.** The CLI carries its own guide (`skmtc guide`),
@@ -138,7 +144,7 @@ explains each step.
 The commands above write 27 files for the Petstore document. Two of them,
 shown here after Prettier:
 
-`src/generated/types/pet.generated.ts`, from `@skmtc/gen-zod`:
+`src/generated/types/pet.generated.ts`:
 
 ```ts
 import { z } from 'zod'
@@ -168,8 +174,7 @@ export type Pet = {
 }
 ```
 
-`src/generated/services/useGetApiPetPetId.generated.ts`, from
-`@skmtc/gen-tanstack-query-fetch-zod`:
+`src/generated/services/useGetApiPetPetId.generated.ts`:
 
 ```ts
 import { pet } from '@/types/pet.generated.ts'
@@ -200,25 +205,88 @@ export const useGetApiPetPetId = ({ petId }: UseGetApiPetPetIdArgs) => {
 }
 ```
 
-The hook parses the response with the `pet` schema of the first file. The
-query generator did not write a schema of its own: it asked for the one that
-`@skmtc/gen-zod` writes.
+You installed two generators, and three wrote these two files:
 
-### Change the generated code
+- The `pet` schema is from `@skmtc/gen-zod`.
+- The hook is from `@skmtc/gen-tanstack-query-fetch-zod`. It wrote no schema
+  of its own. It asked for `pet` by name, and Skmtc added the import.
+- The `Pet` type is from `@skmtc/gen-typescript`. The query generator brought
+  that generator, and asked it for the types of its hooks.
+
+### Generators build on each other
+
+A generator does not write each thing it needs. It asks another generator for
+a piece of code and uses it by name. Skmtc writes each piece once and adds
+the import where it is used. You set no order: the same generators give the
+same files in any order.
+
+The requests go as deep as the generators do. In a new project, install only
+the form generator:
+
+```bash
+skmtc install @skmtc/gen-shadcn-form petstore
+```
+
+It brings `@skmtc/gen-tanstack-query-supabase-zod`, `@skmtc/gen-zod` and
+`@skmtc/gen-typescript`. One run then writes five forms for the Petstore
+document, the hook that each form calls, and the schemas and types that they
+share. Part of `forms/CreatePetForm.generated.tsx`:
+
+```tsx
+import { type Pet, pet } from '@/types/pet.generated.ts'
+import { useCreateApiPet } from '@/services/useCreateApiPet.generated.ts'
+// ...
+
+export const CreatePetForm = (props: CreatePetFormProps) => {
+  const form = useForm<Required<Pet>>({
+    resolver: zodResolver(pet.required()),
+    defaultValues: props.defaultValues
+  })
+
+  const lens = useLens(form)
+
+  const mutator = useCreateApiPet()
+  // ...
+```
+
+The form generator wrote none of `Pet`, `pet` and `useCreateApiPet`. Each is
+from a different generator.
+[Definitions and files](deno/docs/concepts/definitions-and-files.md) says how
+this works.
+
+### Change one generator, and the rest follow
 
 Do not edit a generated file: the next `skmtc generate` writes it again. To
 change what a generator writes, clone the generator into the project and edit
-its source:
+its source. In the project of [Set up yourself](#set-up-yourself):
 
 ```bash
-# Copy the source of the generator into .skmtc/petstore/gen-zod/
-skmtc clone petstore -g @skmtc/gen-zod
-
-# Edit a file in .skmtc/petstore/gen-zod/src/, then generate again
-skmtc generate petstore
+# Copy the source of the generator into .skmtc/petstore/gen-typescript/
+skmtc clone petstore -g @skmtc/gen-typescript
 ```
 
-`generate` then runs your copy and not the published generator.
+One function in `src/base.ts` of the copy makes the name of each type. Add
+`Dto` to the names:
+
+```ts
+toIdentifierName({ ref, enrichments }): string {
+  return enrichments.subject?.name ?? sanitize(`${capitalize(camelCase(ref.refName))}Dto`, { type: 'type' }).name
+},
+```
+
+Run `skmtc generate petstore` again. You did not touch the query generator,
+and its hook of `POST /pet` now starts with these lines:
+
+```ts
+import type { PetDto } from '@/types/petDto.generated.ts'
+import { pet } from '@/types/pet.generated.ts'
+import { useMutation, useQueryClient, UseMutationOptions } from '@tanstack/react-query'
+
+export type UseCreateApiPetArgs = { body: PetDto }
+```
+
+The new name, the new file and the import are in each file that uses the
+type. `generate` runs your copy and not the published generator.
 [Clone a generator to change the code it writes](https://docs.skmtc.dev/docs/clone-a-generator)
 has each step, and
 [Clone vs install](deno/docs/concepts/clone-vs-install.md) says when to clone.
@@ -249,7 +317,9 @@ The setup prompt above runs the second form. The sources are in
 ## Generators
 
 Each generator is a package on [JSR](https://jsr.io/@skmtc). Its source is in
-[skmtc/skmtc-generators](https://github.com/skmtc/skmtc-generators).
+[skmtc/skmtc-generators](https://github.com/skmtc/skmtc-generators). A
+generator brings the generators that it builds on, so you install only the
+ones whose output you want.
 
 | Output | Generators |
 | --- | --- |
