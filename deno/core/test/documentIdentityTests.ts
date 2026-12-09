@@ -3,17 +3,23 @@
  * each read of an entry gives the same object or a new copy. These tests run
  * each document in three forms, as parsed JSON, deep-frozen, and as a
  * document that gives a new copy of each entry of `paths` and
- * `components.*` on every read, with and without `onArtifact`.
+ * `components.*` on every read. Each form runs with and without `onArtifact`:
+ * a run with `onArtifact` builds operations and component schemas again from
+ * the input document, so it reads each entry more than once.
  *
  * One test file for each of OpenAPI 3.0, 3.1 and 3.2 registers these tests
  * (`run/toArtifacts.documentIdentity.v3-*.test.ts`). `deno test --parallel`
  * runs files side by side and the tests of one file in turn, so one file for
  * all three versions took as long as the three together.
+ *
+ * Each test file also names the large fixtures it runs. A large fixture runs
+ * under one version only, because its runs take most of the time of a file.
+ * The other fixtures run under every version.
  */
 import { assert, assertEquals } from '@std/assert'
 import { parse as parseYaml } from '@std/yaml'
 import type { OpenAPIV3 } from 'openapi-types'
-import { assertSameBothWays, run, toDocument, toIssues } from '@/test/dumpRun.ts'
+import { run, runBothWays, toDocument, toIssues, type Issue } from '@/test/dumpRun.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 
@@ -67,14 +73,11 @@ const forms: Form[] = [
   { label: 'a new copy on each read', toForm: toFreshDocument }
 ]
 
-type Outcome = { files: Record<string, string>; issues: ReturnType<typeof toIssues> }
+type Outcome = { files: Record<string, string>; issues: Issue[] }
 
 /** Each form of `document`, run with and without `onArtifact`: the files and issues of each. */
 const toOutcomes = (document: OpenAPIV3.Document): Outcome[] =>
-  forms.map(({ toForm }) => ({
-    files: assertSameBothWays({ document: toForm(document) }),
-    issues: toIssues(run({ document: toForm(document) }))
-  }))
+  forms.map(({ toForm }) => runBothWays({ document: toForm(document) }))
 
 /** Checks that every form of `document` gives the files and issues of the first. Returns those files. */
 const assertSameInEachForm = (document: OpenAPIV3.Document): Record<string, string> => {
@@ -233,10 +236,14 @@ const registerObjectCycleTests = (openapi: string) => {
   })
 }
 
-const fixtures = ['cf-cycle.json', 'cloudflare.json', 'deno.json', 'openrouter.yaml', 'petstore.json', 'remote-com.json', 'stripe.json']
+// Run under every version.
+const fixtures = ['cf-cycle.json', 'deno.json', 'openrouter.yaml', 'petstore.json', 'remote-com.json']
 
-const registerFixtureTests = (openapi: string) => {
-  for (const fileName of fixtures) {
+/** A fixture that one run takes seconds to read. A test file names the ones it runs. */
+export type LargeFixture = 'cloudflare.json' | 'stripe.json'
+
+const registerFixtureTests = (openapi: string, largeFixtures: LargeFixture[]) => {
+  for (const fileName of [...fixtures, ...largeFixtures]) {
     const fixture = readFixture(fileName)
 
     Deno.test(`${openapi} ${fileName} gives the same files and issues in each form of the document`, () => {
@@ -274,13 +281,14 @@ const fixtureOrders: ((names: string[]) => string[])[] = [
 ]
 
 /** Issues in an order that does not depend on the order of the document's entries. */
-const toSortedIssues = (issues: ReturnType<typeof toIssues>) =>
+const toSortedIssues = (issues: Issue[]) =>
   issues.map(issue => JSON.stringify(issue)).sort()
 
 /** Checks that every form of each document gives the files and the issues, in any order, of `expected`. */
 const assertSameInAnyOrder = (expected: OpenAPIV3.Document, documents: OpenAPIV3.Document[]) => {
-  const files = assertSameBothWays({ document: expected })
-  const issues = toSortedIssues(toIssues(run({ document: expected })))
+  const first = runBothWays({ document: expected })
+  const files = first.files
+  const issues = toSortedIssues(first.issues)
 
   documents.forEach(document => {
     toOutcomes(document).forEach((outcome, index) => {
@@ -306,10 +314,13 @@ const registerOrderTests = (openapi: string) => {
   })
 }
 
-/** Registers the document identity tests for a document labeled `openapi`, such as `3.1.0`. */
-export const registerDocumentIdentityTests = (openapi: string): void => {
+/**
+ * Registers the document identity tests for a document labeled `openapi`, such
+ * as `3.1.0`, with the large fixtures that run under that version.
+ */
+export const registerDocumentIdentityTests = (openapi: string, largeFixtures: LargeFixture[] = []): void => {
   registerCycleTests(openapi)
   registerObjectCycleTests(openapi)
-  registerFixtureTests(openapi)
+  registerFixtureTests(openapi, largeFixtures)
   registerOrderTests(openapi)
 }
