@@ -3,6 +3,7 @@ import type { GetRefFn, NormalizeFn, SchemaOrReference, SchemaObject, MergeSyste
 import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 type MergeUnionArgs = {
   schema: SchemaObject
@@ -137,6 +138,44 @@ const mergePairs = ({ pairs, merge, system }: MergePairsArgs): SchemaOrReference
   return latest.filter(({ key }, index) => latest.findIndex(other => other.key === key) === index).map(({ item }) => item)
 }
 
+type MergePairArgs = {
+  first: SchemaOrReference
+  second: SchemaOrReference
+  getRef: GetRefFn
+  normalize: NormalizeFn
+  system: MergeSystem
+}
+
+/**
+ * The merge of one pair of the cross product. A member that is a `$ref`
+ * stays that `$ref` when the merge is equal to its target, as the
+ * merge reads it: `type: object`
+ * next to a `oneOf` of objects changes no member. The union then refers to
+ * the component, and the parser does not make a copy of it under a second
+ * key. A member that the merge changes is a new schema, and is returned.
+ */
+const mergePair = ({ first, second, getRef, normalize, system }: MergePairArgs): SchemaOrReference => {
+  // Each target that the merge reads, by its `$ref`. A second read of a
+  // `$ref` that names nothing would log its warning again.
+  const targets = new Map<string, SchemaObject>()
+
+  const merged = mergeSchemasOrRefs({
+    first,
+    second,
+    getRef: ref => {
+      const target = getRef(ref)
+
+      targets.set(ref.$ref, normalize(target))
+
+      return target
+    },
+    normalize,
+    system
+  })
+
+  return [first, second].filter(isRef).find(ref => isDeepEqual(merged, targets.get(ref.$ref))) ?? merged
+}
+
 export const mergeCrossProduct = ({
   first,
   second,
@@ -171,7 +210,7 @@ export const mergeCrossProduct = ({
         throw new Error('Cannot merge schemas: a member has another type than the reference')
       }
 
-      return mergeSchemasOrRefs({ first: firstItem, second: secondItem, getRef, normalize, system: pairSystem })
+      return mergePair({ first: firstItem, second: secondItem, getRef, normalize, system: pairSystem })
     },
     system
   })

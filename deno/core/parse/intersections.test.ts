@@ -113,8 +113,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(at(object, 'type'), 'object')
     assertEquals(dashboard, '#/components/schemas/DashboardWidget')
-    // The members that do not lead back merge, as they always did.
-    assertEquals(at(members, 0, 'properties', 'Widget0', 'type'), 'string')
+    // The keyword changes no member that does not lead back: each one is a ref to its component (#679).
+    assertEquals(at(members, 0), ref('Widget0'))
     assertEquals(issues.filter(({ level }) => level === 'error'), [])
   })
 
