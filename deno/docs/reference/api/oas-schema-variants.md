@@ -249,7 +249,6 @@ class OasString {
   oasType: 'schema'
   type: 'string'
   enums: Maybe<Nullable extends true ? (string | null)[] : string[]>   // nothing when left out: any string
-  const: Maybe<Nullable extends true ? string | null : string>         // nothing when the schema has no const
   format: Maybe<string>        // 'date', 'date-time', 'email', 'uri', etc.; nothing when left out
   pattern: Maybe<string>       // nothing when left out
   minLength: Maybe<number>     // nothing when left out; 0 is a limit
@@ -269,17 +268,6 @@ objects, and `0` is a limit.
 holds a `null` member or not. Only a nullable schema can hold a `null`
 member. On a schema that is not nullable, the parser removes a `null`
 member and logs an `INVALID_ENUM` warning.
-
-`const` holds the value of the schema's `const` keyword (OpenAPI 3.1 and
-3.2). A `const` also sets `enums` to that one value, so a generator that reads
-only `enums` still sees it. Read `const` to tell "always this value" from a
-one-value enum. A 3.0 one-value `enum` leaves `const` as `nothing`.
-
-A `const` with no `type` gives the class of its value: a string, a boolean, an integer
-or a number. A `null`, object or array `const` with no `type` gives an
-`OasUnknown` that holds it in `const`. `OasInteger`, `OasNumber`,
-`OasBoolean`, `OasArray` and `OasObject` hold `const` in the same way.
-`OasUnion` and `OasIntersection` have no `const`.
 
 ### `OasInteger` and `OasNumber`
 

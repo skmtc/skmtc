@@ -27,8 +27,6 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   default: Maybe<Nullable extends true ? number | null : number>
   /** Array of allowed enum values */
   enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
-  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
-  const?: Maybe<Nullable extends true ? number | null : number>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the integer */
@@ -74,7 +72,6 @@ export class OasInteger<
     description: nothing,
     format: nothing,
     default: nothing,
-    const: nothing,
     enums: nothing,
     example: nothing,
     examples: nothing,
@@ -112,13 +109,6 @@ export class OasInteger<
    * An array of allowed values for the integer.
    */
   enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
-  /**
-   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
-   * value the schema allows. `nothing` when the schema has no `const`. A
-   * `const` also sets `enums` to that one value, so a one-value `enums` is not
-   * always a `const`: a 3.0 one-value `enum` leaves `const` as `nothing`.
-   */
-  const: Maybe<Nullable extends true ? number | null : number>
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>
   /**
@@ -181,7 +171,6 @@ export class OasInteger<
     this.nullable = fields.nullable
     this.format = fields.format
     this.enums = fields.enums
-    this.const = fields.const ?? nothing
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.examples = fields.examples ?? nothing
@@ -226,7 +215,6 @@ export class OasInteger<
       nullable,
       format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),
-      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isIntegerValue, nullable)).or(this.const),
       multipleOf: Maybe.fromUndefined(ref?.multipleOf).or(this.multipleOf),
       maximum: Maybe.fromUndefined(ref?.maximum).or(this.maximum),
       exclusiveMaximum: ref?.exclusiveMaximum ?? this.exclusiveMaximum,

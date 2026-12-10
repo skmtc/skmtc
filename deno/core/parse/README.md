@@ -86,7 +86,7 @@ wire form into it.
 | Nullable union | `nullable` keyword on the combinator | `{type:'null'}` member folded out → IR `nullable` | ✅ done |
 | Nullable `$ref` | `oneOf:[{$ref}], nullable:true` → nullable `OasRef` | `oneOf:[{$ref},{type:'null'}]` → nullable `OasRef` | ✅ done |
 | Pure null (`type:'null'` / `['null']`) | n/a | falls through to `OasUnknown` — no `OasNull` IR node yet | ⏳ gap |
-| Literal (`const`) | single-`enum`; IR `const` stays `nothing` | `const:X` → IR `const` X, and `enum:[X]` → leaf. With no `type`, the leaf comes from the value; `null`, an object or an array gives `OasUnknown` | ✅ done |
+| Literal (`const`) | single-`enum` | `const:X` → `enum:[X]` → leaf | ✅ done |
 | `exclusiveMin/Max` | boolean (+ `minimum`) | numeric bound → boolean + `minimum`/`maximum` | ✅ done |
 | Schema `examples` | `example` (singular); `examples` is an unexpected property | `examples` array → every entry in IR `examples`, and `examples[0]` as IR `example` when the schema has no `example` | ✅ done |
 | Binary / base64 string | `format: binary`/`byte` | `contentMediaType: application/octet-stream` → `format: binary`; `contentEncoding: base64` → `format: byte` | ✅ done |

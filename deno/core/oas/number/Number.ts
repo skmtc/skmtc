@@ -32,8 +32,6 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   examples?: Maybe<JsonValue[]>
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
   enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
-  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
-  const?: Maybe<Nullable extends true ? number | null : number>
   /** The format of the number (float or double precision) */
   format: Maybe<'float' | 'double'>
   /** Value must be a multiple of this number */
@@ -74,7 +72,6 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     default: nothing,
     example: nothing,
     examples: nothing,
-    const: nothing,
     enums: nothing,
     format: nothing,
     multipleOf: nothing,
@@ -123,13 +120,6 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
    * An array of allowed values for the number.
    */
   enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
-  /**
-   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
-   * value the schema allows. `nothing` when the schema has no `const`. A
-   * `const` also sets `enums` to that one value, so a one-value `enums` is not
-   * always a `const`: a 3.0 one-value `enum` leaves `const` as `nothing`.
-   */
-  const: Maybe<Nullable extends true ? number | null : number>
   /**
    * The format of the number.
    */
@@ -183,7 +173,6 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.example = fields.example
     this.examples = fields.examples ?? nothing
     this.enums = fields.enums
-    this.const = fields.const ?? nothing
     this.format = fields.format
     this.multipleOf = fields.multipleOf
     this.maximum = fields.maximum
@@ -225,7 +214,6 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
       nullable,
       default: Maybe.fromUndefined(toSiblingValue(ref?.default, isNumberValue, nullable)).or(this.default),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isNumberValue, nullable)).or(this.enums),
-      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isNumberValue, nullable)).or(this.const),
       format: isNumberFormat(ref?.format) ? new Present(ref.format) : this.format,
       multipleOf: Maybe.fromUndefined(ref?.multipleOf).or(this.multipleOf),
       maximum: Maybe.fromUndefined(ref?.maximum).or(this.maximum),

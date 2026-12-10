@@ -223,8 +223,7 @@ const withoutContradictions = ({ first, second, normalize, replaced }: WithoutCo
   const contradictions: Contradiction[] = [
     { check: checkReadOnlyWriteOnlyConflicts, keywords: ['readOnly', 'writeOnly'] },
     { check: checkFormatConflicts, keywords: ['format'] },
-    // A `const` goes with the `enum` that `normalizeSchemaShape` made from it.
-    { check: checkEnumConflicts, keywords: ['enum', 'const'] },
+    { check: checkEnumConflicts, keywords: ['enum'] },
     { check: checkNumberConstraintsConflicts, keywords: ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'] },
     { check: (a, b) => checkArrayItemTypeConflicts(a, b, normalize), keywords: ['items'] }
   ]

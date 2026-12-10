@@ -1,4 +1,4 @@
-import { isJsonValue, isNonNullJsonValue, type JsonValue } from '@/types/JsonValue.ts'
+import { isNonNullJsonValue } from '@/types/JsonValue.ts'
 import { Maybe } from '@/dsl/Nothing.ts'
 import { parseExample } from '@/parse/v3-2/_helpers/parseExample.ts'
 import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
@@ -16,15 +16,6 @@ export type ToUnknownArgs = {
 }
 
 export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnknown => {
-  const { const: unparsedConst, enum: unparsedEnum, ...withoutConst }: OpenAPIV3.SchemaObject & { const?: unknown } =
-    value
-  const hasConst = 'const' in value
-
-  // `normalizeSchemaShape` set `enum` to the one value of a `const`, so it says
-  // nothing more. With no `const`, an `enum` stays, to be reported.
-  const keywords: OpenAPIV3.SchemaObject =
-    hasConst || unparsedEnum === undefined ? withoutConst : { ...withoutConst, enum: unparsedEnum }
-
   const {
     type: _type,
     title,
@@ -33,9 +24,7 @@ export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnk
     examples: unparsedExamples,
     nullable,
     ...skipped
-  }: OpenAPIV3.SchemaObject & { examples?: unknown } = keywords
-
-  const constValue = hasConst ? parseUnknownConst({ value: unparsedConst, parent: value, context, stackTrail }) : undefined
+  }: OpenAPIV3.SchemaObject & { examples?: unknown } = value
 
   const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
 
@@ -68,38 +57,9 @@ export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnk
           nullable,
           extensionFields,
           example: Maybe.fromUndefined(example),
-          examples: Maybe.fromUndefined(examples),
-          const: Maybe.fromUndefined(constValue)
+          examples: Maybe.fromUndefined(examples)
         },
         context
       )
   )
-}
-
-type ParseUnknownConstArgs = {
-  value: unknown
-  parent: unknown
-  context: ParseContextType
-  stackTrail: StackTrail
-}
-
-/**
- * The `const` of a schema with no type: any JSON value, `null` too. A value
- * that is not JSON is removed, as `parseEnum` removes an enum member.
- */
-const parseUnknownConst = ({ value, parent, context, stackTrail }: ParseUnknownConstArgs): JsonValue | undefined => {
-  if (isJsonValue(value)) {
-    return value
-  }
-
-  context.logIssue({
-    key: 'const',
-    level: 'warning',
-    message: `Removed invalid const. Expected a JSON value, got: ${value}`,
-    parent,
-    stackTrail,
-    type: 'INVALID_ENUM'
-  })
-
-  return undefined
 }

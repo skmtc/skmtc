@@ -9,7 +9,6 @@ import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseEnum } from '../_helpers/parseEnum.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
 import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
-import { parseConst } from '@/parse/v3-2/_helpers/parseConst.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import * as v from 'valibot'
@@ -93,10 +92,7 @@ export const toArray = ({ value, context, stackTrail }: ToArrayArgs): OasArray =
 
   const examples = parseExamples({ value: unparsedExamples, parent: valueWithoutNullable, context, stackTrail })
 
-  const { const: unparsedConst, ...valueWithoutConst }: typeof valueWithoutExamples & { const?: unknown } =
-    valueWithoutExamples
-
-  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutConst
+  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutExamples
 
   const example = parseExample({
     value: unparsedExample,
@@ -120,9 +116,6 @@ export const toArray = ({ value, context, stackTrail }: ToArrayArgs): OasArray =
     toMessage: item => `Removed invalid enum. Expected "array", got: ${item}`
   })
 
-  // `normalizeSchemaShape` set `enum` to the one value of a `const`, so it is checked as the enum is.
-  const constValue = parseConst({ value: unparsedConst, enums, check: isArray })
-
   const { default: unparsedDefaultValue, ...valueWithoutDefault } = valueWithoutEnums
 
   const defaultValue = parseDefault({
@@ -140,7 +133,6 @@ export const toArray = ({ value, context, stackTrail }: ToArrayArgs): OasArray =
     nullable,
     example,
     examples,
-    const: constValue,
     enums,
     defaultValue,
     stackTrail,
@@ -157,8 +149,6 @@ type ToParsedArrayArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
-  /** The schema\'s `const`, parsed; left out when it has none. */
-  const?: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
   /** The schema's `examples` entries, parsed; left out when it has none. */
   examples?: JsonValue[]
   enums: (Nullable extends true ? (unknown[] | null)[] : unknown[]) | undefined
@@ -171,7 +161,6 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
   nullable,
   example,
   examples,
-  const: constValue,
   enums,
   defaultValue,
   value
@@ -223,7 +212,6 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
           extensionFields,
           example: Maybe.fromUndefined(example),
           examples: Maybe.fromUndefined(examples),
-          const: Maybe.fromUndefined(constValue),
           uniqueItems,
           maxItems: Maybe.fromUndefined(maxItems),
           minItems: Maybe.fromUndefined(minItems),

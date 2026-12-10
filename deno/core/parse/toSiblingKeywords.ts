@@ -10,8 +10,8 @@ import * as v from 'valibot'
 
 /**
  * The checks the type parsers make (`oasStringData`, `oasNumberData`, …) on
- * the keywords that do not depend on the target's type. `default`, `enum`,
- * `const` and `example` do, so `clone` checks them once the target is known.
+ * the keywords that do not depend on the target's type. `default`, `enum`
+ * and `example` do, so `clone` checks them once the target is known.
  */
 const SIBLING_CHECKS = {
   title: v.string(),
@@ -46,12 +46,6 @@ type ToSiblingKeywordsArgs = {
    * `keywords`, where it is reported as a keyword no schema has.
    */
   examples?: JsonValue[]
-  /**
-   * The `const` next to the member (3.1 and 3.2), taken out of `keywords` the
-   * same way. `null` is a value; `undefined` is none. Its type depends on the
-   * target's, so `clone` checks it.
-   */
-  const?: unknown
   /** `keywords.properties`, parsed by the caller's version of the parser. */
   properties: Record<string, OasFlatSchema | OasRef<'schema'>> | undefined
   /** `keywords.additionalProperties`, parsed the same way. */
@@ -74,7 +68,6 @@ type ToSiblingKeywordsArgs = {
 export const toSiblingKeywords = ({
   keywords,
   examples,
-  const: constValue,
   properties,
   additionalProperties,
   stackTrail,
@@ -164,7 +157,6 @@ export const toSiblingKeywords = ({
     deprecated: checked('deprecated', deprecated),
     example,
     examples,
-    const: constValue,
     default: defaultValue,
     enums: Array.isArray(enums) ? enums : undefined,
     extensionFields: isEmpty(extensionFields) ? undefined : extensionFields,

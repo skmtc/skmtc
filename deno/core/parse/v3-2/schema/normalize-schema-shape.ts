@@ -1,5 +1,4 @@
 import type { OpenAPIV3 } from 'openapi-types'
-import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import {
   toMaximum,
   toMinimum,
@@ -64,11 +63,9 @@ const normalizeTypeArray = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObj
 
 /**
  * OpenAPI 3.1 `const: X` is the single-value form of `enum` (3.0 expresses a
- * literal as a one-element `enum`). Set `enum` to `[X]` so the enum-aware leaf
- * parsers check and keep it: a 3.0 `enum:[X]` and a 3.1 `const:X` give the
- * same `enums`. `const` stays too, and the leaf parsers keep it in `const`.
- * A `const` wins over an `enum` next to it. Idempotent: once `enum` is `[X]`,
- * the schema comes back as the same object.
+ * literal as a one-element `enum`). Rewrite it so the existing enum-aware leaf
+ * parsers handle it; matches down-convert's `convertConstToEnum`, so a 3.0
+ * `enum:[X]` and a 3.1 `const:X` land on the same IR.
  */
 const normalizeConst = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject => {
   if (!('const' in schema)) {
@@ -77,14 +74,9 @@ const normalizeConst = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject 
 
   // `const` is a 3.1 keyword the 3.0-typed SchemaObject does not model; read
   // it via an annotated destructure rather than a cast.
-  const { const: constValue }: OpenAPIV3.SchemaObject & { const?: unknown } = schema
-  const enums: unknown = schema.enum
+  const { const: constValue, ...rest }: OpenAPIV3.SchemaObject & { const?: unknown } = schema
 
-  if (Array.isArray(enums) && enums.length === 1 && isDeepEqual(enums[0], constValue)) {
-    return schema
-  }
-
-  return { ...schema, enum: [constValue] }
+  return { ...rest, enum: [constValue] }
 }
 
 /**

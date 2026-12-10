@@ -66,8 +66,6 @@ export type SiblingKeywords = {
   examples?: JsonValue[]
   default?: unknown
   enums?: unknown[]
-  /** The `const` next to the reference (3.1 and 3.2). `null` is a value; `undefined` is none. */
-  const?: unknown
   extensionFields?: Record<string, unknown>
   format?: string
   minLength?: number
@@ -103,7 +101,6 @@ const NUMERIC: SiblingKeyword[] = [
   'deprecated',
   'default',
   'enums',
-  'const',
   'format',
   'multipleOf',
   'minimum',
@@ -123,22 +120,21 @@ const OBJECT_KEYWORDS: SiblingKeyword[] = [
 
 /** The keywords each schema class's `clone` takes: the fields its type has, and {@link OBJECT_KEYWORDS} for an intersection. */
 export const SIBLINGS_BY_TYPE: Record<OasSchema['type'], SiblingKeyword[]> = {
-  string: [...DESCRIBING, 'deprecated', 'default', 'enums', 'const', 'format', 'minLength', 'maxLength', 'pattern'],
+  string: [...DESCRIBING, 'deprecated', 'default', 'enums', 'format', 'minLength', 'maxLength', 'pattern'],
   number: [...DESCRIBING, ...NUMERIC],
   integer: [...DESCRIBING, ...NUMERIC],
-  boolean: [...DESCRIBING, 'deprecated', 'default', 'enums', 'const'],
-  array: [...DESCRIBING, 'deprecated', 'default', 'enums', 'const', 'minItems', 'maxItems', 'uniqueItems'],
+  boolean: [...DESCRIBING, 'deprecated', 'default', 'enums'],
+  array: [...DESCRIBING, 'deprecated', 'default', 'enums', 'minItems', 'maxItems', 'uniqueItems'],
   object: [
     ...DESCRIBING,
     'deprecated',
     'default',
     'enums',
-    'const',
     ...OBJECT_KEYWORDS
   ],
   union: [...DESCRIBING, 'default'],
   intersection: [...DESCRIBING, 'deprecated', 'default', ...OBJECT_KEYWORDS],
-  unknown: [...DESCRIBING, 'const']
+  unknown: DESCRIBING
 }
 
 /** Every keyword `clone` can apply, for any type. */
@@ -163,7 +159,6 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   examples: over?.examples ?? base.examples,
   default: firstDefined(over?.default, base.default),
   enums: over?.enums ?? base.enums,
-  const: firstDefined(over?.const, base.const),
   extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined
     ? undefined
     : { ...base.extensionFields, ...over?.extensionFields },
@@ -193,7 +188,6 @@ export const hasSiblingKeywords = (siblings: SiblingKeywords): boolean =>
 /** The keywords that change which values a site accepts, not only how it is described. */
 const VALUE_KEYWORDS: SiblingKeyword[] = [
   'enums',
-  'const',
   'format',
   'minLength',
   'maxLength',
@@ -269,8 +263,8 @@ export const changesValues = (copy: OasSchema, target: OasSchema, siblings: Sibl
  * The keywords next to a reference that `clone` leaves out for `target`, by
  * their names in the document: one its type does not have (`minLength` next
  * to an array), a `type` that disagrees with the target's, and an `example`,
- * `default`, `enum`, `const` or `format` whose value does not fit. `nullable` says
- * whether the site takes `null` among the `enum` members and as the `const`. The engine behind
+ * `default`, `enum` or `format` whose value does not fit. `nullable` says
+ * whether the site takes `null` among the `enum` members. The engine behind
  * `OasRef.toSkippedSiblings`.
  */
 export const toSkippedSiblings = (
@@ -296,8 +290,6 @@ export const toSkippedSiblings = (
         return !fits(value)
       case 'enums':
         return !Array.isArray(value) || !value.every(item => fits(item) || (nullable === true && item === null))
-      case 'const':
-        return !(fits(value) || (nullable === true && value === null))
       case 'format':
         return !fitsFormat(target.type, value)
       default:

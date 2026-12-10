@@ -28,8 +28,6 @@ export type StringFields<Nullable extends boolean | undefined> = {
   pattern: Maybe<string>
   /** Array of allowed enum values */
   enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
-  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
-  const?: Maybe<Nullable extends true ? string | null : string>
   /** Maximum length constraint */
   maxLength: Maybe<number>
   /** Minimum length constraint */
@@ -68,7 +66,6 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     format: nothing,
     default: nothing,
     pattern: nothing,
-    const: nothing,
     enums: nothing,
     maxLength: nothing,
     minLength: nothing,
@@ -101,13 +98,6 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    * An array of allowed values for the string.
    */
   enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
-  /**
-   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
-   * value the schema allows. `nothing` when the schema has no `const`. A
-   * `const` also sets `enums` to that one value, so a one-value `enums` is not
-   * always a `const`: a 3.0 one-value `enum` leaves `const` as `nothing`.
-   */
-  const: Maybe<Nullable extends true ? string | null : string>
   /**
    * The maximum length of the string.
    */
@@ -163,7 +153,6 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.description = fields.description
     this.format = fields.format
     this.enums = fields.enums
-    this.const = fields.const ?? nothing
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
@@ -206,7 +195,6 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
       examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       format: Maybe.fromUndefined(ref?.format).or(this.format),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
-      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isStringValue, nullable)).or(this.const),
       nullable,
       maxLength: Maybe.fromUndefined(ref?.maxLength).or(this.maxLength),
       minLength: Maybe.fromUndefined(ref?.minLength).or(this.minLength),
