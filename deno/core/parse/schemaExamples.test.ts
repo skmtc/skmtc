@@ -172,6 +172,28 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Site', 'UNEXPECTED_PROPERTY'), [])
   })
 
+  Deno.test(`${openapi}: a kept intersection takes examples with the null example of a nullable member`, () => {
+    const { get, issuesAt } = parseDocument(openapi, {
+      Node: {
+        allOf: [
+          { $ref: '#/components/schemas/Base' },
+          {
+            type: ['object', 'null'],
+            properties: { child: { $ref: '#/components/schemas/Node' } },
+            examples: [null, { child: null }]
+          }
+        ]
+      },
+      Base: { type: 'object', properties: { next: { $ref: '#/components/schemas/Node' } } }
+    })
+    const node = get('Node')
+
+    assert(node.type === 'intersection')
+    assertEquals(node.example, new Present(null))
+    assertEquals(node.examples, new Present([null, { child: null }]))
+    assertEquals(issuesAt('Node', 'INVALID_EXAMPLE'), [])
+  })
+
   Deno.test(`${openapi}: a parse-then-print round trip keeps every entry of examples`, () => {
     const first = parseDocument(openapi).get('String')
     const printed = toJsonSchema(first)
