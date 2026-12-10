@@ -1,4 +1,9 @@
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
+import * as log from '@std/log'
+import type { OpenAPIV3 } from 'openapi-types'
+import { ParseContext } from '@/context/ParseContext.ts'
+import { StackTrail } from '@/context/StackTrail.ts'
+import type { RefName } from '@/types/RefName.ts'
 import { collateExamples } from './collateExamples.ts'
 import { OasComponents } from '../oas/components/Components.ts'
 import { OasDocument } from '../oas/document/Document.ts'
@@ -544,4 +549,69 @@ Deno.test('collateExamples - falsy examples in a nested object, behind a ref and
     scores: [0],
     items: [{ enabled: false, note: '' }]
   })
+})
+
+/**
+ * A `null` member example of an intersection.
+ *
+ * A value of an intersection matches every member, so the `null` of one
+ * nullable member is no example of the whole when another member has one.
+ */
+const parseHolder = (openapi: string, cyc: Record<string, unknown>) => {
+  const document: OpenAPIV3.Document = {
+    openapi,
+    info: { title: 'Intersection null', version: '1' },
+    paths: {},
+    components: {
+      schemas: {
+        Holder: {
+          allOf: [
+            { $ref: '#/components/schemas/Cyc' },
+            { type: 'object', properties: { extra: { type: 'string', example: 'x' } } }
+          ]
+        },
+        Cyc: { ...cyc, properties: { holder: { $ref: '#/components/schemas/Holder' } } }
+      }
+    }
+  }
+  const context = new ParseContext({
+    input: { type: 'oas', value: document },
+    logger: new log.Logger('test', 'ERROR'),
+    silent: true
+  })
+  const parsed = context.parse(new StackTrail(['TEST']))
+  const holder = parsed.type === 'oas' ? parsed.value.components?.schemas?.['Holder' as RefName] : undefined
+
+  assert(holder !== undefined, 'Holder did not parse')
+
+  return holder
+}
+
+Deno.test('collateExamples - an intersection leaves out the null of a nullable member when another member has an example', () => {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['3.0.3', { type: 'object', nullable: true, example: null }],
+    ['3.1.0', { type: ['object', 'null'], examples: [null] }],
+    ['3.2.0', { type: ['object', 'null'], examples: [null] }]
+  ]
+
+  for (const [openapi, cyc] of cases) {
+    assertEquals(
+      collateExamples({ objectSchema: parseHolder(openapi, cyc), depth: 0 }),
+      // `Cyc` gives its own example, `null`, so it adds no `holder`.
+      { extra: 'x' },
+      openapi
+    )
+  }
+})
+
+Deno.test('collateExamples - an intersection gives null only when no member has another example', () => {
+  const nullObject = new OasObject({ ...OasObject.filler, nullable: true, example: new Present(null) })
+  const toExample = (members: OasSchema[]) =>
+    collateExamples({ objectSchema: new OasIntersection({ ...OasIntersection.filler, members }), depth: 0 })
+
+  assertEquals(toExample([nullObject, new OasObject({ ...OasObject.filler, example: new Present({ a: 1 }) })]), { a: 1 })
+  assertEquals(toExample([nullObject, new OasInteger({ ...OasInteger.filler, example: new Present(0) })]), 0)
+  assertEquals(toExample([nullObject, new OasBoolean({ ...OasBoolean.filler, example: new Present(false) })]), false)
+  assertEquals(toExample([nullObject, new OasString({ ...OasString.filler, example: new Present('') })]), '')
+  assertEquals(toExample([nullObject, new OasString(OasString.filler)]), null)
 })
