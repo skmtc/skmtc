@@ -149,7 +149,7 @@ export const toMediaTypeItemV3 = ({
     examples: toExamplesV3({
       example,
       examples,
-      exampleKey: mediaType,
+      holderName: mediaType,
       stackTrail,
       context
     }),

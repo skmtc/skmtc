@@ -28,7 +28,7 @@ Deno.test('toHeadersV3 - undefined headers', () => {
   })
 })
 
-Deno.test('toHeadersV3 - threads the singular example through, keyed by header name', () => {
+Deno.test('toHeadersV3 - threads the singular example through, keyed _default', () => {
   const stackTrail = new StackTrail(['TEST'])
   const result = toHeadersV3({
     stackTrail,
@@ -38,5 +38,5 @@ Deno.test('toHeadersV3 - threads the singular example through, keyed by header n
 
   const header = result?.['X-Total-Count']
   assert(header instanceof OasHeader)
-  assertEquals(header.examples, { 'X-Total-Count': new OasExample({ ...OasExample.filler, value: 42 }) })
+  assertEquals(header.examples, { _default: new OasExample({ ...OasExample.filler, value: 42 }) })
 })

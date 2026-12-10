@@ -11,7 +11,7 @@ Deno.test('toExamplesV3 - no examples', () => {
   const result = toExamplesV3({
     example: undefined,
     examples: undefined,
-    exampleKey: 'test',
+    holderName: 'test',
     stackTrail,
     context: mockParseContext
   })
@@ -24,13 +24,13 @@ Deno.test('toExamplesV3 - singular example is a literal value', () => {
   const result = toExamplesV3({
     example: 'test',
     examples: undefined,
-    exampleKey: 'test',
+    holderName: 'test',
     stackTrail,
     context: mockParseContext
   })
 
   assertEquals(result, {
-    test: new OasExample({ ...OasExample.filler, value: 'test' })
+    _default: new OasExample({ ...OasExample.filler, value: 'test' })
   })
 })
 
@@ -41,13 +41,13 @@ Deno.test('toExamplesV3 - singular example keeps an object value whole', () => {
   const result = toExamplesV3({
     example: { id: 1, value: 'inner' },
     examples: undefined,
-    exampleKey: 'application/json',
+    holderName: 'application/json',
     stackTrail,
     context: mockParseContext
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1, value: 'inner' } })
+    _default: new OasExample({ ...OasExample.filler, value: { id: 1, value: 'inner' } })
   })
 })
 
@@ -58,12 +58,12 @@ Deno.test('toExamplesV3 - singular example keeps falsy values', () => {
     const result = toExamplesV3({
       example: value,
       examples: undefined,
-      exampleKey: 'test',
+      holderName: 'test',
       stackTrail,
       context: mockParseContext
     })
 
-    assertEquals(result, { test: new OasExample({ ...OasExample.filler, value }) })
+    assertEquals(result, { _default: new OasExample({ ...OasExample.filler, value }) })
   }
 })
 
@@ -74,7 +74,7 @@ Deno.test('toExamplesV3 - a named example keeps its externalValue', () => {
     examples: {
       large: { summary: 'Too big to inline', externalValue: 'https://example.com/big.json' }
     },
-    exampleKey: 'test',
+    holderName: 'test',
     stackTrail,
     context: mockParseContext
   })
@@ -98,7 +98,7 @@ Deno.test('toExamplesV3 - examples wins when a document declares both', () => {
       empty: { summary: 'No body', value: null },
       full: { summary: 'Populated', value: { id: 1 } }
     },
-    exampleKey: 'application/json',
+    holderName: 'application/json',
     stackTrail,
     context: mockParseContext
   })
@@ -116,13 +116,13 @@ Deno.test('toExamplesV3 - an empty examples map does not discard the singular', 
   const result = toExamplesV3({
     example: { id: 1 },
     examples: {},
-    exampleKey: 'application/json',
+    holderName: 'application/json',
     stackTrail,
     context: mockParseContext
   })
 
   assertEquals(result, {
-    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1 } })
+    _default: new OasExample({ ...OasExample.filler, value: { id: 1 } })
   })
 })
 
@@ -139,7 +139,7 @@ Deno.test('toExamplesV3 - the warning names the field that was used', () => {
   toExamplesV3({
     example: { id: 1 },
     examples: { full: { value: { id: 2 } } },
-    exampleKey: 'application/json',
+    holderName: 'application/json',
     stackTrail: new StackTrail(['TEST']),
     context
   })
@@ -147,7 +147,7 @@ Deno.test('toExamplesV3 - the warning names the field that was used', () => {
   toExamplesV3({
     example: { id: 1 },
     examples: {},
-    exampleKey: 'application/json',
+    holderName: 'application/json',
     stackTrail: new StackTrail(['TEST']),
     context
   })
@@ -168,7 +168,7 @@ Deno.test('toExamplesV3 - an empty examples map alone yields no examples', () =>
   const result = toExamplesV3({
     example: undefined,
     examples: {},
-    exampleKey: 'application/json',
+    holderName: 'application/json',
     stackTrail,
     context: mockParseContext
   })
@@ -181,7 +181,7 @@ Deno.test('toExamplesV3 - examples collection', () => {
   const result = toExamplesV3({
     example: undefined,
     examples: { basic: { value: 'testings' } },
-    exampleKey: 'test',
+    holderName: 'test',
     stackTrail,
     context: mockParseContext
   })

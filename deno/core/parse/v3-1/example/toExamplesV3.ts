@@ -5,7 +5,7 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { isRef } from '@/helpers/refFns.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
-import { OasExample } from '@/oas/example/Example.ts'
+import { OasExample, SINGULAR_EXAMPLE_KEY } from '@/oas/example/Example.ts'
 import type { ExampleFields } from '@/oas/example/Example.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
@@ -51,8 +51,8 @@ export type ToExamplesV3Args = {
   example: unknown
   /** Collection of named examples (OpenAPI v3 format) */
   examples: Record<string, OpenAPIV3.ExampleObject | OpenAPIV3.ReferenceObject> | undefined
-  /** Key name for the example context */
-  exampleKey: string
+  /** The media type, parameter or header that has the examples, as a warning names it */
+  holderName: string
   /** The stack trail for tracing */
   stackTrail: StackTrail
   /** Parse context for tracing and error handling */
@@ -72,23 +72,22 @@ export type ToExamplesV3Args = {
 export const toExamplesV3 = ({
   example,
   examples,
-  exampleKey,
+  holderName,
   stackTrail,
   context
 }: ToExamplesV3Args): Record<string, OasExample | OasRef<'example'>> | undefined => {
-  // An empty map is declared but carries nothing, so it cannot be the richer
-  // field — letting it win would discard the singular in favour of no examples
-  // at all.
-  const namedExamples = examples && Object.keys(examples).length > 0 ? examples : undefined
+  // The spec makes the two mutually exclusive, so both is malformed input.
+  // Prefer `examples`: it is the richer field. An empty map has nothing to
+  // prefer. `example` is a literal, so test presence rather than truthiness:
+  // `false`, `0` and `''` are all valid example values.
+  const keepsExample = example !== undefined && Object.keys(examples ?? {}).length === 0
 
-  // `example` is a literal, so test presence rather than truthiness — `false`,
-  // `0` and `''` are all valid example values.
   if (example !== undefined && examples !== undefined) {
     context.logIssue({
       key: 'example',
       level: 'warning',
-      message: `Both example and examples are defined for ${exampleKey}; using ${
-        namedExamples ? 'examples' : 'example'
+      message: `Both example and examples are defined for ${holderName}; using ${
+        keepsExample ? 'example' : 'examples'
       }`,
       parent: examples,
       stackTrail,
@@ -96,34 +95,41 @@ export const toExamplesV3 = ({
     })
   }
 
-  // The spec makes the two mutually exclusive, so reaching here with both is
-  // malformed input. Prefer `examples`: it is the richer field — many entries,
-  // each with a summary and description — and the singular carries nothing it
-  // cannot express, so this discards strictly less.
-  if (namedExamples) {
-    return stackTrail.trace('examples', st => {
-      const output: Record<string, OasExample | OasRef<'example'>> = {}
-      const entries = Object.entries(namedExamples)
-
-      for (const [key, value] of entries) {
-        output[key] = st.trace(key, st2 =>
-          toExampleV3({ example: value, stackTrail: st2, context })
-        )
-      }
-
-      return output
-    })
-  }
-
-  if (example !== undefined) {
+  if (keepsExample) {
     return {
-      [exampleKey]: stackTrail.trace('example', st =>
+      [SINGULAR_EXAMPLE_KEY]: stackTrail.trace('example', st =>
         toExampleSimpleV3({ example, stackTrail: st, context })
       )
     }
   }
 
-  return undefined
+  return toNamedExamplesV3({ examples, stackTrail, context })
+}
+
+export type ToNamedExamplesV3Args = Pick<ToExamplesV3Args, 'examples' | 'stackTrail' | 'context'>
+
+/**
+ * Parses a map of named examples. Each entry keeps its key. An absent or empty
+ * map gives `undefined`.
+ */
+export const toNamedExamplesV3 = ({
+  examples,
+  stackTrail,
+  context
+}: ToNamedExamplesV3Args): Record<string, OasExample | OasRef<'example'>> | undefined => {
+  if (!examples || Object.keys(examples).length === 0) {
+    return undefined
+  }
+
+  return stackTrail.trace('examples', st => {
+    const output: Record<string, OasExample | OasRef<'example'>> = {}
+
+    for (const [key, value] of Object.entries(examples)) {
+      output[key] = st.trace(key, st2 => toExampleV3({ example: value, stackTrail: st2, context }))
+    }
+
+    return output
+  })
 }
 
 export type ToExampleV3Args = {

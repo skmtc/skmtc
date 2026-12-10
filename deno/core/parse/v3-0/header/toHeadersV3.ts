@@ -75,7 +75,7 @@ export const toComponentHeadersV3 = ({
 
 export type ToHeaderV3Args = {
   header: OpenAPIV3.ReferenceObject | OpenAPIV3.HeaderObject
-  /** The header's name, used to key a singular `example` */
+  /** The header's name, for the warning about `example` next to `examples` */
   name: string
   stackTrail: StackTrail
   context: ParseContextType
@@ -112,7 +112,7 @@ const toHeaderV3 = ({
     examples: toExamplesV3({
       examples,
       example,
-      exampleKey: name,
+      holderName: name,
       stackTrail,
       context
     }),
