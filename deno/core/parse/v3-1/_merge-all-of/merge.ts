@@ -26,6 +26,7 @@ import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isNullOnly, mergeNullOnly } from './nullable-merge.ts'
 import { mergeKept, toIntersectionParts } from '@/parse/keptIntersection.ts'
 import { withoutUnknownAnyOf } from '@/parse/anyOfSystem.ts'
+import { toMember } from '@/parse/memberExamples.ts'
 
 export const mergeSchemasOrRefs = ({
   first: inputFirst,
@@ -36,10 +37,10 @@ export const mergeSchemasOrRefs = ({
 }: MergeArgs<SchemaOrReference>): SchemaOrReference => {
   const first = isRef(inputFirst)
     ? inputFirst
-    : collapseNullOnlyUnion(normalize(inputFirst), normalize)
+    : collapseNullOnlyUnion(normalize(toMember(inputFirst, system)), normalize)
   const second = isRef(inputSecond)
     ? inputSecond
-    : collapseNullOnlyUnion(normalize(inputSecond), normalize)
+    : collapseNullOnlyUnion(normalize(toMember(inputSecond, system)), normalize)
 
   const { keptRefs } = system
 

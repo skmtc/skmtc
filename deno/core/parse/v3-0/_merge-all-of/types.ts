@@ -26,6 +26,12 @@ export type MergeSystem = {
   unknown?: Set<string>
   /** The refs that stay refs (`parse.intersections`). Left out: every ref is followed. */
   keptRefs?: KeptRefs
+  /**
+   * `omit`: a schema enters the merge without its `example` and `examples` (`toMember`).
+   * Set for the members of an `allOf` of two or more. Left out: a schema keeps them, as do
+   * the schemas inside a member (a property, an item, `additionalProperties`).
+   */
+  memberExamples?: 'omit'
 }
 
 export type OneOfObject = {

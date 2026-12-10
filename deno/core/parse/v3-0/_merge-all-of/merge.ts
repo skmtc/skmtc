@@ -20,8 +20,17 @@ import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isNullOnly, mergeNullOnly } from './nullable-merge.ts'
 import { mergeKept, toIntersectionParts } from '@/parse/keptIntersection.ts'
 import { withoutUnknownAnyOf } from '@/parse/anyOfSystem.ts'
+import { toMember } from '@/parse/memberExamples.ts'
 
-export const mergeSchemasOrRefs = ({ first, second, getRef, system }: MergeArgs<SchemaOrReference>): SchemaOrReference => {
+export const mergeSchemasOrRefs = ({
+  first: inputFirst,
+  second: inputSecond,
+  getRef,
+  system
+}: MergeArgs<SchemaOrReference>): SchemaOrReference => {
+  const first = isRef(inputFirst) ? inputFirst : toMember(inputFirst, system)
+  const second = isRef(inputSecond) ? inputSecond : toMember(inputSecond, system)
+
   const { keptRefs } = system
 
   if (keptRefs && (toIntersectionParts(first, keptRefs) || toIntersectionParts(second, keptRefs))) {

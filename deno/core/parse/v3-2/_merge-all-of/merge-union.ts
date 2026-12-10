@@ -4,6 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
+import { toMember } from '@/parse/memberExamples.ts'
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -201,7 +202,7 @@ const mergePair = ({ first, second, getRef, normalize, system, groupType }: Merg
       return undefined
     }
 
-    const schema = normalize(target)
+    const schema = normalize(toMember(target, system))
 
     return Array.isArray(schema.allOf) && schema.allOf.length > 0
       ? mergeIntersection({ schema, getRef: readAgain, normalize, system: toOwnSystem(system) })

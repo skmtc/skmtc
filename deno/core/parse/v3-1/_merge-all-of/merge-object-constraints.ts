@@ -17,7 +17,13 @@ export const mergeObjectConstraints = ({ first, second, getRef, normalize, syste
     typeof first.additionalProperties === 'object'
   ) {
     // If both have additionalProperties as schemas, merge them
-    result.additionalProperties = mergeSchemasOrRefs({ first: first.additionalProperties, second: second.additionalProperties, getRef, normalize, system })
+    // Not members of the `allOf`: they keep their examples, and the later member wins.
+    result.additionalProperties = mergeSchemasOrRefs({
+      first: first.additionalProperties,
+      second: second.additionalProperties,
+      getRef, normalize,
+      system: { ...system, memberExamples: undefined }
+    })
   } else if (second.additionalProperties !== undefined) {
     result.additionalProperties = second.additionalProperties
   } else if (first.additionalProperties !== undefined) {

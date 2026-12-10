@@ -142,15 +142,12 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Empty', 'UNEXPECTED_PROPERTY'), [])
   })
 
-  Deno.test(`${openapi}: an allOf takes examples as it takes example, the later member winning`, () => {
+  // An example of a member is not an example of the merged schema (#707, `allOfExamples.test.ts`).
+  Deno.test(`${openapi}: an allOf of two or more takes no example or examples from its members`, () => {
     const { get } = parseDocument(openapi)
 
-    assertEquals(toExampleFields(get('AllOfBoth')), { type: 'string', example: new Present('b1'), examples: new Present(['b1']) })
-    assertEquals(toExampleFields(get('AllOfFirst')), {
-      type: 'string',
-      example: new Present('a1'),
-      examples: new Present(['a1', 'a2'])
-    })
+    assertEquals(toExampleFields(get('AllOfBoth')), { type: 'string', example: nothing, examples: nothing })
+    assertEquals(toExampleFields(get('AllOfFirst')), { type: 'string', example: nothing, examples: nothing })
   })
 
   Deno.test(`${openapi}: examples next to a $ref ride the reference and apply when it resolves`, () => {
@@ -172,26 +169,32 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Site', 'UNEXPECTED_PROPERTY'), [])
   })
 
-  Deno.test(`${openapi}: a kept intersection takes examples with the null example of a nullable member`, () => {
+  // The intersection is nullable, so `null` is a valid example of it, but only when it is written beside the `allOf`.
+  Deno.test(`${openapi}: a kept intersection takes nullable from a nullable member, and examples only from beside its allOf`, () => {
+    const allOf = [
+      { $ref: '#/components/schemas/Base' },
+      {
+        type: ['object', 'null'],
+        properties: { child: { $ref: '#/components/schemas/Node' } },
+        examples: [null, { child: null }]
+      }
+    ]
     const { get, issuesAt } = parseDocument(openapi, {
-      Node: {
-        allOf: [
-          { $ref: '#/components/schemas/Base' },
-          {
-            type: ['object', 'null'],
-            properties: { child: { $ref: '#/components/schemas/Node' } },
-            examples: [null, { child: null }]
-          }
-        ]
-      },
-      Base: { type: 'object', properties: { next: { $ref: '#/components/schemas/Node' } } }
+      Node: { allOf },
+      Own: { allOf, examples: [null, { child: null }] },
+      Base: {
+        type: 'object',
+        properties: { next: { $ref: '#/components/schemas/Node' }, own: { $ref: '#/components/schemas/Own' } }
+      }
     })
     const node = get('Node')
+    const own = get('Own')
 
-    assert(node.type === 'intersection')
-    assertEquals(node.example, new Present(null))
-    assertEquals(node.examples, new Present([null, { child: null }]))
+    assert(node.type === 'intersection' && own.type === 'intersection')
+    assertEquals([node.nullable, node.example, node.examples], [true, nothing, nothing])
+    assertEquals([own.nullable, own.example, own.examples], [true, new Present(null), new Present([null, { child: null }])])
     assertEquals(issuesAt('Node', 'INVALID_EXAMPLE'), [])
+    assertEquals(issuesAt('Own', 'INVALID_EXAMPLE'), [])
   })
 
   Deno.test(`${openapi}: a one-member allOf takes example and examples both from the member`, () => {
@@ -216,15 +219,27 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals([max.maximum, max.exclusiveMaximum], [10, undefined])
   })
 
-  Deno.test(`${openapi}: an empty examples array in a later allOf member keeps the entries of an earlier one`, () => {
+  // A property is not a member of the `allOf`, so it keeps its examples, and the later member wins. An empty array is no examples.
+  Deno.test(`${openapi}: an empty examples array on a property keeps the entries that an earlier allOf member gives it`, () => {
+    const toMember = (empty: unknown, withExample: unknown) => ({ type: 'object', properties: { empty, withExample } })
+    const text = { type: 'string', examples: ['a', 'b'] }
     const { get } = parseDocument(openapi, {
-      S: { type: 'string', examples: ['a', 'b'] },
-      Merged: { allOf: [{ $ref: '#/components/schemas/S' }, { description: 'd', examples: [] }] },
-      MergedWithExample: { allOf: [{ $ref: '#/components/schemas/S' }, { description: 'd', example: 'e', examples: [] }] }
+      Merged: {
+        allOf: [
+          toMember(text, text),
+          toMember({ description: 'd', examples: [] }, { description: 'd', example: 'e', examples: [] })
+        ]
+      }
     })
+    const merged = get('Merged')
 
-    assertEquals(toExampleFields(get('Merged')), { type: 'string', example: new Present('a'), examples: new Present(['a', 'b']) })
-    assertEquals(toExampleFields(get('MergedWithExample')), {
+    assert(merged.type === 'object')
+
+    const { empty, withExample } = merged.properties
+
+    assert(empty?.type === 'string' && withExample?.type === 'string')
+    assertEquals(toExampleFields(empty), { type: 'string', example: new Present('a'), examples: new Present(['a', 'b']) })
+    assertEquals(toExampleFields(withExample), {
       type: 'string',
       example: new Present('e'),
       examples: new Present(['a', 'b'])

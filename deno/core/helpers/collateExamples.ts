@@ -117,7 +117,7 @@ type CollatedExampleArgs = {
  * });
  *
  * const unionExample = collateExamples({ objectSchema: unionSchema, depth: 0 });
- * console.log(unionExample); // 'text-value' (first member with example)
+ * console.log(unionExample); // 'text-value' (first member with example, as the union has none of its own)
  * ```
  *
  * @example Reference resolution
@@ -258,6 +258,12 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
       return omitNothing(objectSchema.example)
 
     case 'union': {
+      const example = omitNothing(objectSchema.example)
+
+      if (example !== undefined) {
+        return example
+      }
+
       for (const member of objectSchema.members) {
         const unionExample = collateExamples({
           objectSchema: member,
