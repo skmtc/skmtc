@@ -105,7 +105,7 @@ const toWorkerScope = (): WorkerScope => {
  */
 const toWorker = (
   toGeneratorConfigMap: <EnrichmentType = undefined>() => GeneratorsMapContainer<EnrichmentType>
-) => {
+): void => {
   const scope = toWorkerScope()
 
   // Debug: when `SKMTC_DEBUG_INSPECTOR` is set, self-register the worker isolate

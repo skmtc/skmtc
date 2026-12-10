@@ -25,7 +25,7 @@ export const integerFormat: v.GenericSchema<'int32' | 'int64'> = v.union([
  * Validates integer schemas including size formats (int32/int64),
  * range constraints, multiple validation, and enumeration values.
  */
-export const oasIntegerData = v.object({
+export const oasIntegerData: v.GenericSchema<OasIntegerData> = v.object({
   type: v.literal('integer'),
   title: v.optional(v.string()),
   description: v.optional(v.string()),

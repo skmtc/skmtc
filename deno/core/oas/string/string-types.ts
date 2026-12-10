@@ -156,7 +156,7 @@ export const stringFormat: v.GenericSchema<StringFormat> = v.enum({
  * console.log(validated.enum); // ['pending', 'approved', 'rejected']
  * ```
  */
-export const oasStringData = v.object({
+export const oasStringData: v.GenericSchema<OasStringData> = v.object({
   type: v.literal('string'),
   title: v.optional(v.string()),
   description: v.optional(v.string()),

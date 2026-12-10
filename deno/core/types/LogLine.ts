@@ -15,10 +15,7 @@ import { serializedError, type SerializedError } from '@/types/SerializedError.t
 export type LogLineLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR'
 
 /** Valibot schema for {@link LogLineLevel}. */
-export const logLineLevel = v.picklist(['DEBUG', 'INFO', 'WARN', 'ERROR'])
-
-const _logLineLevelDriftCheck: v.GenericSchema<LogLineLevel> = logLineLevel
-void _logLineLevelDriftCheck
+export const logLineLevel: v.GenericSchema<LogLineLevel> = v.picklist(['DEBUG', 'INFO', 'WARN', 'ERROR'])
 
 /** The fields of the parse issue a {@link LogLine} reports. */
 export type LogLineIssue = {
@@ -35,15 +32,12 @@ export type LogLineIssue = {
 }
 
 /** Valibot schema for {@link LogLineIssue}. */
-export const logLineIssue = v.object({
+export const logLineIssue: v.GenericSchema<LogLineIssue> = v.object({
   type: v.string(),
   level: v.picklist(['error', 'warning', 'debug']),
   location: v.string(),
   parent: v.optional(v.string())
 })
-
-const _logLineIssueDriftCheck: v.GenericSchema<LogLineIssue> = logLineIssue
-void _logLineIssueDriftCheck
 
 /**
  * A log argument that gives its line an `issue` field. Parse logs one with
@@ -76,7 +70,7 @@ export type LogLine = {
 }
 
 /** Valibot schema for {@link LogLine}. */
-export const logLine = v.object({
+export const logLine: v.GenericSchema<LogLine> = v.object({
   seq: v.number(),
   level: logLineLevel,
   trail: v.optional(v.string()),
@@ -85,6 +79,3 @@ export const logLine = v.object({
   issue: v.optional(logLineIssue),
   time: v.number()
 })
-
-const _logLineDriftCheck: v.GenericSchema<LogLine> = logLine
-void _logLineDriftCheck
