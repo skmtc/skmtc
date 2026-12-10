@@ -1,6 +1,7 @@
 import { nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
+import { hasUsableExample } from '@/parse/hasUsableExample.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { isRef } from '@/helpers/refFns.ts'
@@ -84,10 +85,13 @@ export const toExamplesV3 = ({
   context
 }: ToExamplesV3Args): Record<string, OasExample | OasRef<'example'>> | undefined => {
   // The spec makes the two mutually exclusive, so both is malformed input.
-  // Prefer `examples`: it is the richer field. An empty map has nothing to
-  // prefer. `example` is a literal, so test presence rather than truthiness:
-  // `false`, `0` and `''` are all valid example values.
-  const keepsExample = example !== undefined && Object.keys(examples ?? {}).length === 0
+  // Prefer `examples`, the richer field, unless no entry of it has a value.
+  // A `serializedValue` alone does not count. `example` is a literal, so test
+  // presence rather than truthiness: `false`, `0` and `''` are all valid
+  // example values.
+  const keepsExample =
+    example !== undefined &&
+    !hasUsableExample({ examples, valueFields: ['value', 'externalValue', 'dataValue'] })
 
   if (example !== undefined && examples !== undefined) {
     context.logIssue({
