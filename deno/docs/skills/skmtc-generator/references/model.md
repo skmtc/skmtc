@@ -145,12 +145,6 @@ not add a function that inspects the schema before the router does.
   `objectProperties`/`recordProperties`). Add fields freely; remove
   none — removal breaks `insertNormalizedModel` consumers and fails the
   `SchemaToValueFn` check.
-- **`const` is also a one-value enum.** A 3.1 or 3.2 `const` arrives
-  both as `schema.const` and as a one-value `schema.enums`, so a
-  generator that renders a one-value enum as a literal already handles
-  it. Read `schema.const` only to tell "always this value" from an enum
-  with one value. Untyped `const` values of `null`, objects and arrays
-  arrive on the unknown schema.
 
 ## 4. Verify
 
