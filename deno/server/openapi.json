@@ -1999,6 +1999,9 @@
                               "const": "MISSING_INFO"
                             },
                             {
+                              "const": "MISSING_PATHS"
+                            },
+                            {
                               "const": "EMPTY_PARAMETER"
                             },
                             {
@@ -2178,6 +2181,9 @@
                               "const": "MISSING_INFO"
                             },
                             {
+                              "const": "MISSING_PATHS"
+                            },
+                            {
                               "const": "EMPTY_PARAMETER"
                             },
                             {
@@ -2318,6 +2324,9 @@
                             },
                             {
                               "const": "MISSING_INFO"
+                            },
+                            {
+                              "const": "MISSING_PATHS"
                             },
                             {
                               "const": "EMPTY_PARAMETER"

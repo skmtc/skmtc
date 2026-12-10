@@ -226,6 +226,7 @@ export type OasIssueType =
   | 'MISSING_BOOLEAN_TYPE'
   | 'MISSING_RESPONSES'
   | 'MISSING_INFO'
+  | 'MISSING_PATHS'
   | 'EMPTY_PARAMETER'
   | 'MISSING_PARAMETER_SCHEMA'
   | 'MISSING_HEADER_SCHEMA'
@@ -273,6 +274,7 @@ export const oasIssueType = v.union([
   v.literal('MISSING_BOOLEAN_TYPE'),
   v.literal('MISSING_RESPONSES'),
   v.literal('MISSING_INFO'),
+  v.literal('MISSING_PATHS'),
   v.literal('EMPTY_PARAMETER'),
   v.literal('MISSING_PARAMETER_SCHEMA'),
   v.literal('MISSING_HEADER_SCHEMA'),

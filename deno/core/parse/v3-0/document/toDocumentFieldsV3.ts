@@ -17,7 +17,12 @@ export type ToDocumentV3Args = {
   // Retained-member transport: 3.1 webhooks ride on the down-converted 3.0
   // document (see @skmtc/convert `toV3Document` + `retainWebhooks`). The base
   // 3.0 type has no `webhooks`, so widen it here.
-  documentObject: OpenAPIV3.Document & { webhooks?: WebhooksObject }
+  // `paths` is required in 3.0, but a document can leave it out: it then
+  // reads as no operations with a MISSING_PATHS warning.
+  documentObject: Omit<OpenAPIV3.Document, 'paths'> & {
+    paths?: OpenAPIV3.PathsObject | null
+    webhooks?: WebhooksObject
+  }
   stackTrail: StackTrail
   context: ParseContextType
 }

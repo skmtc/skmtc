@@ -284,6 +284,22 @@ title and version`, `Info has no string title; read as ''`.
 the OpenAPI document. Generators that print the title get an empty
 one until you do.
 
+### `MISSING_PATHS` — warning
+
+**When:** An OpenAPI 3.0 document has no `paths` object, or `paths`
+is `null`. Skmtc reads it as a document with no operations. It
+parses the webhooks and components as usual. `paths` is required in
+OpenAPI 3.0 and optional in 3.1 and 3.2. Only 3.0 documents log this
+warning. A `paths: {}` logs nothing.
+
+**Typical message:** `Document has no paths object; read as no
+operations`.
+
+**Example location:** `paths`
+
+**Remediation:** Add `paths` to the OpenAPI document. If the
+document has no operations, write `paths: {}`.
+
 ### `MISSING_STRING_TYPE` — warning
 
 Schema has a string `default`, `example`, string-only `enum`, or a
