@@ -243,6 +243,11 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     return this.siblings.enums
   }
 
+  /** The `const` next to this reference (see {@link SiblingKeywords}). */
+  get const(): SiblingKeywords['const'] {
+    return this.siblings.const
+  }
+
   /** The extensions (`x-*`) next to this reference (see {@link SiblingKeywords}). */
   get extensionFields(): SiblingKeywords['extensionFields'] {
     return this.siblings.extensionFields
@@ -793,6 +798,7 @@ const SIBLING_RECORD: Record<keyof SiblingKeywords, true> = {
   examples: true,
   default: true,
   enums: true,
+  const: true,
   extensionFields: true,
   format: true,
   minLength: true,

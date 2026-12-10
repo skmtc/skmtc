@@ -67,12 +67,6 @@ const pairs: Array<{ name: string; v30: string; v31: string; v32: string }> = [
     v32: '{"type":["string","integer"]}'
   },
   {
-    name: 'literal (enum vs const)',
-    v30: '{"type":"string","enum":["active"]}',
-    v31: '{"type":"string","const":"active"}',
-    v32: '{"type":"string","const":"active"}'
-  },
-  {
     name: 'exclusive bounds (boolean+minimum vs numeric)',
     v30: '{"type":"number","minimum":5,"exclusiveMinimum":true}',
     v31: '{"type":"number","exclusiveMinimum":5}',
@@ -121,6 +115,20 @@ for (const pair of pairs) {
     }
   })
 }
+
+Deno.test('dialect differential - literal (enum vs const) differs only by const', () => {
+  // 3.1 and 3.2 keep `const` next to the one-value `enums` it gives (#701), so
+  // a consumer can tell "always X" from a one-value enum. 3.0 has no `const`:
+  // its one-value `enum` gives the same `enums` and no `const`.
+  const fromV30 = parse(parseV30, '{"type":"string","enum":["active"]}')
+  const fromV31 = parse(parseV31, '{"type":"string","const":"active"}')
+  const fromV32 = parse(parseV32, '{"type":"string","const":"active"}')
+
+  assert(!(fromV30 instanceof OasRef) && !(fromV31 instanceof OasRef))
+  assert(!(fromV32 instanceof OasRef))
+  assertEquals(snapshot(fromV31), { ...toJsonSchema(fromV30), const: 'active' })
+  assertEquals(snapshot(fromV32), snapshot(fromV31))
+})
 
 Deno.test('dialect differential - schema example vs examples[] differs only by examples', () => {
   // 3.1 and 3.2 keep every entry of a schema's `examples` array (#699), and

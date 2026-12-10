@@ -350,6 +350,11 @@ export type TypeSystemString<Nullable extends boolean | undefined = boolean | un
    * member is allowed only when `Nullable` is true, as on `OasString`.
    */
   enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
+  /**
+   * The value of the schema's `const` keyword, as on `OasString`. `enums` then
+   * holds that one value too. Optional: left out, the schema has no `const`.
+   */
+  const?: Maybe<Nullable extends true ? string | null : string>
   /** Type modifiers (optional, nullable, etc.). `nullable` is the same flag as `Nullable`. */
   modifiers: Modifiers & { nullable?: Nullable }
   /** Optional generator-specific key for tracking */

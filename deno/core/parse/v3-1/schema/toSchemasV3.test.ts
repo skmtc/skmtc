@@ -994,9 +994,9 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 native null members', async t => {
 })
 
 Deno.test('toSchemaV3 - OpenAPI 3.1 const (single-value literal)', async t => {
-  // 3.1 `const: X` is the single-value form of `enum`. v3-1 rewrites it to
-  // `enum:[X]` so the enum-aware leaves handle it (matching down-convert, so
-  // a 3.0 `enum:[X]` and a 3.1 `const:X` land on the same IR).
+  // 3.1 `const: X` is the single-value form of `enum`. The parser sets
+  // `enum:[X]` so the enum-aware leaves check it, and keeps `const` too: a 3.0
+  // `enum:[X]` and a 3.1 `const:X` give the same `enums`.
   await t.step('typed const becomes that leaf with a single enum', () => {
     const context = createTestContext()
     const stackTrail = new StackTrail(['TEST'])
@@ -1008,7 +1008,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 const (single-value literal)', async t => {
     assertEquals(result.enums, new Present(['active']))
   })
 
-  await t.step('a bare string const (no type) resolves to OasString via the enum fallback', () => {
+  await t.step('a bare string const (no type) resolves to OasString by its value', () => {
     const context = createTestContext()
     const stackTrail = new StackTrail(['TEST'])
     const schema = JSON.parse('{"const": "active"}')

@@ -341,7 +341,7 @@ that the 3.0 form of the schema gives:
 | `type: ["string", "null"]` | A nullable `string` |
 | `type: ["string", "number"]` | A union of `string` and `number` |
 | `type: "null"` or `type: ["null"]` alone | An unknown schema |
-| `const: X` | An enum with the one member `X` |
+| `const: X` | `const` with the value `X`, and an enum with the one member `X` |
 | `examples: [A, B]` | `examples` with `A` and `B`, and the example `A` when the schema has no `example` |
 | `exclusiveMinimum: 5` (a number) | A minimum of `5` that excludes `5` |
 | `contentMediaType: application/octet-stream` on a string with no `format` | `format: binary` |

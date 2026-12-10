@@ -38,6 +38,8 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   minItems: Maybe<number>
   /** Array of allowed enum values for the entire array */
   enums: Maybe<Nullable extends true ? (unknown | null)[] : unknown[]>
+  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
+  const?: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
   /** Default value for the array */
   defaultValue: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
   /** Whether the array is read-only */
@@ -71,6 +73,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     examples: nothing,
     maxItems: nothing,
     minItems: nothing,
+    const: nothing,
     enums: nothing,
     defaultValue: nothing
   })
@@ -131,6 +134,13 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    * The enum values for the array.
    */
   enums: Maybe<Nullable extends true ? (unknown | null)[] : unknown[]>
+  /**
+   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
+   * value the schema allows. `nothing` when the schema has no `const`. A
+   * `const` also sets `enums` to that one value, so a one-value `enums` is not
+   * always a `const`: a 3.0 one-value `enum` leaves `const` as `nothing`.
+   */
+  const: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
 
   /**
    * The default value for the array.
@@ -174,6 +184,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.maxItems = fields.maxItems
     this.minItems = fields.minItems
     this.enums = fields.enums
+    this.const = fields.const ?? nothing
     this.defaultValue = fields.defaultValue
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -218,6 +229,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
       maxItems: Maybe.fromUndefined(ref?.maxItems).or(this.maxItems),
       minItems: Maybe.fromUndefined(ref?.minItems).or(this.minItems),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isArrayValue, nullable)).or(this.enums),
+      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isArrayValue, nullable)).or(this.const),
       defaultValue: Maybe.fromUndefined(toSiblingValue(ref?.default, isArrayValue, nullable)).or(this.defaultValue),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,

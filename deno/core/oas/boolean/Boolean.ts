@@ -30,6 +30,8 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
   examples?: Maybe<JsonValue[]>
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
   enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
+  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
+  const?: Maybe<Nullable extends true ? boolean | null : boolean>
   /** Default value for the boolean (null allowed if Nullable is true) */
   default: Maybe<Nullable extends true ? boolean | null : boolean>
   /** Whether the boolean is read-only */
@@ -58,6 +60,7 @@ export class OasBoolean<
     description: nothing,
     example: nothing,
     examples: nothing,
+    const: nothing,
     enums: nothing,
     default: nothing
   })
@@ -102,6 +105,13 @@ export class OasBoolean<
    */
   enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
   /**
+   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
+   * value the schema allows. `nothing` when the schema has no `const`. A
+   * `const` also sets `enums` to that one value, so a one-value `enums` is not
+   * always a `const`: a 3.0 one-value `enum` leaves `const` as `nothing`.
+   */
+  const: Maybe<Nullable extends true ? boolean | null : boolean>
+  /**
    * The default value of the boolean.
    */
   default: Maybe<Nullable extends true ? boolean | null : boolean>
@@ -136,6 +146,7 @@ export class OasBoolean<
     this.example = fields.example
     this.examples = fields.examples ?? nothing
     this.enums = fields.enums
+    this.const = fields.const ?? nothing
     this.default = fields.default
     this.readOnly = fields.readOnly
     this.writeOnly = fields.writeOnly
@@ -176,6 +187,7 @@ export class OasBoolean<
       examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       nullable,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable)).or(this.enums),
+      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isBooleanValue, nullable)).or(this.const),
       default: Maybe.fromUndefined(toSiblingValue(ref?.default, isBooleanValue, nullable)).or(this.default),
       readOnly: this.readOnly || ref?.readOnly || undefined,
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,

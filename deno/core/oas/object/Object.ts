@@ -41,6 +41,8 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   minProperties: Maybe<number>
   /** Array of valid enum values for the object */
   enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
+  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
+  const?: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the object (null allowed if Nullable is true) */
@@ -166,6 +168,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     default: nothing,
     maxProperties: nothing,
     minProperties: nothing,
+    const: nothing,
     enums: nothing,
     example: nothing,
     examples: nothing
@@ -240,6 +243,13 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /** Array of valid enum values for the object */
   enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
   /**
+   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
+   * value the schema allows. `nothing` when the schema has no `const`. A
+   * `const` also sets `enums` to that one value, so a one-value `enums` is not
+   * always a `const`: a 3.0 one-value `enum` leaves `const` as `nothing`.
+   */
+  const: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
+  /**
    * Creates a new OasObject instance.
    *
    * @param fields - Object configuration fields
@@ -284,6 +294,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     this.writeOnly = fields.writeOnly
     this.deprecated = fields.deprecated
     this.enums = fields.enums
+    this.const = fields.const ?? nothing
   }
 
   /**
@@ -490,6 +501,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       writeOnly: this.writeOnly || ref?.writeOnly || undefined,
       deprecated: ref?.deprecated ?? this.deprecated,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isObjectValue, nullable)).or(this.enums),
+      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isObjectValue, nullable)).or(this.const),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not

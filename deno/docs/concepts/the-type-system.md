@@ -75,7 +75,7 @@ keyed by the discriminator.
 
 | Variant | Discriminator | Carries |
 |---|---|---|
-| `TypeSystemString` | `'string'` | `format?`, `enums?`, `modifiers` |
+| `TypeSystemString` | `'string'` | `format?`, `enums?`, `const?`, `modifiers` |
 | `TypeSystemInteger` | `'integer'` | `modifiers` |
 | `TypeSystemNumber` | `'number'` | `modifiers` |
 | `TypeSystemBoolean` | `'boolean'` | `modifiers` |

@@ -231,14 +231,16 @@ const toUseSiteRef = ({
     readOnly,
     writeOnly,
     examples: unparsedExamples,
+    const: constValue,
     ...keywords
-  }: OpenAPIV3.SchemaObject & { examples?: unknown } = value
+  }: OpenAPIV3.SchemaObject & { examples?: unknown; const?: unknown } = value
   const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
-  const siblings = isEmpty(keywords) && examples === undefined
+  const siblings = isEmpty(keywords) && examples === undefined && constValue === undefined
     ? undefined
     : toSiblingKeywords({
         keywords,
         examples,
+        const: constValue,
         properties: stackTrail.trace('properties', propertiesTrail =>
           toOptionalSchemasV3({ schemas: keywords.properties, stackTrail: propertiesTrail, context })
         ),
@@ -608,6 +610,11 @@ export const toSchemaV3 = ({
     }
   }
 
+  // A `const` with no `type` says the type by its value: no warning.
+  if ('const' in schema && !('type' in schema)) {
+    return toConstLeaf({ schema, stackTrail, context })
+  }
+
   // Otherwise cases
   if (possibleObject(schema)) {
     // In 3.1 `type` is optional, so a schema with `properties` and no `type`
@@ -683,6 +690,33 @@ export const toSchemaV3 = ({
       stackTrail,
       context
     })
+  }
+
+  return toUnknown({ value: schema, stackTrail, context })
+}
+
+/**
+ * The leaf of a schema with a `const` and no `type`, by the value: a string,
+ * a boolean, an integer or another number. `null`, an object and an array
+ * give an `OasUnknown` that holds the `const`.
+ */
+const toConstLeaf = ({ schema, stackTrail, context }: ToSchemaV3Args & { schema: OpenAPIV3.SchemaObject }): OasSchema => {
+  const { const: constValue }: OpenAPIV3.SchemaObject & { const?: unknown } = schema
+
+  if (typeof constValue === 'string') {
+    return toString({ value: { ...schema, type: 'string' }, stackTrail, context })
+  }
+
+  if (typeof constValue === 'boolean') {
+    return toBoolean({ value: { ...schema, type: 'boolean' }, stackTrail, context })
+  }
+
+  if (Number.isInteger(constValue)) {
+    return toInteger({ value: { ...schema, type: 'integer' }, stackTrail, context })
+  }
+
+  if (typeof constValue === 'number') {
+    return toNumber({ value: { ...schema, type: 'number' }, stackTrail, context })
   }
 
   return toUnknown({ value: schema, stackTrail, context })

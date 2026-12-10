@@ -14,6 +14,8 @@ export type UnknownFields = {
   description: Maybe<string>
   extensionFields?: Readonly<Record<string, unknown>>
   example: Maybe<JsonValue>
+  /** The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
+  const?: Maybe<JsonValue>
   /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
   examples?: Maybe<JsonValue[]>
   nullable?: boolean
@@ -34,6 +36,7 @@ export class OasUnknown extends OasBase {
   static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
+    const: nothing,
     example: nothing,
     examples: nothing
   })
@@ -61,6 +64,13 @@ export class OasUnknown extends OasBase {
   /** An example of the unknown type. */
   example: Maybe<JsonValue>
   /**
+   * The value of the schema's `const` keyword (OpenAPI 3.1 and 3.2): the one
+   * value the schema allows, `null` among them. `nothing` when the schema has
+   * no `const`. A schema with no type has a `const` that is `null`, an object
+   * or an array.
+   */
+  const: Maybe<JsonValue>
+  /**
    * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
    * document order. `nothing` when the schema has none. When the schema has no
    * `example`, `example` holds the first entry.
@@ -81,6 +91,7 @@ export class OasUnknown extends OasBase {
     this.description = fields.description
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.const = fields.const ?? nothing
     this.examples = fields.examples ?? nothing
     this.nullable = fields.nullable
   }
@@ -111,6 +122,7 @@ export class OasUnknown extends OasBase {
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      const: Maybe.fromUndefined(toSiblingValue(ref?.const, isJsonValue)).or(this.const),
       examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       nullable,
     })
