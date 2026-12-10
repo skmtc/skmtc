@@ -1,7 +1,18 @@
 import { assertEquals } from '@std/assert'
 import * as v from 'valibot'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
-import { sidecarSchema, emptySidecar, type Sidecar } from './sidecar.ts'
+import { assertType, type IsExact } from '@std/testing/types'
+import {
+  anchorRow,
+  emptySidecar,
+  registryEntry,
+  sidecarGenerator,
+  sidecarSchema,
+  type AnchorRow,
+  type RegistryEntry,
+  type Sidecar,
+  type SidecarGenerator
+} from './sidecar.ts'
 import { buildSidecar, type ResolvedAnchor } from './buildSidecar.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 
@@ -229,4 +240,18 @@ Deno.test('buildSidecar - A row order preserves anchor input order', () => {
     sidecar.A.map(row => row[5]),
     [100, 10, 50]
   )
+})
+
+// JSR's fast check needs an explicit type on each exported schema. The
+// schemas are annotated with their hand-written types; this pins that the
+// annotation is exactly that type, for what a schema reads and gives.
+Deno.test('sidecar schemas have the types of Sidecar, RegistryEntry, SidecarGenerator and AnchorRow', () => {
+  assertType<IsExact<v.InferOutput<typeof sidecarSchema>, Sidecar>>(true)
+  assertType<IsExact<v.InferInput<typeof sidecarSchema>, Sidecar>>(true)
+  assertType<IsExact<v.InferOutput<typeof registryEntry>, RegistryEntry>>(true)
+  assertType<IsExact<v.InferInput<typeof registryEntry>, RegistryEntry>>(true)
+  assertType<IsExact<v.InferOutput<typeof sidecarGenerator>, SidecarGenerator>>(true)
+  assertType<IsExact<v.InferInput<typeof sidecarGenerator>, SidecarGenerator>>(true)
+  assertType<IsExact<v.InferOutput<typeof anchorRow>, AnchorRow>>(true)
+  assertType<IsExact<v.InferInput<typeof anchorRow>, AnchorRow>>(true)
 })

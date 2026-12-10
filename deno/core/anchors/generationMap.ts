@@ -31,7 +31,7 @@ import type { Sidecar } from './sidecar.ts'
  *  - `s` — schema pointer or empty string
  *  - `v` — variant name (default `'main'`)
  */
-export const generationMapEntry = v.object({
+export const generationMapEntry: v.GenericSchema<GenerationMapEntry> = v.object({
   f: v.string(),
   name: v.string(),
   g: v.string(),
@@ -39,7 +39,14 @@ export const generationMapEntry = v.object({
   v: v.string()
 })
 
-export type GenerationMapEntry = v.InferOutput<typeof generationMapEntry>
+/** A row of the generation map. See {@link generationMapEntry}. */
+export type GenerationMapEntry = {
+  f: string
+  name: string
+  g: string
+  s: string
+  v: string
+}
 
 /**
  * Extract one generation-map entry per unique landmark in `sidecar`.

@@ -226,6 +226,7 @@ export type OasIssueType =
   | 'MISSING_BOOLEAN_TYPE'
   | 'MISSING_RESPONSES'
   | 'MISSING_INFO'
+  | 'MISSING_PATHS'
   | 'EMPTY_PARAMETER'
   | 'MISSING_PARAMETER_SCHEMA'
   | 'MISSING_HEADER_SCHEMA'
@@ -259,13 +260,12 @@ export type OasIssueType =
   | 'RUN_FAILED'
 
 /**
- * Valibot schema for {@link OasIssueType}. Annotation deliberately omitted
- * so the precise literal-union output type flows through to consumers
- * (e.g. the `parseIssue` schema in `types/Manifest.ts`). Drift between
- * this list and {@link OasIssueType} is caught by `assertSchemaMatchesType`
- * below.
+ * Valibot schema for {@link OasIssueType}. The annotation gives consumers
+ * the literal union (e.g. the `parseIssue` schema in `types/Manifest.ts`)
+ * and lets JSR generate the declaration. It also fails to type-check when
+ * the list below names a type that {@link OasIssueType} does not.
  */
-export const oasIssueType = v.union([
+export const oasIssueType: v.GenericSchema<OasIssueType> = v.union([
   v.literal('UNEXPECTED_PROPERTY'),
   v.literal('MISSING_OBJECT_TYPE'),
   v.literal('MISSING_STRING_TYPE'),
@@ -273,6 +273,7 @@ export const oasIssueType = v.union([
   v.literal('MISSING_BOOLEAN_TYPE'),
   v.literal('MISSING_RESPONSES'),
   v.literal('MISSING_INFO'),
+  v.literal('MISSING_PATHS'),
   v.literal('EMPTY_PARAMETER'),
   v.literal('MISSING_PARAMETER_SCHEMA'),
   v.literal('MISSING_HEADER_SCHEMA'),
@@ -305,12 +306,6 @@ export const oasIssueType = v.union([
   v.literal('DUPLICATE_NAME'),
   v.literal('RUN_FAILED')
 ])
-
-// Compile-time drift detector: this binding fails to type-check if
-// `OasIssueType` and the literal list above disagree in either
-// direction (added/removed/typoed variant).
-const _oasIssueTypeDriftCheck: v.GenericSchema<OasIssueType> = oasIssueType
-void _oasIssueTypeDriftCheck
 
 export type GenerateResult = {
   files: Map<string, FileBase>

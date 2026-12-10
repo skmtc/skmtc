@@ -88,9 +88,9 @@ wire form into it.
 | Pure null (`type:'null'` / `['null']`) | n/a | falls through to `OasUnknown` — no `OasNull` IR node yet | ⏳ gap |
 | Literal (`const`) | single-`enum` | `const:X` → `enum:[X]` → leaf | ✅ done |
 | `exclusiveMin/Max` | boolean (+ `minimum`) | numeric bound → boolean + `minimum`/`maximum` | ✅ done |
-| Schema `examples` | `example` (singular) | `examples` array → `examples[0]` as IR `example` | ✅ done |
+| Schema `examples` | `example` (singular); `examples` is an unexpected property | `examples` array → every entry in IR `examples`, and `examples[0]` as IR `example` when the schema has no `example` | ✅ done |
 | Binary / base64 string | `format: binary`/`byte` | `contentMediaType: application/octet-stream` → `format: binary`; `contentEncoding: base64` → `format: byte` | ✅ done |
-| `paths` requiredness | required | optional (webhooks-only docs) → `operations: []` | ✅ done |
+| `paths` requiredness | required; missing or `null` → `operations: []` with a `MISSING_PATHS` warning | optional (webhooks-only docs) → `operations: []` | ✅ done |
 | Type-less object (`properties`, no `type`) | infers `object`; records `MISSING_OBJECT_TYPE` at `debug` (3.0 requires `type`) | infers `object` silently (`type` optional in 3.1) | ✅ done |
 | `$ref` siblings (`summary`/`description`) | ignored | ignored (no IR field yet) | ⏳ deferred |
 | Webhooks | n/a (3.0 has no webhooks) | native, from the raw doc | ✅ |

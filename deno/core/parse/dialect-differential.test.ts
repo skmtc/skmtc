@@ -79,12 +79,6 @@ const pairs: Array<{ name: string; v30: string; v31: string; v32: string }> = [
     v32: '{"type":"number","exclusiveMinimum":5}'
   },
   {
-    name: 'schema example vs examples[]',
-    v30: '{"type":"string","example":"x"}',
-    v31: '{"type":"string","examples":["x"]}',
-    v32: '{"type":"string","examples":["x"]}'
-  },
-  {
     name: 'record values (additionalProperties vs unevaluatedProperties)',
     v30: '{"type":"object","additionalProperties":{"type":"string"}}',
     v31: '{"type":"object","unevaluatedProperties":{"type":"string"}}',
@@ -127,6 +121,20 @@ for (const pair of pairs) {
     }
   })
 }
+
+Deno.test('dialect differential - schema example vs examples[] differs only by examples', () => {
+  // 3.1 and 3.2 keep every entry of a schema's `examples` array (#699), and
+  // copy the first to `example`. 3.0 has no `examples` on a schema, so the
+  // 3.1 IR is the 3.0 IR plus `examples`.
+  const fromV30 = parse(parseV30, '{"type":"string","example":"x"}')
+  const fromV31 = parse(parseV31, '{"type":"string","examples":["x","y"]}')
+  const fromV32 = parse(parseV32, '{"type":"string","examples":["x","y"]}')
+
+  assert(!(fromV30 instanceof OasRef) && !(fromV31 instanceof OasRef))
+  assert(!(fromV32 instanceof OasRef))
+  assertEquals(snapshot(fromV31), { ...toJsonSchema(fromV30), examples: ['x', 'y'] })
+  assertEquals(snapshot(fromV32), snapshot(fromV31))
+})
 
 Deno.test('dialect differential - nullable reference parses to the same IR', () => {
   // 3.0 wraps the ref in a single-member oneOf + `nullable`; 3.1 and 3.2 add

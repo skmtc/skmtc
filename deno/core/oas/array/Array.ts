@@ -1,4 +1,5 @@
 import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -29,6 +30,8 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example array value */
   example: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Maximum number of items allowed */
   maxItems: Maybe<number>
   /** Minimum number of items required */
@@ -65,6 +68,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     title: nothing,
     description: nothing,
     example: nothing,
+    examples: nothing,
     maxItems: nothing,
     minItems: nothing,
     enums: nothing,
@@ -108,6 +112,12 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    * An example of the array.
    */
   example: Maybe<Nullable extends true ? unknown[] | null : unknown[]>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
   /**
    * The maximum number of items in the array.
    */
@@ -160,6 +170,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.uniqueItems = fields.uniqueItems ?? false
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.maxItems = fields.maxItems
     this.minItems = fields.minItems
     this.enums = fields.enums
@@ -200,6 +211,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isArrayValue, nullable)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       items: this.items,
       nullable,
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,

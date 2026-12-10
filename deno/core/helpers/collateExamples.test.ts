@@ -1,4 +1,9 @@
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
+import * as log from '@std/log'
+import type { OpenAPIV3 } from 'openapi-types'
+import { ParseContext } from '@/context/ParseContext.ts'
+import { StackTrail } from '@/context/StackTrail.ts'
+import type { RefName } from '@/types/RefName.ts'
 import { collateExamples } from './collateExamples.ts'
 import { OasComponents } from '../oas/components/Components.ts'
 import { OasDocument } from '../oas/document/Document.ts'
@@ -448,4 +453,165 @@ Deno.test('collateExamples - keeps the example at every sibling use of one schem
     billing: { street: '1 High St' },
     shipping: { street: '1 High St' }
   })
+})
+
+/**
+ * Falsy examples.
+ *
+ * `undefined` is the only value that means "no example". An example of `0`,
+ * `false` or `''` is a value, and it stays wherever it sits.
+ */
+const falsyLeaves = (): Array<{ name: string; value: unknown; schema: OasFlatSchema }> => [
+  { name: '0', value: 0, schema: new OasInteger({ ...OasInteger.filler, example: new Present(0) }) },
+  { name: 'false', value: false, schema: new OasBoolean({ ...OasBoolean.filler, example: new Present(false) }) },
+  { name: "''", value: '', schema: new OasString({ ...OasString.filler, example: new Present('') }) }
+]
+
+Deno.test('collateExamples - a top-level schema with a falsy example gives it', () => {
+  for (const { name, value, schema } of falsyLeaves()) {
+    assertEquals(collateExamples({ objectSchema: schema, depth: 0 }), value, name)
+  }
+})
+
+Deno.test('collateExamples - an object keeps a property whose example is falsy', () => {
+  for (const { name, value, schema } of falsyLeaves()) {
+    const objectSchema = new OasObject({ ...OasObject.filler, properties: { count: schema } })
+
+    assertEquals(collateExamples({ objectSchema, depth: 0 }), { count: value }, name)
+  }
+})
+
+Deno.test('collateExamples - an array whose items have a falsy example gives it in an array', () => {
+  for (const { name, value, schema } of falsyLeaves()) {
+    const objectSchema = new OasArray({ ...OasArray.filler, items: schema })
+
+    assertEquals(collateExamples({ objectSchema, depth: 0 }), [value], name)
+  }
+})
+
+Deno.test('collateExamples - a union gives the falsy example of its first member, not a later one', () => {
+  for (const { name, value, schema } of falsyLeaves()) {
+    const objectSchema = new OasUnion({
+      ...OasUnion.filler,
+      members: [schema, new OasString({ ...OasString.filler, example: new Present('later') })]
+    })
+
+    assertEquals(collateExamples({ objectSchema, depth: 0 }), value, name)
+  }
+})
+
+Deno.test('collateExamples - a property or item with no example is still left out', () => {
+  const objectSchema = new OasObject({
+    ...OasObject.filler,
+    properties: {
+      count: new OasInteger({ ...OasInteger.filler, example: new Present(0) }),
+      none: new OasString(OasString.filler),
+      list: new OasArray({ ...OasArray.filler, items: new OasBoolean(OasBoolean.filler) })
+    }
+  })
+  const empty = new OasObject({
+    ...OasObject.filler,
+    properties: { none: new OasString(OasString.filler), other: new OasInteger(OasInteger.filler) }
+  })
+
+  assertEquals(collateExamples({ objectSchema, depth: 0 }), { count: 0 })
+  assertEquals(collateExamples({ objectSchema: empty, depth: 0 }), undefined)
+})
+
+Deno.test('collateExamples - falsy examples in a nested object, behind a ref and in an array item', () => {
+  const schemas: Record<string, OasSchema> = {
+    Settings: new OasObject({
+      ...OasObject.filler,
+      properties: {
+        enabled: new OasBoolean({ ...OasBoolean.filler, example: new Present(false) }),
+        note: new OasString({ ...OasString.filler, example: new Present('') })
+      }
+    })
+  }
+  schemas.Account = new OasObject({
+    ...OasObject.filler,
+    properties: {
+      count: new OasInteger({ ...OasInteger.filler, example: new Present(0) }),
+      settings: toCyclicRef(schemas, 'Settings')
+    }
+  })
+  const objectSchema = new OasObject({
+    ...OasObject.filler,
+    properties: {
+      account: toCyclicRef(schemas, 'Account'),
+      scores: new OasArray({ ...OasArray.filler, items: new OasNumber({ ...OasNumber.filler, example: new Present(0) }) }),
+      items: new OasArray({ ...OasArray.filler, items: toCyclicRef(schemas, 'Settings') })
+    }
+  })
+
+  assertEquals(collateExamples({ objectSchema, depth: 0 }), {
+    account: { count: 0, settings: { enabled: false, note: '' } },
+    scores: [0],
+    items: [{ enabled: false, note: '' }]
+  })
+})
+
+/**
+ * A `null` member example of an intersection.
+ *
+ * A value of an intersection matches every member, so the `null` of one
+ * nullable member is no example of the whole when another member has one.
+ */
+const parseHolder = (openapi: string, cyc: Record<string, unknown>) => {
+  const document: OpenAPIV3.Document = {
+    openapi,
+    info: { title: 'Intersection null', version: '1' },
+    paths: {},
+    components: {
+      schemas: {
+        Holder: {
+          allOf: [
+            { $ref: '#/components/schemas/Cyc' },
+            { type: 'object', properties: { extra: { type: 'string', example: 'x' } } }
+          ]
+        },
+        Cyc: { ...cyc, properties: { holder: { $ref: '#/components/schemas/Holder' } } }
+      }
+    }
+  }
+  const context = new ParseContext({
+    input: { type: 'oas', value: document },
+    logger: new log.Logger('test', 'ERROR'),
+    silent: true
+  })
+  const parsed = context.parse(new StackTrail(['TEST']))
+  const holder = parsed.type === 'oas' ? parsed.value.components?.schemas?.['Holder' as RefName] : undefined
+
+  assert(holder !== undefined, 'Holder did not parse')
+
+  return holder
+}
+
+Deno.test('collateExamples - an intersection leaves out the null of a nullable member when another member has an example', () => {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['3.0.3', { type: 'object', nullable: true, example: null }],
+    ['3.1.0', { type: ['object', 'null'], examples: [null] }],
+    ['3.2.0', { type: ['object', 'null'], examples: [null] }]
+  ]
+
+  for (const [openapi, cyc] of cases) {
+    assertEquals(
+      collateExamples({ objectSchema: parseHolder(openapi, cyc), depth: 0 }),
+      // `Cyc` gives its own example, `null`, so it adds no `holder`.
+      { extra: 'x' },
+      openapi
+    )
+  }
+})
+
+Deno.test('collateExamples - an intersection gives null only when no member has another example', () => {
+  const nullObject = new OasObject({ ...OasObject.filler, nullable: true, example: new Present(null) })
+  const toExample = (members: OasSchema[]) =>
+    collateExamples({ objectSchema: new OasIntersection({ ...OasIntersection.filler, members }), depth: 0 })
+
+  assertEquals(toExample([nullObject, new OasObject({ ...OasObject.filler, example: new Present({ a: 1 }) })]), { a: 1 })
+  assertEquals(toExample([nullObject, new OasInteger({ ...OasInteger.filler, example: new Present(0) })]), 0)
+  assertEquals(toExample([nullObject, new OasBoolean({ ...OasBoolean.filler, example: new Present(false) })]), false)
+  assertEquals(toExample([nullObject, new OasString({ ...OasString.filler, example: new Present('') })]), '')
+  assertEquals(toExample([nullObject, new OasString(OasString.filler)]), null)
 })

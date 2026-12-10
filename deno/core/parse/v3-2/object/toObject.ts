@@ -9,6 +9,8 @@ import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecif
 import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseEnum } from '../_helpers/parseEnum.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 
@@ -27,7 +29,12 @@ export const toObject = ({ value, context, stackTrail }: ToObjectArgs): OasObjec
     stackTrail
   })
 
-  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutNullable
+  const { examples: unparsedExamples, ...valueWithoutExamples }: typeof valueWithoutNullable & { examples?: unknown } =
+    valueWithoutNullable
+
+  const examples = parseExamples({ value: unparsedExamples, parent: valueWithoutNullable, context, stackTrail })
+
+  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutExamples
 
   const example = parseExample({
     value: unparsedExample,
@@ -67,6 +74,7 @@ export const toObject = ({ value, context, stackTrail }: ToObjectArgs): OasObjec
     context,
     nullable,
     example,
+    examples,
     enums,
     defaultValue,
     value: valueWithoutDefault,
@@ -80,6 +88,8 @@ type ToParsedObjectArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>) | undefined
+  /** The schema's `examples` entries, parsed; left out when it has none. */
+  examples?: JsonValue[]
   enums: (Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]) | undefined
   defaultValue: (Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>) | undefined
 }
@@ -89,6 +99,7 @@ const toParsedObject = <Nullable extends boolean | undefined>({
   stackTrail,
   nullable,
   example,
+  examples,
   enums,
   defaultValue,
   value
@@ -129,6 +140,7 @@ const toParsedObject = <Nullable extends boolean | undefined>({
           ),
           nullable,
           example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples),
           enums: Maybe.fromUndefined(enums),
           properties: stackTrail.trace('properties', st =>
             toOptionalSchemasV3({

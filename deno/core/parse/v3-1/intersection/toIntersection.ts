@@ -13,6 +13,7 @@ import { toUnknown } from '@/parse/v3-1/unknown/toUnknown.ts'
 import { toSpecificationExtensionsV3 } from '@/parse/v3-1/specificationExtensions/toSpecificationExtensionsV3.ts'
 import { parseNullable } from '@/parse/v3-1/_helpers/parseNullable.ts'
 import { parseExample } from '@/parse/v3-1/_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-1/_helpers/parseExamples.ts'
 import { parseDefault } from '@/parse/v3-1/_helpers/parseDefault.ts'
 import { toExternalDocs } from '@/parse/v3-1/externalDocs/toExternalDocs.ts'
 
@@ -35,9 +36,12 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
     writeOnly,
     deprecated,
     example: unparsedExample,
+    examples: unparsedExamples,
     default: unparsedDefaultValue,
     ...skipped
-  } = valueWithoutNullable
+  }: typeof valueWithoutNullable & { examples?: unknown } = valueWithoutNullable
+
+  const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
 
   const example = parseExample({
     value: unparsedExample,
@@ -94,6 +98,7 @@ export const toIntersection = ({ value, members, stackTrail, context }: ToInters
           default: Maybe.fromUndefined(defaultValue),
           members: membersParsed,
           example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples),
           extensionFields
         },
         context

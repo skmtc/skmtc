@@ -19,6 +19,7 @@ import { toIntersection } from '@/parse/v3-1/intersection/toIntersection.ts'
 import { toIntersectionParts, toSiteIntersection } from '@/parse/keptIntersection.ts'
 import { toGetRef } from '@/helpers/refFns.ts'
 import { toSiblingKeywords } from '@/parse/toSiblingKeywords.ts'
+import { parseExamples } from '@/parse/v3-1/_helpers/parseExamples.ts'
 import { logAllOfContradictions, toAllOfSystem } from '@/parse/allOfSystem.ts'
 import {
   hasShapeKeyword,
@@ -37,7 +38,8 @@ import type { StackTrail } from '@/context/StackTrail.ts'
 import {
   isNullOnlyType,
   normalizeMergeMember,
-  normalizeSchemaShape
+  normalizeSchemaShape,
+  normalizeExamples
 } from '@/parse/v3-1/schema/normalize-schema-shape.ts'
 export type ToSchemasV3Args = {
   schemas: Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject>
@@ -188,7 +190,12 @@ const collapseSingleMember = (
     return member
   }
 
-  const merged: OpenAPIV3.SchemaObject = { ...value, ...member }
+  // The member's examples are normalized before the spread, as the wrapper's
+  // were, so `example` and `examples` both come from it when it has
+  // `examples`. Its other keywords are normalized after the spread, so a
+  // wrapper's bound or format still combines with the member's.
+  const normalized = normalizeExamples(member)
+  const merged: OpenAPIV3.SchemaObject = { ...value, ...normalized }
 
   if (value.nullable || member.nullable) {
     merged.nullable = true
@@ -225,11 +232,19 @@ const toUseSiteRef = ({
   memberTrail,
   context
 }: ToUseSiteRefArgs): OasRef<'schema'> | undefined => {
-  const { nullable, readOnly, writeOnly, ...keywords } = value
-  const siblings = isEmpty(keywords)
+  const {
+    nullable,
+    readOnly,
+    writeOnly,
+    examples: unparsedExamples,
+    ...keywords
+  }: OpenAPIV3.SchemaObject & { examples?: unknown } = value
+  const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
+  const siblings = isEmpty(keywords) && examples === undefined
     ? undefined
     : toSiblingKeywords({
         keywords,
+        examples,
         properties: stackTrail.trace('properties', propertiesTrail =>
           toOptionalSchemasV3({ schemas: keywords.properties, stackTrail: propertiesTrail, context })
         ),

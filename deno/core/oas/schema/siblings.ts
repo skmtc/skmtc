@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { isJsonValue } from '@/types/JsonValue.ts'
+import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
@@ -62,6 +62,8 @@ export type SiblingKeywords = {
   description?: string
   deprecated?: boolean
   example?: unknown
+  /** The `examples` array next to the reference (3.1 and 3.2), every entry in document order. */
+  examples?: JsonValue[]
   default?: unknown
   enums?: unknown[]
   extensionFields?: Record<string, unknown>
@@ -94,7 +96,7 @@ export type SiblingKeyword = Exclude<keyof SiblingKeywords, '_type'>
  * `isWriteOnly()` from its own flag.
  */
 const FLAGS: SiblingKeyword[] = ['nullable', 'readOnly', 'writeOnly']
-const DESCRIBING: SiblingKeyword[] = [...FLAGS, 'title', 'description', 'extensionFields', 'example']
+const DESCRIBING: SiblingKeyword[] = [...FLAGS, 'title', 'description', 'extensionFields', 'example', 'examples']
 const NUMERIC: SiblingKeyword[] = [
   'deprecated',
   'default',
@@ -154,6 +156,7 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   description: over?.description ?? base.description,
   deprecated: over?.deprecated ?? base.deprecated,
   example: firstDefined(over?.example, base.example),
+  examples: over?.examples ?? base.examples,
   default: firstDefined(over?.default, base.default),
   enums: over?.enums ?? base.enums,
   extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined

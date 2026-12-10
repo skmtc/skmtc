@@ -35,7 +35,7 @@ import * as v from 'valibot'
  * console.log(result.enum); // [true]
  * ```
  */
-export const oasBooleanData = v.object({
+export const oasBooleanData: v.GenericSchema<OasBooleanData> = v.object({
   type: v.literal('boolean'),
   title: v.optional(v.string()),
   description: v.optional(v.string()),

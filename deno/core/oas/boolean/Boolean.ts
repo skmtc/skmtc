@@ -1,4 +1,5 @@
 import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -25,6 +26,8 @@ export type BooleanFields<Nullable extends boolean | undefined> = {
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the boolean (null allowed if Nullable is true) */
   example: Maybe<Nullable extends true ? boolean | null : boolean>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Array of valid enum values for the boolean (null allowed if Nullable is true) */
   enums: Maybe<Nullable extends true ? (boolean | null)[] : boolean[]>
   /** Default value for the boolean (null allowed if Nullable is true) */
@@ -54,6 +57,7 @@ export class OasBoolean<
     title: nothing,
     description: nothing,
     example: nothing,
+    examples: nothing,
     enums: nothing,
     default: nothing
   })
@@ -86,6 +90,12 @@ export class OasBoolean<
    * An example of the boolean.
    */
   example: Maybe<Nullable extends true ? boolean | null : boolean>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
 
   /**
    * Possible values the boolean can have
@@ -124,6 +134,7 @@ export class OasBoolean<
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.enums = fields.enums
     this.default = fields.default
     this.readOnly = fields.readOnly
@@ -162,6 +173,7 @@ export class OasBoolean<
     const copy = new OasBoolean<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isBooleanValue, nullable)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       nullable,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable)).or(this.enums),
       default: Maybe.fromUndefined(toSiblingValue(ref?.default, isBooleanValue, nullable)).or(this.default),

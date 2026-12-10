@@ -10,13 +10,49 @@
 
 import * as v from 'valibot'
 
+/** A registry pool entry. See {@link registryEntry}. */
+export type RegistryEntry = {
+  host: string
+  type: 'jsr' | 'jsr-private'
+}
+
+/** A generator pool entry. See {@link sidecarGenerator}. */
+export type SidecarGenerator = {
+  name: string
+  version: string
+  r: number
+}
+
+/**
+ * One row in the anchor table:
+ * `[Li, Pi, gi, si, vi, fromByte, toByte]`. See {@link anchorRow}.
+ */
+export type AnchorRow = [number, number, number, number, number, number, number]
+
+/** Sidecar v2. See {@link sidecarSchema}. */
+export type Sidecar = {
+  v: 2
+  f: string
+  src: string
+  parser: string
+  R: RegistryEntry[]
+  G: SidecarGenerator[]
+  S: string[]
+  V: string[]
+  L: string[]
+  P: string[]
+  A: AnchorRow[]
+  N?: string[] | undefined
+  An?: number[] | undefined
+}
+
 /**
  * Registry pool entry. References the JSR-protocol registry that
  * hosts a generator's source — `jsr.io` for public, `jsr.skmtc.dev`
  * for the SKMTC private registry, plus any future SKMTC-compatible
  * hosts.
  */
-export const registryEntry = v.object({
+export const registryEntry: v.GenericSchema<RegistryEntry> = v.object({
   host: v.string(),
   type: v.union([v.literal('jsr'), v.literal('jsr-private')])
 })
@@ -26,7 +62,7 @@ export const registryEntry = v.object({
  * viewer can build a URL without baking the registry host into every
  * item of the pool.
  */
-export const sidecarGenerator = v.object({
+export const sidecarGenerator: v.GenericSchema<SidecarGenerator> = v.object({
   name: v.string(),
   version: v.string(),
   r: v.number()
@@ -41,7 +77,7 @@ export const sidecarGenerator = v.object({
  * `si` = schema pointer, `vi` = variant. Each index is a non-negative
  * integer; pools are flat string arrays (or objects for `R` / `G`).
  */
-export const anchorRow = v.tuple([
+export const anchorRow: v.GenericSchema<AnchorRow> = v.tuple([
   v.number(), // Li (landmark)
   v.number(), // Pi (AST path)
   v.number(), // gi (generator)
@@ -67,7 +103,7 @@ export const anchorRow = v.tuple([
  *   producer. Both are optional + additive (the `A` tuple stays at 7),
  *   so v2 consumers that don't know about them are unaffected.
  */
-export const sidecarSchema = v.object({
+export const sidecarSchema: v.GenericSchema<Sidecar> = v.object({
   v: v.literal(2),
   f: v.string(),
   src: v.string(),
@@ -82,11 +118,6 @@ export const sidecarSchema = v.object({
   N: v.optional(v.array(v.string())),
   An: v.optional(v.array(v.number()))
 })
-
-export type Sidecar = v.InferOutput<typeof sidecarSchema>
-export type RegistryEntry = v.InferOutput<typeof registryEntry>
-export type SidecarGenerator = v.InferOutput<typeof sidecarGenerator>
-export type AnchorRow = v.InferOutput<typeof anchorRow>
 
 /**
  * Empty sidecar with the given file/source/parser metadata. Anchor

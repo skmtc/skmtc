@@ -284,6 +284,22 @@ title and version`, `Info has no string title; read as ''`.
 the OpenAPI document. Generators that print the title get an empty
 one until you do.
 
+### `MISSING_PATHS` — warning
+
+**When:** An OpenAPI 3.0 document has no `paths` object, or `paths`
+is `null`. Skmtc reads it as a document with no operations. It
+parses the webhooks and components as usual. `paths` is required in
+OpenAPI 3.0 and optional in 3.1 and 3.2. Only 3.0 documents log this
+warning. A `paths: {}` logs nothing.
+
+**Typical message:** `Document has no paths object; read as no
+operations`.
+
+**Example location:** `paths`
+
+**Remediation:** Add `paths` to the OpenAPI document. If the
+document has no operations, write `paths: {}`.
+
 ### `MISSING_STRING_TYPE` — warning
 
 Schema has a string `default`, `example`, string-only `enum`, or a
@@ -478,6 +494,10 @@ example is dropped; the schema is otherwise unchanged.
 with no type is not a JSON value. An example is a `Date`, which a YAML
 reader can give for `example: 2024-01-15`.
 
+**Also when:** The `examples` keyword of a 3.1 or 3.2 schema is not an
+array of JSON values. The parser removes it, and the schema has no
+`examples`. An empty array gives no `examples` and no warning.
+
 **Also when:** An OpenAPI 3.2 Example Object has two value fields
 that the spec does not allow together. `value` cannot be next to
 `dataValue`, `serializedValue` or `externalValue`. `serializedValue`
@@ -517,9 +537,13 @@ type). Skmtc degrades gracefully and produces a warning.
 
 ### `EXAMPLE_AND_EXAMPLES_DEFINED` — warning
 
-**When:** A schema defines both `example` (singular, OAS 3.0) and
-`examples` (plural, OAS 3.1) at the same node. Skmtc picks one
-deterministically (singular wins) and warns.
+**When:** A parameter, a header or a media type defines both `example`
+and the `examples` map. The spec does not allow both. Skmtc keeps
+`examples` and drops `example`. When the `examples` map is empty, Skmtc
+keeps `example`.
+
+A schema in an OAS 3.1 or 3.2 document can have both `example` and the
+`examples` array. Skmtc keeps both and does not log this code.
 
 ### `INVALID_ENUM` — warning
 

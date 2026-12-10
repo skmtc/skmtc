@@ -1,6 +1,7 @@
 import { isNonNullJsonValue } from '@/types/JsonValue.ts'
 import { Maybe } from '@/dsl/Nothing.ts'
 import { parseExample } from '@/parse/v3-2/_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -15,7 +16,17 @@ export type ToUnknownArgs = {
 }
 
 export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnknown => {
-  const { type: _type, title, description, example: unparsedExample, nullable, ...skipped } = value
+  const {
+    type: _type,
+    title,
+    description,
+    example: unparsedExample,
+    examples: unparsedExamples,
+    nullable,
+    ...skipped
+  }: OpenAPIV3.SchemaObject & { examples?: unknown } = value
+
+  const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
 
   // A schema with no type takes any value, `null` too. The value must be JSON.
   const example = parseExample({
@@ -45,7 +56,8 @@ export const toUnknown = ({ value, stackTrail, context }: ToUnknownArgs): OasUnk
           description: toProse(description),
           nullable,
           extensionFields,
-          example: Maybe.fromUndefined(example)
+          example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples)
         },
         context
       )

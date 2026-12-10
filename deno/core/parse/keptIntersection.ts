@@ -17,7 +17,7 @@ type ReferenceObject = OpenAPIV3.ReferenceObject
 type SchemaOrReference = SchemaObject | ReferenceObject
 
 /** The keywords of a wrapper that stay beside its `allOf`, out of the merge. `x-*` is one too. */
-const OWN_KEYWORDS = ['title', 'description', 'externalDocs', 'example']
+const OWN_KEYWORDS = ['title', 'description', 'externalDocs', 'example', 'examples']
 
 /** The keywords that say how the whole value is used. They merge as any keyword, and then are the intersection's own. */
 const SITE_KEYWORDS = ['nullable', 'readOnly', 'writeOnly', 'deprecated', 'default']
@@ -227,8 +227,10 @@ const toSiteSplit = (written: SchemaObject): Split => {
   }
 
   // `null` goes with the `nullable` that moves: the member is not nullable without it.
+  // `examples` goes with it, so the member does not take `null` back from it.
+  const movesNull = member.example === null && member.nullable === true
   const isSite = (key: string): boolean =>
-    SITE_KEYWORDS.includes(key) || (key === 'example' && member.example === null && member.nullable === true)
+    SITE_KEYWORDS.includes(key) || ((key === 'example' || key === 'examples') && movesNull)
   const { own, rest } = split(member, isSite)
 
   return member.nullable === true && Array.isArray(rest.enum)

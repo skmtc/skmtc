@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import type { Sidecar } from './sidecar.ts'
-import { entriesForSidecar, parseNdjson, toNdjson } from './generationMap.ts'
+import type * as v from 'valibot'
+import { assertType, type IsExact } from '@std/testing/types'
+import { entriesForSidecar, generationMapEntry, parseNdjson, toNdjson, type GenerationMapEntry } from './generationMap.ts'
 
 const baseSidecar = (overrides: Partial<Sidecar> = {}): Sidecar => ({
   v: 2,
@@ -174,4 +176,12 @@ Deno.test('parseNdjson - tolerates extra blank lines between entries', () => {
   const entries = parseNdjson(text)
   assertEquals(entries.length, 2)
   assert(entries[0].name === 'A' && entries[1].name === 'B')
+})
+
+// JSR's fast check needs an explicit type on each exported schema. The
+// schemas are annotated with their hand-written types; this pins that the
+// annotation is exactly that type, for what a schema reads and gives.
+Deno.test('generationMapEntry has the type GenerationMapEntry', () => {
+  assertType<IsExact<v.InferOutput<typeof generationMapEntry>, GenerationMapEntry>>(true)
+  assertType<IsExact<v.InferInput<typeof generationMapEntry>, GenerationMapEntry>>(true)
 })

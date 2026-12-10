@@ -128,16 +128,36 @@ export const toOperationV3 = ({
 }
 
 export type ToOperationsV3Args = {
-  paths: OpenAPIV3.PathsObject
+  // OpenAPI 3.0 requires `paths`, but documents leave it out, for example a
+  // webhook sliced out of a 3.0 document. Read a missing one as no operations.
+  paths: OpenAPIV3.PathsObject | null | undefined
+  /** Trail that ends in the `paths` key. */
   stackTrail: StackTrail
   context: ParseContextType
 }
 
+/**
+ * The operations of the document's `paths`. A missing or `null` `paths` logs
+ * one `MISSING_PATHS` warning and gives no operations. The 3.1 and 3.2
+ * parsers do not warn, because `paths` is optional there.
+ */
 export const toOperationsV3 = ({
   paths,
   stackTrail,
   context
 }: ToOperationsV3Args): OasOperation[] => {
+  if (paths === undefined || paths === null) {
+    context.logIssueNoKey({
+      stackTrail,
+      parent: paths,
+      level: 'warning',
+      type: 'MISSING_PATHS',
+      message: 'Document has no paths object; read as no operations'
+    })
+
+    return []
+  }
+
   return Object.entries(paths).flatMap(([path, pathItem]) =>
     stackTrail.trace(path, pathStack =>
       pathItem ? toPassOneOperations(toPathOperationsV3({ path, pathItem, stackTrail: pathStack, context }), context) : []

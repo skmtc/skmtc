@@ -8,6 +8,8 @@ import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecif
 import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseEnum } from '../_helpers/parseEnum.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-1/_helpers/parseExamples.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import * as v from 'valibot'
 import { oasArrayDataWithoutItems } from '@/oas/array/array-types.ts'
@@ -85,7 +87,12 @@ export const toArray = ({ value, context, stackTrail }: ToArrayArgs): OasArray =
     stackTrail
   })
 
-  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutNullable
+  const { examples: unparsedExamples, ...valueWithoutExamples }: typeof valueWithoutNullable & { examples?: unknown } =
+    valueWithoutNullable
+
+  const examples = parseExamples({ value: unparsedExamples, parent: valueWithoutNullable, context, stackTrail })
+
+  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutExamples
 
   const example = parseExample({
     value: unparsedExample,
@@ -125,6 +132,7 @@ export const toArray = ({ value, context, stackTrail }: ToArrayArgs): OasArray =
     context,
     nullable,
     example,
+    examples,
     enums,
     defaultValue,
     stackTrail,
@@ -141,6 +149,8 @@ type ToParsedArrayArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
+  /** The schema's `examples` entries, parsed; left out when it has none. */
+  examples?: JsonValue[]
   enums: (Nullable extends true ? (unknown[] | null)[] : unknown[]) | undefined
   defaultValue: (Nullable extends true ? unknown[] | null : unknown[]) | undefined
 }
@@ -150,6 +160,7 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
   stackTrail,
   nullable,
   example,
+  examples,
   enums,
   defaultValue,
   value
@@ -200,6 +211,7 @@ export const toParsedArray = <Nullable extends boolean | undefined>({
           }),
           extensionFields,
           example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples),
           uniqueItems,
           maxItems: Maybe.fromUndefined(maxItems),
           minItems: Maybe.fromUndefined(minItems),

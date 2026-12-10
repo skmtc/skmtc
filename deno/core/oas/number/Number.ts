@@ -1,4 +1,5 @@
 import { nothing, Present, Maybe } from '@/dsl/Nothing.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -27,6 +28,8 @@ export type NumberFields<Nullable extends boolean | undefined> = {
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the number (null allowed if Nullable is true) */
   example: Maybe<Nullable extends true ? number | null : number>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Array of valid enum values for the number (null allowed if Nullable is true) */
   enums: Maybe<Nullable extends true ? (number | null)[] : number[]>
   /** The format of the number (float or double precision) */
@@ -68,6 +71,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     description: nothing,
     default: nothing,
     example: nothing,
+    examples: nothing,
     enums: nothing,
     format: nothing,
     multipleOf: nothing,
@@ -106,6 +110,12 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
    * An example of the number.
    */
   example: Maybe<Nullable extends true ? number | null : number>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
   /**
    * An array of allowed values for the number.
    */
@@ -161,6 +171,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     this.default = fields.default
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.enums = fields.enums
     this.format = fields.format
     this.multipleOf = fields.multipleOf
@@ -199,6 +210,7 @@ export class OasNumber<Nullable extends boolean | undefined = boolean | undefine
     const copy = new OasNumber<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isNumberValue, nullable)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       nullable,
       default: Maybe.fromUndefined(toSiblingValue(ref?.default, isNumberValue, nullable)).or(this.default),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isNumberValue, nullable)).or(this.enums),

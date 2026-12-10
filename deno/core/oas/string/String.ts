@@ -1,4 +1,5 @@
 import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -37,6 +38,8 @@ export type StringFields<Nullable extends boolean | undefined> = {
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the string */
   example: Maybe<Nullable extends true ? string | null : string>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Whether the string is read-only */
   readOnly?: boolean
   /** Whether the string is write-only */
@@ -66,7 +69,8 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     enums: nothing,
     maxLength: nothing,
     minLength: nothing,
-    example: nothing
+    example: nothing,
+    examples: nothing
   })
 
   /**
@@ -111,6 +115,12 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /** An example of the string. */
   example: Maybe<Nullable extends true ? string | null : string>
   /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
+  /**
    * The pattern of the string.
    */
   pattern: Maybe<string>
@@ -146,6 +156,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.maxLength = fields.maxLength
     this.minLength = fields.minLength
     this.pattern = fields.pattern
@@ -181,6 +192,7 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     const copy = new OasString<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isStringValue, nullable)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       format: Maybe.fromUndefined(ref?.format).or(this.format),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
       nullable,

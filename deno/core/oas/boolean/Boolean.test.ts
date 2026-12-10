@@ -2,6 +2,9 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasBoolean } from './Boolean.ts'
+import type * as v from 'valibot'
+import { assertType, type IsExact } from '@std/testing/types'
+import { oasBooleanData, type OasBooleanData } from '@/oas/boolean/boolean-types.ts'
 import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
@@ -179,6 +182,7 @@ Deno.test('OasBoolean - toJsonSchema() with minimal fields', () => {
     description: undefined,
     nullable: undefined,
     example: undefined,
+    examples: undefined,
     enum: undefined,
     default: undefined,
     readOnly: undefined,
@@ -515,4 +519,12 @@ Deno.test('OasBoolean - type narrowing works correctly with nullable parameter',
   assertEquals(nonNullableBool.type, 'boolean')
   assertEquals(nullableBool.nullable, true)
   assertEquals(nonNullableBool.nullable, false)
+})
+
+// JSR's fast check needs an explicit type on each exported schema. The
+// schemas are annotated with their hand-written types; this pins that the
+// annotation is exactly that type, for what a schema reads and gives.
+Deno.test('oasBooleanData has the type OasBooleanData', () => {
+  assertType<IsExact<v.InferOutput<typeof oasBooleanData>, OasBooleanData>>(true)
+  assertType<IsExact<v.InferInput<typeof oasBooleanData>, OasBooleanData>>(true)
 })

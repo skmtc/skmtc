@@ -139,7 +139,7 @@ Deno.test('OasUnknown - resolveOnce() returns itself', () => {
   assertEquals(resolved.description, new Present('Test description'))
 })
 
-Deno.test('OasUnknown - toJsonSchema() with all fields returns only title, description, example', () => {
+Deno.test('OasUnknown - toJsonSchema() with all fields returns only title, description, example, examples', () => {
   const unknown = new OasUnknown({
     title: new Present('Unknown Type'),
     description: new Present('A flexible type'),
@@ -154,7 +154,8 @@ Deno.test('OasUnknown - toJsonSchema() with all fields returns only title, descr
   assertEquals(jsonSchema, {
     title: 'Unknown Type',
     description: 'A flexible type',
-    example: { data: 'example' }
+    example: { data: 'example' },
+    examples: undefined
   })
 
   // Verify that nullable and extensionFields are NOT included
@@ -170,7 +171,8 @@ Deno.test('OasUnknown - toJsonSchema() with minimal fields', () => {
   assertEquals(jsonSchema, {
     title: undefined,
     description: undefined,
-    example: undefined
+    example: undefined,
+    examples: undefined
   })
 })
 
@@ -185,7 +187,8 @@ Deno.test('OasUnknown - toJsonSchema() with only example', () => {
   assertEquals(jsonSchema, {
     title: undefined,
     description: undefined,
-    example: 'example value'
+    example: 'example value',
+    examples: undefined
   })
 })
 
@@ -204,7 +207,8 @@ Deno.test('OasUnknown - toJsonSchema() ignores options parameter', () => {
   assertEquals(jsonSchema1, {
     title: 'Test',
     description: 'Description',
-    example: undefined
+    example: undefined,
+    examples: undefined
   })
 })
 
@@ -221,7 +225,7 @@ Deno.test('OasUnknown - toJsonSchema() does NOT include nullable or extensionFie
   // Explicitly verify these fields are not present
   assertEquals(jsonSchema.hasOwnProperty('nullable'), false)
   assertEquals(jsonSchema.hasOwnProperty('extensionFields'), false)
-  assertEquals(Object.keys(jsonSchema).length, 3) // Only title, description, example
+  assertEquals(Object.keys(jsonSchema).length, 4) // Only title, description, example, examples
 })
 
 Deno.test('OasUnknown - example can be a string', () => {

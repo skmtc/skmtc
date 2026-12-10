@@ -14,6 +14,8 @@ export type UnknownFields = {
   description: Maybe<string>
   extensionFields?: Readonly<Record<string, unknown>>
   example: Maybe<JsonValue>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   nullable?: boolean
 }
 
@@ -32,7 +34,8 @@ export class OasUnknown extends OasBase {
   static readonly filler = Object.freeze({
     title: nothing,
     description: nothing,
-    example: nothing
+    example: nothing,
+    examples: nothing
   })
 
   /**
@@ -57,6 +60,12 @@ export class OasUnknown extends OasBase {
   extensionFields: Readonly<Record<string, unknown>>
   /** An example of the unknown type. */
   example: Maybe<JsonValue>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
   /** Whether the unknown type is nullable */
   nullable: boolean | undefined
   /**
@@ -72,6 +81,7 @@ export class OasUnknown extends OasBase {
     this.description = fields.description
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.nullable = fields.nullable
   }
 
@@ -101,6 +111,7 @@ export class OasUnknown extends OasBase {
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       nullable,
     })
     copy.stackTrail = this.stackTrail

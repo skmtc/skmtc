@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.75.0",
+  "version": "0.76.0",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -139,7 +139,7 @@
     "build": "deno run -A .scripts/build-node.ts",
     "publish:npm": "cd ../../packages/core && npm publish",
     "publish:npm-if-needed": "deno run --allow-read --allow-env --allow-net --allow-run .scripts/publish-npm.ts",
-    "publish:deno": "deno publish --allow-slow-types --allow-dirty",
+    "publish:deno": "deno publish --allow-dirty",
     "docs": "deno doc --html --name=\"My library\" ./mod.ts",
     "docs:json": "deno doc --json --name=\"My library\" ./mod.ts > ../docs/src/docs.json",
     "test": "deno test --allow-all",

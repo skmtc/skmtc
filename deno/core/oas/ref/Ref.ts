@@ -228,6 +228,11 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     return this.siblings.example
   }
 
+  /** The `examples` array next to this reference (see {@link SiblingKeywords}). */
+  get examples(): SiblingKeywords['examples'] {
+    return this.siblings.examples
+  }
+
   /** The `default` next to this reference (see {@link SiblingKeywords}). */
   get default(): SiblingKeywords['default'] {
     return this.siblings.default
@@ -785,6 +790,7 @@ const SIBLING_RECORD: Record<keyof SiblingKeywords, true> = {
   description: true,
   deprecated: true,
   example: true,
+  examples: true,
   default: true,
   enums: true,
   extensionFields: true,
