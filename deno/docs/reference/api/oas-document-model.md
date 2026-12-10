@@ -532,12 +532,19 @@ Carries inline example values from the OAS spec. Stock generators
 mostly ignore examples; they exist in the model for completeness and
 for generators that produce doc-fixture data.
 
-The `examples` map of a parameter, a header or a media type has one entry
-for each example. An entry of the document's `examples` keeps its name as
-the key. A singular `example` has the key `_default`. To find it, compare
-the key with the constant `SINGULAR_EXAMPLE_KEY` from `@skmtc/core`. A
-document can also give the name `_default` to an entry of `examples`, and
-the two then look the same.
+The `examples` map of a parameter, a header or a media type has one of
+these, and never both:
+
+- The entries of the document's `examples`. Each keeps its name as the key.
+- The singular `example`, with the key `_default`.
+
+When a document has both fields, Skmtc keeps one and logs
+[`EXAMPLE_AND_EXAMPLES_DEFINED`](../error-codes.md#example_and_examples_defined--warning),
+which says which one it keeps.
+
+To find a singular `example`, compare the key with the constant
+`SINGULAR_EXAMPLE_KEY` from `@skmtc/core`. A document can also give the
+name `_default` to an entry of `examples`, and the two then look the same.
 
 ## OasComponents
 
