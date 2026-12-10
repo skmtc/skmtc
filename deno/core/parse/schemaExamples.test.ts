@@ -202,6 +202,21 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(toExampleFields(get('One')), { type: 'string', example: new Present('m1'), examples: new Present(['m1', 'm2']) })
   })
 
+  Deno.test(`${openapi}: an empty examples array in a later allOf member keeps the entries of an earlier one`, () => {
+    const { get } = parseDocument(openapi, {
+      S: { type: 'string', examples: ['a', 'b'] },
+      Merged: { allOf: [{ $ref: '#/components/schemas/S' }, { description: 'd', examples: [] }] },
+      MergedWithExample: { allOf: [{ $ref: '#/components/schemas/S' }, { description: 'd', example: 'e', examples: [] }] }
+    })
+
+    assertEquals(toExampleFields(get('Merged')), { type: 'string', example: new Present('a'), examples: new Present(['a', 'b']) })
+    assertEquals(toExampleFields(get('MergedWithExample')), {
+      type: 'string',
+      example: new Present('e'),
+      examples: new Present(['a', 'b'])
+    })
+  })
+
   Deno.test(`${openapi}: a parse-then-print round trip keeps every entry of examples`, () => {
     const first = parseDocument(openapi).get('String')
     const printed = toJsonSchema(first)

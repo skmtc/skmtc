@@ -84,17 +84,22 @@ const normalizeConst = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject 
  * has a single `example`. Copy the first array element to `example` when no
  * singular `example` is set, so each reader of `example` sees it. The array
  * stays: the leaf parsers keep every entry in `examples`, and warn about one
- * that is not an array.
+ * that is not an array. An empty array is dropped.
  */
 const normalizeExamples = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject => {
-  if ('example' in schema || !('examples' in schema)) {
+  if (!('examples' in schema)) {
     return schema
   }
 
   // `examples` is a 3.1 keyword the 3.0-typed SchemaObject does not model.
-  const { examples }: OpenAPIV3.SchemaObject & { examples?: unknown } = schema
+  const { examples, ...rest }: OpenAPIV3.SchemaObject & { examples?: unknown } = schema
 
-  if (!Array.isArray(examples) || examples.length === 0) {
+  // An empty array is the same as no `examples`, so it never wins a merge.
+  if (Array.isArray(examples) && examples.length === 0) {
+    return rest
+  }
+
+  if ('example' in schema || !Array.isArray(examples)) {
     return schema
   }
 
