@@ -280,7 +280,7 @@ Deno.test('toOptionalParametersV3 - converts when input is provided', () => {
   assertEquals(result?.userId.name, 'userId')
 })
 
-Deno.test('toParameterListV3 - threads the singular example through, keyed by name and location', () => {
+Deno.test('toParameterListV3 - threads the singular example through, keyed _default', () => {
   const stackTrail = new StackTrail(['TEST'])
   const result = toParameterListV3({
     stackTrail,
@@ -290,7 +290,7 @@ Deno.test('toParameterListV3 - threads the singular example through, keyed by na
 
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
-  assertEquals(parameter.examples, { 'limit-query': new OasExample({ ...OasExample.filler, value: 25 }) })
+  assertEquals(parameter.examples, { _default: new OasExample({ ...OasExample.filler, value: 25 }) })
 })
 
 Deno.test('toParameterListV3 - threads named examples through under their own keys', () => {

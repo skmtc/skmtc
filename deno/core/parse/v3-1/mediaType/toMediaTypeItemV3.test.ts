@@ -18,7 +18,7 @@ Deno.test('toMediaTypeItemsV3 - basic media type', () => {
   })
 })
 
-Deno.test('toMediaTypeItemsV3 - threads the singular example through, keyed by media type', () => {
+Deno.test('toMediaTypeItemsV3 - threads the singular example through, keyed _default', () => {
   const content: Record<string, OpenAPIV3.MediaTypeObject> = {
     'application/json': { example: { id: 1, name: 'Fido' } }
   }
@@ -28,7 +28,7 @@ Deno.test('toMediaTypeItemsV3 - threads the singular example through, keyed by m
   // The value reaches the media type whole — a media type's `example` is a
   // literal, so it must not be unwrapped as though it were an Example Object.
   assertEquals(oasMediaTypes['application/json'].examples, {
-    'application/json': new OasExample({ ...OasExample.filler, value: { id: 1, name: 'Fido' } })
+    _default: new OasExample({ ...OasExample.filler, value: { id: 1, name: 'Fido' } })
   })
 })
 

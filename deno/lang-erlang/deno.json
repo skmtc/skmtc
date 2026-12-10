@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-erlang",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -52,7 +52,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.76.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.77.0",
     "@std/path": "jsr:@std/path@^1.0.9"
   }
 }

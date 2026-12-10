@@ -6,7 +6,7 @@ import { toComponentSchemas } from '@/parse/toComponentSchemas.ts'
 import { toOptionalParametersV3 } from '../parameter/toParameterV3.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
-import { toExamplesV3 } from '../example/toExamplesV3.ts'
+import { toNamedExamplesV3 } from '@/parse/v3-2/example/toExamplesV3.ts'
 import { toRequestBodiesV3 } from '../requestBody/toRequestBodiesV3.ts'
 import { OasComponents } from '@/oas/components/Components.ts'
 import type { ComponentsFields } from '@/oas/components/Components.ts'
@@ -67,13 +67,7 @@ export const toComponentsV3 = ({
     parameters: stackTrail.trace('parameters', st =>
       toOptionalParametersV3({ parameters, stackTrail: st, context })
     ),
-    examples: toExamplesV3({
-      examples,
-      example: undefined,
-      exampleKey: 'TEMP',
-      stackTrail,
-      context
-    }),
+    examples: toNamedExamplesV3({ examples, stackTrail, context }),
     requestBodies: stackTrail.trace('requestBodies', st =>
       toRequestBodiesV3({ requestBodies, stackTrail: st, context })
     ),

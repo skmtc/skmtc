@@ -539,8 +539,11 @@ type). Skmtc degrades gracefully and produces a warning.
 
 **When:** A parameter, a header or a media type defines both `example`
 and the `examples` map. The spec does not allow both. Skmtc keeps
-`examples` and drops `example`. When the `examples` map is empty, Skmtc
-keeps `example`.
+`examples` and drops `example` when at least one entry of the map is a
+`$ref`, or has a `value`, an `externalValue` or, in OAS 3.2, a
+`dataValue`. If no entry has one of these, or the map is empty, Skmtc
+keeps `example` and drops the map. A `serializedValue` alone does not
+count. The message says which one Skmtc used.
 
 A schema in an OAS 3.1 or 3.2 document can have both `example` and the
 `examples` array. Skmtc keeps both and does not log this code.

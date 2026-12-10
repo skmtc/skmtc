@@ -24,6 +24,13 @@ export type ExampleFields = {
 }
 
 /**
+ * The key of a singular `example` in the `examples` map of a parameter, a
+ * header or a media type. Any other key is the name the document gives the
+ * example.
+ */
+export const SINGULAR_EXAMPLE_KEY = '_default'
+
+/**
  * An example of a parameter, a header or a media type. The `example` of a
  * schema is a plain value, not an `OasExample`.
  *

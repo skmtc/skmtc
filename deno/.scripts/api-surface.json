@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.76",
+    "minor": "0.77",
     "deno": "2.9.8",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -309,6 +309,7 @@
       "ResultType": "963646843b306d61",
       "ResultsItem": "dc7d937bbe7f81e7",
       "RootDenoJson": "25684a57ee207525",
+      "SINGULAR_EXAMPLE_KEY": "ebede0002fdc1bd6",
       "STACK_ENRICHMENT_KEY": "7c038742386cfacd",
       "SchemaPath": "25b59ccb1dade2d9",
       "SchemaToNonRef": "3f135ba9be417bd9",

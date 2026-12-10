@@ -225,7 +225,7 @@ const toParameterV3 = ({
     examples: toExamplesV3({
       examples,
       example,
-      exampleKey: `${name}-${parsedLocation}`,
+      holderName: `${name}-${parsedLocation}`,
       stackTrail,
       context
     }),
