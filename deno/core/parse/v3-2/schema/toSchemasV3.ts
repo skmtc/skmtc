@@ -38,7 +38,8 @@ import type { StackTrail } from '@/context/StackTrail.ts'
 import {
   isNullOnlyType,
   normalizeMergeMember,
-  normalizeSchemaShape
+  normalizeSchemaShape,
+  normalizeExamples
 } from '@/parse/v3-2/schema/normalize-schema-shape.ts'
 export type ToSchemasV3Args = {
   schemas: Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject>
@@ -189,12 +190,14 @@ const collapseSingleMember = (
     return member
   }
 
-  // The member is normalized before the spread, as the wrapper was, so
-  // `example` and `examples` both come from it when it has `examples`.
-  const normalized = normalizeSchemaShape(member)
+  // The member's examples are normalized before the spread, as the wrapper's
+  // were, so `example` and `examples` both come from it when it has
+  // `examples`. Its other keywords are normalized after the spread, so a
+  // wrapper's bound or format still combines with the member's.
+  const normalized = normalizeExamples(member)
   const merged: OpenAPIV3.SchemaObject = { ...value, ...normalized }
 
-  if (value.nullable || normalized.nullable) {
+  if (value.nullable || member.nullable) {
     merged.nullable = true
   }
 

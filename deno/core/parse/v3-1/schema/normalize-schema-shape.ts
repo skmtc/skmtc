@@ -86,7 +86,7 @@ const normalizeConst = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject 
  * stays: the leaf parsers keep every entry in `examples`, and warn about one
  * that is not an array. An empty array is dropped.
  */
-const normalizeExamples = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject => {
+export const normalizeExamples = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject => {
   if (!('examples' in schema)) {
     return schema
   }

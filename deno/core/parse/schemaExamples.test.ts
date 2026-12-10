@@ -202,6 +202,20 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(toExampleFields(get('One')), { type: 'string', example: new Present('m1'), examples: new Present(['m1', 'm2']) })
   })
 
+  Deno.test(`${openapi}: a one-member allOf keeps the wrapper's tighter bound next to the member's exclusive one`, () => {
+    const { get } = parseDocument(openapi, {
+      Min: { allOf: [{ type: 'integer', exclusiveMinimum: 3 }], minimum: 5 },
+      Max: { allOf: [{ type: 'integer', exclusiveMaximum: 100 }], maximum: 10 }
+    })
+
+    const min = toJsonSchema(get('Min'))
+    const max = toJsonSchema(get('Max'))
+    assert(!('$ref' in min) && !('$ref' in max))
+
+    assertEquals([min.minimum, min.exclusiveMinimum], [5, undefined])
+    assertEquals([max.maximum, max.exclusiveMaximum], [10, undefined])
+  })
+
   Deno.test(`${openapi}: an empty examples array in a later allOf member keeps the entries of an earlier one`, () => {
     const { get } = parseDocument(openapi, {
       S: { type: 'string', examples: ['a', 'b'] },
