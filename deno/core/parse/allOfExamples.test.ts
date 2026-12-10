@@ -75,6 +75,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(toExamples(parseSchema(openapi, { B, D: { allOf: [ref('B'), breed] } })), none)
     assertEquals(toExamples(parseSchema(openapi, { B, D: { allOf: [breed, ref('B')] } })), none)
+    assertEquals(toExamples(parseSchema(openapi, { B, D: { allOf: [ref('B'), { deprecated: true }] } })), none)
     // `B`, parsed on its own, keeps its example.
     assertEquals(toExamples(parseSchema(openapi, { B }, 'B')).example, new Present({ id: '1' }))
   })
@@ -239,6 +240,16 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(toExamples(parseSchema(openapi, { B, D: { examples, allOf: [ref('B'), toObject('name')] } })), expected)
     // Keywords beside a `$ref` are an `allOf` that starts with it.
     assertEquals(toExamples(parseSchema(openapi, { B, D: { ...ref('B'), examples, allOf: [toObject('name')] } })), expected)
+  })
+
+  Deno.test(`${openapi}: a member of the union of an allOf keeps its place in the document`, () => {
+    // The merge takes the `null` member out of the union. The others are still at 1 and 2.
+    const D = { allOf: [toObject('id'), { oneOf: [{ type: 'null' }, toObject('card'), toObject('bank')] }] }
+
+    assertEquals(
+      toMemberRefs(parseSchema(openapi, { D })).map(each => each?.slice(-2)),
+      ['_1', '_2']
+    )
   })
 
   Deno.test(`${openapi}: the union of an allOf keeps its own examples, and its members have none`, () => {
