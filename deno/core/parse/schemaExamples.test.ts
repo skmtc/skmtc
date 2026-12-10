@@ -194,6 +194,14 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Node', 'INVALID_EXAMPLE'), [])
   })
 
+  Deno.test(`${openapi}: a one-member allOf takes example and examples both from the member`, () => {
+    const { get } = parseDocument(openapi, {
+      One: { allOf: [{ type: 'string', examples: ['m1', 'm2'] }], examples: ['w1', 'w2'] }
+    })
+
+    assertEquals(toExampleFields(get('One')), { type: 'string', example: new Present('m1'), examples: new Present(['m1', 'm2']) })
+  })
+
   Deno.test(`${openapi}: a parse-then-print round trip keeps every entry of examples`, () => {
     const first = parseDocument(openapi).get('String')
     const printed = toJsonSchema(first)

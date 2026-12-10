@@ -189,9 +189,12 @@ const collapseSingleMember = (
     return member
   }
 
-  const merged: OpenAPIV3.SchemaObject = { ...value, ...member }
+  // The member is normalized before the spread, as the wrapper was, so
+  // `example` and `examples` both come from it when it has `examples`.
+  const normalized = normalizeSchemaShape(member)
+  const merged: OpenAPIV3.SchemaObject = { ...value, ...normalized }
 
-  if (value.nullable || member.nullable) {
+  if (value.nullable || normalized.nullable) {
     merged.nullable = true
   }
 
