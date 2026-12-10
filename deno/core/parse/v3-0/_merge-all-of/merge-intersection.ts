@@ -2,7 +2,7 @@ import { decomposeIntersection } from './decompose-intersection.ts'
 import type { GetRefFn, SchemaOrReference, SchemaObject, MergeSystem } from './types.ts'
 import { mergeSchemasOrRefs } from './merge.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
-import { splitOwnKeywords, withOwnKeywords } from '@/parse/keptIntersection.ts'
+import { splitWrapper, withoutMemberExamples, withOwnKeywords } from '@/parse/keptIntersection.ts'
 
 type MergeIntersectionArgs = {
   schema: SchemaObject
@@ -12,8 +12,7 @@ type MergeIntersectionArgs = {
 }
 
 export const mergeIntersection = ({ schema, getRef, system }: MergeIntersectionArgs): SchemaOrReference => {
-  // Where a ref stays a ref, the wrapper's own keywords stay beside the `allOf`.
-  const { own, rest } = system.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : { own: {}, rest: schema }
+  const { own, rest } = splitWrapper(schema, system.keptRefs)
   const decomposed = decomposeIntersection({ schema: rest })
 
   if (decomposed.length === 1 && isEmpty(own)) {
@@ -30,5 +29,5 @@ export const mergeIntersection = ({ schema, getRef, system }: MergeIntersectionA
     return merged
   }, {} as SchemaObject)
 
-  return withOwnKeywords(result, own)
+  return withOwnKeywords(withoutMemberExamples({ schema, members: dereffed, merged: result }), own)
 }

@@ -10,17 +10,23 @@ import { isRef, toRefParts, toRefPointer } from '@/helpers/refFns.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { hasNullMember } from '@/parse/anyOfSystem.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
+import { toMemberList, toPlacedMembers } from '@/parse/unionMemberSteps.ts'
 import { isNullOnly } from '@/parse/v3-0/_merge-all-of/nullable-merge.ts'
 
 type SchemaObject = OpenAPIV3.SchemaObject
 type ReferenceObject = OpenAPIV3.ReferenceObject
 type SchemaOrReference = SchemaObject | ReferenceObject
 
-/** The keywords of a wrapper that stay beside its `allOf`, out of the merge. `x-*` is one too. */
-const OWN_KEYWORDS = ['title', 'description', 'externalDocs', 'example', 'examples']
+/** The keywords whose values are examples of the schema that has them, and not of an `allOf` with that schema as a member. */
+const EXAMPLE_KEYWORDS = ['example', 'examples']
+
+/** The keywords of a wrapper that stay beside its `allOf` when the merge keeps a ref. `x-*` is one too. */
+const OWN_KEYWORDS = ['title', 'description', 'externalDocs', ...EXAMPLE_KEYWORDS]
 
 /** The keywords that say how the whole value is used. They merge as any keyword, and then are the intersection's own. */
 const SITE_KEYWORDS = ['nullable', 'readOnly', 'writeOnly', 'deprecated', 'default']
+
+const isExampleKeyword = (key: string): boolean => EXAMPLE_KEYWORDS.includes(key)
 
 const isOwnKeyword = (key: string): boolean => OWN_KEYWORDS.includes(key) || key.startsWith('x-')
 
@@ -37,6 +43,67 @@ const split = (schema: SchemaObject, isOwn: (key: string) => boolean): Split => 
 
 /** A schema's keywords that stay beside its `allOf`, and the others. */
 export const splitOwnKeywords = (schema: SchemaObject): Split => split(schema, isOwnKeyword)
+
+/** Whether the `allOf` of `schema` composes members. An `allOf` of one member is that member, with its examples. */
+const isComposed = (schema: SchemaObject): boolean => Array.isArray(schema.allOf) && schema.allOf.length > 1
+
+/**
+ * The keywords of a wrapper that stay out of the merge of its `allOf`, and
+ * the others. Where a ref stays a ref, they are all of `OWN_KEYWORDS`.
+ */
+export const splitWrapper = (schema: SchemaObject, keptRefs: KeptRefs | undefined): Split => {
+  if (keptRefs?.holds(schema)) {
+    return splitOwnKeywords(schema)
+  }
+
+  return isComposed(schema) ? split(schema, isExampleKeyword) : { own: {}, rest: schema }
+}
+
+type WithoutMemberExamplesArgs = {
+  /** The schema that holds the `allOf`. */
+  schema: SchemaObject
+  /** The schemas that merged. A ref among them is a kept ref. */
+  members: SchemaOrReference[]
+  merged: SchemaOrReference
+}
+
+/**
+ * The merge of an `allOf` without the examples of its members: an example of
+ * a member is not one of the composed schema. The same holds for each member
+ * of a union that the merge made. A `$ref` keeps the examples of its target,
+ * and so does the one member beside the kept refs when nothing merged into it.
+ */
+export const withoutMemberExamples = ({ schema, members, merged }: WithoutMemberExamplesArgs): SchemaOrReference => {
+  if (!isComposed(schema) || isRef(merged)) {
+    return merged
+  }
+
+  const isJoined = members.filter(member => !isRef(member) && !isEmpty(member)).length > 1
+
+  return withoutExamples(
+    Array.isArray(merged.allOf) && isJoined ? { ...merged, allOf: merged.allOf.map(withoutExamples) } : merged
+  )
+}
+
+/** `schema` without its examples and those of its union members, which keep their steps. */
+const withoutExamples = (schema: SchemaOrReference): SchemaOrReference => {
+  if (isRef(schema)) {
+    return schema
+  }
+
+  return (['oneOf', 'anyOf'] as const).reduce<SchemaObject>((acc, group) => {
+    const members = acc[group]
+
+    return Array.isArray(members)
+      ? {
+          ...acc,
+          [group]: toMemberList(
+            toPlacedMembers(members).map(({ member, steps }) => ({ member: withoutExamples(member), steps }))
+          )
+        }
+      : acc
+  }, split(schema, isExampleKeyword).rest)
+}
 
 /** A merge result with the wrapper's own keywords, which win, put back on it. */
 export const withOwnKeywords = (merged: SchemaOrReference, own: SchemaObject): SchemaOrReference => {
@@ -226,12 +293,12 @@ const toSiteSplit = (written: SchemaObject): Split => {
     return { own: { nullable: true }, rest: {} }
   }
 
-  // `null` goes with the `nullable` that moves: the member is not nullable without it.
-  // `examples` goes with it, so the member does not take `null` back from it.
-  const movesNull = member.example === null && member.nullable === true
-  const isSite = (key: string): boolean =>
-    SITE_KEYWORDS.includes(key) || ((key === 'example' || key === 'examples') && movesNull)
-  const { own, rest } = split(member, isSite)
+  // The member is not nullable when its `nullable` moves, so a `null` example
+  // is left out. `examples` is too, so the member does not take `null` back from it.
+  const hasNullExample = member.example === null && member.nullable === true
+  const { own, rest } = split(hasNullExample ? split(member, isExampleKeyword).rest : member, key =>
+    SITE_KEYWORDS.includes(key)
+  )
 
   return member.nullable === true && Array.isArray(rest.enum)
     ? { own, rest: { ...rest, enum: rest.enum.filter((value: unknown) => value !== null) } }

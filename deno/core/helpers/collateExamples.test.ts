@@ -288,6 +288,16 @@ Deno.test('collateExamples - returns first union member with example', () => {
   assertEquals(result, 99)
 })
 
+Deno.test('collateExamples - returns the own example of a union before those of its members', () => {
+  const schema = new OasUnion({
+    ...OasUnion.filler,
+    members: [new OasNumber({ ...OasNumber.filler, example: new Present(99) }), new OasString(OasString.filler)],
+    example: new Present('own')
+  })
+
+  assertEquals(collateExamples({ objectSchema: schema, depth: 0 }), 'own')
+})
+
 Deno.test('collateExamples - returns undefined for union with no examples', () => {
   const schema = new OasUnion({
     ...OasUnion.filler,

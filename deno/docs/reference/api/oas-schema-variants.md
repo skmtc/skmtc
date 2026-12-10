@@ -230,8 +230,8 @@ closes a cycle: its target leads back to the schema that has the `$ref`.
 The `members` are the kept references and, at most, one other schema.
 All other members of the `allOf` merge into that schema. It has the
 place of the first of them. The keywords next to the `allOf` that
-describe the schema (`title`, `description`, `x-*`) are on the
-intersection. A `nullable`, `readOnly`, `writeOnly`, `deprecated` or
+describe the schema (`title`, `description`, `example`, `examples`,
+`x-*`) are on the intersection. A `nullable`, `readOnly`, `writeOnly`, `deprecated` or
 `default` in a member that is not a reference moves to the
 intersection. A member with the keywords of one type only, such as
 `required` or `minItems`, has that type.
@@ -327,6 +327,18 @@ order. The parser does not check an entry against the schema's type. When the
 schema has no `example`, `example` holds the first entry. The value is
 `nothing` for a 3.0 schema and for an empty array. A `$ref` keeps the
 `examples` written next to it, and `resolve()` applies them.
+
+When the parser merges an `allOf` of two or more members, `example` and
+`examples` come only from the schema that has the `allOf`. An example of a
+member is not an example of the merged schema, so the parser does not keep it
+there. When two members have the same property, the merged property keeps its
+examples, and the later member wins. An `allOf` of one member keeps the
+`example` and `examples` of that member.
+
+The same rule applies when a member has a `oneOf` or an `anyOf`, and the merge
+gives a union. The union has the `example` and `examples` of the schema that has
+the `allOf`. A union member that the merge changes has none. A union member that
+stays a `$ref` has those of its target.
 
 A reader that is not a JSON reader can give a value that JSON cannot hold, such
 as a `Date` for `example: 2024-01-15` in YAML. The parser removes such a value
