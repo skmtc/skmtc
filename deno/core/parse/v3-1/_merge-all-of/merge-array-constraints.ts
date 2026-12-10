@@ -41,7 +41,7 @@ export function mergeArrayConstraints({ first, second, getRef, normalize, system
 
 const mergeItems = ({ first, second, getRef, normalize, system }: MergeArgs<ArraySchemaObject | SchemaObject>): SchemaOrReference | undefined => {
   if ('items' in first && 'items' in second && first.items && second.items) {
-    return mergeSchemasOrRefs({ first: first.items, second: second.items, getRef, normalize, system })
+    return mergeSchemasOrRefs({ first: first.items, second: second.items, getRef, normalize, system: { ...system, composed: false } })
   }
 
   if ('items' in first && first.items) {

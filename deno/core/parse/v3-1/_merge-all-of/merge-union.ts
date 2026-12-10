@@ -4,6 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
+import { withoutExamples } from '@/parse/keptIntersection.ts'
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -208,7 +209,13 @@ const mergePair = ({ first, second, getRef, normalize, system, groupType }: Merg
       : schema
   }
 
-  return [first, second].filter(isRef).find(ref => isSameSchema(merged, toMergedTarget(ref))) ?? merged
+  // The examples of `allOf` members are dropped, so they do not make a copy of the target.
+  const toCompared = (schema: SchemaOrReference | undefined): SchemaOrReference | undefined =>
+    system.composed && schema ? withoutExamples(schema) : schema
+
+  return (
+    [first, second].filter(isRef).find(ref => isSameSchema(toCompared(merged), toCompared(toMergedTarget(ref)))) ?? merged
+  )
 }
 
 export const mergeCrossProduct = ({

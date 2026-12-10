@@ -12,7 +12,7 @@ export const mergeProperties = ({ first, second, getRef, normalize, system }: Me
 
     for (const key in second.properties) {
       if (key in properties) {
-        properties[key] = mergeSchemasOrRefs({ first: properties[key], second: second.properties[key], getRef, normalize, system })
+        properties[key] = mergeSchemasOrRefs({ first: properties[key], second: second.properties[key], getRef, normalize, system: { ...system, composed: false } })
       } else {
         properties[key] = second.properties[key]
       }

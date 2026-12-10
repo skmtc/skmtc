@@ -77,6 +77,31 @@ export const withoutJoinedExamples = ({ first, second, merged }: WithoutJoinedEx
   return isShape(first) && isShape(second) ? withoutExamples(merged) : merged
 }
 
+/**
+ * The example that {@link withoutExamples} took from a schema with no `type`.
+ * It is no keyword: only {@link toTypeExample} reads it. A symbol key goes
+ * along when a merge spreads the schema into a new one.
+ */
+const DROPPED_EXAMPLE = Symbol('droppedExample')
+
+type WithExamples = SchemaObject & { examples?: unknown; [DROPPED_EXAMPLE]?: unknown }
+
+/** The example that shows the type of a schema with no `type`: its own, or the last one that an `allOf` merge dropped. */
+export const toTypeExample = (schema: object): unknown => {
+  if ('example' in schema) {
+    return schema.example
+  }
+
+  return DROPPED_EXAMPLE in schema ? schema[DROPPED_EXAMPLE] : undefined
+}
+
+const withoutOwnExamples = (schema: SchemaObject): SchemaObject => {
+  const { example, examples: _examples, ...rest }: WithExamples = schema
+  const dropped: WithExamples = { ...rest, [DROPPED_EXAMPLE]: example }
+
+  return example === undefined || 'type' in rest ? rest : dropped
+}
+
 /** `schema` without its examples and those of its union members, which keep their steps. A `$ref` keeps those of its target. */
 export const withoutExamples = (schema: SchemaOrReference): SchemaOrReference => {
   if (isRef(schema)) {
@@ -94,7 +119,7 @@ export const withoutExamples = (schema: SchemaOrReference): SchemaOrReference =>
           )
         }
       : acc
-  }, split(schema, isExampleKeyword).rest)
+  }, withoutOwnExamples(schema))
 }
 
 /** A merge result with the wrapper's own keywords, which win, put back on it. */
@@ -134,6 +159,8 @@ type MergeKeptArgs = {
   first: SchemaOrReference
   second: SchemaOrReference
   keptRefs: KeptRefs
+  /** Whether the two are members of one `allOf`: where they join, neither's example holds. */
+  composed: boolean | undefined
   /** Merges two schemas that hold no kept ref. */
   merge: (first: SchemaOrReference, second: SchemaOrReference) => SchemaOrReference
   /** Merges a schema's own `allOf`. */
@@ -151,6 +178,7 @@ export const mergeKept = ({
   first,
   second,
   keptRefs,
+  composed,
   merge,
   mergeAllOf,
   readRef,
@@ -190,10 +218,11 @@ export const mergeKept = ({
       return [...acc, member]
     }
 
-    const joined =
+    const merged =
       isRef(other) && isRef(member)
         ? keptRefs.copy(member, keptRefs.copy(other, { ...other, ...member }))
-        : withoutJoinedExamples({ first: other, second: member, merged: merge(other, member) })
+        : merge(other, member)
+    const joined = composed ? withoutJoinedExamples({ first: other, second: member, merged }) : merged
 
     return acc.map((each, at) => (at === index ? joined : each))
   }, firstParts.members.filter(member => !isEmpty(member)))
@@ -278,11 +307,15 @@ const withoutNullMember = (schema: SchemaObject): SchemaObject =>
     return { ...rest, ...(others.length > 0 ? { [group]: others } : {}), nullable: true }
   }, schema)
 
-/** `member` without its `null` example, also in `examples`: the parser takes `example` back from the first entry there. */
-const withoutNullExample = ({ example: _example, ...member }: SchemaObject & { examples?: unknown }): SchemaObject =>
-  Array.isArray(member.examples)
-    ? Object.assign({}, member, { examples: member.examples.filter((value: unknown) => value !== null) })
-    : member
+/** `member` without a `null` in `enum`, `example` and `examples`. */
+const withoutNullValues = (member: SchemaObject): SchemaObject =>
+  Object.fromEntries(
+    Object.entries(member)
+      .filter(([key, value]) => key !== 'example' || value !== null)
+      .map(([key, value]) =>
+        ['enum', 'examples'].includes(key) && Array.isArray(value) ? [key, value.filter(item => item !== null)] : [key, value]
+      )
+  )
 
 const toSiteSplit = (written: SchemaObject): Split => {
   const member = withoutNullMember(written)
@@ -291,11 +324,8 @@ const toSiteSplit = (written: SchemaObject): Split => {
     return { own: { nullable: true }, rest: {} }
   }
 
-  // The member is not nullable when its `nullable` moves, so a `null` example is left out.
-  const hasNullExample = member.example === null && member.nullable === true
-  const { own, rest } = split(hasNullExample ? withoutNullExample(member) : member, key => SITE_KEYWORDS.includes(key))
+  const { own, rest } = split(member, key => SITE_KEYWORDS.includes(key))
 
-  return member.nullable === true && Array.isArray(rest.enum)
-    ? { own, rest: { ...rest, enum: rest.enum.filter((value: unknown) => value !== null) } }
-    : { own, rest }
+  // The member is not nullable when its `nullable` moves, so `null` is none of its values.
+  return { own, rest: member.nullable === true ? withoutNullValues(rest) : rest }
 }

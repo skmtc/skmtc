@@ -18,7 +18,7 @@ export const mergeObjectConstraints = ({ first, second, getRef, system }: MergeA
     typeof first.additionalProperties === 'object'
   ) {
     // If both have additionalProperties as schemas, merge them
-    result.additionalProperties = mergeSchemasOrRefs({ first: first.additionalProperties, second: second.additionalProperties, getRef, system })
+    result.additionalProperties = mergeSchemasOrRefs({ first: first.additionalProperties, second: second.additionalProperties, getRef, system: { ...system, composed: false } })
   } else if (second.additionalProperties !== undefined) {
     result.additionalProperties = second.additionalProperties
   } else if (first.additionalProperties !== undefined) {

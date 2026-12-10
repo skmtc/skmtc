@@ -25,7 +25,10 @@ const toObject = (property: string, keywords: Record<string, unknown> = {}) => (
   ...keywords
 })
 
-const parseSchema = (openapi: string, schemas: Schemas, name = 'D'): OasSchema | OasRef<'schema'> => {
+const parseSchema = (openapi: string, schemas: Schemas, name = 'D'): OasSchema | OasRef<'schema'> =>
+  parseWithIssues(openapi, schemas, name).schema
+
+const parseWithIssues = (openapi: string, schemas: Schemas, name = 'D') => {
   const document = {
     openapi,
     info: { title: 'allOf examples', version: '1' },
@@ -42,7 +45,9 @@ const parseSchema = (openapi: string, schemas: Schemas, name = 'D'): OasSchema |
 
   assert(schema !== undefined, `${name} did not parse`)
 
-  return schema
+  const issues: string[] = context.issues.filter(({ location }) => location.includes(`:${name}`)).map(({ type }) => type)
+
+  return { schema, issues }
 }
 
 type Examples = { type: string; example: unknown; examples: unknown }
@@ -135,6 +140,17 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       assertEquals(toMemberRefs(union), ['#/components/schemas/Card', '#/components/schemas/Bank'])
     })
 
+    Deno.test(`${openapi}: the example of an allOf member does not change a $ref member of the ${group}`, () => {
+      const union = { [group]: [ref('Card'), ref('Bank')] }
+
+      for (const allOf of [[union, { example: { card: 'E' } }], [{ type: 'object', example: { z: 1 } }, union]]) {
+        const schema = parseSchema(openapi, { ...schemas, D: { allOf } })
+
+        assertEquals(toMemberRefs(schema), ['#/components/schemas/Card', '#/components/schemas/Bank'])
+        assertEquals(collateExamples({ objectSchema: schema, depth: 0 }), { card: 'c' })
+      }
+    })
+
     Deno.test(`${openapi}: an own example wins over the one member of the ${group}`, () => {
       const allOf = [ref('Base'), { [group]: [schemas.Card] }]
 
@@ -189,6 +205,62 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     })
     // `nullable` moves to the intersection, so it does not change the member.
     assertEquals(toParts({ allOf: [ref('Node'), ref('A')], nullable: true }).members, [new Present({ a: 'a' })])
+  })
+
+  Deno.test(`${openapi}: an intersection keeps the examples of a join outside its allOf`, () => {
+    const Node = toObject('id', { properties: { id: { type: 'string' }, child: ref('D') } })
+    const A = toObject('a', { example: { a: 'a' } })
+    const inner = { allOf: [ref('Node'), ref('A')] }
+    const collate = (D: unknown) =>
+      collateExamples({ objectSchema: parseSchema(openapi, { Node, A, Bank: toObject('bank'), D }), depth: 0 })
+
+    const later = { type: 'object', example: { b: 'later' } }
+    const toProperty = (p: unknown) => ({ type: 'object', properties: { p } })
+    const toItems = (items: unknown) => ({ type: 'array', items })
+
+    // The same property, or the items, of two members: the later member wins.
+    assertEquals(collate({ allOf: [toProperty(inner), toProperty(later)] }), { p: { b: 'later' } })
+    assertEquals(collate({ allOf: [toProperty(inner), toProperty({ description: 'x' })] }), { p: { a: 'a' } })
+    assertEquals(collate({ allOf: [toItems(inner), toItems(later)] }), [{ b: 'later' }])
+    // A keyword beside a `oneOf`.
+    assertEquals(collate({ type: 'object', oneOf: [inner, ref('Bank')] }), { a: 'a' })
+
+    const toAdditional = (additionalProperties: unknown) => ({ type: 'object', additionalProperties })
+    const map = parseSchema(openapi, { Node, A, D: { allOf: [toAdditional(inner), toAdditional(later)] } })
+    assert(map.type === 'object' && typeof map.additionalProperties === 'object')
+    assertEquals(collateExamples({ objectSchema: map.additionalProperties, depth: 0 }), { b: 'later' })
+  })
+
+  Deno.test(`${openapi}: a member's example still shows the type of a merged schema with no type`, () => {
+    const X = { description: 'd', example: 'abc' }
+    const Flag = { description: 'd', example: true }
+    const toResult = (D: unknown) => {
+      const { schema, issues } = parseWithIssues(openapi, { X, Flag, D })
+
+      return { ...toExamples(schema), issues }
+    }
+    const text = { type: 'string', example: nothing, examples: nothing, issues: ['MISSING_STRING_TYPE'] }
+
+    assertEquals(toResult({ allOf: [ref('X'), { description: 'y' }] }), text)
+    assertEquals(toResult({ allOf: [ref('X'), { deprecated: true }] }), text)
+    assertEquals(toResult({ allOf: [{ allOf: [ref('X'), { title: 't' }] }, { description: 'y' }] }), text)
+    assertEquals(toResult({ allOf: [ref('Flag'), { description: 'y' }] }), {
+      ...text,
+      type: 'boolean',
+      issues: ['MISSING_BOOLEAN_TYPE']
+    })
+    // The last example shows the type, and the schema's own comes before those of its members.
+    assertEquals(toResult({ allOf: [ref('X'), ref('Flag')] }).type, 'boolean')
+    assertEquals(toResult({ allOf: [ref('X'), { description: 'y' }], example: true }).type, 'boolean')
+    // A type, also of a member around an inner `allOf`, needs no guess.
+    assertEquals(toResult({ allOf: [{ allOf: [ref('X'), { title: 't' }] }, { type: 'integer' }] }), {
+      ...text,
+      type: 'integer',
+      issues: []
+    })
+
+    const union = parseSchema(openapi, { X, D: { allOf: [{ description: 'y' }, { oneOf: [ref('X'), { type: 'integer' }] }] } })
+    assertEquals(toMembers(union).map(({ type }) => type), ['string', 'integer'])
   })
 
   Deno.test(`${openapi}: a union member that is an intersection has no example on its merged part`, () => {

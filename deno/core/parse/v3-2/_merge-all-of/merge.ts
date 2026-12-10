@@ -48,6 +48,7 @@ export const mergeSchemasOrRefs = ({
       first,
       second,
       keptRefs,
+      composed: system.composed,
       merge: (a, b) => mergeSchemasOrRefs({ first: a, second: b, getRef, normalize, system }),
       mergeAllOf: schema => mergeIntersection({ schema, getRef, normalize, system: toOwnSystem(system) }),
       readRef: ref => normalize(getRef(ref)),

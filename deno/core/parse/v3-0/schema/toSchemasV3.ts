@@ -16,7 +16,7 @@ import { toString } from '../string/toString.ts'
 import { toUnknown } from '../unknown/toUnknown.ts'
 import { toUnion } from '../union/toUnion.ts'
 import { toIntersection } from '@/parse/v3-0/intersection/toIntersection.ts'
-import { toIntersectionParts, toSiteIntersection } from '@/parse/keptIntersection.ts'
+import { toIntersectionParts, toSiteIntersection, toTypeExample } from '@/parse/keptIntersection.ts'
 import { toGetRef } from '@/helpers/refFns.ts'
 import { toSiblingKeywords } from '@/parse/toSiblingKeywords.ts'
 import { logAllOfContradictions, toAllOfSystem } from '@/parse/allOfSystem.ts'
@@ -579,7 +579,7 @@ const possibleString = (value: unknown) => {
     value &&
     typeof value === 'object' &&
     (('default' in value && typeof value.default === 'string') ||
-      ('example' in value && typeof value.example === 'string') ||
+      typeof toTypeExample(value) === 'string' ||
       ('enum' in value &&
         Array.isArray(value.enum) &&
         value.enum.every(item => typeof item === 'string')) ||
@@ -594,7 +594,7 @@ const possibleBoolean = (value: unknown) => {
     value &&
     typeof value === 'object' &&
     (('default' in value && typeof value.default === 'boolean') ||
-      ('example' in value && typeof value.example === 'boolean'))
+      typeof toTypeExample(value) === 'boolean')
   )
 }
 

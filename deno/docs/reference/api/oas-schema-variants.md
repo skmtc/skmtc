@@ -332,8 +332,13 @@ When the parser merges an `allOf` of two or more members, `example` and
 `examples` come only from the schema that has the `allOf`. An example of a
 member is not an example of the merged schema, so the parser does not keep it
 there. When two members have the same property, the merged property keeps its
-examples, and the later member wins. An `allOf` of one member keeps the
-`example` and `examples` of that member.
+examples, and the later member wins. When no member has a `type`, a string or
+boolean `example` of a member still shows the type of the merged schema.
+
+An `allOf` of one member takes the `example` and `examples` of that member when
+the schema has none of its own. When the two have an `example`, the result
+depends on the member. The schema's own `example` wins over that of a `$ref`
+member. The `example` of an inline member wins over the schema's own.
 
 The same rule applies when a member has a `oneOf` or an `anyOf`, and the merge
 gives a union. The union has the `example` and `examples` of the schema that has

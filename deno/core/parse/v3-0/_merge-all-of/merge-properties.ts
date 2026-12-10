@@ -12,7 +12,7 @@ export const mergeProperties = ({ first, second, getRef, system }: MergeArgs<Sch
 
     for (const key in second.properties) {
       if (key in properties) {
-        properties[key] = mergeSchemasOrRefs({ first: properties[key], second: second.properties[key], getRef, system })
+        properties[key] = mergeSchemasOrRefs({ first: properties[key], second: second.properties[key], getRef, system: { ...system, composed: false } })
       } else {
         properties[key] = second.properties[key]
       }

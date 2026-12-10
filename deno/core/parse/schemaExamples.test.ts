@@ -203,6 +203,28 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Own', 'INVALID_EXAMPLE'), [])
   })
 
+  Deno.test(`${openapi}: a member whose nullable moves to the intersection has no null at any place in examples`, () => {
+    const { get } = parseDocument(openapi, {
+      Node: { type: 'object', properties: { next: { $ref: '#/components/schemas/D' } } },
+      D: {
+        allOf: [
+          { $ref: '#/components/schemas/Node' },
+          { type: ['object', 'null'], properties: { a: { type: 'string' } }, examples: [{ a: '1' }, null] }
+        ]
+      }
+    })
+    const schema = get('D')
+    assert(schema.type === 'intersection')
+
+    const member = schema.members.find(each => !each.isRef())
+    assert(member !== undefined)
+    assertEquals(toExampleFields(member), {
+      type: 'object',
+      example: new Present({ a: '1' }),
+      examples: new Present([{ a: '1' }])
+    })
+  })
+
   Deno.test(`${openapi}: a one-member allOf takes example and examples both from the member`, () => {
     const { get } = parseDocument(openapi, {
       One: { allOf: [{ type: 'string', examples: ['m1', 'm2'] }], examples: ['w1', 'w2'] }

@@ -18,6 +18,7 @@ export const mergeIntersection = ({
   normalize,
   system
 }: MergeIntersectionArgs): SchemaOrReference => {
+  const composed = isComposed(schema)
   const { own, rest } = splitWrapper(schema, system.keptRefs)
   const decomposed = decomposeIntersection({ schema: rest })
 
@@ -30,10 +31,10 @@ export const mergeIntersection = ({
   })
 
   const result = dereffed.reduce<SchemaOrReference>((acc, decomposed) => {
-    const merged = mergeSchemasOrRefs({ first: acc, second: decomposed, getRef, normalize, system })
+    const merged = mergeSchemasOrRefs({ first: acc, second: decomposed, getRef, normalize, system: { ...system, composed } })
 
-    return isComposed(schema) ? withoutJoinedExamples({ first: acc, second: decomposed, merged }) : merged
+    return composed ?withoutJoinedExamples({ first: acc, second: decomposed, merged }) : merged
   }, {} as SchemaObject)
 
-  return withOwnKeywords(isComposed(schema) ? withoutExamples(result) : result, own)
+  return withOwnKeywords(composed ? withoutExamples(result) : result, own)
 }
