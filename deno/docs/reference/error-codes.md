@@ -537,9 +537,13 @@ type). Skmtc degrades gracefully and produces a warning.
 
 ### `EXAMPLE_AND_EXAMPLES_DEFINED` — warning
 
-**When:** A schema defines both `example` (singular, OAS 3.0) and
-`examples` (plural, OAS 3.1) at the same node. Skmtc picks one
-deterministically (singular wins) and warns.
+**When:** A parameter, a header or a media type defines both `example`
+and the `examples` map. The spec does not allow both. Skmtc keeps
+`examples` and drops `example`. When the `examples` map is empty, Skmtc
+keeps `example`.
+
+A schema in an OAS 3.1 or 3.2 document can have both `example` and the
+`examples` array. Skmtc keeps both and does not log this code.
 
 ### `INVALID_ENUM` — warning
 
