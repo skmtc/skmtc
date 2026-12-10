@@ -5,6 +5,8 @@ import { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { OasObject } from '@/oas/object/Object.ts'
 import { OasArray } from '@/oas/array/Array.ts'
 import { OasString } from '@/oas/string/String.ts'
+import { OasInteger } from '@/oas/integer/Integer.ts'
+import { OasBoolean } from '@/oas/boolean/Boolean.ts'
 import { OasUnion } from '@/oas/union/Union.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { OasDiscriminator } from '@/oas/discriminator/Discriminator.ts'
@@ -285,6 +287,23 @@ Deno.test('OasIntersection - an example of it joins the examples of its members'
   assertEquals(toExample('Text'), 'text')
   assertEquals(toExample('Own'), 'own')
   assertEquals(toExample('None'), undefined)
+})
+
+Deno.test('OasIntersection - an example of it keeps a member example that is falsy', () => {
+  const object = new OasObject({ ...OasObject.filler, properties: { a: new OasString({ ...OasString.filler, example: new Present('a') }) } })
+  const { schemas } = setup(() => ({
+    Zero: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasInteger({ ...OasInteger.filler, example: new Present(0) })] }),
+    False: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasBoolean({ ...OasBoolean.filler, example: new Present(false) })] }),
+    Empty: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasString({ ...OasString.filler, example: new Present('') })] }),
+    // Not every example is an object, so the first example is the example.
+    ZeroFirst: new OasIntersection({ ...OasIntersection.filler, members: [new OasInteger({ ...OasInteger.filler, example: new Present(0) }), object] })
+  }))
+  const toExample = (name: string) => collateExamples({ objectSchema: schemas[name], depth: 0 })
+
+  assertEquals(toExample('Zero'), 0)
+  assertEquals(toExample('False'), false)
+  assertEquals(toExample('Empty'), '')
+  assertEquals(toExample('ZeroFirst'), 0)
 })
 
 Deno.test('OasIntersection - a body under any media type can be one', () => {

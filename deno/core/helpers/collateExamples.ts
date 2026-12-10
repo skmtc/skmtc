@@ -167,7 +167,7 @@ type CollatedExampleArgs = {
  *   generateExampleResponse(responseSchema: OasSchema) {
  *     const example = collateExamples({ objectSchema: responseSchema, depth: 0 });
  *
- *     if (example) {
+ *     if (example !== undefined) {
  *       return {
  *         description: 'Example response',
  *         value: example
@@ -201,7 +201,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     case 'object': {
       const example = omitNothing(objectSchema.example)
 
-      if (example) {
+      if (example !== undefined) {
         return example
       }
 
@@ -218,7 +218,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
           seen
         })
 
-        if (propertyExample) {
+        if (propertyExample !== undefined) {
           output[key] = propertyExample
         }
       })
@@ -229,7 +229,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     case 'array': {
       const example = omitNothing(objectSchema.example)
 
-      if (example) {
+      if (example !== undefined) {
         return example
       }
 
@@ -239,7 +239,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
         seen
       })
 
-      return itemsExample ? [itemsExample] : undefined
+      return itemsExample !== undefined ? [itemsExample] : undefined
     }
 
     case 'string':
@@ -265,7 +265,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
           seen
         })
 
-        if (unionExample) {
+        if (unionExample !== undefined) {
           return unionExample
         }
       }
@@ -275,7 +275,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
     case 'intersection': {
       const example = omitNothing(objectSchema.example)
 
-      if (example) {
+      if (example !== undefined) {
         return example
       }
 
@@ -287,7 +287,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
             ? collateRef({ ref: member, depth, seen })
             : collateExamples({ objectSchema: member, depth, seen })
         )
-        .filter(example => Boolean(example))
+        .filter(example => example !== undefined)
 
       return examples.every(isObjectValue) ? toMergedExample(examples) : examples[0]
     }
