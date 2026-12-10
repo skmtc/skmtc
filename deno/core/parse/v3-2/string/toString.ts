@@ -9,6 +9,8 @@ import * as v from 'valibot'
 import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseEnum } from '../_helpers/parseEnum.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 
@@ -109,7 +111,12 @@ export const toString = ({ context, value, stackTrail }: ToStringArgs): OasStrin
     stackTrail
   })
 
-  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutNullable
+  const { examples: unparsedExamples, ...valueWithoutExamples }: typeof valueWithoutNullable & { examples?: unknown } =
+    valueWithoutNullable
+
+  const examples = parseExamples({ value: unparsedExamples, parent: valueWithoutNullable, context, stackTrail })
+
+  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutExamples
 
   const example = parseExample({
     value: unparsedExample,
@@ -149,6 +156,7 @@ export const toString = ({ context, value, stackTrail }: ToStringArgs): OasStrin
     context,
     nullable,
     example,
+    examples,
     enums,
     defaultValue,
     value: valueWithoutDefault,
@@ -161,6 +169,8 @@ type ToParsedStringArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? string | null : string) | undefined
+  /** The schema's `examples` entries, parsed; left out when it has none. */
+  examples?: JsonValue[]
   enums: (Nullable extends true ? (string | null)[] : string[]) | undefined
   defaultValue: (Nullable extends true ? string | null : string) | undefined
   stackTrail: StackTrail
@@ -230,6 +240,7 @@ export const toParsedString = <Nullable extends boolean | undefined>({
   context,
   nullable,
   example,
+  examples,
   enums,
   defaultValue,
   value,
@@ -275,6 +286,7 @@ export const toParsedString = <Nullable extends boolean | undefined>({
           enums: Maybe.fromUndefined(enums),
           nullable,
           example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples),
           format: Maybe.fromUndefined(format),
           maxLength: Maybe.fromUndefined(maxLength),
           minLength: Maybe.fromUndefined(minLength),

@@ -9,6 +9,7 @@ import { toSchemaV3 } from '../schema/toSchemasV3.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
 import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import { toExternalDocs } from '../externalDocs/toExternalDocs.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
@@ -42,9 +43,12 @@ export const toUnion = ({
     description,
     externalDocs,
     example: unparsedExample,
+    examples: unparsedExamples,
     default: unparsedDefaultValue,
     ...skipped
-  } = valueWithoutNullable
+  }: typeof valueWithoutNullable & { examples?: unknown } = valueWithoutNullable
+
+  const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
 
   const example = parseExample({
     value: unparsedExample,
@@ -108,6 +112,7 @@ export const toUnion = ({
           discriminator: discriminatorParsed,
           members: membersParsed,
           example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples),
           extensionFields
         },
         context

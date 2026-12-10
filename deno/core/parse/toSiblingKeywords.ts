@@ -5,6 +5,7 @@ import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { SiblingKeywords } from '@/oas/schema/siblings.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import * as v from 'valibot'
 
 /**
@@ -39,6 +40,12 @@ type CheckedKeyword = keyof typeof SIBLING_CHECKS
 type ToSiblingKeywordsArgs = {
   /** The keywords next to the one member, without `allOf` and the use-site flags. */
   keywords: OpenAPIV3.SchemaObject
+  /**
+   * The `examples` array next to the member, parsed by the 3.1 and 3.2
+   * parsers, which take it out of `keywords`. The 3.0 parser leaves it in
+   * `keywords`, where it is reported as a keyword no schema has.
+   */
+  examples?: JsonValue[]
   /** `keywords.properties`, parsed by the caller's version of the parser. */
   properties: Record<string, OasFlatSchema | OasRef<'schema'>> | undefined
   /** `keywords.additionalProperties`, parsed the same way. */
@@ -60,6 +67,7 @@ type ToSiblingKeywordsArgs = {
  */
 export const toSiblingKeywords = ({
   keywords,
+  examples,
   properties,
   additionalProperties,
   stackTrail,
@@ -148,6 +156,7 @@ export const toSiblingKeywords = ({
     description: checked('description', description),
     deprecated: checked('deprecated', deprecated),
     example,
+    examples,
     default: defaultValue,
     enums: Array.isArray(enums) ? enums : undefined,
     extensionFields: isEmpty(extensionFields) ? undefined : extensionFields,

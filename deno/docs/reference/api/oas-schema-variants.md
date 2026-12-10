@@ -321,6 +321,13 @@ it out. `null` is a value, and only a nullable schema can hold it. A
 `default: null` next to a reference replaces the target's default.
 `OasUnion` and `OasUnknown` take any JSON value: `Maybe<JsonValue>`.
 
+Every schema class also holds `examples: Maybe<JsonValue[]>`. It has each
+entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in document
+order. The parser does not check an entry against the schema's type. When the
+schema has no `example`, `example` holds the first entry. The value is
+`nothing` for a 3.0 schema and for an empty array. A `$ref` keeps the
+`examples` written next to it, and `resolve()` applies them.
+
 A reader that is not a JSON reader can give a value that JSON cannot hold, such
 as a `Date` for `example: 2024-01-15` in YAML. The parser removes such a value
 with an `INVALID_EXAMPLE` or `INVALID_DEFAULT` warning.

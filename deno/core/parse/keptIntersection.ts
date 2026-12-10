@@ -17,7 +17,7 @@ type ReferenceObject = OpenAPIV3.ReferenceObject
 type SchemaOrReference = SchemaObject | ReferenceObject
 
 /** The keywords of a wrapper that stay beside its `allOf`, out of the merge. `x-*` is one too. */
-const OWN_KEYWORDS = ['title', 'description', 'externalDocs', 'example']
+const OWN_KEYWORDS = ['title', 'description', 'externalDocs', 'example', 'examples']
 
 /** The keywords that say how the whole value is used. They merge as any keyword, and then are the intersection's own. */
 const SITE_KEYWORDS = ['nullable', 'readOnly', 'writeOnly', 'deprecated', 'default']

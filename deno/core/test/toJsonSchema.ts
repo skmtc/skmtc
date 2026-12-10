@@ -31,6 +31,7 @@ import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import { OasRequestBody } from '@/oas/requestBody/RequestBody.ts'
 import { OasResponse } from '@/oas/response/Response.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityRequirement.ts'
 import {
   type ApiKeySecuritySchemeJson,
@@ -117,6 +118,9 @@ type NodeJson =
 
 const NO_RESOLVE: ToJsonSchemaOptions = { resolve: false }
 
+/** The 3.1 and 3.2 `examples` array, which the 3.0-typed schema objects do not have. */
+type WithExamples = { examples?: JsonValue[] }
+
 const toSchemaJson = (node: SchemaNode | undefined, options: ToJsonSchemaOptions) => {
   return node === undefined ? undefined : toJsonSchema(node, options)
 }
@@ -136,7 +140,7 @@ const toContentJson = (content: Readonly<Record<string, OasMediaType>>, options:
   )
 }
 
-const toArrayJson = (node: OasArray, options: ToJsonSchemaOptions): OpenAPIV3.ArraySchemaObject => ({
+const toArrayJson = (node: OasArray, options: ToJsonSchemaOptions): OpenAPIV3.ArraySchemaObject & WithExamples => ({
   type: 'array',
   items: toJsonSchema(node.items, options),
   title: omitNothing(node.title),
@@ -144,6 +148,7 @@ const toArrayJson = (node: OasArray, options: ToJsonSchemaOptions): OpenAPIV3.Ar
   description: omitNothing(node.description),
   nullable: node.nullable,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   maxItems: omitNothing(node.maxItems),
   minItems: omitNothing(node.minItems),
   uniqueItems: node.uniqueItems || undefined,
@@ -152,12 +157,13 @@ const toArrayJson = (node: OasArray, options: ToJsonSchemaOptions): OpenAPIV3.Ar
   writeOnly: node.writeOnly
 })
 
-const toBooleanJson = (node: OasBoolean): OpenAPIV3.NonArraySchemaObject => ({
+const toBooleanJson = (node: OasBoolean): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   type: 'boolean',
   title: omitNothing(node.title),
   description: omitNothing(node.description),
   nullable: node.nullable,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   enum: omitNothing(node.enums),
   default: omitNothing(node.default),
   readOnly: node.readOnly,
@@ -165,7 +171,7 @@ const toBooleanJson = (node: OasBoolean): OpenAPIV3.NonArraySchemaObject => ({
   deprecated: node.deprecated
 })
 
-const toIntegerJson = (node: OasInteger): OpenAPIV3.NonArraySchemaObject => ({
+const toIntegerJson = (node: OasInteger): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   type: 'integer',
   title: omitNothing(node.title),
   description: omitNothing(node.description),
@@ -173,6 +179,7 @@ const toIntegerJson = (node: OasInteger): OpenAPIV3.NonArraySchemaObject => ({
   format: omitNothing(node.format),
   enum: omitNothing(node.enums),
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   multipleOf: omitNothing(node.multipleOf),
   maximum: omitNothing(node.maximum),
   exclusiveMaximum: node.exclusiveMaximum || undefined,
@@ -183,12 +190,13 @@ const toIntegerJson = (node: OasInteger): OpenAPIV3.NonArraySchemaObject => ({
   writeOnly: node.writeOnly
 })
 
-const toNumberJson = (node: OasNumber): OpenAPIV3.NonArraySchemaObject => ({
+const toNumberJson = (node: OasNumber): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   type: 'number',
   title: omitNothing(node.title),
   description: omitNothing(node.description),
   nullable: node.nullable,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   enum: omitNothing(node.enums),
   format: omitNothing(node.format),
   multipleOf: omitNothing(node.multipleOf),
@@ -200,12 +208,13 @@ const toNumberJson = (node: OasNumber): OpenAPIV3.NonArraySchemaObject => ({
   writeOnly: node.writeOnly
 })
 
-const toStringJson = (node: OasString): OpenAPIV3.NonArraySchemaObject => ({
+const toStringJson = (node: OasString): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   type: 'string',
   title: omitNothing(node.title),
   description: omitNothing(node.description),
   nullable: node.nullable,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   format: omitNothing(node.format),
   enum: omitNothing(node.enums),
   maxLength: omitNothing(node.maxLength),
@@ -227,12 +236,13 @@ const toAdditionalPropertiesJson = (node: OasObject, options: ToJsonSchemaOption
   return typeof additionalProperties === 'boolean' ? additionalProperties : toJsonSchema(additionalProperties, options)
 }
 
-const toObjectJson = (node: OasObject, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject => ({
+const toObjectJson = (node: OasObject, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   type: 'object',
   title: omitNothing(node.title),
   description: omitNothing(node.description),
   nullable: node.nullable,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   properties: omitEmpty(
     Object.fromEntries(
       Object.entries(node.properties).flatMap(([key, value]) =>
@@ -250,7 +260,7 @@ const toObjectJson = (node: OasObject, options: ToJsonSchemaOptions): OpenAPIV3.
   deprecated: node.deprecated
 })
 
-const toIntersectionJson = (node: OasIntersection, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject => ({
+const toIntersectionJson = (node: OasIntersection, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   title: omitNothing(node.title),
   description: omitNothing(node.description),
   nullable: node.nullable,
@@ -258,23 +268,26 @@ const toIntersectionJson = (node: OasIntersection, options: ToJsonSchemaOptions)
   writeOnly: node.writeOnly,
   deprecated: node.deprecated,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   default: omitNothing(node.default),
   allOf: node.members.map(member => toJsonSchema(member, options))
 })
 
-const toUnionJson = (node: OasUnion, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject => ({
+const toUnionJson = (node: OasUnion, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   title: omitNothing(node.title),
   description: omitNothing(node.description),
   nullable: node.nullable,
   example: omitNothing(node.example),
+  examples: omitNothing(node.examples),
   default: omitNothing(node.default),
   oneOf: node.members.map(member => toJsonSchema(member, options))
 })
 
-const toUnknownJson = (node: OasUnknown): OpenAPIV3.NonArraySchemaObject => ({
+const toUnknownJson = (node: OasUnknown): OpenAPIV3.NonArraySchemaObject & WithExamples => ({
   title: omitNothing(node.title),
   description: omitNothing(node.description),
-  example: omitNothing(node.example)
+  example: omitNothing(node.example),
+  examples: omitNothing(node.examples)
 })
 
 const toExampleJson = (node: OasExample): ExampleJson => ({
@@ -434,15 +447,15 @@ const toRefJson = (node: AnyRef, options: ToJsonSchemaOptions): NodeJson => {
   return options.resolve ? toJsonSchema(node.resolve(), options) : node.toJSON()
 }
 
-export function toJsonSchema(node: OasArray, options?: ToJsonSchemaOptions): OpenAPIV3.ArraySchemaObject
+export function toJsonSchema(node: OasArray, options?: ToJsonSchemaOptions): OpenAPIV3.ArraySchemaObject & WithExamples
 export function toJsonSchema(
   node: OasObject | OasString | OasNumber | OasInteger | OasBoolean | OasUnion | OasIntersection | OasUnknown,
   options?: ToJsonSchemaOptions
-): OpenAPIV3.NonArraySchemaObject
+): OpenAPIV3.NonArraySchemaObject & WithExamples
 export function toJsonSchema(
   node: SchemaNode,
   options?: ToJsonSchemaOptions
-): OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject
+): (OpenAPIV3.SchemaObject & WithExamples) | OpenAPIV3.ReferenceObject
 export function toJsonSchema(node: OasExample, options?: ToJsonSchemaOptions): ExampleJson
 export function toJsonSchema(
   node: OasExample | OasRef<'example'>,

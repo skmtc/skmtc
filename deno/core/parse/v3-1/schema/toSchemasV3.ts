@@ -19,6 +19,7 @@ import { toIntersection } from '@/parse/v3-1/intersection/toIntersection.ts'
 import { toIntersectionParts, toSiteIntersection } from '@/parse/keptIntersection.ts'
 import { toGetRef } from '@/helpers/refFns.ts'
 import { toSiblingKeywords } from '@/parse/toSiblingKeywords.ts'
+import { parseExamples } from '@/parse/v3-1/_helpers/parseExamples.ts'
 import { logAllOfContradictions, toAllOfSystem } from '@/parse/allOfSystem.ts'
 import {
   hasShapeKeyword,
@@ -225,11 +226,19 @@ const toUseSiteRef = ({
   memberTrail,
   context
 }: ToUseSiteRefArgs): OasRef<'schema'> | undefined => {
-  const { nullable, readOnly, writeOnly, ...keywords } = value
-  const siblings = isEmpty(keywords)
+  const {
+    nullable,
+    readOnly,
+    writeOnly,
+    examples: unparsedExamples,
+    ...keywords
+  }: OpenAPIV3.SchemaObject & { examples?: unknown } = value
+  const examples = parseExamples({ value: unparsedExamples, parent: value, context, stackTrail })
+  const siblings = isEmpty(keywords) && examples === undefined
     ? undefined
     : toSiblingKeywords({
         keywords,
+        examples,
         properties: stackTrail.trace('properties', propertiesTrail =>
           toOptionalSchemasV3({ schemas: keywords.properties, stackTrail: propertiesTrail, context })
         ),

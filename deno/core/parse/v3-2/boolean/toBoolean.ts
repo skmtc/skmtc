@@ -8,6 +8,8 @@ import { oasBooleanData } from '@/oas/boolean/boolean-types.ts'
 import { parseNullable } from '../_helpers/parseNullable.ts'
 import { parseEnum } from '../_helpers/parseEnum.ts'
 import { parseExample } from '../_helpers/parseExample.ts'
+import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { parseDefault } from '../_helpers/parseDefault.ts'
 import * as v from 'valibot'
 import type { StackTrail } from '@/context/StackTrail.ts'
@@ -82,7 +84,12 @@ export const toBoolean = ({ value, stackTrail, context }: ToBooleanArgs): OasBoo
     stackTrail
   })
 
-  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutNullable
+  const { examples: unparsedExamples, ...valueWithoutExamples }: typeof valueWithoutNullable & { examples?: unknown } =
+    valueWithoutNullable
+
+  const examples = parseExamples({ value: unparsedExamples, parent: valueWithoutNullable, context, stackTrail })
+
+  const { example: unparsedExample, ...valueWithoutExample } = valueWithoutExamples
 
   const example = parseExample({
     value: unparsedExample,
@@ -122,6 +129,7 @@ export const toBoolean = ({ value, stackTrail, context }: ToBooleanArgs): OasBoo
     context,
     nullable,
     example,
+    examples,
     enums,
     defaultValue,
     value: valueWithoutDefault,
@@ -134,6 +142,8 @@ type ToParsedBooleanArgs<Nullable extends boolean | undefined> = {
   context: ParseContextType
   nullable: Nullable
   example: (Nullable extends true ? boolean | null : boolean) | undefined
+  /** The schema's `examples` entries, parsed; left out when it has none. */
+  examples?: JsonValue[]
   enums: (Nullable extends true ? (boolean | null)[] : boolean[]) | undefined
   defaultValue: (Nullable extends true ? boolean | null : boolean) | undefined
   stackTrail: StackTrail
@@ -143,6 +153,7 @@ export const toParsedBoolean = <Nullable extends boolean | undefined>({
   context,
   nullable,
   example,
+  examples,
   enums,
   defaultValue,
   value,
@@ -171,6 +182,7 @@ export const toParsedBoolean = <Nullable extends boolean | undefined>({
           title: toProse(title),
           description: toProse(description),
           example: Maybe.fromUndefined(example),
+          examples: Maybe.fromUndefined(examples),
           enums: Maybe.fromUndefined(enums),
           default: Maybe.fromUndefined(defaultValue),
           extensionFields,

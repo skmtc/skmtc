@@ -81,9 +81,10 @@ const normalizeConst = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject 
 
 /**
  * OpenAPI 3.1 schemas carry `examples` (an array, JSON Schema 2020-12); 3.0
- * and the IR use a single `example`. Adopt the first array element as the IR
- * `example` when no singular `example` is set, and drop the array. Matches
- * down-convert's `convertJsonSchemaExamples`.
+ * has a single `example`. Copy the first array element to `example` when no
+ * singular `example` is set, so each reader of `example` sees it. The array
+ * stays: the leaf parsers keep every entry in `examples`, and warn about one
+ * that is not an array.
  */
 const normalizeExamples = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject => {
   if ('example' in schema || !('examples' in schema)) {
@@ -91,13 +92,13 @@ const normalizeExamples = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObje
   }
 
   // `examples` is a 3.1 keyword the 3.0-typed SchemaObject does not model.
-  const { examples, ...rest }: OpenAPIV3.SchemaObject & { examples?: unknown } = schema
+  const { examples }: OpenAPIV3.SchemaObject & { examples?: unknown } = schema
 
   if (!Array.isArray(examples) || examples.length === 0) {
-    return rest
+    return schema
   }
 
-  return { ...rest, example: examples[0] }
+  return { ...schema, example: examples[0] }
 }
 
 /**

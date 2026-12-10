@@ -33,6 +33,8 @@ export type IntersectionFields = {
   deprecated?: boolean
   /** Example value */
   example: Maybe<JsonValue>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Default value */
   default: Maybe<JsonValue>
   /** The schemas a value matches all of */
@@ -66,6 +68,7 @@ export class OasIntersection extends OasBase {
     title: nothing,
     description: nothing,
     example: nothing,
+    examples: nothing,
     default: nothing
   })
 
@@ -98,6 +101,12 @@ export class OasIntersection extends OasBase {
   extensionFields: Readonly<Record<string, unknown>>
   /** An example of the value. `nothing` when the schema has none. */
   example: Maybe<JsonValue>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
   /** The default value. `nothing` when the schema has none. */
   default: Maybe<JsonValue>
 
@@ -119,6 +128,7 @@ export class OasIntersection extends OasBase {
     this.members = fields.members
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.default = fields.default
   }
 
@@ -196,6 +206,7 @@ export class OasIntersection extends OasBase {
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,

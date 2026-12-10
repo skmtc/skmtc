@@ -31,6 +31,8 @@ export type UnionFields = {
   discriminator?: OasDiscriminator
   /** Example value for the union */
   example: Maybe<JsonValue>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Default value for the union */
   default: Maybe<JsonValue>
   /** Array of schemas that make up the union members */
@@ -167,6 +169,7 @@ export class OasUnion extends OasBase {
     title: nothing,
     description: nothing,
     example: nothing,
+    examples: nothing,
     default: nothing
   })
 
@@ -211,6 +214,12 @@ export class OasUnion extends OasBase {
    */
   example: Maybe<JsonValue>
   /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
+  /**
    * The default value of the union type.
    */
   default: Maybe<JsonValue>
@@ -232,6 +241,7 @@ export class OasUnion extends OasBase {
     this.members = fields.members
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.default = fields.default
   }
 
@@ -261,6 +271,7 @@ export class OasUnion extends OasBase {
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,

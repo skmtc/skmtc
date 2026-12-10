@@ -478,6 +478,10 @@ example is dropped; the schema is otherwise unchanged.
 with no type is not a JSON value. An example is a `Date`, which a YAML
 reader can give for `example: 2024-01-15`.
 
+**Also when:** The `examples` keyword of a 3.1 or 3.2 schema is not an
+array of JSON values. The parser removes it, and the schema has no
+`examples`. An empty array gives no `examples` and no warning.
+
 **Also when:** An OpenAPI 3.2 Example Object has two value fields
 that the spec does not allow together. `value` cannot be next to
 `dataValue`, `serializedValue` or `externalValue`. `serializedValue`

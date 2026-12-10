@@ -1,5 +1,6 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -44,6 +45,8 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the object (null allowed if Nullable is true) */
   example: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Whether the object is read-only */
   readOnly?: boolean
   /** Whether the object is write-only */
@@ -164,7 +167,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     maxProperties: nothing,
     minProperties: nothing,
     enums: nothing,
-    example: nothing
+    example: nothing,
+    examples: nothing
   })
 
   /**
@@ -213,6 +217,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * An example of the object.
    */
   example: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
   /**
    * The default value of the object.
    */
@@ -266,6 +276,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.default = fields.default
     this.maxProperties = fields.maxProperties
     this.minProperties = fields.minProperties
@@ -466,6 +477,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     const copy = new OasObject<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       externalDocs: this.externalDocs,
       properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
       required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],

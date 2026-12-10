@@ -179,6 +179,7 @@ Deno.test('OasBoolean - toJsonSchema() with minimal fields', () => {
     description: undefined,
     nullable: undefined,
     example: undefined,
+    examples: undefined,
     enum: undefined,
     default: undefined,
     readOnly: undefined,

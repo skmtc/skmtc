@@ -1,4 +1,5 @@
 import { nothing, Present, Maybe } from '@/dsl/Nothing.ts'
+import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -30,6 +31,8 @@ export type IntegerFields<Nullable extends boolean | undefined> = {
   extensionFields?: Readonly<Record<string, unknown>>
   /** Example value for the integer */
   example: Maybe<Nullable extends true ? number | null : number>
+  /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
+  examples?: Maybe<JsonValue[]>
   /** Number must be a multiple of this value */
   multipleOf: Maybe<number>
   /** Maximum value (inclusive by default) */
@@ -71,6 +74,7 @@ export class OasInteger<
     default: nothing,
     enums: nothing,
     example: nothing,
+    examples: nothing,
     multipleOf: nothing,
     maximum: nothing,
     minimum: nothing
@@ -111,6 +115,12 @@ export class OasInteger<
    * An example of the integer.
    */
   example: Maybe<Nullable extends true ? number | null : number>
+  /**
+   * Every entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in
+   * document order. `nothing` when the schema has none. When the schema has no
+   * `example`, `example` holds the first entry.
+   */
+  examples: Maybe<JsonValue[]>
   /**
    * The multiple of the integer.
    */
@@ -163,6 +173,7 @@ export class OasInteger<
     this.enums = fields.enums
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
+    this.examples = fields.examples ?? nothing
     this.multipleOf = fields.multipleOf
     this.maximum = fields.maximum
     this.exclusiveMaximum = fields.exclusiveMaximum ?? false
@@ -200,6 +211,7 @@ export class OasInteger<
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
       example: Maybe.fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(this.example),
+      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
       nullable,
       format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),
