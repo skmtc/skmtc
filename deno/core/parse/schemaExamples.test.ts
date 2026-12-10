@@ -190,6 +190,14 @@ for (const openapi of ['3.1.0', '3.2.0']) {
 
     assert(node.type === 'intersection' && own.type === 'intersection')
     assertEquals([node.nullable, node.example, node.examples], [true, nothing, nothing])
+    // The member is not nullable now, and keeps its other entries.
+    const member = node.members.find(each => !each.isRef())
+    assert(member !== undefined)
+    assertEquals(toExampleFields(member), {
+      type: 'object',
+      example: new Present({ child: null }),
+      examples: new Present([{ child: null }])
+    })
     assertEquals([own.nullable, own.example, own.examples], [true, new Present({ child: null }), new Present([{ child: null }])])
     assertEquals(issuesAt('Node', 'INVALID_EXAMPLE'), [])
     assertEquals(issuesAt('Own', 'INVALID_EXAMPLE'), [])

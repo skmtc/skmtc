@@ -45,7 +45,7 @@ const split = (schema: SchemaObject, isOwn: (key: string) => boolean): Split => 
 export const splitOwnKeywords = (schema: SchemaObject): Split => split(schema, isOwnKeyword)
 
 /** Whether the `allOf` of `schema` composes members. An `allOf` of one member is that member, with its examples. */
-const isComposed = (schema: SchemaObject): boolean => Array.isArray(schema.allOf) && schema.allOf.length > 1
+export const isComposed = (schema: SchemaObject): boolean => Array.isArray(schema.allOf) && schema.allOf.length > 1
 
 /**
  * The keywords of a wrapper that stay out of the merge of its `allOf`, and
@@ -59,34 +59,26 @@ export const splitWrapper = (schema: SchemaObject, keptRefs: KeptRefs | undefine
   return isComposed(schema) ? split(schema, isExampleKeyword) : { own: {}, rest: schema }
 }
 
-type WithoutMemberExamplesArgs = {
-  /** The schema that holds the `allOf`. */
-  schema: SchemaObject
-  /** The schemas that merged. A ref among them is a kept ref. */
-  members: SchemaOrReference[]
+type WithoutJoinedExamplesArgs = {
+  first: SchemaOrReference
+  second: SchemaOrReference
   merged: SchemaOrReference
 }
 
 /**
- * The merge of an `allOf` without the examples of its members: an example of
- * a member is not one of the composed schema. The same holds for each member
- * of a union that the merge made. A `$ref` keeps the examples of its target,
- * and so does the one member beside the kept refs when nothing merged into it.
+ * `merged` without examples when `first` and `second` both shape it: an
+ * example of one is not an example of the two. A ref, an empty schema and one
+ * of only `SITE_KEYWORDS` leave the other schema, and its examples, as they are.
  */
-export const withoutMemberExamples = ({ schema, members, merged }: WithoutMemberExamplesArgs): SchemaOrReference => {
-  if (!isComposed(schema) || isRef(merged)) {
-    return merged
-  }
+export const withoutJoinedExamples = ({ first, second, merged }: WithoutJoinedExamplesArgs): SchemaOrReference => {
+  const isShape = (schema: SchemaOrReference): boolean =>
+    !isRef(schema) && Object.keys(schema).some(key => !SITE_KEYWORDS.includes(key))
 
-  const isJoined = members.filter(member => !isRef(member) && !isEmpty(member)).length > 1
-
-  return withoutExamples(
-    Array.isArray(merged.allOf) && isJoined ? { ...merged, allOf: merged.allOf.map(withoutExamples) } : merged
-  )
+  return isShape(first) && isShape(second) ? withoutExamples(merged) : merged
 }
 
-/** `schema` without its examples and those of its union members, which keep their steps. */
-const withoutExamples = (schema: SchemaOrReference): SchemaOrReference => {
+/** `schema` without its examples and those of its union members, which keep their steps. A `$ref` keeps those of its target. */
+export const withoutExamples = (schema: SchemaOrReference): SchemaOrReference => {
   if (isRef(schema)) {
     return schema
   }
@@ -201,7 +193,7 @@ export const mergeKept = ({
     const joined =
       isRef(other) && isRef(member)
         ? keptRefs.copy(member, keptRefs.copy(other, { ...other, ...member }))
-        : merge(other, member)
+        : withoutJoinedExamples({ first: other, second: member, merged: merge(other, member) })
 
     return acc.map((each, at) => (at === index ? joined : each))
   }, firstParts.members.filter(member => !isEmpty(member)))
@@ -286,6 +278,12 @@ const withoutNullMember = (schema: SchemaObject): SchemaObject =>
     return { ...rest, ...(others.length > 0 ? { [group]: others } : {}), nullable: true }
   }, schema)
 
+/** `member` without its `null` example, also in `examples`: the parser takes `example` back from the first entry there. */
+const withoutNullExample = ({ example: _example, ...member }: SchemaObject & { examples?: unknown }): SchemaObject =>
+  Array.isArray(member.examples)
+    ? Object.assign({}, member, { examples: member.examples.filter((value: unknown) => value !== null) })
+    : member
+
 const toSiteSplit = (written: SchemaObject): Split => {
   const member = withoutNullMember(written)
 
@@ -293,12 +291,9 @@ const toSiteSplit = (written: SchemaObject): Split => {
     return { own: { nullable: true }, rest: {} }
   }
 
-  // The member is not nullable when its `nullable` moves, so a `null` example
-  // is left out. `examples` is too, so the member does not take `null` back from it.
+  // The member is not nullable when its `nullable` moves, so a `null` example is left out.
   const hasNullExample = member.example === null && member.nullable === true
-  const { own, rest } = split(hasNullExample ? split(member, isExampleKeyword).rest : member, key =>
-    SITE_KEYWORDS.includes(key)
-  )
+  const { own, rest } = split(hasNullExample ? withoutNullExample(member) : member, key => SITE_KEYWORDS.includes(key))
 
   return member.nullable === true && Array.isArray(rest.enum)
     ? { own, rest: { ...rest, enum: rest.enum.filter((value: unknown) => value !== null) } }

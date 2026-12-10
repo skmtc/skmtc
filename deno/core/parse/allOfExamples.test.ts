@@ -186,6 +186,35 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       own: nothing,
       members: [nothing]
     })
+    // `nullable` moves to the intersection, so it does not change the member.
+    assertEquals(toParts({ allOf: [ref('Node'), ref('A')], nullable: true }).members, [new Present({ a: 'a' })])
+  })
+
+  Deno.test(`${openapi}: a union member that is an intersection has no example on its merged part`, () => {
+    const Node = toObject('id', { properties: { id: { type: 'string' }, child: ref('D') } })
+    const A = toObject('a', { example: { a: 'a' } })
+    const toMergedPart = (D: unknown) => {
+      const union = parseSchema(openapi, { Node, A, Bank: toObject('bank'), D })
+      assert(union.type === 'union')
+
+      const member = union.members[0]?.resolve()
+      assert(member?.type === 'intersection')
+
+      const part = member.members.find(each => !each.isRef())
+      assert(part?.type === 'object')
+
+      return { properties: Object.keys(part.properties), example: part.example }
+    }
+
+    // The two members merge before the union, and in the union member.
+    assertEquals(toMergedPart({ allOf: [ref('A'), toObject('x'), { oneOf: [ref('Node'), ref('Bank')] }] }), {
+      properties: ['a', 'x'],
+      example: nothing
+    })
+    assertEquals(toMergedPart({ allOf: [toObject('x'), { oneOf: [{ allOf: [ref('Node'), ref('A')] }, ref('Bank')] }] }), {
+      properties: ['x', 'a'],
+      example: nothing
+    })
   })
 }
 
