@@ -330,7 +330,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     // Also inside an `allOf` of two or more, where the merge reads it.
     const inner = { allOf: [member], description: 'Inner.' }
     assertEquals(toExamples(parseSchema(openapi, { D: { allOf: [inner, { description: 'D.' }] } })).example, new Present({ id: '1' }))
-    // A keyword beside the `allOf` that limits the values merges with the member, as a second member does.
+    // There, a keyword beside the `allOf` that limits the values merges with the member, as a second member does.
+    // Where the parser reads an `allOf` of one member itself, the member's example stays (#711).
     const limited = { allOf: [member], minProperties: 1 }
     assertEquals(toExamples(parseSchema(openapi, { D: { allOf: [limited, { description: 'D.' }] } })).example, nothing)
     // Also where the merge reads it, as a member of a union.

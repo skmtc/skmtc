@@ -366,8 +366,8 @@ the examples of `Pet`. In `allOf: [{ $ref: Pet }, { type: object }]` it
 has none.
 
 The `example` and `examples` next to the `allOf` are those of the
-result, and they win. An `allOf` of one member takes the examples of
-that member when the keywords next to the `allOf` only annotate.
+result, and they win. An `allOf` of one member is not a merge of two
+members, and the schema takes the examples of that member.
 
 The rule is the same where two members have the same property, the same
 `items` or the same `additionalProperties`. A second member that only
