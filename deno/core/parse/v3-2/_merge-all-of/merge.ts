@@ -26,7 +26,7 @@ import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isNullOnly, mergeNullOnly } from './nullable-merge.ts'
 import { mergeKept, toIntersectionParts } from '@/parse/keptIntersection.ts'
 import { withoutUnknownAnyOf } from '@/parse/anyOfSystem.ts'
-import { withMemberExamples } from '@/parse/memberExamples.ts'
+import { withMergedExamples } from '@/parse/mergedExamples.ts'
 
 export const mergeSchemasOrRefs = ({
   first: inputFirst,
@@ -111,8 +111,7 @@ export const mergeSchemasOrRefs = ({
     return mergeNullOnly(first)
   }
 
-  // The one place where two schemas become one schema.
-  return withMemberExamples({ first, second, merged: mergeSchemas({ first, second, getRef, normalize, system }), system })
+  return mergeSchemas({ first, second, getRef, normalize, system })
 }
 
 const containsAllOf = (schema: SchemaObject): boolean => {
@@ -200,10 +199,11 @@ const mergeSchemas = ({ first, second, getRef, normalize, system }: MergeArgs<Sc
 
     const earlier = withoutContradictions({ first, second, normalize, replaced: system.replaced })
 
-    return mergeChecked({ first: earlier, second, getRef, normalize, system })
+    return withMergedExamples({ first, second, merged: mergeChecked({ first: earlier, second, getRef, normalize, system }) })
   }
 
-  return mergeChecked({ first, second, getRef, normalize, system })
+  // The one place where two schemas become one schema.
+  return withMergedExamples({ first, second, merged: mergeChecked({ first, second, getRef, normalize, system }) })
 }
 
 /** A check two members must pass, and the keywords of the earlier member that `latestWins` leaves out when it fails. */

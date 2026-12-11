@@ -3,7 +3,7 @@ import type { GetRefFn, SchemaOrReference, SchemaObject, MergeSystem } from './t
 import { mergeSchemasOrRefs } from './merge.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { splitOwnKeywords, withOwnKeywords } from '@/parse/keptIntersection.ts'
-import { isComposed, splitOwnExamples, withPlaceNullable } from '@/parse/memberExamples.ts'
+import { splitOwnExamples, withPlaceNullable } from '@/parse/mergedExamples.ts'
 
 type MergeIntersectionArgs = {
   schema: SchemaObject
@@ -12,12 +12,10 @@ type MergeIntersectionArgs = {
   throwOnConflict?: boolean
 }
 
-export const mergeIntersection = ({ schema, getRef, system: outerSystem }: MergeIntersectionArgs): SchemaOrReference => {
-  // The examples of the place of an `allOf` of two or more are those of the result, so they stay out of the merge.
+export const mergeIntersection = ({ schema, getRef, system }: MergeIntersectionArgs): SchemaOrReference => {
+  // The examples beside the `allOf` are those of the result, so they stay out of the merge.
   // Where a ref stays a ref, the wrapper's other own keywords stay beside the `allOf` too.
-  const { own, rest } = outerSystem.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : splitOwnExamples({ schema, normalize: member => member })
-  // Each `allOf` sets the rule for its own members: a member that merges with another one loses its examples.
-  const system: MergeSystem = { ...outerSystem, memberExamples: isComposed(schema) ? 'unchanged' : undefined }
+  const { own, rest } = system.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : splitOwnExamples(schema)
   const decomposed = decomposeIntersection({ schema: rest })
 
   if (decomposed.length === 1 && isEmpty(own)) {
@@ -29,7 +27,9 @@ export const mergeIntersection = ({ schema, getRef, system: outerSystem }: Merge
   })
 
   const result = dereffed.reduce<SchemaOrReference>((acc, decomposed) => {
-    return mergeSchemasOrRefs({ first: acc, second: decomposed, getRef, system })
+    const merged = mergeSchemasOrRefs({ first: acc, second: decomposed, getRef, system })
+
+    return merged
   }, {} as SchemaObject)
 
   return withOwnKeywords(withPlaceNullable(result, rest), own)

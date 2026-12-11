@@ -4,6 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
+import { withMergedExamples, withoutExamples } from '@/parse/mergedExamples.ts'
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -208,7 +209,16 @@ const mergePair = ({ first, second, getRef, normalize, system, groupType }: Merg
       : schema
   }
 
-  return [first, second].filter(isRef).find(ref => isSameSchema(merged, toMergedTarget(ref))) ?? merged
+  // A member that the merge does not change is that member, as written: a `$ref` to its target, or the
+  // member itself. Its examples are not compared, because the merge of two schemas has none.
+  const shape = withoutExamples(merged)
+  const isUnchanged = (read: SchemaOrReference | undefined): boolean =>
+    read !== undefined && isSameSchema(shape, withoutExamples(read))
+  const members = [first, second]
+  const inline = members.filter(member => !isRef(member))
+
+  // A `$ref` comes first: it keeps the name of its target.
+  return members.filter(isRef).find(ref => isUnchanged(toMergedTarget(ref))) ?? inline.find(isUnchanged) ?? merged
 }
 
 export const mergeCrossProduct = ({
@@ -255,10 +265,13 @@ export const mergeCrossProduct = ({
     ({ member }) => !isRef(member) && Array.isArray(member[groupType]) && member.nullable === true
   )
 
-  return {
+  const union: SchemaObject = {
     [groupType]: toMemberList(mergedGroup.flatMap(placed => toFlatMembers(placed, groupType))),
     ...(nullable || nestedNullable ? { nullable: true } : {})
   }
+
+  // The union is the merge of the two schemas, so it has the examples of that merge. Annotations give it theirs.
+  return withMergedExamples({ first, second, merged: union })
 }
 
 /** A member of a group, and the steps from the union of the document to it. */

@@ -41,8 +41,7 @@ export function mergeArrayConstraints({ first, second, getRef, normalize, system
 
 const mergeItems = ({ first, second, getRef, normalize, system }: MergeArgs<ArraySchemaObject | SchemaObject>): SchemaOrReference | undefined => {
   if ('items' in first && 'items' in second && first.items && second.items) {
-    // The items are not members of the `allOf`: they keep their examples, and the later member wins.
-    return mergeSchemasOrRefs({ first: first.items, second: second.items, getRef, normalize, system: { ...system, memberExamples: undefined } })
+    return mergeSchemasOrRefs({ first: first.items, second: second.items, getRef, normalize, system })
   }
 
   if ('items' in first && first.items) {

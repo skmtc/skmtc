@@ -142,15 +142,13 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Empty', 'UNEXPECTED_PROPERTY'), [])
   })
 
-  Deno.test(`${openapi}: an allOf takes examples as it takes example, the later member winning`, () => {
+  Deno.test(`${openapi}: an allOf takes examples as it takes example`, () => {
     const { get } = parseDocument(openapi)
 
+    // A member that only annotates gives its examples to the merged schema.
     assertEquals(toExampleFields(get('AllOfBoth')), { type: 'string', example: new Present('b1'), examples: new Present(['b1']) })
-    assertEquals(toExampleFields(get('AllOfFirst')), {
-      type: 'string',
-      example: new Present('a1'),
-      examples: new Present(['a1', 'a2'])
-    })
+    // Two members that each limit the values make a new schema, with the examples of neither (#707).
+    assertEquals(toExampleFields(get('AllOfFirst')), { type: 'string', example: nothing, examples: nothing })
   })
 
   Deno.test(`${openapi}: examples next to a $ref ride the reference and apply when it resolves`, () => {
@@ -224,11 +222,8 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     })
 
     assertEquals(toExampleFields(get('Merged')), { type: 'string', example: new Present('a'), examples: new Present(['a', 'b']) })
-    assertEquals(toExampleFields(get('MergedWithExample')), {
-      type: 'string',
-      example: new Present('e'),
-      examples: new Present(['a', 'b'])
-    })
+    // `example` and `examples` are read as one (#707): the `example` of the later member replaces both of the earlier one.
+    assertEquals(toExampleFields(get('MergedWithExample')), { type: 'string', example: new Present('e'), examples: nothing })
   })
 
   Deno.test(`${openapi}: a parse-then-print round trip keeps every entry of examples`, () => {

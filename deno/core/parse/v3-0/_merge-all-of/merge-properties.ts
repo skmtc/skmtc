@@ -1,10 +1,8 @@
 import type { SchemaObject, MergeArgs } from './types.ts'
 import { mergeSchemasOrRefs } from './merge.ts'
-export const mergeProperties = ({ first, second, getRef, system: memberSystem }: MergeArgs<SchemaObject>): SchemaObject | undefined => {
+export const mergeProperties = ({ first, second, getRef, system }: MergeArgs<SchemaObject>): SchemaObject | undefined => {
   if (containsProperties(first, second)) {
     const properties = { ...first.properties }
-    // A property is not a member of the `allOf`: it keeps its examples, and the later member wins.
-    const system = { ...memberSystem, memberExamples: undefined }
 
     if (!properties) {
       return {

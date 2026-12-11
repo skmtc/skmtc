@@ -2,13 +2,16 @@
  * The examples of an `allOf` of two or more members (#707). These tests are
  * the specification of the rule:
  *
- * - An example is an example of the schema it is written on. Two members
- *   that merge make a new schema, with the examples of neither.
- * - The examples of the place are those of the result: the examples beside
- *   the `allOf`, and those of a member that only annotates.
- * - A member that the merge does not change keeps its examples.
- * - A schema inside a member (a property, an item) is not a member. It keeps
- *   its examples, and the later member wins.
+ * - An example is an example of the schema it is written on. Two schemas
+ *   that each limit the values merge into a new schema, with the examples of
+ *   neither.
+ * - A schema that only annotates limits nothing. The merge is then the other
+ *   schema, with its examples, or with those of the annotations.
+ * - The examples beside the `allOf` are those of the result.
+ * - The rule holds wherever two schemas merge: for members, and for a
+ *   property or an item that two members declare.
+ * - A schema that the parse settings keep apart (`parse.intersections`)
+ *   merges with nothing, and keeps its examples.
  */
 
 import { assert, assertEquals } from '@std/assert'
@@ -21,6 +24,7 @@ import { collateExamples } from '@/helpers/collateExamples.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { RefName } from '@/types/RefName.ts'
+import type { SystemSettings } from '@/types/Settings.ts'
 
 type Parsed = OasSchema | OasRef<'schema'>
 
@@ -33,7 +37,7 @@ const toObject = (property: string, keywords: Record<string, unknown> = {}) => (
   ...keywords
 })
 
-const parseDocument = (openapi: string, schemas: Record<string, unknown>) => {
+const parseDocument = (openapi: string, schemas: Record<string, unknown>, system?: SystemSettings) => {
   const document = {
     openapi,
     info: { title: 'allOf examples', version: '1' },
@@ -43,7 +47,8 @@ const parseDocument = (openapi: string, schemas: Record<string, unknown>) => {
   const context = new ParseContext({
     input: { type: 'oas', value: document },
     logger: new log.Logger('test', 'ERROR'),
-    silent: true
+    silent: true,
+    system
   })
   const parsed = context.parse(new StackTrail(['TEST']))
 
@@ -153,28 +158,30 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(toExample([ref('B'), note]), new Present({ id: '1' }))
     assertEquals(toExample([note, ref('B')]), new Present({ id: '1' }))
-    assertEquals(toExample([ref('B'), { type: 'object' }]), new Present({ id: '1' }))
+    assertEquals(toExample([ref('B'), { nullable: true }]), new Present({ id: '1' }))
     // With one more member that limits the values, `D` is not `B`.
     assertEquals(toExample([ref('B'), note, toObject('breed')]), nothing)
-    // The trap: the later member wins a keyword. `D` is the first member here, and the example of the second has no `name`.
-    const named = { ...toObject('id'), required: ['id', 'name'], properties: { id: { type: 'string' }, name: { type: 'string' } } }
-    assertEquals(toExample([{ ...named, example: { id: '2', name: 'n' } }, ref('B')]), new Present({ id: '2', name: 'n' }))
+    // A `type` limits the values. The parser does not compare the two members to see that `B` has it already.
+    assertEquals(toExample([ref('B'), { type: 'object' }]), nothing)
   })
 
-  // The trap: the example was lost when the member was not the last one, and a `oneOf` got it on each of its members.
-  Deno.test(`${openapi}: the example of a member that only annotates or gives a type is the example of the merged schema`, () => {
+  // The trap: `allOf: [{ $ref }, { description, example }]` is the usual way to give a `$ref` an example of its own.
+  Deno.test(`${openapi}: the example of a member that only annotates is the example of the merged schema`, () => {
     const B = toObject('id', { example: { id: '1' } })
     const example = { id: '2', breed: 'lab' }
     const toExample = (D: unknown) => toExamples(parseSchema(openapi, { B, D })).example
 
     assertEquals(toExample({ allOf: [ref('B'), { description: 'Here.', example: { id: '2' } }] }), new Present({ id: '2' }))
-    assertEquals(toExample({ allOf: [ref('B'), { type: 'object', example: { id: '2' } }] }), new Present({ id: '2' }))
-    assertEquals(toExample({ allOf: [{ example }, ref('B'), toObject('breed')] }), new Present(example))
-    assertEquals(toExample({ allOf: [ref('B'), { type: 'object', example }, toObject('breed')] }), new Present(example))
+    assertEquals(toExample({ allOf: [{ description: 'Here.', example: { id: '2' } }, ref('B')] }), new Present({ id: '2' }))
+    // After two members that merge, the annotations are those of the new schema.
+    assertEquals(toExample({ allOf: [ref('B'), toObject('breed'), { example }] }), new Present(example))
     // The example beside the `allOf` wins.
     assertEquals(toExample({ allOf: [ref('B'), { example }], example: { id: 'own' } }), new Present({ id: 'own' }))
-    // A member with a shape of its own is a schema, and its example is not `D`'s.
+    // A member that limits the values is a schema, and its example is not `D`'s.
     assertEquals(toExample({ allOf: [ref('B'), toObject('breed', { example })] }), nothing)
+    assertEquals(toExample({ allOf: [ref('B'), { type: 'object', example: { id: '2' } }] }), nothing)
+    // An example in a member goes with the schema that the member merges into. A later member that limits the values removes it.
+    assertEquals(toExample({ allOf: [{ example }, ref('B'), toObject('breed')] }), nothing)
   })
 
   // The trap: the parser reads the type of a schema with no `type` from its example.
@@ -191,34 +198,46 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(toType('Flag'), ['boolean', 3])
   })
 
-  Deno.test(`${openapi}: a property that two members declare keeps its example, and the later member wins`, () => {
+  Deno.test(`${openapi}: a property that two members declare follows the same rule`, () => {
     const Text = { type: 'string', example: 'from Text' }
     const toMember = (p: unknown) => ({ type: 'object', properties: { p } })
     const toP = (first: unknown, second: unknown) =>
       toExamples(toProperty(parseSchema(openapi, { Text, D: { allOf: [toMember(first), toMember(second)] } }), 'p')).example
 
-    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', example: 'second' }), new Present('second'))
+    // The trap: an override that only describes the property is common, and the example is still valid.
     assertEquals(toP({ type: 'string', example: 'first' }, { description: 'Only a description.' }), new Present('first'))
-    // The trap: the two are not members of the `allOf`, so the rule for members does not remove the example.
-    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', minLength: 1 }), new Present('first'))
+    assertEquals(toP({ type: 'string', example: 'first' }, { example: 'second' }), new Present('second'))
     // The target of a `$ref` is read into the property, with its example.
     assertEquals(toP(ref('Text'), { description: 'Only a description.' }), new Present('from Text'))
+    // The trap: `first` is an example of a string, and the merged property takes only `a` or `b`.
+    assertEquals(toP({ type: 'string', example: 'first' }, { enum: ['a', 'b'] }), nothing)
+    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', minLength: 1 }), nothing)
+    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', example: 'second' }), nothing)
   })
 
-  Deno.test(`${openapi}: the items and the additionalProperties of two members keep their examples`, () => {
-    const toArray = (items: unknown) => ({ type: 'array', items })
-    const array = parseSchema(openapi, {
-      D: { allOf: [toArray({ type: 'string', example: 'first' }), toArray({ type: 'string', minLength: 1 })] }
-    })
-    const toMap = (additionalProperties: unknown) => ({ type: 'object', additionalProperties })
-    const map = parseSchema(openapi, {
-      D: { allOf: [toMap({ type: 'string', example: 'first' }), toMap({ type: 'string', minLength: 1 })] }
-    })
+  Deno.test(`${openapi}: the items and the additionalProperties of two members follow the same rule`, () => {
+    const first = { type: 'string', example: 'first' }
+    const toItems = (second: unknown) => {
+      const array = parseSchema(openapi, { D: { allOf: [{ type: 'array', items: first }, { type: 'array', items: second }] } })
 
-    assert(array.type === 'array')
-    assertEquals(toExamples(array.items.resolve()).example, new Present('first'))
-    assert(map.type === 'object' && typeof map.additionalProperties === 'object')
-    assertEquals(toExamples(map.additionalProperties.resolve()).example, new Present('first'))
+      assert(array.type === 'array')
+
+      return toExamples(array.items.resolve()).example
+    }
+    const toValues = (second: unknown) => {
+      const map = parseSchema(openapi, {
+        D: { allOf: [{ type: 'object', additionalProperties: first }, { type: 'object', additionalProperties: second }] }
+      })
+
+      assert(map.type === 'object' && typeof map.additionalProperties === 'object')
+
+      return toExamples(map.additionalProperties.resolve()).example
+    }
+
+    assertEquals(toItems({ description: 'Only a description.' }), new Present('first'))
+    assertEquals(toItems({ type: 'string', minLength: 1 }), nothing)
+    assertEquals(toValues({ description: 'Only a description.' }), new Present('first'))
+    assertEquals(toValues({ type: 'string', minLength: 1 }), nothing)
   })
 
   // The trap: a property keeps its examples, but the members of the property's own `allOf` do not.
@@ -267,13 +286,15 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       assertEquals(toMemberNames(beside), ['Card', 'Bank'])
       assertEquals(toExamples(beside).example, new Present(example))
 
-      // The member describes the place, so its example is the union's, and not an example of each member.
-      for (const member of [{ example }, { type: 'object', example }]) {
-        const inMember = toUnion({ allOf: [refs, member] })
+      // A member that only annotates gives its example to the union, and not to each member.
+      const inNote = toUnion({ allOf: [refs, { example }] })
+      assertEquals(toMemberNames(inNote), ['Card', 'Bank'])
+      assertEquals(toExamples(inNote).example, new Present(example))
 
-        assertEquals(toMemberNames(inMember), ['Card', 'Bank'])
-        assertEquals(toExamples(inMember).example, new Present(example))
-      }
+      // A member that limits the values merges with each union member. Its example is dropped, and the `$ref`s stay.
+      const inMember = toUnion({ allOf: [refs, { type: 'object', example }] })
+      assertEquals(toMemberNames(inMember), ['Card', 'Bank'])
+      assertEquals(toExamples(inMember).example, nothing)
 
       const bare = toUnion({ allOf: [{ type: 'object' }, refs] })
       assertEquals(toMemberNames(bare), ['Card', 'Bank'])
@@ -306,9 +327,12 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const One = { allOf: [member], description: 'One.' }
 
     assertEquals(toExamples(parseSchema(openapi, { D: One })).example, new Present({ id: '1' }))
-    // Also inside an `allOf` of two or more: each `allOf` sets the rule for its own members.
-    const inner = { allOf: [member], minProperties: 1 }
+    // Also inside an `allOf` of two or more, where the merge reads it.
+    const inner = { allOf: [member], description: 'Inner.' }
     assertEquals(toExamples(parseSchema(openapi, { D: { allOf: [inner, { description: 'D.' }] } })).example, new Present({ id: '1' }))
+    // A keyword beside the `allOf` that limits the values merges with the member, as a second member does.
+    const limited = { allOf: [member], minProperties: 1 }
+    assertEquals(toExamples(parseSchema(openapi, { D: { allOf: [limited, { description: 'D.' }] } })).example, nothing)
     // Also where the merge reads it, as a member of a union.
     assertEquals(toMembers(parseSchema(openapi, { D: { oneOf: [One, toObject('name')] } })), [
       { ...none, example: new Present({ id: '1' }) },
@@ -345,6 +369,65 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       members: ['Node', new Present({ a: 'a' })],
       collated: { id: 'own', a: 'own' }
     })
+  })
+
+  // The settings decide which members merge. The rule for examples has no setting of its own: it follows the merge.
+  Deno.test(`${openapi}: parse.intersections decides which members merge, and only a merge changes the examples`, () => {
+    const Pet = toObject('id', { example: { id: '1' } })
+    const breed = toObject('breed', { example: { breed: 'lab' } })
+    const age = toObject('age', { example: { age: '3' } })
+    const note = { description: 'Here.', example: { id: '2' } }
+    const toParts = (allOf: unknown[], intersections: SystemSettings['intersections']) => {
+      const schema = parseDocument(openapi, { Pet, D: { allOf } }, { intersections }).schemas['D' as RefName]
+
+      assert(schema !== undefined && !schema.isRef())
+
+      return {
+        type: schema.type,
+        own: schema.example,
+        members:
+          schema.type === 'intersection'
+            ? schema.members.map(member => (member.isRef() ? member.resolve().example : member.example))
+            : [],
+        collated: toCollated(schema)
+      }
+    }
+    const pet = new Present({ id: '1' })
+
+    // `merge`: `Pet` merges with the other member, and the two limit the values. `all`: `Pet` stays apart, and both keep their examples.
+    assertEquals(toParts([ref('Pet'), breed], 'merge'), { type: 'object', own: nothing, members: [], collated: undefined })
+    assertEquals(toParts([ref('Pet'), breed], 'all'), {
+      type: 'intersection',
+      own: nothing,
+      members: [pet, new Present({ breed: 'lab' })],
+      collated: { id: '1', breed: 'lab' }
+    })
+
+    // A member that only annotates: its example is that of the merged schema, or stays its own beside the kept `$ref`.
+    assertEquals(toParts([ref('Pet'), note], 'merge'), { type: 'object', own: new Present({ id: '2' }), members: [], collated: { id: '2' } })
+    assertEquals(toParts([ref('Pet'), note], 'all'), {
+      type: 'intersection',
+      own: nothing,
+      members: [pet, new Present({ id: '2' })],
+      collated: { id: '2' }
+    })
+
+    // With `all`, the two inline members still merge with each other, so the rule still applies to them.
+    assertEquals(toParts([ref('Pet'), breed, age], 'merge').own, nothing)
+    assertEquals(toParts([ref('Pet'), breed, age], 'all').members, [pet, nothing])
+  })
+
+  Deno.test(`${openapi}: with parse.allOf latestWins, a later member of another type replaces the earlier ones, with its example`, () => {
+    const allOf = [
+      { type: 'string', example: 'first' },
+      { type: 'integer', example: 2 }
+    ]
+    const { schemas } = parseDocument(openapi, { D: { allOf } }, { allOf: 'latestWins' })
+    const schema = schemas['D' as RefName]
+
+    assert(schema !== undefined)
+    // Nothing merged: the result is the second member, as it is in the document.
+    assertEquals(toExamples(schema), { type: 'integer', example: new Present(2), examples: nothing })
   })
 
   // The trap: the merge writes the property as an `allOf` of the kept `$ref` and the other schema, and the parser reads that `allOf` again.
