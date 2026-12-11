@@ -1,26 +1,26 @@
 import {
-  hasWorkspaceAnchor,
   isUnderRoot,
+  hasWorkspaceAnchor,
   matchPackage,
   type ModulePackage,
-  type PackageMatch,
-} from "@skmtc/core";
-import { toAliasPath } from "@/src/toAliasPath.ts";
+  type PackageMatch
+} from '@skmtc/core'
+import { toAliasPath } from '@/src/toAliasPath.ts'
 
 /** The end of a `moduleName` that names each file of the package root. */
-const FILE_WILDCARD = "/*";
+const FILE_WILDCARD = '/*'
 
 /**
  * Arguments for the {@link toImportModule} function.
  */
 export type ToImportModuleArgs = {
   /** The path of the file that will contain the import */
-  destinationPath: string;
+  destinationPath: string
   /** The module being imported: an export path or a module specifier */
-  module: string;
+  module: string
   /** Package configuration for path resolution */
-  packages: ModulePackage[] | undefined;
-};
+  packages: ModulePackage[] | undefined
+}
 
 /**
  * The module an import is written with, based on package configuration.
@@ -39,7 +39,8 @@ export type ToImportModuleArgs = {
  * - **importer outside the package** → the package's `moduleName`. A
  *   `moduleName` that ends with `/*` names each file: the `*` is the file's
  *   path below the root, without its last extension. It is the `./*` pattern
- *   of a `package.json` `exports` map, so no barrel is needed.
+ *   of a `package.json` `exports` map, so no barrel is needed. A directory
+ *   import of the root itself is the name without `/*`.
  *
  * Package roots may nest. A nested root is a **subpath export** of the
  * package that contains it: files under it share the outer package's `@`
@@ -121,87 +122,89 @@ export type ToImportModuleArgs = {
 export const toImportModule = ({
   destinationPath,
   module,
-  packages,
+  packages
 }: ToImportModuleArgs): string => {
   // A module not spelled from the workspace root is a specifier (`zod`,
   // `@tanstack/query`, `types/y.ts`) and is written as it is; only an export
   // path is re-keyed through the package roots. The same predicate decides
   // in `register`, so a string is never a specifier there and a path here.
   if (!hasWorkspaceAnchor(module)) {
-    return module;
+    return module
   }
 
-  const match = matchPackage({ path: module, packages });
+  const match = matchPackage({ path: module, packages })
 
   if (!match) {
-    const importer = matchPackage({ path: destinationPath, packages });
+    const importer = matchPackage({ path: destinationPath, packages })
 
     if (importer) {
       throw new Error(
         `'${destinationPath}' is in package root '${importer.outermost.rootPath}' but imports ` +
           `'${module}', which is under no package root. A package file resolves '@/' from ` +
-          `its own root, so add a package root containing '${module}' to settings.packages.`,
-      );
+          `its own root, so add a package root containing '${module}' to settings.packages.`
+      )
     }
 
-    return module;
+    return module
   }
 
-  if (
-    isUnderRoot({ path: destinationPath, rootPath: match.outermost.rootPath })
-  ) {
-    return toAliasPath({ path: module, rootPath: match.outermost.rootPath });
+  if (isUnderRoot({ path: destinationPath, rootPath: match.outermost.rootPath })) {
+    return toAliasPath({ path: module, rootPath: match.outermost.rootPath })
   }
 
   if (!match.innermost.moduleName) {
-    throw new Error(
-      toMissingModuleNameMessage({ match, destinationPath, module }),
-    );
+    throw new Error(toMissingModuleNameMessage({ match, destinationPath, module }))
   }
 
-  const { moduleName, rootPath } = match.innermost;
+  const { moduleName, rootPath } = match.innermost
 
   if (!moduleName.endsWith(FILE_WILDCARD)) {
-    return moduleName;
+    return moduleName
   }
 
-  const file = toAliasPath({ path: module, rootPath }).slice("@/".length);
+  const packageName = moduleName.slice(0, -FILE_WILDCARD.length)
+  const file = toAliasPath({ path: module, rootPath }).slice('@/'.length)
 
-  return `${moduleName.slice(0, -1)}${file.replace(/\.[^./]+$/, "")}`;
-};
+  // The root folder itself: its barrel, which is the package's own entry.
+  if (file === '') {
+    return packageName
+  }
+
+  return `${packageName}/${file.replace(/\.[^./]+$/, '')}`
+}
 
 type ToMissingModuleNameMessageArgs = {
-  match: PackageMatch;
-  destinationPath: string;
-  module: string;
-};
+  match: PackageMatch
+  destinationPath: string
+  module: string
+}
 
 const toMissingModuleNameMessage = ({
   match: { outermost, innermost },
   destinationPath,
-  module,
+  module
 }: ToMissingModuleNameMessageArgs): string => {
   const message =
     `Package root '${innermost.rootPath}' has no moduleName, but '${destinationPath}' imports ` +
-    `'${module}' from outside it. Set moduleName on that root in settings.packages`;
+    `'${module}' from outside it. Set moduleName on that root in settings.packages`
 
   if (outermost === innermost || !outermost.moduleName) {
-    return `${message}.`;
+    return `${message}.`
   }
 
-  const subpath = innermost.rootPath.slice(outermost.rootPath.length + 1);
+  const subpath = innermost.rootPath.slice(outermost.rootPath.length + 1)
 
-  return `${message} — a nested root is a subpath export and needs its own name, like '${outermost.moduleName}/${subpath}'.`;
-};
+  return `${message} — a nested root is a subpath export and needs its own name, like '${outermost.moduleName}/${subpath}'.`
+}
 
 /** Arguments for {@link toRenderedModule}. */
 export type ToRenderedModuleArgs = {
   /** The file the import is written in. */
-  destinationPath: string;
+  destinationPath: string
   /** The module as registered: an export path (`@/…`) or a module specifier. */
-  module: string;
-  packages: ToImportModuleArgs["packages"];
-};
+  module: string
+  packages: ToImportModuleArgs['packages']
+}
 
 /**
  * The module text an import in `destinationPath` renders: the module through
@@ -210,7 +213,5 @@ export type ToRenderedModuleArgs = {
  * (`TsDynamicImport`) both render through this, so one module is never
  * written two ways.
  */
-export const toRenderedModule = (
-  { destinationPath, module, packages }: ToRenderedModuleArgs,
-): string =>
-  packages ? toImportModule({ destinationPath, module, packages }) : module;
+export const toRenderedModule = ({ destinationPath, module, packages }: ToRenderedModuleArgs): string =>
+  packages ? toImportModule({ destinationPath, module, packages }) : module

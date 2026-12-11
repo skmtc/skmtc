@@ -447,7 +447,8 @@ root, without its last extension:
 A file outside the package imports `packages/models/src/user.generated.ts` as
 `@acme/models/user.generated`. Declare the same pattern in the `exports` of the
 `package.json`, for example `"./*": "./dist/*.js"`. The package then needs no
-barrel, and an importer loads only the files that it uses.
+barrel, and an importer loads only the files that it uses. A file that
+imports the root folder itself, which is its barrel, imports `@acme/models`.
 
 ### Barrels: a re-export-only file
 
