@@ -16,7 +16,7 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { mergeSiblingKeywords } from '@/oas/schema/siblings.ts'
+import { mergeSiblingKeywords, type SiblingKeywords } from '@/oas/schema/siblings.ts'
 import { splitOwnKeywords } from '@/parse/keptIntersection.ts'
 import { toIntersection as toIntersectionV31 } from '@/parse/v3-1/intersection/toIntersection.ts'
 import { toIntersection as toIntersectionV32 } from '@/parse/v3-2/intersection/toIntersection.ts'
@@ -192,12 +192,17 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     assertEquals(issuesAt('Node', 'INVALID_EXAMPLE'), [])
   })
 
-  Deno.test(`${openapi}: a one-member allOf takes example and examples both from the member`, () => {
+  Deno.test(`${openapi}: a one-member allOf takes example and examples both from one schema, and those beside the allOf win`, () => {
     const { get } = parseDocument(openapi, {
-      One: { allOf: [{ type: 'string', examples: ['m1', 'm2'] }], examples: ['w1', 'w2'] }
+      One: { allOf: [{ type: 'string', examples: ['m1', 'm2'] }], examples: ['w1', 'w2'] },
+      OneExample: { allOf: [{ type: 'string', examples: ['m1', 'm2'] }], example: 'w' },
+      Member: { allOf: [{ type: 'string', examples: ['m1', 'm2'] }], description: 'Only a description.' }
     })
 
-    assertEquals(toExampleFields(get('One')), { type: 'string', example: new Present('m1'), examples: new Present(['m1', 'm2']) })
+    // The examples beside the `allOf` are those of the schema, as beside an `allOf` of two or more (#711).
+    assertEquals(toExampleFields(get('One')), { type: 'string', example: new Present('w1'), examples: new Present(['w1', 'w2']) })
+    assertEquals(toExampleFields(get('OneExample')), { type: 'string', example: new Present('w'), examples: nothing })
+    assertEquals(toExampleFields(get('Member')), { type: 'string', example: new Present('m1'), examples: new Present(['m1', 'm2']) })
   })
 
   Deno.test(`${openapi}: a one-member allOf keeps the wrapper's tighter bound next to the member's exclusive one`, () => {
@@ -279,6 +284,19 @@ Deno.test('3.0.3: examples on a schema is still an unexpected property', () => {
 Deno.test('a reference copied with what another site adds takes that site\'s examples', () => {
   assertEquals(mergeSiblingKeywords({ examples: ['a'] }, { examples: ['b'] }).examples, ['b'])
   assertEquals(mergeSiblingKeywords({ examples: ['a'] }, {}).examples, ['a'])
+
+  // `example` and `examples` are read as one (#711): the site that has either one gives both.
+  const both = { example: 'a', examples: ['a', 'a2'] }
+  const toBoth = (over: SiblingKeywords) => {
+    const { example, examples } = mergeSiblingKeywords(both, over)
+
+    return { example, examples }
+  }
+
+  assertEquals(toBoth({ example: 'b' }), { example: 'b', examples: undefined })
+  assertEquals(toBoth({ description: 'Only a description.' }), both)
+  // A site that limits the values makes a new schema, which has no examples from the other site.
+  assertEquals(toBoth({ minLength: 1 }), { example: undefined, examples: undefined })
 })
 
 Deno.test('an intersection wrapper keeps examples beside its allOf, as it keeps example', () => {

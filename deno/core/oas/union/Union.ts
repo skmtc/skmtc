@@ -4,7 +4,7 @@ import { Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { inheritsExamples, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -268,10 +268,12 @@ export class OasUnion extends OasBase {
    */
   clone(ref?: OasRef<'schema'>): OasUnion {
     const nullable = this.nullable || ref?.nullable || undefined
+    // The examples of this schema stay only when `ref` adds annotations alone.
+    const inherited = inheritsExamples(ref, this.type)
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(inherited ? this.example : nothing),
+      examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,

@@ -3,7 +3,7 @@ import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
+import { inheritsExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isIntegerValue, isIntegerFormat } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -208,10 +208,12 @@ export class OasInteger<
    */
   clone(ref?: OasRef<'schema'>): OasInteger {
     const nullable = this.nullable || ref?.nullable || undefined
+    // The examples of this schema stay only when `ref` adds annotations alone.
+    const inherited = inheritsExamples(ref, this.type)
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(inherited ? this.example : nothing),
+      examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       nullable,
       format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isIntegerValue, nullable)).or(this.enums),

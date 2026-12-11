@@ -2,7 +2,7 @@ import { nothing, Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { inheritsExamples, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -108,10 +108,12 @@ export class OasUnknown extends OasBase {
    */
   clone(ref?: OasRef<'schema'>): OasUnknown {
     const nullable = this.nullable || ref?.nullable || undefined
+    // The examples of this schema stay only when `ref` adds annotations alone.
+    const inherited = inheritsExamples(ref, this.type)
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(inherited ? this.example : nothing),
+      examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       nullable,
     })
     copy.stackTrail = this.stackTrail

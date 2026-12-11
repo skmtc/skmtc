@@ -17,6 +17,7 @@ import { toUnknown } from '../unknown/toUnknown.ts'
 import { toUnion } from '../union/toUnion.ts'
 import { toIntersection } from '@/parse/v3-0/intersection/toIntersection.ts'
 import { toIntersectionParts, toSiteIntersection } from '@/parse/keptIntersection.ts'
+import { withCollapsedExamples } from '@/parse/mergedExamples.ts'
 import { toGetRef } from '@/helpers/refFns.ts'
 import { toSiblingKeywords } from '@/parse/toSiblingKeywords.ts'
 import { logAllOfContradictions, toAllOfSystem } from '@/parse/allOfSystem.ts'
@@ -137,7 +138,8 @@ const collapseSingleMember = (
     return member
   }
 
-  const merged: OpenAPIV3.SchemaObject = { ...value, ...member }
+  // The examples follow the rule of an `allOf` merge: the keywords beside the member are the other schema.
+  const merged = withCollapsedExamples({ place: value, member, merged: { ...value, ...member } })
 
   if (value.nullable || member.nullable) {
     merged.nullable = true

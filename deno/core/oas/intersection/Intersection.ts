@@ -4,7 +4,7 @@ import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
-import { toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { inheritsExamples, toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
@@ -203,10 +203,12 @@ export class OasIntersection extends OasBase {
    * change, and the copy shares its members.
    */
   clone(ref?: OasRef<'schema'>): OasIntersection {
+    // The examples of this schema stay only when `ref` adds annotations alone.
+    const inherited = inheritsExamples(ref, this.type)
     const copy = new OasIntersection({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(inherited ? this.example : nothing),
+      examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       externalDocs: this.externalDocs,
       nullable: this.nullable || ref?.nullable || undefined,
       readOnly: this.readOnly || ref?.readOnly || undefined,

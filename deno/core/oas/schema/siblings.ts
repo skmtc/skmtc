@@ -148,6 +148,7 @@ const SIBLING_KEYWORDS: SiblingKeyword[] = [...new Set(Object.values(SIBLINGS_BY
  * into a schema.
  */
 export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeywords | undefined): SiblingKeywords => ({
+  ...toMergedSiblingExamples(base, over),
   nullable: base.nullable || over?.nullable || undefined,
   readOnly: base.readOnly || over?.readOnly || undefined,
   writeOnly: base.writeOnly || over?.writeOnly || undefined,
@@ -155,8 +156,6 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   title: over?.title ?? base.title,
   description: over?.description ?? base.description,
   deprecated: over?.deprecated ?? base.deprecated,
-  example: firstDefined(over?.example, base.example),
-  examples: over?.examples ?? base.examples,
   default: firstDefined(over?.default, base.default),
   enums: over?.enums ?? base.enums,
   extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined
@@ -180,6 +179,16 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   minProperties: over?.minProperties ?? base.minProperties,
   maxProperties: over?.maxProperties ?? base.maxProperties
 })
+
+/** The `example` and `examples` of {@link mergeSiblingKeywords}: those of `over`, or those of `base` when `over` only annotates ({@link inheritsExamples}). */
+const toMergedSiblingExamples = (
+  base: SiblingKeywords,
+  over: SiblingKeywords | undefined
+): Pick<SiblingKeywords, 'example' | 'examples'> => {
+  const from = inheritsExamples(over) ? base : over
+
+  return { example: from?.example, examples: from?.examples }
+}
 
 /** Whether `siblings` holds any keyword. */
 export const hasSiblingKeywords = (siblings: SiblingKeywords): boolean =>
@@ -206,6 +215,35 @@ const VALUE_KEYWORDS: SiblingKeyword[] = [
   'minProperties',
   'maxProperties'
 ]
+
+/**
+ * Whether a schema with `siblings` applied has the `example` and `examples`
+ * of the schema they are applied to. An example is an example of the schema
+ * it is written on, so the rule is that of an `allOf` merge
+ * (`parse/mergedExamples.ts`):
+ *
+ * - Siblings with an `example` or `examples` give their own. The two are read
+ *   as one, so neither comes from the other schema.
+ * - Siblings that limit the values ({@link VALUE_KEYWORDS}) make a new
+ *   schema, which has no examples from the other schema.
+ * - Other siblings only annotate, and the examples stay.
+ *
+ * `type` names the type of the schema that takes the siblings, and only the
+ * keywords of that type count. Without it, each keyword counts.
+ */
+export const inheritsExamples = (siblings: SiblingKeywords | undefined, type?: OasSchema['type']): boolean => {
+  if (siblings === undefined) {
+    return true
+  }
+
+  if (siblings.example !== undefined || siblings.examples !== undefined) {
+    return false
+  }
+
+  const taken = type === undefined ? SIBLING_KEYWORDS : SIBLINGS_BY_TYPE[type]
+
+  return !VALUE_KEYWORDS.some(keyword => taken.includes(keyword) && siblings[keyword] !== undefined)
+}
 
 /** Keywords that `clone` merges with `||`: `false` and absent mean the same. */
 const BOOLEAN_KEYWORDS: SiblingKeyword[] = [

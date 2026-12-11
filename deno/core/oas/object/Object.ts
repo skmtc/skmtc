@@ -4,7 +4,7 @@ import type { JsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
+import { inheritsExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -474,10 +474,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   clone(ref?: OasRef<'schema'>): OasObject {
     const nullable = this.nullable || ref?.nullable || undefined
+    // The examples of this schema stay only when `ref` adds annotations alone.
+    const inherited = inheritsExamples(ref, this.type)
     const copy = new OasObject<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isObjectValue, nullable)).or(inherited ? this.example : nothing),
+      examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       externalDocs: this.externalDocs,
       properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
       required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
