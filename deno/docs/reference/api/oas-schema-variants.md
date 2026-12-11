@@ -382,9 +382,10 @@ keeps merges with nothing, and its target keeps its examples. With
 earlier members replaces them, and keeps its examples.
 
 When a member has a `oneOf` or an `anyOf`, the merge gives a union. The
-rule gives the examples of the union and of each of its members. A
-union member that merges with a schema that limits the values has no
-examples.
+rule gives the examples of the union and of each of its members. The
+example of an `allOf` member that only annotates goes on the union, and
+not on each union member. A union member that merges with a schema that
+limits the values has no examples.
 
 A union member that the merge does not change stays as it is
 in the document. A `$ref` stays a `$ref` and has the examples of its

@@ -291,6 +291,22 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       assertEquals(toMemberNames(inNote), ['Card', 'Bank'])
       assertEquals(toExamples(inNote).example, new Present(example))
 
+      // The trap: a second keyword in the note makes each union member a copy, and the copy took the example of the union.
+      for (const allOf of [
+        [refs, { description: 'Payment.', example }],
+        [{ description: 'Payment.', example }, refs],
+        [refs, { 'x-note': 'n', example }]
+      ]) {
+        const described = toUnion({ allOf })
+
+        assertEquals(toExamples(described).example, new Present(example))
+        // Each member keeps what it had: `Card` its own example, `Bank` none.
+        assertEquals(
+          toMembers(described).map(member => member.example),
+          [new Present({ card: 'c' }), nothing]
+        )
+      }
+
       // A member that limits the values merges with each union member. Its example is dropped, and the `$ref`s stay.
       const inMember = toUnion({ allOf: [refs, { type: 'object', example }] })
       assertEquals(toMemberNames(inMember), ['Card', 'Bank'])

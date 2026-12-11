@@ -4,7 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
-import { withMergedExamples, withoutExamples } from '@/parse/mergedExamples.ts'
+import { splitOwnExamples, withMergedExamples, withoutExamples } from '@/parse/mergedExamples.ts'
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -234,8 +234,9 @@ export const mergeCrossProduct = ({
   system,
   groupType
 }: MergeCrossProductArgs): SchemaObject => {
-  const firstGroup = toGroupMembers(first, groupType)
-  const secondGroup = toGroupMembers(second, groupType)
+  // The examples of the two schemas are for the union (below), and not for each pair of the cross product.
+  const firstGroup = toGroupMembers(splitOwnExamples(first).rest, groupType)
+  const secondGroup = toGroupMembers(splitOwnExamples(second).rest, groupType)
 
   const mergedGroup = mergePairs({
     pairs: crossProduct(firstGroup, secondGroup),
