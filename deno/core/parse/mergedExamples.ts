@@ -35,7 +35,10 @@ const NOTE_KEYWORDS = [
   'default',
   'nullable',
   'readOnly',
-  'writeOnly'
+  'writeOnly',
+  // These say how to read or write a value, not which values are valid.
+  'discriminator',
+  'xml'
 ]
 
 const isExampleKeyword = (key: string): boolean => EXAMPLE_KEYWORDS.includes(key)

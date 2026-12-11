@@ -295,8 +295,9 @@ Deno.test('a reference copied with what another site adds takes that site\'s exa
 
   assertEquals(toBoth({ example: 'b' }), { example: 'b', examples: undefined })
   assertEquals(toBoth({ description: 'Only a description.' }), both)
-  // A site that limits the values makes a new schema, which has no examples from the other site.
-  assertEquals(toBoth({ minLength: 1 }), { example: undefined, examples: undefined })
+  // The merged keywords are as written. Whether `minLength` limits the values depends on the type of the
+  // target, so `resolve()` decides which examples the copy has.
+  assertEquals(toBoth({ minLength: 1 }), both)
 })
 
 Deno.test('an intersection wrapper keeps examples beside its allOf, as it keeps example', () => {

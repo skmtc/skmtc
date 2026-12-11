@@ -183,6 +183,8 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    * document does not change after parse, so neither does the answer.
    */
   #resolution: Resolution<T> | undefined
+  /** Set on a reference that {@link clone} made with the keywords of another site. */
+  #sites: Sites<T> | undefined
 
   /**
    * Use-site nullability (see {@link SiblingKeywords.nullable}). A getter, so
@@ -421,20 +423,30 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
 
   /** `target` with this reference's keywords applied when they change it; otherwise `target` itself. */
   #toSiteSchema(target: ResolvedRef<T>): ResolvedRef<T> {
+    // The keywords of each site in turn, as along a chain of references: the
+    // schema that the first site gives is the target of the second.
+    if (this.#sites !== undefined) {
+      return this.#applySite(this.#sites.base.#toSiteSchema(target), this.#sites.over)
+    }
+
+    // `isSchemaRef()` narrows this reference; resolveOnce() has checked that it agrees with the target.
+    return this.isSchemaRef() ? this.#applySite(target, this) : target
+  }
+
+  /** `target` with the keywords of `site` applied when they change it; otherwise `target` itself. */
+  #applySite(target: ResolvedRef<T>, site: OasRef<'schema'>): ResolvedRef<T> {
     // Widened from the generic ResolvedRef<T>, so `oasType` narrows it.
     const component: OasComponentType = target
 
-    // `oasType` narrows the target and `isSchemaRef()` this reference;
-    // resolveOnce() has checked that the two agree.
-    if (!this.hasSiblings() || component.oasType !== 'schema' || !this.isSchemaRef()) {
+    if (!site.hasSiblings() || component.oasType !== 'schema') {
       return target
     }
 
-    const copy = component.clone(this)
+    const copy = component.clone(site)
 
     // A schema's copy is a schema of the same class. TypeScript cannot relate
     // OasSchema to ResolvedRef<T> for a generic T, as in resolveOnce().
-    return changesTarget(copy, component, this) ? (copy as ResolvedRef<T>) : target
+    return changesTarget(copy, component, site) ? (copy as ResolvedRef<T>) : target
   }
 
   /**
@@ -598,6 +610,11 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    * class's `clone` does the same for a schema, so one step along a chain of
    * references can carry a site's keywords (`resolveSchemaRefOnce`). This
    * reference does not change.
+   *
+   * The copy has the keywords of the two sites as one set, for a generator
+   * that renders it by name. {@link resolve} applies the two sites in turn,
+   * as it does along a chain: whether a keyword fits, and which examples
+   * stay, depends on the schema that the site before it gave.
    */
   clone(ref?: OasRef<'schema'>): OasRef<T> {
     const copy = new OasRef<T>(
@@ -605,6 +622,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
       { parsedDocument: this.#document, currentStackTrail: undefined }
     )
     copy.stackTrail = this.stackTrail
+    copy.#sites = ref === undefined ? this.#sites : { base: this, over: ref }
 
     return copy
   }
@@ -763,6 +781,12 @@ export type ResolvedRef<T extends OasRefData['refType']> = Extract<OasComponentT
 type Resolution<T extends OasRefData['refType']> = {
   target: ResolvedRef<T>
   resolved: ResolvedRef<T>
+}
+
+/** The two sites of a reference that `OasRef.clone` made: the reference it copied, and the one whose keywords it took. */
+type Sites<T extends OasRefData['refType']> = {
+  base: OasRef<T>
+  over: OasRef<'schema'>
 }
 
 /** What `OasRef.isReadOnly` and `isWriteOnly` look for on a chain of references. */

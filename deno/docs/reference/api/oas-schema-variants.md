@@ -352,11 +352,16 @@ of each merge:
 - A `type` that the other schema has too limits nothing more. The other
   schema keeps its examples.
 
-A schema only annotates when each of its keywords is one of `title`,
-`description`, `externalDocs`, `example`, `examples`, `deprecated`,
-`default`, `nullable`, `readOnly`, `writeOnly` or `x-*`. The parser
-reads `example` and `examples` as one: the schema that gives either one
-replaces both.
+A schema only annotates when each of its keywords is an annotation:
+
+- `title`, `description`, `externalDocs`, `deprecated`, `default`
+- `example`, `examples`
+- `nullable`, `readOnly`, `writeOnly`
+- `discriminator`, `xml`
+- `x-*`
+
+The parser reads `example` and `examples` as one: the schema that gives
+either one replaces both.
 
 ```yaml
 # The merged schema has the example { id: '2' }.
@@ -392,10 +397,26 @@ PetWithTag:
 ```
 
 For a `$ref` member, the keywords stay on the reference, and
-`resolve()` applies the rule to its copy of the target. A keyword that
-the type of the target does not take limits nothing. The `example` and
-`examples` come from one place: when the reference has either one, the
-copy has none from the target.
+`resolve()` applies the rule to its copy of the target. A keyword
+limits the values only when it changes the copy. These keywords limit
+nothing:
+
+- a keyword that the type of the target does not take (`minLength`
+  next to a reference to an object)
+- an `enum` or a `format` that does not fit the type
+- a keyword with the value that the target has
+- `uniqueItems: false`, and `exclusiveMinimum: false` or
+  `exclusiveMaximum: false` in OpenAPI 3.0
+
+The `example` and `examples` come from one place. When the reference
+has either one, the copy has none from the target. The copy takes an
+`example`, and each entry of `examples`, only when the value fits the
+type of the target. When no value fits, the reference has no examples
+of its own.
+
+Along a chain of references, `resolve()` applies the keywords of each
+reference in turn. The schema that one reference gives is the target of
+the next.
 
 The rule is the same where two members have the same property, the same
 `items` or the same `additionalProperties`. A second member that only

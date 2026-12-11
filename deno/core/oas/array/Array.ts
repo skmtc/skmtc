@@ -3,7 +3,7 @@ import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { inheritsExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -208,14 +208,12 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    */
   clone(ref?: OasRef<'schema'>): OasArray {
     const nullable = this.nullable || ref?.nullable || undefined
-    // The examples of this schema stay only when `ref` adds annotations alone.
-    // An `example` that this schema does not take is left out, and counts as none.
-    const siteExample = toSiblingValue(ref?.example, isArrayValue, nullable)
-    const inherited = inheritsExamples({ siblings: ref, type: this.type, example: siteExample })
+    // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
+    const site = toSiteExamples({ siblings: ref, check: isArrayValue, nullable })
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(siteExample).or(inherited ? this.example : nothing),
-      examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
+      example: site?.example ?? this.example,
+      examples: site?.examples ?? this.examples,
       items: this.items,
       nullable,
       uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
@@ -229,6 +227,11 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
+
+    if (site === undefined) {
+      // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
+      removeLimitedExamples({ copy, target: this, siblings: ref })
+    }
 
     return copy
   }
