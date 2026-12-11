@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-typescript",
-  "version": "0.20.11",
+  "version": "0.20.12",
   "license": "Apache-2.0",
   "exports": {
     ".": "./mod.ts"
