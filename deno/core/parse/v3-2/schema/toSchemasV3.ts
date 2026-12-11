@@ -17,6 +17,7 @@ import { toUnknown } from '../unknown/toUnknown.ts'
 import { toUnion } from '../union/toUnion.ts'
 import { toIntersection } from '@/parse/v3-2/intersection/toIntersection.ts'
 import { toIntersectionParts, toSiteIntersection } from '@/parse/keptIntersection.ts'
+import { withCollapsedExamples } from '@/parse/mergedExamples.ts'
 import { toGetRef } from '@/helpers/refFns.ts'
 import { toSiblingKeywords } from '@/parse/toSiblingKeywords.ts'
 import { parseExamples } from '@/parse/v3-2/_helpers/parseExamples.ts'
@@ -195,7 +196,8 @@ const collapseSingleMember = (
   // `examples`. Its other keywords are normalized after the spread, so a
   // wrapper's bound or format still combines with the member's.
   const normalized = normalizeExamples(member)
-  const merged: OpenAPIV3.SchemaObject = { ...value, ...normalized }
+  // The examples follow the rule of an `allOf` merge: the keywords beside the member are the other schema.
+  const merged = withCollapsedExamples({ place: value, member: normalized, merged: { ...value, ...normalized } })
 
   if (value.nullable || member.nullable) {
     merged.nullable = true

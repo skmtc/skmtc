@@ -239,6 +239,14 @@ change nothing, the result is the shared model. A keyword changes
 nothing in three cases. The type of the target does not take it, the
 target already has the flag, or the target has the same value.
 
+The copy keeps the `example` and `examples` of the target only when
+the keywords of the reference annotate it. Keywords such as
+`maxLength` or `properties` limit the values when they change the
+target. They make a new schema, and the examples of the target can be
+invalid for it. Thus, the copy has none. An `example` or `examples`
+next to the reference replaces both. See
+[the examples of a merged schema](../reference/api/oas-schema-variants.md#the-examples-of-a-merged-schema).
+
 Other code can get the same object from `resolve()`, so do not change
 it. The shared model is what every reference to it sees. A reference
 builds its copy one time, keeps it, and returns it on every call.

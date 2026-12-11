@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { toProse } from '@/helpers/toProse.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -148,6 +149,7 @@ const SIBLING_KEYWORDS: SiblingKeyword[] = [...new Set(Object.values(SIBLINGS_BY
  * into a schema.
  */
 export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeywords | undefined): SiblingKeywords => ({
+  ...toMergedSiblingExamples(base, over),
   nullable: base.nullable || over?.nullable || undefined,
   readOnly: base.readOnly || over?.readOnly || undefined,
   writeOnly: base.writeOnly || over?.writeOnly || undefined,
@@ -155,8 +157,6 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   title: over?.title ?? base.title,
   description: over?.description ?? base.description,
   deprecated: over?.deprecated ?? base.deprecated,
-  example: firstDefined(over?.example, base.example),
-  examples: over?.examples ?? base.examples,
   default: firstDefined(over?.default, base.default),
   enums: over?.enums ?? base.enums,
   extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined
@@ -180,6 +180,21 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   minProperties: over?.minProperties ?? base.minProperties,
   maxProperties: over?.maxProperties ?? base.maxProperties
 })
+
+/**
+ * The `example` and `examples` of {@link mergeSiblingKeywords}, as written.
+ * The two are read as one, so the later site that has either one gives both.
+ * Whether a copy of the target takes them depends on the type of the target,
+ * which `resolve()` knows: it applies each site in turn ({@link toSiteExamples}).
+ */
+const toMergedSiblingExamples = (
+  base: SiblingKeywords,
+  over: SiblingKeywords | undefined
+): Pick<SiblingKeywords, 'example' | 'examples'> => {
+  const from = over?.example !== undefined || over?.examples !== undefined ? over : base
+
+  return { example: from.example, examples: from.examples }
+}
 
 /** Whether `siblings` holds any keyword. */
 export const hasSiblingKeywords = (siblings: SiblingKeywords): boolean =>
@@ -259,11 +274,70 @@ export const changesTarget = (copy: OasSchema, target: OasSchema, siblings: Sibl
 export const changesValues = (copy: OasSchema, target: OasSchema, siblings: SiblingKeywords): boolean =>
   toChangedKeywords(copy, target, siblings).some(keyword => VALUE_KEYWORDS.includes(keyword))
 
+/** The examples that a site gives a copy of its target. */
+export type SiteExamples<T> = {
+  example: Present<T | null>
+  examples: Maybe<JsonValue[]>
+}
+
+/** The keywords of a site, the check that the type of its target makes for a value, and whether the site takes `null`. */
+type ToSiteExamplesArgs<T> = {
+  siblings: SiblingKeywords | undefined
+  check: (value: unknown) => value is T
+  nullable: boolean | undefined
+}
+
+/**
+ * The `example` and `examples` that `siblings` give a copy of their target,
+ * for a schema class's `clone`. The two are read as one: with these, the copy
+ * has none from the target. A value that does not pass `check` is left out,
+ * as the parser leaves out an invalid `example` of a schema. `undefined` when
+ * no value is left: the site then has no examples of its own.
+ */
+export const toSiteExamples = <T>({ siblings, check, nullable }: ToSiteExamplesArgs<T>): SiteExamples<T> | undefined => {
+  const fits = (value: unknown): value is T | null => (value === null && nullable === true) || check(value)
+  const examples = (siblings?.examples ?? []).filter(entry => fits(entry))
+  // The `example` as written, or the first entry of `examples` when the schema does not take it.
+  const candidates: unknown[] = [siblings?.example, ...examples]
+  const example = candidates.find(fits)
+
+  return example === undefined
+    ? undefined
+    : { example: new Present(example), examples: examples.length === 0 ? nothing : new Present(examples) }
+}
+
+/** A copy of `target` with `siblings` applied, which has the examples of `target`. */
+type RemoveLimitedExamplesArgs = {
+  copy: OasSchema
+  target: OasSchema
+  siblings: SiblingKeywords | undefined
+}
+
+/**
+ * Removes the examples of `target` from `copy` when the keywords of
+ * `siblings` limit the values: the copy is then a new schema, and an example
+ * is an example of the schema it is written on. The rule is that of an
+ * `allOf` merge (`parse/mergedExamples.ts`). Only a keyword that changes the
+ * copy counts ({@link changesValues}): one that the type does not take, one
+ * that `clone` left out, and one with the value that `target` has limit
+ * nothing. For a schema class's `clone`, when the site has no examples of its
+ * own ({@link toSiteExamples}).
+ */
+export const removeLimitedExamples = ({ copy, target, siblings }: RemoveLimitedExamplesArgs): void => {
+  const hasExamples = !target.example.isNothing() || !target.examples.isNothing()
+
+  if (hasExamples && siblings !== undefined && changesValues(copy, target, siblings)) {
+    copy.example = nothing
+    copy.examples = nothing
+  }
+}
+
 /**
  * The keywords next to a reference that `clone` leaves out for `target`, by
  * their names in the document: one its type does not have (`minLength` next
- * to an array), a `type` that disagrees with the target's, and an `example`,
- * `default`, `enum` or `format` whose value does not fit. `nullable` says
+ * to an array), a `type` that disagrees with the target's, an `example`,
+ * `default`, `enum` or `format` whose value does not fit, and `examples` with
+ * no entry that fits. `nullable` says
  * whether the site takes `null` among the `enum` members. The engine behind
  * `OasRef.toSkippedSiblings`.
  */
@@ -290,6 +364,9 @@ export const toSkippedSiblings = (
         return !fits(value)
       case 'enums':
         return !Array.isArray(value) || !value.every(item => fits(item) || (nullable === true && item === null))
+      case 'examples':
+        // `clone` takes the entries that fit, so the keyword is left out only when none does.
+        return !Array.isArray(value) || !value.some(item => fits(item) || (nullable === true && item === null))
       case 'format':
         return !fitsFormat(target.type, value)
       default:

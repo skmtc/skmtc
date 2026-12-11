@@ -1,8 +1,8 @@
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { nothing, type Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
@@ -108,14 +108,21 @@ export class OasUnknown extends OasBase {
    */
   clone(ref?: OasRef<'schema'>): OasUnknown {
     const nullable = this.nullable || ref?.nullable || undefined
+    // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
+    const site = toSiteExamples({ siblings: ref, check: isJsonValue, nullable: undefined })
     const copy = new OasUnknown({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: site?.example ?? this.example,
+      examples: site?.examples ?? this.examples,
       nullable,
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
+
+    if (site === undefined) {
+      // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
+      removeLimitedExamples({ copy, target: this, siblings: ref })
+    }
 
     return copy
   }

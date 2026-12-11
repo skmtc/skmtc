@@ -159,10 +159,15 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(toExample([ref('B'), note]), new Present({ id: '1' }))
     assertEquals(toExample([note, ref('B')]), new Present({ id: '1' }))
     assertEquals(toExample([ref('B'), { nullable: true }]), new Present({ id: '1' }))
+    assertEquals(toExample([ref('B'), { xml: { name: 'd' } }]), new Present({ id: '1' }))
     // With one more member that limits the values, `D` is not `B`.
     assertEquals(toExample([ref('B'), note, toObject('breed')]), nothing)
-    // A `type` limits the values. The parser does not compare the two members to see that `B` has it already.
-    assertEquals(toExample([ref('B'), { type: 'object' }]), nothing)
+    // A `type` that `B` has too adds nothing to `B`.
+    assertEquals(toExample([ref('B'), { type: 'object' }]), new Present({ id: '1' }))
+    assertEquals(toExample([{ type: 'object' }, ref('B'), note]), new Present({ id: '1' }))
+    // A `type` that the other schema does not have limits it. `Keyed` has no `type` of its own.
+    const Keyed = { required: ['id'], example: { id: '1' } }
+    assertEquals(toExamples(parseSchema(openapi, { Keyed, D: { allOf: [ref('Keyed'), { type: 'object' }] } })).example, nothing)
   })
 
   // The trap: `allOf: [{ $ref }, { description, example }]` is the usual way to give a `$ref` an example of its own.
@@ -179,7 +184,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(toExample({ allOf: [ref('B'), { example }], example: { id: 'own' } }), new Present({ id: 'own' }))
     // A member that limits the values is a schema, and its example is not `D`'s.
     assertEquals(toExample({ allOf: [ref('B'), toObject('breed', { example })] }), nothing)
-    assertEquals(toExample({ allOf: [ref('B'), { type: 'object', example: { id: '2' } }] }), nothing)
+    // The trap: a member with a `type` is a schema, and `{ id: '2' }` is an example of any object. It adds nothing to `B`, which keeps its own.
+    assertEquals(toExample({ allOf: [ref('B'), { type: 'object', example: { id: '2' } }] }), new Present({ id: '1' }))
     // An example in a member goes with the schema that the member merges into. A later member that limits the values removes it.
     assertEquals(toExample({ allOf: [{ example }, ref('B'), toObject('breed')] }), nothing)
   })
@@ -212,7 +218,9 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     // The trap: `first` is an example of a string, and the merged property takes only `a` or `b`.
     assertEquals(toP({ type: 'string', example: 'first' }, { enum: ['a', 'b'] }), nothing)
     assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', minLength: 1 }), nothing)
-    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', example: 'second' }), nothing)
+    // Each of the two adds nothing to the other, so the later wins.
+    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string', example: 'second' }), new Present('second'))
+    assertEquals(toP({ type: 'string', example: 'first' }, { type: 'string' }), new Present('first'))
   })
 
   Deno.test(`${openapi}: the items and the additionalProperties of two members follow the same rule`, () => {
@@ -359,15 +367,118 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     // Also inside an `allOf` of two or more, where the merge reads it.
     const inner = { allOf: [member], description: 'Inner.' }
     assertEquals(toExamples(parseSchema(openapi, { D: { allOf: [inner, { description: 'D.' }] } })).example, new Present({ id: '1' }))
-    // There, a keyword beside the `allOf` that limits the values merges with the member, as a second member does.
-    // Where the parser reads an `allOf` of one member itself, the member's example stays (#711).
+    // A keyword beside the `allOf` that limits the values merges with the member, as a second member does.
     const limited = { allOf: [member], minProperties: 1 }
+    assertEquals(toExamples(parseSchema(openapi, { D: limited })).example, nothing)
     assertEquals(toExamples(parseSchema(openapi, { D: { allOf: [limited, { description: 'D.' }] } })).example, nothing)
     // Also where the merge reads it, as a member of a union.
     assertEquals(toMembers(parseSchema(openapi, { D: { oneOf: [One, toObject('name')] } })), [
       { ...none, example: new Present({ id: '1' }) },
       none
     ])
+  })
+
+  // The trap: the parser does not call the merge for one member. It keeps a `$ref` member as a reference with the
+  // keywords beside it, and `resolve()` applies them to a copy of the target (#711).
+  Deno.test(`${openapi}: the keywords beside a one-member allOf of a $ref follow the rule of a merge`, () => {
+    const schemas = {
+      B: toObject('id', { example: { id: '1' } }),
+      Text: { type: 'string', example: 'abcd' },
+      // `C` is `B` at a site with an example of its own.
+      C: { allOf: [ref('B')], example: { id: 'c' } }
+    }
+    const x = { required: ['x'], properties: { x: { type: 'string' } } }
+    const toExample = (D: unknown) => toExamples(parseSchema(openapi, { ...schemas, D }).resolve()).example
+
+    // The first case of #711: `{ id: '1' }` has no `x`, so it is not a valid `D`.
+    assertEquals(toExample({ type: 'object', ...x, allOf: [ref('B')] }), nothing)
+    assertEquals(toExample({ allOf: [ref('Text')], minLength: 3 }), nothing)
+    assertEquals(toExample({ allOf: [ref('Text')], enum: ['a', 'b'] }), nothing)
+    // Keywords that only annotate, and a `type` that the target has, change no value.
+    assertEquals(toExample({ allOf: [ref('B')], description: 'Only a description.', deprecated: true }), new Present({ id: '1' }))
+    assertEquals(toExample({ allOf: [ref('B')], nullable: true }), new Present({ id: '1' }))
+    assertEquals(toExample({ type: 'object', allOf: [ref('B')] }), new Present({ id: '1' }))
+    // A keyword of another type is left out of the copy, so it limits nothing.
+    assertEquals(toExample({ allOf: [ref('B')], minLength: 3 }), new Present({ id: '1' }))
+    // The example beside the `allOf` is that of the schema.
+    assertEquals(toExample({ allOf: [ref('B')], ...x, example: { id: 'own', x: 'own' } }), new Present({ id: 'own', x: 'own' }))
+    // Along a chain of references, each site follows the rule: `{ id: 'c' }` is an example of `C`.
+    assertEquals(toExample({ allOf: [ref('C')], description: 'Only a description.' }), new Present({ id: 'c' }))
+    assertEquals(toExample({ allOf: [ref('C')], ...x }), nothing)
+    // Also in a property.
+    const D = { type: 'object', properties: { p: { allOf: [ref('B')], ...x } } }
+    const p = toProperties(parseSchema(openapi, { ...schemas, D })).p
+    assert(p !== undefined && p.type !== 'custom')
+    assertEquals(toExamples(p.resolve()).example, nothing)
+  })
+
+  Deno.test(`${openapi}: the keywords beside a one-member allOf, oneOf or anyOf of an inline schema follow the rule of a merge`, () => {
+    const member = toObject('id', { example: { id: 'm' } })
+    const x = { required: ['x'], properties: { x: { type: 'string' } } }
+    const toExample = (D: unknown) => toExamples(parseSchema(openapi, { D })).example
+
+    for (const group of ['allOf', 'oneOf', 'anyOf']) {
+      assertEquals(toExample({ [group]: [member], description: 'Only a description.' }), new Present({ id: 'm' }))
+      assertEquals(toExample({ type: 'object', [group]: [member] }), new Present({ id: 'm' }))
+      // The trap: the member won each keyword, so its example hid the one that was written for the schema.
+      assertEquals(toExample({ [group]: [member], example: { id: 'own' } }), new Present({ id: 'own' }))
+    }
+
+    assertEquals(toExample({ type: 'object', ...x, allOf: [member] }), nothing)
+    assertEquals(toExample({ allOf: [member], minProperties: 1 }), nothing)
+    // The trap: a `discriminator` or an `xml` says how to read a value. It is not a keyword that limits the values.
+    assertEquals(toExample({ oneOf: [member], discriminator: { propertyName: 'id' } }), new Present({ id: 'm' }))
+    assertEquals(toExample({ anyOf: [member], discriminator: { propertyName: 'id' } }), new Present({ id: 'm' }))
+    assertEquals(toExample({ allOf: [member], xml: { name: 'd' } }), new Present({ id: 'm' }))
+  })
+
+  // The trap: a keyword that is beside the `$ref` is not always in the copy. Only one that changes the copy limits the values.
+  Deno.test(`${openapi}: a keyword beside a $ref that changes nothing keeps the example of the target`, () => {
+    const schemas = {
+      Id: { type: 'string', format: 'uuid', minLength: 3, example: 'abc' },
+      Count: { type: 'integer', minimum: 1, example: 2 },
+      Tags: { type: 'array', items: { type: 'string' }, example: ['a'] }
+    }
+    // An annotation makes `resolve()` give a copy, and not the shared `Id`.
+    const note = { description: 'Makes a copy.' }
+    const toExample = (D: unknown) => toExamples(parseSchema(openapi, { ...schemas, D }).resolve()).example
+
+    // The value that the target has.
+    assertEquals(toExample({ allOf: [ref('Id')], ...note, format: 'uuid', minLength: 3 }), new Present('abc'))
+    // A value that the copy leaves out: an integer has no format `uuid`, and a string no member `1`.
+    assertEquals(toExample({ allOf: [ref('Count')], ...note, format: 'uuid' }), new Present(2))
+    assertEquals(toExample({ allOf: [ref('Id')], ...note, enum: [1, 2] }), new Present('abc'))
+    // `false` says the same as no keyword.
+    assertEquals(toExample({ allOf: [ref('Tags')], ...note, uniqueItems: false }), new Present(['a']))
+    // A keyword that changes the copy.
+    assertEquals(toExample({ allOf: [ref('Id')], ...note, minLength: 4 }), nothing)
+    assertEquals(toExample({ allOf: [ref('Tags')], ...note, uniqueItems: true }), nothing)
+  })
+
+  // The trap: `resolveSchemaRefOnce` copies a reference with the keywords of the site that points at it. The type
+  // of the target is not known then, so the copy keeps the two sites, and `resolve()` applies them in turn.
+  Deno.test(`${openapi}: a reference copied with the keywords of another site resolves as the chain does`, () => {
+    const schemas = {
+      B: toObject('id', { example: { id: '1' } }),
+      C: { allOf: [ref('B')], example: { id: 'c' } }
+    }
+    const toBoth = (D: unknown) => {
+      const site = parseSchema(openapi, { ...schemas, D })
+      assert(site.isRef())
+      const step = site.resolveOnce()
+      assert(step.isRef())
+
+      return [toExamples(site.resolve()).example, toExamples(step.clone(site).resolve()).example]
+    }
+    const c = new Present({ id: 'c' })
+    const d = new Present({ id: 'd' })
+
+    assertEquals(toBoth({ allOf: [ref('C')], description: 'Only a description.' }), [c, c])
+    // An object does not take `minLength`, and it does not take the example `oops`.
+    assertEquals(toBoth({ allOf: [ref('C')], minLength: 3 }), [c, c])
+    assertEquals(toBoth({ allOf: [ref('C')], example: 'oops' }), [c, c])
+    assertEquals(toBoth({ allOf: [ref('C')], minProperties: 1 }), [nothing, nothing])
+    assertEquals(toBoth({ allOf: [ref('C')], example: { id: 'd' } }), [d, d])
   })
 
   // The trap: a member beside a kept `$ref` merges with nothing, so it is still the schema its example was written on.
@@ -531,6 +642,33 @@ Deno.test('3.0.3: a null example beside a nullable allOf is valid for the union 
 })
 
 for (const openapi of ['3.1.0', '3.2.0']) {
+  // The second case of #711: `example` and `examples` came from two schemas, and a reader that takes `examples` first showed `B`'s.
+  Deno.test(`${openapi}: a one-member allOf of a $ref takes example and examples from one schema`, () => {
+    const B = toObject('id', { example: { id: '1' }, examples: [{ id: '1' }, { id: '2' }] })
+    const own = { id: 'own' }
+    const toBoth = (D: unknown) => {
+      const { example, examples } = toExamples(parseSchema(openapi, { B, D }).resolve())
+
+      return { example, examples }
+    }
+
+    assertEquals(toBoth({ allOf: [ref('B')], example: own }), { example: new Present(own), examples: nothing })
+    assertEquals(toBoth({ allOf: [ref('B')], examples: [own] }), { example: new Present(own), examples: new Present([own]) })
+    // Keywords beside a `$ref` are read as a one-member `allOf`.
+    assertEquals(toBoth({ ...ref('B'), example: own }), { example: new Present(own), examples: nothing })
+    assertEquals(toBoth({ ...ref('B'), required: ['x'], properties: { x: { type: 'string' } } }), { example: nothing, examples: nothing })
+    assertEquals(toBoth({ ...ref('B'), description: 'Only a description.' }), {
+      example: new Present({ id: '1' }),
+      examples: new Present([{ id: '1' }, { id: '2' }])
+    })
+    // An entry that an object does not take is left out. With no entry left, the site has no examples.
+    assertEquals(toBoth({ allOf: [ref('B')], examples: ['text', own] }), { example: new Present(own), examples: new Present([own]) })
+    assertEquals(toBoth({ allOf: [ref('B')], examples: ['text'] }), {
+      example: new Present({ id: '1' }),
+      examples: new Present([{ id: '1' }, { id: '2' }])
+    })
+  })
+
   // The trap: a reader that takes `examples` before `example` showed `B`'s example for `D`.
   Deno.test(`${openapi}: a merged object has no examples from a member beside its own example`, () => {
     const B = toObject('id', { examples: [{ id: '1' }] })

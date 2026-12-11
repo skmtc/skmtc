@@ -4,7 +4,7 @@ import { Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
@@ -268,10 +268,12 @@ export class OasUnion extends OasBase {
    */
   clone(ref?: OasRef<'schema'>): OasUnion {
     const nullable = this.nullable || ref?.nullable || undefined
+    // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
+    const site = toSiteExamples({ siblings: ref, check: isJsonValue, nullable: undefined })
     const copy = new OasUnion({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isJsonValue)).or(this.example),
-      examples: Maybe.fromUndefined(ref?.examples).or(this.examples),
+      example: site?.example ?? this.example,
+      examples: site?.examples ?? this.examples,
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,
@@ -280,6 +282,11 @@ export class OasUnion extends OasBase {
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
+
+    if (site === undefined) {
+      // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
+      removeLimitedExamples({ copy, target: this, siblings: ref })
+    }
 
     return copy
   }

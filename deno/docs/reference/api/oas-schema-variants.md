@@ -333,7 +333,9 @@ entry of the schema's `examples` array (OpenAPI 3.1 and 3.2), in document
 order. The parser does not check an entry against the schema's type. When the
 schema has no `example`, `example` holds the first entry. The value is
 `nothing` for a 3.0 schema and for an empty array. A `$ref` keeps the
-`examples` written next to it, and `resolve()` applies them.
+`examples` written next to it, and `resolve()` applies them, as
+[the examples of a merged schema](#the-examples-of-a-merged-schema)
+says.
 
 #### The examples of a merged schema
 
@@ -347,11 +349,19 @@ of each merge:
   has the examples of the other schema. If the annotations have an
   `example` or `examples`, the merged schema has those instead.
 
-A schema only annotates when each of its keywords is one of `title`,
-`description`, `externalDocs`, `example`, `examples`, `deprecated`,
-`default`, `nullable`, `readOnly`, `writeOnly` or `x-*`. A `type` limits
-the values. The parser reads `example` and `examples` as one: the
-schema that gives either one replaces both.
+- A `type` that the other schema has too limits nothing more. The other
+  schema keeps its examples.
+
+A schema only annotates when each of its keywords is an annotation:
+
+- `title`, `description`, `externalDocs`, `deprecated`, `default`
+- `example`, `examples`
+- `nullable`, `readOnly`, `writeOnly`
+- `discriminator`, `xml`
+- `x-*`
+
+The parser reads `example` and `examples` as one: the schema that gives
+either one replaces both.
 
 ```yaml
 # The merged schema has the example { id: '2' }.
@@ -362,12 +372,51 @@ allOf:
 ```
 
 In `allOf: [{ $ref: Pet }, { nullable: true }]` the merged schema has
-the examples of `Pet`. In `allOf: [{ $ref: Pet }, { type: object }]` it
-has none.
+the examples of `Pet`. `Pet` has `type: object`, so the merged schema
+of `allOf: [{ $ref: Pet }, { type: object }]` has them too. A member
+with `type: object` and an example is not an annotation, so its example
+does not replace the examples of `Pet`. When the two schemas have the
+same `type` and no other keyword that limits the values, the example of
+the later schema wins.
 
 The `example` and `examples` next to the `allOf` are those of the
-result, and they win. An `allOf` of one member is not a merge of two
-members, and the schema takes the examples of that member.
+result, and they win.
+
+The rule is the same for an `allOf`, a `oneOf` or an `anyOf` of one
+member. The keywords next to it are the other schema of the merge:
+
+```yaml
+# Pet has the example { id: '1' }, which has no `tag`.
+# PetWithTag has no example.
+PetWithTag:
+  allOf:
+    - $ref: '#/components/schemas/Pet'
+  required: [tag]
+  properties:
+    tag: { type: string }
+```
+
+For a `$ref` member, the keywords stay on the reference, and
+`resolve()` applies the rule to its copy of the target. A keyword
+limits the values only when it changes the copy. These keywords limit
+nothing:
+
+- a keyword that the type of the target does not take (`minLength`
+  next to a reference to an object)
+- an `enum` or a `format` that does not fit the type
+- a keyword with the value that the target has
+- `uniqueItems: false`, and `exclusiveMinimum: false` or
+  `exclusiveMaximum: false` in OpenAPI 3.0
+
+The `example` and `examples` come from one place. When the reference
+has either one, the copy has none from the target. The copy takes an
+`example`, and each entry of `examples`, only when the value fits the
+type of the target. When no value fits, the reference has no examples
+of its own.
+
+Along a chain of references, `resolve()` applies the keywords of each
+reference in turn. The schema that one reference gives is the target of
+the next.
 
 The rule is the same where two members have the same property, the same
 `items` or the same `additionalProperties`. A second member that only
