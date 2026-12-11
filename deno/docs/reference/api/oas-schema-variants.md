@@ -236,8 +236,10 @@ describe the schema (`title`, `description`, `example`, `examples`,
 the intersection.
 
 A member with the keywords of one type only, such as `required` or
-`minItems`, has that type. A member that is not a reference has no
-`example` and no `examples`.
+`minItems`, has that type. A member that is not a reference keeps its
+`example` and `examples` when no other member merged into it. A `null`
+example of a nullable member moves to the intersection with the
+`nullable`.
 
 A member can lead back to its own intersection with no property between
 (`Plan: { properties, oneOf: [{ $ref: Plan }] }`). `resolve()` does not
@@ -332,10 +334,29 @@ schema has no `example`, `example` holds the first entry. The value is
 `examples` written next to it, and `resolve()` applies them.
 
 The parser merges an `allOf` of two or more members into one schema.
-The merged schema has only the `example` and `examples` next to the
-`allOf`. An example of a member is not an example of the merged schema,
-so the parser does not keep it. An `allOf` of one member takes the
-`example` and `examples` of that member.
+An example is an example of the schema that has it. Two members that
+merge make a new schema, so the merged schema has the examples of
+neither. An `allOf` of one member takes the `example` and `examples` of
+that member.
+
+The merged schema has the examples of its place. These are the
+`example` and `examples` next to the `allOf`, and they win. An inline
+member with no shape of its own also gives its examples to the merged
+schema. Such a member has no `properties`, `items`,
+`additionalProperties`, `enum`, `const`, `allOf`, `oneOf`, `anyOf` or
+`not`:
+
+```yaml
+allOf:
+  - $ref: '#/components/schemas/Pet'
+  - description: The pet of this owner.
+    example: { id: '2' }
+```
+
+A member keeps its examples when the merge does not change it. This is
+so when the other members add only annotations, or keywords that the
+member has already. In `allOf: [{ $ref: Pet }, { nullable: true }]` the
+merged schema has the examples of `Pet`.
 
 The rule is for the members only. A property that two members have
 keeps its examples, and the later member wins. The same is true for
@@ -343,9 +364,10 @@ keeps its examples, and the later member wins. The same is true for
 `allOf` in a property.
 
 When a member has a `oneOf` or an `anyOf`, the merge gives a union. The
-union has the `example` and `examples` next to the `allOf`. A union
-member that the merge changes has none. A union member that stays a
-`$ref` has those of its target.
+union has the examples of the place. A union member that the merge
+changes has none. A union member that the merge does not change keeps
+its own, and a member that stays a `$ref` has those of its target. A
+`nullable` next to the `allOf` makes the union nullable.
 
 `collateExamples` uses the `example` of a schema when the schema has
 one. If the schema has none, it makes an example from the properties,

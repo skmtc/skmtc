@@ -226,8 +226,12 @@ const toSiteSplit = (written: SchemaObject): Split => {
     return { own: { nullable: true }, rest: {} }
   }
 
-  // The member has no examples (`toMember`), so no `null` example moves with its `nullable`.
-  const { own, rest } = split(member, key => SITE_KEYWORDS.includes(key))
+  // `null` goes with the `nullable` that moves: the member is not nullable without it.
+  // `examples` goes with it, so the member does not take `null` back from it.
+  const movesNull = member.example === null && member.nullable === true
+  const isSite = (key: string): boolean =>
+    SITE_KEYWORDS.includes(key) || ((key === 'example' || key === 'examples') && movesNull)
+  const { own, rest } = split(member, isSite)
 
   return member.nullable === true && Array.isArray(rest.enum)
     ? { own, rest: { ...rest, enum: rest.enum.filter((value: unknown) => value !== null) } }

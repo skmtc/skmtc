@@ -145,14 +145,16 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(self, '#/components/schemas/FeaturePlan')
   })
 
-  // The member is a member of the `allOf`, so its example is not carried (#707), and no type is guessed from it.
-  Deno.test(`${openapi} an annotation-only member, with no example and no type guessed from it`, async () => {
+  Deno.test(`${openapi} an annotation-only member, with no type guessed from its example`, async () => {
     const { schemas, issues } = await parseBounded({
       openapi,
       schemas: { A: toObject({ p: { allOf: [ref('A'), { description: 'd', example: 'e' }] } }) }
     })
 
-    assertEquals(toAllOf(at(schemas.A, 'properties', 'p')), ['#/components/schemas/A', { description: 'd' }])
+    assertEquals(toAllOf(at(schemas.A, 'properties', 'p')), [
+      '#/components/schemas/A',
+      { description: 'd', example: 'e' }
+    ])
     assertEquals(issues, [])
   })
 

@@ -26,7 +26,7 @@ import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isNullOnly, mergeNullOnly } from './nullable-merge.ts'
 import { mergeKept, toIntersectionParts } from '@/parse/keptIntersection.ts'
 import { withoutUnknownAnyOf } from '@/parse/anyOfSystem.ts'
-import { toMember } from '@/parse/memberExamples.ts'
+import { withMemberExamples } from '@/parse/memberExamples.ts'
 
 export const mergeSchemasOrRefs = ({
   first: inputFirst,
@@ -37,10 +37,10 @@ export const mergeSchemasOrRefs = ({
 }: MergeArgs<SchemaOrReference>): SchemaOrReference => {
   const first = isRef(inputFirst)
     ? inputFirst
-    : collapseNullOnlyUnion(normalize(toMember(inputFirst, system)), normalize)
+    : collapseNullOnlyUnion(normalize(inputFirst), normalize)
   const second = isRef(inputSecond)
     ? inputSecond
-    : collapseNullOnlyUnion(normalize(toMember(inputSecond, system)), normalize)
+    : collapseNullOnlyUnion(normalize(inputSecond), normalize)
 
   const { keptRefs } = system
 
@@ -111,7 +111,8 @@ export const mergeSchemasOrRefs = ({
     return mergeNullOnly(first)
   }
 
-  return mergeSchemas({ first, second, getRef, normalize, system })
+  // The one place where two schemas become one schema.
+  return withMemberExamples({ first, second, merged: mergeSchemas({ first, second, getRef, normalize, system }), system })
 }
 
 const containsAllOf = (schema: SchemaObject): boolean => {

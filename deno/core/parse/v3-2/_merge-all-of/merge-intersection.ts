@@ -3,7 +3,7 @@ import type { GetRefFn, NormalizeFn, SchemaOrReference, SchemaObject, MergeSyste
 import { mergeSchemasOrRefs } from './merge.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { splitOwnKeywords, withOwnKeywords } from '@/parse/keptIntersection.ts'
-import { isComposed, splitOwnExamples } from '@/parse/memberExamples.ts'
+import { isComposed, splitOwnExamples, withPlaceNullable } from '@/parse/memberExamples.ts'
 
 type MergeIntersectionArgs = {
   schema: SchemaObject
@@ -19,11 +19,11 @@ export const mergeIntersection = ({
   normalize,
   system: outerSystem
 }: MergeIntersectionArgs): SchemaOrReference => {
-  // The examples beside an `allOf` of two or more are those of the result, so they stay out of the merge.
+  // The examples of the place of an `allOf` of two or more are those of the result, so they stay out of the merge.
   // Where a ref stays a ref, the wrapper's other own keywords stay beside the `allOf` too.
-  const { own, rest } = outerSystem.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : splitOwnExamples(schema)
-  // The members of an `allOf` of two or more merge without their examples.
-  const system: MergeSystem = isComposed(schema) ? { ...outerSystem, memberExamples: 'omit' } : outerSystem
+  const { own, rest } = outerSystem.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : splitOwnExamples({ schema, normalize })
+  // Each `allOf` sets the rule for its own members: a member that merges with another one loses its examples.
+  const system: MergeSystem = { ...outerSystem, memberExamples: isComposed(schema) ? 'unchanged' : undefined }
   const decomposed = decomposeIntersection({ schema: rest })
 
   if (decomposed.length === 1 && isEmpty(own)) {
@@ -38,5 +38,5 @@ export const mergeIntersection = ({
     return mergeSchemasOrRefs({ first: acc, second: decomposed, getRef, normalize, system })
   }, {} as SchemaObject)
 
-  return withOwnKeywords(result, own)
+  return withOwnKeywords(withPlaceNullable(result, rest), own)
 }
