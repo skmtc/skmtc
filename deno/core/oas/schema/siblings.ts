@@ -185,7 +185,7 @@ const toMergedSiblingExamples = (
   base: SiblingKeywords,
   over: SiblingKeywords | undefined
 ): Pick<SiblingKeywords, 'example' | 'examples'> => {
-  const from = inheritsExamples(over) ? base : over
+  const from = inheritsExamples({ siblings: over, example: over?.example }) ? base : over
 
   return { example: from?.example, examples: from?.examples }
 }
@@ -216,6 +216,13 @@ const VALUE_KEYWORDS: SiblingKeyword[] = [
   'maxProperties'
 ]
 
+/** The keywords beside a reference, the type of the schema that takes them, and their `example` if that schema takes it. */
+type InheritsExamplesArgs = {
+  siblings: SiblingKeywords | undefined
+  type?: OasSchema['type']
+  example: unknown
+}
+
 /**
  * Whether a schema with `siblings` applied has the `example` and `examples`
  * of the schema they are applied to. An example is an example of the schema
@@ -229,14 +236,16 @@ const VALUE_KEYWORDS: SiblingKeyword[] = [
  * - Other siblings only annotate, and the examples stay.
  *
  * `type` names the type of the schema that takes the siblings, and only the
- * keywords of that type count. Without it, each keyword counts.
+ * keywords of that type count. Without it, each keyword counts. `example` is
+ * the `example` of the siblings when that schema takes it. One that it does
+ * not take is a skipped keyword, and counts as none.
  */
-export const inheritsExamples = (siblings: SiblingKeywords | undefined, type?: OasSchema['type']): boolean => {
+export const inheritsExamples = ({ siblings, type, example }: InheritsExamplesArgs): boolean => {
   if (siblings === undefined) {
     return true
   }
 
-  if (siblings.example !== undefined || siblings.examples !== undefined) {
+  if (example !== undefined || siblings.examples !== undefined) {
     return false
   }
 

@@ -209,10 +209,12 @@ export class OasInteger<
   clone(ref?: OasRef<'schema'>): OasInteger {
     const nullable = this.nullable || ref?.nullable || undefined
     // The examples of this schema stay only when `ref` adds annotations alone.
-    const inherited = inheritsExamples(ref, this.type)
+    // An `example` that this schema does not take is left out, and counts as none.
+    const siteExample = toSiblingValue(ref?.example, isIntegerValue, nullable)
+    const inherited = inheritsExamples({ siblings: ref, type: this.type, example: siteExample })
     const copy = new OasInteger<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isIntegerValue, nullable)).or(inherited ? this.example : nothing),
+      example: Maybe.fromUndefined(siteExample).or(inherited ? this.example : nothing),
       examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       nullable,
       format: isIntegerFormat(ref?.format) ? new Present(ref.format) : this.format,

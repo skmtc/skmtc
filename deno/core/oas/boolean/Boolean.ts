@@ -171,10 +171,12 @@ export class OasBoolean<
   clone(ref?: OasRef<'schema'>): OasBoolean {
     const nullable = this.nullable || ref?.nullable || undefined
     // The examples of this schema stay only when `ref` adds annotations alone.
-    const inherited = inheritsExamples(ref, this.type)
+    // An `example` that this schema does not take is left out, and counts as none.
+    const siteExample = toSiblingValue(ref?.example, isBooleanValue, nullable)
+    const inherited = inheritsExamples({ siblings: ref, type: this.type, example: siteExample })
     const copy = new OasBoolean<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isBooleanValue, nullable)).or(inherited ? this.example : nothing),
+      example: Maybe.fromUndefined(siteExample).or(inherited ? this.example : nothing),
       examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       nullable,
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isBooleanValue, nullable)).or(this.enums),

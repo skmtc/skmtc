@@ -209,10 +209,12 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   clone(ref?: OasRef<'schema'>): OasArray {
     const nullable = this.nullable || ref?.nullable || undefined
     // The examples of this schema stay only when `ref` adds annotations alone.
-    const inherited = inheritsExamples(ref, this.type)
+    // An `example` that this schema does not take is left out, and counts as none.
+    const siteExample = toSiblingValue(ref?.example, isArrayValue, nullable)
+    const inherited = inheritsExamples({ siblings: ref, type: this.type, example: siteExample })
     const copy = new OasArray<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isArrayValue, nullable)).or(inherited ? this.example : nothing),
+      example: Maybe.fromUndefined(siteExample).or(inherited ? this.example : nothing),
       examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       items: this.items,
       nullable,

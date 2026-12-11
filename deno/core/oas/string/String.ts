@@ -190,10 +190,12 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   clone(ref?: OasRef<'schema'>): OasString {
     const nullable = this.nullable || ref?.nullable || undefined
     // The examples of this schema stay only when `ref` adds annotations alone.
-    const inherited = inheritsExamples(ref, this.type)
+    // An `example` that this schema does not take is left out, and counts as none.
+    const siteExample = toSiblingValue(ref?.example, isStringValue, nullable)
+    const inherited = inheritsExamples({ siblings: ref, type: this.type, example: siteExample })
     const copy = new OasString<boolean | undefined>({
       ...toSiblingAnnotations(this, ref),
-      example: Maybe.fromUndefined(toSiblingValue(ref?.example, isStringValue, nullable)).or(inherited ? this.example : nothing),
+      example: Maybe.fromUndefined(siteExample).or(inherited ? this.example : nothing),
       examples: Maybe.fromUndefined(ref?.examples).or(inherited ? this.examples : nothing),
       format: Maybe.fromUndefined(ref?.format).or(this.format),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
