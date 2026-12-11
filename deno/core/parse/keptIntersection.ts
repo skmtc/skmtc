@@ -10,6 +10,7 @@ import { isRef, toRefParts, toRefPointer } from '@/helpers/refFns.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { hasNullMember } from '@/parse/anyOfSystem.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
+import { hasExamples, withoutExamples } from '@/parse/mergedExamples.ts'
 import { isNullOnly } from '@/parse/v3-0/_merge-all-of/nullable-merge.ts'
 
 type SchemaObject = OpenAPIV3.SchemaObject
@@ -44,7 +45,8 @@ export const withOwnKeywords = (merged: SchemaOrReference, own: SchemaObject): S
     return merged
   }
 
-  return isRef(merged) ? { ...own, allOf: [merged] } : { ...merged, ...own }
+  // `example` and `examples` are read as one: the wrapper's replace both.
+  return isRef(merged) ? { ...own, allOf: [merged] } : { ...(hasExamples(own) ? withoutExamples(merged) : merged), ...own }
 }
 
 type Intersection = { own: SchemaObject; members: SchemaOrReference[] }

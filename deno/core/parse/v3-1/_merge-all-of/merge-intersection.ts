@@ -3,6 +3,7 @@ import type { GetRefFn, NormalizeFn, SchemaOrReference, SchemaObject, MergeSyste
 import { mergeSchemasOrRefs } from './merge.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { splitOwnKeywords, withOwnKeywords } from '@/parse/keptIntersection.ts'
+import { splitOwnExamples, withPlaceNullable } from '@/parse/mergedExamples.ts'
 
 type MergeIntersectionArgs = {
   schema: SchemaObject
@@ -18,8 +19,9 @@ export const mergeIntersection = ({
   normalize,
   system
 }: MergeIntersectionArgs): SchemaOrReference => {
-  // Where a ref stays a ref, the wrapper's own keywords stay beside the `allOf`.
-  const { own, rest } = system.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : { own: {}, rest: schema }
+  // The examples beside the `allOf` are those of the result, so they stay out of the merge.
+  // Where a ref stays a ref, the wrapper's other own keywords stay beside the `allOf` too.
+  const { own, rest } = system.keptRefs?.holds(schema) ? splitOwnKeywords(schema) : splitOwnExamples(schema)
   const decomposed = decomposeIntersection({ schema: rest })
 
   if (decomposed.length === 1 && isEmpty(own)) {
@@ -36,5 +38,5 @@ export const mergeIntersection = ({
     return merged
   }, {} as SchemaObject)
 
-  return withOwnKeywords(result, own)
+  return withOwnKeywords(withPlaceNullable(result, rest), own)
 }

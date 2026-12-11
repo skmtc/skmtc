@@ -20,6 +20,7 @@ import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isNullOnly, mergeNullOnly } from './nullable-merge.ts'
 import { mergeKept, toIntersectionParts } from '@/parse/keptIntersection.ts'
 import { withoutUnknownAnyOf } from '@/parse/anyOfSystem.ts'
+import { withMergedExamples } from '@/parse/mergedExamples.ts'
 
 export const mergeSchemasOrRefs = ({ first, second, getRef, system }: MergeArgs<SchemaOrReference>): SchemaOrReference => {
   const { keptRefs } = system
@@ -171,10 +172,11 @@ const mergeSchemas = ({ first, second, getRef, system }: MergeArgs<SchemaObject>
 
     const earlier = withoutContradictions({ first, second, replaced: system.replaced })
 
-    return mergeChecked({ first: earlier, second, getRef, system })
+    return withMergedExamples({ first, second, merged: mergeChecked({ first: earlier, second, getRef, system }) })
   }
 
-  return mergeChecked({ first, second, getRef, system })
+  // The one place where two schemas become one schema.
+  return withMergedExamples({ first, second, merged: mergeChecked({ first, second, getRef, system }) })
 }
 
 /** A check two members must pass, and the keywords of the earlier member that `latestWins` leaves out when it fails. */

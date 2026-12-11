@@ -797,10 +797,11 @@ Deno.test('mergeAllOf - example values', () => {
     ]
   }
 
+  // Two schemas that each limit the values make a new schema, with the examples of neither.
   const expected: SchemaObject = {
     type: 'object',
     properties: {
-      value: { type: 'string', example: 'second' }
+      value: { type: 'string' }
     }
   }
 
