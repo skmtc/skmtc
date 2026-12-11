@@ -7,6 +7,9 @@ import {
 } from '@skmtc/core'
 import { toAliasPath } from '@/src/toAliasPath.ts'
 
+/** The end of a `moduleName` that names each file of the package root. */
+const FILE_WILDCARD = '/*'
+
 /**
  * Arguments for the {@link toImportModule} function.
  */
@@ -33,7 +36,11 @@ export type ToImportModuleArgs = {
  *   root, so the target's folder must be a package root as well.
  * - **importer and target in the same package** → `@/` relative to the
  *   package root ({@link toAliasPath}).
- * - **importer outside the package** → the package's `moduleName`.
+ * - **importer outside the package** → the package's `moduleName`. A
+ *   `moduleName` that ends with `/*` names each file: the `*` is the file's
+ *   path below the root, without its last extension. It is the `./*` pattern
+ *   of a `package.json` `exports` map, so no barrel is needed. A directory
+ *   import of the root itself is the name without `/*`.
  *
  * Package roots may nest. A nested root is a **subpath export** of the
  * package that contains it: files under it share the outer package's `@`
@@ -93,6 +100,15 @@ export type ToImportModuleArgs = {
  * }); // '@company/sdk/models' — outside it, the subpath
  * ```
  *
+ * @example One subpath for each file
+ * ```typescript
+ * toImportModule({
+ *   destinationPath: './apps/api/src/routes/users.ts',
+ *   module: './packages/models/src/user.generated.ts',
+ *   packages: [{ rootPath: './packages/models/src', moduleName: '@company/models/*' }]
+ * }); // '@company/models/user.generated'
+ * ```
+ *
  * @example No package match (returns original path)
  * ```typescript
  * const normalized = toImportModule({
@@ -140,7 +156,21 @@ export const toImportModule = ({
     throw new Error(toMissingModuleNameMessage({ match, destinationPath, module }))
   }
 
-  return match.innermost.moduleName
+  const { moduleName, rootPath } = match.innermost
+
+  if (!moduleName.endsWith(FILE_WILDCARD)) {
+    return moduleName
+  }
+
+  const packageName = moduleName.slice(0, -FILE_WILDCARD.length)
+  const file = toAliasPath({ path: module, rootPath }).slice('@/'.length)
+
+  // The root folder itself: its barrel, which is the package's own entry.
+  if (file === '') {
+    return packageName
+  }
+
+  return `${packageName}/${file.replace(/\.[^./]+$/, '')}`
 }
 
 type ToMissingModuleNameMessageArgs = {

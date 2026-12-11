@@ -436,6 +436,20 @@ contract, one subpath per consumer shape, no root barrel. The order of the
 `packages` array does not matter, and a root is a folder — `packages/sdk`
 does not contain `packages/sdk-legacy`.
 
+**One subpath for each file.** A `moduleName` that ends with `/*` gives each
+file of the root its own subpath. The `*` is the path of the file below the
+root, without its last extension:
+
+```json
+"packages": [{ "rootPath": "packages/models/src", "moduleName": "@acme/models/*" }]
+```
+
+A file outside the package imports `packages/models/src/user.generated.ts` as
+`@acme/models/user.generated`. Declare the same pattern in the `exports` of the
+`package.json`, for example `"./*": "./dist/*.js"`. The package then needs no
+barrel, and an importer loads only the files that it uses. A file that
+imports the root folder itself, which is its barrel, imports `@acme/models`.
+
 ### Barrels: a re-export-only file
 
 A package usually wants one entry point that re-exports everything it generated.

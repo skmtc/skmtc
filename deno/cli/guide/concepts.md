@@ -183,7 +183,9 @@ entry `{ rootPath, moduleName? }` is a folder forward from `basePath`,
 which is then the common ancestor of every package, not a bundler
 alias. Inside a root, imports render `@/` from that root; from
 outside, they render the root's `moduleName`. Nested roots are subpath
-exports (`@app/sdk/models`) that share the outer package's `@`. Config
+exports (`@app/sdk/models`) that share the outer package's `@`. A
+`moduleName` that ends with `/*` gives each file its own subpath
+(`@app/models/*` renders `@app/models/user.generated`). Config
 load rejects `..`, a repeated root and the workspace root; render
 fails on an outside import of a root with no `moduleName`. Task page:
 [generate into multiple packages](https://github.com/skmtc/skmtc/blob/main/deno/docs/using/how-to/generate-into-multiple-packages.md).

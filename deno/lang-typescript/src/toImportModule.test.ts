@@ -240,3 +240,59 @@ Deno.test('toImportModule: the three path sources may spell the workspace root d
     '@company/sdk/models'
   )
 })
+
+Deno.test('toImportModule: a moduleName that ends with /* names each file of the root', () => {
+  const packages = [
+    { rootPath: 'packages/models/src', moduleName: '@company/models/*' },
+    { rootPath: 'apps/api/src', moduleName: '@company/api' }
+  ]
+
+  // Outside the package: the file's path below the root, without its last extension.
+  assertEquals(
+    toImportModule({
+      destinationPath: 'apps/api/src/routes/users.ts',
+      module: '@/packages/models/src/user.generated.ts',
+      packages
+    }),
+    '@company/models/user.generated'
+  )
+  assertEquals(
+    toImportModule({
+      destinationPath: 'apps/api/src/routes/users.ts',
+      module: '@/packages/models/src/billing/invoice.ts',
+      packages
+    }),
+    '@company/models/billing/invoice'
+  )
+  // Inside the package the alias is the same as for any other root.
+  assertEquals(
+    toImportModule({
+      destinationPath: 'packages/models/src/account.generated.ts',
+      module: '@/packages/models/src/user.generated.ts',
+      packages
+    }),
+    '@/user.generated.ts'
+  )
+})
+
+Deno.test('toImportModule: a directory import of a /* root is the package name', () => {
+  const packages = [{ rootPath: 'packages/models/src', moduleName: '@company/models/*' }]
+
+  // The root folder is its barrel. It has no file to name, so no subpath.
+  assertEquals(
+    toImportModule({
+      destinationPath: 'apps/api/src/routes/users.ts',
+      module: '@/packages/models/src',
+      packages
+    }),
+    '@company/models'
+  )
+  assertEquals(
+    toImportModule({
+      destinationPath: 'apps/api/src/routes/users.ts',
+      module: './packages/models/src/',
+      packages
+    }),
+    '@company/models'
+  )
+})
