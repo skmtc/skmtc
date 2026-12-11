@@ -92,6 +92,17 @@ export const splitOwnExamples = (schema: SchemaObject): OwnExamples => ({
 })
 
 /**
+ * `schema` as it goes into each pair of the cross product that makes a union
+ * of `groupType`. The examples of a schema that only annotates, and of the
+ * union itself, are for the union that the cross product makes
+ * ({@link withMergedExamples}), and not for each pair. A schema that limits
+ * the values keeps its examples: a pair with a member that only annotates is
+ * that schema, with those examples.
+ */
+export const toCrossProductSide = (schema: SchemaObject, groupType: 'oneOf' | 'anyOf'): SchemaObject =>
+  isNote(schema) || Array.isArray(schema[groupType]) ? toOthers(schema) : schema
+
+/**
  * A union that the merge of a nullable `allOf` gives, as a nullable union.
  * The `nullable` beside the `allOf` merges into each member of the union,
  * but the examples beside the `allOf` go on the union, and `null` is a valid

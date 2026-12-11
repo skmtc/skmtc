@@ -4,7 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
-import { splitOwnExamples, withMergedExamples, withoutExamples } from '@/parse/mergedExamples.ts'
+import { toCrossProductSide, withMergedExamples, withoutExamples } from '@/parse/mergedExamples.ts'
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -229,9 +229,9 @@ export const mergeCrossProduct = ({
   system,
   groupType
 }: MergeCrossProductArgs): SchemaObject => {
-  // The examples of the two schemas are for the union (below), and not for each pair of the cross product.
-  const firstMembers = toGroupMembers(splitOwnExamples(first).rest, groupType)
-  const secondMembers = toGroupMembers(splitOwnExamples(second).rest, groupType)
+  // The examples of a note and of a union are for the union (below), and not for each pair of the cross product.
+  const firstMembers = toGroupMembers(toCrossProductSide(first, groupType), groupType)
+  const secondMembers = toGroupMembers(toCrossProductSide(second, groupType), groupType)
 
   // A member that normalizes to `{ nullable: true }`, with at most union-level
   // keys beside it, is a null-only member: it makes the union nullable

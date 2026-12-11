@@ -307,8 +307,21 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         )
       }
 
+      // The trap: keeping the note's example off the pairs also kept off the example of a member that limits the values.
+      // A union member that only annotates merges into that member, so the pair has its example.
+      const xExample = { x: 'e' }
+      for (const allOf of [
+        [{ [group]: [{ description: 'Any.' }, ref('Bank')] }, toObject('x', { example: xExample })],
+        [toObject('x', { example: xExample }), { [group]: [{ description: 'Any.' }, ref('Bank')] }]
+      ]) {
+        const annotated = toUnion({ allOf })
+
+        assertEquals(toMembers(annotated).map(member => member.example), [new Present(xExample), nothing])
+        assertEquals(toExamples(annotated).example, nothing)
+      }
+
       // A member that limits the values merges with each union member. Its example is dropped, and the `$ref`s stay.
-      const inMember = toUnion({ allOf: [refs, { type: 'object', example }] })
+      const inMember =toUnion({ allOf: [refs, { type: 'object', example }] })
       assertEquals(toMemberNames(inMember), ['Card', 'Bank'])
       assertEquals(toExamples(inMember).example, nothing)
 
