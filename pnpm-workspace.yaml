@@ -7,3 +7,10 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Vite 7 before 7.3.8 and Vite 8 before 8.3.7 have a dev-server code execution
+# flaw (GHSA-p4f5-76q4-ffq7). fumadocs-mdx (apps/docs) and vitest bring vite in
+# for packages that do not depend on it themselves.
+overrides:
+  fumadocs-mdx>vite: ^7.3.8
+  vitest>vite: ^8.3.8
