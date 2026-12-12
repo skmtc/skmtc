@@ -801,7 +801,7 @@ export type ApiSourceResult =
     }
   | ApiSourceFailure
 
-/** Read the live source. A token is sent when there is one; a public API needs none. */
+/** Read the live source. A token is sent when there is one; without one the hub answers 401, on a public API too. */
 export const runApiSource = async ({
   api,
   tokenFlag,
