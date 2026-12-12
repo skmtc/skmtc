@@ -26,6 +26,15 @@ type RenderLogoutArgs = {
 type Revoked = 'revoked' | 'not-applicable' | 'not-revocable' | 'failed'
 
 /**
+ * The stderr notice for a deleted operator token that still works: identity
+ * cannot revoke it, so a copy of the file keeps it until `expiresAt`.
+ */
+export const toOperatorTokenNotice = (subject: string, expiresAt: number): string => {
+  const until = new Date(expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return `${subject} cannot be revoked. It stays valid until ${until}, also in any copy of the file.`
+}
+
+/**
  * Revoke and delete under the auth lock, so a refresh in another command
  * cannot write a new auth.json after the delete.
  */
@@ -58,13 +67,7 @@ export const renderLogout = async ({ jsonFlag }: RenderLogoutArgs): Promise<void
   } else {
     console.log(removed ? 'Logged out — stored token deleted.' : 'Logged out — no stored token.')
     if (revoked === 'not-revocable' && stored?.expiresAt !== undefined) {
-      const until = new Date(stored.expiresAt).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-      console.error(
-        `The operator token cannot be revoked. It stays valid until ${until}, also in any copy of the file.`
-      )
+      console.error(toOperatorTokenNotice('The operator token', stored.expiresAt))
     }
     if (revoked === 'failed' && stored) {
       console.error(

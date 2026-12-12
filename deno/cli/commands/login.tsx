@@ -53,6 +53,7 @@ import {
   requestDeviceCode,
   revokeRefreshToken
 } from '@/lib/device-login.ts'
+import { toOperatorTokenNotice } from '@/commands/logout.ts'
 
 const USAGE = 'skmtc login [--env production|staging|local] [--with-token | --operator]'
 const EXAMPLE = 'echo $SKMTC_HUB_TOKEN | skmtc login --with-token'
@@ -142,7 +143,8 @@ export const hasEnded = (stored: StoredAuth, now: () => number = Date.now): bool
 /**
  * Store `auth`, replacing the stored login. The replaced login's refresh
  * token is revoked, so a copy of the old file cannot keep the sign-in alive.
- * A failed revoke does not stop the login; it is reported on stderr.
+ * A failed revoke does not stop the login; it is reported on stderr. A
+ * replaced operator login cannot be revoked: stderr says until when it works.
  */
 export const replaceStoredAuth = async (auth: StoredAuth): Promise<void> => {
   // Under the lock, so a refresh in another command cannot overwrite the new login.
@@ -151,6 +153,14 @@ export const replaceStoredAuth = async (auth: StoredAuth): Promise<void> => {
     writeStoredAuth(auth)
     return Promise.resolve(current)
   })
+
+  // An operator login has no refresh token, and identity cannot revoke its token.
+  if (previous && !previous.refreshToken && previous.expiresAt !== undefined) {
+    if (previous.expiresAt > Date.now()) {
+      console.error(toOperatorTokenNotice('The replaced operator token', previous.expiresAt))
+    }
+    return
+  }
 
   if (!previous?.refreshToken || previous.refreshToken === auth.refreshToken) return
 

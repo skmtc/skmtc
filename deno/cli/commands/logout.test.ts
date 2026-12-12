@@ -123,6 +123,29 @@ Deno.test('replaceStoredAuth - revokes the replaced sign-in', async () => {
   })
 })
 
+// Identity cannot revoke an operator token, so the user learns until when it works.
+Deno.test('replaceStoredAuth - a replaced operator login is reported, not revoked', async () => {
+  await withTempHome(async () => {
+    writeStoredAuth({ env: 'local', token: 'operator', expiresAt: Date.now() + 60_000 })
+    const fetchStub = stub(globalThis, 'fetch', () => Promise.reject(new Error('no request')))
+    const errors: string[] = []
+    const errorStub = stub(console, 'error', (message: string) => {
+      errors.push(message)
+    })
+
+    try {
+      await replaceStoredAuth({ env: 'local', token: 'skmtc_pat' })
+      assertEquals(fetchStub.calls.length, 0)
+      assertEquals(errors.length, 1)
+      assertEquals(errors[0].startsWith('The replaced operator token cannot be revoked.'), true)
+      assertEquals(readStoredAuth(), { env: 'local', token: 'skmtc_pat' })
+    } finally {
+      errorStub.restore()
+      fetchStub.restore()
+    }
+  })
+})
+
 Deno.test('isRejectedLogin - only a refused token or grant tells the user to log out', () => {
   assertEquals(
     [

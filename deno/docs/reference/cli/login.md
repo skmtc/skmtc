@@ -79,9 +79,10 @@ refresh token of the old login.
 
 Nobody can revoke the operator token. It is a JWT access token, and
 identity cannot revoke these. `skmtc logout` and a later `skmtc login`
-delete the stored token. A copy of the token stays valid until its hour
-ends. With `--with-token`, the command fails
-with a recipe error (exit 2).
+delete the stored token, and write on stderr the time when it expires.
+A copy of the token stays valid until that time.
+
+With `--with-token`, `--operator` fails with a recipe error (exit 2).
 
 With `--json`, the `logged-in` object also has `operatorUntil`, the
 time when the token ends (epoch milliseconds).
