@@ -10,6 +10,11 @@
  *                                  <handle>` instead (the `whoami`).
  *   - `skmtc login --with-token`   reads a personal access token from stdin
  *                                  (the `gh` pattern), for CI.
+ *   - `skmtc login --operator`     browser sign-in for `admin:control` alone,
+ *                                  for a platform admin. It always starts a
+ *                                  new sign-in and replaces the stored login.
+ *                                  The token has no refresh token and ends
+ *                                  after one hour.
  *   - `--env <env>`                production (default), staging or local.
  *   - `--json`                     one JSON object per line: the device code
  *                                  (`{ "type": "device-code", ... }`), then
@@ -40,6 +45,8 @@ import {
   writeStoredAuth
 } from '@/lib/hub-token.ts'
 import {
+  CLI_OPERATOR_SCOPE,
+  CLI_SCOPE,
   type DeviceCode,
   formatUserCode,
   pollForTokens,
@@ -47,12 +54,13 @@ import {
   revokeRefreshToken
 } from '@/lib/device-login.ts'
 
-const USAGE = 'skmtc login [--env production|staging|local] [--with-token]'
+const USAGE = 'skmtc login [--env production|staging|local] [--with-token | --operator]'
 const EXAMPLE = 'echo $SKMTC_HUB_TOKEN | skmtc login --with-token'
 
 type RenderLoginArgs = {
   env: HubEnv | undefined
   withToken: boolean | undefined
+  operator?: boolean
   jsonFlag?: boolean
 }
 
@@ -62,6 +70,8 @@ type LoginResult = {
   type: 'logged-in'
   env: HubEnv
   handle: string
+  /** Set for `--operator`: the token ends at this time (epoch milliseconds). */
+  operatorUntil?: number
 }
 
 const printLoginResult = (
@@ -75,7 +85,11 @@ const printLoginResult = (
 
   const suffix = tokenLast4 ? ` (token ${tokenLast4})` : ''
   const where = result.env === 'production' ? '' : ` on ${result.env}`
-  console.log(`Logged in as ${result.handle}${where}${suffix}`)
+  const until = result.operatorUntil
+    ? new Date(result.operatorUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : undefined
+  const operator = until ? ` with operator access until ${until}` : ''
+  console.log(`Logged in as ${result.handle}${where}${operator}${suffix}`)
 }
 
 const printDeviceCode = (code: DeviceCode, format: Format): void => {
@@ -106,8 +120,24 @@ const readStdinToEnd = async (): Promise<string> => {
 type DeviceLoginArgs = {
   env: HubEnv
   onCode: (code: DeviceCode) => void
+  /** The scope to ask for: the everyday scopes, or the operator scope alone. */
+  scope?: string
   sleep?: (ms: number) => Promise<void>
 }
+
+type DeviceLoginResult = {
+  handle: string
+  /** Epoch milliseconds. */
+  expiresAt: number
+}
+
+/**
+ * A stored login with no refresh token whose token has expired: an operator
+ * sign-in after its hour. Nothing can renew it, so `skmtc login` signs in
+ * again instead of reporting it.
+ */
+export const hasEnded = (stored: StoredAuth, now: () => number = Date.now): boolean =>
+  stored.refreshToken === undefined && stored.expiresAt !== undefined && stored.expiresAt <= now()
 
 /**
  * Store `auth`, replacing the stored login. The replaced login's refresh
@@ -133,8 +163,13 @@ export const replaceStoredAuth = async (auth: StoredAuth): Promise<void> => {
 }
 
 /** Run the browser sign-in, store the token and return the handle. */
-export const deviceLogin = async ({ env, onCode, sleep }: DeviceLoginArgs): Promise<string> => {
-  const code = await requestDeviceCode(env)
+export const deviceLogin = async ({
+  env,
+  onCode,
+  scope = CLI_SCOPE,
+  sleep
+}: DeviceLoginArgs): Promise<DeviceLoginResult> => {
+  const code = await requestDeviceCode(env, scope)
   onCode(code)
 
   const tokens = await pollForTokens({ env, code, sleep })
@@ -150,7 +185,7 @@ export const deviceLogin = async ({ env, onCode, sleep }: DeviceLoginArgs): Prom
     expiresAt: tokens.expiresAt
   })
 
-  return handle
+  return { handle, expiresAt: tokens.expiresAt }
 }
 
 const fail = (error: unknown): never => {
@@ -161,6 +196,7 @@ const fail = (error: unknown): never => {
 export const renderLogin = async ({
   env: envFlag,
   withToken,
+  operator,
   jsonFlag
 }: RenderLoginArgs): Promise<void> => {
   const format = resolveOutputFormat({ jsonFlag })
@@ -168,6 +204,16 @@ export const renderLogin = async ({
   const stored = readStoredAuth()
   const env = envFlag ?? readHubEnvVariable() ?? stored?.env ?? DEFAULT_HUB_ENV
   const origin = HUB_HOSTS[env].api
+
+  if (withToken && operator) {
+    return failWithRecipe({
+      command: 'login',
+      arg: '--with-token with --operator',
+      usage: USAGE,
+      example: 'skmtc login --operator',
+      discover: 'The operator sign-in happens in the browser. Pass one of the two flags.'
+    })
+  }
 
   if (withToken) {
     const token = (await readStdinToEnd()).trim()
@@ -193,8 +239,9 @@ export const renderLogin = async ({
   }
 
   // Already logged in to this environment → report status instead of signing
-  // in again. Re-login is `skmtc logout` first.
-  if (stored && stored.env === env) {
+  // in again. Re-login is `skmtc logout` first. `--operator` always signs in,
+  // and an operator login whose hour is over signs in again.
+  if (!operator && stored && stored.env === env && !hasEnded(stored)) {
     try {
       const fresh = await toFreshStoredAuth(stored)
       const handle = await validateHubToken({ origin, token: fresh.token })
@@ -214,11 +261,13 @@ export const renderLogin = async ({
   }
 
   try {
-    const handle = await deviceLogin({
+    const { handle, expiresAt } = await deviceLogin({
       env,
+      scope: operator ? CLI_OPERATOR_SCOPE : CLI_SCOPE,
       onCode: code => printDeviceCode(code, format)
     })
-    printLoginResult({ type: 'logged-in', env, handle }, { format })
+    const operatorUntil = operator ? { operatorUntil: expiresAt } : {}
+    printLoginResult({ type: 'logged-in', env, handle, ...operatorUntil }, { format })
     Deno.exit(0)
   } catch (error) {
     fail(error)
