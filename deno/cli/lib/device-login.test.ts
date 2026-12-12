@@ -10,7 +10,7 @@ import {
   requestDeviceCode
 } from '@/lib/device-login.ts'
 import { readStoredAuth } from '@/lib/hub-token.ts'
-import { deviceLogin } from '@/commands/login.tsx'
+import { deviceLogin, hasEnded } from '@/commands/login.tsx'
 
 type Recorded = { url: string; fields: Record<string, string> }
 
@@ -308,7 +308,7 @@ Deno.test('deviceLogin - stores the OAuth token for the environment after the hu
     const fetchMock = stubFetch([deviceCodeResponse, tokens, json(200, { handle: 'ada' })])
 
     try {
-      const handle = await deviceLogin({
+      const { handle } = await deviceLogin({
         env: 'local',
         onCode: shown.push.bind(shown),
         sleep: clock.sleep
@@ -355,4 +355,49 @@ Deno.test('deviceLogin - a token the hub rejects is never stored', async () => {
       fetchMock.restore()
     }
   })
+})
+
+// `skmtc login --operator`: identity accepts `admin:control` only alone, and
+// issues no refresh token for it.
+Deno.test('deviceLogin - an operator sign-in asks for admin:control alone and stores no refresh token', async () => {
+  await withTempHome(async () => {
+    const clock = fakeClock()
+    const fetchMock = stubFetch([
+      deviceCodeResponse,
+      json(200, { access_token: 'operator', expires_in: 3600 }),
+      json(200, { handle: 'ada' })
+    ])
+
+    try {
+      const { handle } = await deviceLogin({
+        env: 'local',
+        scope: 'admin:control',
+        onCode: () => {},
+        sleep: clock.sleep
+      })
+
+      assertEquals(handle, 'ada')
+      assertEquals(fetchMock.requests[0].fields.scope, 'admin:control')
+      const stored = readStoredAuth()
+      assertEquals(
+        { token: stored?.token, refreshToken: stored?.refreshToken },
+        { token: 'operator', refreshToken: undefined }
+      )
+    } finally {
+      fetchMock.restore()
+    }
+  })
+})
+
+Deno.test('hasEnded - only a login with no refresh token whose token has expired', () => {
+  const now = () => 1_000
+  assertEquals(
+    [
+      hasEnded({ env: 'local', token: 't', expiresAt: 999 }, now),
+      hasEnded({ env: 'local', token: 't', expiresAt: 2_000 }, now),
+      hasEnded({ env: 'local', token: 't', refreshToken: 'r', expiresAt: 999 }, now),
+      hasEnded({ env: 'local', token: 'pat' }, now)
+    ],
+    [true, false, false, false]
+  )
 })

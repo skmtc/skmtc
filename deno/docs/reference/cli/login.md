@@ -29,7 +29,7 @@ introduces the nouns this page assumes (account, stack, project, PAT).
 ## Synopsis
 
 ```
-skmtc login [--env production|staging|local] [--with-token] [--json] [--no-input]
+skmtc login [--env production|staging|local] [--with-token | --operator] [--json] [--no-input]
 ```
 
 ## Options
@@ -46,7 +46,7 @@ The hub environment to sign in to: `production` (the default),
 | `local`      | `https://api.skmtc.co.uk` | `https://skmtc.co.uk`  |
 
 `local` is the skmtc-hub dev stack behind its `skmtc.co.uk` tunnel.
-The environment is stored with the token, and later hub commands use
+The CLI stores the environment with the token, and later hub commands use
 it whenever the token comes from the stored file.
 
 ### `--with-token`
@@ -61,6 +61,25 @@ echo $MY_PAT | skmtc login --with-token
 Mint the token in the hub at **Settings > Access tokens**
 (`https://skmtc.dev/settings/tokens`). An empty stdin fails with a
 recipe error (exit 2).
+
+### `--operator`
+
+Sign in for operator access: the `admin:control` scope alone. Only a
+platform admin of the hub can use it. The token opens the control routes
+(`/v1/control/*`) and the `/internal/*` routes of the hub.
+
+The sign-in is the same browser sign-in. The approval page shows a
+warning: approve only a sign-in that you started. The token has no
+refresh token, so it ends after one hour. To continue after that time,
+run `skmtc login` again.
+
+`--operator` always starts a new sign-in, also when a login is stored.
+The new login replaces the stored login, and the CLI revokes the
+refresh token of the old login. With `--with-token`, the command fails
+with a recipe error (exit 2).
+
+With `--json`, the `logged-in` object also has `operatorUntil`, the
+time when the token ends (epoch milliseconds).
 
 ### `--json` / `--no-input`
 
@@ -117,7 +136,9 @@ waits for the command to exit.
    Without `--env` or `$SKMTC_ENV`, the environment is the one stored
    with the login.
    It does not start a new sign-in. To sign in again, run
-   `skmtc logout` first, or pipe a new token with `--with-token`. To
+   `skmtc logout` first, or pipe a new token with `--with-token`.
+   An exception is a stored operator login after its hour: nothing can
+   refresh it, so `skmtc login` starts a new sign-in. To
    see the account, environment and origin of any token (also from
    `--token` or `$SKMTC_HUB_TOKEN`), run [`skmtc whoami`](whoami.md).
 
@@ -146,7 +167,7 @@ every hub command fails and tells you to use `$SKMTC_ENV`.
 | ---- | ------- |
 | `0`  | Logged in (or already logged in and the stored token validates) |
 | `1`  | Sign-in denied or expired, the hub rejected the token (nothing stored), or the stored token no longer validates |
-| `2`  | `--with-token` with an empty stdin (recipe error) |
+| `2`  | `--with-token` with an empty stdin, or with `--operator` (recipe error) |
 
 ## Examples
 
