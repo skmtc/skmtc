@@ -85,6 +85,22 @@ Deno.test('logout - a stored PAT is deleted without a request', async () => {
   })
 })
 
+// Identity cannot revoke a JWT access token, and an operator login has only that.
+Deno.test('logout - an operator login is deleted and reported as not revocable', async () => {
+  await withTempHome(async () => {
+    writeStoredAuth({ env: 'local', token: 'operator', expiresAt: Date.now() + 60_000 })
+    const fetchStub = stub(globalThis, 'fetch', () => Promise.reject(new Error('no request')))
+
+    try {
+      assertEquals(await logout(), { removed: true, revoked: 'not-revocable' })
+      assertEquals(fetchStub.calls.length, 0)
+      assertEquals(readStoredAuth(), null)
+    } finally {
+      fetchStub.restore()
+    }
+  })
+})
+
 // Replacing a login must end the old grant too, or a copy of the old file
 // keeps a working refresh token.
 Deno.test('replaceStoredAuth - revokes the replaced sign-in', async () => {

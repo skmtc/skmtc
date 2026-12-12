@@ -75,7 +75,12 @@ run `skmtc login` again.
 
 `--operator` always starts a new sign-in, also when a login is stored.
 The new login replaces the stored login, and the CLI revokes the
-refresh token of the old login. With `--with-token`, the command fails
+refresh token of the old login.
+
+Nobody can revoke the operator token. It is a JWT access token, and
+identity cannot revoke these. `skmtc logout` and a later `skmtc login`
+delete the stored token. A copy of the token stays valid until its hour
+ends. With `--with-token`, the command fails
 with a recipe error (exit 2).
 
 With `--json`, the `logged-in` object also has `operatorUntil`, the
