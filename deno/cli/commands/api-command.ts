@@ -236,7 +236,7 @@ export const toApiCommand = (actions: ApiActions = renderApiActions) => {
     .option('--api <ref:string>', API_OPTION_DESCRIPTION, { hidden: true })
     .option(
       '--token <token:string>',
-      'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
+      'Personal access token with the read:catalog scope. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
     )
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESCRIPTION)

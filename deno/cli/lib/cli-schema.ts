@@ -542,7 +542,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'api source',
     description:
-      'Show the live source of the API @account/slug on skmtc-hub, which comes after `api`: `skmtc api @account/slug source`. It shows the URL the hub fetches, when it last checked it and the result. It is read only and works without a token on a public API; an API with no live source exits 0 and prints the command that sets one, `skmtc api @account/slug publish <url>`.',
+      'Show the live source of the API @account/slug on skmtc-hub, which comes after `api`: `skmtc api @account/slug source`. It shows the URL the hub fetches, when it last checked it and the result. It is read only and needs `skmtc login` or a token with the read:catalog scope, on a public API too; an API with no live source exits 0 and prints the command that sets one, `skmtc api @account/slug publish <url>`.',
     args: [],
     flags: [
       ...AGENT_MODE_FLAGS,
@@ -553,7 +553,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       {
         flag: '--token <pat>',
         description:
-          'Personal access token. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`. A public API needs none.'
+          'Personal access token with the read:catalog scope. Defaults to $SKMTC_HUB_TOKEN, then the token stored by `skmtc login`.'
       },
       {
         flag: '--env <env>',

@@ -287,7 +287,7 @@ export type ApiSourceHeadlessResult =
 
 type ApiSourceArgs = {
   api: Scoped
-  /** Unset: the request has no token, which a public API allows. */
+  /** Unset: the request has no token, and the hub answers 401 (skmtc-hub#4277). */
   token: string | undefined
   origin: string
   env: HubEnv
