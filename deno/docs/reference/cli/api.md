@@ -367,9 +367,10 @@ command that sets one, and exits `0`:
 ```
 
 The command reads `GET /v1/apis/{account}/{api}`. It sends a token
-when it finds one (`--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`). A
-public API needs no token. A private API needs a token with the
-`read:catalog` scope and reader access to the account.
+when it finds one (`--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`). Each
+API needs a token with the `read:catalog` scope, a public API too: the
+hub answers a read with no token with `401`. A private API also needs
+reader access to the account.
 
 The command exits `2` when you give no API, or an API that is not
 `@account/slug`.
