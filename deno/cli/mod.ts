@@ -28,6 +28,8 @@ import denoJson from './deno.json' with { type: 'json' }
 const NO_INPUT_DESC = NO_INPUT_DESCRIPTION
 const JSON_DESC = JSON_DESCRIPTION
 const ENV_DESC = ENV_DESCRIPTION
+const OPERATOR_DESC =
+  'Sign in for operator access (admin:control) alone, for a platform admin. It replaces the stored login and ends after one hour.'
 const FORCE_DESC =
   'Replace a generator that is already cloned: delete its folder and its edits, and clone the published version again.'
 
@@ -559,13 +561,15 @@ const run = async () => {
       '--with-token',
       'Read a personal access token from stdin instead of signing in in the browser.'
     )
+    .option('--operator', OPERATOR_DESC)
     .type('hubEnv', hubEnv)
     .option('--env <env:hubEnv>', ENV_DESC)
-    .action(async ({ json, withToken, env }) => {
+    .action(async ({ json, withToken, operator, env }) => {
       const { renderLogin } = await import('@/commands/login.tsx')
       await renderLogin({
         env,
         withToken,
+        operator,
         jsonFlag: json
       })
     })

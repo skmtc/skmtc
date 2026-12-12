@@ -251,7 +251,8 @@ export const toFreshStoredAuth = async (
     const refreshed: StoredAuth = {
       env: current.env,
       token: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      // A server may keep the refresh token and send none back (RFC 6749, 6).
+      refreshToken: tokens.refreshToken ?? current.refreshToken,
       expiresAt: tokens.expiresAt
     }
     writeStoredAuth(refreshed)

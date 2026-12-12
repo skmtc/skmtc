@@ -574,6 +574,11 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
         description: 'Read a personal access token from stdin instead of signing in in the browser.'
       },
       {
+        flag: '--operator',
+        description:
+          'Sign in for operator access (admin:control) alone, for a platform admin. It replaces the stored login and ends after one hour.'
+      },
+      {
         flag: '--env <env>',
         description: ENV_DESCRIPTION
       }

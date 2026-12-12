@@ -14,6 +14,12 @@ import { HUB_HOSTS, type HubEnv, toLoginCommand } from '@/lib/hub-env.ts'
 export const CLI_CLIENT_ID = 'skmtc-cli'
 export const CLI_RESOURCE = 'urn:skmtc:cli'
 export const CLI_SCOPE = 'write:catalog write:releases admin:org offline_access'
+/**
+ * The scope of `skmtc login --operator`: the control routes, for a platform
+ * admin. Identity accepts it only alone, so the token has no refresh token
+ * and ends after one hour.
+ */
+export const CLI_OPERATOR_SCOPE = 'admin:control'
 
 const DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
 
@@ -40,7 +46,8 @@ export type DeviceCode = {
 
 const tokenSchema = v.object({
   access_token: v.string(),
-  refresh_token: v.string(),
+  // An operator sign-in has no `offline_access`, so it gets no refresh token.
+  refresh_token: v.optional(v.string()),
   expires_in: v.number()
 })
 
@@ -48,7 +55,8 @@ const tokenErrorSchema = v.object({ error: v.string() })
 
 export type OauthTokens = {
   accessToken: string
-  refreshToken: string
+  /** Absent for an operator sign-in, which cannot be refreshed. */
+  refreshToken?: string
   /** Epoch milliseconds. */
   expiresAt: number
 }
@@ -97,10 +105,13 @@ export const formatUserCode = (userCode: string): string => {
   return plain.length === 8 ? `${plain.slice(0, 4)}-${plain.slice(4)}` : plain
 }
 
-export const requestDeviceCode = async (env: HubEnv): Promise<DeviceCode> => {
+export const requestDeviceCode = async (
+  env: HubEnv,
+  scope: string = CLI_SCOPE
+): Promise<DeviceCode> => {
   const response = await postForm(toAuthUrl(env, '/device/code'), {
     client_id: CLI_CLIENT_ID,
-    scope: CLI_SCOPE,
+    scope,
     resource: CLI_RESOURCE
   })
   const body = await readJson(response)

@@ -26,6 +26,12 @@ it always runs headless.
 For a stored personal access token, `logout` only deletes the file.
 Revoke the token in the hub at **Settings > Access tokens**.
 
+For an operator login (`skmtc login --operator`), `logout` only deletes
+the file. The login has no refresh token, and identity cannot revoke
+its access token. The token stays valid until it expires, at most one
+hour after the sign-in. A copy of the file also stays valid until then.
+`logout` writes the time when the token expires on stderr.
+
 Running `logout` again (or when never logged in) does nothing and
 exits 0. It touches only the stored file: `--token` flags and
 `$SKMTC_HUB_TOKEN` are the caller's to manage.
@@ -36,6 +42,7 @@ exits 0. It touches only the stored file: `--token` flags and
 { "type": "logged-out", "removed": true, "revoked": "revoked" }         // browser sign-in revoked and deleted
 { "type": "logged-out", "removed": true, "revoked": "failed" }          // deleted; revoke in Settings > Connected apps
 { "type": "logged-out", "removed": true, "revoked": "not-applicable" }  // a PAT was deleted
+{ "type": "logged-out", "removed": true, "revoked": "not-revocable" }   // an operator login was deleted; its token stays valid until it expires
 { "type": "logged-out", "removed": false, "revoked": "not-applicable" } // nothing was stored, still exit 0
 ```
 

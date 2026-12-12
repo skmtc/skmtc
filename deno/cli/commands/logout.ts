@@ -5,7 +5,9 @@
  * the token stops working everywhere, not only on this machine. The file is
  * deleted either way; when the revoke fails, the output says so and points
  * to Settings > Connected apps. A stored PAT is only deleted: revoke it in
- * the hub's token settings.
+ * the hub's token settings. An operator login (`skmtc login --operator`) has
+ * no refresh token, and identity cannot revoke its JWT access token, so it
+ * is only deleted and stays valid until it expires.
  *
  * Idempotent: exits 0 (and emits `{ "type": "logged-out" }` under
  * `--json`) whether or not a token was stored. `--token` flags and
@@ -21,7 +23,16 @@ type RenderLogoutArgs = {
   jsonFlag?: boolean
 }
 
-type Revoked = 'revoked' | 'not-applicable' | 'failed'
+type Revoked = 'revoked' | 'not-applicable' | 'not-revocable' | 'failed'
+
+/**
+ * The stderr notice for a deleted operator token that still works: identity
+ * cannot revoke it, so a copy of the file keeps it until `expiresAt`.
+ */
+export const toOperatorTokenNotice = (subject: string, expiresAt: number): string => {
+  const until = new Date(expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return `${subject} cannot be revoked. It stays valid until ${until}, also in any copy of the file.`
+}
 
 /**
  * Revoke and delete under the auth lock, so a refresh in another command
@@ -32,6 +43,9 @@ export const logout = (): Promise<{ removed: boolean; revoked: Revoked }> =>
     const stored = readStoredAuth()
 
     const revoked: Revoked = await (async () => {
+      if (stored && !stored.refreshToken && stored.expiresAt !== undefined) {
+        return stored.expiresAt > Date.now() ? 'not-revocable' : 'not-applicable'
+      }
       if (!stored?.refreshToken) return 'not-applicable'
       try {
         await revokeRefreshToken({ env: stored.env, refreshToken: stored.refreshToken })
@@ -52,6 +66,9 @@ export const renderLogout = async ({ jsonFlag }: RenderLogoutArgs): Promise<void
     console.log(JSON.stringify({ type: 'logged-out', removed, revoked }, null, 2))
   } else {
     console.log(removed ? 'Logged out — stored token deleted.' : 'Logged out — no stored token.')
+    if (revoked === 'not-revocable' && stored?.expiresAt !== undefined) {
+      console.error(toOperatorTokenNotice('The operator token', stored.expiresAt))
+    }
     if (revoked === 'failed' && stored) {
       console.error(
         `Could not revoke the sign-in at ${HUB_HOSTS[stored.env].web}. ` +

@@ -328,6 +328,30 @@ Deno.test('toFreshStoredAuth - refreshes an expired token and stores the new one
   })
 })
 
+// Only the device grant of an operator sign-in has no refresh token; a
+// refresh that sends none back keeps the stored one.
+Deno.test('toFreshStoredAuth - keeps the refresh token when the refresh sends none back', async () => {
+  await withIsolatedEnv(async () => {
+    const fetchStub = stub(globalThis, 'fetch', () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ access_token: 'access-2', expires_in: 3600 }), {
+          status: 200
+        })
+      )
+    )
+    const stored = { env: 'local' as const, token: 'access-1', refreshToken: 'r1', expiresAt: 30_000 }
+    writeStoredAuth(stored)
+
+    try {
+      const fresh = await toFreshStoredAuth(stored, () => 0)
+      assertEquals(fresh.refreshToken, 'r1')
+      assertEquals(readStoredAuth()?.refreshToken, 'r1')
+    } finally {
+      fetchStub.restore()
+    }
+  })
+})
+
 Deno.test('toFreshStoredAuth - a revoked refresh token says to run skmtc login and keeps the file', async () => {
   await withIsolatedEnv(async () => {
     const stored = {

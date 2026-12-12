@@ -69,7 +69,9 @@ itself never does this.
 it prints a link and a code, the user approves the code at `/login/device`,
 and the CLI stores the access token, the refresh token and the expiry.
 `resolveHubAuth` refreshes an expired stored token before use. `--with-token`
-stores a PAT from stdin instead. `skmtc logout` revokes a browser sign-in's
+stores a PAT from stdin instead. `--operator` asks for `admin:control` alone
+(a platform admin's control access); identity issues no refresh token for it,
+so the stored login ends after one hour. `skmtc logout` revokes a browser sign-in's
 refresh token at identity (`/oauth2/revoke`), then deletes the store.
 
 `--env production|staging|local` (then `$SKMTC_ENV`, then the stored env,
