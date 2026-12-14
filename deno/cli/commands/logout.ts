@@ -79,7 +79,8 @@ export const renderLogout = async ({ jsonFlag }: RenderLogoutArgs): Promise<void
   const { removed, revoked, operatorUntil } = await logout()
 
   if (resolveOutputFormat({ jsonFlag }) === 'json') {
-    console.log(JSON.stringify({ type: 'logged-out', removed, revoked }, null, 2))
+    const operator = operatorUntil !== undefined ? { operatorUntil } : {}
+    console.log(JSON.stringify({ type: 'logged-out', removed, revoked, ...operator }, null, 2))
   } else {
     console.log(removed ? 'Logged out — stored token deleted.' : 'Logged out — no stored token.')
     if (operatorUntil !== undefined) {

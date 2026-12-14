@@ -136,6 +136,13 @@ type DeviceLoginResult = {
 }
 
 /**
+ * A stored login with no refresh token whose token has expired. Nothing can
+ * renew it, so `skmtc login` signs in again instead of reporting it.
+ */
+export const hasEnded = (stored: StoredAuth, now: () => number = Date.now): boolean =>
+  stored.refreshToken === undefined && stored.expiresAt !== undefined && stored.expiresAt <= now()
+
+/**
  * Store `auth`, replacing the stored login. The replaced login's refresh
  * token is revoked, so a copy of the old file cannot keep the sign-in alive.
  * A failed revoke does not stop the login; it is reported on stderr. The
@@ -281,8 +288,9 @@ export const renderLogin = async ({
 
   // Already logged in to this environment → report status instead of signing
   // in again. Re-login is `skmtc logout` first. `--operator` always signs in.
-  // An operator token alone is no login, so a file with only that signs in.
-  if (!operator && stored && stored.env === env) {
+  // An operator token alone is no login, so a file with only that signs in,
+  // and so does a login that has expired and has no refresh token.
+  if (!operator && stored && stored.env === env && !hasEnded(stored)) {
     // The exit is outside a `try`, so only a failed check reaches the `catch`.
     const checked = await checkStoredLogin(stored).catch((error: unknown) => {
       console.error(

@@ -17,6 +17,7 @@ import {
   writeStoredAuth
 } from '@/lib/hub-token.ts'
 import { DeviceLoginError } from '@/lib/device-login.ts'
+import { everydayJwt, operatorJwt } from '@/tests/mocks/jwt.mock.ts'
 
 /**
  * Run `fn` with HOME pointed at a fresh temp dir and SKMTC_HUB_TOKEN
@@ -498,11 +499,7 @@ const everyday = {
   refreshToken: 'r1',
   expiresAt: 9e15
 }
-const operator = {
-  env: 'production' as const,
-  token: 'operator',
-  expiresAt: 9e15
-}
+const operator = { env: 'production' as const, token: operatorJwt(), expiresAt: 9e15 }
 
 Deno.test(
   'writeOperatorAuth - stores the operator token next to the everyday login, which stays as it is',
@@ -594,6 +591,20 @@ Deno.test('readStoredAuth - an operator token at the top level is no everyday lo
 
     assertEquals(readStoredAuth(), null)
     assertEquals(readOperatorAuth(), operator)
+  })
+})
+
+// The trap: identity can answer a browser sign-in with no refresh token. Read
+// by its shape alone (an expiry, no refresh token), that login is taken for an
+// operator token, and every hub command then runs with no token.
+Deno.test('readStoredAuth - a browser sign-in with no refresh token is still the everyday login', async () => {
+  await withIsolatedEnv(async () => {
+    const login = { env: 'production' as const, token: everydayJwt(), expiresAt: 9e15 }
+    writeStoredAuth(login)
+
+    assertEquals(readStoredAuth(), login)
+    assertEquals(readOperatorAuth(), null)
+    assertEquals((await resolveHubAuth()).token, login.token)
   })
 })
 

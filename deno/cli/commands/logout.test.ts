@@ -10,9 +10,11 @@ import {
   writeOperatorAuth,
   writeStoredAuth
 } from '@/lib/hub-token.ts'
-import { logout } from '@/commands/logout.ts'
+import { logout, renderLogout } from '@/commands/logout.ts'
 import { replaceStoredAuth, storeOperatorAuth } from '@/commands/login.tsx'
 import { DeviceLoginError } from '@/lib/device-login.ts'
+import { operatorJwt } from '@/tests/mocks/jwt.mock.ts'
+import { withCapturedExit } from '@/tests/mocks/exit.mock.ts'
 
 const withTempHome = async (fn: () => Promise<void>): Promise<void> => {
   const home = Deno.makeTempDirSync({ prefix: 'skmtc-logout-test-' })
@@ -136,6 +138,31 @@ Deno.test('logout - with both stored, revokes the everyday sign-in and deletes b
   })
 })
 
+// The trap: `logout()` returns the time, and the command must print it too.
+Deno.test('logout --json - has operatorUntil when a valid operator token was deleted, and not otherwise', async () => {
+  await withTempHome(async () => {
+    const expiresAt = Date.now() + 60_000
+    writeStoredAuth({ env: 'local', token: 'skmtc_pat' })
+    writeOperatorAuth({ env: 'local', token: 'operator', expiresAt })
+
+    const withOperator = await withCapturedExit(() => renderLogout({ jsonFlag: true }))
+    writeStoredAuth({ env: 'local', token: 'skmtc_pat' })
+    const without = await withCapturedExit(() => renderLogout({ jsonFlag: true }))
+
+    assertEquals(JSON.parse(withOperator.stdout), {
+      type: 'logged-out',
+      removed: true,
+      revoked: 'not-applicable',
+      operatorUntil: expiresAt
+    })
+    assertEquals(JSON.parse(without.stdout), {
+      type: 'logged-out',
+      removed: true,
+      revoked: 'not-applicable'
+    })
+  })
+})
+
 // Replacing a login must end the old grant too, or a copy of the old file
 // keeps a working refresh token.
 Deno.test('replaceStoredAuth - revokes the replaced sign-in', async () => {
@@ -164,11 +191,7 @@ Deno.test(
   'replaceStoredAuth - an operator token at the top level moves to the operator entry',
   async () => {
     await withTempHome(async () => {
-      const operator = {
-        env: 'local' as const,
-        token: 'operator',
-        expiresAt: Date.now() + 60_000
-      }
+      const operator = { env: 'local' as const, token: operatorJwt(), expiresAt: Date.now() + 60_000 }
       Deno.mkdirSync(toAuthFilePath().replace(/auth\.json$/, ''), {
         recursive: true
       })

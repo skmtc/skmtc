@@ -34,7 +34,7 @@ import {
   toRejectedStoredLoginMessage,
   toTokenSettingsUrl
 } from '@/lib/hub-env.ts'
-import { DeviceLoginError, refreshTokens } from '@/lib/device-login.ts'
+import { CLI_OPERATOR_SCOPE, DeviceLoginError, refreshTokens } from '@/lib/device-login.ts'
 
 export type StoredAuth = {
   /** The hub environment the token belongs to. */
@@ -123,13 +123,34 @@ const toStoredAuth = (value: unknown): StoredAuth | null => {
   return env ? { env, token: legacy.output.token } : null
 }
 
+const claimsSchema = v.object({ scope: v.optional(v.string()) })
+
 /**
- * A top-level login with an expiry and no refresh token is an operator token
- * that a CLI before the `operator` entry stored there. It is no everyday
- * login: a PAT has no expiry, and a browser sign-in has a refresh token.
+ * The `scope` claim of a JWT access token, read without a check of the
+ * signature: the hub checks the token. `null` for a token that is no JWT,
+ * such as a PAT.
+ */
+const toTokenScope = (token: string): string | null => {
+  const payload = token.split('.')[1]
+  if (!payload) return null
+
+  try {
+    const json = atob(payload.replaceAll('-', '+').replaceAll('_', '/'))
+    const claims = v.safeParse(claimsSchema, JSON.parse(json))
+    return claims.success ? (claims.output.scope ?? null) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A top-level login whose token holds the operator scope alone is an operator
+ * token that a CLI before the `operator` entry stored there. It is no
+ * everyday login. The token's own claim decides this, not the shape of the
+ * entry: a browser sign-in can come without a refresh token.
  */
 const toTopLevelOperator = (login: StoredAuth | null): OperatorAuth | null =>
-  login && login.refreshToken === undefined && login.expiresAt !== undefined
+  login && login.expiresAt !== undefined && toTokenScope(login.token) === CLI_OPERATOR_SCOPE
     ? { env: login.env, token: login.token, expiresAt: login.expiresAt }
     : null
 

@@ -6,6 +6,7 @@ import { withCapturedExit } from '@/tests/mocks/exit.mock.ts'
 import { toAuthFilePath, writeOperatorAuth, writeStoredAuth } from '@/lib/hub-token.ts'
 import { CLI_SCOPE } from '@/lib/device-login.ts'
 import { renderLogin } from '@/commands/login.tsx'
+import { everydayJwt, operatorJwt } from '@/tests/mocks/jwt.mock.ts'
 
 const withTempHome = async (fn: () => Promise<void>): Promise<void> => {
   const home = Deno.makeTempDirSync({ prefix: 'skmtc-login-test-' })
@@ -142,11 +143,7 @@ Deno.test(
       Deno.mkdirSync(dirname(toAuthFilePath()), { recursive: true })
       Deno.writeTextFileSync(
         toAuthFilePath(),
-        JSON.stringify({
-          env: 'local',
-          token: 'operator',
-          expiresAt: Date.now() + 60_000
-        })
+        JSON.stringify({ env: 'local', token: operatorJwt(), expiresAt: Date.now() + 60_000 })
       )
       const hub = stubHub()
 
@@ -166,3 +163,27 @@ Deno.test(
     })
   }
 )
+
+// Identity can answer a browser sign-in with no refresh token. Such a login is
+// reported while it is valid, and after its expiry nothing can renew it.
+Deno.test('login - a browser sign-in with no refresh token is reported while valid, and signs in again after its expiry', async () => {
+  await withTempHome(async () => {
+    const token = everydayJwt()
+    const hub = stubHub()
+
+    try {
+      writeStoredAuth({ env: 'local', token, expiresAt: Date.now() + 60_000 })
+      const valid = await withCapturedExit(() => renderLogin({ env: undefined, withToken: undefined }))
+      writeStoredAuth({ env: 'local', token, expiresAt: Date.now() - 1 })
+      const ended = await withCapturedExit(() => renderLogin({ env: undefined, withToken: undefined }))
+
+      assertEquals(valid.exitCode, 0)
+      assertEquals(valid.stdout, `Logged in as ada on local (token …${token.slice(-4)})`)
+      // The device code request, which fails in this test.
+      assertEquals(ended.exitCode, 1)
+      assertEquals(hub.requests[1].scope, CLI_SCOPE)
+    } finally {
+      hub.restore()
+    }
+  })
+})

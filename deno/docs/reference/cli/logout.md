@@ -46,6 +46,9 @@ exits 0. It touches only the stored file: `--token` flags and
 { "type": "logged-out", "removed": false, "revoked": "not-applicable" } // nothing was stored, still exit 0
 ```
 
+`operatorUntil` (epoch milliseconds) is there, with any `revoked` value,
+when `logout` deleted an operator token that was still valid.
+
 ## Exit codes
 
 | Code | Meaning |
