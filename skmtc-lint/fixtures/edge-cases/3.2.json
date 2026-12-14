@@ -1,0 +1,35 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Edge cases",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/cakes": {
+      "query": {
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      },
+      "additionalOperations": {
+        "COPY": {
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NullableType": {
+        "type": "string",
+        "nullable": true
+      }
+    }
+  }
+}

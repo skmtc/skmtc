@@ -49,9 +49,10 @@ A Spectral ruleset file. Without this option, `lint` uses the file
 folder. When there is none, it uses the recommended rules of
 `spectral:oas` and says so on stderr.
 
-A ruleset can extend `spectral:oas` and local files, turn rules on and
-off, change severities, and use `overrides`. See [Rulesets that lint
-refuses](#rulesets-that-lint-refuses).
+A ruleset can extend `spectral:oas`, `skmtc:edge-cases` and local files,
+turn rules on and off, change severities, and use `overrides`. See [The
+`skmtc:edge-cases` ruleset](#the-skmtcedge-cases-ruleset) and [Rulesets
+that lint refuses](#rulesets-that-lint-refuses).
 
 ### `-f, --format <format>`
 
@@ -172,10 +173,53 @@ always means that the documents have problems.
 For each document this is the report of `POST /v1/lint` of the Skmtc
 API.
 
+## The `skmtc:edge-cases` ruleset
+
+`skmtc:edge-cases` is a second built-in ruleset. Spectral does not have
+it. Its 22 rules find the places in an OpenAPI 3 document where the
+result of `skmtc generate` can surprise you:
+
+- Skmtc removes a schema or an operation (`error`).
+- Skmtc leaves a keyword out, or has no decided reading (`warn`).
+- Skmtc reads what the author means, which is not what the OpenAPI
+  rules say (`info`).
+
+Each message says what Skmtc does at that place. [OpenAPI edge
+cases](../openapi-edge-cases.md) has an entry for each rule, with the
+reason and with how to change the result.
+
+`lint` runs these rules only when a ruleset asks for them. To run only
+these rules:
+
+```yaml
+# .spectral.yaml
+extends: [[spectral:oas, off], skmtc:edge-cases]
+```
+
+To run them with the recommended rules of `spectral:oas`:
+
+```yaml
+extends: [spectral:oas, skmtc:edge-cases]
+```
+
+A ruleset turns each rule on and off, and changes its severity, as for
+a rule of `spectral:oas`:
+
+```yaml
+extends: [skmtc:edge-cases]
+rules:
+  skmtc-callbacks: off
+  skmtc-keyword-not-read: error
+```
+
+The rules read OpenAPI 3.0, 3.1 and 3.2 documents. They give no result
+for an OpenAPI 2.0 document. Spectral does not know this ruleset, so a
+ruleset file that extends it is for `skmtc lint` only.
+
 ## Rulesets that lint refuses
 
-skmtc-lint has the 57 rules of `spectral:oas`. It does not run code
-from a ruleset. When a ruleset has one of these, `lint` names each one
+skmtc-lint has the 57 rules of `spectral:oas` and the 22 rules of
+`skmtc:edge-cases`. It does not run code from a ruleset. When a ruleset has one of these, `lint` names each one
 with its file and line, and exits `2`:
 
 - a rule with a definition of its own
@@ -219,3 +263,5 @@ and Linux.
 ## See also
 
 - [`generate`](./generate.md) — makes code from the document.
+- [OpenAPI edge cases](../openapi-edge-cases.md) — the rules of
+  `skmtc:edge-cases`, and what Skmtc does for each one.

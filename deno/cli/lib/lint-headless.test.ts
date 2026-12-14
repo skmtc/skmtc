@@ -116,6 +116,49 @@ Deno.test('a .spectral.yaml in the current folder is the ruleset, as in Spectral
   await Deno.remove(cwd, { recursive: true })
 })
 
+Deno.test('a ruleset that extends skmtc:edge-cases runs the edge case rules', async () => {
+  const cwd = await Deno.makeTempDir()
+  const ruleset = join(cwd, 'edge-cases.yaml')
+  const document = join(cwd, 'openapi.json')
+
+  await Deno.writeTextFile(ruleset, 'extends: [[spectral:oas, off], skmtc:edge-cases]\nrules:\n  skmtc-callbacks: off\n')
+  await Deno.writeTextFile(
+    document,
+    JSON.stringify({
+      openapi: '3.0.3',
+      info: { title: 'Cake shop', version: '1.0.0' },
+      paths: {
+        '/cakes': {
+          get: { responses: { '200': { description: 'ok' } }, callbacks: {} }
+        }
+      },
+      components: {
+        schemas: {
+          Cake: { type: 'string', not: { type: 'string', enum: ['pie'] } },
+          Slices: { type: 'integer', default: 'eight' }
+        }
+      }
+    })
+  )
+
+  const run = await lint({ ruleset, documents: [document] })
+  const results = run.documents[0].results.map(({ code, severity, path }) => `${severity} ${code} ${path.join('/')}`)
+
+  // The rule that the ruleset turns off gives no result for `callbacks`.
+  assertEquals(results, [
+    '0 skmtc-not components/schemas/Cake/not',
+    '1 skmtc-default-type-mismatch components/schemas/Slices/default'
+  ])
+
+  await Deno.remove(cwd, { recursive: true })
+})
+
+Deno.test('without the ruleset no edge case rule runs', async () => {
+  const run = await lint()
+
+  assert(run.documents[0].results.every(({ code }) => !code.startsWith('skmtc-')))
+})
+
 Deno.test('a ruleset with a rule of its own stops the lint', async () => {
   const cwd = await Deno.makeTempDir()
   const ruleset = join(cwd, 'own.yaml')

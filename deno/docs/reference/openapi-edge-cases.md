@@ -1,0 +1,277 @@
+# OpenAPI edge cases
+
+> What Skmtc does where an OpenAPI document is not plain. One entry for
+> each case, with the reason.
+
+An edge case is a place in a document where the result of a run can
+surprise its author. This page is the standard answer for each one. Use it
+before you examine a case as a new problem.
+
+Each entry is also a rule of the `skmtc:edge-cases` ruleset of
+[`skmtc lint`](./cli/lint.md#the-skmtcedge-cases-ruleset). The name of the
+rule is the heading of the entry. Run the ruleset to find the edge cases of
+a document before you run a generator on it.
+
+## How Skmtc chooses a reading
+
+1. When the rules and practice accept the same values, Skmtc parses to the
+   simplest schema.
+2. When they differ, Skmtc follows the rules.
+3. Skmtc follows practice only when the meaning is clear and the case is
+   common in real documents.
+
+"The rules" are the OpenAPI specification of the version of the document,
+and the JSON Schema dialect that it uses. "Practice" is what the authors of
+real documents mean. The counts on this page are from 1,981 real documents
+(2026-11-25).
+
+## Severities
+
+| Severity | Meaning |
+| --- | --- |
+| `error` | Skmtc removes the schema, and each schema and operation that refers to it |
+| `warn` | Skmtc leaves a keyword out, or the reading is not decided |
+| `info` | Skmtc reads what the author means, which is not what the rules say |
+
+## Cases that remove a schema
+
+### skmtc-not
+
+- **Document:** a schema with `not`.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
+- **Why:** most output languages have no type for "each value but these".
+  A wrong type is worse than no type.
+- **To change it:** set `"parse": { "not": "unknown" }` in the settings of
+  `skmtc.config.json`. Skmtc then keeps the schema and reads `not` as any
+  value.
+
+### skmtc-exclusive-bound-number
+
+- **Versions:** 3.0.
+- **Document:** `exclusiveMinimum` or `exclusiveMaximum` with a number.
+- **The rules:** in 3.0 the keyword is `true` or `false`, beside `minimum`
+  or `maximum`. The document is not valid.
+- **Skmtc:** follows the rules. It removes the schema, with the issue
+  `INVALID_SCHEMA`.
+- **To change it:** write `minimum: 1` with `exclusiveMinimum: true`, or
+  change the document to 3.1.
+- **Documents:** 5.
+
+## Cases that lose a keyword
+
+### skmtc-keyword-not-read
+
+- **Document:** a schema with `patternProperties`, `prefixItems`, `if`,
+  `then`, `else`, `contains`, `dependentRequired`, `dependentSchemas` or
+  `xml`. Also a `discriminator` on a schema with no `oneOf` or `anyOf`.
+  Also `unevaluatedProperties` beside an `allOf`, an `anyOf` or a `oneOf`.
+- **Skmtc:** reads the schema without the keyword, with the issue
+  `UNEXPECTED_PROPERTY`.
+- **Why:** Skmtc has no form for these keywords. Conditional schemas and
+  `patternProperties` are a deliberate limit.
+
+### skmtc-keyword-without-type
+
+- **Document:** a schema with no `type`, and a keyword for one type only.
+  Examples: `minLength`, `minimum`, `maxItems` and `required`.
+- **The rules:** a value of that type must match, and each other value is
+  valid.
+- **Practice:** a value of that type that matches.
+- **Skmtc:** follows neither. It reads the schema as any value and leaves
+  the keyword out, with the issue `UNEXPECTED_PROPERTY`.
+- **Why:** the case is rare, Skmtc reports it, and each reading takes more
+  code than it is worth.
+- **To change it:** add the `type`.
+- **Documents:** 27 for a string keyword, 20 for `required`.
+
+### skmtc-required-boolean
+
+- **Document:** `required: true` or `required: false` in the schema of a
+  property.
+- **The rules:** `required` is a list of names, on the object that has the
+  properties.
+- **Skmtc:** follows the rules. It leaves the keyword out, with the issue
+  `UNEXPECTED_PROPERTY`. The property is optional.
+- **Documents:** 22.
+
+### skmtc-default-type-mismatch
+
+- **Document:** a `default` whose value does not have the `type` of the
+  schema, such as `default: '1'` on an integer. Also `default: null` on a
+  schema that is not nullable.
+- **The rules:** a default must match the type (3.0), or should (3.1 and
+  later).
+- **Skmtc:** follows the rules. It removes the default, with the issue
+  `INVALID_DEFAULT`.
+- **Documents:** 148.
+
+### skmtc-enum-type-mismatch
+
+- **Document:** an `enum` with a value of another type than the schema.
+  Example: `enum: ['1', '2']` on an integer.
+- **The rules:** no value is valid.
+- **Practice:** the integers that the strings write.
+- **Skmtc:** follows neither. It removes the whole `enum`, with the issue
+  `INVALID_ENUM`, so each value of the type is valid.
+- **Documents:** 26.
+
+### skmtc-enum-null-without-nullable
+
+- **Document:** an `enum` that lists `null`, on a schema whose `type` does
+  not allow null.
+- **The rules:** null is not valid.
+- **Practice:** null is valid.
+- **Skmtc:** follows the rules. It removes `null` from the enum, with the
+  issue `INVALID_ENUM`.
+- **To change it:** say that the schema is nullable.
+- **Documents:** 33. Ticket: skmtc/skmtc#399.
+
+### skmtc-nullable-beside-ref
+
+- **Versions:** 3.0.
+- **Document:** `nullable` beside a `$ref`.
+- **The rules:** 3.0 ignores each keyword beside a `$ref`.
+- **Practice:** the target or null.
+- **Skmtc:** follows the rules. It leaves `nullable` out, with the issue
+  `UNEXPECTED_PROPERTY`.
+- **To change it:** write `nullable: true` beside an `allOf` of the `$ref`.
+- **Documents:** 64.
+
+### skmtc-null-type-in-3-0
+
+- **Versions:** 3.0.
+- **Document:** a schema with `type: 'null'`.
+- **The rules:** 3.0 has no type `null`.
+- **Practice:** in a `oneOf` or an `anyOf`, the other members or null.
+- **Skmtc:** not decided. Today it leaves the member out of a `oneOf` or an
+  `anyOf` with no issue, so null is not valid. In other places it reads the
+  schema as any value.
+- **To change it:** write `nullable: true`.
+- **Documents:** 24. Ticket: skmtc/skmtc#398.
+
+### skmtc-type-list-in-3-0
+
+- **Versions:** 3.0.
+- **Document:** a `type` that is a list of names.
+- **The rules:** in 3.0 a `type` is one name.
+- **Practice:** one of the types, as in 3.1.
+- **Skmtc:** not decided. Today it reads the schema as any value, with no
+  issue.
+- **To change it:** write a `oneOf` with a schema for each type.
+- **Documents:** 20. Ticket: skmtc/skmtc#397.
+
+### skmtc-const-in-3-0
+
+- **Versions:** 3.0.
+- **Document:** a schema with `const`.
+- **The rules:** 3.0 has no `const`.
+- **Skmtc:** follows the rules. It leaves `const` out, with the issue
+  `UNEXPECTED_PROPERTY`.
+- **To change it:** write an `enum` of one value.
+- **Documents:** 12.
+
+### skmtc-type-beside-single-ref
+
+- **Document:** a `type` beside an `allOf`, an `anyOf` or a `oneOf` that
+  has one member, a `$ref`.
+- **The rules:** the values of the target that also have the type.
+- **Skmtc:** not decided. Today the result depends on the keyword. Beside
+  an `allOf` Skmtc reads the target alone. Thus the `type` does not narrow
+  the target, and does not exclude a null that the target allows. Beside an
+  `anyOf` the same schema can parse to another result.
+- **To change it:** do not depend on the `type`. Change the target.
+- **Ticket:** skmtc/skmtc#402.
+
+### skmtc-callbacks
+
+- **Document:** an operation with `callbacks`.
+- **Skmtc:** does not read them, with no issue. Generators get the
+  operation without them.
+- **Why:** a deliberate limit. No generator writes code for a request that
+  the API sends to its client.
+
+### skmtc-additional-operations
+
+- **Versions:** 3.2.
+- **Document:** a path with `additionalOperations`.
+- **Skmtc:** leaves out each of these operations, with the issue
+  `UNSUPPORTED_OPERATION_METHOD`.
+- **Why:** Skmtc reads the methods that have a field of their own, and
+  `query` in 3.2.
+
+### skmtc-mutual-tls
+
+- **Document:** a security scheme of the type `mutualTLS`.
+- **Skmtc:** removes the scheme, with the issue `INVALID_SECURITY_SCHEME`.
+  It keeps the operations that name it.
+- **Why:** the connection carries the scheme, so generated code has
+  nothing to send for it.
+
+## Cases where Skmtc follows practice
+
+### skmtc-properties-without-type
+
+- **Document:** a schema with `properties` and no `type`.
+- **The rules:** a value that is not an object is valid too.
+- **Skmtc:** reads an object. In 3.0 it adds the issue
+  `MISSING_OBJECT_TYPE`, at the level `debug`.
+- **Documents:** 197 in 3.0, 102 in 3.1 and later.
+
+### skmtc-items-without-type
+
+- **Document:** a schema with `items` and no `type`.
+- **The rules:** a value that is not an array is valid too.
+- **Skmtc:** reads an array, with the issue `MISSING_ARRAY_TYPE`.
+- **Documents:** 48.
+
+### skmtc-nullable-enum-without-null
+
+- **Document:** a nullable schema with an `enum` that does not list
+  `null`.
+- **The rules:** null is not valid: the enum does not list it.
+- **Skmtc:** reads null as valid, because the schema says that it is
+  nullable.
+- **Documents:** 356.
+
+### skmtc-nullable-in-3-1
+
+- **Versions:** 3.1 and later.
+- **Document:** `nullable: true`.
+- **The rules:** 3.1 has no `nullable`, so null is not valid.
+- **Skmtc:** reads null as valid, beside a `type` and beside a `$ref`.
+- **To change it:** write the type `null`.
+- **Documents:** 246 beside a `type`, 41 beside a `$ref`.
+
+### skmtc-nullable-beside-single-allof
+
+- **Document:** `nullable: true` beside an `allOf` of one `$ref`.
+- **The rules:** null is valid only when the target accepts it.
+- **Skmtc:** reads the target or null.
+- **Why:** this spelling is how authors of 3.0 documents write a nullable
+  reference.
+- **Documents:** 175.
+
+### skmtc-additional-properties-beside-allof
+
+- **Document:** `additionalProperties: false` beside an `allOf`.
+- **The rules:** the keyword sees only the properties beside it. Thus no
+  value with a property of a member is valid.
+- **Skmtc:** reads an object with the properties of each member and no
+  others. An `allOf` can keep a `$ref` (see `parse.intersections`). That
+  case has no decision: Skmtc closes only the member that the others
+  merge into.
+- **Documents:** 10. Ticket: skmtc/skmtc-generators#117.
+
+## Cases with no rule
+
+`skmtc lint` has no rule for these cases yet:
+
+- An `allOf` where only one member allows null. Skmtc reads null as valid.
+  By the rules it is not. 39 documents.
+- A `$ref` to another file or to a URL. Skmtc removes what holds it, with
+  the issue `DANGLING_REF`. Bundle the files into one document first.
+
+## See also
+
+- [`skmtc lint`](./cli/lint.md): the command that runs the rules.
+- [Error codes](./error-codes.md): the issues that a run reports.

@@ -1,0 +1,343 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Edge cases",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/cakes": {
+      "get": {
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": "ten"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "callbacks": {
+          "onBaked": {
+            "{$request.query.url}": {
+              "post": {
+                "responses": {
+                  "200": {
+                    "description": "ok"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  1
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "headers": {
+              "X-Rate": {
+                "schema": {
+                  "maxItems": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "Tls": {
+        "type": "mutualTLS"
+      },
+      "Key": {
+        "type": "apiKey",
+        "name": "k",
+        "in": "header"
+      }
+    },
+    "schemas": {
+      "Plain": {
+        "type": "object",
+        "required": [
+          "a"
+        ],
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "integer",
+            "default": 1,
+            "enum": [
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "Obj": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        }
+      },
+      "Not": {
+        "type": "string",
+        "not": {
+          "type": "string",
+          "enum": [
+            "a"
+          ]
+        }
+      },
+      "PatternProperties": {
+        "type": "object",
+        "patternProperties": {
+          "^a": {
+            "type": "string"
+          }
+        }
+      },
+      "Conditional": {
+        "type": "object",
+        "if": {
+          "type": "object"
+        },
+        "then": {
+          "type": "object"
+        },
+        "else": {
+          "type": "object"
+        }
+      },
+      "Xml": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "xml": {
+          "name": "x"
+        }
+      },
+      "DiscriminatorOnObject": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "DiscriminatorOnUnion": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "$ref": "#/components/schemas/Plain"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "MinLengthOnly": {
+        "minLength": 1
+      },
+      "RequiredOnly": {
+        "required": [
+          "a"
+        ]
+      },
+      "RequiredBoolean": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "required": true
+          }
+        }
+      },
+      "DefaultMismatch": {
+        "type": "integer",
+        "default": "1"
+      },
+      "DefaultNull": {
+        "type": "integer",
+        "default": null
+      },
+      "EnumMismatch": {
+        "type": "integer",
+        "enum": [
+          "1",
+          "2"
+        ]
+      },
+      "EnumNull": {
+        "type": "string",
+        "enum": [
+          "a",
+          null
+        ]
+      },
+      "TypeBesideAllOf": {
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ]
+      },
+      "TypeBesideAnyOf": {
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ]
+      },
+      "PropertiesOnly": {
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemsOnly": {
+        "items": {
+          "type": "string"
+        }
+      },
+      "NullableAllOf": {
+        "nullable": true,
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ]
+      },
+      "ClosedAllOf": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "additionalProperties": false
+      },
+      "Nested": {
+        "type": "object",
+        "properties": {
+          "deep": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "ExampleIsData": {
+        "type": "object",
+        "example": {
+          "not": {
+            "minLength": 1
+          },
+          "properties": {
+            "a": 1
+          }
+        }
+      },
+      "ExclusiveBound": {
+        "type": "number",
+        "exclusiveMinimum": 1
+      },
+      "ExclusiveFlag": {
+        "type": "number",
+        "minimum": 1,
+        "exclusiveMinimum": true
+      },
+      "NullableBesideRef": {
+        "$ref": "#/components/schemas/Obj",
+        "nullable": true
+      },
+      "NullType": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "TypeList": {
+        "type": [
+          "string",
+          "integer"
+        ]
+      },
+      "Const": {
+        "type": "string",
+        "const": "a"
+      },
+      "NullableEnum": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "a"
+        ]
+      },
+      "NullableEnumWithNull": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "a",
+          null
+        ]
+      },
+      "NullableType": {
+        "type": "string",
+        "nullable": true
+      }
+    }
+  }
+}
