@@ -1,0 +1,243 @@
+/** The OpenAPI versions that the Cake Shop documents have. */
+export type SiteVersion = '3.0' | '3.1' | '3.2'
+
+/** The key of `x-skmtc-edge-case`: the id of the case that a site is for. */
+export const TAG = 'x-skmtc-edge-case'
+
+/**
+ * One edge case as a part of a document: the smallest form that has the case.
+ * Core's record test parses each site alone and states the result. Cake Shop
+ * Enhanced is Main with each site in it, so the test and the document cannot
+ * say different things.
+ */
+export type Site = {
+  /** The `id` of the case in the edge case list. */
+  id: string
+  /**
+   * The component schemas of the site. `X` is the schema with the case. A
+   * schema can refer to `X`, to a schema of {@link toSharedSchemas} and to
+   * another schema of the site.
+   */
+  schemas?: (version: SiteVersion) => Record<string, unknown>
+  /**
+   * A part of a document, for a case that is not in a schema. The object with
+   * the case has the tag {@link TAG}.
+   */
+  document?: (version: SiteVersion) => Record<string, unknown>
+}
+
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
+const text = { type: 'string' }
+const responses = { '200': { description: 'ok' } }
+
+/** A schema of one type that allows `null`, as the version writes it. */
+const orNull = (version: SiteVersion, type: string) =>
+  version === '3.0' ? { type, nullable: true } : { type: [type, 'null'] }
+
+/** The schemas that the sites refer to: an object, an object or null, and a number. */
+export const toSharedSchemas = (version: SiteVersion): Record<string, unknown> => ({
+  Obj: { type: 'object', properties: { a: text } },
+  OrNull: { ...orNull(version, 'object'), properties: { a: text } },
+  Num: { type: 'number' }
+})
+
+export const sites: Site[] = [
+  {
+    id: 'nullable-beside-single-allof',
+    schemas: () => ({ X: { nullable: true, allOf: [ref('Obj')] } })
+  },
+  {
+    id: 'allof-one-member-allows-null',
+    schemas: () => ({ X: { allOf: [ref('OrNull'), { type: 'object', properties: { b: text } }] } })
+  },
+  {
+    id: 'type-beside-kept-ref-to-nullable',
+    schemas: version => ({
+      X: {
+        type: 'object',
+        properties: { self: { allOf: [ref('X'), ref('Loop'), { type: 'object' }] } }
+      },
+      Loop: { ...orNull(version, 'object'), properties: { x: ref('X') } }
+    })
+  },
+  {
+    id: 'nullable-enum-without-null',
+    schemas: version => ({ X: { ...orNull(version, 'string'), enum: ['a'] } })
+  },
+  {
+    id: 'enum-null-without-nullable',
+    schemas: () => ({ X: { type: 'string', enum: ['a', null] } })
+  },
+  {
+    id: 'integer-enum-of-strings',
+    schemas: () => ({ X: { type: 'integer', enum: ['1', '2'] } })
+  },
+  {
+    id: 'nullable-beside-ref-3-0',
+    schemas: () => ({ X: { ...ref('Obj'), nullable: true } })
+  },
+  {
+    id: 'nullable-beside-ref-3-1',
+    schemas: () => ({ X: { ...ref('Obj'), nullable: true } })
+  },
+  {
+    id: 'nullable-beside-type-3-1',
+    schemas: () => ({ X: { type: 'string', nullable: true } })
+  },
+  {
+    id: 'null-type-member-3-0',
+    schemas: () => ({ X: { oneOf: [ref('Obj'), { type: 'null' }] } })
+  },
+  {
+    id: 'type-list-3-0',
+    schemas: () => ({ X: { type: ['string', 'integer'] } })
+  },
+  {
+    id: 'properties-without-type-3-0',
+    schemas: () => ({ X: { properties: { a: text } } })
+  },
+  {
+    id: 'properties-without-type-3-1',
+    schemas: () => ({ X: { properties: { a: text } } })
+  },
+  {
+    id: 'items-without-type',
+    schemas: () => ({ X: { items: text } })
+  },
+  {
+    id: 'string-keyword-without-type',
+    schemas: () => ({ X: { pattern: 'a' } })
+  },
+  {
+    id: 'required-without-type',
+    schemas: () => ({ X: { required: ['a'] } })
+  },
+  {
+    id: 'required-boolean',
+    schemas: () => ({
+      X: { type: 'object', properties: { a: { type: 'string', required: true } } }
+    })
+  },
+  {
+    id: 'default-string-on-number',
+    schemas: () => ({ X: { type: 'integer', default: '1' } })
+  },
+  {
+    id: 'const-3-0',
+    schemas: () => ({ X: { type: 'string', const: 'a' } })
+  },
+  {
+    id: 'numeric-exclusive-minimum-3-0',
+    schemas: () => ({ X: { type: 'number', exclusiveMinimum: 1 } })
+  },
+  {
+    id: 'additional-properties-false-beside-merging-allof',
+    schemas: () => ({
+      X: {
+        allOf: [ref('Obj'), { type: 'object', properties: { b: text } }],
+        additionalProperties: false
+      }
+    })
+  },
+  {
+    id: 'additional-properties-false-beside-kept-ref-allof',
+    schemas: () => ({
+      X: {
+        allOf: [ref('Base'), { type: 'object', properties: { b: text } }],
+        additionalProperties: false
+      },
+      Base: { type: 'object', properties: { x: ref('X') } }
+    })
+  },
+  {
+    id: 'type-beside-single-allof-same-type',
+    schemas: () => ({
+      X: {
+        type: 'object',
+        properties: { self: { type: 'object', nullable: true, allOf: [ref('X')] } }
+      }
+    })
+  },
+  {
+    id: 'type-beside-single-anyof-same-type',
+    schemas: () => ({
+      X: {
+        type: 'object',
+        properties: { self: { type: 'object', nullable: true, anyOf: [ref('X')] } }
+      }
+    })
+  },
+  {
+    id: 'type-beside-single-allof-to-nullable',
+    schemas: () => ({ X: { type: 'object', allOf: [ref('OrNull')] } })
+  },
+  {
+    id: 'narrowing-type-beside-single-allof',
+    schemas: () => ({ X: { type: 'integer', allOf: [ref('Num')] } })
+  },
+  {
+    id: 'not',
+    schemas: () => ({ X: { type: 'string', not: { type: 'string', enum: ['a'] } } })
+  },
+  {
+    id: 'keyword-with-no-form',
+    schemas: () => ({ X: { type: 'object', patternProperties: { '^a': text } } })
+  },
+  {
+    id: 'discriminator-without-union',
+    schemas: () => ({
+      X: { type: 'object', properties: { kind: text }, discriminator: { propertyName: 'kind' } }
+    })
+  },
+  {
+    id: 'unevaluated-properties-beside-allof',
+    schemas: () => ({ X: { allOf: [ref('Obj')], unevaluatedProperties: false } })
+  },
+  {
+    id: 'default-null-not-nullable',
+    schemas: () => ({ X: { type: 'integer', default: null } })
+  },
+  {
+    id: 'ref-to-another-file',
+    schemas: () => ({
+      X: {
+        type: 'object',
+        properties: { cake: { $ref: './cakes.json#/components/schemas/Cake' } }
+      }
+    })
+  },
+  {
+    id: 'callbacks',
+    document: () => ({
+      paths: {
+        '/edge-cases/callbacks': {
+          post: {
+            [TAG]: 'callbacks',
+            operationId: 'edgeCaseCallbacks',
+            responses,
+            callbacks: { onBaked: { '{$request.body#/url}': { post: { responses } } } }
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'additional-operations',
+    document: () => ({
+      paths: {
+        '/edge-cases/additional-operations': {
+          [TAG]: 'additional-operations',
+          additionalOperations: { COPY: { operationId: 'edgeCaseCopy', responses } }
+        }
+      }
+    })
+  },
+  {
+    id: 'mutual-tls',
+    document: () => ({
+      components: {
+        securitySchemes: { EdgeCaseMutualTls: { [TAG]: 'mutual-tls', type: 'mutualTLS' } }
+      }
+    })
+  }
+]

@@ -20,6 +20,7 @@ import { edgeCases } from '@skmtc/cake-shop/edge-cases'
 | --- | --- |
 | `id` | The name of the case |
 | `rule` | The rule of `skmtc:edge-cases` that finds the case, or `null` |
+| `withoutRule` | Why no rule finds the case. `null` when the case has a rule |
 | `title` | The case in a few words |
 | `versions` | The OpenAPI versions that have the case |
 | `rules` | What the OpenAPI specification says |
@@ -38,8 +39,10 @@ Two cases can have one rule. Example: four cases of a `type` beside one
 Each of these fails when it is not in step with the list:
 
 - `core/parse/openapiEdgeCases.test.ts` takes the text and the issues of
-  each case from the list, and has the schema and the result. It fails for
-  a case of the list that it does not have.
+  each case from the list, and its schema from `enhanced/sites.ts`. It has
+  the result. It fails for a case of the list that it does not have.
+- `enhanced/enhanced.test.ts` fails when a case has no site in Cake Shop
+  Enhanced.
 - `skmtc-lint/tests/edge_case_list.rs` and `edgeCases.test.ts` here fail
   when the rules of the linter are not the rules of the list.
 - `docs/verify-docs.ts` fails when `docs/reference/openapi-edge-cases.md`
@@ -51,11 +54,17 @@ Each of these fails when it is not in step with the list:
 2. Add the case to the test file that the entry names, with its `id`.
 3. If a document can be checked for the case, add the rule to
    `skmtc-lint/src/rules/edge_cases.rs`, and its entry to the reference
-   page. If not, set `rule` to `null`.
+   page. If not, set `rule` to `null` and give the reason in
+   `withoutRule`.
+4. Add the site of the case to `enhanced/sites.ts`, and run
+   `deno task build-enhanced`.
 
 ## The documents
 
 - **Cake Shop Main** is in `main/`, in OpenAPI 3.0, 3.1 and 3.2. It uses
   each part of OpenAPI that Skmtc supports, and nothing else. Read
   `main/README.md`.
-- Cake Shop Enhanced and the third document are not here yet.
+- **Cake Shop Enhanced** is in `enhanced/`, in the same three versions. It
+  is Main with one site for each edge case of the list. Read
+  `enhanced/README.md`.
+- The third document is not here yet.

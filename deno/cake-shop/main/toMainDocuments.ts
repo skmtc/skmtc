@@ -1,28 +1,8 @@
 import { Converter } from '@skmtc/openapi-down-convert'
+import { isRecord, merge } from '../merge.ts'
 
 const read = async (name: string): Promise<unknown> =>
   JSON.parse(await Deno.readTextFile(new URL(name, import.meta.url)))
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** `base` with each key of `additions` put in: objects merge, arrays get the new items, other values are replaced. */
-const merge = (base: unknown, additions: unknown): unknown => {
-  if (Array.isArray(base) && Array.isArray(additions)) {
-    return [...base, ...additions]
-  }
-
-  if (!isRecord(base) || !isRecord(additions)) {
-    return additions
-  }
-
-  const merged = Object.entries(additions).map(([key, value]) => [
-    key,
-    key in base ? merge(base[key], value) : value
-  ])
-
-  return { ...base, ...Object.fromEntries(merged) }
-}
 
 /**
  * The text of the two documents of Cake Shop Main that are built, by file

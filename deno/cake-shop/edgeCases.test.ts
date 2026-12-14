@@ -40,6 +40,15 @@ Deno.test('each case names a test file that exists', async () => {
 
 // The crate has the same check (`skmtc-lint/tests/edge_case_list.rs`), which
 // runs when the crate changes. This one runs when the list changes.
+// A case with no rule and no reason looks like a rule that someone forgot.
+Deno.test('a case has a rule, or the reason why it has none', () => {
+  const wrong = edgeCases
+    .filter(({ rule, withoutRule }) => (rule === null) === (withoutRule === null))
+    .map(({ id }) => id)
+
+  assertEquals(wrong, [])
+})
+
 Deno.test('the rules of the list are the rules of skmtc:edge-cases in the linter', async () => {
   const registry = await Deno.readTextFile(
     new URL('../../skmtc-lint/src/rules/mod.rs', import.meta.url)

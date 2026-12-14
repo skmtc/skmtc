@@ -264,12 +264,28 @@ real documents mean. The counts on this page are from 1,981 real documents
 
 ## Cases with no rule
 
-`skmtc lint` has no rule for these cases yet:
+`skmtc lint` has no rule for these cases:
 
 - An `allOf` where only one member allows null. Skmtc reads null as valid.
-  By the rules it is not. 39 documents.
+  By the rules it is not. 39 documents. A rule reads one schema, and does
+  not read the target of a `$ref`. This case shows only in the schema that
+  a member refers to.
+- A `type` beside an `allOf` that keeps a `$ref` to a schema that allows
+  null. It has no rule for the same reason.
 - A `$ref` to another file or to a URL. Skmtc removes what holds it, with
-  the issue `DANGLING_REF`. Bundle the files into one document first.
+  the issue `DANGLING_REF`. Bundle the files into one document first. The
+  linter has no rule for it yet. When the other file is not there, the
+  linter reports the reference as `invalid-ref`.
+
+## Cake Shop Enhanced
+
+Cake Shop Enhanced is one document that has each case of this page. It is
+Cake Shop Main, the document with only what Skmtc supports, with one
+schema or operation more for each case. Each of these has the key
+`x-skmtc-edge-case` with the name of its case.
+
+It is in the Skmtc repository, in `deno/cake-shop/enhanced/`, in OpenAPI
+3.0, 3.1 and 3.2. Use it to see what a generator writes for each case.
 
 ## See also
 

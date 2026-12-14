@@ -44,3 +44,112 @@ for (const version of ['3.0', '3.1', '3.2']) {
     }
   )
 }
+
+// Cake Shop Enhanced is Main with one site for each edge case
+// (`deno/cake-shop/enhanced`). A site is the object with the tag
+// `x-skmtc-edge-case`, and the tag has the id of a case of
+// `deno/cake-shop/edge-cases.json`. So the results of `skmtc:edge-cases` for
+// Enhanced are in the sites, and each site has the result of its rule.
+const cakeShop = fromFileUrl(new URL('../../cake-shop', import.meta.url))
+
+type TaggedSite = { id: string; path: string[] }
+
+type ListedCase = { id: string; rule: string | null }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const toTaggedSites = (value: unknown, path: string[] = []): TaggedSite[] => {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => toTaggedSites(item, [...path, String(index)]))
+  }
+
+  if (!isRecord(value)) {
+    return []
+  }
+
+  const tag = value['x-skmtc-edge-case']
+  const below = Object.entries(value).flatMap(([key, child]) =>
+    toTaggedSites(child, [...path, key])
+  )
+
+  return typeof tag === 'string' ? [{ id: tag, path }, ...below] : below
+}
+
+const isInSite = (site: TaggedSite, path: (string | number)[]) =>
+  site.path.every((key, index) => String(path[index]) === key)
+
+const isListedCase = (value: unknown): value is ListedCase =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  (value.rule === null || typeof value.rule === 'string')
+
+for (const version of ['3.0', '3.1', '3.2']) {
+  Deno.test(
+    `Cake Shop Enhanced ${version}: each result of skmtc:edge-cases is in a site, and each site has the result of its rule`,
+    async () => {
+      const cwd = await Deno.makeTempDir()
+      const ruleset = join(cwd, 'ruleset.yaml')
+      const file = join(cakeShop, 'enhanced', `enhanced.${version}.json`)
+
+      try {
+        await Deno.writeTextFile(ruleset, 'extends: [[spectral:oas, off], skmtc:edge-cases]\n')
+
+        const run = await lintHeadless({
+          documents: [file],
+          ruleset,
+          cwd,
+          encoding: 'utf8',
+          stdinFilepath: undefined,
+          failOnUnmatchedGlobs: false,
+          ignoreUnknownFormat: false,
+          verbose: false,
+          readStdin: () => Promise.resolve(new Uint8Array()),
+          note: () => {}
+        })
+
+        const list: unknown = JSON.parse(await Deno.readTextFile(join(cakeShop, 'edge-cases.json')))
+        const cases = Array.isArray(list) ? list.filter(isListedCase) : []
+        const sites = toTaggedSites(JSON.parse(await Deno.readTextFile(file)))
+        const results = run.documents.flatMap(({ results }) => results)
+
+        const outside = results
+          .filter(({ path }) => !sites.some(site => isInSite(site, path)))
+          .map(({ code, path }) => `${code} ${path.join('/')}`)
+
+        assertEquals(outside, [])
+
+        // A site can have the result of another rule too: the schema of one
+        // case can have a second case in it, such as `nullable` in 3.1.
+        const found = sites.map(site => {
+          const rule = cases.find(({ id }) => id === site.id)?.rule ?? null
+          const codes = results.filter(({ path }) => isInSite(site, path)).map(({ code }) => code)
+
+          return { id: site.id, rule: rule !== null && codes.includes(rule) ? rule : null }
+        })
+
+        assertEquals(
+          found,
+          sites.map(({ id }) => ({
+            id,
+            rule: cases.find(edgeCase => edgeCase.id === id)?.rule ?? null
+          }))
+        )
+
+        // A case with no rule has no result of the ruleset. `invalid-ref` is
+        // from the resolver of the linter, not from a rule.
+        const unexpected = sites
+          .filter(site => cases.find(({ id }) => id === site.id)?.rule === null)
+          .flatMap(site =>
+            results
+              .filter(({ code, path }) => code.startsWith('skmtc-') && isInSite(site, path))
+              .map(({ code }) => `${site.id}: ${code}`)
+          )
+
+        assertEquals(unexpected, [])
+      } finally {
+        await Deno.remove(cwd, { recursive: true })
+      }
+    }
+  )
+}
