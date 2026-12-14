@@ -29,9 +29,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * `example`, and only 3.1 and 3.2 have the list. That is the one difference
  * between the forms that is meant.
  *
- * Only a schema loses its `examples`: an object with a `type`. The `examples`
- * map of a media type or of a parameter stays, and so does a property with
- * the name `examples`.
+ * Only a schema loses its `examples`: a list, or no value, in an object with a
+ * `type`. The `examples` map of a media type or of a parameter stays, and so
+ * does a property with the name `examples`: both are objects, not lists.
  */
 const withoutExampleList = (value: unknown): unknown => {
   if (Array.isArray(value)) {
@@ -42,7 +42,9 @@ const withoutExampleList = (value: unknown): unknown => {
     return value
   }
 
-  const kept = Object.entries(value).filter(([key]) => !(key === 'examples' && 'type' in value))
+  const kept = Object.entries(value).filter(
+    ([key, child]) => !(key === 'examples' && 'type' in value && !isRecord(child))
+  )
 
   return Object.fromEntries(kept.map(([key, child]) => [key, withoutExampleList(child)]))
 }
