@@ -121,8 +121,13 @@ because many cases are in one version only.
   tag, each with the rule of its tag.
 - **Test, core:** core reports the issue of the list at each such site, and
   no issue anywhere else. So Main's parts stay whole inside Enhanced.
-- The fixtures of `skmtc-lint/fixtures/edge-cases/` (skmtc#720) are then
-  replaced by Enhanced.
+- The fixtures of `skmtc-lint/fixtures/edge-cases/` (skmtc#720) stay. The
+  first plan was to replace them by Enhanced. They have what Enhanced does
+  not: the forms that are near a case and are none (a flag
+  `exclusiveMinimum` in 3.0, an enum with null on a nullable schema), and
+  each keyword of a rule that reads many. Enhanced has one site for each
+  case. The crate has a test that runs the rules on Enhanced
+  (`skmtc-lint/tests/cake_shop_enhanced.rs`).
 
 ### 4. The third document
 

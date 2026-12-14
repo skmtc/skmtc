@@ -100,8 +100,13 @@ In review: skmtc#728.
       issue at any other place
 - [x] Test: the part of Enhanced that is Main parses as Main does
 - [ ] skmtc#728 merged
-- [ ] `skmtc-lint/fixtures/edge-cases/` is replaced by Enhanced
-- [ ] The reference page links each entry to its site in Enhanced
+- [x] The `skmtc-lint` crate has a test that runs the rules on Enhanced
+      (`tests/cake_shop_enhanced.rs`). `skmtc-lint/fixtures/edge-cases/`
+      stays: it has the forms that are near a case and are none, which
+      Enhanced does not have
+- [x] The reference page has a table with the site of each case in
+      Enhanced, by rule. `verify-docs.ts` fails when a row does not have
+      the sites of its rule
 
 ## Phase 4: generators on Main (skmtc-generators)
 

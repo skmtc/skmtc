@@ -287,6 +287,37 @@ schema or operation more for each case. Each of these has the key
 It is in the Skmtc repository, in `deno/cake-shop/enhanced/`, in OpenAPI
 3.0, 3.1 and 3.2. Use it to see what a generator writes for each case.
 
+This table gives the place of each case in the document. A name that starts
+with `EdgeCase` is a component schema, but `EdgeCaseMutualTls` is a security
+scheme. A name that ends in `30` is only in the 3.0 document, and a name
+that ends in `31` is only in the 3.1 and 3.2 documents.
+
+| Rule | In Cake Shop Enhanced |
+| --- | --- |
+| `skmtc-not` | `EdgeCaseNot` |
+| `skmtc-exclusive-bound-number` | `EdgeCaseNumericExclusiveMinimum30` |
+| `skmtc-keyword-not-read` | `EdgeCaseKeywordWithNoForm`, `EdgeCaseDiscriminatorWithoutUnion`, `EdgeCaseUnevaluatedPropertiesBesideAllof` |
+| `skmtc-keyword-without-type` | `EdgeCaseStringKeywordWithoutType`, `EdgeCaseRequiredWithoutType` |
+| `skmtc-required-boolean` | `EdgeCaseRequiredBoolean` |
+| `skmtc-default-type-mismatch` | `EdgeCaseDefaultStringOnNumber`, `EdgeCaseDefaultNullNotNullable` |
+| `skmtc-enum-type-mismatch` | `EdgeCaseIntegerEnumOfStrings` |
+| `skmtc-enum-null-without-nullable` | `EdgeCaseEnumNullWithoutNullable` |
+| `skmtc-nullable-beside-ref` | `EdgeCaseNullableBesideRef30` |
+| `skmtc-null-type-in-3-0` | `EdgeCaseNullTypeMember30` |
+| `skmtc-type-list-in-3-0` | `EdgeCaseTypeList30` |
+| `skmtc-const-in-3-0` | `EdgeCaseConst30` |
+| `skmtc-type-beside-single-ref` | `EdgeCaseTypeBesideSingleAllofSameType`, `EdgeCaseTypeBesideSingleAnyofSameType`, `EdgeCaseTypeBesideSingleAllofToNullable`, `EdgeCaseNarrowingTypeBesideSingleAllof` |
+| `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
+| `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
+| `skmtc-mutual-tls` | `EdgeCaseMutualTls` |
+| `skmtc-properties-without-type` | `EdgeCasePropertiesWithoutType30`, `EdgeCasePropertiesWithoutType31` |
+| `skmtc-items-without-type` | `EdgeCaseItemsWithoutType` |
+| `skmtc-nullable-enum-without-null` | `EdgeCaseNullableEnumWithoutNull` |
+| `skmtc-nullable-in-3-1` | `EdgeCaseNullableBesideRef31`, `EdgeCaseNullableBesideType31` |
+| `skmtc-nullable-beside-single-allof` | `EdgeCaseNullableBesideSingleAllof` |
+| `skmtc-additional-properties-beside-allof` | `EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`, `EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof` |
+| No rule | `EdgeCaseAllofOneMemberAllowsNull`, `EdgeCaseTypeBesideKeptRefToNullable`, `EdgeCaseRefToAnotherFile` |
+
 ## See also
 
 - [`skmtc lint`](./cli/lint.md): the command that runs the rules.
