@@ -9,19 +9,26 @@ export type TaggedSite = {
   path: string[]
 }
 
-/** Each object of a document that has the tag `x-skmtc-edge-case`. */
-export const toTaggedSites = (value: unknown, path: string[] = []): TaggedSite[] => {
+/**
+ * Each object of a document that has the tag. The tag is `x-skmtc-edge-case`
+ * for the sites of Full, and `x-skmtc-form` for the forms of Names.
+ */
+export const toTaggedSites = (
+  value: unknown,
+  path: string[] = [],
+  tagKey: string = TAG
+): TaggedSite[] => {
   if (Array.isArray(value)) {
-    return value.flatMap((item, index) => toTaggedSites(item, [...path, String(index)]))
+    return value.flatMap((item, index) => toTaggedSites(item, [...path, String(index)], tagKey))
   }
 
   if (!isRecord(value)) {
     return []
   }
 
-  const tag = value[TAG]
+  const tag = value[tagKey]
   const below = Object.entries(value).flatMap(([key, child]) =>
-    toTaggedSites(child, [...path, key])
+    toTaggedSites(child, [...path, key], tagKey)
   )
 
   return typeof tag === 'string' ? [{ id: tag, path }, ...below] : below

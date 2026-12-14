@@ -68,4 +68,6 @@ Each of these fails when it is not in step with the list:
 - **Cake Shop Full** is in `full/`, in the same three versions. It
   is Main with one site for each edge case of the list. Read
   `full/README.md`.
-- The third document is not here yet.
+- **Cake Shop Names** is in `names/`, in the same three versions. It is a
+  valid document with the forms that are hard to render, such as a
+  property with the key `class`. Read `names/README.md`.
