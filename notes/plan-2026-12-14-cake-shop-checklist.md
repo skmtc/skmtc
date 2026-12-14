@@ -111,8 +111,8 @@ In review: skmtc#728.
 
 - [x] The package `cake-shop` exists in the `skmtc` scope on JSR
       (2026-12-14)
-- [ ] The GitHub repository `skmtc/skmtc` is linked in the package's
-      settings on JSR. The publish from CI fails without it
+- [x] The GitHub repository `skmtc/skmtc` is linked in the package's
+      settings on JSR (2026-12-14). The publish from CI fails without it
 - [ ] `@skmtc/cake-shop` is published: the flag `private` is gone
 - [ ] skmtc-generators pins `@skmtc/cake-shop`, and `test-support` gives
       the documents to the tests
