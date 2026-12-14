@@ -179,14 +179,40 @@ Main has three such operations (`getCakePhoto`, `uploadCakePhoto`,
 
 ## Phase 5: the table of generator by case (skmtc-generators)
 
-- [ ] The scorecard's coverage stage runs over Enhanced, one subject for
-      each tagged site, and over the third document, one subject for each
-      form
-- [ ] The record has a state for each generator and each id: rendered,
-      fallback, failed or skipped
-- [ ] A script writes the table as a docs page, and CI fails when the page
-      is stale
-- [ ] Each README links to its row
+- [x] Each stock generator runs over Enhanced, one subject for each tagged
+      site (skmtc-generators#270). It is a script of its own,
+      `.scripts/edge-cases.ts`, and not a stage of the scorecard: the
+      scorecard needs documents that CI does not have. It uses the
+      functions of the coverage stage
+- [ ] The same run over the third document, one subject for each form.
+      It waits for phase 6
+- [x] The record (`.scripts/edge-cases.json`) has a state for each
+      generator and each id: rendered, fallback, no file, failed or
+      skipped. `no file` is new: the run completed with no file for the
+      schema, because core removed the schema or the generator has no
+      declaration for it
+- [x] `deno task edge-cases --update` writes the table as `EDGE_CASES.md`
+      at the root of skmtc-generators, and CI fails when the page is stale
+- [x] Each README links to its section of the page, and the check fails
+      for a README with no link (skmtc-generators#271)
+- [ ] The page is on the docs site. Today it is a file on GitHub, and the
+      link of each case goes to the reference page on GitHub:
+      `docs/reference/openapi-edge-cases.md` is not on docs.skmtc.dev
+
+What the table showed:
+
+- 13 of the 16 model generators fail the run for three cases, each with
+  "is an allOf that keeps a $ref": `type-beside-kept-ref-to-nullable`,
+  `additional-properties-false-beside-kept-ref-allof` and
+  `type-beside-single-anyof-same-type`. gen-typescript, gen-zod and
+  gen-valibot render them. Not filed yet
+- Each model generator writes a fallback type for `type-list-3-0`,
+  `string-keyword-without-type` and `required-without-type`
+- gen-csharp-stj, gen-php-dto and gen-ruby-data write no file for a case
+  whose schema is not an object
+- The table has one case for the 22 operation generators (`callbacks`).
+  `additional-operations` and `mutual-tls` have no subject: their site is
+  no schema and no operation
 
 ## Phase 6: the third document, and the gathered fixtures go
 

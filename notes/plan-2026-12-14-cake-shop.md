@@ -147,7 +147,8 @@ they go, and how those fixtures retire.
 
 - Each form is a component or an operation with a name of its own, so the
   scorecard can name the subject that a generator fails on.
-- It needs a name. Working name here: the third document.
+- Its name is Cake Shop Names (decision 6). This plan also calls it the
+  third document.
 
 ### 5. Generators
 
@@ -217,16 +218,19 @@ is done by hand as the twin.
    recommended. Then one run shows that a removed schema does not damage
    the rest.
 
+5. **What happens to `test-support/coverage.openapi.json`** (2026-12-14).
+   The Cake Shop documents replace it in phase 6, as recommended. It is
+   the scorecard's "each schema form as a named component", which is what
+   Enhanced and the third document become.
+
+6. **The names** (2026-12-14). The second document is Cake Shop Enhanced.
+   The third document is Cake Shop Names. I had recommended "Stress" for
+   the third. It also holds wire formats, enums and response forms, and
+   not only names: its README must say so.
+
 ### Open
 
-Each has my recommendation first.
-
-5. **What happens to `test-support/coverage.openapi.json`.**
-   Recommended: the Cake Shop documents replace it in phase 6. It is the
-   scorecard's "each schema form as a named component", which is what
-   Enhanced and the third document become.
-6. **The names.** The request has "Enhanced" and "Full" for the second
-   document. This plan uses Enhanced. The third document has no name yet.
+None.
 
 ## Not in this plan
 
