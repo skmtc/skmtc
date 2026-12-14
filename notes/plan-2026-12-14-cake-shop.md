@@ -1,7 +1,7 @@
 # Plan: Cake Shop, documents for what Skmtc does and for where it stops
 
 Date: 2026-12-14
-Status: in progress. Phases 0 and 1 are in review, and phase 2 is built on a branch. Three decisions are made and three are open (see "Decisions").
+Status: in progress. Phases 1 and 2 are on `main` (2026-12-14). Phase 3 waits for decision 4. Three decisions are made and three are open (see "Decisions").
 Checklist: `notes/plan-2026-12-14-cake-shop-checklist.md`
 
 ## The problem

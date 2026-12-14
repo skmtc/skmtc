@@ -1,7 +1,7 @@
 # Checklist: Cake Shop
 
 Plan: `notes/plan-2026-12-14-cake-shop.md`
-Status: Phases 0 and 1 in review. Phase 2 built, on a branch. Phases 3 to 7 not started. Three decisions made, three open.
+Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has two items open. Phase 3 waits for decision 4. Phases 4 to 7 not started. Three decisions made, three open.
 
 ## Decisions (the owner's)
 
@@ -25,12 +25,12 @@ Status: Phases 0 and 1 in review. Phase 2 built, on a branch. Phases 3 to 7 not 
       (skmtc#720, CI green)
 - [x] The reference page `docs/reference/openapi-edge-cases.md` (skmtc#720)
 - [ ] skmtc-generators#254 merged
-- [ ] skmtc#720 merged, and `@skmtc/cli` 0.23.19 on JSR
+- [x] skmtc#720 merged, and `@skmtc/cli` 0.23.19 on JSR (2026-12-14)
 - [ ] The hub takes the new `skmtc_lint.wasm` from `deno/cli/lint/`
 
 ## Phase 1: the edge case list
 
-In review: skmtc#722, stacked on skmtc#720.
+On `main`: skmtc#722.
 
 - [x] The package `@skmtc/cake-shop` in `skmtc/deno`, in the workspace.
       It is private, so the release cascade bumps it and does not publish
@@ -54,11 +54,12 @@ In review: skmtc#722, stacked on skmtc#720.
 - [x] File the two core findings: the `nullable` warning on a 3.1 type
       list (skmtc#723), and `parse.responseContradictions` that nothing
       reads (skmtc#724)
-- [ ] skmtc#722 merged
+- [x] skmtc#722 merged (2026-12-14)
 
 ## Phase 2: Cake Shop Main
 
-Built on the branch `cake-shop-main`, stacked on skmtc#722.
+On `main`: skmtc#725, merged into the branch of skmtc#722 and then to
+`main` with it.
 
 - [x] The domain on one page: `cake-shop/main/README.md`, with the feature
       that each schema and each operation is there for
@@ -78,7 +79,7 @@ Built on the branch `cake-shop-main`, stacked on skmtc#722.
       document
 - [x] Each feature of the plan's table is in the coverage list. The range
       of statuses is `4XX`, not `2XX`
-- [ ] The pull request of phase 2 merged
+- [x] The pull request of phase 2 merged (skmtc#725, 2026-12-14)
 
 ## Phase 3: Cake Shop Enhanced
 
