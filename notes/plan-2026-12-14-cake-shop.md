@@ -23,7 +23,7 @@ Two things are done case by case today.
 | High | What does Skmtc support, and what does each generator write for it? | **Cake Shop Main**, and the output of each generator for it |
 | Low | What does Skmtc do with this odd part of a document? | **The edge case list**, one id for each case, with the reason |
 | Low | Does my document have such parts? | **`skmtc lint`** with the `skmtc:edge-cases` ruleset |
-| Low | What does generator X do with each case? | **Cake Shop Enhanced**, and a table of generator by case |
+| Low | What does generator X do with each case? | **Cake Shop Full**, and a table of generator by case |
 | Low | Which valid documents are hard for a generator? | **A third Cake Shop document**, with the forms that parse cleanly and need care |
 
 ## The parts, and how they hold together
@@ -34,7 +34,7 @@ Two things are done case by case today.
    core's record test    reference page    lint rules
    (what core does)      (why)             (find it in a document)
                       \        |         /
-                       Cake Shop Enhanced  = Main + one site for each id
+                       Cake Shop Full  = Main + one site for each id
                                 |
    Cake Shop Main  ----------> generators ----> golden output, READMEs,
    (only what is supported)        ^            generator-by-case table
@@ -70,7 +70,7 @@ Who reads it:
 | `openapiEdgeCases.test.ts` in core | Takes the text of each case from the list. Keeps its own input and expected result. Fails for an id with no case |
 | `skmtc-lint` | A test fails when the rule codes are not the rules of the list |
 | `docs/reference/openapi-edge-cases.md` | `verify-docs.ts` fails when the headings are not the rules of the list |
-| Cake Shop Enhanced | Each id has a site with `x-skmtc-edge-case: <id>` |
+| Cake Shop Full | Each id has a site with `x-skmtc-edge-case: <id>` |
 
 The list has only the cases that core decides. The forms that parse cleanly
 and are hard for a generator are not in it: they have a document of their
@@ -111,7 +111,7 @@ Features that Main must have, from the inventory of core's parser:
 | Operations | `get`, `post`, `put`, `patch`, `delete`; parameters in the path, the query, a header and a cookie; a parameter of the path item; `style` and `explode`; a JSON body; a multipart body with a file; a form body; a binary response; several responses with `default` and `2XX`; a `204`; response headers; links |
 | Document | tags, servers with variables, `externalDocs`, security at the root and removed on one operation, schemes `apiKey`, `http`, `oauth2` and `openIdConnect`, webhooks |
 
-### 3. Cake Shop Enhanced
+### 3. Cake Shop Full
 
 Main, plus one site for each edge case, with the cases that make core remove
 a schema or an operation. A script builds it from Main and a file of sites,
@@ -123,14 +123,14 @@ because many cases are in one version only.
 - **Test, linter:** `skmtc:edge-cases` reports exactly the sites with a
   tag, each with the rule of its tag.
 - **Test, core:** core reports the issue of the list at each such site, and
-  no issue anywhere else. So Main's parts stay whole inside Enhanced.
+  no issue anywhere else. So Main's parts stay whole inside Full.
 - The fixtures of `skmtc-lint/fixtures/edge-cases/` (skmtc#720) stay. The
-  first plan was to replace them by Enhanced. They have what Enhanced does
+  first plan was to replace them by Full. They have what Full does
   not: the forms that are near a case and are none (a flag
   `exclusiveMinimum` in 3.0, an enum with null on a nullable schema), and
-  each keyword of a rule that reads many. Enhanced has one site for each
-  case. The crate has a test that runs the rules on Enhanced
-  (`skmtc-lint/tests/cake_shop_enhanced.rs`).
+  each keyword of a rule that reads many. Full has one site for each
+  case. The crate has a test that runs the rules on Full
+  (`skmtc-lint/tests/cake_shop_full.rs`).
 
 ### 4. The third document
 
@@ -166,7 +166,7 @@ For each stock generator:
   the README, so the output shows on skmtc.dev with no hub change.
 - **The table of generator by case.** The scorecard already records, for
   each subject, whether a generator rendered it, wrote a fallback type,
-  failed or skipped it. It runs over Enhanced, one subject for each site,
+  failed or skipped it. It runs over Full, one subject for each site,
   and over the third document, one subject for each form. A script writes
   the table as a docs page.
 
@@ -187,7 +187,7 @@ Each phase ends with a check that a person can run.
 | 0 | Fixtures gathered; `skmtc:edge-cases` with 22 rules and the reference page | both | skmtc-generators#254 and skmtc#720 are merged |
 | 1 | The edge case list, and the three tests that read it | skmtc | A new id with no rule, no page entry or no core case fails CI |
 | 2 | Cake Shop Main in 3.0, 3.1 and 3.2, and its coverage test | skmtc | Core parses each with no issue; lint gives no result |
-| 3 | Cake Shop Enhanced for 3.0, 3.1 and 3.2 | skmtc | Lint results are the tagged sites; core's issues are those of the list |
+| 3 | Cake Shop Full for 3.0, 3.1 and 3.2 | skmtc | Lint results are the tagged sites; core's issues are those of the list |
 | 4 | Golden output and README block, for each generator | skmtc-generators | CI fails on a stale block or a changed output |
 | 5 | The table of generator by case | skmtc-generators | The docs page is written by a script, and CI fails when it is stale |
 | 6 | The third document, from the forms of the gathered fixtures; the fixtures go | both | `test-support/documents/` has only what the three Cake Shop documents cannot hold, with a reason for each file |
@@ -208,25 +208,27 @@ is done by hand as the twin.
 
 1. **Where the Cake Shop files and the list live.** A small package
    `@skmtc/cake-shop` in `skmtc/deno`. It exports the documents and the
-   list. It is beside core, so a parse decision and its Enhanced site change
+   list. It is beside core, so a parse decision and its Full site change
    in one PR, and generators pin it as they pin core.
 2. **The forms that parse cleanly and are hard for a generator.** A third
    document, and not entries of the edge case list. I had recommended ids
    in the same list.
 3. **The versions of Main.** 3.0, 3.1 and 3.2. I had recommended 3.1 alone.
-4. **Enhanced is Main plus one tagged site for each edge case.** As
+4. **Full is Main plus one tagged site for each edge case.** As
    recommended. Then one run shows that a removed schema does not damage
    the rest.
 
 5. **What happens to `test-support/coverage.openapi.json`** (2026-12-14).
    The Cake Shop documents replace it in phase 6, as recommended. It is
    the scorecard's "each schema form as a named component", which is what
-   Enhanced and the third document become.
+   Full and the third document become.
 
-6. **The names** (2026-12-14). The second document is Cake Shop Enhanced.
-   The third document is Cake Shop Names. I had recommended "Stress" for
-   the third. It also holds wire formats, enums and response forms, and
-   not only names: its README must say so.
+6. **The names** (2026-12-14). The second document is Cake Shop Full: the
+   first name in this plan was "Enhanced", and the branch
+   `cake-shop-full` renames it in the package. The
+   third document is Cake Shop Names. I had recommended "Stress" for the
+   third. It also holds wire formats, enums and response forms, and not
+   only names: its README must say so.
 
 ### Open
 

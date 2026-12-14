@@ -10,12 +10,12 @@ Status: Phases 1, 2 and 3 on `main` (2026-12-14). Phase 0 has one item open. Pha
 - [x] 2. The forms that are hard for a generator: a third document, and not
       entries of the list (2026-12-14)
 - [x] 3. The versions of Main: 3.0, 3.1 and 3.2 (2026-12-14)
-- [x] 4. Enhanced is Main plus one tagged site for each edge case
+- [x] 4. Full is Main plus one tagged site for each edge case
       (2026-12-14)
-- [ ] 5. The Cake Shop documents replace `coverage.openapi.json`
-      (recommended: yes, in phase 6).
-- [ ] 6. The names: Enhanced or Full for the second document, and a name
-      for the third.
+- [x] 5. The Cake Shop documents replace `coverage.openapi.json`, in
+      phase 6 (2026-12-14)
+- [x] 6. The names: Cake Shop Full for the second document, which was
+      "Enhanced" before, and Cake Shop Names for the third (2026-12-14)
 
 ## Phase 0: foundations
 
@@ -83,27 +83,27 @@ On `main`: skmtc#725, merged into the branch of skmtc#722 and then to
       of statuses is `4XX`, not `2XX`
 - [x] The pull request of phase 2 merged (skmtc#725, 2026-12-14)
 
-## Phase 3: Cake Shop Enhanced
+## Phase 3: Cake Shop Full
 
-- [x] A file of sites: `cake-shop/enhanced/sites.ts`, one for each id.
+- [x] A file of sites: `cake-shop/full/sites.ts`, one for each id.
       Core's record test takes the schema of each case from it
-- [x] The script that builds `enhanced.3.0.json`, `enhanced.3.1.json` and
-      `enhanced.3.2.json` from Main and the sites
-      (`deno task build-enhanced`). 31, 28 and 29 sites
+- [x] The script that builds `full.3.0.json`, `full.3.1.json` and
+      `full.3.2.json` from Main and the sites
+      (`deno task build-full`). 31, 28 and 29 sites
 - [x] Test: the built files are those in the repository
 - [x] Test: each result of `skmtc:edge-cases` is in a tagged site, and each
       site has the result of the rule of its case. A site can have the
       result of a second rule too
 - [x] Test: core reports the issues of the list at each such site, and no
       issue at any other place
-- [x] Test: the part of Enhanced that is Main parses as Main does
+- [x] Test: the part of Full that is Main parses as Main does
 - [x] skmtc#728 merged (2026-12-14)
-- [x] The `skmtc-lint` crate has a test that runs the rules on Enhanced
-      (`tests/cake_shop_enhanced.rs`). `skmtc-lint/fixtures/edge-cases/`
+- [x] The `skmtc-lint` crate has a test that runs the rules on Full
+      (`tests/cake_shop_full.rs`). `skmtc-lint/fixtures/edge-cases/`
       stays: it has the forms that are near a case and are none, which
-      Enhanced does not have
+      Full does not have
 - [x] The reference page has a table with the site of each case in
-      Enhanced, by rule. `verify-docs.ts` fails when a row does not have
+      Full, by rule. `verify-docs.ts` fails when a row does not have
       the sites of its rule
 
 ## Phase 4: generators on Main (skmtc-generators)
@@ -179,7 +179,7 @@ Main has three such operations (`getCakePhoto`, `uploadCakePhoto`,
 
 ## Phase 5: the table of generator by case (skmtc-generators)
 
-- [x] Each stock generator runs over Enhanced, one subject for each tagged
+- [x] Each stock generator runs over Full, one subject for each tagged
       site (skmtc-generators#270). It is a script of its own,
       `.scripts/edge-cases.ts`, and not a stage of the scorecard: the
       scorecard needs documents that CI does not have. It uses the
