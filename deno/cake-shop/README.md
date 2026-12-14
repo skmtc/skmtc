@@ -1,0 +1,61 @@
+# @skmtc/cake-shop
+
+The Cake Shop documents, and the list of OpenAPI edge cases that Skmtc
+decides.
+
+This package is private for now: it is not on JSR. The plan is
+`notes/plan-2026-12-14-cake-shop.md` at the root of the repository.
+
+## The edge case list
+
+`edge-cases.json` has one entry for each place where an OpenAPI document is
+not plain and core's parser has an answer. `edgeCases.ts` exports the list
+with its type.
+
+```ts
+import { edgeCases } from '@skmtc/cake-shop/edge-cases'
+```
+
+| Field | Contents |
+| --- | --- |
+| `id` | The name of the case |
+| `rule` | The rule of `skmtc:edge-cases` that finds the case, or `null` |
+| `title` | The case in a few words |
+| `versions` | The OpenAPI versions that have the case |
+| `rules` | What the OpenAPI specification says |
+| `practice` | What the authors of documents mean |
+| `reading` | Which of the two core follows: `rules`, `practice`, `neither` or `undecided` |
+| `issues` | The types of the parse issues that core reports |
+| `documents` | How many of 1,981 real documents have the case, or `null` |
+| `ticket` | The ticket that can change the reading, or `null`. An entry of each reading can have one |
+| `test` | The test file of core that states what core does |
+
+Two cases can have one rule. Example: four cases of a `type` beside one
+`$ref` have the rule `skmtc-type-beside-single-ref`.
+
+## What reads the list
+
+Each of these fails when it is not in step with the list:
+
+- `core/parse/openapiEdgeCases.test.ts` takes the text and the issues of
+  each case from the list, and has the schema and the result. It fails for
+  a case of the list that it does not have.
+- `skmtc-lint/tests/edge_case_list.rs` and `edgeCases.test.ts` here fail
+  when the rules of the linter are not the rules of the list.
+- `docs/verify-docs.ts` fails when `docs/reference/openapi-edge-cases.md`
+  does not have one entry for each rule.
+
+## Add a case
+
+1. Add the entry to `edge-cases.json`.
+2. Add the case to the test file that the entry names, with its `id`.
+3. If a document can be checked for the case, add the rule to
+   `skmtc-lint/src/rules/edge_cases.rs`, and its entry to the reference
+   page. If not, set `rule` to `null`.
+
+## The documents
+
+- **Cake Shop Main** is in `main/`, in OpenAPI 3.0, 3.1 and 3.2. It uses
+  each part of OpenAPI that Skmtc supports, and nothing else. Read
+  `main/README.md`.
+- Cake Shop Enhanced and the third document are not here yet.
