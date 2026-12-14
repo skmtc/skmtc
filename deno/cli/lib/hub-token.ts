@@ -13,6 +13,11 @@
  * The stored file is `{ "env": "<hub env>", "token": "..." }`, plus
  * `refreshToken` and `expiresAt` for an OAuth token, mode 0600. A stored
  * OAuth token that has expired is refreshed before it is used.
+ *
+ * `skmtc login --operator` adds `"operator": { "env", "token", "expiresAt" }`
+ * next to that login. The top level is always the everyday login, which every
+ * command uses. No command sends the operator token: skmtc-hub's operator
+ * scripts read it from the file. A file can hold the operator entry alone.
  */
 
 import * as v from 'valibot'
@@ -39,6 +44,24 @@ export type StoredAuth = {
   refreshToken?: string
   /** Epoch milliseconds; set for an OAuth token. */
   expiresAt?: number
+}
+
+/**
+ * The token of `skmtc login --operator`: `admin:control` alone, no refresh
+ * token, so it ends at `expiresAt`.
+ */
+export type OperatorAuth = {
+  /** The hub environment the token belongs to. */
+  env: HubEnv
+  token: string
+  /** Epoch milliseconds. */
+  expiresAt: number
+}
+
+/** What `~/.skmtc/auth.json` holds: the everyday login, the operator token, or both. */
+type AuthFile = {
+  login: StoredAuth | null
+  operator: OperatorAuth | null
 }
 
 /** Refresh a stored OAuth token this long before it expires. */
@@ -80,6 +103,15 @@ const legacyStoredAuthSchema = v.object({
   token: v.pipe(v.string(), v.minLength(1))
 })
 
+const operatorAuthSchema = v.object({
+  env: v.picklist(HUB_ENVS),
+  token: v.pipe(v.string(), v.minLength(1)),
+  expiresAt: v.number()
+})
+
+/** The `operator` entry of the file; the everyday login is read on its own. */
+const operatorEntrySchema = v.object({ operator: operatorAuthSchema })
+
 const toStoredAuth = (value: unknown): StoredAuth | null => {
   const current = v.safeParse(storedAuthSchema, value)
   if (current.success) return current.output
@@ -92,17 +124,52 @@ const toStoredAuth = (value: unknown): StoredAuth | null => {
 }
 
 /**
- * Read `~/.skmtc/auth.json`. Returns `null` when the file is missing,
- * unparseable, or not the expected shape — a broken file behaves like
- * "not logged in" rather than crashing every command.
+ * A top-level login with an expiry and no refresh token is an operator token
+ * that a CLI before the `operator` entry stored there. It is no everyday
+ * login: a PAT has no expiry, and a browser sign-in has a refresh token.
  */
-export const readStoredAuth = (): StoredAuth | null => {
-  try {
-    const contents = Deno.readTextFileSync(toAuthFilePath())
-    return toStoredAuth(JSON.parse(contents))
-  } catch {
-    return null
+const toTopLevelOperator = (login: StoredAuth | null): OperatorAuth | null =>
+  login && login.refreshToken === undefined && login.expiresAt !== undefined
+    ? { env: login.env, token: login.token, expiresAt: login.expiresAt }
+    : null
+
+const NO_AUTH: AuthFile = { login: null, operator: null }
+
+const toAuthFile = (value: unknown): AuthFile => {
+  const topLevel = toStoredAuth(value)
+  const entry = v.safeParse(operatorEntrySchema, value)
+  const topLevelOperator = toTopLevelOperator(topLevel)
+
+  return {
+    login: topLevelOperator ? null : topLevel,
+    operator: entry.success ? entry.output.operator : topLevelOperator
   }
+}
+
+/**
+ * Read `~/.skmtc/auth.json`. A file that is missing, unparseable, or not the
+ * expected shape holds nothing — a broken file behaves like "not logged in"
+ * rather than crashing every command. A broken `operator` entry does not
+ * hide the everyday login.
+ */
+const readAuthFile = (): AuthFile => {
+  try {
+    return toAuthFile(JSON.parse(Deno.readTextFileSync(toAuthFilePath())))
+  } catch {
+    return NO_AUTH
+  }
+}
+
+/** The everyday login of `~/.skmtc/auth.json`, or `null` when there is none. */
+export const readStoredAuth = (): StoredAuth | null => readAuthFile().login
+
+/**
+ * The operator token of `~/.skmtc/auth.json`, while it is still valid.
+ * `null` when there is none or its hour is over: nothing can renew it.
+ */
+export const readOperatorAuth = (now: () => number = Date.now): OperatorAuth | null => {
+  const { operator } = readAuthFile()
+  return operator && operator.expiresAt > now() ? operator : null
 }
 
 /**
@@ -112,12 +179,13 @@ export const readStoredAuth = (): StoredAuth | null => {
  * read-only `auth.json` is still replaced. The explicit `chmod` covers a
  * umask that loosens the `mode` option.
  */
-export const writeStoredAuth = (auth: StoredAuth): string => {
+const writeAuthFile = ({ login, operator }: AuthFile): string => {
   const filePath = toAuthFilePath()
   const tempPath = `${filePath}.${Deno.pid}.tmp`
+  const contents = { ...login, ...(operator ? { operator } : {}) }
 
   Deno.mkdirSync(dirname(filePath), { recursive: true })
-  Deno.writeTextFileSync(tempPath, `${JSON.stringify(auth, null, 2)}\n`, {
+  Deno.writeTextFileSync(tempPath, `${JSON.stringify(contents, null, 2)}\n`, {
     mode: 0o600
   })
   Deno.chmodSync(tempPath, 0o600)
@@ -125,6 +193,17 @@ export const writeStoredAuth = (auth: StoredAuth): string => {
 
   return filePath
 }
+
+/**
+ * Store `auth` as the everyday login. Returns the file path. The operator
+ * token in the file stays while it is valid, and is dropped after its hour.
+ */
+export const writeStoredAuth = (auth: StoredAuth): string =>
+  writeAuthFile({ login: auth, operator: readOperatorAuth() })
+
+/** Store `operator` next to the everyday login, which stays as it is. */
+export const writeOperatorAuth = (operator: OperatorAuth): string =>
+  writeAuthFile({ login: readStoredAuth(), operator })
 
 /**
  * A lock older than this belongs to a process that died, and is taken over.
@@ -200,7 +279,7 @@ export const withAuthLock = async <T>(
   }
 }
 
-/** Delete the stored credential. Returns whether a file was removed. */
+/** Delete the stored file: the everyday login and the operator token. Returns whether a file was removed. */
 export const deleteStoredAuth = (): boolean => {
   try {
     Deno.removeSync(toAuthFilePath())

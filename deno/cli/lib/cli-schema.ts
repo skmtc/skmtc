@@ -576,7 +576,7 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
       {
         flag: '--operator',
         description:
-          'Sign in for operator access (admin:control) alone, for a platform admin. It replaces the stored login and ends after one hour.'
+          'Sign in for operator access (admin:control) alone, for a platform admin. The token is stored next to the login, which stays, and ends after one hour.'
       },
       {
         flag: '--env <env>',

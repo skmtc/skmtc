@@ -32,7 +32,7 @@ import {
   checkAnchorsCoverage,
   checkAnchorsStaleness
 } from '@/lib/doctor-anchors.ts'
-import { maskToken, readStoredAuth, toAuthFilePath } from '@/lib/hub-token.ts'
+import { maskToken, readOperatorAuth, readStoredAuth, toAuthFilePath } from '@/lib/hub-token.ts'
 import { Jsr } from '@/lib/jsr.ts'
 import type { JsrPkgMetaVersions } from '@/lib/jsr.ts'
 import { EnvVariableError } from '@/lib/env.ts'
@@ -441,8 +441,14 @@ const checkHubAuth = (): Check => {
   }
 
   const stored = readStoredAuth()
+  // With a clock at 0 no token has expired: the entry itself, valid or not.
+  const operatorEntry = readOperatorAuth(() => 0)
+  const operator = readOperatorAuth()
+  const operatorNote = operator
+    ? ` Operator token for ${operator.env} (token ${maskToken(operator.token)}), valid until ${toClockTime(operator.expiresAt)}.`
+    : ''
 
-  if (stored === null) {
+  if (stored === null && operatorEntry === null) {
     return {
       id: 'hub-auth',
       status: 'warning',
@@ -452,13 +458,25 @@ const checkHubAuth = (): Check => {
     }
   }
 
+  if (stored === null) {
+    return {
+      id: 'hub-auth',
+      status: 'skipped',
+      message: `No everyday login in ${authPath} — \`skmtc login\` stores one.${operatorNote || ' Its operator token has expired.'}`,
+      data: { authPath }
+    }
+  }
+
   return {
     id: 'hub-auth',
     status: 'ok',
-    message: `Stored hub credential for ${stored.env} (token ${maskToken(stored.token)}).`,
+    message: `Stored hub credential for ${stored.env} (token ${maskToken(stored.token)}).${operatorNote}`,
     data: { authPath, env: stored.env }
   }
 }
+
+const toClockTime = (epochMs: number): string =>
+  new Date(epochMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
 /**
  * `createBundle` runs `deno bundle -o` — the esbuild-based `deno

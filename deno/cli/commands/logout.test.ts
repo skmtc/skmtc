@@ -4,11 +4,14 @@ import { withEnv } from '@/tests/mocks/env.mock.ts'
 import {
   HubTokenRejectedError,
   isRejectedLogin,
+  readOperatorAuth,
   readStoredAuth,
+  toAuthFilePath,
+  writeOperatorAuth,
   writeStoredAuth
 } from '@/lib/hub-token.ts'
 import { logout } from '@/commands/logout.ts'
-import { replaceStoredAuth } from '@/commands/login.tsx'
+import { replaceStoredAuth, storeOperatorAuth } from '@/commands/login.tsx'
 import { DeviceLoginError } from '@/lib/device-login.ts'
 
 const withTempHome = async (fn: () => Promise<void>): Promise<void> => {
@@ -85,16 +88,48 @@ Deno.test('logout - a stored PAT is deleted without a request', async () => {
   })
 })
 
-// Identity cannot revoke a JWT access token, and an operator login has only that.
-Deno.test('logout - an operator login is deleted and reported as not revocable', async () => {
+// Identity cannot revoke a JWT access token, and an operator token is only that.
+Deno.test('logout - an operator token alone is deleted and reported as not revocable', async () => {
   await withTempHome(async () => {
-    writeStoredAuth({ env: 'local', token: 'operator', expiresAt: Date.now() + 60_000 })
+    const expiresAt = Date.now() + 60_000
+    writeOperatorAuth({ env: 'local', token: 'operator', expiresAt })
     const fetchStub = stub(globalThis, 'fetch', () => Promise.reject(new Error('no request')))
 
     try {
-      assertEquals(await logout(), { removed: true, revoked: 'not-revocable' })
+      assertEquals(await logout(), {
+        removed: true,
+        revoked: 'not-revocable',
+        operatorUntil: expiresAt
+      })
       assertEquals(fetchStub.calls.length, 0)
-      assertEquals(readStoredAuth(), null)
+      assertEquals(readOperatorAuth(), null)
+    } finally {
+      fetchStub.restore()
+    }
+  })
+})
+
+Deno.test('logout - with both stored, revokes the everyday sign-in and deletes both', async () => {
+  await withTempHome(async () => {
+    const expiresAt = Date.now() + 60_000
+    writeStoredAuth(oauthLogin)
+    writeOperatorAuth({ env: 'local', token: 'operator', expiresAt })
+    const revoked: (string | null)[] = []
+    const fetchStub = stub(globalThis, 'fetch', (_input, init) => {
+      const body = init?.body
+      if (body instanceof URLSearchParams) revoked.push(body.get('token'))
+      return Promise.resolve(new Response(null, { status: 200 }))
+    })
+
+    try {
+      assertEquals(await logout(), {
+        removed: true,
+        revoked: 'revoked',
+        operatorUntil: expiresAt
+      })
+      // The operator token is never sent to the revoke endpoint.
+      assertEquals(revoked, ['refresh-1'])
+      assertEquals([readStoredAuth(), readOperatorAuth()], [null, null])
     } finally {
       fetchStub.restore()
     }
@@ -123,28 +158,79 @@ Deno.test('replaceStoredAuth - revokes the replaced sign-in', async () => {
   })
 })
 
-// Identity cannot revoke an operator token, so the user learns until when it works.
-Deno.test('replaceStoredAuth - a replaced operator login is reported, not revoked', async () => {
-  await withTempHome(async () => {
-    writeStoredAuth({ env: 'local', token: 'operator', expiresAt: Date.now() + 60_000 })
-    const fetchStub = stub(globalThis, 'fetch', () => Promise.reject(new Error('no request')))
-    const errors: string[] = []
-    const errorStub = stub(console, 'error', (message: string) => {
-      errors.push(message)
-    })
+// A CLI before the `operator` entry stored the operator token as the login.
+// A new everyday login moves it to `operator`; it is not replaced, so nothing is reported.
+Deno.test(
+  'replaceStoredAuth - an operator token at the top level moves to the operator entry',
+  async () => {
+    await withTempHome(async () => {
+      const operator = {
+        env: 'local' as const,
+        token: 'operator',
+        expiresAt: Date.now() + 60_000
+      }
+      Deno.mkdirSync(toAuthFilePath().replace(/auth\.json$/, ''), {
+        recursive: true
+      })
+      Deno.writeTextFileSync(toAuthFilePath(), JSON.stringify(operator))
+      const fetchStub = stub(globalThis, 'fetch', () => Promise.reject(new Error('no request')))
+      const errors: string[] = []
+      const errorStub = stub(console, 'error', (message: string) => {
+        errors.push(message)
+      })
 
-    try {
-      await replaceStoredAuth({ env: 'local', token: 'skmtc_pat' })
-      assertEquals(fetchStub.calls.length, 0)
-      assertEquals(errors.length, 1)
-      assertEquals(errors[0].startsWith('The replaced operator token cannot be revoked.'), true)
-      assertEquals(readStoredAuth(), { env: 'local', token: 'skmtc_pat' })
-    } finally {
-      errorStub.restore()
-      fetchStub.restore()
-    }
-  })
-})
+      try {
+        await replaceStoredAuth({ env: 'local', token: 'skmtc_pat' })
+        assertEquals(fetchStub.calls.length, 0)
+        assertEquals(errors, [])
+        assertEquals(JSON.parse(Deno.readTextFileSync(toAuthFilePath())), {
+          env: 'local',
+          token: 'skmtc_pat',
+          operator
+        })
+      } finally {
+        errorStub.restore()
+        fetchStub.restore()
+      }
+    })
+  }
+)
+
+// Identity cannot revoke an operator token, so the user learns until when the old one works.
+Deno.test(
+  'storeOperatorAuth - a replaced valid operator token is reported, and nothing is revoked',
+  async () => {
+    await withTempHome(async () => {
+      writeStoredAuth(oauthLogin)
+      writeOperatorAuth({
+        env: 'local',
+        token: 'operator-1',
+        expiresAt: Date.now() + 60_000
+      })
+      const fetchStub = stub(globalThis, 'fetch', () => Promise.reject(new Error('no request')))
+      const errors: string[] = []
+      const errorStub = stub(console, 'error', (message: string) => {
+        errors.push(message)
+      })
+
+      try {
+        await storeOperatorAuth({
+          env: 'local',
+          token: 'operator-2',
+          expiresAt: Date.now() + 120_000
+        })
+        assertEquals(fetchStub.calls.length, 0)
+        assertEquals(errors.length, 1)
+        assertEquals(errors[0].startsWith('The replaced operator token cannot be revoked.'), true)
+        assertEquals(readStoredAuth(), oauthLogin)
+        assertEquals(readOperatorAuth()?.token, 'operator-2')
+      } finally {
+        errorStub.restore()
+        fetchStub.restore()
+      }
+    })
+  }
+)
 
 Deno.test('isRejectedLogin - only a refused token or grant tells the user to log out', () => {
   assertEquals(

@@ -5,16 +5,22 @@
  * the token stops working everywhere, not only on this machine. The file is
  * deleted either way; when the revoke fails, the output says so and points
  * to Settings > Connected apps. A stored PAT is only deleted: revoke it in
- * the hub's token settings. An operator login (`skmtc login --operator`) has
- * no refresh token, and identity cannot revoke its JWT access token, so it
- * is only deleted and stays valid until it expires.
+ * the hub's token settings. An operator token (`skmtc login --operator`),
+ * stored next to the login, has no refresh token, and identity cannot revoke
+ * its JWT access token, so it is only deleted and stays valid until it
+ * expires.
  *
  * Idempotent: exits 0 (and emits `{ "type": "logged-out" }` under
  * `--json`) whether or not a token was stored. `--token` flags and
  * `$SKMTC_HUB_TOKEN` are the caller's to manage.
  */
 
-import { deleteStoredAuth, readStoredAuth, withAuthLock } from '@/lib/hub-token.ts'
+import {
+  deleteStoredAuth,
+  readOperatorAuth,
+  readStoredAuth,
+  withAuthLock
+} from '@/lib/hub-token.ts'
 import { revokeRefreshToken } from '@/lib/device-login.ts'
 import { HUB_HOSTS } from '@/lib/hub-env.ts'
 import { resolveOutputFormat } from '@/lib/strict-mode.ts'
@@ -23,7 +29,15 @@ type RenderLogoutArgs = {
   jsonFlag?: boolean
 }
 
+/** `not-revocable`: the file held a valid operator token and no login to revoke. */
 type Revoked = 'revoked' | 'not-applicable' | 'not-revocable' | 'failed'
+
+type LogoutResult = {
+  removed: boolean
+  revoked: Revoked
+  /** Set when a valid operator token was deleted: it works until this time (epoch milliseconds). */
+  operatorUntil?: number
+}
 
 /**
  * The stderr notice for a deleted operator token that still works: identity
@@ -38,15 +52,13 @@ export const toOperatorTokenNotice = (subject: string, expiresAt: number): strin
  * Revoke and delete under the auth lock, so a refresh in another command
  * cannot write a new auth.json after the delete.
  */
-export const logout = (): Promise<{ removed: boolean; revoked: Revoked }> =>
+export const logout = (): Promise<LogoutResult> =>
   withAuthLock(async () => {
     const stored = readStoredAuth()
+    const operator = readOperatorAuth()
 
     const revoked: Revoked = await (async () => {
-      if (stored && !stored.refreshToken && stored.expiresAt !== undefined) {
-        return stored.expiresAt > Date.now() ? 'not-revocable' : 'not-applicable'
-      }
-      if (!stored?.refreshToken) return 'not-applicable'
+      if (!stored?.refreshToken) return !stored && operator ? 'not-revocable' : 'not-applicable'
       try {
         await revokeRefreshToken({ env: stored.env, refreshToken: stored.refreshToken })
         return 'revoked'
@@ -55,19 +67,23 @@ export const logout = (): Promise<{ removed: boolean; revoked: Revoked }> =>
       }
     })()
 
-    return { removed: deleteStoredAuth(), revoked }
+    return {
+      removed: deleteStoredAuth(),
+      revoked,
+      ...(operator ? { operatorUntil: operator.expiresAt } : {})
+    }
   })
 
 export const renderLogout = async ({ jsonFlag }: RenderLogoutArgs): Promise<void> => {
   const stored = readStoredAuth()
-  const { removed, revoked } = await logout()
+  const { removed, revoked, operatorUntil } = await logout()
 
   if (resolveOutputFormat({ jsonFlag }) === 'json') {
     console.log(JSON.stringify({ type: 'logged-out', removed, revoked }, null, 2))
   } else {
     console.log(removed ? 'Logged out — stored token deleted.' : 'Logged out — no stored token.')
-    if (revoked === 'not-revocable' && stored?.expiresAt !== undefined) {
-      console.error(toOperatorTokenNotice('The operator token', stored.expiresAt))
+    if (operatorUntil !== undefined) {
+      console.error(toOperatorTokenNotice('The operator token', operatorUntil))
     }
     if (revoked === 'failed' && stored) {
       console.error(

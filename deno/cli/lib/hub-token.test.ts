@@ -5,6 +5,7 @@ import { stub } from '@std/testing/mock'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
 import {
   deleteStoredAuth,
+  readOperatorAuth,
   readStoredAuth,
   resolveHubAuth,
   resolveHubTarget,
@@ -12,6 +13,7 @@ import {
   toFreshStoredAuth,
   validateHubToken,
   withAuthLock,
+  writeOperatorAuth,
   writeStoredAuth
 } from '@/lib/hub-token.ts'
 import { DeviceLoginError } from '@/lib/device-login.ts'
@@ -479,5 +481,152 @@ Deno.test('withAuthLock - a lock held by another command fails as a DeviceLoginE
     )
     assertEquals(error.code, 'auth_locked')
     assertEquals(ran, [])
+  })
+})
+
+/** `~/.skmtc/auth.json` as it is on disk. */
+const readAuthJson = (): unknown => JSON.parse(Deno.readTextFileSync(toAuthFilePath()))
+
+const writeAuthJson = (value: unknown): void => {
+  Deno.mkdirSync(dirname(toAuthFilePath()), { recursive: true })
+  Deno.writeTextFileSync(toAuthFilePath(), JSON.stringify(value))
+}
+
+const everyday = {
+  env: 'production' as const,
+  token: 'access',
+  refreshToken: 'r1',
+  expiresAt: 9e15
+}
+const operator = {
+  env: 'production' as const,
+  token: 'operator',
+  expiresAt: 9e15
+}
+
+Deno.test(
+  'writeOperatorAuth - stores the operator token next to the everyday login, which stays as it is',
+  async () => {
+    await withIsolatedEnv(() => {
+      writeStoredAuth(everyday)
+
+      writeOperatorAuth(operator)
+
+      assertEquals(readAuthJson(), { ...everyday, operator })
+      assertEquals(readStoredAuth(), everyday)
+      assertEquals(readOperatorAuth(), operator)
+    })
+  }
+)
+
+// The trap: every command reads the top level as its login. An operator token
+// there (`admin:control` alone) makes each one fail with a 403 for an hour.
+Deno.test(
+  'writeOperatorAuth - with no everyday login, the file holds the operator entry alone',
+  async () => {
+    await withIsolatedEnv(async () => {
+      writeOperatorAuth(operator)
+
+      assertEquals(readAuthJson(), { operator })
+      assertEquals(readStoredAuth(), null)
+      assertEquals((await resolveHubAuth()).token, undefined)
+    })
+  }
+)
+
+Deno.test(
+  'writeStoredAuth - drops an operator entry whose hour is over, and keeps one that is valid',
+  async () => {
+    await withIsolatedEnv(() => {
+      writeAuthJson({
+        ...everyday,
+        operator: { ...operator, expiresAt: Date.now() - 1 }
+      })
+      assertEquals(readOperatorAuth(), null)
+
+      writeStoredAuth({ ...everyday, token: 'access-2' })
+      assertEquals(readAuthJson(), { ...everyday, token: 'access-2' })
+
+      writeOperatorAuth(operator)
+      writeStoredAuth({ ...everyday, token: 'access-3' })
+      assertEquals(readAuthJson(), { ...everyday, token: 'access-3', operator })
+    })
+  }
+)
+
+// The trap: a refresh builds the new login from the token response, which has
+// no operator entry. Written as it is, each hourly refresh would delete the
+// operator token.
+Deno.test('toFreshStoredAuth - a refresh keeps the operator entry', async () => {
+  await withIsolatedEnv(async () => {
+    writeAuthJson({ ...everyday, expiresAt: 0, operator })
+    const fetchStub = stub(globalThis, 'fetch', () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            access_token: 'access-2',
+            refresh_token: 'r2',
+            expires_in: 3600
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+    )
+
+    try {
+      const fresh = await toFreshStoredAuth({ ...everyday, expiresAt: 0 }, () => 0)
+
+      assertEquals(fresh.token, 'access-2')
+      assertEquals(readStoredAuth()?.refreshToken, 'r2')
+      assertEquals(readOperatorAuth(), operator)
+    } finally {
+      fetchStub.restore()
+    }
+  })
+})
+
+// A CLI before the `operator` entry stored the operator token as the login.
+Deno.test('readStoredAuth - an operator token at the top level is no everyday login', async () => {
+  await withIsolatedEnv(() => {
+    writeAuthJson(operator)
+
+    assertEquals(readStoredAuth(), null)
+    assertEquals(readOperatorAuth(), operator)
+  })
+})
+
+Deno.test(
+  'readStoredAuth - a PAT and a browser sign-in at the top level are everyday logins',
+  async () => {
+    await withIsolatedEnv(() => {
+      writeAuthJson({ env: 'production', token: 'skmtc_pat' })
+      assertEquals(readStoredAuth(), { env: 'production', token: 'skmtc_pat' })
+      assertEquals(readOperatorAuth(), null)
+
+      writeAuthJson(everyday)
+      assertEquals(readStoredAuth(), everyday)
+      assertEquals(readOperatorAuth(), null)
+    })
+  }
+)
+
+Deno.test('readStoredAuth - a broken operator entry does not hide the everyday login', async () => {
+  await withIsolatedEnv(() => {
+    writeAuthJson({ ...everyday, operator: { token: 42 } })
+
+    assertEquals(readStoredAuth(), everyday)
+    assertEquals(readOperatorAuth(), null)
+  })
+})
+
+Deno.test('deleteStoredAuth - deletes the everyday login and the operator entry', async () => {
+  await withIsolatedEnv(() => {
+    writeStoredAuth(everyday)
+    writeOperatorAuth(operator)
+
+    assertEquals(deleteStoredAuth(), true)
+    assertEquals([readStoredAuth(), readOperatorAuth()], [null, null])
   })
 })
