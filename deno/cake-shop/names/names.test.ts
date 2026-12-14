@@ -66,6 +66,41 @@ Deno.test('a form that Main has is not a form of Names', () => {
   )
 })
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The keys of each `properties` map of a document, by the place of the map. */
+const toPropertyKeys = (value: unknown, path: string[] = []): Record<string, string[]> => {
+  if (Array.isArray(value)) {
+    return Object.assign(
+      {},
+      ...value.map((item, index) => toPropertyKeys(item, [...path, `${index}`]))
+    )
+  }
+
+  if (!isRecord(value)) {
+    return {}
+  }
+
+  const own = isRecord(value.properties)
+    ? { [path.join('/')]: Object.keys(value.properties).sort() }
+    : {}
+
+  return Object.assign(
+    own,
+    ...Object.entries(value).map(([key, child]) => toPropertyKeys(child, [...path, key]))
+  )
+}
+
+// The 3.0 document is the 3.1 document through a converter. The converter
+// read a property key as a keyword, and removed the property (skmtc#734).
+Deno.test('the 3.0 document has each property of the 3.1 document', async () => {
+  const schemas30 = toPropertyKeys(await read('names.3.0.json'))
+  const schemas31 = toPropertyKeys(await read('names.3.1.json'))
+
+  assertEquals(schemas30, schemas31)
+})
+
 for (const version of VERSIONS) {
   Deno.test(`Names ${version} has one tagged schema or operation for each form`, async () => {
     const tagged = toTaggedForms(await read(`names.${version}.json`))

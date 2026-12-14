@@ -374,7 +374,7 @@ const modelForms: ModelForm[] = [
     title: 'A property has the key `$ref`',
     why: 'The key is the word that OpenAPI uses for a reference, and it is no name that code can have.',
     subject: 'Pointer',
-    schemas: { Pointer: object({ $ref: { type: 'string', format: 'uri' }, $id: text }) }
+    schemas: { Pointer: object({ $ref: { type: 'string', format: 'uri' }, $anchor: text }) }
   },
   {
     kind: 'model',

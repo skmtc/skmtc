@@ -81,9 +81,11 @@ of the generators is, when it is not here.
 | `formsInMain`   | A form that Cake Shop Main has, such as a map property. A plain part of OpenAPI that Skmtc supports is in Main |
 | `formsNotValid` | A form that makes a document not valid, such as one parameter two times. `spectral:oas` has a result for it    |
 
-A property with the key `const` is not in `Keywords`.
-`@skmtc/openapi-down-convert` reads that key as the keyword `const`, and
-writes `enum` for it in the 3.0 document.
+A property with the key `const` is not in `Keywords`, and no schema has a
+property with the key `$id`. `@skmtc/openapi-down-convert` reads such a key
+as a keyword, and the 3.0 document loses the property (skmtc#734).
+`names.test.ts` fails when the 3.0 document does not have each property of
+the 3.1 document.
 
 ## The tests that define it
 

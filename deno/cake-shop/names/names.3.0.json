@@ -664,6 +664,9 @@
           "$ref": {
             "type": "string",
             "format": "uri"
+          },
+          "$anchor": {
+            "type": "string"
           }
         }
       },

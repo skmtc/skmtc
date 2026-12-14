@@ -665,7 +665,7 @@
             "type": "string",
             "format": "uri"
           },
-          "$id": {
+          "$anchor": {
             "type": "string"
           }
         }
