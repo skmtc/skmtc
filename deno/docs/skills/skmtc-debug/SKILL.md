@@ -264,6 +264,26 @@ depth. Each `INVALID_DEPENDENCY_REF` message names the root error
 
 Full reference: [`reference/error-codes.md`](../../reference/error-codes.md).
 
+### Look up the standard answer before you investigate
+
+An issue, or output that is not what the document says, is often a
+known edge case. Skmtc has a decided behavior for each one. Look there
+first:
+
+- [`reference/openapi-edge-cases.md`](../../reference/openapi-edge-cases.md)
+  has one entry for each edge case: what Skmtc does, the reason, and
+  the change to the document that removes it. An entry with a parse
+  issue names the issue type, so search the page for it. Some edge
+  cases give no issue: search for the keyword too.
+- [`skmtc lint`](../../reference/cli/lint.md#the-skmtcedge-cases-ruleset)
+  with the ruleset `skmtc:edge-cases` finds the edge cases of a
+  document before a run. Each rule has the name of its entry on the
+  page.
+- [`reference/openapi-support.md`](../../reference/openapi-support.md)
+  lists the parts of OpenAPI that Skmtc reads with no loss. A part on
+  that page that is lost in a run is a bug of core or of the
+  generator, and not of the document.
+
 ## 6. Common failure scenarios with diagnostic paths
 
 ### Scenario A: No output for an operation
