@@ -12,9 +12,9 @@
  *                                  (the `gh` pattern), for CI.
  *   - `skmtc login --operator`     browser sign-in for `admin:control` alone,
  *                                  for a platform admin. It always starts a
- *                                  new sign-in and replaces the stored login.
- *                                  The token has no refresh token and ends
- *                                  after one hour.
+ *                                  new sign-in. The token is stored next to
+ *                                  the login, which stays as it is. It has no
+ *                                  refresh token and ends after one hour.
  *   - `--env <env>`                production (default), staging or local.
  *   - `--json`                     one JSON object per line: the device code
  *                                  (`{ "type": "device-code", ... }`), then
@@ -36,12 +36,15 @@ import {
 import {
   isRejectedLogin,
   maskToken,
+  type OperatorAuth,
   readHubEnvVariable,
+  readOperatorAuth,
   readStoredAuth,
   type StoredAuth,
   toFreshStoredAuth,
   validateHubToken,
   withAuthLock,
+  writeOperatorAuth,
   writeStoredAuth
 } from '@/lib/hub-token.ts'
 import {
@@ -71,7 +74,7 @@ type LoginResult = {
   type: 'logged-in'
   env: HubEnv
   handle: string
-  /** Set for `--operator`: the token ends at this time (epoch milliseconds). */
+  /** Set while an operator token is stored: it ends at this time (epoch milliseconds). */
   operatorUntil?: number
 }
 
@@ -133,9 +136,8 @@ type DeviceLoginResult = {
 }
 
 /**
- * A stored login with no refresh token whose token has expired: an operator
- * sign-in after its hour. Nothing can renew it, so `skmtc login` signs in
- * again instead of reporting it.
+ * A stored login with no refresh token whose token has expired. Nothing can
+ * renew it, so `skmtc login` signs in again instead of reporting it.
  */
 export const hasEnded = (stored: StoredAuth, now: () => number = Date.now): boolean =>
   stored.refreshToken === undefined && stored.expiresAt !== undefined && stored.expiresAt <= now()
@@ -143,8 +145,8 @@ export const hasEnded = (stored: StoredAuth, now: () => number = Date.now): bool
 /**
  * Store `auth`, replacing the stored login. The replaced login's refresh
  * token is revoked, so a copy of the old file cannot keep the sign-in alive.
- * A failed revoke does not stop the login; it is reported on stderr. A
- * replaced operator login cannot be revoked: stderr says until when it works.
+ * A failed revoke does not stop the login; it is reported on stderr. The
+ * operator token in the file stays.
  */
 export const replaceStoredAuth = async (auth: StoredAuth): Promise<void> => {
   // Under the lock, so a refresh in another command cannot overwrite the new login.
@@ -153,14 +155,6 @@ export const replaceStoredAuth = async (auth: StoredAuth): Promise<void> => {
     writeStoredAuth(auth)
     return Promise.resolve(current)
   })
-
-  // An operator login has no refresh token, and identity cannot revoke its token.
-  if (previous && !previous.refreshToken && previous.expiresAt !== undefined) {
-    if (previous.expiresAt > Date.now()) {
-      console.error(toOperatorTokenNotice('The replaced operator token', previous.expiresAt))
-    }
-    return
-  }
 
   if (!previous?.refreshToken || previous.refreshToken === auth.refreshToken) return
 
@@ -172,7 +166,29 @@ export const replaceStoredAuth = async (auth: StoredAuth): Promise<void> => {
   })
 }
 
-/** Run the browser sign-in, store the token and return the handle. */
+/**
+ * Store `operator` next to the everyday login, which stays as it is: nothing
+ * is revoked. A valid operator token that it replaces cannot be revoked, so
+ * stderr says until when that one works.
+ */
+export const storeOperatorAuth = async (operator: OperatorAuth): Promise<void> => {
+  // Under the lock, so a refresh in another command cannot write the file without the new entry.
+  const previous = await withAuthLock(() => {
+    const current = readOperatorAuth()
+    writeOperatorAuth(operator)
+    return Promise.resolve(current)
+  })
+
+  if (previous && previous.token !== operator.token) {
+    console.error(toOperatorTokenNotice('The replaced operator token', previous.expiresAt))
+  }
+}
+
+/**
+ * Run the browser sign-in, store the token and return the handle. With the
+ * operator scope the token goes into the `operator` entry; any other scope
+ * replaces the everyday login.
+ */
 export const deviceLogin = async ({
   env,
   onCode,
@@ -188,14 +204,34 @@ export const deviceLogin = async ({
     token: tokens.accessToken
   })
 
-  await replaceStoredAuth({
-    env,
-    token: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresAt: tokens.expiresAt
-  })
+  if (scope === CLI_OPERATOR_SCOPE) {
+    await storeOperatorAuth({ env, token: tokens.accessToken, expiresAt: tokens.expiresAt })
+  } else {
+    await replaceStoredAuth({
+      env,
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresAt: tokens.expiresAt
+    })
+  }
 
   return { handle, expiresAt: tokens.expiresAt }
+}
+
+type CheckedLogin = {
+  handle: string
+  /** The token the hub accepted: the stored one, or its refresh. */
+  token: string
+}
+
+/** Refresh the stored login when it has expired, and ask the hub whose it is. */
+const checkStoredLogin = async (stored: StoredAuth): Promise<CheckedLogin> => {
+  const fresh = await toFreshStoredAuth(stored)
+  const handle = await validateHubToken({
+    origin: HUB_HOSTS[stored.env].api,
+    token: fresh.token
+  })
+  return { handle, token: fresh.token }
 }
 
 const fail = (error: unknown): never => {
@@ -212,7 +248,9 @@ export const renderLogin = async ({
   const format = resolveOutputFormat({ jsonFlag })
   // Without --env, the whoami answers for the stored login's environment.
   const stored = readStoredAuth()
-  const env = envFlag ?? readHubEnvVariable() ?? stored?.env ?? DEFAULT_HUB_ENV
+  const storedOperator = readOperatorAuth()
+  const env =
+    envFlag ?? readHubEnvVariable() ?? stored?.env ?? storedOperator?.env ?? DEFAULT_HUB_ENV
   const origin = HUB_HOSTS[env].api
 
   if (withToken && operator) {
@@ -249,25 +287,26 @@ export const renderLogin = async ({
   }
 
   // Already logged in to this environment → report status instead of signing
-  // in again. Re-login is `skmtc logout` first. `--operator` always signs in,
-  // and an operator login whose hour is over signs in again.
+  // in again. Re-login is `skmtc logout` first. `--operator` always signs in.
+  // An operator token alone is no login, so a file with only that signs in,
+  // and so does a login that has expired and has no refresh token.
   if (!operator && stored && stored.env === env && !hasEnded(stored)) {
-    try {
-      const fresh = await toFreshStoredAuth(stored)
-      const handle = await validateHubToken({ origin, token: fresh.token })
-      printLoginResult(
-        { type: 'logged-in', env, handle },
-        { format, tokenLast4: maskToken(fresh.token) }
-      )
-      Deno.exit(0)
-    } catch (error) {
+    // The exit is outside a `try`, so only a failed check reaches the `catch`.
+    const checked = await checkStoredLogin(stored).catch((error: unknown) => {
       console.error(
         isRejectedLogin(error)
           ? toRejectedStoredLoginMessage(env)
           : `Could not check the stored login: ${error instanceof Error ? error.message : String(error)}`
       )
-      Deno.exit(1)
-    }
+      return Deno.exit(1)
+    })
+    const operatorUntil =
+      storedOperator?.env === env ? { operatorUntil: storedOperator.expiresAt } : {}
+    printLoginResult(
+      { type: 'logged-in', env, handle: checked.handle, ...operatorUntil },
+      { format, tokenLast4: maskToken(checked.token) }
+    )
+    Deno.exit(0)
   }
 
   try {

@@ -29,7 +29,7 @@ const NO_INPUT_DESC = NO_INPUT_DESCRIPTION
 const JSON_DESC = JSON_DESCRIPTION
 const ENV_DESC = ENV_DESCRIPTION
 const OPERATOR_DESC =
-  'Sign in for operator access (admin:control) alone, for a platform admin. It replaces the stored login and ends after one hour.'
+  'Sign in for operator access (admin:control) alone, for a platform admin. The token is stored next to the login, which stays, and ends after one hour.'
 const FORCE_DESC =
   'Replace a generator that is already cloned: delete its folder and its edits, and clone the published version again.'
 

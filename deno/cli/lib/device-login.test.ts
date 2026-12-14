@@ -9,8 +9,8 @@ import {
   refreshTokens,
   requestDeviceCode
 } from '@/lib/device-login.ts'
-import { readStoredAuth } from '@/lib/hub-token.ts'
-import { deviceLogin, hasEnded } from '@/commands/login.tsx'
+import { readOperatorAuth, readStoredAuth, writeStoredAuth } from '@/lib/hub-token.ts'
+import { deviceLogin } from '@/commands/login.tsx'
 
 type Recorded = { url: string; fields: Record<string, string> }
 
@@ -358,10 +358,13 @@ Deno.test('deviceLogin - a token the hub rejects is never stored', async () => {
 })
 
 // `skmtc login --operator`: identity accepts `admin:control` only alone, and
-// issues no refresh token for it.
-Deno.test('deviceLogin - an operator sign-in asks for admin:control alone and stores no refresh token', async () => {
+// issues no refresh token for it. The trap: stored as the login, the token
+// makes every other command fail with a 403 for an hour (#718).
+Deno.test('deviceLogin - an operator sign-in keeps the everyday login, stores the token next to it and revokes nothing', async () => {
   await withTempHome(async () => {
     const clock = fakeClock()
+    const everyday = { env: 'local' as const, token: 'access', refreshToken: 'r1', expiresAt: 9e15 }
+    writeStoredAuth(everyday)
     const fetchMock = stubFetch([
       deviceCodeResponse,
       json(200, { access_token: 'operator', expires_in: 3600 }),
@@ -378,26 +381,19 @@ Deno.test('deviceLogin - an operator sign-in asks for admin:control alone and st
 
       assertEquals(handle, 'ada')
       assertEquals(fetchMock.requests[0].fields.scope, 'admin:control')
-      const stored = readStoredAuth()
+      assertEquals(readStoredAuth(), everyday)
+      const operator = readOperatorAuth()
       assertEquals(
-        { token: stored?.token, refreshToken: stored?.refreshToken },
-        { token: 'operator', refreshToken: undefined }
+        { env: operator?.env, token: operator?.token },
+        { env: 'local', token: 'operator' }
+      )
+      // The device code, the token and the handle: no request to revoke.
+      assertEquals(
+        fetchMock.requests.map(request => request.url.includes('revoke')),
+        [false, false, false]
       )
     } finally {
       fetchMock.restore()
     }
   })
-})
-
-Deno.test('hasEnded - only a login with no refresh token whose token has expired', () => {
-  const now = () => 1_000
-  assertEquals(
-    [
-      hasEnded({ env: 'local', token: 't', expiresAt: 999 }, now),
-      hasEnded({ env: 'local', token: 't', expiresAt: 2_000 }, now),
-      hasEnded({ env: 'local', token: 't', refreshToken: 'r', expiresAt: 999 }, now),
-      hasEnded({ env: 'local', token: 'pat' }, now)
-    ],
-    [true, false, false, false]
-  )
 })

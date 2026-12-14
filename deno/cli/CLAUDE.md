@@ -71,8 +71,12 @@ and the CLI stores the access token, the refresh token and the expiry.
 `resolveHubAuth` refreshes an expired stored token before use. `--with-token`
 stores a PAT from stdin instead. `--operator` asks for `admin:control` alone
 (a platform admin's control access); identity issues no refresh token for it,
-so the stored login ends after one hour. `skmtc logout` revokes a browser sign-in's
-refresh token at identity (`/oauth2/revoke`), then deletes the store.
+so the token ends after one hour. It is stored in the `operator` entry of
+`auth.json`, next to the everyday login at the top level, which stays as it
+is. No command sends the operator token: skmtc-hub's operator scripts read it
+from the file. `skmtc logout` revokes a browser sign-in's refresh token at
+identity (`/oauth2/revoke`), then deletes the store, the operator entry
+included.
 
 `--env production|staging|local` (then `$SKMTC_ENV`, then the stored env,
 then production) picks the hub. `lib/hub-env.ts` holds each environment's
