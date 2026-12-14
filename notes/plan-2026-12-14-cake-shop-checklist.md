@@ -17,6 +17,12 @@ Status: Phases 1, 2 and 3 on `main` (2026-12-14). Phase 0 has one item open. Pha
 - [x] 6. The names: Cake Shop Full for the second document, which was
       "Enhanced" before, and Cake Shop Names for the third (2026-12-14)
 
+- [x] 7. An entry of Cake Shop Names is a "pattern" (2026-12-14). The
+      first word was "form", which reads as a UI form, and Skmtc has
+      generators of UI forms. The package has the new word from 0.4.0:
+      `names/patterns.ts` and `x-skmtc-pattern`. The notes below this
+      line still say "form" for the work that was done under that word
+
 ## Phase 0: foundations
 
 - [x] The test documents of the generators are in one folder with an index

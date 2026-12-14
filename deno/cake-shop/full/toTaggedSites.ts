@@ -11,7 +11,7 @@ export type TaggedSite = {
 
 /**
  * Each object of a document that has the tag. The tag is `x-skmtc-edge-case`
- * for the sites of Full, and `x-skmtc-form` for the forms of Names.
+ * for the sites of Full, and `x-skmtc-pattern` for the patterns of Names.
  */
 export const toTaggedSites = (
   value: unknown,

@@ -1,7 +1,7 @@
 import { assertEquals } from '@std/assert'
-import { type Form, forms, formsInMain } from './forms.ts'
+import { type Pattern, patterns, patternsInMain } from './patterns.ts'
 import { toNamesDocuments } from './toNamesDocuments.ts'
-import { toTaggedForms } from './toTaggedForms.ts'
+import { toTaggedPatterns } from './toTaggedPatterns.ts'
 
 const VERSIONS = ['3.0', '3.1', '3.2']
 
@@ -13,10 +13,10 @@ const toRepeated = (values: string[]): string[] => [
   ...new Set(values.filter((value, index) => values.indexOf(value) !== index))
 ]
 
-const toSchemaNames = (form: Form): string[] => Object.keys(form.schemas ?? {})
+const toSchemaNames = (pattern: Pattern): string[] => Object.keys(pattern.schemas ?? {})
 
-// A change to a form with no build leaves the documents behind.
-Deno.test('the three documents of Names are built from the forms', async () => {
+// A change to a pattern with no build leaves the documents behind.
+Deno.test('the three documents of Names are built from the patterns', async () => {
   const stale = []
 
   for (const [name, text] of Object.entries(toNamesDocuments())) {
@@ -30,38 +30,38 @@ Deno.test('the three documents of Names are built from the forms', async () => {
   assertEquals(stale, [], 'Run "deno task build-names" in deno/cake-shop.')
 })
 
-Deno.test('each form has an id of its own', () => {
-  assertEquals(toRepeated(forms.map(({ id }) => id)), [])
+Deno.test('each pattern has an id of its own', () => {
+  assertEquals(toRepeated(patterns.map(({ id }) => id)), [])
 })
 
-// Two forms with one schema name would merge into one schema, and one of the
-// two forms would be lost.
-Deno.test('each component schema is in one form only', () => {
-  assertEquals(toRepeated(forms.flatMap(toSchemaNames)), [])
+// Two patterns with one schema name would merge into one schema, and one of the
+// two patterns would be lost.
+Deno.test('each component schema is in one pattern only', () => {
+  assertEquals(toRepeated(patterns.flatMap(toSchemaNames)), [])
 })
 
-Deno.test('each operation form has a path and a method of its own', () => {
-  const operations = forms.flatMap(form =>
-    form.kind === 'operation' ? [`${form.method} ${form.path}`] : []
+Deno.test('each operation pattern has a path and a method of its own', () => {
+  const operations = patterns.flatMap(pattern =>
+    pattern.kind === 'operation' ? [`${pattern.method} ${pattern.path}`] : []
   )
 
   assertEquals(toRepeated(operations), [])
 })
 
-Deno.test('the subject of a model form is one of its schemas', () => {
-  const wrong = forms
-    .filter(form => form.kind === 'model' && !(form.subject in form.schemas))
+Deno.test('the subject of a model pattern is one of its schemas', () => {
+  const wrong = patterns
+    .filter(pattern => pattern.kind === 'model' && !(pattern.subject in pattern.schemas))
     .map(({ id }) => id)
 
   assertEquals(wrong, [])
 })
 
-// A form is in Main or in Names, and not in both.
-Deno.test('a form that Main has is not a form of Names', () => {
-  const ids = forms.map(({ id }) => id)
+// A pattern is in Main or in Names, and not in both.
+Deno.test('a pattern that Main has is not a pattern of Names', () => {
+  const ids = patterns.map(({ id }) => id)
 
   assertEquals(
-    formsInMain.filter(({ id }) => ids.includes(id)).map(({ id }) => id),
+    patternsInMain.filter(({ id }) => ids.includes(id)).map(({ id }) => id),
     []
   )
 })
@@ -102,24 +102,24 @@ Deno.test('the 3.0 document has each property of the 3.1 document', async () => 
 })
 
 for (const version of VERSIONS) {
-  Deno.test(`Names ${version} has one tagged schema or operation for each form`, async () => {
-    const tagged = toTaggedForms(await read(`names.${version}.json`))
+  Deno.test(`Names ${version} has one tagged schema or operation for each pattern`, async () => {
+    const tagged = toTaggedPatterns(await read(`names.${version}.json`))
 
-    assertEquals(tagged.map(({ id }) => id).sort(), forms.map(({ id }) => id).sort())
+    assertEquals(tagged.map(({ id }) => id).sort(), patterns.map(({ id }) => id).sort())
   })
 
   Deno.test(
-    `Names ${version}: a model form is a component schema, and an operation form is an operation`,
+    `Names ${version}: a model pattern is a component schema, and an operation pattern is an operation`,
     async () => {
-      const tagged = toTaggedForms(await read(`names.${version}.json`))
+      const tagged = toTaggedPatterns(await read(`names.${version}.json`))
       const places = Object.fromEntries(tagged.map(({ id, path }) => [id, path]))
 
       const expected = Object.fromEntries(
-        forms.map(form => [
-          form.id,
-          form.kind === 'model'
-            ? ['components', 'schemas', form.subject]
-            : ['paths', form.path, form.method]
+        patterns.map(pattern => [
+          pattern.id,
+          pattern.kind === 'model'
+            ? ['components', 'schemas', pattern.subject]
+            : ['paths', pattern.path, pattern.method]
         ])
       )
 

@@ -1,10 +1,10 @@
 /**
- * Cake Shop Names is the valid document with the forms that are hard to
+ * Cake Shop Names is the valid document with the patterns that are hard to
  * render (`@skmtc/cake-shop`): names that are no names in code, names that
- * clash, and values with their own text in a request. It has one form for
+ * clash, and values with their own text in a request. It has one pattern for
  * each of 3.0, 3.1 and 3.2, built from one list.
  *
- * A failure here means that core reports an issue for a form. Then the form
+ * A failure here means that core reports an issue for a pattern. Then the pattern
  * is an edge case, which belongs in the edge case list and in Cake Shop
  * Full, or core has a fault.
  */

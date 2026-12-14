@@ -7,7 +7,7 @@
       "name": "Skmtc",
       "url": "https://skmtc.dev"
     },
-    "description": "A valid document with the forms that are hard to render: names that are no names in code, names that clash, and values with their own text in a request. Each form is in it once, with its name in `x-skmtc-form`."
+    "description": "A valid document with the patterns that are hard to render: names that are no names in code, names that clash, and values with their own text in a request. Each pattern is in it once, with its name in `x-skmtc-pattern`."
   },
   "servers": [
     {
@@ -55,7 +55,7 @@
   "components": {
     "schemas": {
       "BakerKeys": {
-        "x-skmtc-form": "property-keys-clash-after-change-of-case",
+        "x-skmtc-pattern": "property-keys-clash-after-change-of-case",
         "type": "object",
         "required": [
           "bakerId"
@@ -73,7 +73,7 @@
         }
       },
       "BakerKeysReversed": {
-        "x-skmtc-form": "property-keys-clash-in-other-order",
+        "x-skmtc-pattern": "property-keys-clash-in-other-order",
         "type": "object",
         "required": [
           "bakerId"
@@ -91,7 +91,7 @@
         }
       },
       "Parcel": {
-        "x-skmtc-form": "inline-types-whose-places-give-one-name",
+        "x-skmtc-pattern": "inline-types-whose-places-give-one-name",
         "type": "object",
         "properties": {
           "kind": {
@@ -127,7 +127,7 @@
         }
       },
       "LinkedCake": {
-        "x-skmtc-form": "property-keys-that-differ-only-in-a-symbol",
+        "x-skmtc-pattern": "property-keys-that-differ-only-in-a-symbol",
         "type": "object",
         "properties": {
           "@id": {
@@ -142,7 +142,7 @@
         }
       },
       "BakingDay": {
-        "x-skmtc-form": "property-key-equal-to-escaped-name-of-another",
+        "x-skmtc-pattern": "property-key-equal-to-escaped-name-of-another",
         "type": "object",
         "properties": {
           "date": {
@@ -167,7 +167,7 @@
         }
       },
       "NumberedCake": {
-        "x-skmtc-form": "property-key-equal-to-numbered-name",
+        "x-skmtc-pattern": "property-key-equal-to-numbered-name",
         "type": "object",
         "properties": {
           "@id": {
@@ -185,7 +185,7 @@
         }
       },
       "BlankLabel": {
-        "x-skmtc-form": "empty-property-key",
+        "x-skmtc-pattern": "empty-property-key",
         "type": "object",
         "properties": {
           "": {
@@ -200,7 +200,7 @@
         }
       },
       "Reactions": {
-        "x-skmtc-form": "property-key-not-an-identifier",
+        "x-skmtc-pattern": "property-key-not-an-identifier",
         "type": "object",
         "properties": {
           "+1": {
@@ -228,7 +228,7 @@
         }
       },
       "StarCounts": {
-        "x-skmtc-form": "property-key-that-is-a-number",
+        "x-skmtc-pattern": "property-key-that-is-a-number",
         "type": "object",
         "properties": {
           "1": {
@@ -249,7 +249,7 @@
         }
       },
       "QuotedKeys": {
-        "x-skmtc-form": "property-key-with-quote-or-backslash",
+        "x-skmtc-pattern": "property-key-with-quote-or-backslash",
         "type": "object",
         "properties": {
           "a \"quoted\" \\ key": {
@@ -267,7 +267,7 @@
         }
       },
       "Menu": {
-        "x-skmtc-form": "name-with-no-ascii-letter",
+        "x-skmtc-pattern": "name-with-no-ascii-letter",
         "type": "object",
         "properties": {
           "名前": {
@@ -285,7 +285,7 @@
         }
       },
       "Keywords": {
-        "x-skmtc-form": "property-named-as-keyword",
+        "x-skmtc-pattern": "property-named-as-keyword",
         "type": "object",
         "required": [
           "class",
@@ -511,7 +511,7 @@
         }
       },
       "BuiltIns": {
-        "x-skmtc-form": "property-named-as-built-in-name",
+        "x-skmtc-pattern": "property-named-as-built-in-name",
         "type": "object",
         "properties": {
           "any": {
@@ -577,7 +577,7 @@
         }
       },
       "Members": {
-        "x-skmtc-form": "property-named-as-member-of-generated-type",
+        "x-skmtc-pattern": "property-named-as-member-of-generated-type",
         "type": "object",
         "properties": {
           "members": {
@@ -640,7 +640,7 @@
         }
       },
       "CapitalKeys": {
-        "x-skmtc-form": "property-key-with-capital-letter",
+        "x-skmtc-pattern": "property-key-with-capital-letter",
         "type": "object",
         "properties": {
           "Type": {
@@ -658,7 +658,7 @@
         }
       },
       "Pointer": {
-        "x-skmtc-form": "property-named-ref",
+        "x-skmtc-pattern": "property-named-ref",
         "type": "object",
         "properties": {
           "$ref": {
@@ -668,7 +668,7 @@
         }
       },
       "Extras": {
-        "x-skmtc-form": "property-named-as-additional-properties-field",
+        "x-skmtc-pattern": "property-named-as-additional-properties-field",
         "type": "object",
         "properties": {
           "additionalProperties": {
@@ -686,7 +686,7 @@
         }
       },
       "Toppings": {
-        "x-skmtc-form": "properties-and-additional-properties",
+        "x-skmtc-pattern": "properties-and-additional-properties",
         "type": "object",
         "required": [
           "base"
@@ -704,7 +704,7 @@
         }
       },
       "Shelf": {
-        "x-skmtc-form": "properties-and-additional-properties-of-reference",
+        "x-skmtc-pattern": "properties-and-additional-properties-of-reference",
         "type": "object",
         "properties": {
           "label": {
@@ -727,7 +727,7 @@
         }
       },
       "OpenBox": {
-        "x-skmtc-form": "properties-and-additional-properties-true",
+        "x-skmtc-pattern": "properties-and-additional-properties-true",
         "type": "object",
         "properties": {
           "label": {
@@ -737,7 +737,7 @@
         "additionalProperties": true
       },
       "Roster": {
-        "x-skmtc-form": "map-of-maps",
+        "x-skmtc-pattern": "map-of-maps",
         "type": "object",
         "properties": {
           "bakersByShift": {
@@ -763,7 +763,7 @@
         }
       },
       "Labels": {
-        "x-skmtc-form": "required-map-property",
+        "x-skmtc-pattern": "required-map-property",
         "type": "object",
         "required": [
           "loose"
@@ -780,7 +780,7 @@
         }
       },
       "Account": {
-        "x-skmtc-form": "read-only-and-write-only-properties",
+        "x-skmtc-pattern": "read-only-and-write-only-properties",
         "type": "object",
         "required": [
           "id",
@@ -802,7 +802,7 @@
         }
       },
       "Sponsor": {
-        "x-skmtc-form": "nullable-component",
+        "x-skmtc-pattern": "nullable-component",
         "type": "object",
         "properties": {
           "name": {
@@ -826,7 +826,7 @@
         }
       },
       "Batch": {
-        "x-skmtc-form": "required-nullable-property",
+        "x-skmtc-pattern": "required-nullable-property",
         "type": "object",
         "required": [
           "soldOutAt",
@@ -850,7 +850,7 @@
         }
       },
       "Handover": {
-        "x-skmtc-form": "nullable-reference-property",
+        "x-skmtc-pattern": "nullable-reference-property",
         "type": "object",
         "required": [
           "from"
@@ -886,7 +886,7 @@
         }
       },
       "Timeline": {
-        "x-skmtc-form": "array-of-nullable-items",
+        "x-skmtc-pattern": "array-of-nullable-items",
         "type": "object",
         "properties": {
           "stamps": {
@@ -907,7 +907,7 @@
         }
       },
       "Guests": {
-        "x-skmtc-form": "nullable-array-property",
+        "x-skmtc-pattern": "nullable-array-property",
         "type": "object",
         "required": [
           "names"
@@ -938,7 +938,7 @@
         }
       },
       "Preferences": {
-        "x-skmtc-form": "object-with-no-required-property",
+        "x-skmtc-pattern": "object-with-no-required-property",
         "type": "object",
         "properties": {
           "nuts": {
@@ -950,7 +950,7 @@
         }
       },
       "CakeCode": {
-        "x-skmtc-form": "scalar-component",
+        "x-skmtc-pattern": "scalar-component",
         "type": "string"
       },
       "BakedAt": {
@@ -1025,7 +1025,7 @@
         }
       },
       "Layers": {
-        "x-skmtc-form": "array-component",
+        "x-skmtc-pattern": "array-component",
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Layer"
@@ -1063,7 +1063,7 @@
         }
       },
       "Deliveries": {
-        "x-skmtc-form": "array-component-of-inline-objects",
+        "x-skmtc-pattern": "array-component-of-inline-objects",
         "type": "array",
         "items": {
           "type": "object",
@@ -1090,7 +1090,7 @@
         }
       },
       "Anything": {
-        "x-skmtc-form": "any-value-schema"
+        "x-skmtc-pattern": "any-value-schema"
       },
       "AnythingHolder": {
         "type": "object",
@@ -1109,7 +1109,7 @@
         }
       },
       "Bag": {
-        "x-skmtc-form": "object-with-no-properties",
+        "x-skmtc-pattern": "object-with-no-properties",
         "type": "object"
       },
       "BagHolder": {
@@ -1138,7 +1138,7 @@
         }
       },
       "DessertHolder": {
-        "x-skmtc-form": "component-that-is-only-a-reference",
+        "x-skmtc-pattern": "component-that-is-only-a-reference",
         "type": "object",
         "properties": {
           "dessert": {
@@ -1167,7 +1167,7 @@
         "type": "string"
       },
       "TreatHolder": {
-        "x-skmtc-form": "reference-to-reference-component",
+        "x-skmtc-pattern": "reference-to-reference-component",
         "type": "object",
         "properties": {
           "treat": {
@@ -1179,7 +1179,7 @@
         }
       },
       "Mark": {
-        "x-skmtc-form": "enum-values-not-identifiers",
+        "x-skmtc-pattern": "enum-values-not-identifiers",
         "type": "string",
         "enum": [
           "+1",
@@ -1194,7 +1194,7 @@
         ]
       },
       "Glaze": {
-        "x-skmtc-form": "nullable-enum-with-null-value",
+        "x-skmtc-pattern": "nullable-enum-with-null-value",
         "type": "string",
         "enum": [
           "sugar",
@@ -1215,7 +1215,7 @@
         }
       },
       "Word": {
-        "x-skmtc-form": "enum-value-named-as-keyword",
+        "x-skmtc-pattern": "enum-value-named-as-keyword",
         "type": "string",
         "enum": [
           "Self",
@@ -1239,7 +1239,7 @@
         ]
       },
       "Icing": {
-        "x-skmtc-form": "enum-value-equal-to-name-of-enum",
+        "x-skmtc-pattern": "enum-value-equal-to-name-of-enum",
         "type": "string",
         "enum": [
           "icing",
@@ -1250,7 +1250,7 @@
         ]
       },
       "OvenState": {
-        "x-skmtc-form": "enum-values-clash-after-change-of-case",
+        "x-skmtc-pattern": "enum-values-clash-after-change-of-case",
         "type": "string",
         "enum": [
           "hot",
@@ -1262,7 +1262,7 @@
         ]
       },
       "Sign": {
-        "x-skmtc-form": "enum-values-with-quotes-and-escapes",
+        "x-skmtc-pattern": "enum-values-with-quotes-and-escapes",
         "type": "string",
         "enum": [
           "say \"cake\"",
@@ -1277,7 +1277,7 @@
         ]
       },
       "Answer": {
-        "x-skmtc-form": "enum-values-true-false-null-as-strings",
+        "x-skmtc-pattern": "enum-values-true-false-null-as-strings",
         "type": "string",
         "enum": [
           "true",
@@ -1288,7 +1288,7 @@
         ]
       },
       "Slogan": {
-        "x-skmtc-form": "very-long-enum-value",
+        "x-skmtc-pattern": "very-long-enum-value",
         "type": "string",
         "enum": [
           "short",
@@ -1296,7 +1296,7 @@
         ]
       },
       "Nothing": {
-        "x-skmtc-form": "enum-with-only-null",
+        "x-skmtc-pattern": "enum-with-only-null",
         "type": "string",
         "enum": [
           null
@@ -1312,7 +1312,7 @@
         }
       },
       "Shift": {
-        "x-skmtc-form": "integer-enum",
+        "x-skmtc-pattern": "integer-enum",
         "type": "integer",
         "enum": [
           -1,
@@ -1338,7 +1338,7 @@
         }
       },
       "Portion": {
-        "x-skmtc-form": "number-enum",
+        "x-skmtc-pattern": "number-enum",
         "type": "number",
         "enum": [
           0.25,
@@ -1348,7 +1348,7 @@
         ]
       },
       "Receipt": {
-        "x-skmtc-form": "boolean-enum",
+        "x-skmtc-pattern": "boolean-enum",
         "type": "object",
         "required": [
           "paid"
@@ -1369,7 +1369,7 @@
         }
       },
       "Tally": {
-        "x-skmtc-form": "union-of-enum-and-wider-type",
+        "x-skmtc-pattern": "union-of-enum-and-wider-type",
         "type": "object",
         "properties": {
           "count": {
@@ -1403,7 +1403,7 @@
         }
       },
       "Voucher": {
-        "x-skmtc-form": "inline-enum-of-one-value",
+        "x-skmtc-pattern": "inline-enum-of-one-value",
         "type": "object",
         "required": [
           "voucher"
@@ -1424,7 +1424,7 @@
         }
       },
       "Invoice": {
-        "x-skmtc-form": "inline-object-in-inline-object",
+        "x-skmtc-pattern": "inline-object-in-inline-object",
         "type": "object",
         "required": [
           "buyer"
@@ -1460,7 +1460,7 @@
         }
       },
       "Tray": {
-        "x-skmtc-form": "array-of-arrays",
+        "x-skmtc-pattern": "array-of-arrays",
         "type": "object",
         "properties": {
           "rows": {
@@ -1483,7 +1483,7 @@
         }
       },
       "Transfer": {
-        "x-skmtc-form": "inline-object-name-close-to-component-name",
+        "x-skmtc-pattern": "inline-object-name-close-to-component-name",
         "type": "object",
         "properties": {
           "amount": {
@@ -1529,7 +1529,7 @@
         }
       },
       "Basket": {
-        "x-skmtc-form": "inline-object-named-as-standard-type",
+        "x-skmtc-pattern": "inline-object-named-as-standard-type",
         "type": "object",
         "properties": {
           "list": {
@@ -1567,7 +1567,7 @@
         }
       },
       "Tier": {
-        "x-skmtc-form": "self-referencing-object",
+        "x-skmtc-pattern": "self-referencing-object",
         "type": "object",
         "required": [
           "name",
@@ -1591,7 +1591,7 @@
         }
       },
       "Bakery": {
-        "x-skmtc-form": "two-objects-that-hold-each-other",
+        "x-skmtc-pattern": "two-objects-that-hold-each-other",
         "type": "object",
         "properties": {
           "owner": {
@@ -1608,14 +1608,14 @@
         }
       },
       "Nest": {
-        "x-skmtc-form": "array-component-of-itself",
+        "x-skmtc-pattern": "array-component-of-itself",
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Nest"
         }
       },
       "Ring": {
-        "x-skmtc-form": "two-array-components-that-hold-each-other",
+        "x-skmtc-pattern": "two-array-components-that-hold-each-other",
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Chain"
@@ -1628,14 +1628,14 @@
         }
       },
       "Folders": {
-        "x-skmtc-form": "map-component-of-itself",
+        "x-skmtc-pattern": "map-component-of-itself",
         "type": "object",
         "additionalProperties": {
           "$ref": "#/components/schemas/Folders"
         }
       },
       "Cupboard": {
-        "x-skmtc-form": "object-recursive-through-inline-object-and-map",
+        "x-skmtc-pattern": "object-recursive-through-inline-object-and-map",
         "type": "object",
         "properties": {
           "inside": {
@@ -1655,7 +1655,7 @@
         }
       },
       "Recipe": {
-        "x-skmtc-form": "union-recursive-through-member",
+        "x-skmtc-pattern": "union-recursive-through-member",
         "oneOf": [
           {
             "$ref": "#/components/schemas/RecipeStep"
@@ -1705,7 +1705,7 @@
         }
       },
       "Decor": {
-        "x-skmtc-form": "discriminator-with-mapping",
+        "x-skmtc-pattern": "discriminator-with-mapping",
         "oneOf": [
           {
             "$ref": "#/components/schemas/DecorCandle"
@@ -1752,7 +1752,7 @@
         }
       },
       "Filling": {
-        "x-skmtc-form": "discriminator-with-no-mapping",
+        "x-skmtc-pattern": "discriminator-with-no-mapping",
         "oneOf": [
           {
             "$ref": "#/components/schemas/FillingCream"
@@ -1794,7 +1794,7 @@
         }
       },
       "Figure": {
-        "x-skmtc-form": "discriminated-union-with-inline-member",
+        "x-skmtc-pattern": "discriminated-union-with-inline-member",
         "oneOf": [
           {
             "$ref": "#/components/schemas/FigureAnimal"
@@ -1839,7 +1839,7 @@
         }
       },
       "Choice": {
-        "x-skmtc-form": "union-of-scalars",
+        "x-skmtc-pattern": "union-of-scalars",
         "oneOf": [
           {
             "type": "string"
@@ -1868,7 +1868,7 @@
         }
       },
       "Reading": {
-        "x-skmtc-form": "inline-union-with-mixed-members",
+        "x-skmtc-pattern": "inline-union-with-mixed-members",
         "type": "object",
         "properties": {
           "value": {
@@ -1912,7 +1912,7 @@
         }
       },
       "Round": {
-        "x-skmtc-form": "union-member-in-two-unions",
+        "x-skmtc-pattern": "union-member-in-two-unions",
         "type": "object",
         "required": [
           "shape",
@@ -1997,7 +1997,7 @@
         }
       },
       "Drink": {
-        "x-skmtc-form": "union-member-with-two-discriminator-values",
+        "x-skmtc-pattern": "union-member-with-two-discriminator-values",
         "oneOf": [
           {
             "$ref": "#/components/schemas/DrinkHot"
@@ -2040,7 +2040,7 @@
         }
       },
       "Platter": {
-        "x-skmtc-form": "inline-discriminated-union-property",
+        "x-skmtc-pattern": "inline-discriminated-union-property",
         "type": "object",
         "properties": {
           "item": {
@@ -2087,7 +2087,7 @@
         }
       },
       "GiftCake": {
-        "x-skmtc-form": "all-of-of-two-references",
+        "x-skmtc-pattern": "all-of-of-two-references",
         "allOf": [
           {
             "$ref": "#/components/schemas/GiftBase"
@@ -2128,7 +2128,7 @@
         }
       },
       "Client": {
-        "x-skmtc-form": "model-named-as-class-of-client",
+        "x-skmtc-pattern": "model-named-as-class-of-client",
         "type": "object",
         "properties": {
           "name": {
@@ -2211,7 +2211,7 @@
         }
       },
       "String": {
-        "x-skmtc-form": "model-named-as-standard-type",
+        "x-skmtc-pattern": "model-named-as-standard-type",
         "type": "object",
         "properties": {
           "value": {
@@ -2456,7 +2456,7 @@
         }
       },
       "JsonNode": {
-        "x-skmtc-form": "model-named-as-library-or-generated-name",
+        "x-skmtc-pattern": "model-named-as-library-or-generated-name",
         "type": "object",
         "properties": {
           "id": {
@@ -2583,7 +2583,7 @@
         }
       },
       "list": {
-        "x-skmtc-form": "model-named-as-keyword",
+        "x-skmtc-pattern": "model-named-as-keyword",
         "type": "object",
         "properties": {
           "id": {
@@ -2644,7 +2644,7 @@
         }
       },
       "shipping_method": {
-        "x-skmtc-form": "model-name-not-a-type-name",
+        "x-skmtc-pattern": "model-name-not-a-type-name",
         "type": "object",
         "properties": {
           "id": {
@@ -2716,7 +2716,7 @@
         }
       },
       "cake_box": {
-        "x-skmtc-form": "model-names-clash-after-change-of-case",
+        "x-skmtc-pattern": "model-names-clash-after-change-of-case",
         "type": "object",
         "properties": {
           "a": {
@@ -2755,7 +2755,7 @@
         }
       },
       "Commented": {
-        "x-skmtc-form": "description-read-as-code",
+        "x-skmtc-pattern": "description-read-as-code",
         "type": "object",
         "properties": {
           "a": {
@@ -2963,7 +2963,7 @@
     "/names/same-in-path-and-query/{id}": {
       "get": {
         "operationId": "parameterSameNameInPathAndQuery",
-        "x-skmtc-form": "parameter-same-name-in-path-and-query",
+        "x-skmtc-pattern": "parameter-same-name-in-path-and-query",
         "description": "A path parameter and a query parameter have the same name.",
         "tags": [
           "names"
@@ -2995,7 +2995,7 @@
     "/names/same-in-query-and-header": {
       "get": {
         "operationId": "parameterSameNameInQueryAndHeader",
-        "x-skmtc-form": "parameter-same-name-in-query-and-header",
+        "x-skmtc-pattern": "parameter-same-name-in-query-and-header",
         "description": "A query parameter, a header parameter and a cookie parameter have the same name.",
         "tags": [
           "names"
@@ -3033,7 +3033,7 @@
     "/names/numbered/{id}": {
       "get": {
         "operationId": "parameterNameEqualToNumberedName",
-        "x-skmtc-form": "parameter-name-equal-to-numbered-name",
+        "x-skmtc-pattern": "parameter-name-equal-to-numbered-name",
         "description": "A parameter has the name that the second of two equal names gets.",
         "tags": [
           "names"
@@ -3079,7 +3079,7 @@
     "/names/case/{cake-id}": {
       "get": {
         "operationId": "parametersClashAfterChangeOfCase",
-        "x-skmtc-form": "parameters-clash-after-change-of-case",
+        "x-skmtc-pattern": "parameters-clash-after-change-of-case",
         "description": "Two parameters have names that give one name in the code.",
         "tags": [
           "names"
@@ -3146,7 +3146,7 @@
     "/names/body": {
       "post": {
         "operationId": "parameterNamedBody",
-        "x-skmtc-form": "parameter-named-body",
+        "x-skmtc-pattern": "parameter-named-body",
         "description": "A parameter is named `body`, beside a request body.",
         "tags": [
           "names"
@@ -3199,7 +3199,7 @@
     "/names/keywords/{type}": {
       "get": {
         "operationId": "parameterNamedAsKeywordOrBuiltIn",
-        "x-skmtc-form": "parameter-named-as-keyword-or-built-in",
+        "x-skmtc-pattern": "parameter-named-as-keyword-or-built-in",
         "description": "Parameters are named as keywords and built-in names.",
         "tags": [
           "names"
@@ -3364,7 +3364,7 @@
     "/names/locals/{json}": {
       "get": {
         "operationId": "parameterNamedAsLocalOfGeneratedMethod",
-        "x-skmtc-form": "parameter-named-as-local-of-generated-method",
+        "x-skmtc-pattern": "parameter-named-as-local-of-generated-method",
         "description": "Parameters have the names of what a generated method reads itself.",
         "tags": [
           "names"
@@ -3501,7 +3501,7 @@
     "/names/symbols/{cake-id}/parts/{part_id}": {
       "patch": {
         "operationId": "parameterNameNotAnIdentifier",
-        "x-skmtc-form": "parameter-name-not-an-identifier",
+        "x-skmtc-pattern": "parameter-name-not-an-identifier",
         "description": "Parameter names have a hyphen, brackets, a dot, a `$` or a leading digit.",
         "tags": [
           "names"
@@ -3590,7 +3590,7 @@
     "/names/order": {
       "get": {
         "operationId": "requiredParameterAfterOptional",
-        "x-skmtc-form": "required-parameter-after-optional",
+        "x-skmtc-pattern": "required-parameter-after-optional",
         "description": "A required parameter comes after one that can be absent.",
         "tags": [
           "names"
@@ -3636,7 +3636,7 @@
     "/names/descriptions": {
       "get": {
         "operationId": "parameterDescriptionWithSeveralLines",
-        "x-skmtc-form": "parameter-description-with-several-lines",
+        "x-skmtc-pattern": "parameter-description-with-several-lines",
         "description": "First line.\nSecond line with */ and <b>.\n\n- a list\n- of two",
         "tags": [
           "names"
@@ -3661,7 +3661,7 @@
     "/tags/members": {
       "get": {
         "operationId": "tagNamedAsMemberOfClient",
-        "x-skmtc-form": "tag-named-as-member-of-client",
+        "x-skmtc-pattern": "tag-named-as-member-of-client",
         "description": "Tags have the names of members of a hand-written client.",
         "tags": [
           "request"
@@ -3674,7 +3674,7 @@
       },
       "post": {
         "operationId": "tagNamedAsMemberOfClientInSecondTag",
-        "x-skmtc-form": "tag-named-as-member-of-client-in-second-tag",
+        "x-skmtc-pattern": "tag-named-as-member-of-client-in-second-tag",
         "description": "An operation has two tags, each the name of a member of a client.",
         "tags": [
           "client",
@@ -3690,7 +3690,7 @@
     "/tags/keyword": {
       "get": {
         "operationId": "tagNamedAsKeyword",
-        "x-skmtc-form": "tag-named-as-keyword",
+        "x-skmtc-pattern": "tag-named-as-keyword",
         "description": "A tag is a keyword.",
         "tags": [
           "default"
@@ -3705,7 +3705,7 @@
     "/tags/symbols": {
       "get": {
         "operationId": "tagNotAnIdentifier",
-        "x-skmtc-form": "tag-not-an-identifier",
+        "x-skmtc-pattern": "tag-not-an-identifier",
         "description": "A tag has a hyphen and a space.",
         "tags": [
           "cake-shop status"
@@ -3720,7 +3720,7 @@
     "/tags/case": {
       "get": {
         "operationId": "tagsClashAfterChangeOfCase",
-        "x-skmtc-form": "tags-clash-after-change-of-case",
+        "x-skmtc-pattern": "tags-clash-after-change-of-case",
         "description": "Two tags give one service name.",
         "tags": [
           "gift_cards"
@@ -3733,7 +3733,7 @@
       },
       "post": {
         "operationId": "tagsClashAfterChangeOfCaseSecond",
-        "x-skmtc-form": "tags-clash-after-change-of-case-second",
+        "x-skmtc-pattern": "tags-clash-after-change-of-case-second",
         "description": "The second of two tags that give one service name.",
         "tags": [
           "GiftCards"
@@ -3748,7 +3748,7 @@
     "/tags/none": {
       "get": {
         "operationId": "operationWithNoTag",
-        "x-skmtc-form": "operation-with-no-tag",
+        "x-skmtc-pattern": "operation-with-no-tag",
         "description": "An operation has no tag.",
         "responses": {
           "204": {
@@ -3760,7 +3760,7 @@
     "/paths/head": {
       "head": {
         "operationId": "headOperation",
-        "x-skmtc-form": "head-operation",
+        "x-skmtc-pattern": "head-operation",
         "description": "A path has a HEAD operation.",
         "tags": [
           "paths"
@@ -3775,7 +3775,7 @@
     "/-/ping": {
       "get": {
         "operationId": "pathSegmentWithNoLetter",
-        "x-skmtc-form": "path-segment-with-no-letter",
+        "x-skmtc-pattern": "path-segment-with-no-letter",
         "description": "The first segment of a path has no letter and no digit.",
         "tags": [
           "paths"
@@ -3790,7 +3790,7 @@
     "/paths/gift-cards": {
       "get": {
         "operationId": "pathsGiveOneName",
-        "x-skmtc-form": "paths-give-one-name",
+        "x-skmtc-pattern": "paths-give-one-name",
         "description": "Two paths give one name for an operation.",
         "tags": [
           "paths"
@@ -3805,7 +3805,7 @@
     "/paths/gift_cards": {
       "get": {
         "operationId": "pathsGiveOneNameSecond",
-        "x-skmtc-form": "paths-give-one-name-second",
+        "x-skmtc-pattern": "paths-give-one-name-second",
         "description": "The second of two paths that give one name for an operation.",
         "tags": [
           "paths"
@@ -3820,7 +3820,7 @@
     "/paths/ranges/{from}-{to}.json": {
       "get": {
         "operationId": "pathWithFileExtensionAndTwoParametersInOneSegment",
-        "x-skmtc-form": "path-with-file-extension-and-two-parameters-in-one-segment",
+        "x-skmtc-pattern": "path-with-file-extension-and-two-parameters-in-one-segment",
         "description": "A path segment has two parameters and a file extension.",
         "tags": [
           "paths"
@@ -3853,7 +3853,7 @@
     "/responses/both": {
       "get": {
         "operationId": "twoSuccessResponsesOneWithNoBody",
-        "x-skmtc-form": "two-success-responses-one-with-no-body",
+        "x-skmtc-pattern": "two-success-responses-one-with-no-body",
         "description": "A success response with JSON, and a second success response with no body.",
         "tags": [
           "responses"
@@ -3878,7 +3878,7 @@
     "/responses/lowest-empty": {
       "put": {
         "operationId": "lowestSuccessStatusHasNoBody",
-        "x-skmtc-form": "lowest-success-status-has-no-body",
+        "x-skmtc-pattern": "lowest-success-status-has-no-body",
         "description": "The lowest success status has no body, and a higher one has a body.",
         "tags": [
           "responses"
@@ -3911,7 +3911,7 @@
     "/responses/two-schemas": {
       "post": {
         "operationId": "twoSuccessResponsesWithTwoSchemas",
-        "x-skmtc-form": "two-success-responses-with-two-schemas",
+        "x-skmtc-pattern": "two-success-responses-with-two-schemas",
         "description": "Two success statuses have two schemas.",
         "tags": [
           "responses"
@@ -3943,7 +3943,7 @@
     "/responses/range": {
       "get": {
         "operationId": "successRange2xx",
-        "x-skmtc-form": "success-range-2xx",
+        "x-skmtc-pattern": "success-range-2xx",
         "description": "A success response is given as the range `2XX`.",
         "tags": [
           "responses"
@@ -3970,7 +3970,7 @@
     "/responses/range-empty": {
       "get": {
         "operationId": "successStatusBesideRange2xx",
-        "x-skmtc-form": "success-status-beside-range-2xx",
+        "x-skmtc-pattern": "success-status-beside-range-2xx",
         "description": "A status with a body, beside the range `2XX` with none.",
         "tags": [
           "responses"
@@ -4000,7 +4000,7 @@
     "/responses/default": {
       "get": {
         "operationId": "defaultResponseOnly",
-        "x-skmtc-form": "default-response-only",
+        "x-skmtc-pattern": "default-response-only",
         "description": "The only response is `default`, with a body.",
         "tags": [
           "responses"
@@ -4027,7 +4027,7 @@
     "/responses/default-other": {
       "get": {
         "operationId": "defaultResponseWithNoContent",
-        "x-skmtc-form": "default-response-with-no-content",
+        "x-skmtc-pattern": "default-response-with-no-content",
         "description": "A success status, and a `default` response with no content.",
         "tags": [
           "responses"
@@ -4057,7 +4057,7 @@
     "/responses/strings": {
       "get": {
         "operationId": "responseArrayOfStrings",
-        "x-skmtc-form": "response-array-of-strings",
+        "x-skmtc-pattern": "response-array-of-strings",
         "description": "A response is an inline array of strings.",
         "tags": [
           "responses"
@@ -4082,7 +4082,7 @@
     "/responses/integer": {
       "get": {
         "operationId": "responseIsAScalar",
-        "x-skmtc-form": "response-is-a-scalar",
+        "x-skmtc-pattern": "response-is-a-scalar",
         "description": "Responses are a plain integer, a string, a boolean and a number.",
         "tags": [
           "responses"
@@ -4104,7 +4104,7 @@
     "/responses/boolean": {
       "get": {
         "operationId": "responseIsABoolean",
-        "x-skmtc-form": "response-is-a-boolean",
+        "x-skmtc-pattern": "response-is-a-boolean",
         "description": "A response is a plain boolean.",
         "tags": [
           "responses"
@@ -4126,7 +4126,7 @@
     "/responses/map": {
       "get": {
         "operationId": "responseIsAMap",
-        "x-skmtc-form": "response-is-a-map",
+        "x-skmtc-pattern": "response-is-a-map",
         "description": "A response is an inline map of a reference.",
         "tags": [
           "responses"
@@ -4151,7 +4151,7 @@
     "/responses/nullable-reference": {
       "get": {
         "operationId": "responseNullableReference",
-        "x-skmtc-form": "response-nullable-reference",
+        "x-skmtc-pattern": "response-nullable-reference",
         "description": "A response is a reference or null.",
         "tags": [
           "responses"
@@ -4178,7 +4178,7 @@
     "/responses/any": {
       "post": {
         "operationId": "responseAnyValue",
-        "x-skmtc-form": "response-any-value",
+        "x-skmtc-pattern": "response-any-value",
         "description": "A response has the empty schema.",
         "tags": [
           "responses"
@@ -4198,7 +4198,7 @@
     "/responses/date-time": {
       "get": {
         "operationId": "responseDateTime",
-        "x-skmtc-form": "response-date-time",
+        "x-skmtc-pattern": "response-date-time",
         "description": "A response is a string with the format `date-time`.",
         "tags": [
           "responses"
@@ -4221,7 +4221,7 @@
     "/responses/union": {
       "get": {
         "operationId": "responseInlineUnion",
-        "x-skmtc-form": "response-inline-union",
+        "x-skmtc-pattern": "response-inline-union",
         "description": "A response is an inline union of a string and an integer.",
         "tags": [
           "responses"
@@ -4250,7 +4250,7 @@
     "/responses/nullable-string": {
       "get": {
         "operationId": "responseNullableString",
-        "x-skmtc-form": "response-nullable-string",
+        "x-skmtc-pattern": "response-nullable-string",
         "description": "A response is a string that can be null.",
         "tags": [
           "responses"
@@ -4273,7 +4273,7 @@
     "/responses/nullable-enum": {
       "get": {
         "operationId": "responseNullableIntegerEnum",
-        "x-skmtc-form": "response-nullable-integer-enum",
+        "x-skmtc-pattern": "response-nullable-integer-enum",
         "description": "A response is an inline integer enum that can be null.",
         "tags": [
           "responses"
@@ -4301,7 +4301,7 @@
     "/responses/shared-a": {
       "get": {
         "operationId": "sharedResponseComponentWithInlineObject",
-        "x-skmtc-form": "shared-response-component-with-inline-object",
+        "x-skmtc-pattern": "shared-response-component-with-inline-object",
         "description": "Two operations in two tags refer to one response component with an inline object.",
         "tags": [
           "responses"
@@ -4330,7 +4330,7 @@
     "/responses/inline": {
       "get": {
         "operationId": "inlineObjectResponse",
-        "x-skmtc-form": "inline-object-response",
+        "x-skmtc-pattern": "inline-object-response",
         "description": "A response is an inline object with a property that refers to a component.",
         "tags": [
           "responses"
@@ -4363,7 +4363,7 @@
     "/responses/media-type": {
       "get": {
         "operationId": "jsonResponseOfAnotherMediaType",
-        "x-skmtc-form": "json-response-of-another-media-type",
+        "x-skmtc-pattern": "json-response-of-another-media-type",
         "description": "Responses have the media types `application/problem+json` and `application/vnd.cake.v1+json`.",
         "tags": [
           "responses"
@@ -4405,7 +4405,7 @@
     "/responses/two-media-types": {
       "get": {
         "operationId": "twoMediaTypesInOneResponse",
-        "x-skmtc-form": "two-media-types-in-one-response",
+        "x-skmtc-pattern": "two-media-types-in-one-response",
         "description": "One response has JSON and plain text.",
         "tags": [
           "responses"
@@ -4437,7 +4437,7 @@
     "/responses/text": {
       "get": {
         "operationId": "textResponse",
-        "x-skmtc-form": "text-response",
+        "x-skmtc-pattern": "text-response",
         "description": "A success response is plain text.",
         "tags": [
           "responses"
@@ -4459,7 +4459,7 @@
     "/responses/no-content-with-body": {
       "delete": {
         "operationId": "response204WithBody",
-        "x-skmtc-form": "response-204-with-body",
+        "x-skmtc-pattern": "response-204-with-body",
         "description": "A `204` response has content.",
         "tags": [
           "responses"
@@ -4486,7 +4486,7 @@
     "/responses/informational": {
       "get": {
         "operationId": "informationalStatusResponse",
-        "x-skmtc-form": "informational-status-response",
+        "x-skmtc-pattern": "informational-status-response",
         "description": "An operation declares a `100` response.",
         "tags": [
           "responses"
@@ -4504,7 +4504,7 @@
     "/bodies/inline": {
       "post": {
         "operationId": "inlineObjectBody",
-        "x-skmtc-form": "inline-object-body",
+        "x-skmtc-pattern": "inline-object-body",
         "description": "A request body is an inline object that reads a component.",
         "tags": [
           "bodies"
@@ -4540,7 +4540,7 @@
     "/bodies/merge-patch": {
       "patch": {
         "operationId": "jsonBodyOfAnotherMediaType",
-        "x-skmtc-form": "json-body-of-another-media-type",
+        "x-skmtc-pattern": "json-body-of-another-media-type",
         "description": "A request body has the media type `application/merge-patch+json`.",
         "tags": [
           "bodies"
@@ -4565,7 +4565,7 @@
     "/bodies/charset": {
       "post": {
         "operationId": "jsonMediaTypeWithParameter",
-        "x-skmtc-form": "json-media-type-with-parameter",
+        "x-skmtc-pattern": "json-media-type-with-parameter",
         "description": "A request body has the media type `application/json; charset=utf-8`.",
         "tags": [
           "bodies"
@@ -4595,7 +4595,7 @@
     "/bodies/two-media-types": {
       "post": {
         "operationId": "twoMediaTypesInOneBody",
-        "x-skmtc-form": "two-media-types-in-one-body",
+        "x-skmtc-pattern": "two-media-types-in-one-body",
         "description": "A request body has JSON and a form.",
         "tags": [
           "bodies"
@@ -4625,7 +4625,7 @@
     "/bodies/optional": {
       "post": {
         "operationId": "optionalBody",
-        "x-skmtc-form": "optional-body",
+        "x-skmtc-pattern": "optional-body",
         "description": "A request body is not required.",
         "tags": [
           "bodies"
@@ -4654,7 +4654,7 @@
     "/bodies/array": {
       "put": {
         "operationId": "arrayBody",
-        "x-skmtc-form": "array-body",
+        "x-skmtc-pattern": "array-body",
         "description": "A request body is a JSON array of a reference.",
         "tags": [
           "bodies"
@@ -4682,7 +4682,7 @@
     "/bodies/scalar": {
       "put": {
         "operationId": "scalarBody",
-        "x-skmtc-form": "scalar-body",
+        "x-skmtc-pattern": "scalar-body",
         "description": "A request body is a JSON string.",
         "tags": [
           "bodies"
@@ -4707,7 +4707,7 @@
     "/bodies/nullable": {
       "put": {
         "operationId": "requiredBodyThatCanBeNull",
-        "x-skmtc-form": "required-body-that-can-be-null",
+        "x-skmtc-pattern": "required-body-that-can-be-null",
         "description": "A required request body is a reference or null.",
         "tags": [
           "bodies"
@@ -4737,7 +4737,7 @@
     "/bodies/union": {
       "post": {
         "operationId": "bodyIsDiscriminatedUnion",
-        "x-skmtc-form": "body-is-discriminated-union",
+        "x-skmtc-pattern": "body-is-discriminated-union",
         "description": "A request body refers to a union with a discriminator.",
         "tags": [
           "bodies"
@@ -4769,7 +4769,7 @@
     "/bodies/delete": {
       "delete": {
         "operationId": "bodyOnDelete",
-        "x-skmtc-form": "body-on-delete",
+        "x-skmtc-pattern": "body-on-delete",
         "description": "A DELETE operation has a request body.",
         "tags": [
           "bodies"
@@ -4799,7 +4799,7 @@
     "/wire/date-time/{at}": {
       "get": {
         "operationId": "dateTimeInPath",
-        "x-skmtc-form": "date-time-in-path",
+        "x-skmtc-pattern": "date-time-in-path",
         "description": "A path parameter is a date-time.",
         "tags": [
           "wire"
@@ -4825,7 +4825,7 @@
     "/wire/date-time": {
       "get": {
         "operationId": "dateTimeInQuery",
-        "x-skmtc-form": "date-time-in-query",
+        "x-skmtc-pattern": "date-time-in-query",
         "description": "A query parameter is a date-time, and one is a date.",
         "tags": [
           "wire"
@@ -4866,7 +4866,7 @@
     "/wire/array/{ids}": {
       "get": {
         "operationId": "arrayInPath",
-        "x-skmtc-form": "array-in-path",
+        "x-skmtc-pattern": "array-in-path",
         "description": "A path parameter is an array.",
         "tags": [
           "wire"
@@ -4894,7 +4894,7 @@
     "/wire/array": {
       "get": {
         "operationId": "arrayInHeader",
-        "x-skmtc-form": "array-in-header",
+        "x-skmtc-pattern": "array-in-header",
         "description": "A header parameter is an array, and a query parameter is an array of integers.",
         "tags": [
           "wire"
@@ -4955,7 +4955,7 @@
     "/wire/union/{ref}": {
       "get": {
         "operationId": "unionInPath",
-        "x-skmtc-form": "union-in-path",
+        "x-skmtc-pattern": "union-in-path",
         "description": "A path parameter and a query parameter are a union of a string and an integer.",
         "tags": [
           "wire"
@@ -5001,7 +5001,7 @@
     "/wire/number/{n}": {
       "get": {
         "operationId": "numberInPathAndQuery",
-        "x-skmtc-form": "number-in-path-and-query",
+        "x-skmtc-pattern": "number-in-path-and-query",
         "description": "Parameters in the path and the query are numbers.",
         "tags": [
           "wire"
@@ -5049,7 +5049,7 @@
     "/wire/object": {
       "get": {
         "operationId": "objectInQuery",
-        "x-skmtc-form": "object-in-query",
+        "x-skmtc-pattern": "object-in-query",
         "description": "A query parameter is an object with properties, and one is a map.",
         "tags": [
           "wire"
@@ -5108,7 +5108,7 @@
     "/wire/object-header": {
       "get": {
         "operationId": "objectInHeader",
-        "x-skmtc-form": "object-in-header",
+        "x-skmtc-pattern": "object-in-header",
         "description": "A header parameter is an object, and one is a map.",
         "tags": [
           "wire"
@@ -5150,7 +5150,7 @@
     "/wire/objects": {
       "get": {
         "operationId": "arrayOfObjectsInQuery",
-        "x-skmtc-form": "array-of-objects-in-query",
+        "x-skmtc-pattern": "array-of-objects-in-query",
         "description": "A query parameter is an array of objects.",
         "tags": [
           "wire"
@@ -5185,7 +5185,7 @@
     "/wire/enum": {
       "get": {
         "operationId": "inlineEnumInQuery",
-        "x-skmtc-form": "inline-enum-in-query",
+        "x-skmtc-pattern": "inline-enum-in-query",
         "description": "A query parameter is an inline string enum.",
         "tags": [
           "wire"
@@ -5228,7 +5228,7 @@
     "/wire/integer-enum/{level}": {
       "get": {
         "operationId": "integerEnumParameter",
-        "x-skmtc-form": "integer-enum-parameter",
+        "x-skmtc-pattern": "integer-enum-parameter",
         "description": "A parameter in the path and one in the query are inline integer enums.",
         "tags": [
           "wire"
@@ -5270,7 +5270,7 @@
     "/wire/boolean-enum": {
       "get": {
         "operationId": "booleanEnumParameter",
-        "x-skmtc-form": "boolean-enum-parameter",
+        "x-skmtc-pattern": "boolean-enum-parameter",
         "description": "A parameter in the query and one in a header are boolean enums of one value.",
         "tags": [
           "wire"
@@ -5307,7 +5307,7 @@
     "/wire/shared-parameter": {
       "get": {
         "operationId": "parameterRefersToParameterComponent",
-        "x-skmtc-form": "parameter-refers-to-parameter-component",
+        "x-skmtc-pattern": "parameter-refers-to-parameter-component",
         "description": "Two operations refer to one parameter component.",
         "tags": [
           "wire"
@@ -5344,7 +5344,7 @@
     "/wire/content": {
       "get": {
         "operationId": "parameterWithContent",
-        "x-skmtc-form": "parameter-with-content",
+        "x-skmtc-pattern": "parameter-with-content",
         "description": "A query parameter has `content` with JSON, and no `schema`.",
         "tags": [
           "wire"

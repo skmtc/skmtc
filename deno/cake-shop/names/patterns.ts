@@ -1,27 +1,27 @@
-/** The key of `x-skmtc-form`: the id of the form that a schema or an operation is for. */
-export const FORM_TAG = 'x-skmtc-form'
+/** The key of `x-skmtc-pattern`: the id of the pattern that a schema or an operation is for. */
+export const PATTERN_TAG = 'x-skmtc-pattern'
 
 type Part = Record<string, unknown>
 
-/** A form in a component schema. */
-export type ModelForm = {
+/** A pattern in a component schema. */
+export type ModelPattern = {
   kind: 'model'
-  /** The name of the form. The schema `subject` has it in `x-skmtc-form`. */
+  /** The name of the pattern. The schema `subject` has it in `x-skmtc-pattern`. */
   id: string
   /** What is in the document. */
   title: string
   /** Why it needs care in a generator. */
   why: string
-  /** The component schema that has the form. */
+  /** The component schema that has the pattern. */
   subject: string
-  /** The component schemas of the form, in OpenAPI 3.1. `subject` is one of them. */
+  /** The component schemas of the pattern, in OpenAPI 3.1. `subject` is one of them. */
   schemas: Part
 }
 
-/** A form in an operation. */
-export type OperationForm = {
+/** A pattern in an operation. */
+export type OperationPattern = {
   kind: 'operation'
-  /** The name of the form. The operation has it in `x-skmtc-form`. */
+  /** The name of the pattern. The operation has it in `x-skmtc-pattern`. */
   id: string
   /** What is in the document. */
   title: string
@@ -35,16 +35,16 @@ export type OperationForm = {
   operation: Part
   /** The component schemas that the operation refers to. */
   schemas?: Part
-  /** Other parts of the document that the form needs. */
+  /** Other parts of the document that the pattern needs. */
   document?: Part
 }
 
 /**
- * One form of Cake Shop Names: a part of a valid document that core parses
- * with no issue, and that is hard to render. Each form is in the document
+ * One pattern of Cake Shop Names: a part of a valid document that core parses
+ * with no issue, and that is hard to render. Each pattern is in the document
  * once, under a name of its own.
  */
-export type Form = ModelForm | OperationForm
+export type Pattern = ModelPattern | OperationPattern
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 const text = { type: 'string' }
@@ -75,7 +75,7 @@ const stringOrInteger = { oneOf: [text, integer] }
 /** A string with one allowed value. */
 const only = (value: string) => ({ type: 'string', const: value })
 
-const modelForms: ModelForm[] = [
+const modelPatterns: ModelPattern[] = [
   // Names of properties
   {
     kind: 'model',
@@ -1354,7 +1354,7 @@ const modelForms: ModelForm[] = [
 
 const operation = (tags: string[], rest: Part): Part => ({ tags, ...rest })
 
-const operationForms: OperationForm[] = [
+const operationPatterns: OperationPattern[] = [
   // Names of parameters
   {
     kind: 'operation',
@@ -2351,22 +2351,22 @@ const operationForms: OperationForm[] = [
   }
 ]
 
-/** Each form of Cake Shop Names, the model forms first. */
-export const forms: Form[] = [...modelForms, ...operationForms]
+/** Each pattern of Cake Shop Names, the model patterns first. */
+export const patterns: Pattern[] = [...modelPatterns, ...operationPatterns]
 
-/** A form of the gathered fixtures that Cake Shop Main already has. */
-export type FormInMain = {
-  /** The name of the form in the list of the gathered fixtures. */
+/** A pattern of the gathered fixtures that Cake Shop Main already has. */
+export type PatternInMain = {
+  /** The name of the pattern in the list of the gathered fixtures. */
   id: string
   /** Where Cake Shop Main has it. */
   where: string
 }
 
 /**
- * The forms of the gathered fixtures that are not in Names, because Cake Shop
+ * The patterns of the gathered fixtures that are not in Names, because Cake Shop
  * Main has them. A plain part of OpenAPI that Skmtc supports is in Main.
  */
-export const formsInMain: FormInMain[] = [
+export const patternsInMain: PatternInMain[] = [
   { id: 'map-property', where: '`nutrition` of `Cake`' },
   { id: 'optional-nullable-property', where: '`retiredAt` of `Cake`' },
   { id: 'inline-enum-property', where: '`currency` of `Money`' },
@@ -2385,20 +2385,20 @@ export const formsInMain: FormInMain[] = [
   { id: 'octet-stream-response', where: '`getCakePhoto`' }
 ]
 
-/** A form of the gathered fixtures that is not valid OpenAPI. */
-export type FormNotValid = {
-  /** The name of the form in the list of the gathered fixtures. */
+/** A pattern of the gathered fixtures that is not valid OpenAPI. */
+export type PatternNotValid = {
+  /** The name of the pattern in the list of the gathered fixtures. */
   id: string
   /** The rule of `spectral:oas` that has a result for it, or the reason. */
   reason: string
 }
 
 /**
- * The forms of the gathered fixtures that are not in Names, because a
- * document with one of them is not valid. Names has only valid forms. Core
+ * The patterns of the gathered fixtures that are not in Names, because a
+ * document with one of them is not valid. Names has only valid patterns. Core
  * reports no issue for the first three.
  */
-export const formsNotValid: FormNotValid[] = [
+export const patternsNotValid: PatternNotValid[] = [
   { id: 'duplicate-enum-value', reason: 'The rule `duplicated-entry-in-enum`.' },
   { id: 'duplicate-parameter', reason: 'The rule `operation-parameters`.' },
   { id: 'undeclared-path-parameter', reason: 'The rule `path-params`.' },
