@@ -58,8 +58,14 @@ const operation = (test: (value: Record<string, unknown>) => boolean) =>
 const method = (name: string) =>
   some(node => isOperation(node) && node.path[0] === 'paths' && node.path[2] === name)
 
+/**
+ * A parameter is an item of a `parameters` list, or a component parameter. An
+ * `apiKey` security scheme has `in` and `name` too, and it is not a parameter.
+ */
+const isParameter = ({ path }: Node) => path.at(-2) === 'parameters' && path.at(-3) !== 'properties'
+
 const parameterIn = (place: string) =>
-  some(({ value }) => value.in === place && typeof value.name === 'string')
+  some(node => isParameter(node) && node.value.in === place && typeof node.value.name === 'string')
 
 const mediaType = (name: string) =>
   some(({ path }) => path.at(-2) === 'content' && path.at(-1) === name)

@@ -37,3 +37,49 @@ for (const version of ['3.0', '3.1', '3.2'] as const) {
     assertEquals(extra, [])
   })
 }
+
+const hasFeature = (id: string, document: unknown) => {
+  const feature = features.find(candidate => candidate.id === id)
+
+  if (feature === undefined) {
+    throw new Error(`No feature ${id}`)
+  }
+
+  return feature.has(toNodes(document))
+}
+
+// An `apiKey` security scheme has `in` and `name`, as a parameter has. Main
+// has one in a header, so a check that took it for a parameter would pass
+// after the header parameter of `listCakes` is gone.
+Deno.test('a security scheme is not a parameter', () => {
+  const toDocument = (place: string) => ({
+    components: { securitySchemes: { Key: { type: 'apiKey', name: 'key', in: place } } }
+  })
+
+  assertEquals(hasFeature('header-parameter', toDocument('header')), false)
+  assertEquals(hasFeature('query-parameter', toDocument('query')), false)
+  assertEquals(hasFeature('cookie-parameter', toDocument('cookie')), false)
+})
+
+Deno.test('Main without its header parameter does not have the feature', () => {
+  const { parameters, ...listCakes } = main31.paths['/cakes'].get
+  const without = {
+    ...main31,
+    paths: {
+      ...main31.paths,
+      '/cakes': {
+        ...main31.paths['/cakes'],
+        get: { ...listCakes, parameters: parameters.filter(({ in: place }) => place !== 'header') }
+      }
+    }
+  }
+
+  assertEquals(hasFeature('header-parameter', main31), true)
+  assertEquals(hasFeature('header-parameter', without), false)
+})
+
+Deno.test('a component parameter is a parameter', () => {
+  const document = { components: { parameters: { Trace: { name: 'X-Trace', in: 'header' } } } }
+
+  assertEquals(hasFeature('header-parameter', document), true)
+})
