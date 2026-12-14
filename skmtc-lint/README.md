@@ -22,8 +22,8 @@ Skmtc reads in another way than the rules say, reads with a loss, or
 removes. A ruleset file turns it on with `extends: skmtc:edge-cases`.
 `fixtures/edge-cases/` has a document for each version with the results
 that the rules give for it. It has the forms that are near a case and are
-none, and each keyword of a rule that reads many. `tests/cake_shop_enhanced.rs`
-runs the rules on Cake Shop Enhanced (`deno/cake-shop/enhanced/`), the
+none, and each keyword of a rule that reads many. `tests/cake_shop_full.rs`
+runs the rules on Cake Shop Full (`deno/cake-shop/full/`), the
 document with one site for each case that core's tests read too.
 
 Input is JSON or YAML, OpenAPI 2.0 to 3.2, in one file or several. Known

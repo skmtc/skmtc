@@ -45,11 +45,11 @@ for (const version of ['3.0', '3.1', '3.2']) {
   )
 }
 
-// Cake Shop Enhanced is Main with one site for each edge case
-// (`deno/cake-shop/enhanced`). A site is the object with the tag
+// Cake Shop Full is Main with one site for each edge case
+// (`deno/cake-shop/full`). A site is the object with the tag
 // `x-skmtc-edge-case`, and the tag has the id of a case of
 // `deno/cake-shop/edge-cases.json`. So the results of `skmtc:edge-cases` for
-// Enhanced are in the sites, and each site has the result of its rule.
+// Full are in the sites, and each site has the result of its rule.
 const cakeShop = fromFileUrl(new URL('../../cake-shop', import.meta.url))
 
 type TaggedSite = { id: string; path: string[] }
@@ -86,11 +86,11 @@ const isListedCase = (value: unknown): value is ListedCase =>
 
 for (const version of ['3.0', '3.1', '3.2']) {
   Deno.test(
-    `Cake Shop Enhanced ${version}: each result of skmtc:edge-cases is in a site, and each site has the result of its rule`,
+    `Cake Shop Full ${version}: each result of skmtc:edge-cases is in a site, and each site has the result of its rule`,
     async () => {
       const cwd = await Deno.makeTempDir()
       const ruleset = join(cwd, 'ruleset.yaml')
-      const file = join(cakeShop, 'enhanced', `enhanced.${version}.json`)
+      const file = join(cakeShop, 'full', `full.${version}.json`)
 
       try {
         await Deno.writeTextFile(ruleset, 'extends: [[spectral:oas, off], skmtc:edge-cases]\n')

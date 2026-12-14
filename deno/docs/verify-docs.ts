@@ -102,7 +102,7 @@
  *      statuses with JSR and with the linked pull requests over the network.
  *  23. EDGE CASES PAGE — reference/openapi-edge-cases.md has one entry for
  *      each rule that the edge case list of `@skmtc/cake-shop` names, and
- *      no other entry. Its table of Cake Shop Enhanced has each site of
+ *      no other entry. Its table of Cake Shop Full has each site of
  *      a rule, under that rule.
  *
  *   exit 0 — all checks hold.
@@ -146,8 +146,8 @@ import {
 } from '../.scripts/api-surface.ts'
 import { findPageProblems, LANGUAGES_PAGE, readLanguagePage } from '../.scripts/languages.ts'
 import { edgeCases } from '../cake-shop/edgeCases.ts'
-import { sites } from '../cake-shop/enhanced/sites.ts'
-import { toSiteName } from '../cake-shop/enhanced/toEnhancedDocuments.ts'
+import { sites } from '../cake-shop/full/sites.ts'
+import { toSiteName } from '../cake-shop/full/toFullDocuments.ts'
 
 const docsDir = dirname(fromFileUrl(import.meta.url))
 const denoDir = join(docsDir, '..')
@@ -1957,7 +1957,7 @@ try {
   noEntry.forEach(rule => fail(`${EDGE_CASES_PAGE}: the rule ${rule} of the edge case list has no \`### ${rule}\` entry`))
   noRule.forEach(entry => fail(`${EDGE_CASES_PAGE}: documents ${entry}, which no case of the edge case list names`))
 
-  // The table of Cake Shop Enhanced: the row of a rule has the schema of each
+  // The table of Cake Shop Full: the row of a rule has the schema of each
   // case of that rule. A case with no component schema (an operation, a path,
   // a security scheme) is not checked here.
   const withSchema = new Set(sites.filter(({ schemas }) => schemas !== undefined).map(({ id }) => id))
@@ -1971,7 +1971,7 @@ try {
   })
 
   wrongRows.forEach(rule =>
-    fail(`${EDGE_CASES_PAGE}: the row of ${rule ?? 'No rule'} in the table of Cake Shop Enhanced does not have the sites of its cases`)
+    fail(`${EDGE_CASES_PAGE}: the row of ${rule ?? 'No rule'} in the table of Cake Shop Full does not have the sites of its cases`)
   )
 
   if (noEntry.length === 0 && noRule.length === 0 && wrongRows.length === 0) {
