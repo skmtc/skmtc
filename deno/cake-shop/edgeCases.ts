@@ -1,40 +1,52 @@
-import * as v from "valibot";
-import list from "./edge-cases.json" with { type: "json" };
+import * as v from 'valibot'
+import list from './edge-cases.json' with { type: 'json' }
 
-const edgeCase = v.object({
+/** One place where an OpenAPI document is not plain, and what core does there. */
+export type EdgeCase = {
   /** The name of the case. Each site of Cake Shop Enhanced has one in `x-skmtc-edge-case`. */
-  id: v.string(),
+  id: string
   /** The rule of `skmtc:edge-cases` that finds the case, or `null` when no rule does. */
-  rule: v.nullable(v.string()),
+  rule: string | null
   /** The case in a few words. */
-  title: v.string(),
+  title: string
   /** The OpenAPI versions that have the case. */
-  versions: v.array(v.picklist(["3.0", "3.1", "3.2"])),
+  versions: ('3.0' | '3.1' | '3.2')[]
   /** What the OpenAPI specification of the version says. */
-  rules: v.string(),
+  rules: string
   /** What the authors of documents mean. */
-  practice: v.string(),
+  practice: string
   /**
    * Which of the two core follows. `neither`: decided to stay as it is.
    * `undecided`: no reading is chosen, and core can change.
    */
-  reading: v.picklist(["rules", "practice", "neither", "undecided"]),
+  reading: 'rules' | 'practice' | 'neither' | 'undecided'
   /** The types of the parse issues that core reports for the case. */
-  issues: v.array(v.string()),
+  issues: string[]
   /** How many of the 1,981 harvest documents have the case (2026-11-25), or `null` when it is not counted. */
-  documents: v.nullable(v.number()),
+  documents: number | null
   /** Where the reading is to be decided, when there is a ticket. */
-  ticket: v.nullable(v.string()),
+  ticket: string | null
   /** The test file that states what core does, from the folder `deno`. */
-  test: v.string(),
-});
+  test: string
+}
 
-/** One place where an OpenAPI document is not plain, and what core does there. */
-export type EdgeCase = v.InferOutput<typeof edgeCase>;
+const edgeCase: v.GenericSchema<EdgeCase> = v.object({
+  id: v.string(),
+  rule: v.nullable(v.string()),
+  title: v.string(),
+  versions: v.array(v.picklist(['3.0', '3.1', '3.2'])),
+  rules: v.string(),
+  practice: v.string(),
+  reading: v.picklist(['rules', 'practice', 'neither', 'undecided']),
+  issues: v.array(v.string()),
+  documents: v.nullable(v.number()),
+  ticket: v.nullable(v.string()),
+  test: v.string()
+})
 
 /**
  * The OpenAPI edge cases that core decides. Core's record test, the lint
  * rules of `skmtc:edge-cases`, the reference page and Cake Shop Enhanced read
  * this one list.
  */
-export const edgeCases: EdgeCase[] = v.parse(v.array(edgeCase), list);
+export const edgeCases: EdgeCase[] = v.parse(v.array(edgeCase), list)
