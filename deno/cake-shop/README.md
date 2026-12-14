@@ -3,8 +3,9 @@
 The Cake Shop documents, and the list of OpenAPI edge cases that Skmtc
 decides.
 
-This package is private for now: it is not on JSR. The plan is
-`notes/plan-2026-12-14-cake-shop.md` at the root of the repository.
+This package is on JSR, so that the generators in `skmtc/skmtc-generators`
+can run on the Cake Shop documents. The plan is
+`notes/plan-2026-12-14-cake-shop.md` in the `skmtc/skmtc` repository.
 
 ## The edge case list
 
