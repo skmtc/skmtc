@@ -78,6 +78,7 @@ has the full list of features, with a check for each one.
 | `main.test.ts` | The built documents are those that the source gives |
 | `coverage.test.ts` | Each version has each feature that it can say, and no feature of another version |
 | `core/parse/cakeShopMain.test.ts` | Core parses each version with no issue, and the shared parts parse to the same result |
+| `core/parse/cakeShopCoverage.test.ts` | The parse result of each version has each feature of `coverage.ts` |
 | `cli/lib/lint-cake-shop.test.ts` | `skmtc lint` has no result for a version, with `spectral:oas` and `skmtc:edge-cases` |
 
 ## Add a feature
@@ -86,6 +87,10 @@ has the full list of features, with a check for each one.
    `main.3.2.additions.json`.
 2. Run `deno task build-main`.
 3. Add an entry to `coverage.ts`.
-4. Run the four tests. An issue from core or a lint result means that Skmtc
+4. Run the five tests. An issue from core or a lint result means that Skmtc
    does not support the feature in full. Such a feature goes to Cake Shop
    Enhanced, not here.
+5. If `cakeShopCoverage.test.ts` fails for the new feature, look at the parse
+   result. If core holds the feature in another form than the document, add
+   a check of that form to `OTHER_FORM` in that test. If core does not hold
+   it, core lost the feature: the feature goes to Cake Shop Enhanced.

@@ -82,8 +82,8 @@ const isSchemaList = (value: unknown): value is Record<string, unknown>[] =>
 /**
  * The parts of OpenAPI that Skmtc supports. Cake Shop Main has each one, in
  * each version that can say it: `coverage.test.ts` fails when Main loses one.
- * Core parses Main with no issue (`core/parse/cakeShopMain.test.ts`), so a
- * feature that Main has is one that core reads without a loss.
+ * Core parses Main with no issue (`core/parse/cakeShopMain.test.ts`), and
+ * the parse result has each feature (`core/parse/cakeShopCoverage.test.ts`).
  */
 export const features: Feature[] = [
   {
