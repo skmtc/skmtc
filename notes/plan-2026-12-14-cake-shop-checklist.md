@@ -237,9 +237,15 @@ What the table showed:
       result. `spectral:oas` has two results, each for a form that is
       valid: an operation with no tag, and one whose only response is
       `default`
-- [ ] The output of each generator for Names compiles, or the record says
-      which forms do not. New item: without it, `rendered` in `NAMES.md`
-      does not show that a name is one that the language takes
+- [x] The output of each generator for Names compiles, or the record says
+      which patterns do not (skmtc-generators#274). `deno task
+      names:compile` writes `.scripts/names-compile.json`, and `NAMES.md`
+      has it as the section "Does the output compile". CI does not run
+      the compilers: it checks the page against the record. Of 1,747
+      outputs of 24 generators, 1,729 compile and 18 do not. Tickets for
+      the 18: skmtc-generators#275 to #278
+- [x] An entry of Names is a "pattern" (decision 7): `@skmtc/cake-shop`
+      0.4.0 (skmtc#738), and skmtc-generators uses it (#274)
 - [ ] For each file of `test-support/documents/`: its forms are in one of
       the three Cake Shop documents, or the index says why the file stays
 - [ ] The tests of each generator run on the Cake Shop documents
@@ -262,10 +268,25 @@ What phase 6 showed so far:
   next run. No ticket
 - `gen-go-json` fails the run for an empty property key, and for a key
   with a quote. `gen-arktype` fails 7 forms as recursive
+- What does not compile has four causes: an array or map component of
+  itself (four generators, #275), an enum value that is a keyword (two,
+  #276), a model with the name of a standard type or of the library
+  import (three TypeScript generators, #277), and an empty key in a
+  `TypedDict` (#278)
+- A property named as a keyword, and two keys that give one name, compile
+  in each generator with a checker
+- `gen-typeddict` writes the key `_` as `field_`, which is not the key of
+  the JSON. It compiles. In #278, not checked further
+- The checker of C# takes about 10 seconds for each pattern, and Scala
+  about 20: each pattern is a new project. A full compile run took more
+  than an hour
 
 ## Phase 7: what users see
 
-- [ ] The capabilities page in the docs, written from Main's coverage list
+- [x] The capabilities page in the docs, written from Main's coverage
+      list: `docs/reference/openapi-support.md` (skmtc#737). `verify-docs`
+      fails when its tables are not in step with the list. `llms.md` links
+      to it
 - [ ] Proposal, with a design: Cake Shop as a listed API on the hub
 - [ ] Proposal: `skmtc generate` names the edge cases of the document
       before it runs
