@@ -55,4 +55,7 @@ Each of these fails when it is not in step with the list:
 
 ## The documents
 
-Cake Shop Main, Cake Shop Enhanced and the third document are not here yet.
+- **Cake Shop Main** is in `main/`, in OpenAPI 3.0, 3.1 and 3.2. It uses
+  each part of OpenAPI that Skmtc supports, and nothing else. Read
+  `main/README.md`.
+- Cake Shop Enhanced and the third document are not here yet.

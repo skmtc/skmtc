@@ -1,0 +1,125 @@
+{
+  "tags": [
+    {
+      "name": "photos",
+      "summary": "Photos",
+      "description": "The photos of the cakes.",
+      "parent": "cakes",
+      "kind": "nav"
+    }
+  ],
+  "paths": {
+    "/cakes/search": {
+      "query": {
+        "operationId": "searchCakes",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Search the cakes.",
+        "description": "Finds the cakes that match a filter. The filter is in the body, and the request changes nothing.",
+        "requestBody": {
+          "required": true,
+          "description": "The filter.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flavors": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Flavor"
+                    }
+                  },
+                  "maxPrice": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "vegan": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of cakes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CakePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/events": {
+      "get": {
+        "operationId": "streamOrderEvents",
+        "tags": [
+          "orders"
+        ],
+        "summary": "Follow an order.",
+        "description": "Sends an event each time the status of the order changes, until the order is delivered or cancelled.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "description": "The id of the order.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The events of the order.",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
