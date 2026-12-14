@@ -91,10 +91,13 @@ checks that the parts they share parse to the same result.
   no result for it, with `spectral:oas` and with `skmtc:edge-cases`.
 - **A coverage test:** a list of supported features, each with a check that
   the parsed document has it. A feature that Main loses fails the test. The
-  list is also the source of the capabilities page (phase 7). As built in
-  phase 2, each check reads the document and not the parse result. The test
-  that core parses Main with no issue covers a part of the difference. A
-  feature that core drops with no issue does not fail a test yet.
+  list is also the source of the capabilities page (phase 7). As built:
+  `coverage.test.ts` runs each check on the document, and
+  `core/parse/cakeShopCoverage.test.ts` runs each check on the parse result.
+  The second test writes the parse result back out as a document. 11 features
+  have another form in the parse result (an `allOf` is one merged object, an
+  inline object is a component), and each of those has its own check on the
+  parsed classes. A feature that core drops with no issue fails that test.
 - **Small enough to read.** A person must be able to read one generator's
   output for it. Target: 12 to 15 component schemas and 10 to 12 operations.
   As built: 18 component schemas, 13 operations and 1 webhook. Each schema

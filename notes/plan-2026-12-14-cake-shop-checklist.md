@@ -1,7 +1,7 @@
 # Checklist: Cake Shop
 
 Plan: `notes/plan-2026-12-14-cake-shop.md`
-Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has one item open. Phase 3 in review (skmtc#728), with two items open. Phases 4 to 7 not started. Four decisions made, two open.
+Status: Phases 1, 2 and 3 on `main` (2026-12-14). Phase 0 has one item open. Phases 4 to 7 not started. Four decisions made, two open.
 
 ## Decisions (the owner's)
 
@@ -76,15 +76,14 @@ On `main`: skmtc#725, merged into the branch of skmtc#722 and then to
       `skmtc:edge-cases`
 - [x] The coverage list: 61 supported features, each with a check that the
       document has it
-- [ ] Each check of the coverage list reads the parse result, not the
-      document
+- [x] Each check of the coverage list reads the parse result too
+      (`core/parse/cakeShopCoverage.test.ts`). 11 features have another
+      form in the parse result, and each has its own check
 - [x] Each feature of the plan's table is in the coverage list. The range
       of statuses is `4XX`, not `2XX`
 - [x] The pull request of phase 2 merged (skmtc#725, 2026-12-14)
 
 ## Phase 3: Cake Shop Enhanced
-
-In review: skmtc#728.
 
 - [x] A file of sites: `cake-shop/enhanced/sites.ts`, one for each id.
       Core's record test takes the schema of each case from it
@@ -98,7 +97,7 @@ In review: skmtc#728.
 - [x] Test: core reports the issues of the list at each such site, and no
       issue at any other place
 - [x] Test: the part of Enhanced that is Main parses as Main does
-- [ ] skmtc#728 merged
+- [x] skmtc#728 merged (2026-12-14)
 - [x] The `skmtc-lint` crate has a test that runs the rules on Enhanced
       (`tests/cake_shop_enhanced.rs`). `skmtc-lint/fixtures/edge-cases/`
       stays: it has the forms that are near a case and are none, which

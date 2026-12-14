@@ -8,6 +8,7 @@
     "./main/3.0": "./main/main.3.0.json",
     "./main/3.1": "./main/main.3.1.json",
     "./main/3.2": "./main/main.3.2.json",
+    "./main/coverage": "./main/coverage.ts",
     "./merge": "./merge.ts",
     "./enhanced/sites": "./enhanced/sites.ts",
     "./enhanced/3.0": "./enhanced/enhanced.3.0.json",
