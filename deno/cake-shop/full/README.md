@@ -1,7 +1,7 @@
-# Cake Shop Enhanced
+# Cake Shop Full
 
 Cake Shop Main with one site for each OpenAPI edge case that Skmtc decides.
-Main shows what Skmtc supports. Enhanced also shows where Skmtc reads a
+Main shows what Skmtc supports. Full also shows where Skmtc reads a
 document with a loss, or does not read a part of it.
 
 Use it to see what core, `skmtc lint` and each generator do with each case.
@@ -10,12 +10,12 @@ Use it to see what core, `skmtc lint` and each generator do with each case.
 
 | File | OpenAPI | Sites |
 | --- | --- | --- |
-| `enhanced.3.0.json` | 3.0 | 31 |
-| `enhanced.3.1.json` | 3.1 | 28 |
-| `enhanced.3.2.json` | 3.2 | 29 |
+| `full.3.0.json` | 3.0 | 31 |
+| `full.3.1.json` | 3.1 | 28 |
+| `full.3.2.json` | 3.2 | 29 |
 
 ```ts
-import enhanced from '@skmtc/cake-shop/enhanced/3.1' with { type: 'json' }
+import full from '@skmtc/cake-shop/full/3.1' with { type: 'json' }
 ```
 
 Each document is built: the Main document of its version, and the sites of
@@ -24,7 +24,7 @@ gives to that version. After a change to a site or to Main, run this command
 in `deno/cake-shop`:
 
 ```bash
-deno task build-enhanced
+deno task build-full
 ```
 
 ## A site
@@ -59,15 +59,15 @@ nothing of Main with it.
 
 `sites.ts` has each site once. Core's record test
 (`core/parse/openapiEdgeCases.test.ts`) parses each site alone and states
-the result. Enhanced has the same sites in one document. So the test and the
+the result. Full has the same sites in one document. So the test and the
 document cannot say different things about a case.
 
 ## The tests that define it
 
 | Test | What it says |
 | --- | --- |
-| `enhanced.test.ts` | The documents are built from Main and the sites. Each case of the list has one site, and a version has a site for each of its cases. Each part of Main is in Enhanced as Main has it |
-| `core/parse/cakeShopEnhanced.test.ts` | Core reports the issues of the list at each site, and no issue at another place. The part that is Main parses as Main does |
+| `full.test.ts` | The documents are built from Main and the sites. Each case of the list has one site, and a version has a site for each of its cases. Each part of Main is in Full as Main has it |
+| `core/parse/cakeShopFull.test.ts` | Core reports the issues of the list at each site, and no issue at another place. The part that is Main parses as Main does |
 | `cli/lib/lint-cake-shop.test.ts` | Each result of `skmtc:edge-cases` is in a site. Each site has the result of its rule, and a case with no rule has none |
 
 Two things that the tests allow:
@@ -84,4 +84,4 @@ Two things that the tests allow:
 2. Add the site to `sites.ts`.
 3. Add the case to the test file that the entry names. For a schema case
    that is `core/parse/openapiEdgeCases.test.ts`, with the result.
-4. Run `deno task build-enhanced`, and then the three tests.
+4. Run `deno task build-full`, and then the three tests.

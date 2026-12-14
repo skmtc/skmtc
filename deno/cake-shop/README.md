@@ -40,10 +40,10 @@ Two cases can have one rule. Example: four cases of a `type` beside one
 Each of these fails when it is not in step with the list:
 
 - `core/parse/openapiEdgeCases.test.ts` takes the text and the issues of
-  each case from the list, and its schema from `enhanced/sites.ts`. It has
+  each case from the list, and its schema from `full/sites.ts`. It has
   the result. It fails for a case of the list that it does not have.
-- `enhanced/enhanced.test.ts` fails when a case has no site in Cake Shop
-  Enhanced.
+- `full/full.test.ts` fails when a case has no site in Cake Shop
+  Full.
 - `skmtc-lint/tests/edge_case_list.rs` and `edgeCases.test.ts` here fail
   when the rules of the linter are not the rules of the list.
 - `docs/verify-docs.ts` fails when `docs/reference/openapi-edge-cases.md`
@@ -57,15 +57,15 @@ Each of these fails when it is not in step with the list:
    `skmtc-lint/src/rules/edge_cases.rs`, and its entry to the reference
    page. If not, set `rule` to `null` and give the reason in
    `withoutRule`.
-4. Add the site of the case to `enhanced/sites.ts`, and run
-   `deno task build-enhanced`.
+4. Add the site of the case to `full/sites.ts`, and run
+   `deno task build-full`.
 
 ## The documents
 
 - **Cake Shop Main** is in `main/`, in OpenAPI 3.0, 3.1 and 3.2. It uses
   each part of OpenAPI that Skmtc supports, and nothing else. Read
   `main/README.md`.
-- **Cake Shop Enhanced** is in `enhanced/`, in the same three versions. It
+- **Cake Shop Full** is in `full/`, in the same three versions. It
   is Main with one site for each edge case of the list. Read
-  `enhanced/README.md`.
+  `full/README.md`.
 - The third document is not here yet.

@@ -1,4 +1,4 @@
-//! Cake Shop Enhanced (`deno/cake-shop/enhanced`) is Cake Shop Main with one
+//! Cake Shop Full (`deno/cake-shop/full`) is Cake Shop Main with one
 //! site for each edge case of the list (`deno/cake-shop/edge-cases.json`). A
 //! site is the object with the key `x-skmtc-edge-case`, and the key has the id
 //! of its case.
@@ -46,11 +46,11 @@ fn sites(doc: &Document, id: u32, path: &mut Vec<String>, found: &mut Vec<(Vec<S
 }
 
 fn check(version: &str) {
-    let source = read(&format!("enhanced/enhanced.{version}.json"));
+    let source = read(&format!("full/full.{version}.json"));
     let doc = Document::parse_json(source.clone()).expect("JSON");
     let mut tagged = Vec::new();
     sites(&doc, doc.root, &mut Vec::new(), &mut tagged);
-    assert!(!tagged.is_empty(), "Enhanced has sites");
+    assert!(!tagged.is_empty(), "Full has sites");
 
     let mut session = Session::new("", source).expect("a document");
     session.set_ruleset("/ruleset.yaml", "extends: [[spectral:oas, off], skmtc:edge-cases]\n".to_string());
@@ -59,7 +59,7 @@ fn check(version: &str) {
     let results: Vec<(String, Vec<String>)> = ready.lint().iter().map(|result| (result.code.to_string(), result.path.clone())).collect();
     let in_site = |site: &[String], path: &[String]| path.len() >= site.len() && path[..site.len()] == *site;
 
-    // The part of Enhanced that is Main has only what Skmtc supports.
+    // The part of Full that is Main has only what Skmtc supports.
     let outside: Vec<String> = results.iter().filter(|(_, path)| !tagged.iter().any(|(site, _)| in_site(site, path))).map(|(code, path)| format!("{code} {}", path.join("/"))).collect();
     assert_eq!(outside, Vec::<String>::new(), "results outside the sites of {version}");
 
@@ -76,16 +76,16 @@ fn check(version: &str) {
 }
 
 #[test]
-fn the_results_for_enhanced_3_0_are_its_sites() {
+fn the_results_for_full_3_0_are_its_sites() {
     check("3.0");
 }
 
 #[test]
-fn the_results_for_enhanced_3_1_are_its_sites() {
+fn the_results_for_full_3_1_are_its_sites() {
     check("3.1");
 }
 
 #[test]
-fn the_results_for_enhanced_3_2_are_its_sites() {
+fn the_results_for_full_3_2_are_its_sites() {
     check("3.2");
 }

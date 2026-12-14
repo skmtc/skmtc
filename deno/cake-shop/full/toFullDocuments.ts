@@ -13,7 +13,7 @@ const toPascalCase = (id: string) =>
     .map(word => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
     .join('')
 
-/** The name in Enhanced of the schema `X` of a site. */
+/** The name in Full of the schema `X` of a site. */
 export const toSiteName = (id: string): string => `EdgeCase${toPascalCase(id)}`
 
 /** `value` with each reference to a schema of `names` as a reference to its new name. */
@@ -38,13 +38,13 @@ const rename = (value: unknown, names: Record<string, string>): unknown => {
 }
 
 /**
- * The names in Enhanced of the schemas that the sites share. A site refers to
+ * The names in Full of the schemas that the sites share. A site refers to
  * `Obj`, and Main must not get a schema with a name that plain.
  */
 const toSharedNames = (version: SiteVersion): Record<string, string> =>
   Object.fromEntries(Object.keys(toSharedSchemas(version)).map(name => [name, `EdgeCase${name}`]))
 
-/** The part of a document that one site adds, with its schemas under their names in Enhanced. */
+/** The part of a document that one site adds, with its schemas under their names in Full. */
 const toSitePart = ({ id, schemas, document }: Site, version: SiteVersion): unknown => {
   if (schemas === undefined) {
     return document?.(version) ?? {}
@@ -83,18 +83,18 @@ const toDocument = (main: unknown, version: SiteVersion): unknown => {
 }
 
 /**
- * The text of the three documents of Cake Shop Enhanced, by file name. Each is
+ * The text of the three documents of Cake Shop Full, by file name. Each is
  * the Main document of its version with one site for each edge case that the
  * version has. A site has the tag `x-skmtc-edge-case` with the id of its case.
  */
-export const toEnhancedDocuments = async (): Promise<Record<string, string>> => {
+export const toFullDocuments = async (): Promise<Record<string, string>> => {
   const documents = await Promise.all(
     VERSIONS.map(async version => {
       const main = JSON.parse(
         await Deno.readTextFile(new URL(`../main/main.${version}.json`, import.meta.url))
       )
 
-      return [`enhanced.${version}.json`, `${JSON.stringify(toDocument(main, version), null, 2)}\n`]
+      return [`full.${version}.json`, `${JSON.stringify(toDocument(main, version), null, 2)}\n`]
     })
   )
 

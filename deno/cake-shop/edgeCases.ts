@@ -3,7 +3,7 @@ import list from './edge-cases.json' with { type: 'json' }
 
 /** One place where an OpenAPI document is not plain, and what core does there. */
 export type EdgeCase = {
-  /** The name of the case. Each site of Cake Shop Enhanced has one in `x-skmtc-edge-case`. */
+  /** The name of the case. Each site of Cake Shop Full has one in `x-skmtc-edge-case`. */
   id: string
   /** The rule of `skmtc:edge-cases` that finds the case, or `null` when no rule does. */
   rule: string | null
@@ -49,7 +49,7 @@ const edgeCase: v.GenericSchema<EdgeCase> = v.object({
 
 /**
  * The OpenAPI edge cases that core decides. Core's record test, the lint
- * rules of `skmtc:edge-cases`, the reference page and Cake Shop Enhanced read
+ * rules of `skmtc:edge-cases`, the reference page and Cake Shop Full read
  * this one list.
  */
 export const edgeCases: EdgeCase[] = v.parse(v.array(edgeCase), list)

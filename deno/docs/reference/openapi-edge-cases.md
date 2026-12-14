@@ -277,14 +277,14 @@ real documents mean. The counts on this page are from 1,981 real documents
   linter has no rule for it yet. When the other file is not there, the
   linter reports the reference as `invalid-ref`.
 
-## Cake Shop Enhanced
+## Cake Shop Full
 
-Cake Shop Enhanced is one document that has each case of this page. It is
+Cake Shop Full is one document that has each case of this page. It is
 Cake Shop Main, the document with only what Skmtc supports, with one
 schema or operation more for each case. Each of these has the key
 `x-skmtc-edge-case` with the name of its case.
 
-It is in the Skmtc repository, in `deno/cake-shop/enhanced/`, in OpenAPI
+It is in the Skmtc repository, in `deno/cake-shop/full/`, in OpenAPI
 3.0, 3.1 and 3.2. Use it to see what a generator writes for each case.
 
 This table gives the place of each case in the document. A name that starts
@@ -292,7 +292,7 @@ with `EdgeCase` is a component schema, but `EdgeCaseMutualTls` is a security
 scheme. A name that ends in `30` is only in the 3.0 document, and a name
 that ends in `31` is only in the 3.1 and 3.2 documents.
 
-| Rule | In Cake Shop Enhanced |
+| Rule | In Cake Shop Full |
 | --- | --- |
 | `skmtc-not` | `EdgeCaseNot` |
 | `skmtc-exclusive-bound-number` | `EdgeCaseNumericExclusiveMinimum30` |

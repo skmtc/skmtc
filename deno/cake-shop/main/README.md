@@ -89,8 +89,8 @@ has the full list of features, with a check for each one.
 3. Add an entry to `coverage.ts`.
 4. Run the five tests. An issue from core or a lint result means that Skmtc
    does not support the feature in full. Such a feature goes to Cake Shop
-   Enhanced, not here.
+   Full, not here.
 5. If `cakeShopCoverage.test.ts` fails for the new feature, look at the parse
    result. If core holds the feature in another form than the document, add
    a check of that form to `OTHER_FORM` in that test. If core does not hold
-   it, core lost the feature: the feature goes to Cake Shop Enhanced.
+   it, core lost the feature: the feature goes to Cake Shop Full.

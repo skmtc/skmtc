@@ -7,7 +7,7 @@ export const TAG = 'x-skmtc-edge-case'
 /**
  * One edge case as a part of a document: the smallest form that has the case.
  * Core's record test parses each site alone and states the result. Cake Shop
- * Enhanced is Main with each site in it, so the test and the document cannot
+ * Full is Main with each site in it, so the test and the document cannot
  * say different things.
  */
 export type Site = {

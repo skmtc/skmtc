@@ -1,5 +1,5 @@
 /**
- * Cake Shop Enhanced is Cake Shop Main with one site for each edge case of
+ * Cake Shop Full is Cake Shop Main with one site for each edge case of
  * the list (`@skmtc/cake-shop`). A site has the tag `x-skmtc-edge-case` with
  * the id of its case.
  *
@@ -12,11 +12,11 @@
 import { assertEquals } from '@std/assert'
 import * as log from '@std/log'
 import { edgeCases } from '@skmtc/cake-shop/edge-cases'
-import enhanced30 from '@skmtc/cake-shop/enhanced/3.0' with { type: 'json' }
-import enhanced31 from '@skmtc/cake-shop/enhanced/3.1' with { type: 'json' }
-import enhanced32 from '@skmtc/cake-shop/enhanced/3.2' with { type: 'json' }
-import { TAG } from '@skmtc/cake-shop/enhanced/sites'
-import { isInSite, toTaggedSites } from '@skmtc/cake-shop/enhanced/tagged-sites'
+import full30 from '@skmtc/cake-shop/full/3.0' with { type: 'json' }
+import full31 from '@skmtc/cake-shop/full/3.1' with { type: 'json' }
+import full32 from '@skmtc/cake-shop/full/3.2' with { type: 'json' }
+import { TAG } from '@skmtc/cake-shop/full/sites'
+import { isInSite, toTaggedSites } from '@skmtc/cake-shop/full/tagged-sites'
 import main30 from '@skmtc/cake-shop/main/3.0' with { type: 'json' }
 import main31 from '@skmtc/cake-shop/main/3.1' with { type: 'json' }
 import main32 from '@skmtc/cake-shop/main/3.2' with { type: 'json' }
@@ -61,21 +61,21 @@ const parse = (document: unknown, name: string) => {
 }
 
 const versions = [
-  { version: '3.0', enhanced: enhanced30, main: main30 },
-  { version: '3.1', enhanced: enhanced31, main: main31 },
-  { version: '3.2', enhanced: enhanced32, main: main32 }
+  { version: '3.0', full: full30, main: main30 },
+  { version: '3.1', full: full31, main: main31 },
+  { version: '3.2', full: full32, main: main32 }
 ]
 
-for (const { version, enhanced, main } of versions) {
-  const sites = toTaggedSites(enhanced)
-  const parsed = parse(enhanced, `enhanced.${version}.json`)
+for (const { version, full, main } of versions) {
+  const sites = toTaggedSites(full)
+  const parsed = parse(full, `full.${version}.json`)
 
   // In 3.0 each keyword beside a `$ref` is reported, and the tag of a site
   // whose schema is a `$ref` is such a keyword. That issue is from the tag,
   // not from the case.
   const issues = parsed.issues.filter(({ path }) => path.at(-1) !== TAG)
 
-  Deno.test(`Enhanced ${version}: core reports no issue outside the sites`, () => {
+  Deno.test(`Full ${version}: core reports no issue outside the sites`, () => {
     const outside = issues
       .filter(({ path }) => !sites.some(site => isInSite(site, path)))
       .map(({ type, path }) => `${type} ${path.join('/')}`)
@@ -83,7 +83,7 @@ for (const { version, enhanced, main } of versions) {
     assertEquals(outside, [])
   })
 
-  Deno.test(`Enhanced ${version}: core reports the issues of the list at each site`, () => {
+  Deno.test(`Full ${version}: core reports the issues of the list at each site`, () => {
     const found = sites.map(site => ({
       id: site.id,
       issues: issues.filter(({ path }) => isInSite(site, path)).map(({ type }) => type)
@@ -96,7 +96,7 @@ for (const { version, enhanced, main } of versions) {
     assertEquals(found, listed)
   })
 
-  Deno.test(`Enhanced ${version}: the part that is Main parses as Main ${version} does`, () => {
+  Deno.test(`Full ${version}: the part that is Main parses as Main ${version} does`, () => {
     const alone = parse(main, `main.${version}.json`)
 
     for (const [key, schema] of Object.entries(alone.schemas)) {

@@ -8,7 +8,7 @@
  * (`cake-shop/edge-cases.json`): its title, what the rules and practice say,
  * the reading, the issues, the ticket and the count of documents. A case here
  * has the `id` of its entry and the result. The schema of each case is its
- * site in `cake-shop/enhanced/sites.ts`, which Cake Shop Enhanced is built
+ * site in `cake-shop/full/sites.ts`, which Cake Shop Full is built
  * from too. The lint rules of
  * `skmtc:edge-cases` and the page `docs/reference/openapi-edge-cases.md` read
  * the same list.
@@ -36,7 +36,7 @@
 
 import { assert, assertEquals } from '@std/assert'
 import { edgeCases } from '@skmtc/cake-shop/edge-cases'
-import { type SiteVersion, sites, toSharedSchemas } from '@skmtc/cake-shop/enhanced/sites'
+import { type SiteVersion, sites, toSharedSchemas } from '@skmtc/cake-shop/full/sites'
 import { isRecord } from '@skmtc/cake-shop/merge'
 import { parseBounded } from '@/test/parseBounded.ts'
 
