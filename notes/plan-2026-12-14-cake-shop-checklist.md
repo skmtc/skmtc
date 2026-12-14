@@ -1,7 +1,7 @@
 # Checklist: Cake Shop
 
 Plan: `notes/plan-2026-12-14-cake-shop.md`
-Status: Phase 0 in review. Phases 1 to 7 not started. Three decisions made, three open.
+Status: Phases 0 and 1 in review. Phase 2 built, on a branch. Phases 3 to 7 not started. Three decisions made, three open.
 
 ## Decisions (the owner's)
 
@@ -30,42 +30,55 @@ Status: Phase 0 in review. Phases 1 to 7 not started. Three decisions made, thre
 
 ## Phase 1: the edge case list
 
-- [ ] The package `@skmtc/cake-shop` in `skmtc/deno`, in the workspace and
-      in the release cascade
-- [ ] The list as one data file, with `id`, `versions`, `rules`,
-      `practice`, `reading`, `ticket`, `documents`, `issue`, `severity`
-- [ ] Each of the 26 cases of `openapiEdgeCases.test.ts` has an id. Cases
-      that one rule covers share it
-- [ ] The operation cases have entries: `skmtc-callbacks`,
-      `skmtc-additional-operations`, `skmtc-mutual-tls`
-- [ ] `openapiEdgeCases.test.ts` takes its text from the list, and fails for
-      an id with no case
-- [ ] A test in `skmtc-lint` fails when the rule codes are not the ids that
-      have a rule
-- [ ] `verify-docs.ts` fails when the headings of the reference page are not
-      the ids
-- [ ] The two cases with no rule get one, or the list says why not: an
-      `allOf` where one member allows null, and a `$ref` to another file
-- [ ] File the two core findings: the `nullable` warning on a 3.1 type
-      list, and `parse.responseContradictions` that nothing reads
+In review: skmtc#722, stacked on skmtc#720.
+
+- [x] The package `@skmtc/cake-shop` in `skmtc/deno`, in the workspace.
+      It is private, so the release cascade bumps it and does not publish
+      it
+- [x] The list as one data file, `cake-shop/edge-cases.json`, with `id`,
+      `rule`, `title`, `versions`, `rules`, `practice`, `reading`,
+      `issues`, `documents`, `ticket`, `test`. 35 cases, 22 rules
+- [x] Each of the 26 cases of `openapiEdgeCases.test.ts` has an id. Cases
+      that one rule covers have the same `rule`
+- [x] The operation cases have entries: `callbacks`,
+      `additional-operations`, `mutual-tls`
+- [x] `openapiEdgeCases.test.ts` takes its text from the list, and fails for
+      an id with no case. Six cases are new
+- [x] A test in `skmtc-lint` fails when the rule codes are not the rules of
+      the list. `cake-shop` has the same check
+- [x] `verify-docs.ts` fails when the headings of the reference page are not
+      the rules of the list
+- [ ] The three cases with no rule get one, or the list says why not: an
+      `allOf` where one member allows null, a `type` beside a kept `$ref`
+      to a nullable schema, and a `$ref` to another file
+- [x] File the two core findings: the `nullable` warning on a 3.1 type
+      list (skmtc#723), and `parse.responseContradictions` that nothing
+      reads (skmtc#724)
+- [ ] skmtc#722 merged
 
 ## Phase 2: Cake Shop Main
 
-- [ ] The domain on one page: the resources, their fields and their
-      operations, with the feature that each one is there for
-- [ ] The source of Main, with 12 to 15 component schemas and 10 to 12
-      operations
-- [ ] The script that writes `main.3.0.json`, `main.3.1.json` and
-      `main.3.2.json`, and a test that the built files are those in the
-      repository
-- [ ] Test: core parses each of the three with no issue
-- [ ] Test: the parts that the three share parse to the same result
-- [ ] Test: `skmtc lint` gives no result, with `spectral:oas` and with
+Built on the branch `cake-shop-main`, stacked on skmtc#722.
+
+- [x] The domain on one page: `cake-shop/main/README.md`, with the feature
+      that each schema and each operation is there for
+- [x] The source of Main, `cake-shop/main/main.3.1.json`: 18 component
+      schemas, 13 operations and 1 webhook. The target was 12 to 15
+      schemas
+- [x] The script that writes `main.3.0.json` and `main.3.2.json` from the
+      source (`deno task build-main`), and a test that the built files are
+      those in the repository
+- [x] Test: core parses each of the three with no issue
+- [x] Test: the parts that the three share parse to the same result
+- [x] Test: `skmtc lint` gives no result, with `spectral:oas` and with
       `skmtc:edge-cases`
-- [ ] The coverage list: each supported feature, with a check that the
-      parsed document has it
-- [ ] Each feature of the plan's table is in the coverage list, or the plan
-      says why not
+- [x] The coverage list: 61 supported features, each with a check that the
+      document has it
+- [ ] Each check of the coverage list reads the parse result, not the
+      document
+- [x] Each feature of the plan's table is in the coverage list. The range
+      of statuses is `4XX`, not `2XX`
+- [ ] The pull request of phase 2 merged
 
 ## Phase 3: Cake Shop Enhanced
 

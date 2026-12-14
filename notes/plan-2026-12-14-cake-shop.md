@@ -1,7 +1,7 @@
 # Plan: Cake Shop, documents for what Skmtc does and for where it stops
 
 Date: 2026-12-14
-Status: proposed. Phase 0 is in review. Three decisions are made and three are open (see "Decisions").
+Status: in progress. Phases 0 and 1 are in review, and phase 2 is built on a branch. Three decisions are made and three are open (see "Decisions").
 Checklist: `notes/plan-2026-12-14-cake-shop-checklist.md`
 
 ## The problem
@@ -51,19 +51,25 @@ failing test is not done.
 
 One data file. Each entry has:
 
-- `id`: the name of its lint rule, such as `skmtc-not`.
-- `versions`, `rules`, `practice`, `reading`, `ticket`, `documents`: as in
-  core's record today.
-- `issue`: the parse issue that core reports, when there is one.
-- `severity`: `error`, `warn` or `info`, as the lint rule has it.
+- `id`: the name of the case, such as `nullable-beside-ref-3-0`.
+- `rule`: the lint rule that finds the case, such as `skmtc-nullable-beside-ref`,
+  or `null`. A case and a rule are not one to one: four cases of a `type`
+  beside one `$ref` have the rule `skmtc-type-beside-single-ref`.
+- `title`, `versions`, `rules`, `practice`, `reading`, `ticket`, `documents`:
+  as in core's record before the list.
+- `issues`: the types of the parse issues that core reports.
+- `test`: the test file of core that states what core does.
+
+The list has no `severity`. The lint rule has it, and one rule can serve
+cases that core treats in different ways.
 
 Who reads it:
 
 | Reader | What it does with the list |
 | --- | --- |
 | `openapiEdgeCases.test.ts` in core | Takes the text of each case from the list. Keeps its own input and expected result. Fails for an id with no case |
-| `skmtc-lint` | A test fails when the rule codes are not the ids that have a rule |
-| `docs/reference/openapi-edge-cases.md` | `verify-docs.ts` fails when the headings are not the ids |
+| `skmtc-lint` | A test fails when the rule codes are not the rules of the list |
+| `docs/reference/openapi-edge-cases.md` | `verify-docs.ts` fails when the headings are not the rules of the list |
 | Cake Shop Enhanced | Each id has a site with `x-skmtc-edge-case: <id>` |
 
 The list has only the cases that core decides. The forms that parse cleanly
@@ -85,9 +91,14 @@ checks that the parts they share parse to the same result.
   no result for it, with `spectral:oas` and with `skmtc:edge-cases`.
 - **A coverage test:** a list of supported features, each with a check that
   the parsed document has it. A feature that Main loses fails the test. The
-  list is also the source of the capabilities page (phase 7).
+  list is also the source of the capabilities page (phase 7). As built in
+  phase 2, each check reads the document and not the parse result. The test
+  that core parses Main with no issue covers a part of the difference. A
+  feature that core drops with no issue does not fail a test yet.
 - **Small enough to read.** A person must be able to read one generator's
   output for it. Target: 12 to 15 component schemas and 10 to 12 operations.
+  As built: 18 component schemas, 13 operations and 1 webhook. Each schema
+  is there for a feature (`cake-shop/main/README.md`).
 
 Features that Main must have, from the inventory of core's parser:
 
