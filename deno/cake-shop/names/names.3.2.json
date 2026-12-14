@@ -1,0 +1,5386 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Cake Shop Names",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Skmtc",
+      "url": "https://skmtc.dev"
+    },
+    "description": "A valid document with the forms that are hard to render: names that are no names in code, names that clash, and values with their own text in a request. Each form is in it once, with its name in `x-skmtc-form`."
+  },
+  "servers": [
+    {
+      "url": "https://names.cakeshop.example"
+    }
+  ],
+  "tags": [
+    {
+      "name": "names"
+    },
+    {
+      "name": "request"
+    },
+    {
+      "name": "client"
+    },
+    {
+      "name": "services"
+    },
+    {
+      "name": "default"
+    },
+    {
+      "name": "cake-shop status"
+    },
+    {
+      "name": "gift_cards"
+    },
+    {
+      "name": "GiftCards"
+    },
+    {
+      "name": "paths"
+    },
+    {
+      "name": "responses"
+    },
+    {
+      "name": "bodies"
+    },
+    {
+      "name": "wire"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "BakerKeys": {
+        "x-skmtc-form": "property-keys-clash-after-change-of-case",
+        "type": "object",
+        "required": [
+          "bakerId"
+        ],
+        "properties": {
+          "bakerId": {
+            "type": "string"
+          },
+          "baker_id": {
+            "type": "string"
+          },
+          "baker-id": {
+            "type": "string"
+          }
+        }
+      },
+      "BakerKeysReversed": {
+        "x-skmtc-form": "property-keys-clash-in-other-order",
+        "type": "object",
+        "required": [
+          "bakerId"
+        ],
+        "properties": {
+          "baker-id": {
+            "type": "string"
+          },
+          "baker_id": {
+            "type": "string"
+          },
+          "bakerId": {
+            "type": "string"
+          }
+        }
+      },
+      "Parcel": {
+        "x-skmtc-form": "inline-types-whose-places-give-one-name",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "box",
+              "bag"
+            ]
+          },
+          "Kind": {
+            "type": "string",
+            "enum": [
+              "cold",
+              "warm"
+            ]
+          },
+          "ship_to": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string"
+              }
+            }
+          },
+          "shipTo": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "LinkedCake": {
+        "x-skmtc-form": "property-keys-that-differ-only-in-a-symbol",
+        "type": "object",
+        "properties": {
+          "@id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "_id": {
+            "type": "string"
+          }
+        }
+      },
+      "BakingDay": {
+        "x-skmtc-form": "property-key-equal-to-escaped-name-of-another",
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "date_": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "class_": {
+            "type": "string"
+          },
+          "model_x": {
+            "type": "string"
+          },
+          "model_x_": {
+            "type": "string"
+          }
+        }
+      },
+      "NumberedCake": {
+        "x-skmtc-form": "property-key-equal-to-numbered-name",
+        "type": "object",
+        "properties": {
+          "@id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "id_2": {
+            "type": "string"
+          },
+          "id2": {
+            "type": "string"
+          }
+        }
+      },
+      "BlankLabel": {
+        "x-skmtc-form": "empty-property-key",
+        "type": "object",
+        "properties": {
+          "": {
+            "type": "string"
+          },
+          "field_": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "Reactions": {
+        "x-skmtc-form": "property-key-not-an-identifier",
+        "type": "object",
+        "properties": {
+          "+1": {
+            "type": "integer"
+          },
+          "-1": {
+            "type": "integer"
+          },
+          "2nd": {
+            "type": "string"
+          },
+          "sold-out": {
+            "type": "boolean"
+          },
+          "best before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "box.size": {
+            "type": "string"
+          },
+          "to-string": {
+            "type": "string"
+          }
+        }
+      },
+      "StarCounts": {
+        "x-skmtc-form": "property-key-that-is-a-number",
+        "type": "object",
+        "properties": {
+          "1": {
+            "type": "integer"
+          },
+          "5": {
+            "type": "integer"
+          },
+          "200": {
+            "type": "integer"
+          },
+          "404": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": {
+          "type": "integer"
+        }
+      },
+      "QuotedKeys": {
+        "x-skmtc-form": "property-key-with-quote-or-backslash",
+        "type": "object",
+        "properties": {
+          "a \"quoted\" \\ key": {
+            "type": "string"
+          },
+          "baker's": {
+            "type": "string"
+          },
+          "$price": {
+            "type": "string"
+          },
+          "new\nline": {
+            "type": "string"
+          }
+        }
+      },
+      "Menu": {
+        "x-skmtc-form": "name-with-no-ascii-letter",
+        "type": "object",
+        "properties": {
+          "名前": {
+            "type": "string"
+          },
+          "价格": {
+            "type": "integer"
+          },
+          "ケーキ": {
+            "type": "string"
+          },
+          "café": {
+            "type": "string"
+          }
+        }
+      },
+      "Keywords": {
+        "x-skmtc-form": "property-named-as-keyword",
+        "type": "object",
+        "required": [
+          "class",
+          "type"
+        ],
+        "properties": {
+          "abstract": {
+            "type": "string"
+          },
+          "as": {
+            "type": "string"
+          },
+          "async": {
+            "type": "string"
+          },
+          "await": {
+            "type": "string"
+          },
+          "break": {
+            "type": "string"
+          },
+          "case": {
+            "type": "string"
+          },
+          "catch": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "continue": {
+            "type": "string"
+          },
+          "def": {
+            "type": "string"
+          },
+          "default": {
+            "type": "string"
+          },
+          "defer": {
+            "type": "string"
+          },
+          "do": {
+            "type": "string"
+          },
+          "else": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "enum": {
+            "type": "string"
+          },
+          "extends": {
+            "type": "string"
+          },
+          "false": {
+            "type": "string"
+          },
+          "final": {
+            "type": "string"
+          },
+          "fn": {
+            "type": "string"
+          },
+          "for": {
+            "type": "string"
+          },
+          "func": {
+            "type": "string"
+          },
+          "function": {
+            "type": "string"
+          },
+          "given": {
+            "type": "string"
+          },
+          "go": {
+            "type": "string"
+          },
+          "if": {
+            "type": "string"
+          },
+          "impl": {
+            "type": "string"
+          },
+          "import": {
+            "type": "string"
+          },
+          "in": {
+            "type": "string"
+          },
+          "interface": {
+            "type": "string"
+          },
+          "internal": {
+            "type": "string"
+          },
+          "is": {
+            "type": "string"
+          },
+          "lambda": {
+            "type": "string"
+          },
+          "let": {
+            "type": "string"
+          },
+          "match": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "new": {
+            "type": "string"
+          },
+          "nil": {
+            "type": "string"
+          },
+          "None": {
+            "type": "string"
+          },
+          "null": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "private": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "public": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          },
+          "receive": {
+            "type": "string"
+          },
+          "return": {
+            "type": "string"
+          },
+          "self": {
+            "type": "string"
+          },
+          "Self": {
+            "type": "string"
+          },
+          "static": {
+            "type": "string"
+          },
+          "struct": {
+            "type": "string"
+          },
+          "super": {
+            "type": "string"
+          },
+          "switch": {
+            "type": "string"
+          },
+          "this": {
+            "type": "string"
+          },
+          "throw": {
+            "type": "string"
+          },
+          "trait": {
+            "type": "string"
+          },
+          "true": {
+            "type": "string"
+          },
+          "try": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "typeof": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string"
+          },
+          "val": {
+            "type": "string"
+          },
+          "var": {
+            "type": "string"
+          },
+          "void": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "while": {
+            "type": "string"
+          },
+          "with": {
+            "type": "string"
+          },
+          "yield": {
+            "type": "string"
+          }
+        }
+      },
+      "BuiltIns": {
+        "x-skmtc-form": "property-named-as-built-in-name",
+        "type": "object",
+        "properties": {
+          "any": {
+            "type": "string"
+          },
+          "array": {
+            "type": "string"
+          },
+          "bool": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "datetime": {
+            "type": "string"
+          },
+          "dict": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "float": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "int": {
+            "type": "string"
+          },
+          "len": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "map": {
+            "type": "string"
+          },
+          "print": {
+            "type": "string"
+          },
+          "set": {
+            "type": "string"
+          },
+          "str": {
+            "type": "string"
+          },
+          "string": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "tuple": {
+            "type": "string"
+          }
+        }
+      },
+      "Members": {
+        "x-skmtc-form": "property-named-as-member-of-generated-type",
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "string"
+          },
+          "Members": {
+            "type": "string"
+          },
+          "equals": {
+            "type": "string"
+          },
+          "hashCode": {
+            "type": "string"
+          },
+          "toString": {
+            "type": "string"
+          },
+          "getClass": {
+            "type": "string"
+          },
+          "init": {
+            "type": "string"
+          },
+          "hashValue": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "copy": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "jsonSerialize": {
+            "type": "string"
+          },
+          "to_h": {
+            "type": "string"
+          },
+          "inspect": {
+            "type": "string"
+          },
+          "model_config": {
+            "type": "string"
+          },
+          "model_fields": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "string"
+          },
+          "values": {
+            "type": "string"
+          },
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "CapitalKeys": {
+        "x-skmtc-form": "property-key-with-capital-letter",
+        "type": "object",
+        "properties": {
+          "Type": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "ID": {
+            "type": "string"
+          },
+          "Id": {
+            "type": "string"
+          }
+        }
+      },
+      "Pointer": {
+        "x-skmtc-form": "property-named-ref",
+        "type": "object",
+        "properties": {
+          "$ref": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "Extras": {
+        "x-skmtc-form": "property-named-as-additional-properties-field",
+        "type": "object",
+        "properties": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "additional_properties": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "Toppings": {
+        "x-skmtc-form": "properties-and-additional-properties",
+        "type": "object",
+        "required": [
+          "base"
+        ],
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": {
+          "type": "integer"
+        }
+      },
+      "Shelf": {
+        "x-skmtc-form": "properties-and-additional-properties-of-reference",
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/ShelfSlot"
+        }
+      },
+      "ShelfSlot": {
+        "type": "object",
+        "required": [
+          "cakeId"
+        ],
+        "properties": {
+          "cakeId": {
+            "type": "string"
+          }
+        }
+      },
+      "OpenBox": {
+        "x-skmtc-form": "properties-and-additional-properties-true",
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "Roster": {
+        "x-skmtc-form": "map-of-maps",
+        "type": "object",
+        "properties": {
+          "bakersByShift": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/components/schemas/RosterBaker"
+              }
+            }
+          }
+        }
+      },
+      "RosterBaker": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Labels": {
+        "x-skmtc-form": "required-map-property",
+        "type": "object",
+        "required": [
+          "loose"
+        ],
+        "properties": {
+          "loose": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "empty": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "Account": {
+        "x-skmtc-form": "read-only-and-write-only-properties",
+        "type": "object",
+        "required": [
+          "id",
+          "password",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Sponsor": {
+        "x-skmtc-form": "nullable-component",
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "SponsoredCake": {
+        "type": "object",
+        "required": [
+          "sponsor"
+        ],
+        "properties": {
+          "sponsor": {
+            "$ref": "#/components/schemas/Sponsor"
+          }
+        }
+      },
+      "Batch": {
+        "x-skmtc-form": "required-nullable-property",
+        "type": "object",
+        "required": [
+          "soldOutAt",
+          "note",
+          "count"
+        ],
+        "properties": {
+          "soldOutAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "Handover": {
+        "x-skmtc-form": "nullable-reference-property",
+        "type": "object",
+        "required": [
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoverBaker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HandoverBaker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "HandoverBaker": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Timeline": {
+        "x-skmtc-form": "array-of-nullable-items",
+        "type": "object",
+        "properties": {
+          "stamps": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "Guests": {
+        "x-skmtc-form": "nullable-array-property",
+        "type": "object",
+        "required": [
+          "names"
+        ],
+        "properties": {
+          "names": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "tables": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GuestTable"
+            }
+          }
+        }
+      },
+      "GuestTable": {
+        "type": "object",
+        "properties": {
+          "seats": {
+            "type": "integer"
+          }
+        }
+      },
+      "Preferences": {
+        "x-skmtc-form": "object-with-no-required-property",
+        "type": "object",
+        "properties": {
+          "nuts": {
+            "type": "boolean"
+          },
+          "candles": {
+            "type": "integer"
+          }
+        }
+      },
+      "CakeCode": {
+        "x-skmtc-form": "scalar-component",
+        "type": "string"
+      },
+      "BakedAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "BakedOn": {
+        "type": "string",
+        "format": "date"
+      },
+      "PhotoBytes": {
+        "type": "string",
+        "format": "byte"
+      },
+      "SliceCount": {
+        "type": "integer"
+      },
+      "BigCount": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "Weight": {
+        "type": "number"
+      },
+      "Ratio": {
+        "type": "number",
+        "format": "float"
+      },
+      "IsVegan": {
+        "type": "boolean"
+      },
+      "ScalarHolder": {
+        "type": "object",
+        "required": [
+          "code",
+          "bakedAt"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CakeCode"
+          },
+          "bakedAt": {
+            "$ref": "#/components/schemas/BakedAt"
+          },
+          "bakedOn": {
+            "$ref": "#/components/schemas/BakedOn"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/PhotoBytes"
+          },
+          "slices": {
+            "$ref": "#/components/schemas/SliceCount"
+          },
+          "big": {
+            "$ref": "#/components/schemas/BigCount"
+          },
+          "weight": {
+            "$ref": "#/components/schemas/Weight"
+          },
+          "ratio": {
+            "$ref": "#/components/schemas/Ratio"
+          },
+          "vegan": {
+            "$ref": "#/components/schemas/IsVegan"
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CakeCode"
+            }
+          }
+        }
+      },
+      "Layers": {
+        "x-skmtc-form": "array-component",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Layer"
+        }
+      },
+      "LayerNames": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "Layer": {
+        "type": "object",
+        "required": [
+          "flavor"
+        ],
+        "properties": {
+          "flavor": {
+            "type": "string"
+          }
+        }
+      },
+      "LayerHolder": {
+        "type": "object",
+        "required": [
+          "layers"
+        ],
+        "properties": {
+          "layers": {
+            "$ref": "#/components/schemas/Layers"
+          },
+          "names": {
+            "$ref": "#/components/schemas/LayerNames"
+          }
+        }
+      },
+      "Deliveries": {
+        "x-skmtc-form": "array-component-of-inline-objects",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "boxes": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "DeliveryDay": {
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "$ref": "#/components/schemas/Deliveries"
+          }
+        }
+      },
+      "Anything": {
+        "x-skmtc-form": "any-value-schema"
+      },
+      "AnythingHolder": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/Anything"
+          },
+          "other": {},
+          "list": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      },
+      "Bag": {
+        "x-skmtc-form": "object-with-no-properties",
+        "type": "object"
+      },
+      "BagHolder": {
+        "type": "object",
+        "properties": {
+          "bag": {
+            "$ref": "#/components/schemas/Bag"
+          },
+          "inline": {
+            "type": "object"
+          }
+        }
+      },
+      "Dessert": {
+        "$ref": "#/components/schemas/Pastry"
+      },
+      "Pastry": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DessertHolder": {
+        "x-skmtc-form": "component-that-is-only-a-reference",
+        "type": "object",
+        "properties": {
+          "dessert": {
+            "$ref": "#/components/schemas/Dessert"
+          }
+        }
+      },
+      "Treat": {
+        "$ref": "#/components/schemas/Sweet"
+      },
+      "Sweet": {
+        "$ref": "#/components/schemas/Candy"
+      },
+      "Candy": {
+        "type": "object",
+        "properties": {
+          "sugar": {
+            "type": "integer"
+          }
+        }
+      },
+      "TreatAlias": {
+        "$ref": "#/components/schemas/TreatCode"
+      },
+      "TreatCode": {
+        "type": "string"
+      },
+      "TreatHolder": {
+        "x-skmtc-form": "reference-to-reference-component",
+        "type": "object",
+        "properties": {
+          "treat": {
+            "$ref": "#/components/schemas/Treat"
+          },
+          "code": {
+            "$ref": "#/components/schemas/TreatAlias"
+          }
+        }
+      },
+      "Mark": {
+        "x-skmtc-form": "enum-values-not-identifiers",
+        "type": "string",
+        "enum": [
+          "+1",
+          "-1",
+          "",
+          "=",
+          "2nd",
+          "sold-out",
+          "best before",
+          "*",
+          "%"
+        ]
+      },
+      "Glaze": {
+        "x-skmtc-form": "nullable-enum-with-null-value",
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "sugar",
+          "chocolate",
+          null
+        ]
+      },
+      "GlazeHolder": {
+        "type": "object",
+        "required": [
+          "glaze"
+        ],
+        "properties": {
+          "glaze": {
+            "$ref": "#/components/schemas/Glaze"
+          }
+        }
+      },
+      "Word": {
+        "x-skmtc-form": "enum-value-named-as-keyword",
+        "type": "string",
+        "enum": [
+          "Self",
+          "self",
+          "end",
+          "default",
+          "class",
+          "type",
+          "None",
+          "nil",
+          "null",
+          "true",
+          "in",
+          "new",
+          "case",
+          "func",
+          "match",
+          "init",
+          "values",
+          "name"
+        ]
+      },
+      "Icing": {
+        "x-skmtc-form": "enum-value-equal-to-name-of-enum",
+        "type": "string",
+        "enum": [
+          "icing",
+          "Icing",
+          "string",
+          "encoder",
+          "none"
+        ]
+      },
+      "OvenState": {
+        "x-skmtc-form": "enum-values-clash-after-change-of-case",
+        "type": "string",
+        "enum": [
+          "hot",
+          "HOT",
+          "Hot",
+          "in-oven",
+          "in_oven",
+          "inOven"
+        ]
+      },
+      "Sign": {
+        "x-skmtc-form": "enum-values-with-quotes-and-escapes",
+        "type": "string",
+        "enum": [
+          "say \"cake\"",
+          "baker's",
+          "back\\slash",
+          "$price",
+          "${price}",
+          "two\nlines",
+          "a\ttab",
+          "#{x}",
+          "%s"
+        ]
+      },
+      "Answer": {
+        "x-skmtc-form": "enum-values-true-false-null-as-strings",
+        "type": "string",
+        "enum": [
+          "true",
+          "false",
+          "null",
+          "yes",
+          "no"
+        ]
+      },
+      "Slogan": {
+        "x-skmtc-form": "very-long-enum-value",
+        "type": "string",
+        "enum": [
+          "short",
+          "cakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecakecake"
+        ]
+      },
+      "Nothing": {
+        "x-skmtc-form": "enum-with-only-null",
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          null
+        ]
+      },
+      "NothingHolder": {
+        "type": "object",
+        "properties": {
+          "nothing": {
+            "$ref": "#/components/schemas/Nothing"
+          }
+        }
+      },
+      "Shift": {
+        "x-skmtc-form": "integer-enum",
+        "type": "integer",
+        "enum": [
+          -1,
+          0,
+          1,
+          10
+        ]
+      },
+      "ShiftHolder": {
+        "type": "object",
+        "properties": {
+          "shift": {
+            "$ref": "#/components/schemas/Shift"
+          },
+          "level": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      "Portion": {
+        "x-skmtc-form": "number-enum",
+        "type": "number",
+        "enum": [
+          0.25,
+          0.5,
+          1,
+          1.5
+        ]
+      },
+      "Receipt": {
+        "x-skmtc-form": "boolean-enum",
+        "type": "object",
+        "required": [
+          "paid"
+        ],
+        "properties": {
+          "paid": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "refunded": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          }
+        }
+      },
+      "Tally": {
+        "x-skmtc-form": "union-of-enum-and-wider-type",
+        "type": "object",
+        "properties": {
+          "count": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "high"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "Voucher": {
+        "x-skmtc-form": "inline-enum-of-one-value",
+        "type": "object",
+        "required": [
+          "voucher"
+        ],
+        "properties": {
+          "voucher": {
+            "type": "string",
+            "enum": [
+              "voucher"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "const": "gift"
+          }
+        }
+      },
+      "Invoice": {
+        "x-skmtc-form": "inline-object-in-inline-object",
+        "type": "object",
+        "required": [
+          "buyer"
+        ],
+        "properties": {
+          "buyer": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  },
+                  "geo": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Tray": {
+        "x-skmtc-form": "array-of-arrays",
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TraySlot"
+              }
+            }
+          }
+        }
+      },
+      "TraySlot": {
+        "type": "object",
+        "properties": {
+          "cakeId": {
+            "type": "string"
+          }
+        }
+      },
+      "Transfer": {
+        "x-skmtc-form": "inline-object-name-close-to-component-name",
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              }
+            }
+          },
+          "gift": {
+            "type": "object",
+            "properties": {
+              "wrap": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "TransferAmount": {
+        "type": "object",
+        "properties": {
+          "cents": {
+            "type": "integer"
+          }
+        }
+      },
+      "Transfer_amount": {
+        "type": "object",
+        "properties": {
+          "pennies": {
+            "type": "integer"
+          }
+        }
+      },
+      "Gift": {
+        "type": "object",
+        "properties": {
+          "ribbon": {
+            "type": "string"
+          }
+        }
+      },
+      "Basket": {
+        "x-skmtc-form": "inline-object-named-as-standard-type",
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "integer"
+              }
+            }
+          },
+          "string": {
+            "type": "object",
+            "properties": {
+              "length": {
+                "type": "integer"
+              }
+            }
+          },
+          "object": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "map": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Tier": {
+        "x-skmtc-form": "self-referencing-object",
+        "type": "object",
+        "required": [
+          "name",
+          "above"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "below": {
+            "$ref": "#/components/schemas/Tier"
+          },
+          "above": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Bakery": {
+        "x-skmtc-form": "two-objects-that-hold-each-other",
+        "type": "object",
+        "properties": {
+          "owner": {
+            "$ref": "#/components/schemas/BakeryOwner"
+          }
+        }
+      },
+      "BakeryOwner": {
+        "type": "object",
+        "properties": {
+          "bakery": {
+            "$ref": "#/components/schemas/Bakery"
+          }
+        }
+      },
+      "Nest": {
+        "x-skmtc-form": "array-component-of-itself",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Nest"
+        }
+      },
+      "Ring": {
+        "x-skmtc-form": "two-array-components-that-hold-each-other",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Chain"
+        }
+      },
+      "Chain": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Ring"
+        }
+      },
+      "Folders": {
+        "x-skmtc-form": "map-component-of-itself",
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/Folders"
+        }
+      },
+      "Cupboard": {
+        "x-skmtc-form": "object-recursive-through-inline-object-and-map",
+        "type": "object",
+        "properties": {
+          "inside": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "$ref": "#/components/schemas/Cupboard"
+              }
+            }
+          },
+          "byName": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Cupboard"
+            }
+          }
+        }
+      },
+      "Recipe": {
+        "x-skmtc-form": "union-recursive-through-member",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RecipeStep"
+          },
+          {
+            "$ref": "#/components/schemas/RecipeGroup"
+          }
+        ]
+      },
+      "RecipeStep": {
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "step"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "RecipeGroup": {
+        "type": "object",
+        "required": [
+          "kind",
+          "steps"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "group"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recipe"
+            }
+          }
+        }
+      },
+      "Decor": {
+        "x-skmtc-form": "discriminator-with-mapping",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DecorCandle"
+          },
+          {
+            "$ref": "#/components/schemas/DecorFlower"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "candle": "#/components/schemas/DecorCandle",
+            "light": "#/components/schemas/DecorCandle",
+            "flower": "DecorFlower"
+          }
+        }
+      },
+      "DecorCandle": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "DecorFlower": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "Filling": {
+        "x-skmtc-form": "discriminator-with-no-mapping",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FillingCream"
+          },
+          {
+            "$ref": "#/components/schemas/FillingJam"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "fillingType"
+        }
+      },
+      "FillingCream": {
+        "type": "object",
+        "required": [
+          "fillingType"
+        ],
+        "properties": {
+          "fillingType": {
+            "type": "string"
+          },
+          "fat": {
+            "type": "integer"
+          }
+        }
+      },
+      "FillingJam": {
+        "type": "object",
+        "required": [
+          "fillingType"
+        ],
+        "properties": {
+          "fillingType": {
+            "type": "string"
+          },
+          "fruit": {
+            "type": "string"
+          }
+        }
+      },
+      "Figure": {
+        "x-skmtc-form": "discriminated-union-with-inline-member",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FigureAnimal"
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "letter"
+              },
+              "letter": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "FigureAnimal": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "animal"
+          },
+          "animal": {
+            "type": "string"
+          }
+        }
+      },
+      "Choice": {
+        "x-skmtc-form": "union-of-scalars",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "ChoiceHolder": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/Choice"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        }
+      },
+      "Reading": {
+        "x-skmtc-form": "inline-union-with-mixed-members",
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "celsius"
+                ],
+                "properties": {
+                  "celsius": {
+                    "type": "number"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "fahrenheit"
+                ],
+                "properties": {
+                  "fahrenheit": {
+                    "type": "number"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "Round": {
+        "x-skmtc-form": "union-member-in-two-unions",
+        "type": "object",
+        "required": [
+          "shape",
+          "form"
+        ],
+        "properties": {
+          "shape": {
+            "type": "string",
+            "const": "round"
+          },
+          "form": {
+            "type": "string",
+            "const": "round"
+          },
+          "radius": {
+            "type": "integer"
+          }
+        }
+      },
+      "Square": {
+        "type": "object",
+        "required": [
+          "shape"
+        ],
+        "properties": {
+          "shape": {
+            "type": "string",
+            "const": "square"
+          },
+          "side": {
+            "type": "integer"
+          }
+        }
+      },
+      "Heart": {
+        "type": "object",
+        "required": [
+          "form"
+        ],
+        "properties": {
+          "form": {
+            "type": "string",
+            "const": "heart"
+          },
+          "width": {
+            "type": "integer"
+          }
+        }
+      },
+      "TinShape": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Round"
+          },
+          {
+            "$ref": "#/components/schemas/Square"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "shape"
+        }
+      },
+      "TinForm": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Round"
+          },
+          {
+            "$ref": "#/components/schemas/Heart"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "form"
+        }
+      },
+      "Drink": {
+        "x-skmtc-form": "union-member-with-two-discriminator-values",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DrinkHot"
+          },
+          {
+            "$ref": "#/components/schemas/DrinkCold"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "DrinkHot": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tea",
+              "coffee"
+            ]
+          }
+        }
+      },
+      "DrinkCold": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "juice"
+            ]
+          }
+        }
+      },
+      "Platter": {
+        "x-skmtc-form": "inline-discriminated-union-property",
+        "type": "object",
+        "properties": {
+          "item": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlatterCake"
+              },
+              {
+                "$ref": "#/components/schemas/PlatterPie"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "kind"
+            }
+          }
+        }
+      },
+      "PlatterCake": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "cake"
+          }
+        }
+      },
+      "PlatterPie": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "pie"
+          }
+        }
+      },
+      "GiftCake": {
+        "x-skmtc-form": "all-of-of-two-references",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/GiftBase"
+          },
+          {
+            "$ref": "#/components/schemas/GiftWrap"
+          },
+          {
+            "type": "object",
+            "required": [
+              "card"
+            ],
+            "properties": {
+              "card": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "GiftBase": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GiftWrap": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string"
+          }
+        }
+      },
+      "Client": {
+        "x-skmtc-form": "model-named-as-class-of-client",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Response": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer"
+          }
+        }
+      },
+      "Request": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "Config": {
+        "type": "object",
+        "properties": {
+          "baseUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Configuration": {
+        "type": "object",
+        "properties": {
+          "timeout": {
+            "type": "integer"
+          }
+        }
+      },
+      "ClientHolder": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "response": {
+            "$ref": "#/components/schemas/Response"
+          },
+          "request": {
+            "$ref": "#/components/schemas/Request"
+          },
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "apiError": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "configuration": {
+            "$ref": "#/components/schemas/Configuration"
+          }
+        }
+      },
+      "String": {
+        "x-skmtc-form": "model-named-as-standard-type",
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "List": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Option": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "Object": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Data": {
+        "type": "object",
+        "properties": {
+          "bytes": {
+            "type": "string"
+          }
+        }
+      },
+      "Time": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Date": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "File": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "Map": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "Any": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "Int": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer"
+          }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Promise": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Array": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "integer"
+          }
+        }
+      },
+      "Dict": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "Set": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "Type": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Unit": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StandardHolder": {
+        "type": "object",
+        "properties": {
+          "string": {
+            "$ref": "#/components/schemas/String"
+          },
+          "list": {
+            "$ref": "#/components/schemas/List"
+          },
+          "option": {
+            "$ref": "#/components/schemas/Option"
+          },
+          "object": {
+            "$ref": "#/components/schemas/Object"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Data"
+          },
+          "time": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "file": {
+            "$ref": "#/components/schemas/File"
+          },
+          "map": {
+            "$ref": "#/components/schemas/Map"
+          },
+          "any": {
+            "$ref": "#/components/schemas/Any"
+          },
+          "int": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "promise": {
+            "$ref": "#/components/schemas/Promise"
+          },
+          "array": {
+            "$ref": "#/components/schemas/Array"
+          },
+          "dict": {
+            "$ref": "#/components/schemas/Dict"
+          },
+          "set": {
+            "$ref": "#/components/schemas/Set"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Type"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JsonNode": {
+        "x-skmtc-form": "model-named-as-library-or-generated-name",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "JsonSerializable": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Value": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "CodingKeys": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "BaseModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Encoder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Decoder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Models": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Inline": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Field": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "LibraryHolder": {
+        "type": "object",
+        "properties": {
+          "jsonNode": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "jsonSerializable": {
+            "$ref": "#/components/schemas/JsonSerializable"
+          },
+          "value": {
+            "$ref": "#/components/schemas/Value"
+          },
+          "codingKeys": {
+            "$ref": "#/components/schemas/CodingKeys"
+          },
+          "baseModel": {
+            "$ref": "#/components/schemas/BaseModel"
+          },
+          "encoder": {
+            "$ref": "#/components/schemas/Encoder"
+          },
+          "decoder": {
+            "$ref": "#/components/schemas/Decoder"
+          },
+          "models": {
+            "$ref": "#/components/schemas/Models"
+          },
+          "inline": {
+            "$ref": "#/components/schemas/Inline"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/Schema"
+          },
+          "field": {
+            "$ref": "#/components/schemas/Field"
+          }
+        }
+      },
+      "list": {
+        "x-skmtc-form": "model-named-as-keyword",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Mod": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "class": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Self": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "default": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "KeywordHolder": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "$ref": "#/components/schemas/list"
+          },
+          "mod": {
+            "$ref": "#/components/schemas/Mod"
+          },
+          "class": {
+            "$ref": "#/components/schemas/class"
+          },
+          "self": {
+            "$ref": "#/components/schemas/Self"
+          },
+          "default": {
+            "$ref": "#/components/schemas/default"
+          }
+        }
+      },
+      "shipping_method": {
+        "x-skmtc-form": "model-name-not-a-type-name",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "2fa-method": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "HTTP-Response": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "cake.box": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "SHOUTING_NAME": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "camelCase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "NameHolder": {
+        "type": "object",
+        "properties": {
+          "shipping": {
+            "$ref": "#/components/schemas/shipping_method"
+          },
+          "twoFactor": {
+            "$ref": "#/components/schemas/2fa-method"
+          },
+          "http": {
+            "$ref": "#/components/schemas/HTTP-Response"
+          },
+          "box": {
+            "$ref": "#/components/schemas/cake.box"
+          },
+          "shouting": {
+            "$ref": "#/components/schemas/SHOUTING_NAME"
+          },
+          "camel": {
+            "$ref": "#/components/schemas/camelCase"
+          }
+        }
+      },
+      "cake_box": {
+        "x-skmtc-form": "model-names-clash-after-change-of-case",
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        }
+      },
+      "CakeBox": {
+        "type": "object",
+        "properties": {
+          "b": {
+            "type": "string"
+          }
+        }
+      },
+      "cake-box": {
+        "type": "object",
+        "properties": {
+          "c": {
+            "type": "string"
+          }
+        }
+      },
+      "CakeBoxHolder": {
+        "type": "object",
+        "properties": {
+          "one": {
+            "$ref": "#/components/schemas/cake_box"
+          },
+          "two": {
+            "$ref": "#/components/schemas/CakeBox"
+          },
+          "three": {
+            "$ref": "#/components/schemas/cake-box"
+          }
+        }
+      },
+      "Commented": {
+        "x-skmtc-form": "description-read-as-code",
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "description": "Ends a comment: */ and starts one: /* and //."
+          },
+          "b": {
+            "type": "string",
+            "description": "A tag: @param x, {@link Y}, <b>bold</b> & a < b && c > d."
+          },
+          "c": {
+            "type": "string",
+            "description": "An escape: \\u0041, a backslash \\ and a quote \"\"\" and '''."
+          },
+          "d": {
+            "type": "string",
+            "description": "Several lines.\nSecond line with no indent.\n\n    indented code\n\n```\ncode block\n```"
+          },
+          "e": {
+            "type": "string",
+            "description": "Ruby: #{name}. PHP: $name. Erlang: ~p. Python: {name} %s."
+          }
+        },
+        "description": "A model whose description has */ and {@code x} and <summary>.\nSecond line."
+      },
+      "ResponseCake": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ResponseOld": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResponseNew": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResponseMapValue": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "ResponseLatest": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResponseInlineCake": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyBox": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "BodyPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyNote": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyNullable": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "BodyShape": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BodyCircle"
+          },
+          {
+            "$ref": "#/components/schemas/BodySquare"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "BodyCircle": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "circle"
+          },
+          "radius": {
+            "type": "integer"
+          }
+        }
+      },
+      "BodySquare": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "square"
+          },
+          "side": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "responses": {
+      "SharedPage": {
+        "description": "A page.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "next": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "SharedLimit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "paths": {
+    "/names/same-in-path-and-query/{id}": {
+      "get": {
+        "operationId": "parameterSameNameInPathAndQuery",
+        "x-skmtc-form": "parameter-same-name-in-path-and-query",
+        "description": "A path parameter and a query parameter have the same name.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/same-in-query-and-header": {
+      "get": {
+        "operationId": "parameterSameNameInQueryAndHeader",
+        "x-skmtc-form": "parameter-same-name-in-query-and-header",
+        "description": "A query parameter, a header parameter and a cookie parameter have the same name.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "cookie",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/numbered/{id}": {
+      "get": {
+        "operationId": "parameterNameEqualToNumberedName",
+        "x-skmtc-form": "parameter-name-equal-to-numbered-name",
+        "description": "A parameter has the name that the second of two equal names gets.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id_2",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id2",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/case/{cake-id}": {
+      "get": {
+        "operationId": "parametersClashAfterChangeOfCase",
+        "x-skmtc-form": "parameters-clash-after-change-of-case",
+        "description": "Two parameters have names that give one name in the code.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "cake-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cake_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cakeId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Trace",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x_trace",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort-by",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/body": {
+      "post": {
+        "operationId": "parameterNamedBody",
+        "x-skmtc-form": "parameter-named-body",
+        "description": "A parameter is named `body`, beside a request body.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestBody",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/keywords/{type}": {
+      "get": {
+        "operationId": "parameterNamedAsKeywordOrBuiltIn",
+        "x-skmtc-form": "parameter-named-as-keyword-or-built-in",
+        "description": "Parameters are named as keywords and built-in names.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "list",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "this",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "class",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "self",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "default",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "func",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "object",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "for",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "new",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "var",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "val",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "when",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/locals/{json}": {
+      "get": {
+        "operationId": "parameterNamedAsLocalOfGeneratedMethod",
+        "x-skmtc-form": "parameter-named-as-local-of-generated-method",
+        "description": "Parameters have the names of what a generated method reads itself.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "json",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "response",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "headers",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "params",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "options",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ctx",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "err",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "http",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uri",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "config",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/symbols/{cake-id}/parts/{part_id}": {
+      "patch": {
+        "operationId": "parameterNameNotAnIdentifier",
+        "x-skmtc-form": "parameter-name-not-an-identifier",
+        "description": "Parameter names have a hyphen, brackets, a dot, a `$` or a leading digit.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "cake-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "box.size",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry-run",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page[size]",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page[number]",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "2nd",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "$filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/order": {
+      "get": {
+        "operationId": "requiredParameterAfterOptional",
+        "x-skmtc-form": "required-parameter-after-optional",
+        "description": "A required parameter comes after one that can be absent.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "optionalFirst",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requiredSecond",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "optionalThird",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Required-Last",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/descriptions": {
+      "get": {
+        "operationId": "parameterDescriptionWithSeveralLines",
+        "x-skmtc-form": "parameter-description-with-several-lines",
+        "description": "First line.\nSecond line with */ and <b>.\n\n- a list\n- of two",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "ratio",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            },
+            "description": "First line.\nSecond line with no indent."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/tags/members": {
+      "get": {
+        "operationId": "tagNamedAsMemberOfClient",
+        "x-skmtc-form": "tag-named-as-member-of-client",
+        "description": "Tags have the names of members of a hand-written client.",
+        "tags": [
+          "request"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      },
+      "post": {
+        "operationId": "tagNamedAsMemberOfClientInSecondTag",
+        "x-skmtc-form": "tag-named-as-member-of-client-in-second-tag",
+        "description": "An operation has two tags, each the name of a member of a client.",
+        "tags": [
+          "client",
+          "services"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/tags/keyword": {
+      "get": {
+        "operationId": "tagNamedAsKeyword",
+        "x-skmtc-form": "tag-named-as-keyword",
+        "description": "A tag is a keyword.",
+        "tags": [
+          "default"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/tags/symbols": {
+      "get": {
+        "operationId": "tagNotAnIdentifier",
+        "x-skmtc-form": "tag-not-an-identifier",
+        "description": "A tag has a hyphen and a space.",
+        "tags": [
+          "cake-shop status"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/tags/case": {
+      "get": {
+        "operationId": "tagsClashAfterChangeOfCase",
+        "x-skmtc-form": "tags-clash-after-change-of-case",
+        "description": "Two tags give one service name.",
+        "tags": [
+          "gift_cards"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      },
+      "post": {
+        "operationId": "tagsClashAfterChangeOfCaseSecond",
+        "x-skmtc-form": "tags-clash-after-change-of-case-second",
+        "description": "The second of two tags that give one service name.",
+        "tags": [
+          "GiftCards"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/tags/none": {
+      "get": {
+        "operationId": "operationWithNoTag",
+        "x-skmtc-form": "operation-with-no-tag",
+        "description": "An operation has no tag.",
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/paths/head": {
+      "head": {
+        "operationId": "headOperation",
+        "x-skmtc-form": "head-operation",
+        "description": "A path has a HEAD operation.",
+        "tags": [
+          "paths"
+        ],
+        "responses": {
+          "200": {
+            "description": "It is there."
+          }
+        }
+      }
+    },
+    "/-/ping": {
+      "get": {
+        "operationId": "pathSegmentWithNoLetter",
+        "x-skmtc-form": "path-segment-with-no-letter",
+        "description": "The first segment of a path has no letter and no digit.",
+        "tags": [
+          "paths"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/paths/gift-cards": {
+      "get": {
+        "operationId": "pathsGiveOneName",
+        "x-skmtc-form": "paths-give-one-name",
+        "description": "Two paths give one name for an operation.",
+        "tags": [
+          "paths"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/paths/gift_cards": {
+      "get": {
+        "operationId": "pathsGiveOneNameSecond",
+        "x-skmtc-form": "paths-give-one-name-second",
+        "description": "The second of two paths that give one name for an operation.",
+        "tags": [
+          "paths"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/paths/ranges/{from}-{to}.json": {
+      "get": {
+        "operationId": "pathWithFileExtensionAndTwoParametersInOneSegment",
+        "x-skmtc-form": "path-with-file-extension-and-two-parameters-in-one-segment",
+        "description": "A path segment has two parameters and a file extension.",
+        "tags": [
+          "paths"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/responses/both": {
+      "get": {
+        "operationId": "twoSuccessResponsesOneWithNoBody",
+        "x-skmtc-form": "two-success-responses-one-with-no-body",
+        "description": "A success response with JSON, and a second success response with no body.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseCake"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Nothing new."
+          }
+        }
+      }
+    },
+    "/responses/lowest-empty": {
+      "put": {
+        "operationId": "lowestSuccessStatusHasNoBody",
+        "x-skmtc-form": "lowest-success-status-has-no-body",
+        "description": "The lowest success status has no body, and a higher one has a body.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "No change."
+          },
+          "202": {
+            "description": "Accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "jobId"
+                  ],
+                  "properties": {
+                    "jobId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/two-schemas": {
+      "post": {
+        "operationId": "twoSuccessResponsesWithTwoSchemas",
+        "x-skmtc-form": "two-success-responses-with-two-schemas",
+        "description": "Two success statuses have two schemas.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "It was there.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseOld"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "It is new.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseNew"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/range": {
+      "get": {
+        "operationId": "successRange2xx",
+        "x-skmtc-form": "success-range-2xx",
+        "description": "A success response is given as the range `2XX`.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Any success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/range-empty": {
+      "get": {
+        "operationId": "successStatusBesideRange2xx",
+        "x-skmtc-form": "success-status-beside-range-2xx",
+        "description": "A status with a body, beside the range `2XX` with none.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "2XX": {
+            "description": "Another success."
+          }
+        }
+      }
+    },
+    "/responses/default": {
+      "get": {
+        "operationId": "defaultResponseOnly",
+        "x-skmtc-form": "default-response-only",
+        "description": "The only response is `default`, with a body.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "default": {
+            "description": "Each status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/default-other": {
+      "get": {
+        "operationId": "defaultResponseWithNoContent",
+        "x-skmtc-form": "default-response-with-no-content",
+        "description": "A success status, and a `default` response with no content.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A failure."
+          }
+        }
+      }
+    },
+    "/responses/strings": {
+      "get": {
+        "operationId": "responseArrayOfStrings",
+        "x-skmtc-form": "response-array-of-strings",
+        "description": "A response is an inline array of strings.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/integer": {
+      "get": {
+        "operationId": "responseIsAScalar",
+        "x-skmtc-form": "response-is-a-scalar",
+        "description": "Responses are a plain integer, a string, a boolean and a number.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/boolean": {
+      "get": {
+        "operationId": "responseIsABoolean",
+        "x-skmtc-form": "response-is-a-boolean",
+        "description": "A response is a plain boolean.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/map": {
+      "get": {
+        "operationId": "responseIsAMap",
+        "x-skmtc-form": "response-is-a-map",
+        "description": "A response is an inline map of a reference.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/ResponseMapValue"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/nullable-reference": {
+      "get": {
+        "operationId": "responseNullableReference",
+        "x-skmtc-form": "response-nullable-reference",
+        "description": "A response is a reference or null.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ResponseLatest"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/any": {
+      "post": {
+        "operationId": "responseAnyValue",
+        "x-skmtc-form": "response-any-value",
+        "description": "A response has the empty schema.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/date-time": {
+      "get": {
+        "operationId": "responseDateTime",
+        "x-skmtc-form": "response-date-time",
+        "description": "A response is a string with the format `date-time`.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/union": {
+      "get": {
+        "operationId": "responseInlineUnion",
+        "x-skmtc-form": "response-inline-union",
+        "description": "A response is an inline union of a string and an integer.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/nullable-string": {
+      "get": {
+        "operationId": "responseNullableString",
+        "x-skmtc-form": "response-nullable-string",
+        "description": "A response is a string that can be null.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/nullable-enum": {
+      "get": {
+        "operationId": "responseNullableIntegerEnum",
+        "x-skmtc-form": "response-nullable-integer-enum",
+        "description": "A response is an inline integer enum that can be null.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "enum": [
+                    1,
+                    2,
+                    null
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/shared-a": {
+      "get": {
+        "operationId": "sharedResponseComponentWithInlineObject",
+        "x-skmtc-form": "shared-response-component-with-inline-object",
+        "description": "Two operations in two tags refer to one response component with an inline object.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SharedPage"
+          }
+        }
+      }
+    },
+    "/responses/shared-b": {
+      "get": {
+        "operationId": "sharedResponseSecond",
+        "description": "The second operation that refers to the response.",
+        "tags": [
+          "bodies"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SharedPage"
+          }
+        }
+      }
+    },
+    "/responses/inline": {
+      "get": {
+        "operationId": "inlineObjectResponse",
+        "x-skmtc-form": "inline-object-response",
+        "description": "A response is an inline object with a property that refers to a component.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "cake"
+                  ],
+                  "properties": {
+                    "cake": {
+                      "$ref": "#/components/schemas/ResponseInlineCake"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/media-type": {
+      "get": {
+        "operationId": "jsonResponseOfAnotherMediaType",
+        "x-skmtc-form": "json-response-of-another-media-type",
+        "description": "Responses have the media types `application/problem+json` and `application/vnd.cake.v1+json`.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The cake.",
+            "content": {
+              "application/vnd.cake.v1+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/two-media-types": {
+      "get": {
+        "operationId": "twoMediaTypesInOneResponse",
+        "x-skmtc-form": "two-media-types-in-one-response",
+        "description": "One response has JSON and plain text.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/text": {
+      "get": {
+        "operationId": "textResponse",
+        "x-skmtc-form": "text-response",
+        "description": "A success response is plain text.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "200": {
+            "description": "The text.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/no-content-with-body": {
+      "delete": {
+        "operationId": "response204WithBody",
+        "x-skmtc-form": "response-204-with-body",
+        "description": "A `204` response has content.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "204": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/informational": {
+      "get": {
+        "operationId": "informationalStatusResponse",
+        "x-skmtc-form": "informational-status-response",
+        "description": "An operation declares a `100` response.",
+        "tags": [
+          "responses"
+        ],
+        "responses": {
+          "100": {
+            "description": "Go on."
+          },
+          "200": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/inline": {
+      "post": {
+        "operationId": "inlineObjectBody",
+        "x-skmtc-form": "inline-object-body",
+        "description": "A request body is an inline object that reads a component.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "box": {
+                    "$ref": "#/components/schemas/BodyBox"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/merge-patch": {
+      "patch": {
+        "operationId": "jsonBodyOfAnotherMediaType",
+        "x-skmtc-form": "json-body-of-another-media-type",
+        "description": "A request body has the media type `application/merge-patch+json`.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/charset": {
+      "post": {
+        "operationId": "jsonMediaTypeWithParameter",
+        "x-skmtc-form": "json-media-type-with-parameter",
+        "description": "A request body has the media type `application/json; charset=utf-8`.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json; charset=utf-8": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/two-media-types": {
+      "post": {
+        "operationId": "twoMediaTypesInOneBody",
+        "x-skmtc-form": "two-media-types-in-one-body",
+        "description": "A request body has JSON and a form.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyNote"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/optional": {
+      "post": {
+        "operationId": "optionalBody",
+        "x-skmtc-form": "optional-body",
+        "description": "A request body is not required.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/array": {
+      "put": {
+        "operationId": "arrayBody",
+        "x-skmtc-form": "array-body",
+        "description": "A request body is a JSON array of a reference.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BodyItem"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/scalar": {
+      "put": {
+        "operationId": "scalarBody",
+        "x-skmtc-form": "scalar-body",
+        "description": "A request body is a JSON string.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/nullable": {
+      "put": {
+        "operationId": "requiredBodyThatCanBeNull",
+        "x-skmtc-form": "required-body-that-can-be-null",
+        "description": "A required request body is a reference or null.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BodyNullable"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/bodies/union": {
+      "post": {
+        "operationId": "bodyIsDiscriminatedUnion",
+        "x-skmtc-form": "body-is-discriminated-union",
+        "description": "A request body refers to a union with a discriminator.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyShape"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyShape"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bodies/delete": {
+      "delete": {
+        "operationId": "bodyOnDelete",
+        "x-skmtc-form": "body-on-delete",
+        "description": "A DELETE operation has a request body.",
+        "tags": [
+          "bodies"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/date-time/{at}": {
+      "get": {
+        "operationId": "dateTimeInPath",
+        "x-skmtc-form": "date-time-in-path",
+        "description": "A path parameter is a date-time.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "at",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/date-time": {
+      "get": {
+        "operationId": "dateTimeInQuery",
+        "x-skmtc-form": "date-time-in-query",
+        "description": "A query parameter is a date-time, and one is a date.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "X-Since",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/array/{ids}": {
+      "get": {
+        "operationId": "arrayInPath",
+        "x-skmtc-form": "array-in-path",
+        "description": "A path parameter is an array.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/array": {
+      "get": {
+        "operationId": "arrayInHeader",
+        "x-skmtc-form": "array-in-header",
+        "description": "A header parameter is an array, and a query parameter is an array of integers.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "X-Trace",
+            "in": "header",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "counts",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "name": "piped",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "pipeDelimited",
+            "explode": false
+          },
+          {
+            "name": "spaced",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "spaceDelimited",
+            "explode": false
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/union/{ref}": {
+      "get": {
+        "operationId": "unionInPath",
+        "x-skmtc-form": "union-in-path",
+        "description": "A path parameter and a query parameter are a union of a string and an integer.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          },
+          {
+            "name": "created",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/number/{n}": {
+      "get": {
+        "operationId": "numberInPathAndQuery",
+        "x-skmtc-form": "number-in-path-and-query",
+        "description": "Parameters in the path and the query are numbers.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "ratio",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          {
+            "name": "big",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/object": {
+      "get": {
+        "operationId": "objectInQuery",
+        "x-skmtc-form": "object-in-query",
+        "description": "A query parameter is an object with properties, and one is a map.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "flavor": {
+                  "type": "string"
+                },
+                "vegan": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "deep",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                }
+              }
+            },
+            "style": "deepObject",
+            "explode": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/object-header": {
+      "get": {
+        "operationId": "objectInHeader",
+        "x-skmtc-form": "object-in-header",
+        "description": "A header parameter is an object, and one is a map.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "X-Obj",
+            "in": "header",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          {
+            "name": "X-Labels",
+            "in": "header",
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/objects": {
+      "get": {
+        "operationId": "arrayOfObjectsInQuery",
+        "x-skmtc-form": "array-of-objects-in-query",
+        "description": "A query parameter is an array of objects.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "filters",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/enum": {
+      "get": {
+        "operationId": "inlineEnumInQuery",
+        "x-skmtc-form": "inline-enum-in-query",
+        "description": "A query parameter is an inline string enum.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created-at",
+                "updated-at",
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "orders",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/integer-enum/{level}": {
+      "get": {
+        "operationId": "integerEnumParameter",
+        "x-skmtc-form": "integer-enum-parameter",
+        "description": "A parameter in the path and one in the query are inline integer enums.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "level",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                10,
+                20,
+                50
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/boolean-enum": {
+      "get": {
+        "operationId": "booleanEnumParameter",
+        "x-skmtc-form": "boolean-enum-parameter",
+        "description": "A parameter in the query and one in a header are boolean enums of one value.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "deleted",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            }
+          },
+          {
+            "name": "X-Dry-Run",
+            "in": "header",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/shared-parameter": {
+      "get": {
+        "operationId": "parameterRefersToParameterComponent",
+        "x-skmtc-form": "parameter-refers-to-parameter-component",
+        "description": "Two operations refer to one parameter component.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SharedLimit"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      },
+      "post": {
+        "operationId": "sharedParameterSecond",
+        "description": "The second operation that refers to the parameter.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SharedLimit"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/wire/content": {
+      "get": {
+        "operationId": "parameterWithContent",
+        "x-skmtc-form": "parameter-with-content",
+        "description": "A query parameter has `content` with JSON, and no `schema`.",
+        "tags": [
+          "wire"
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "flavor": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    }
+  }
+}

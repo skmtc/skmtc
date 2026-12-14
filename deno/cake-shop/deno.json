@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/cake-shop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "exports": {
     "./edge-cases": "./edgeCases.ts",
@@ -14,7 +14,12 @@
     "./full/3.0": "./full/full.3.0.json",
     "./full/3.1": "./full/full.3.1.json",
     "./full/3.2": "./full/full.3.2.json",
-    "./full/tagged-sites": "./full/toTaggedSites.ts"
+    "./full/tagged-sites": "./full/toTaggedSites.ts",
+    "./names/forms": "./names/forms.ts",
+    "./names/tagged-forms": "./names/toTaggedForms.ts",
+    "./names/3.0": "./names/names.3.0.json",
+    "./names/3.1": "./names/names.3.1.json",
+    "./names/3.2": "./names/names.3.2.json"
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@^1.0.10",
@@ -25,7 +30,8 @@
     "test": "deno test --allow-read",
     "publish": "deno publish --allow-dirty",
     "build-main": "deno run --allow-read --allow-write main/build.ts",
-    "build-full": "deno run --allow-read --allow-write full/build.ts"
+    "build-full": "deno run --allow-read --allow-write full/build.ts",
+    "build-names": "deno run --allow-read --allow-write names/build.ts"
   },
   "publish": {
     "exclude": [

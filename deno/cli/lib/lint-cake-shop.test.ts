@@ -45,6 +45,63 @@ for (const version of ['3.0', '3.1', '3.2']) {
   )
 }
 
+// Cake Shop Names is the valid document with the forms that are hard to
+// render (`deno/cake-shop/names`). Each form is valid and is no edge case, so
+// no rule of `skmtc:edge-cases` has a result, and `spectral:oas` has only the
+// results of `NAMES_RESULTS`. Another result means that a form is not valid,
+// that a form is an edge case, or that a rule has a false result.
+const names = fromFileUrl(new URL('../../cake-shop/names', import.meta.url))
+
+// What `spectral:oas` says about Names. Each is a style warning for a form
+// that is valid.
+const NAMES_RESULTS = [
+  // The form is an operation with no tag.
+  'operation-tags paths//tags/none/get',
+  // The form is an operation whose only response is `default`.
+  'operation-success-response paths//responses/default/get/responses'
+]
+
+// Names is a list of components. No operation refers to a model form.
+const UNUSED = 'oas3-unused-component'
+
+for (const version of ['3.0', '3.1', '3.2']) {
+  Deno.test(
+    `Cake Shop Names ${version} has no lint result but those of its forms, with spectral:oas and skmtc:edge-cases`,
+    async () => {
+      const cwd = await Deno.makeTempDir()
+      const ruleset = join(cwd, 'ruleset.yaml')
+
+      try {
+        await Deno.writeTextFile(ruleset, 'extends: [spectral:oas, skmtc:edge-cases]\n')
+
+        const run = await lintHeadless({
+          documents: [join(names, `names.${version}.json`)],
+          ruleset,
+          cwd,
+          encoding: 'utf8',
+          stdinFilepath: undefined,
+          failOnUnmatchedGlobs: false,
+          ignoreUnknownFormat: false,
+          verbose: false,
+          readStdin: () => Promise.resolve(new Uint8Array()),
+          note: () => {}
+        })
+
+        const results = run.documents.flatMap(({ results }) =>
+          results
+            .filter(({ code }) => code !== UNUSED)
+            .map(({ code, path }) => `${code} ${path.join('/')}`)
+        )
+
+        assertEquals(run.documents.length, 1)
+        assertEquals(results.sort(), [...NAMES_RESULTS].sort())
+      } finally {
+        await Deno.remove(cwd, { recursive: true })
+      }
+    }
+  )
+}
+
 // Cake Shop Full is Main with one site for each edge case
 // (`deno/cake-shop/full`). A site is the object with the tag
 // `x-skmtc-edge-case`, and the tag has the id of a case of
