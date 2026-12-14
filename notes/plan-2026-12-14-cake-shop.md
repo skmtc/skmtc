@@ -1,7 +1,7 @@
 # Plan: Cake Shop, documents for what Skmtc does and for where it stops
 
 Date: 2026-12-14
-Status: in progress. Phases 1 and 2 are on `main` (2026-12-14). Phase 3 waits for decision 4. Three decisions are made and three are open (see "Decisions").
+Status: in progress. Phases 1 and 2 are on `main` (2026-12-14). Phase 3 is in review (skmtc#728). Four decisions are made and two are open (see "Decisions").
 Checklist: `notes/plan-2026-12-14-cake-shop-checklist.md`
 
 ## The problem
@@ -121,8 +121,13 @@ because many cases are in one version only.
   tag, each with the rule of its tag.
 - **Test, core:** core reports the issue of the list at each such site, and
   no issue anywhere else. So Main's parts stay whole inside Enhanced.
-- The fixtures of `skmtc-lint/fixtures/edge-cases/` (skmtc#720) are then
-  replaced by Enhanced.
+- The fixtures of `skmtc-lint/fixtures/edge-cases/` (skmtc#720) stay. The
+  first plan was to replace them by Enhanced. They have what Enhanced does
+  not: the forms that are near a case and are none (a flag
+  `exclusiveMinimum` in 3.0, an enum with null on a nullable schema), and
+  each keyword of a rule that reads many. Enhanced has one site for each
+  case. The crate has a test that runs the rules on Enhanced
+  (`skmtc-lint/tests/cake_shop_enhanced.rs`).
 
 ### 4. The third document
 
@@ -205,14 +210,14 @@ is done by hand as the twin.
    document, and not entries of the edge case list. I had recommended ids
    in the same list.
 3. **The versions of Main.** 3.0, 3.1 and 3.2. I had recommended 3.1 alone.
+4. **Enhanced is Main plus one tagged site for each edge case.** As
+   recommended. Then one run shows that a removed schema does not damage
+   the rest.
 
 ### Open
 
 Each has my recommendation first.
 
-4. **Is Enhanced "Main plus the cases", or the cases alone?**
-   Recommended: Main plus the cases. Then one run shows that a removed
-   schema does not damage the rest. Blocks phase 3.
 5. **What happens to `test-support/coverage.openapi.json`.**
    Recommended: the Cake Shop documents replace it in phase 6. It is the
    scorecard's "each schema form as a named component", which is what

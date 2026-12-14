@@ -2,6 +2,7 @@
   {
     "id": "nullable-beside-single-allof",
     "rule": "skmtc-nullable-beside-single-allof",
+    "withoutRule": null,
     "title": "nullable beside an allOf of one ref to a schema that is not nullable",
     "versions": [
       "3.0",
@@ -19,6 +20,7 @@
   {
     "id": "allof-one-member-allows-null",
     "rule": null,
+    "withoutRule": "a rule of the linter reads one schema and does not follow a $ref. To find the case, a rule must read the schema that each member refers to",
     "title": "an allOf where only one member allows null",
     "versions": [
       "3.0",
@@ -36,6 +38,7 @@
   {
     "id": "type-beside-kept-ref-to-nullable",
     "rule": null,
+    "withoutRule": "a rule of the linter reads one schema and does not follow a $ref. To find the case, a rule must read the schema that each member refers to",
     "title": "a type beside a kept ref to a schema that allows null",
     "versions": [
       "3.0",
@@ -53,6 +56,7 @@
   {
     "id": "nullable-enum-without-null",
     "rule": "skmtc-nullable-enum-without-null",
+    "withoutRule": null,
     "title": "a nullable type with an enum that does not list null",
     "versions": [
       "3.0",
@@ -70,6 +74,7 @@
   {
     "id": "enum-null-without-nullable",
     "rule": "skmtc-enum-null-without-nullable",
+    "withoutRule": null,
     "title": "an enum that lists null, with a type that does not allow it",
     "versions": [
       "3.0",
@@ -89,6 +94,7 @@
   {
     "id": "integer-enum-of-strings",
     "rule": "skmtc-enum-type-mismatch",
+    "withoutRule": null,
     "title": "an integer with an enum of strings",
     "versions": [
       "3.0",
@@ -108,6 +114,7 @@
   {
     "id": "nullable-beside-ref-3-0",
     "rule": "skmtc-nullable-beside-ref",
+    "withoutRule": null,
     "title": "nullable beside a $ref",
     "versions": [
       "3.0"
@@ -125,6 +132,7 @@
   {
     "id": "nullable-beside-ref-3-1",
     "rule": "skmtc-nullable-in-3-1",
+    "withoutRule": null,
     "title": "nullable beside a $ref, in a version without the keyword",
     "versions": [
       "3.1",
@@ -141,6 +149,7 @@
   {
     "id": "nullable-beside-type-3-1",
     "rule": "skmtc-nullable-in-3-1",
+    "withoutRule": null,
     "title": "nullable beside a type, in a version without the keyword",
     "versions": [
       "3.1",
@@ -157,6 +166,7 @@
   {
     "id": "null-type-member-3-0",
     "rule": "skmtc-null-type-in-3-0",
+    "withoutRule": null,
     "title": "a union member of type null, in a version without that type",
     "versions": [
       "3.0"
@@ -172,6 +182,7 @@
   {
     "id": "type-list-3-0",
     "rule": "skmtc-type-list-in-3-0",
+    "withoutRule": null,
     "title": "a list of types, in a version that takes one",
     "versions": [
       "3.0"
@@ -187,6 +198,7 @@
   {
     "id": "properties-without-type-3-0",
     "rule": "skmtc-properties-without-type",
+    "withoutRule": null,
     "title": "properties without a type",
     "versions": [
       "3.0"
@@ -204,6 +216,7 @@
   {
     "id": "properties-without-type-3-1",
     "rule": "skmtc-properties-without-type",
+    "withoutRule": null,
     "title": "properties without a type, in 3.1 and 3.2",
     "versions": [
       "3.1",
@@ -220,6 +233,7 @@
   {
     "id": "items-without-type",
     "rule": "skmtc-items-without-type",
+    "withoutRule": null,
     "title": "items without a type",
     "versions": [
       "3.0",
@@ -239,6 +253,7 @@
   {
     "id": "string-keyword-without-type",
     "rule": "skmtc-keyword-without-type",
+    "withoutRule": null,
     "title": "a string keyword without a type",
     "versions": [
       "3.0",
@@ -258,6 +273,7 @@
   {
     "id": "required-without-type",
     "rule": "skmtc-keyword-without-type",
+    "withoutRule": null,
     "title": "required without a type or properties",
     "versions": [
       "3.0",
@@ -277,6 +293,7 @@
   {
     "id": "required-boolean",
     "rule": "skmtc-required-boolean",
+    "withoutRule": null,
     "title": "required: true on a property",
     "versions": [
       "3.0",
@@ -296,6 +313,7 @@
   {
     "id": "default-string-on-number",
     "rule": "skmtc-default-type-mismatch",
+    "withoutRule": null,
     "title": "a default that is a string, on a number",
     "versions": [
       "3.0",
@@ -315,6 +333,7 @@
   {
     "id": "const-3-0",
     "rule": "skmtc-const-in-3-0",
+    "withoutRule": null,
     "title": "const, in a version without the keyword",
     "versions": [
       "3.0"
@@ -332,6 +351,7 @@
   {
     "id": "numeric-exclusive-minimum-3-0",
     "rule": "skmtc-exclusive-bound-number",
+    "withoutRule": null,
     "title": "a numeric exclusiveMinimum, in a version where it is a boolean",
     "versions": [
       "3.0"
@@ -349,6 +369,7 @@
   {
     "id": "additional-properties-false-beside-merging-allof",
     "rule": "skmtc-additional-properties-beside-allof",
+    "withoutRule": null,
     "title": "additionalProperties: false beside an allOf that merges",
     "versions": [
       "3.0",
@@ -366,6 +387,7 @@
   {
     "id": "additional-properties-false-beside-kept-ref-allof",
     "rule": "skmtc-additional-properties-beside-allof",
+    "withoutRule": null,
     "title": "additionalProperties: false beside an allOf that keeps a ref",
     "versions": [
       "3.0",
@@ -383,6 +405,7 @@
   {
     "id": "type-beside-single-allof-same-type",
     "rule": "skmtc-type-beside-single-ref",
+    "withoutRule": null,
     "title": "a type beside an allOf of one ref to a schema with that type",
     "versions": [
       "3.0",
@@ -400,6 +423,7 @@
   {
     "id": "type-beside-single-anyof-same-type",
     "rule": "skmtc-type-beside-single-ref",
+    "withoutRule": null,
     "title": "a type beside an anyOf of one ref to a schema with that type",
     "versions": [
       "3.0",
@@ -417,6 +441,7 @@
   {
     "id": "type-beside-single-allof-to-nullable",
     "rule": "skmtc-type-beside-single-ref",
+    "withoutRule": null,
     "title": "a type beside an allOf of one ref to a schema that allows null",
     "versions": [
       "3.0",
@@ -434,6 +459,7 @@
   {
     "id": "narrowing-type-beside-single-allof",
     "rule": "skmtc-type-beside-single-ref",
+    "withoutRule": null,
     "title": "a type that narrows, beside an allOf of one ref",
     "versions": [
       "3.0",
@@ -451,6 +477,7 @@
   {
     "id": "not",
     "rule": "skmtc-not",
+    "withoutRule": null,
     "title": "a schema with not",
     "versions": [
       "3.0",
@@ -470,6 +497,7 @@
   {
     "id": "keyword-with-no-form",
     "rule": "skmtc-keyword-not-read",
+    "withoutRule": null,
     "title": "a keyword that core has no form for",
     "versions": [
       "3.0",
@@ -489,6 +517,7 @@
   {
     "id": "discriminator-without-union",
     "rule": "skmtc-keyword-not-read",
+    "withoutRule": null,
     "title": "a discriminator on a schema with no oneOf or anyOf",
     "versions": [
       "3.0",
@@ -508,6 +537,7 @@
   {
     "id": "unevaluated-properties-beside-allof",
     "rule": "skmtc-keyword-not-read",
+    "withoutRule": null,
     "title": "unevaluatedProperties beside an allOf",
     "versions": [
       "3.0",
@@ -527,6 +557,7 @@
   {
     "id": "default-null-not-nullable",
     "rule": "skmtc-default-type-mismatch",
+    "withoutRule": null,
     "title": "a default of null, on a schema that is not nullable",
     "versions": [
       "3.0",
@@ -546,6 +577,7 @@
   {
     "id": "callbacks",
     "rule": "skmtc-callbacks",
+    "withoutRule": null,
     "title": "an operation with callbacks",
     "versions": [
       "3.0",
@@ -563,6 +595,7 @@
   {
     "id": "additional-operations",
     "rule": "skmtc-additional-operations",
+    "withoutRule": null,
     "title": "a path with additionalOperations",
     "versions": [
       "3.2"
@@ -580,6 +613,7 @@
   {
     "id": "mutual-tls",
     "rule": "skmtc-mutual-tls",
+    "withoutRule": null,
     "title": "a security scheme of the type mutualTLS",
     "versions": [
       "3.0",
@@ -599,6 +633,7 @@
   {
     "id": "ref-to-another-file",
     "rule": null,
+    "withoutRule": "not written yet (skmtc#727). The resolver of the linter reports the reference as invalid-ref only when the other file is not there",
     "title": "a $ref to another file or to a URL",
     "versions": [
       "3.0",

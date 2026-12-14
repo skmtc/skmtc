@@ -264,12 +264,59 @@ real documents mean. The counts on this page are from 1,981 real documents
 
 ## Cases with no rule
 
-`skmtc lint` has no rule for these cases yet:
+`skmtc lint` has no rule for these cases:
 
 - An `allOf` where only one member allows null. Skmtc reads null as valid.
-  By the rules it is not. 39 documents.
+  By the rules it is not. 39 documents. A rule reads one schema, and does
+  not read the target of a `$ref`. This case shows only in the schema that
+  a member refers to.
+- A `type` beside an `allOf` that keeps a `$ref` to a schema that allows
+  null. It has no rule for the same reason.
 - A `$ref` to another file or to a URL. Skmtc removes what holds it, with
-  the issue `DANGLING_REF`. Bundle the files into one document first.
+  the issue `DANGLING_REF`. Bundle the files into one document first. The
+  linter has no rule for it yet. When the other file is not there, the
+  linter reports the reference as `invalid-ref`.
+
+## Cake Shop Enhanced
+
+Cake Shop Enhanced is one document that has each case of this page. It is
+Cake Shop Main, the document with only what Skmtc supports, with one
+schema or operation more for each case. Each of these has the key
+`x-skmtc-edge-case` with the name of its case.
+
+It is in the Skmtc repository, in `deno/cake-shop/enhanced/`, in OpenAPI
+3.0, 3.1 and 3.2. Use it to see what a generator writes for each case.
+
+This table gives the place of each case in the document. A name that starts
+with `EdgeCase` is a component schema, but `EdgeCaseMutualTls` is a security
+scheme. A name that ends in `30` is only in the 3.0 document, and a name
+that ends in `31` is only in the 3.1 and 3.2 documents.
+
+| Rule | In Cake Shop Enhanced |
+| --- | --- |
+| `skmtc-not` | `EdgeCaseNot` |
+| `skmtc-exclusive-bound-number` | `EdgeCaseNumericExclusiveMinimum30` |
+| `skmtc-keyword-not-read` | `EdgeCaseKeywordWithNoForm`, `EdgeCaseDiscriminatorWithoutUnion`, `EdgeCaseUnevaluatedPropertiesBesideAllof` |
+| `skmtc-keyword-without-type` | `EdgeCaseStringKeywordWithoutType`, `EdgeCaseRequiredWithoutType` |
+| `skmtc-required-boolean` | `EdgeCaseRequiredBoolean` |
+| `skmtc-default-type-mismatch` | `EdgeCaseDefaultStringOnNumber`, `EdgeCaseDefaultNullNotNullable` |
+| `skmtc-enum-type-mismatch` | `EdgeCaseIntegerEnumOfStrings` |
+| `skmtc-enum-null-without-nullable` | `EdgeCaseEnumNullWithoutNullable` |
+| `skmtc-nullable-beside-ref` | `EdgeCaseNullableBesideRef30` |
+| `skmtc-null-type-in-3-0` | `EdgeCaseNullTypeMember30` |
+| `skmtc-type-list-in-3-0` | `EdgeCaseTypeList30` |
+| `skmtc-const-in-3-0` | `EdgeCaseConst30` |
+| `skmtc-type-beside-single-ref` | `EdgeCaseTypeBesideSingleAllofSameType`, `EdgeCaseTypeBesideSingleAnyofSameType`, `EdgeCaseTypeBesideSingleAllofToNullable`, `EdgeCaseNarrowingTypeBesideSingleAllof` |
+| `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
+| `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
+| `skmtc-mutual-tls` | `EdgeCaseMutualTls` |
+| `skmtc-properties-without-type` | `EdgeCasePropertiesWithoutType30`, `EdgeCasePropertiesWithoutType31` |
+| `skmtc-items-without-type` | `EdgeCaseItemsWithoutType` |
+| `skmtc-nullable-enum-without-null` | `EdgeCaseNullableEnumWithoutNull` |
+| `skmtc-nullable-in-3-1` | `EdgeCaseNullableBesideRef31`, `EdgeCaseNullableBesideType31` |
+| `skmtc-nullable-beside-single-allof` | `EdgeCaseNullableBesideSingleAllof` |
+| `skmtc-additional-properties-beside-allof` | `EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`, `EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof` |
+| No rule | `EdgeCaseAllofOneMemberAllowsNull`, `EdgeCaseTypeBesideKeptRefToNullable`, `EdgeCaseRefToAnotherFile` |
 
 ## See also
 

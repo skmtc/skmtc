@@ -1,0 +1,1680 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cake Shop",
+    "version": "1.0.0",
+    "description": "The API of a cake shop: its cakes, its orders and its customers. It is the example document of Skmtc, and it uses each part of OpenAPI that Skmtc supports.",
+    "contact": {
+      "name": "Skmtc",
+      "url": "https://skmtc.dev"
+    },
+    "license": {
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    }
+  },
+  "externalDocs": {
+    "description": "How Skmtc reads this document.",
+    "url": "https://docs.skmtc.dev"
+  },
+  "servers": [
+    {
+      "url": "https://{region}.cakeshop.example/v1",
+      "description": "The shop of one region.",
+      "variables": {
+        "region": {
+          "default": "eu",
+          "enum": [
+            "eu",
+            "us"
+          ],
+          "description": "The region of the shop."
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "cakes",
+      "description": "The cakes that the shop sells."
+    },
+    {
+      "name": "orders",
+      "description": "The orders of the customers."
+    },
+    {
+      "name": "customers",
+      "description": "The people who order."
+    }
+  ],
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ],
+  "paths": {
+    "/cakes": {
+      "get": {
+        "operationId": "listCakes",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "List the cakes.",
+        "description": "Lists the cakes of the shop, one page at a time.",
+        "parameters": [
+          {
+            "name": "flavor",
+            "in": "query",
+            "description": "Only cakes of this flavor.",
+            "schema": {
+              "$ref": "#/components/schemas/Flavor"
+            }
+          },
+          {
+            "name": "vegan",
+            "in": "query",
+            "description": "Only vegan cakes, or only the others.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "description": "Only cakes with each of these tags, with a comma between them.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many cakes a page has.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the page, from the page before it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "description": "An id that the shop writes to its logs.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of cakes.",
+            "headers": {
+              "X-Rate-Limit-Remaining": {
+                "description": "How many requests are left in this minute.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CakePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCake",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Add a cake.",
+        "description": "Adds a cake to the shop.",
+        "security": [
+          {
+            "OAuth": [
+              "cakes:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The cake to add.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cake"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The cake that the shop added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cake"
+                }
+              }
+            },
+            "links": {
+              "GetCake": {
+                "operationId": "getCake",
+                "description": "The cake that the shop added.",
+                "parameters": {
+                  "cakeId": "$response.body#/id"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The cake is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cakes/{cakeId}": {
+      "parameters": [
+        {
+          "name": "cakeId",
+          "in": "path",
+          "required": true,
+          "description": "The id of the cake.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getCake",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Get a cake.",
+        "description": "Gets one cake.",
+        "responses": {
+          "200": {
+            "description": "The cake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cake"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such cake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceCake",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Replace a cake.",
+        "description": "Replaces each field of a cake. Use `updateCake` to change some of them.",
+        "deprecated": true,
+        "security": [
+          {
+            "OAuth": [
+              "cakes:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The new cake.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cake"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cake after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cake"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such cake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateCake",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Change a cake.",
+        "description": "Changes the fields of a cake that the body has.",
+        "security": [
+          {
+            "OAuth": [
+              "cakes:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The fields to change.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "price": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "vegan": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cake after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cake"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such cake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCake",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Remove a cake.",
+        "description": "Removes a cake from the shop.",
+        "security": [
+          {
+            "OAuth": [
+              "cakes:write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The cake is removed."
+          },
+          "404": {
+            "description": "The shop has no such cake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cakes/{cakeId}/photo": {
+      "parameters": [
+        {
+          "name": "cakeId",
+          "in": "path",
+          "required": true,
+          "description": "The id of the cake.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getCakePhoto",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Get the photo of a cake.",
+        "description": "Gets the photo of a cake as a PNG image.",
+        "responses": {
+          "200": {
+            "description": "The photo.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The cake has no photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "uploadCakePhoto",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "Upload the photo of a cake.",
+        "description": "Stores a photo for a cake, in place of the photo that it has.",
+        "security": [
+          {
+            "OAuth": [
+              "cakes:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The photo and its caption.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 140
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the photo is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "url"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such cake.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "operationId": "listCategories",
+        "tags": [
+          "cakes"
+        ],
+        "summary": "List the categories.",
+        "description": "Lists the categories of cakes, each with the categories in it. It needs no key.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The top categories.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Category"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders": {
+      "post": {
+        "operationId": "createOrder",
+        "tags": [
+          "orders"
+        ],
+        "summary": "Place an order.",
+        "description": "Places an order for one cake or more.",
+        "security": [
+          {
+            "OpenId": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session",
+            "in": "cookie",
+            "description": "The session of the customer in the shop.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The order to place.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The order that the shop took.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The order is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "description": "The id of the order.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getOrder",
+        "tags": [
+          "orders"
+        ],
+        "summary": "Get an order.",
+        "description": "Gets one order.",
+        "responses": {
+          "200": {
+            "description": "The order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/cancel": {
+      "parameters": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "description": "The id of the order.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "cancelOrder",
+        "tags": [
+          "orders"
+        ],
+        "summary": "Cancel an order.",
+        "description": "Cancels an order that the shop has not started to bake.",
+        "requestBody": {
+          "required": true,
+          "description": "Why the customer cancels.",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "changed-mind",
+                      "too-late",
+                      "other"
+                    ]
+                  },
+                  "comment": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The shop started to bake the order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/customers/{customerId}": {
+      "get": {
+        "operationId": "getCustomer",
+        "tags": [
+          "customers"
+        ],
+        "summary": "Get a customer.",
+        "description": "Gets one customer.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "description": "The id of the customer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The shop has no such customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/edge-cases/callbacks": {
+      "post": {
+        "x-skmtc-edge-case": "callbacks",
+        "operationId": "edgeCaseCallbacks",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "callbacks": {
+          "onBaked": {
+            "{$request.body#/url}": {
+              "post": {
+                "responses": {
+                  "200": {
+                    "description": "ok"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "orderStatusChanged": {
+      "post": {
+        "operationId": "orderStatusChanged",
+        "tags": [
+          "orders"
+        ],
+        "summary": "An order has a new status.",
+        "description": "The shop sends this request when the status of an order changes.",
+        "requestBody": {
+          "required": true,
+          "description": "The order and its new status.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "orderId",
+                  "status"
+                ],
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "status": {
+                    "$ref": "#/components/schemas/OrderStatus"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The receiver has the event."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "name": "X-Api-Key",
+        "in": "header",
+        "description": "The key of the shop."
+      },
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "A token of a member of staff."
+      },
+      "OAuth": {
+        "type": "oauth2",
+        "description": "A token for a program that manages the cakes.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://auth.cakeshop.example/token",
+            "scopes": {
+              "cakes:read": "Read the cakes.",
+              "cakes:write": "Add, change and remove cakes."
+            }
+          }
+        }
+      },
+      "OpenId": {
+        "type": "openIdConnect",
+        "openIdConnectUrl": "https://auth.cakeshop.example/.well-known/openid-configuration",
+        "description": "The sign-in of a customer."
+      },
+      "EdgeCaseMutualTls": {
+        "x-skmtc-edge-case": "mutual-tls",
+        "type": "mutualTLS"
+      }
+    },
+    "schemas": {
+      "Cake": {
+        "type": "object",
+        "description": "A cake that the shop sells.",
+        "required": [
+          "id",
+          "name",
+          "flavor",
+          "price",
+          "layers",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "examples": [
+              "Black Forest"
+            ]
+          },
+          "sku": {
+            "type": "string",
+            "pattern": "^CK-[0-9]{4}$",
+            "description": "The stock number of the cake."
+          },
+          "flavor": {
+            "$ref": "#/components/schemas/Flavor"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "layers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "default": 2
+          },
+          "vegan": {
+            "type": "boolean",
+            "default": false
+          },
+          "rating": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true,
+            "maxItems": 10
+          },
+          "decoration": {
+            "$ref": "#/components/schemas/Decoration"
+          },
+          "nutrition": {
+            "type": "object",
+            "description": "Grams in one slice, by nutrient.",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "recipeNotes": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Notes for the bakers. The shop does not send them back."
+          },
+          "shape": {
+            "type": "string",
+            "deprecated": true,
+            "description": "Use `tags`."
+          },
+          "retiredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "Flavor": {
+        "type": "string",
+        "description": "The flavor of a cake.",
+        "enum": [
+          "chocolate",
+          "vanilla",
+          "lemon",
+          "carrot",
+          "red-velvet"
+        ]
+      },
+      "Money": {
+        "type": "object",
+        "description": "An amount of money.",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "The amount in the smallest unit of the currency."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EUR",
+              "USD",
+              "GBP"
+            ]
+          }
+        }
+      },
+      "Decoration": {
+        "description": "What is on top of a cake.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Topper"
+          },
+          {
+            "$ref": "#/components/schemas/Inscription"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "topper": "#/components/schemas/Topper",
+            "inscription": "#/components/schemas/Inscription"
+          }
+        }
+      },
+      "Topper": {
+        "type": "object",
+        "description": "A figure on top of a cake.",
+        "required": [
+          "kind",
+          "figure"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "topper"
+          },
+          "figure": {
+            "type": "string"
+          }
+        }
+      },
+      "Inscription": {
+        "type": "object",
+        "description": "Words on top of a cake.",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "inscription"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      },
+      "CakePage": {
+        "type": "object",
+        "description": "One page of cakes.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cake"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "description": "A category of cakes. A category can have categories in it.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          }
+        }
+      },
+      "Contact": {
+        "type": "object",
+        "description": "How to reach a person.",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "Customer": {
+        "description": "A person who orders. A customer has the fields of a contact.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Contact"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "readOnly": true
+              },
+              "name": {
+                "type": "string"
+              },
+              "birthday": {
+                "type": "string",
+                "format": "date"
+              },
+              "loyaltyPoints": {
+                "type": "integer",
+                "default": 0
+              }
+            }
+          }
+        ]
+      },
+      "OrderStatus": {
+        "type": "string",
+        "description": "How far an order is.",
+        "enum": [
+          "placed",
+          "baking",
+          "ready",
+          "delivered",
+          "cancelled"
+        ]
+      },
+      "Priority": {
+        "type": "integer",
+        "description": "How soon the shop bakes an order: 1 is first.",
+        "enum": [
+          1,
+          2,
+          3
+        ]
+      },
+      "OrderItem": {
+        "type": "object",
+        "description": "One cake of an order, and how many of it.",
+        "required": [
+          "cakeId",
+          "quantity"
+        ],
+        "properties": {
+          "cakeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "message": {
+            "type": "string",
+            "description": "What the shop writes on the box."
+          }
+        }
+      },
+      "Pickup": {
+        "type": "object",
+        "description": "The customer comes to the shop for the order.",
+        "required": [
+          "pickupAt"
+        ],
+        "properties": {
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Shipping": {
+        "type": "object",
+        "description": "The shop sends the order to an address.",
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "object",
+            "required": [
+              "line1",
+              "city",
+              "postcode",
+              "country"
+            ],
+            "properties": {
+              "line1": {
+                "type": "string"
+              },
+              "line2": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "postcode": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 2
+              }
+            }
+          },
+          "courier": {
+            "type": "string"
+          }
+        }
+      },
+      "NewOrder": {
+        "type": "object",
+        "description": "An order as a customer places it.",
+        "required": [
+          "customerId",
+          "items",
+          "delivery"
+        ],
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "minItems": 1
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pickup"
+              },
+              {
+                "$ref": "#/components/schemas/Shipping"
+              }
+            ]
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "giftWrap": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "description": "An order that the shop took.",
+        "required": [
+          "id",
+          "customer",
+          "items",
+          "status",
+          "total",
+          "delivery",
+          "placedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "minItems": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pickup"
+              },
+              {
+                "$ref": "#/components/schemas/Shipping"
+              }
+            ]
+          },
+          "giftWrap": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Why a request failed.",
+        "required": [
+          "title",
+          "status"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EdgeCaseObj": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        }
+      },
+      "EdgeCaseOrNull": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        }
+      },
+      "EdgeCaseNum": {
+        "type": "number"
+      },
+      "EdgeCaseNullableBesideSingleAllof": {
+        "x-skmtc-edge-case": "nullable-beside-single-allof",
+        "nullable": true,
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseObj"
+          }
+        ]
+      },
+      "EdgeCaseAllofOneMemberAllowsNull": {
+        "x-skmtc-edge-case": "allof-one-member-allows-null",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseOrNull"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseTypeBesideKeptRefToNullable": {
+        "x-skmtc-edge-case": "type-beside-kept-ref-to-nullable",
+        "type": "object",
+        "properties": {
+          "self": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EdgeCaseTypeBesideKeptRefToNullable"
+              },
+              {
+                "$ref": "#/components/schemas/EdgeCaseTypeBesideKeptRefToNullableLoop"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        }
+      },
+      "EdgeCaseTypeBesideKeptRefToNullableLoop": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "x": {
+            "$ref": "#/components/schemas/EdgeCaseTypeBesideKeptRefToNullable"
+          }
+        }
+      },
+      "EdgeCaseNullableEnumWithoutNull": {
+        "x-skmtc-edge-case": "nullable-enum-without-null",
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "a"
+        ]
+      },
+      "EdgeCaseEnumNullWithoutNullable": {
+        "x-skmtc-edge-case": "enum-null-without-nullable",
+        "type": "string",
+        "enum": [
+          "a",
+          null
+        ]
+      },
+      "EdgeCaseIntegerEnumOfStrings": {
+        "x-skmtc-edge-case": "integer-enum-of-strings",
+        "type": "integer",
+        "enum": [
+          "1",
+          "2"
+        ]
+      },
+      "EdgeCaseNullableBesideRef31": {
+        "x-skmtc-edge-case": "nullable-beside-ref-3-1",
+        "$ref": "#/components/schemas/EdgeCaseObj",
+        "nullable": true
+      },
+      "EdgeCaseNullableBesideType31": {
+        "x-skmtc-edge-case": "nullable-beside-type-3-1",
+        "type": "string",
+        "nullable": true
+      },
+      "EdgeCasePropertiesWithoutType31": {
+        "x-skmtc-edge-case": "properties-without-type-3-1",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        }
+      },
+      "EdgeCaseItemsWithoutType": {
+        "x-skmtc-edge-case": "items-without-type",
+        "items": {
+          "type": "string"
+        }
+      },
+      "EdgeCaseStringKeywordWithoutType": {
+        "x-skmtc-edge-case": "string-keyword-without-type",
+        "pattern": "a"
+      },
+      "EdgeCaseRequiredWithoutType": {
+        "x-skmtc-edge-case": "required-without-type",
+        "required": [
+          "a"
+        ]
+      },
+      "EdgeCaseRequiredBoolean": {
+        "x-skmtc-edge-case": "required-boolean",
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "required": true
+          }
+        }
+      },
+      "EdgeCaseDefaultStringOnNumber": {
+        "x-skmtc-edge-case": "default-string-on-number",
+        "type": "integer",
+        "default": "1"
+      },
+      "EdgeCaseAdditionalPropertiesFalseBesideMergingAllof": {
+        "x-skmtc-edge-case": "additional-properties-false-beside-merging-allof",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseObj"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "additionalProperties": false
+      },
+      "EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof": {
+        "x-skmtc-edge-case": "additional-properties-false-beside-kept-ref-allof",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllofBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "additionalProperties": false
+      },
+      "EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllofBase": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "$ref": "#/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof"
+          }
+        }
+      },
+      "EdgeCaseTypeBesideSingleAllofSameType": {
+        "x-skmtc-edge-case": "type-beside-single-allof-same-type",
+        "type": "object",
+        "properties": {
+          "self": {
+            "type": "object",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EdgeCaseTypeBesideSingleAllofSameType"
+              }
+            ]
+          }
+        }
+      },
+      "EdgeCaseTypeBesideSingleAnyofSameType": {
+        "x-skmtc-edge-case": "type-beside-single-anyof-same-type",
+        "type": "object",
+        "properties": {
+          "self": {
+            "type": "object",
+            "nullable": true,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EdgeCaseTypeBesideSingleAnyofSameType"
+              }
+            ]
+          }
+        }
+      },
+      "EdgeCaseTypeBesideSingleAllofToNullable": {
+        "x-skmtc-edge-case": "type-beside-single-allof-to-nullable",
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseOrNull"
+          }
+        ]
+      },
+      "EdgeCaseNarrowingTypeBesideSingleAllof": {
+        "x-skmtc-edge-case": "narrowing-type-beside-single-allof",
+        "type": "integer",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseNum"
+          }
+        ]
+      },
+      "EdgeCaseNot": {
+        "x-skmtc-edge-case": "not",
+        "type": "string",
+        "not": {
+          "type": "string",
+          "enum": [
+            "a"
+          ]
+        }
+      },
+      "EdgeCaseKeywordWithNoForm": {
+        "x-skmtc-edge-case": "keyword-with-no-form",
+        "type": "object",
+        "patternProperties": {
+          "^a": {
+            "type": "string"
+          }
+        }
+      },
+      "EdgeCaseDiscriminatorWithoutUnion": {
+        "x-skmtc-edge-case": "discriminator-without-union",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "EdgeCaseUnevaluatedPropertiesBesideAllof": {
+        "x-skmtc-edge-case": "unevaluated-properties-beside-allof",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseObj"
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "EdgeCaseDefaultNullNotNullable": {
+        "x-skmtc-edge-case": "default-null-not-nullable",
+        "type": "integer",
+        "default": null
+      },
+      "EdgeCaseRefToAnotherFile": {
+        "x-skmtc-edge-case": "ref-to-another-file",
+        "type": "object",
+        "properties": {
+          "cake": {
+            "$ref": "./cakes.json#/components/schemas/Cake"
+          }
+        }
+      }
+    }
+  }
+}

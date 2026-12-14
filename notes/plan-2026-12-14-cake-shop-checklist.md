@@ -1,7 +1,7 @@
 # Checklist: Cake Shop
 
 Plan: `notes/plan-2026-12-14-cake-shop.md`
-Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has two items open. Phase 3 waits for decision 4. Phases 4 to 7 not started. Three decisions made, three open.
+Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has one item open. Phase 3 in review (skmtc#728), with two items open. Phases 4 to 7 not started. Four decisions made, two open.
 
 ## Decisions (the owner's)
 
@@ -10,8 +10,8 @@ Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has two items open. Phase
 - [x] 2. The forms that are hard for a generator: a third document, and not
       entries of the list (2026-12-14)
 - [x] 3. The versions of Main: 3.0, 3.1 and 3.2 (2026-12-14)
-- [ ] 4. Enhanced is Main plus the cases (recommended), or the cases alone.
-      Blocks phase 3.
+- [x] 4. Enhanced is Main plus one tagged site for each edge case
+      (2026-12-14)
 - [ ] 5. The Cake Shop documents replace `coverage.openapi.json`
       (recommended: yes, in phase 6).
 - [ ] 6. The names: Enhanced or Full for the second document, and a name
@@ -24,7 +24,7 @@ Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has two items open. Phase
 - [x] `skmtc:edge-cases`: 22 rules, each checked against core's parser
       (skmtc#720, CI green)
 - [x] The reference page `docs/reference/openapi-edge-cases.md` (skmtc#720)
-- [ ] skmtc-generators#254 merged
+- [x] skmtc-generators#254 merged (2026-12-14)
 - [x] skmtc#720 merged, and `@skmtc/cli` 0.23.19 on JSR (2026-12-14)
 - [ ] The hub takes the new `skmtc_lint.wasm` from `deno/cli/lint/`
 
@@ -48,9 +48,11 @@ On `main`: skmtc#722.
       the list. `cake-shop` has the same check
 - [x] `verify-docs.ts` fails when the headings of the reference page are not
       the rules of the list
-- [ ] The three cases with no rule get one, or the list says why not: an
+- [x] The three cases with no rule get one, or the list says why not: an
       `allOf` where one member allows null, a `type` beside a kept `$ref`
-      to a nullable schema, and a `$ref` to another file
+      to a nullable schema, and a `$ref` to another file. The list has the
+      field `withoutRule` (skmtc#728). skmtc#727 asks for the rule for a
+      `$ref` to another file
 - [x] File the two core findings: the `nullable` warning on a 3.1 type
       list (skmtc#723), and `parse.responseContradictions` that nothing
       reads (skmtc#724)
@@ -83,16 +85,28 @@ On `main`: skmtc#725, merged into the branch of skmtc#722 and then to
 
 ## Phase 3: Cake Shop Enhanced
 
-- [ ] A file of sites: one for each id, with its `x-skmtc-edge-case` tag
-- [ ] The script that builds `enhanced.3.0.json`, `enhanced.3.1.json` and
+In review: skmtc#728.
+
+- [x] A file of sites: `cake-shop/enhanced/sites.ts`, one for each id.
+      Core's record test takes the schema of each case from it
+- [x] The script that builds `enhanced.3.0.json`, `enhanced.3.1.json` and
       `enhanced.3.2.json` from Main and the sites
-- [ ] Test: the built files are those in the repository
-- [ ] Test: the results of `skmtc:edge-cases` are the tagged sites, each
-      with the rule of its tag
-- [ ] Test: core reports the issue of the list at each such site, and no
+      (`deno task build-enhanced`). 31, 28 and 29 sites
+- [x] Test: the built files are those in the repository
+- [x] Test: each result of `skmtc:edge-cases` is in a tagged site, and each
+      site has the result of the rule of its case. A site can have the
+      result of a second rule too
+- [x] Test: core reports the issues of the list at each such site, and no
       issue at any other place
-- [ ] `skmtc-lint/fixtures/edge-cases/` is replaced by Enhanced
-- [ ] The reference page links each entry to its site in Enhanced
+- [x] Test: the part of Enhanced that is Main parses as Main does
+- [ ] skmtc#728 merged
+- [x] The `skmtc-lint` crate has a test that runs the rules on Enhanced
+      (`tests/cake_shop_enhanced.rs`). `skmtc-lint/fixtures/edge-cases/`
+      stays: it has the forms that are near a case and are none, which
+      Enhanced does not have
+- [x] The reference page has a table with the site of each case in
+      Enhanced, by rule. `verify-docs.ts` fails when a row does not have
+      the sites of its rule
 
 ## Phase 4: generators on Main (skmtc-generators)
 

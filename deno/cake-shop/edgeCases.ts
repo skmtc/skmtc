@@ -7,6 +7,8 @@ export type EdgeCase = {
   id: string
   /** The rule of `skmtc:edge-cases` that finds the case, or `null` when no rule does. */
   rule: string | null
+  /** Why no rule finds the case. `null` when the case has a rule. */
+  withoutRule: string | null
   /** The case in a few words. */
   title: string
   /** The OpenAPI versions that have the case. */
@@ -33,6 +35,7 @@ export type EdgeCase = {
 const edgeCase: v.GenericSchema<EdgeCase> = v.object({
   id: v.string(),
   rule: v.nullable(v.string()),
+  withoutRule: v.nullable(v.string()),
   title: v.string(),
   versions: v.array(v.picklist(['3.0', '3.1', '3.2'])),
   rules: v.string(),

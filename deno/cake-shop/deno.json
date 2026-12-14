@@ -8,7 +8,13 @@
     "./edge-cases.json": "./edge-cases.json",
     "./main/3.0": "./main/main.3.0.json",
     "./main/3.1": "./main/main.3.1.json",
-    "./main/3.2": "./main/main.3.2.json"
+    "./main/3.2": "./main/main.3.2.json",
+    "./merge": "./merge.ts",
+    "./enhanced/sites": "./enhanced/sites.ts",
+    "./enhanced/3.0": "./enhanced/enhanced.3.0.json",
+    "./enhanced/3.1": "./enhanced/enhanced.3.1.json",
+    "./enhanced/3.2": "./enhanced/enhanced.3.2.json",
+    "./enhanced/tagged-sites": "./enhanced/toTaggedSites.ts"
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@^1.0.10",
@@ -18,7 +24,8 @@
   "tasks": {
     "test": "deno test --allow-read",
     "publish": "deno publish --allow-dirty",
-    "build-main": "deno run --allow-read --allow-write main/build.ts"
+    "build-main": "deno run --allow-read --allow-write main/build.ts",
+    "build-enhanced": "deno run --allow-read --allow-write enhanced/build.ts"
   },
   "publish": {
     "exclude": [

@@ -1,0 +1,32 @@
+import { isRecord } from '../merge.ts'
+import { TAG } from './sites.ts'
+
+/** A site of a document: the object with the tag `x-skmtc-edge-case`. */
+export type TaggedSite = {
+  /** The id of the edge case that the site is for. */
+  id: string
+  /** The keys from the root of the document to the object with the tag. */
+  path: string[]
+}
+
+/** Each object of a document that has the tag `x-skmtc-edge-case`. */
+export const toTaggedSites = (value: unknown, path: string[] = []): TaggedSite[] => {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => toTaggedSites(item, [...path, String(index)]))
+  }
+
+  if (!isRecord(value)) {
+    return []
+  }
+
+  const tag = value[TAG]
+  const below = Object.entries(value).flatMap(([key, child]) =>
+    toTaggedSites(child, [...path, key])
+  )
+
+  return typeof tag === 'string' ? [{ id: tag, path }, ...below] : below
+}
+
+/** Whether `path` is the path of the site, or of something in it. */
+export const isInSite = ({ path: site }: TaggedSite, path: string[]): boolean =>
+  site.every((key, index) => path[index] === key)
